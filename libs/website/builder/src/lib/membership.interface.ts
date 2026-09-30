@@ -16,6 +16,7 @@ import {
   FullSubscriptionFragment,
   InvoicesQuery,
   MemberPlanListQuery,
+  MyNewsletterListsQuery,
   PaymentPeriodicity,
   PurchaseGiftCodeMutationVariables,
   RegisterMutationVariables,
@@ -87,6 +88,16 @@ export type BuilderInvoiceListProps = Pick<
 > & {
   className?: string;
   onPay?: (invoiceId: string, paymentMethodId: string) => Promise<void>;
+};
+
+export type BuilderNewsletterListProps = Pick<
+  QueryResult<MyNewsletterListsQuery>,
+  'data' | 'loading' | 'error'
+> & {
+  className?: string;
+  subscribeUrl: string;
+  onSubscribe: (listId: string) => Promise<void>;
+  onUnsubscribe: (listId: string) => Promise<void>;
 };
 
 export type BuilderGoodiePickerProps = {

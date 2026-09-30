@@ -29,6 +29,7 @@ export * from './next/pages/search-page';
 export * from './next/pages/subscribe-page';
 export * from './next/pages/tag-page';
 export * from './next/pages/profile/profile-page';
+export * from './next/pages/profile/profile-newsletter';
 export * from './next/pages/profile/subscription/subscription-page';
 export * from './next/pages/profile/subscription/deactivated-subscriptions-page';
 export * from './next/pages/profile/past-gift-codes-page';

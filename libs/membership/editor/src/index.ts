@@ -25,3 +25,6 @@ export * from './lib/subscription-flow/legacy-flow-redirect';
 export * from './lib/subscription-flow/subscription-flow-list';
 export * from './lib/subscription-flow/subscription-flow-overview';
 export * from './lib/periodic-job/periodic-job-logs';
+export * from './lib/newsletter/newsletter-list-overview';
+export * from './lib/newsletter/newsletter-list-create-view';
+export * from './lib/newsletter/newsletter-list-edit-view';

@@ -962,6 +962,8 @@ model MemberPlan {
   giftCodeOffer  GiftCodeOffer?
   giftCodes      GiftCode[]
 
+  newsletterLists NewsletterListMemberPlan[]
+
   @@index([name])
   @@map("member.plans")
 }
@@ -1512,6 +1514,8 @@ model User {
   userImage             Image?    @relation(fields: [userImageID], references: [id])
   note                  String?
 
+  newsletterConfirmedAt DateTime? @db.Timestamptz(3)
+
   address                  UserAddress?
   properties               Json                      @default("[]")
   paymentProviderCustomers PaymentProviderCustomer[]
@@ -1550,6 +1554,7 @@ model User {
   boughtGiftCodes           GiftCode[]                 @relation("GiftCodeBuyer")
   redeemedGiftCodes         GiftCode[]                 @relation("GiftCodeRedeemer")
   createdGiftCodes          GiftCode[]                 @relation("GiftCodeCreator")
+  newsletterSubscribers     NewsletterSubscriber[]
 
   @@index([createdAt])
   @@map("users")
@@ -1785,6 +1790,7 @@ enum UserEvent {
   TEST_MAIL
   EMAIL_CHANGE
   EMAIL_VERIFICATION
+  NEWSLETTER_CONFIRMATION
 }
 
 model UserFlowMail {
@@ -3460,4 +3466,72 @@ model GiftCode {
   @@index([issuedAt])
   @@index([redeemedSubscriptionId])
   @@map("gift-codes")
+enum NewsletterListLockedDisplay {
+  hidden @map("hidden")
+  teaser @map("teaser")
+}
+
+enum NewsletterSubscriberSource {
+  self   @map("self")
+  auto   @map("auto")
+  editor @map("editor")
+}
+
+model NewsletterList {
+  id         String   @id @default(dbgenerated("uuidv7()"))
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  modifiedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  name        String
+  slug        String  @unique
+  description String?
+  active      Boolean @default(true)
+
+  requiresSubscription Boolean                    @default(false)
+  anyMemberPlan        Boolean                    @default(false)
+  autoSubscribe        Boolean                    @default(true)
+  memberPlans          NewsletterListMemberPlan[]
+
+  lockedDisplay NewsletterListLockedDisplay @default(teaser)
+  lockedText    String?
+  lockedLinkUrl String?
+
+  subscribers NewsletterSubscriber[]
+
+  @@map("newsletter_lists")
+}
+
+model NewsletterListMemberPlan {
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  modifiedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  list   NewsletterList @relation(fields: [listId], references: [id], onDelete: Cascade)
+  listId String
+
+  memberPlan   MemberPlan @relation(fields: [memberPlanId], references: [id], onDelete: Cascade)
+  memberPlanId String
+
+  @@id([listId, memberPlanId])
+  @@map("newsletter_list_member_plans")
+}
+
+model NewsletterSubscriber {
+  id         String   @id @default(dbgenerated("uuidv7()"))
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  modifiedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  list   NewsletterList @relation(fields: [listId], references: [id], onDelete: Cascade)
+  listId String
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String
+
+  source         NewsletterSubscriberSource
+  subscribedAt   DateTime                   @db.Timestamptz(3)
+  confirmedAt    DateTime?                  @db.Timestamptz(3)
+  unsubscribedAt DateTime?                  @db.Timestamptz(3)
+
+  @@unique([userId, listId])
+  @@index([listId])
+  @@map("newsletter_subscribers")
 }

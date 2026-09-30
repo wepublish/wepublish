@@ -3,6 +3,7 @@ import {
   FeaturesDocument,
   InvoicesDocument,
   MeDocument,
+  MyNewsletterListsDocument,
   NavigationListDocument,
   SubscriptionsDocument,
   addClientCacheToProps,
@@ -24,6 +25,7 @@ import {
 import { getApiUrl } from '../../../lib/api-url';
 import { ProfileDetails } from '../../../lib/components/profile/profile-details';
 import { ProfileSubscriptions } from '../../../lib/components/profile/profile-subscriptions';
+import { ProfileNewsletter } from './profile-newsletter';
 
 type ProfilePageProps = Omit<
   ComponentProps<typeof PersonalDataFormContainer>,
@@ -44,6 +46,8 @@ function ProfilePage({ className, ...props }: ProfilePageProps) {
       )}
 
       <ProfileSubscriptions className={className} />
+
+      <ProfileNewsletter className={className} />
 
       <ProfileDetails
         className={className}
@@ -88,6 +92,9 @@ GuardedProfile.getInitialProps = async (ctx: NextPageContext) => {
       }),
       client.query({
         query: SubscriptionsDocument,
+      }),
+      client.query({
+        query: MyNewsletterListsDocument,
       }),
       // tells ProfileSubscriptions which layout this medium has
       client.query({

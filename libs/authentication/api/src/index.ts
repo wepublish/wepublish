@@ -15,6 +15,7 @@ export * from './lib/restricted-session.guard';
 export * from './lib/session-restriction';
 export * from './lib/scoped-jwt.decorator';
 export * from './lib/scoped-jwt.guard';
+export * from './lib/audience-jwt';
 export * from './lib/auth-token.decorator';
 export * from './lib/session-cache';
 export * from './lib/impersonating';

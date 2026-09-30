@@ -11,6 +11,7 @@ import { MailchimpSyncModule } from './mailchimp-sync/mailchimp-sync.module';
 import { EmailQualityModule } from './email-quality/email-quality.module';
 import { ActionMailModule } from './action-mail/action-mail.module';
 import { PaymentMethodChangeModule } from './payment-method-change/payment-method-change.module';
+import { NewsletterModule } from './newsletter/newsletter.module';
 
 @Module({
   imports: [
@@ -26,6 +27,7 @@ import { PaymentMethodChangeModule } from './payment-method-change/payment-metho
     EmailQualityModule,
     ActionMailModule,
     PaymentMethodChangeModule,
+    NewsletterModule,
   ],
 })
 export class MembershipModule {}

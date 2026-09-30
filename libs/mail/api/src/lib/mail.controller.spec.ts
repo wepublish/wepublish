@@ -77,6 +77,7 @@ describe('MailController', () => {
     pendingEmailAt: null,
     pendingEmailTokenHash: null,
     pendingEmailSessionId: null,
+    newsletterConfirmedAt: null,
     totpSecret: null,
     totpEnabled: false,
     totpExempt: false,

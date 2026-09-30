@@ -1465,6 +1465,42 @@ export const CanUpdateWebsiteSettings: Permission = {
   deprecated: false,
 };
 
+export const CanGetNewsletterLists: Permission = {
+  id: 'CAN_GET_NEWSLETTER_LISTS',
+  description: 'Allows to get newsletter lists',
+  deprecated: false,
+};
+
+export const CanCreateNewsletterList: Permission = {
+  id: 'CAN_CREATE_NEWSLETTER_LIST',
+  description: 'Allows to create a newsletter list',
+  deprecated: false,
+};
+
+export const CanUpdateNewsletterList: Permission = {
+  id: 'CAN_UPDATE_NEWSLETTER_LIST',
+  description: 'Allows to update a newsletter list',
+  deprecated: false,
+};
+
+export const CanDeleteNewsletterList: Permission = {
+  id: 'CAN_DELETE_NEWSLETTER_LIST',
+  description: 'Allows to delete a newsletter list',
+  deprecated: false,
+};
+
+export const CanGetNewsletterSubscribers: Permission = {
+  id: 'CAN_GET_NEWSLETTER_SUBSCRIBERS',
+  description: 'Allows to get the subscribers of a newsletter list',
+  deprecated: false,
+};
+
+export const CanUpdateNewsletterSubscribers: Permission = {
+  id: 'CAN_UPDATE_NEWSLETTER_SUBSCRIBERS',
+  description: 'Allows to add and remove subscribers of a newsletter list',
+  deprecated: false,
+};
+
 export const AllPermissions = [
   CanGetCrowdfunding,
   CanGetCrowdfundings,
@@ -1688,6 +1724,12 @@ export const AllPermissions = [
   CanGetWebsiteSettings,
   CanUpdateWebsiteSettings,
   CanGetAuditLogs,
+  CanGetNewsletterLists,
+  CanCreateNewsletterList,
+  CanUpdateNewsletterList,
+  CanDeleteNewsletterList,
+  CanGetNewsletterSubscribers,
+  CanUpdateNewsletterSubscribers,
 ] as const;
 
 export const EditorPermissions = [
@@ -1782,6 +1824,10 @@ export const EditorPermissions = [
   CanPreview,
   CanGetWebsiteSettings,
   CanUpdateWebsiteSettings,
+  CanGetNewsletterLists,
+  CanCreateNewsletterList,
+  CanUpdateNewsletterList,
+  CanDeleteNewsletterList,
 ] as const;
 
 export const PeerPermissions = [
