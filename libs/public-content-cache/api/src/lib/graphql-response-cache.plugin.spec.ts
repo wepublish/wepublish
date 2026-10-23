@@ -8,6 +8,7 @@ import {
 } from '@wepublish/kv-ttl-cache/api';
 import { NamespacedCacheTestingModule } from '@wepublish/kv-ttl-cache/api/testing';
 import { WebsitePathsSignal } from '@wepublish/website-revalidation/api';
+import { CACHEABLE_QUERIES } from './graphql-response-cache.keys';
 import { GraphqlResponseCachePlugin } from './graphql-response-cache.plugin';
 import { PublicContentCacheInvalidator } from './public-content-cache-invalidator';
 import { PublicContentCacheModule } from './public-content-cache.module';
@@ -57,6 +58,7 @@ const typeDefs = `
     navigations: [String!]!
     peerProfile: String!
     commentsForItem(itemId: ID!): [String!]!
+    agenda: [String!]!
   }
   type Mutation { tags: String! }
 `;
@@ -112,6 +114,7 @@ const createApi = async (dragonfly: FakeDragonfly) => {
     navigations: 0,
     peerProfile: 0,
     commentsForItem: 0,
+    agenda: 0,
   };
   let failNext = false;
   const server = new ApolloServer({
@@ -158,6 +161,7 @@ const createApi = async (dragonfly: FakeDragonfly) => {
         navigations: () => [`main ${++calls.navigations}`],
         peerProfile: () => `profile ${++calls.peerProfile}`,
         commentsForItem: () => [`comment ${++calls.commentsForItem}`],
+        agenda: () => [`occurrence ${++calls.agenda}`],
       },
       Mutation: {
         tags: () => `tags ${++calls.tags}`,
@@ -589,6 +593,30 @@ describe('GraphqlResponseCachePlugin', () => {
       expect(api.calls.article).toBe(2);
     }
   );
+
+  it.each([
+    'agenda',
+    'place',
+    'places',
+    'eventRegions',
+    'eventAudiences',
+    'eventAffiliations',
+  ])('lets anonymous visitors read %s from the cache', query => {
+    expect(CACHEABLE_QUERIES.has(query)).toBe(true);
+  });
+
+  it('answers the agenda from the cache until events changed', async () => {
+    const api = await start();
+
+    await api.query('{ agenda }');
+    await api.query('{ agenda }');
+    expect(api.calls.agenda).toBe(1);
+
+    await api.invalidator.invalidate('events');
+    await api.query('{ agenda }');
+
+    expect(api.calls.agenda).toBe(2);
+  });
 
   it('caches comments for anonymous visitors', async () => {
     const api = await start();

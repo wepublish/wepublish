@@ -51,12 +51,16 @@ const VERSIONED_BY = PAGE_CONTENT_NAMESPACES;
 
 export const CACHEABLE_QUERIES = new Set([
   '__typename',
+  'agenda',
   'article',
   'articles',
   'author',
   'authors',
   'commentsForItem',
   'event',
+  'eventAffiliations',
+  'eventAudiences',
+  'eventRegions',
   'events',
   'getImagesByTag',
   'hotAndTrending',
@@ -67,6 +71,8 @@ export const CACHEABLE_QUERIES = new Set([
   'pages',
   'peer',
   'peerProfile',
+  'place',
+  'places',
   'primaryBanner',
   'ratingSystem',
   'revenue',
@@ -82,6 +88,8 @@ export const SAME_FOR_EVERYONE_QUERIES = new Set([
   '__typename',
   'navigations',
   'peerProfile',
+  'place',
+  'places',
 ]);
 
 const VERSIONED_BY_FIELD: Record<string, string[]> = {

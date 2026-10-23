@@ -37,6 +37,7 @@ export const PUBLIC_CONTENT_SHARED_NAMESPACES: readonly string[] = [
   contentCacheNamespace('images'),
   contentCacheNamespace('paywalls'),
   contentCacheNamespace('polls'),
+  contentCacheNamespace('events'),
   PUBLIC_COMMENTS_NAMESPACE,
 ];
 
