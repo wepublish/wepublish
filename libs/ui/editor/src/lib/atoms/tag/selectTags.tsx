@@ -54,6 +54,9 @@ interface SelectTagsProps {
   label?: ReactNode;
   'aria-labelledby'?: string;
   renderInput?: (params: AutocompleteRenderInputParams) => ReactNode;
+  helperText?: ReactNode;
+  error?: boolean;
+  maxTags?: number;
 }
 
 type LabelledOption = { label: string; value: string };
@@ -72,6 +75,9 @@ export function SelectTags({
   label,
   'aria-labelledby': ariaLabelledby,
   renderInput,
+  helperText,
+  error,
+  maxTags,
 }: SelectTagsProps) {
   const { t } = useTranslation();
   const client = useApolloClient();
@@ -218,6 +224,11 @@ export function SelectTags({
         ),
       ]}
       getOptionLabel={id => labelFor(id)}
+      getOptionDisabled={id =>
+        maxTags != null &&
+        (selectedTags ?? []).length >= maxTags &&
+        !(selectedTags ?? []).includes(id)
+      }
       filterOptions={options => options}
       onInputChange={(_event, word) => {
         setPage(1);
@@ -241,6 +252,8 @@ export function SelectTags({
             }}
             name={name}
             placeholder={placeholder}
+            helperText={helperText}
+            error={error}
           />
         ))
       }
