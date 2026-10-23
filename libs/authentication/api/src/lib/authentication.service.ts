@@ -53,12 +53,23 @@ export class AuthenticationService {
       },
       include: {
         user: {
-          include: { address: true, paymentProviderCustomers: true },
+          include: {
+            address: true,
+            paymentProviderCustomers: true,
+            organizationMemberships: {
+              select: {
+                organizationId: true,
+              },
+            },
+          },
         },
       },
+      relationLoadStrategy: 'join',
     });
 
     if (session && session.user) {
+      const { organizationMemberships = [], ...user } = session.user;
+
       return {
         type: AuthSessionType.User,
         id: session.id,
@@ -67,12 +78,15 @@ export class AuthenticationService {
         expiresAt: session.expiresAt,
         impersonatedBy: session.impersonatedBy,
         canImpersonate: session.canImpersonate ?? false,
-        user: session.user,
+        user,
+        organizationIds: organizationMemberships.map(
+          ({ organizationId }) => organizationId
+        ),
         roles: (
           await this.prisma.userRole.findMany({
             where: {
               id: {
-                in: session.user.roleIDs,
+                in: user.roleIDs,
               },
             },
           })

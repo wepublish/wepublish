@@ -24,6 +24,12 @@ fragment FullApiToken on ApiToken {
     blockedReason
     missingScopes
   }
+
+  organizationId
+
+  organization {
+    ...TinyOrganization
+  }
 }
 
 query ApiTokenList(
@@ -63,8 +69,14 @@ mutation CreateApiToken(
   $name: String!
   $scopes: [String!]!
   $expiresAt: DateTime!
+  $organizationId: String
 ) {
-  createApiToken(name: $name, scopes: $scopes, expiresAt: $expiresAt) {
+  createApiToken(
+    name: $name
+    scopes: $scopes
+    expiresAt: $expiresAt
+    organizationId: $organizationId
+  ) {
     token
 
     apiToken {

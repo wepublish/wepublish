@@ -163,6 +163,13 @@ written to a `date` column lands on the previous day outside UTC (verified
 row). `toDbDate`/`fromDbDate` in `periodic-job.service.ts` convert at the
 database boundary.
 
+Event recurrences are walked on the Europe/Zurich wall clock through
+`@wepublish/event/schedule` (`zurich-time.ts`, plain `Intl`, no date library).
+Adding 24 hours in UTC moves a Saturday 11:00 series to 10:00 for half the year.
+Its DST rules copy PHP's, which BKa expanded with: a time in the spring gap
+moves forward and the moved time sticks for the rest of the series, and an
+ambiguous autumn time keeps the UTC offset of the day it was reached from.
+
 ---
 
 ### ⚠️ `i18next-icu` is imported from `i18next-icu/cjs` — the main entry breaks server rendering
@@ -273,7 +280,8 @@ boot (`shared-namespaces.spec.ts`). Values are JSON even in memory:
 Sessions, page data, articles, pages, authors, images, polls, readers'
 comments and anonymous GraphQL answers are cached for 5 min — for logged-in
 requests too. Writers call `NamespaceResets.reset(...)`,
-`SessionCacheInvalidator` (user, role, session, peer token) or
+`SessionCacheInvalidator` (user, role, session, peer token, organisation
+membership) or
 `PublicContentCacheInvalidator` from `@wepublish/public-content-cache/api`
 (`invalidate` for public changes, `invalidateDraft` for drafts,
 `invalidateComments`); otherwise stale data shows until the TTL ends, in the

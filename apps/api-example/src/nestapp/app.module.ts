@@ -33,7 +33,7 @@ import { DocumentModule } from '@wepublish/document/api';
 import { DragonflyModule } from '@wepublish/dragonfly/api';
 import { VideoModule } from '@wepublish/video/api';
 import { AudioModule } from '@wepublish/audio/api';
-import { EventModule } from '@wepublish/event/api';
+import { EventModule, OrganizationModule } from '@wepublish/event/api';
 import {
   AgendaBaselService,
   EventsImportModule,
@@ -314,6 +314,7 @@ import { API_SHARED_NAMESPACES } from './shared-namespaces';
     SettingModule,
     ExternalAppsModule,
     EventModule,
+    OrganizationModule,
     PageModule,
     PeerModule.registerAsync({
       imports: [ConfigModule],

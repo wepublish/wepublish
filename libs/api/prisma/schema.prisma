@@ -337,6 +337,8 @@ model ApiToken {
   createdBy   User?   @relation(fields: [createdById], references: [id], onDelete: SetNull)
 
   externalApps ExternalApps[]
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   // What this key did on behalf of its creator; the user is on the same row.
   paidInvoices                 Invoice[]                @relation("InvoicePaidByApiToken")
@@ -350,6 +352,7 @@ model ApiToken {
   @@index([createdAt])
   @@index([createdById])
   @@index([prefix])
+  @@index([organizationId])
   @@map("api-tokens.tokens")
 }
 
@@ -1507,6 +1510,7 @@ model User {
   boughtGiftCodes           GiftCode[]                 @relation("GiftCodeBuyer")
   redeemedGiftCodes         GiftCode[]                 @relation("GiftCodeRedeemer")
   createdGiftCodes          GiftCode[]                 @relation("GiftCodeCreator")
+  organizationMemberships   OrganizationMember[]
 
   @@index([createdAt])
   @@map("users")
@@ -3100,6 +3104,7 @@ model DeliveryModeBulkChange {
 /// messages and in the manual channel assignment. Shared by everyone who may
 /// use either tool.
 model SavedAudienceFilter {
+model Region {
   id         String   @id @default(dbgenerated("uuidv7()"))
   createdAt  DateTime @default(now()) @db.Timestamptz(3)
   modifiedAt DateTime @updatedAt @db.Timestamptz(3)
@@ -3123,6 +3128,17 @@ enum DeliverySuggestionKind {
 
 /// Open suggestions to change a user's delivery mode, rebuilt nightly as a set.
 model DeliverySuggestion {
+  name     String
+  slug     String? @unique
+  enabled  Boolean @default(true)
+  legacyId BigInt? @unique
+
+  organizations Organization[]
+
+  @@map("events.regions")
+}
+
+model Organization {
   id         String   @id @default(dbgenerated("uuidv7()"))
   createdAt  DateTime @default(now()) @db.Timestamptz(3)
   modifiedAt DateTime @updatedAt @db.Timestamptz(3)
@@ -3390,4 +3406,46 @@ model GiftCode {
   @@index([issuedAt])
   @@index([redeemedSubscriptionId])
   @@map("gift-codes")
+  name               String
+  slug               String? @unique
+  subTitle           String?
+  about              String?
+  website            String?
+  legalStatus        String?
+  enabled            Boolean @default(true)
+  partner            Boolean @default(false)
+  createdByMigration Boolean @default(false)
+
+  address       String?
+  postOfficeBox String?
+  zip           String?
+  city          String?
+  latitude      Float?
+  longitude     Float?
+
+  regionId String?
+  region   Region? @relation(fields: [regionId], references: [id], onDelete: Restrict)
+  legacyId BigInt? @unique
+
+  members   OrganizationMember[]
+  apiTokens ApiToken[]
+
+  @@index([createdAt])
+  @@index([name])
+  @@index([regionId])
+  @@map("events.organizations")
+}
+
+model OrganizationMember {
+  userId         String
+  organizationId String
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+  modifiedAt     DateTime @updatedAt @db.Timestamptz(3)
+
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@id([userId, organizationId])
+  @@index([organizationId])
+  @@map("events.organizations.members")
 }

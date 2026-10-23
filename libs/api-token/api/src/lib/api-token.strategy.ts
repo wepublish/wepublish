@@ -24,6 +24,7 @@ export const apiTokenSession = (
   token,
   permissions,
   createdBy: creator,
+  organizationId: apiToken.organizationId ?? null,
 });
 
 @Injectable()

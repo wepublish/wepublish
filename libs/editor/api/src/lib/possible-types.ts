@@ -72,6 +72,10 @@ const result: PossibleTypesResultData = {
       "ExternalNavigationLink",
       "PageNavigationLink"
     ],
+    "BaseOrganization": [
+      "Organization",
+      "SensitiveDataOrganization"
+    ],
     "BaseTeaser": [
       "ArticleTeaser",
       "CustomTeaser",
