@@ -70,7 +70,7 @@ const listVariables = (
     filter: {
       from: from?.toISOString(),
       to: to?.toISOString(),
-      upcomingOnly: upcomingOnly ?? true,
+      upcoming: upcomingOnly ?? true,
     },
     sort: EventSort.StartsAt,
     order: SortOrder.Ascending,

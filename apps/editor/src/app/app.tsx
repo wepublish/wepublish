@@ -91,9 +91,6 @@ import { AudioUploadRoute } from './routes/audio/audioUploadRoute';
 import { VideoEditRoute } from './routes/videos/videoEditRoute';
 import { VideoList as UncheckedVideoList } from './routes/videos/videoList';
 import { VideoUploadRoute } from './routes/videos/videoUploadRoute';
-import { EventCreateView } from './routes/events/eventCreateView';
-import { EventEditView } from './routes/events/eventEditView';
-import { EventListView } from './routes/events/eventListView';
 import { ExternalAppIframeView } from './routes/externalApps/externalAppIframeView';
 import { ExternalApps } from './routes/externalApps/externalAppsEdit';
 import { GoodieCreateView } from './routes/goodie/goodieCreateView';
@@ -568,33 +565,6 @@ function AppRoutes() {
         />
 
         {/* Events Routes */}
-        <Route
-          path="events"
-          element={
-            <Base>
-              <EventListView />
-            </Base>
-          }
-        />
-
-        <Route
-          path="events/create"
-          element={
-            <Base>
-              <EventCreateView />
-            </Base>
-          }
-        />
-
-        <Route
-          path="events/edit/:id"
-          element={
-            <Base>
-              <EventEditView />
-            </Base>
-          }
-        />
-
         <Route
           path="events/tags"
           element={

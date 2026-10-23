@@ -2,6 +2,7 @@ import type { Event, WithContext } from 'schema-dts';
 import { firstParagraphToPlaintext } from '@wepublish/richtext';
 import { stripQueryAndHash } from '@wepublish/utils';
 import {
+  EventScheduleType,
   EventStatus,
   FullEventFragment,
   FullImageFragment,
@@ -14,21 +15,27 @@ import {
 import { formatISO, formatISODuration, intervalToDuration } from 'date-fns';
 import { useMemo } from 'react';
 
-const EVENT_STATUS = {
+const schemaEventStatus: Record<EventStatus, string> = {
+  [EventStatus.Confirmed]: 'https://schema.org/EventScheduled',
   [EventStatus.Cancelled]: 'https://schema.org/EventCancelled',
   [EventStatus.Postponed]: 'https://schema.org/EventPostponed',
-  [EventStatus.Rescheduled]: 'https://schema.org/EventRescheduled',
-  [EventStatus.Scheduled]: 'https://schema.org/EventScheduled',
-} as const;
+  [EventStatus.SoldOut]: 'https://schema.org/EventScheduled',
+};
 
 export const getEventSEO = (event: FullEventFragment) => {
-  const description =
-    event.lead ?? firstParagraphToPlaintext(event.description?.content ?? []);
+  const description = firstParagraphToPlaintext(
+    event.description?.content ?? []
+  );
   const image = event.image as FullImageFragment | undefined;
-  const startDate = formatISO(new Date(event.startsAt));
+  const startDate =
+    event.startsAt ? formatISO(new Date(event.startsAt)) : undefined;
   const endDate = event.endsAt ? formatISO(new Date(event.endsAt)) : undefined;
   const duration =
-    event.endsAt ?
+    (
+      event.scheduleType === EventScheduleType.Continuous &&
+      event.startsAt &&
+      event.endsAt
+    ) ?
       formatISODuration(
         intervalToDuration({
           start: new Date(event.startsAt),
@@ -36,12 +43,16 @@ export const getEventSEO = (event: FullEventFragment) => {
         })
       )
     : undefined;
+  const offers =
+    event.status === EventStatus.SoldOut ?
+      { '@type': 'Offer', availability: 'https://schema.org/SoldOut' }
+    : undefined;
 
   return {
     type: 'website',
-    title: event.name,
+    title: event.name ?? undefined,
     description,
-    url: stripQueryAndHash(event.url),
+    url: event.url ? stripQueryAndHash(event.url) : undefined,
     image,
     schema: {
       '@context': 'https://schema.org',
@@ -50,10 +61,11 @@ export const getEventSEO = (event: FullEventFragment) => {
       endDate,
       duration,
       keywords: event.tags?.map(tag => tag.tag).join(','),
-      eventStatus: EVENT_STATUS[event.status],
+      eventStatus: schemaEventStatus[event.status],
+      offers,
       location: event.location ?? undefined,
       image: seoImageObject(image),
-      name: event.name,
+      name: event.name ?? undefined,
       description,
     } satisfies WithContext<Event>,
   };

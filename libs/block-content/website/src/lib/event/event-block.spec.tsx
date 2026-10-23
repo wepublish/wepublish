@@ -62,4 +62,10 @@ describe('EventBlock', () => {
     expect(screen.queryByText('Programme')).not.toBeInTheDocument();
     expect(screen.queryByText('Second paragraph')).not.toBeInTheDocument();
   });
+
+  it('renders nothing when no event is left', () => {
+    const { container } = render(<storiesCmp.WithoutEvents />);
+
+    expect(container.querySelector('aside')).toBeNull();
+  });
 });
