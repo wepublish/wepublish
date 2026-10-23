@@ -29,6 +29,7 @@ const organizationKey = (...permissions: string[]): AuthSession => ({
   token: 'token',
   permissions,
   organizationId: 'org-a',
+  createdBy: { id: 'key-creator', email: 'key-creator@example.test' },
 });
 
 const BY_NAME = [{ name: 'asc' }, { id: 'asc' }];

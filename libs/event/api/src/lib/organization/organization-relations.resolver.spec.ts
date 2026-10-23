@@ -46,6 +46,7 @@ const organizationKey = (
   token: 'token',
   permissions,
   organizationId,
+  createdBy: { id: 'key-creator', email: 'key-creator@example.test' },
 });
 
 const sessions: Record<string, AuthSession | undefined> = {

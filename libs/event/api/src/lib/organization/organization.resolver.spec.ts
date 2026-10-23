@@ -52,6 +52,7 @@ const apiKey = (...permissions: string[]): AuthSession => ({
   token: 'token',
   permissions,
   organizationId: null,
+  createdBy: { id: 'key-creator', email: 'key-creator@example.test' },
 });
 
 const organization = {

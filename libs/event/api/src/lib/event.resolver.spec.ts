@@ -68,6 +68,7 @@ const foreignKey: AuthSession = {
   token: 'token',
   permissions: [CanGetEvent.id, CanGetEvents.id],
   organizationId: 'org-b',
+  createdBy: { id: 'key-creator', email: 'key-creator@example.test' },
 };
 
 const venueMember: AuthSession = {
