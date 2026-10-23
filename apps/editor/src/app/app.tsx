@@ -24,7 +24,7 @@ import {
   LocalStorageKey,
   TagType,
 } from '@wepublish/editor/api';
-import { EventList } from '@wepublish/event/editor';
+import { EventEditor, EventList } from '@wepublish/event/editor';
 import {
   MailLogList,
   MailSendPage,
@@ -573,6 +573,15 @@ function AppRoutes() {
               <EventList />
             </Base>
           }
+        />
+        <Route
+          path="events/create"
+          element={<EventEditor />}
+        />
+
+        <Route
+          path="events/edit/:id"
+          element={<EventEditor />}
         />
 
         <Route
