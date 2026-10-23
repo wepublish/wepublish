@@ -33,7 +33,12 @@ import { DocumentModule } from '@wepublish/document/api';
 import { DragonflyModule } from '@wepublish/dragonfly/api';
 import { VideoModule } from '@wepublish/video/api';
 import { AudioModule } from '@wepublish/audio/api';
-import { EventModule, OrganizationModule } from '@wepublish/event/api';
+import {
+  EventModule,
+  EventTaxonomyModule,
+  OrganizationModule,
+  PlaceModule,
+} from '@wepublish/event/api';
 import { ExternalAppsModule } from '@wepublish/external-apps/api';
 import {
   GoogleAnalyticsDbConfig,
@@ -310,6 +315,8 @@ import { API_SHARED_NAMESPACES } from './shared-namespaces';
     ExternalAppsModule,
     EventModule,
     OrganizationModule,
+    PlaceModule,
+    EventTaxonomyModule,
     PageModule,
     PeerModule.registerAsync({
       imports: [ConfigModule],
