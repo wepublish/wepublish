@@ -34,7 +34,7 @@ import { GiftCodeOfferDataloader } from '../../../../gift-code/api/src/lib/gift-
     ImageModule,
     forwardRef(() => ArticleModule),
     forwardRef(() => PageModule),
-    EventModule,
+    forwardRef(() => EventModule),
     PeerModule,
     CommentModule,
     TagModule,

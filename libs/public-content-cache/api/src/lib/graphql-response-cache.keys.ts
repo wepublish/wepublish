@@ -94,6 +94,7 @@ const DRAFT_FIELDS = new Set(['draft', 'pending']);
 const VERSIONED_BY_DRAFTS = [
   contentCacheNamespace('articles'),
   contentCacheNamespace('pages'),
+  contentCacheNamespace('events'),
 ];
 
 export type AnswerContext = {

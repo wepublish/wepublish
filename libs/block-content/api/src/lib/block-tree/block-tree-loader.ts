@@ -121,6 +121,7 @@ export class BlockTreeLoader {
   >();
 
   constructor(
+    @Inject(forwardRef(() => EventService))
     private eventService: EventService,
     @Inject(forwardRef(() => ArticleService))
     private articleService: ArticleService,
@@ -422,9 +423,9 @@ export class BlockTreeLoader {
     }
 
     if (teaserType === TeaserType.Event) {
-      const events = await this.eventService.getEvents({
+      const events = await this.eventService.getPublicEvents({
         filter: {
-          tags: filter?.tags,
+          tagIds: filter?.tags,
         },
         sort: EventSort.StartsAt,
         order: SortOrder.Descending,

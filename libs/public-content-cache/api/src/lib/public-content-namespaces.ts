@@ -7,7 +7,7 @@ export const NAVIGATIONS_NAMESPACE = 'navigations';
 export const CONTENT_CACHE_TTL_SECONDS = 300;
 
 export type PublicContent =
-  'articles' | 'pages' | 'authors' | 'images' | 'paywalls' | 'polls';
+  'articles' | 'pages' | 'authors' | 'images' | 'paywalls' | 'polls' | 'events';
 
 export const contentCacheNamespace = (content: PublicContent) =>
   `content:${content}`;

@@ -34,11 +34,6 @@ import { DragonflyModule } from '@wepublish/dragonfly/api';
 import { VideoModule } from '@wepublish/video/api';
 import { AudioModule } from '@wepublish/audio/api';
 import { EventModule, OrganizationModule } from '@wepublish/event/api';
-import {
-  AgendaBaselService,
-  EventsImportModule,
-  KulturZueriService,
-} from '@wepublish/event/import/api';
 import { ExternalAppsModule } from '@wepublish/external-apps/api';
 import {
   GoogleAnalyticsDbConfig,
@@ -346,13 +341,6 @@ import { API_SHARED_NAMESPACES } from './shared-namespaces';
     UpgradeSubscriptionModule,
     NavigationModule,
     TagModule,
-    EventsImportModule.registerAsync({
-      useFactory: (
-        agendaBasel: AgendaBaselService,
-        kulturZueri: KulturZueriService
-      ) => [agendaBasel, kulturZueri],
-      inject: [AgendaBaselService, KulturZueriService],
-    }),
     ScheduleModule.forRoot(),
     ResilienceModule.forRoot(),
     ConfigModule.forRoot(),
