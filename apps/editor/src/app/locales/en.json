@@ -928,9 +928,7 @@
       "sendLoginLink": "Send login link by email?",
       "sendLoginLinkContent": "Do you want to send {{email}} a link that {{firstName}} {{name}} can use to log in with their existing permissions?"
     },
-    "createOrUpdateUserPassword": {
-      "unexpectedErrorNoUserFound": "Unexpected Error: no user found"
-    },
+    "createOrUpdateUserPassword": {},
     "currency": {
       "chf": "chf"
     },
@@ -1178,7 +1176,6 @@
       "invalidUrlErrorMessage": "Please enter a valid URL",
       "minimalAmountPerMonth": "The minimum amount per month is {{amount}} {{currency}}.",
       "noAmountErrorMessage": "Default amount will be set to 5.00 if empty",
-      "noEmailErrorMessage": "Please enter an email address",
       "noMemberPlanErrorMessage": "Please enter a subscription plan",
       "noNameErrorMessage": "Please enter a name",
       "noPasswordErrorMessage": "Please enter a password",
@@ -3381,10 +3378,10 @@
       "confirm": "Confirm",
       "country": "Country",
       "createNewUser": "Create new user",
+      "editTitle": "Edit {{name}}",
       "emailQuality": "Email status: {{level}} – {{reason}}, since {{since}}",
       "deleteUser": "Delete User?",
       "email": "Email",
-      "errorCreatingUser": "User could not be created. Unexpected error: {{error}}",
       "errorOnUpdate": "Error while updating the user: {{error}}",
       "firstName": "First Name",
       "flair": "Flair",
@@ -3401,6 +3398,7 @@
       "totpExemptWarning": "⚠️ SECURITY WARNING ⚠️\n\nYou are about to DISABLE the two-factor authentication requirement for this user!\n\nThis significantly reduces the security of this account. The user will be able to log in to the editor with only a password, without any second factor.\n\nThis should only be used in exceptional circumstances.\n\nAre you sure you want to proceed?",
       "managedByWepublishLogin": "This account belongs to We.Publish staff and is managed by the We.Publish login. It cannot be changed, deactivated or deleted here.",
       "properties": "Properties",
+      "addProperty": "Add property",
       "resetPassword": "Reset Password",
       "resetPasswordFor": "Reset the password for {{userName}}",
       "selectUserImage": "Choose profile picture",
@@ -3411,7 +3409,6 @@
       "streetAddress2": "Street 2",
       "streetAddress2Number": "House number",
       "subscriptionsHeader": "Subscriptions",
-      "successfullyCreatedUser": "User successfully created",
       "successfullyUpdatedUser": "User successfully updated",
       "Unknown": "Unknown",
       "userDataTitle": "User Data",

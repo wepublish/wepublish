@@ -928,9 +928,7 @@
       "sendLoginLink": "Login-Link per E-Mail versenden?",
       "sendLoginLinkContent": "Willst du {{email}} einen Link senden, mit dem sich {{firstName}} {{name}} mit den bestehenden Rechten einloggen kann?"
     },
-    "createOrUpdateUserPassword": {
-      "unexpectedErrorNoUserFound": "Unerwarteter Fehler: kein User gefunden"
-    },
+    "createOrUpdateUserPassword": {},
     "currency": {
       "chf": "chf"
     },
@@ -1178,7 +1176,6 @@
       "invalidUrlErrorMessage": "Bitte eine gültige URL eingeben",
       "minimalAmountPerMonth": "Der Minimalbetrag / Monat ist {{amount}} {{currency}}.",
       "noAmountErrorMessage": "Der Betrag ist 5, wenn du nichts eingibst",
-      "noEmailErrorMessage": "Bitte E-Mail eingeben",
       "noMemberPlanErrorMessage": "Bitte gib den Abo-Plan ein",
       "noNameErrorMessage": "Bitte Namen eingeben",
       "noPasswordErrorMessage": "Bitte Passwort eingeben",
@@ -3328,10 +3325,10 @@
       "confirm": "Bestätigen",
       "country": "Land",
       "createNewUser": "Neue:n Benutzer:in erstellen",
+      "editTitle": "{{name}} bearbeiten",
       "emailQuality": "E-Mail-Status: {{level}} – {{reason}}, seit {{since}}",
       "deleteUser": "Benutzer:in löschen?",
       "email": "E-Mail",
-      "errorCreatingUser": "Benutzer:in konnte nicht erstellt werden. Unerwarteter Fehler: {{error}}",
       "errorOnUpdate": "Fehler beim Aktualisieren der Benutzerdaten: {{error}}",
       "firstName": "Vorname",
       "flair": "Funktionsbeschreibung",
@@ -3348,6 +3345,7 @@
       "totpExemptWarning": "⚠️ SICHERHEITSWARNUNG ⚠️\n\nDu bist dabei, die Zwei-Faktor-Authentifizierungspflicht für diesen Benutzer zu DEAKTIVIEREN!\n\nDies reduziert die Sicherheit dieses Kontos erheblich. Der Benutzer kann sich nur mit einem Passwort im Editor anmelden, ohne einen zweiten Faktor.\n\nDies sollte nur in Ausnahmefällen verwendet werden.\n\nBist du sicher, dass du fortfahren möchtest?",
       "managedByWepublishLogin": "Dieses Konto gehört zum We.Publish-Team und wird über die We.Publish-Anmeldung verwaltet. Es kann hier nicht geändert, deaktiviert oder gelöscht werden.",
       "properties": "Eigenschaften",
+      "addProperty": "Eigenschaft hinzufügen",
       "resetPassword": "Passwort zurücksetzen",
       "resetPasswordFor": "Passwort für {{userName}} zurücksetzen",
       "selectUserImage": "Profilbild wählen",
@@ -3358,7 +3356,6 @@
       "streetAddress2": "Strasse 2",
       "streetAddress2Number": "Hausnummer",
       "subscriptionsHeader": "Abonnements",
-      "successfullyCreatedUser": "Benutzer:in erstellt",
       "successfullyUpdatedUser": "Benutzerdaten aktualisiert",
       "Unknown": "Unbekannt",
       "userDataTitle": "Benutzerdaten",
