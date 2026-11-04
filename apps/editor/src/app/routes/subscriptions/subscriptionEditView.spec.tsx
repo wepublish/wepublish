@@ -1,596 +1,965 @@
-import '@testing-library/jest-dom/vitest';
-
-import { useQuery } from '@apollo/client/react';
-import { createTheme, ThemeProvider } from '@mui/material';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import type { MockLink } from '@apollo/client/testing';
+import { screen, waitFor, within } from '@testing-library/react';
+import type { UserEvent } from '@testing-library/user-event';
 import {
+  type FullMemberPlanFragment,
+  type FullPaymentMethodFragment,
+  type FullSubscriptionFragment,
+  type InvoicesQuery,
+  type PaymentMethodListQuery,
+  type SubscriptionQuery,
+  type UserQuery,
+  ActionMailNoMailReason,
+  CancelSubscriptionDocument,
+  CreateSubscriptionDocument,
+  FeaturesDocument,
+  Currency,
   InvoicesDocument,
-  MemberPlanListDocument,
+  PaymentMethodChangeKind,
+  PaymentMethodChangeState,
   PaymentMethodListDocument,
+  PaymentPeriodicity,
   ReactivateSubscriptionDocument,
+  RenewSubscriptionDocument,
   RevertSubscriptionUpgradeDocument,
+  SubscriptionCancellationMailDocument,
+  SubscriptionCreationMailDocument,
+  SubscriptionDeactivationReason,
   SubscriptionDocument,
   UpdateSubscriptionDocument,
+  UserDocument,
 } from '@wepublish/editor/api';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import type { Mock } from 'vitest';
+import {
+  getFieldByLabel,
+  memberPlanFixture,
+  memberPlanListMock,
+  queryFieldByLabel,
+  renderFormRoutes,
+  userFixture,
+  userListMock,
+} from '@wepublish/form/editor/testing';
+import {
+  CanCancelSubscription,
+  CanCreateSubscription,
+  CanGetSubscription,
+  CanGetSubscriptions,
+} from '@wepublish/permissions';
+import {
+  type AuthContextState,
+  AuthContext,
+  FeaturesProvider,
+} from '@wepublish/ui/editor';
+import type { ReactNode } from 'react';
 
 import { SubscriptionEditView } from './subscriptionEditView';
 
-const { mutationFor, queryStore } = vi.hoisted(() => {
-  const mutations = new Map<unknown, Mock>();
+type Mock = MockLink.MockedResponse;
 
-  return {
-    queryStore: new Map<unknown, unknown>(),
-    mutationFor: (document: unknown) => {
-      if (!mutations.has(document)) {
-        mutations.set(
-          document,
-          vi.fn(async () => ({ data: {} }))
-        );
-      }
+const timestamp = '2026-01-02T10:00:00.000Z';
 
-      return mutations.get(document) as Mock;
+const yearlyPlan: FullMemberPlanFragment = {
+  ...memberPlanFixture('plan-1', 'Jahresabo'),
+  extendable: true,
+};
+
+const trialPlan: FullMemberPlanFragment = {
+  ...memberPlanFixture('plan-trial', 'Probeabo'),
+  extendable: false,
+  maxCount: 1,
+  periodicityPricing: [
+    {
+      __typename: 'PeriodicityPrice',
+      periodicity: PaymentPeriodicity.Yearly,
+      label: null,
+      amountMin: 2400,
+      amountTarget: null,
+      amountMax: null,
+      printIssues: null,
     },
-  };
+  ],
+};
+
+const monthlyOnlyPlan: FullMemberPlanFragment = {
+  ...memberPlanFixture('plan-monthly', 'Monatsabo'),
+  extendable: true,
+  defaultPaymentPeriodicity: null,
+  periodicityPricing: [
+    {
+      __typename: 'PeriodicityPrice',
+      periodicity: PaymentPeriodicity.Monthly,
+      label: null,
+      amountMin: 1000,
+      amountTarget: null,
+      amountMax: null,
+      printIssues: null,
+    },
+  ],
+};
+
+const flexiblePlan: FullMemberPlanFragment = {
+  ...memberPlanFixture('plan-flexible', 'Flexabo'),
+  extendable: true,
+  defaultPaymentPeriodicity: PaymentPeriodicity.Quarterly,
+  periodicityPricing: [PaymentPeriodicity.Monthly, PaymentPeriodicity.Quarterly].map(
+    periodicity => ({
+      __typename: 'PeriodicityPrice' as const,
+      periodicity,
+      label: null,
+      amountMin: periodicity === PaymentPeriodicity.Monthly ? 1000 : 2700,
+      amountTarget: null,
+      amountMax: null,
+      printIssues: null,
+    })
+  ),
+};
+
+const paymentMethod = (
+  id: string,
+  name: string
+): FullPaymentMethodFragment => ({
+  __typename: 'PaymentMethod',
+  id,
+  name,
+  slug: id,
+  createdAt: timestamp,
+  modifiedAt: timestamp,
+  gracePeriod: 0,
+  description: '',
+  active: true,
+  paymentProvider: null,
+  image: null,
 });
 
-vi.mock('@apollo/client/react', async importOriginal => ({
-  ...(await importOriginal<typeof import('@apollo/client/react')>()),
-  useQuery: vi.fn(),
-  useLazyQuery: () => [vi.fn(), { loading: false }],
-  useApolloClient: () => ({
-    query: async ({ query }: { query: unknown }) => ({
-      data: (queryStore.get(query) as { data?: unknown })?.data,
-    }),
-  }),
-  useMutation: (document: unknown) => [
-    mutationFor(document),
-    { loading: false },
-  ],
-}));
+const creditCard = paymentMethod('payment-method-1', 'Kreditkarte');
+const invoice = paymentMethod('payment-method-2', 'Rechnung');
 
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({
-    t: (key: string) => key,
-    i18n: { language: 'en' },
-  }),
-}));
+const member = userFixture('user-1', 'Max', 'Muster', 'max@test.ch');
 
-const enabledFeatures = new Set<string>();
+type Loaded = SubscriptionQuery['subscription'];
 
-vi.mock('@wepublish/ui/editor', async importOriginal => ({
-  ...(await importOriginal<typeof import('@wepublish/ui/editor')>()),
-  useFeature: (feature: string) => enabledFeatures.has(feature),
-  // The permission wrappers would otherwise need an authenticated session.
-  createCheckedPermissionComponent: () => (component: unknown) => component,
-  PermissionControl: ({ children }: { children: React.ReactNode }) => children,
-  useAuthorisation: () => true,
-}));
-
-const mockedUseQuery = useQuery as unknown as Mock;
-
-const memberPlan = {
-  id: 'plan-1',
-  name: 'Yearly',
-  slug: 'yearly',
-  active: true,
-  currency: 'CHF',
-  extendable: true,
-  tags: [],
-  periodicityPricing: [],
-  availablePaymentMethods: [],
-};
-
-const lifelongPlan = {
-  ...memberPlan,
-  id: 'plan-lifelong',
-  name: 'Lifelong',
-  slug: 'lifelong',
-  periodicityPricing: [{ periodicity: 'lifetime', amountMin: 0 }],
-  defaultPaymentPeriodicity: null,
-};
-
-const monthlyOrYearlyPlan = {
-  ...memberPlan,
-  id: 'plan-monthly-or-yearly',
-  name: 'Monthly or yearly',
-  slug: 'monthly-or-yearly',
-  periodicityPricing: [
-    { periodicity: 'yearly', amountMin: 12000 },
-    { periodicity: 'monthly', amountMin: 1100 },
-  ],
-  defaultPaymentPeriodicity: 'monthly',
-};
-
-const paymentMethod = {
-  id: 'payment-method-1',
-  name: 'Credit Card',
-  slug: 'credit-card',
-  active: true,
-  gracePeriod: 0,
-};
-
-const subscription = (
-  deactivation: unknown,
-  canRevertUpgrade = false,
-  pendingPaymentMethodChange: unknown = null,
-  extra: Record<string, unknown> = {}
-) => ({
-  importedAt: null,
-  legacy: false,
-  canRevertUpgrade,
-  pendingPaymentMethodChange,
+const subscriptionFixture = (overrides: Partial<Loaded> = {}): Loaded => ({
+  __typename: 'PublicSubscription',
   id: 'subscription-1',
-  createdAt: '2026-01-02T10:00:00.000Z',
-  modifiedAt: '2026-01-02T10:00:00.000Z',
+  createdAt: timestamp,
+  modifiedAt: timestamp,
   confirmed: true,
   user: {
-    id: 'user-1',
-    name: 'Muster',
-    firstName: 'Max',
-    email: 'max@test.ch',
+    __typename: 'User',
+    id: member.id,
+    name: member.name,
+    firstName: member.firstName,
   },
-  memberPlan,
-  paymentPeriodicity: 'yearly',
+  memberPlan: yearlyPlan,
+  paymentPeriodicity: PaymentPeriodicity.Yearly,
   monthlyAmount: 500,
   autoRenew: true,
-  startsAt: '2026-01-02T10:00:00.000Z',
+  startsAt: timestamp,
   paidUntil: '2027-01-02T10:00:00.000Z',
-  properties: [],
-  paymentMethod,
-  deactivation,
+  properties: [
+    { __typename: 'Property', key: 'source', value: 'web', public: false },
+  ],
+  paymentMethod: creditCard,
+  deactivation: null,
   extendable: true,
-  currency: 'CHF',
+  canRevertUpgrade: false,
+  currency: Currency.Chf,
   goodie: null,
+  pendingPaymentMethodChange: null,
   periods: [],
   firstPrintIssueFrom: null,
-  ...extra,
+  importedAt: null,
+  legacy: false,
+  ...overrides,
 });
 
-const mockQueries = (
-  deactivation: unknown,
-  canRevertUpgrade = false,
-  pendingPaymentMethodChange: unknown = null,
-  extra: Record<string, unknown> = {}
-) => {
-  // The results have to be referentially stable, the view reacts to them in effects.
-  const refetch = vi.fn();
-  const results = new Map<unknown, unknown>([
-    [
-      SubscriptionDocument,
-      {
-        loading: false,
-        refetch,
-        data: {
-          subscription: subscription(
-            deactivation,
-            canRevertUpgrade,
-            pendingPaymentMethodChange,
-            extra
-          ),
-        },
-      },
-    ],
-    [
-      InvoicesDocument,
-      { loading: false, refetch, data: { invoices: { nodes: [] } } },
-    ],
-    [
-      MemberPlanListDocument,
-      {
-        loading: false,
-        refetch,
-        data: {
-          memberPlans: {
-            nodes: [memberPlan, lifelongPlan, monthlyOrYearlyPlan],
-          },
-        },
-      },
-    ],
-    [
-      PaymentMethodListDocument,
-      { loading: false, refetch, data: { paymentMethods: [paymentMethod] } },
-    ],
-  ]);
-  const fallback = { loading: false, refetch, data: undefined };
-
-  queryStore.clear();
-  results.forEach((result, document) => queryStore.set(document, result));
-
-  mockedUseQuery.mockImplementation(
-    (document: unknown) => results.get(document) ?? fallback
-  );
+const pastDeactivation = {
+  __typename: 'SubscriptionDeactivation' as const,
+  date: '2026-02-01T10:00:00.000Z',
+  reason: SubscriptionDeactivationReason.None,
 };
 
-const theme = createTheme({ cssVariables: true });
+const anyVariables = () => true;
 
-const renderEditView = () =>
-  render(
-    <ThemeProvider theme={theme}>
-      <MemoryRouter initialEntries={['/subscriptions/edit/subscription-1']}>
-        <Routes>
-          <Route
-            path="/subscriptions/edit/:id"
-            element={<SubscriptionEditView />}
-          />
-        </Routes>
-      </MemoryRouter>
-    </ThemeProvider>
+const sent = {
+  update: vi.fn(),
+  create: vi.fn(),
+  cancel: vi.fn(),
+  reactivate: vi.fn(),
+  revert: vi.fn(),
+  renew: vi.fn(),
+};
+
+const subscriptionMock = (subscription: Loaded): Mock => ({
+  request: { query: SubscriptionDocument, variables: anyVariables },
+  maxUsageCount: Number.POSITIVE_INFINITY,
+  result: () => {
+    const data: SubscriptionQuery = { __typename: 'Query', subscription };
+
+    return { data };
+  },
+});
+
+const invoicesMock: Mock = {
+  request: { query: InvoicesDocument, variables: anyVariables },
+  maxUsageCount: Number.POSITIVE_INFINITY,
+  result: () => {
+    const data: InvoicesQuery = {
+      __typename: 'Query',
+      invoices: {
+        __typename: 'InvoiceConnection',
+        totalCount: 0,
+        nodes: [],
+        pageInfo: {
+          __typename: 'PageInfo',
+          hasNextPage: false,
+          hasPreviousPage: false,
+        },
+      },
+    };
+
+    return { data };
+  },
+};
+
+const paymentMethodsMock: Mock = {
+  request: { query: PaymentMethodListDocument, variables: anyVariables },
+  maxUsageCount: Number.POSITIVE_INFINITY,
+  result: () => {
+    const data: PaymentMethodListQuery = {
+      __typename: 'Query',
+      paymentMethods: [creditCard, invoice],
+    };
+
+    return { data };
+  },
+};
+
+const userMock: Mock = {
+  request: { query: UserDocument, variables: anyVariables },
+  maxUsageCount: Number.POSITIVE_INFINITY,
+  result: () => {
+    const data: UserQuery = { __typename: 'Query', user: member };
+
+    return { data };
+  },
+};
+
+const actionMail = {
+  __typename: 'ActionMail' as const,
+  event: 'SUBSCRIBE',
+  recipientEmail: 'max@test.ch',
+  mailTemplateId: null,
+  mailTemplateName: null,
+  noMailReason: ActionMailNoMailReason.NoTemplate,
+};
+
+const creationMailMock: Mock = {
+  request: { query: SubscriptionCreationMailDocument, variables: anyVariables },
+  maxUsageCount: Number.POSITIVE_INFINITY,
+  result: () => ({
+    data: { __typename: 'Query', subscriptionCreationMail: actionMail },
+  }),
+};
+
+const cancellationMailMock: Mock = {
+  request: {
+    query: SubscriptionCancellationMailDocument,
+    variables: anyVariables,
+  },
+  maxUsageCount: Number.POSITIVE_INFINITY,
+  result: () => ({
+    data: { __typename: 'Query', subscriptionCancellationMail: actionMail },
+  }),
+};
+
+const mutationMock = (
+  query: Mock['request']['query'],
+  field: string,
+  record: (variables: Record<string, unknown>) => void,
+  subscription: Loaded
+): Mock => ({
+  request: { query, variables: anyVariables },
+  maxUsageCount: Number.POSITIVE_INFINITY,
+  result: (variables: Record<string, unknown>) => {
+    record(JSON.parse(JSON.stringify(variables)));
+
+    return {
+      data: {
+        __typename: 'Mutation',
+        [field]: subscription as FullSubscriptionFragment,
+      },
+    };
+  },
+});
+
+const mocksFor = (subscription: Loaded) => [
+  subscriptionMock(subscription),
+  invoicesMock,
+  paymentMethodsMock,
+  userMock,
+  creationMailMock,
+  cancellationMailMock,
+  memberPlanListMock([yearlyPlan, trialPlan, monthlyOnlyPlan, flexiblePlan]),
+  userListMock([member]),
+  mutationMock(
+    UpdateSubscriptionDocument,
+    'updateSubscription',
+    sent.update,
+    subscription
+  ),
+  mutationMock(CreateSubscriptionDocument, 'createSubscription', sent.create, {
+    ...subscription,
+    id: 'subscription-new',
+  }),
+  mutationMock(
+    CancelSubscriptionDocument,
+    'cancelSubscription',
+    sent.cancel,
+    subscription
+  ),
+  mutationMock(
+    ReactivateSubscriptionDocument,
+    'reactivateSubscription',
+    sent.reactivate,
+    subscription
+  ),
+  mutationMock(
+    RevertSubscriptionUpgradeDocument,
+    'revertSubscriptionUpgrade',
+    sent.revert,
+    subscription
+  ),
+  mutationMock(
+    RenewSubscriptionDocument,
+    'renewSubscription',
+    sent.renew,
+    subscription
+  ),
+];
+
+const permissions = [
+  CanGetSubscription,
+  CanGetSubscriptions,
+  CanCreateSubscription,
+  CanCancelSubscription,
+];
+
+const admin: AuthContextState = {
+  session: {
+    email: 'admin@example.com',
+    sessionToken: 'session-token',
+    sessionRoles: [
+      {
+        __typename: 'UserRole',
+        id: 'admin',
+        name: 'admin',
+        description: null,
+        systemRole: false,
+        permissions: permissions.map(permission => ({
+          __typename: 'Permission' as const,
+          ...permission,
+        })),
+      },
+    ],
+  },
+};
+
+function Admin({ children }: { children: ReactNode }) {
+  return (
+    <AuthContext.Provider value={admin}>
+      <FeaturesProvider>{children}</FeaturesProvider>
+    </AuthContext.Provider>
+  );
+}
+
+const featuresMock = (features: string[]): Mock => ({
+  request: { query: FeaturesDocument },
+  maxUsageCount: Number.POSITIVE_INFINITY,
+  result: { data: { __typename: 'Query', features } },
+});
+
+const renderSubscription = (
+  route: string,
+  subscription: Loaded = subscriptionFixture(),
+  features: string[] = []
+) =>
+  renderFormRoutes(
+    {
+      '/subscriptions/create': <SubscriptionEditView />,
+      '/subscriptions/edit/:id': <SubscriptionEditView />,
+    },
+    {
+      route,
+      wrapper: Admin,
+      mocks: [featuresMock(features), ...mocksFor(subscription)],
+    }
   );
 
-const renderCreateView = () =>
-  render(
-    <ThemeProvider theme={theme}>
-      <MemoryRouter initialEntries={['/subscriptions/create']}>
-        <Routes>
-          <Route
-            path="/subscriptions/create"
-            element={<SubscriptionEditView />}
-          />
-        </Routes>
-      </MemoryRouter>
-    </ThemeProvider>
-  );
+const save = () => screen.getByTestId('saveButton');
+const saveAndClose = () => screen.getByTestId('saveAndCloseButton');
 
-const periodicityPicker = () =>
+const loadedVariables = {
+  id: 'subscription-1',
+  monthlyAmount: 500,
+  paymentPeriodicity: 'yearly',
+  autoRenew: true,
+  startsAt: timestamp,
+  properties: [{ key: 'source', value: 'web', public: false }],
+  extendable: true,
+  userID: 'user-1',
+  paymentMethodID: 'payment-method-1',
+  memberPlanID: 'plan-1',
+  firstPrintIssueFrom: null,
+};
+
+const loaded = () =>
+  screen.findByText('userSubscriptionEdit.deactivation.title.activated');
+
+const userField = () => getFieldByLabel(/^userSubscriptionEdit\.selectUser/);
+const memberPlanField = () =>
+  getFieldByLabel(/^userSubscriptionEdit\.selectMemberPlan/);
+const paymentMethodField = () =>
+  getFieldByLabel(/^userSubscriptionEdit\.paymentMethod/);
+const periodicityField = () =>
   screen.getByRole('combobox', {
-    name: /^memberPlanList.paymentPeriodicities/,
+    name: /^memberPlanList\.paymentPeriodicities/,
   });
+const firstPrintIssue = () =>
+  queryFieldByLabel(/^userSubscriptionEdit\.firstPrintIssueFrom/);
+const periodAmount = () =>
+  getFieldByLabel(/^userSubscriptionEdit\.periodAmount/);
 
-const choosePlan = (name: string) => {
-  fireEvent.mouseDown(
-    screen.getByRole('combobox', {
-      name: /^userSubscriptionEdit.selectMemberPlan/,
-    })
-  );
-  fireEvent.click(screen.getByRole('option', { name }));
+const pick = async (user: UserEvent, input: HTMLElement, name: string) => {
+  await user.click(input);
+  await user.click(await screen.findByRole('option', { name }));
 };
 
-const offeredPeriodicities = () => {
-  fireEvent.mouseDown(periodicityPicker());
-
-  return within(screen.getByRole('listbox'))
-    .getAllByRole('option')
-    .map(option => option.textContent);
+const typeAmount = async (user: UserEvent, amount: string) => {
+  await user.clear(periodAmount());
+  await user.type(periodAmount(), amount);
 };
 
 beforeEach(() => {
-  enabledFeatures.clear();
-  mockedUseQuery.mockReset();
-  mutationFor(ReactivateSubscriptionDocument).mockClear();
-  mutationFor(RevertSubscriptionUpgradeDocument).mockClear();
+  Object.values(sent).forEach(mock => mock.mockClear());
 });
 
 describe('SubscriptionEditView', () => {
-  describe('the first printed issue the reader chose («Abo-Start»)', () => {
-    const firstIssueField = () =>
-      screen.queryByRole('textbox', {
-        name: 'userSubscriptionEdit.firstPrintIssueFrom',
-      });
+  it('saves the loaded subscription with unchanged variables and stays', async () => {
+    const { user, currentPath } = renderSubscription(
+      '/subscriptions/edit/subscription-1'
+    );
 
-    it('shows and saves it where the print export is on', async () => {
-      enabledFeatures.add('print-export');
-      mockQueries(null, false, null, {
-        firstPrintIssueFrom: '2026-11-14T00:00:00.000Z',
-      });
-      renderEditView();
+    await loaded();
+    await user.click(save());
 
-      await screen.findByRole('checkbox', {
-        name: 'userSubscriptionEdit.autoRenew',
-      });
-      expect(firstIssueField()).toHaveValue('14.11.2026');
-
-      fireEvent.click(screen.getAllByRole('button', { name: 'save' })[0]!);
-
-      await vi.waitFor(() =>
-        expect(mutationFor(UpdateSubscriptionDocument)).toHaveBeenCalledWith(
-          expect.objectContaining({
-            variables: expect.objectContaining({
-              firstPrintIssueFrom: '2026-11-14T00:00:00.000Z',
-            }),
-          })
-        )
-      );
-    });
-
-    it('is not there without the print export', async () => {
-      mockQueries(null);
-      renderEditView();
-
-      await screen.findByRole('checkbox', {
-        name: 'userSubscriptionEdit.autoRenew',
-      });
-      expect(firstIssueField()).toBeNull();
-    });
+    await waitFor(() => expect(sent.update).toHaveBeenCalledTimes(1));
+    expect(sent.update.mock.calls[0][0]).toStrictEqual(loadedVariables);
+    expect(await screen.findByText('toast.updatedSuccess')).toBeInTheDocument();
+    expect(currentPath()).toBe('/subscriptions/edit/subscription-1');
   });
 
-  it('turns off auto renew when the subscription stops being extendable', async () => {
-    mockQueries(null);
-    renderEditView();
+  it('goes back to the list after save and close', async () => {
+    const { user, currentPath } = renderSubscription(
+      '/subscriptions/edit/subscription-1'
+    );
 
-    const autoRenew = await screen.findByRole('checkbox', {
-      name: 'userSubscriptionEdit.autoRenew',
-    });
-    expect(autoRenew).toBeChecked();
+    await loaded();
+    await user.click(saveAndClose());
 
-    fireEvent.click(
-      screen.getByRole('checkbox', { name: 'memberplanForm.extendableToggle' })
+    await waitFor(() => expect(currentPath()).toBe('/subscriptions'));
+    expect(sent.update).toHaveBeenCalledTimes(1);
+  });
+
+  it('goes back to the member after save and close when it came from there', async () => {
+    const { user, currentPath } = renderSubscription(
+      '/subscriptions/edit/subscription-1?userId=user-1'
+    );
+
+    await loaded();
+    await user.click(saveAndClose());
+
+    await waitFor(() => expect(currentPath()).toBe('/users/edit/user-1'));
+  });
+
+  it('is read-only once it is deactivated', async () => {
+    renderSubscription(
+      '/subscriptions/edit/subscription-1',
+      subscriptionFixture({ deactivation: pastDeactivation })
     );
 
     expect(
-      screen.queryByRole('checkbox', {
-        name: 'userSubscriptionEdit.autoRenew',
-      })
+      await screen.findByText(
+        'userSubscriptionEdit.reactivation.deactivatedSince'
+      )
+    ).toBeInTheDocument();
+    expect(await screen.findByText('form.view.readOnly')).toBeInTheDocument();
+    expect(screen.queryByTestId('saveButton')).toBeNull();
+    await waitFor(() => expect(periodAmount()).toBeDisabled());
+    expect(memberPlanField()).toBeDisabled();
+    expect(
+      screen.queryByText('userSubscriptionEdit.deactivation.title.activated')
     ).toBeNull();
-    expect(screen.queryByText('userSubscriptionEdit.renewNow')).toBeNull();
   });
 
   it('shows a payment method change the reader has not finished yet', async () => {
-    mockQueries(null, false, {
-      id: 'change-1',
-      kind: 'invoicePayment',
-      state: 'pending',
-      expiresAt: '2026-11-04T10:00:00.000Z',
-      paymentMethod: { id: 'payment-method-2', name: 'TWINT' },
-    });
-    renderEditView();
+    renderSubscription(
+      '/subscriptions/edit/subscription-1',
+      subscriptionFixture({
+        pendingPaymentMethodChange: {
+          __typename: 'SubscriptionPaymentMethodChange',
+          id: 'change-1',
+          kind: PaymentMethodChangeKind.InvoicePayment,
+          state: PaymentMethodChangeState.Pending,
+          createdAt: timestamp,
+          expiresAt: '2026-11-04T10:00:00.000Z',
+          paymentMethod: {
+            __typename: 'PaymentMethod',
+            id: 'payment-method-2',
+            name: 'TWINT',
+          },
+        },
+      })
+    );
 
     expect(
       await screen.findByText(
         'userSubscriptionEdit.paymentMethodChange.pending'
       )
-    ).toBeTruthy();
+    ).toBeInTheDocument();
   });
 
-  describe('imported subscriptions', () => {
-    const importedAt = '2026-11-01T08:00:00.000Z';
+  it('offers no reactivation or upgrade revert for a running subscription', async () => {
+    renderSubscription('/subscriptions/edit/subscription-1');
 
-    afterEach(() => {
-      enabledFeatures.clear();
-    });
+    await loaded();
 
-    it('says that a subscription is a legacy one', async () => {
-      enabledFeatures.add('legacy-subscriptions');
-      mockQueries(null, false, null, { importedAt, legacy: true });
-      renderEditView();
-
-      expect(
-        await screen.findByText('userSubscriptionEdit.imported.legacy')
-      ).toBeTruthy();
-    });
-
-    it('says that an imported subscription was since paid for here', async () => {
-      enabledFeatures.add('legacy-subscriptions');
-      mockQueries(null, false, null, { importedAt, legacy: false });
-      renderEditView();
-
-      expect(
-        await screen.findByText('userSubscriptionEdit.imported.paidHere')
-      ).toBeTruthy();
-    });
-
-    it('says nothing about a subscription created here', async () => {
-      enabledFeatures.add('legacy-subscriptions');
-      mockQueries(null);
-      renderEditView();
-
-      await screen.findByText(
-        'userSubscriptionEdit.deactivation.title.activated'
-      );
-      expect(screen.queryByText(/userSubscriptionEdit\.imported/)).toBeNull();
-    });
-
-    it('says nothing while the feature is off', async () => {
-      mockQueries(null, false, null, { importedAt, legacy: true });
-      renderEditView();
-
-      await screen.findByText(
-        'userSubscriptionEdit.deactivation.title.activated'
-      );
-      expect(screen.queryByText(/userSubscriptionEdit\.imported/)).toBeNull();
-    });
-  });
-
-  it('shows no payment method change when there is none', async () => {
-    mockQueries(null);
-    renderEditView();
-
-    await screen.findByText(
-      'userSubscriptionEdit.deactivation.title.activated'
-    );
+    expect(screen.queryByTestId('reactivateSubscription')).toBeNull();
+    expect(screen.queryByTestId('revertSubscriptionUpgrade')).toBeNull();
     expect(
       screen.queryByText('userSubscriptionEdit.paymentMethodChange.pending')
     ).toBeNull();
   });
 
-  it('names every field after the label shown above it', async () => {
-    mockQueries(null);
-    renderEditView();
-
-    await screen.findByRole('checkbox', {
-      name: 'userSubscriptionEdit.autoRenew',
-    });
-
-    expect(
-      screen.getByRole('combobox', { name: /^userSubscriptionEdit.selectUser/ })
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('combobox', {
-        name: /^userSubscriptionEdit.selectMemberPlan/,
-      })
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('combobox', {
-        name: /^memberPlanList.paymentPeriodicities/,
-      })
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('combobox', {
-        name: /^userSubscriptionEdit.paymentMethod/,
-      })
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('textbox', {
-        name: /^userSubscriptionEdit.periodAmount/,
-      })
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('textbox', { name: 'userSubscriptionEdit.startsAt' })
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('textbox', { name: 'userSubscriptionEdit.paidUntil' })
-    ).toBeInTheDocument();
-  });
-
-  it('marks the required pickers as required without native validation', async () => {
-    mockQueries(null);
-    const { container } = renderEditView();
-
-    await screen.findByRole('checkbox', {
-      name: 'userSubscriptionEdit.autoRenew',
-    });
-
-    for (const name of [
-      'userSubscriptionEdit.selectMemberPlan',
-      'memberPlanList.paymentPeriodicities',
-      'userSubscriptionEdit.paymentMethod',
-    ]) {
-      expect(screen.getByRole('combobox', { name })).toBeRequired();
-    }
-    expect(container.querySelector('form')).toHaveAttribute('novalidate');
-  });
-
-  it('offers no reactivation for a running subscription', async () => {
-    mockQueries(null);
-    renderEditView();
-
-    expect(
-      await screen.findByText(
-        'userSubscriptionEdit.deactivation.title.activated'
-      )
-    ).toBeTruthy();
-    expect(screen.queryByTestId('reactivateSubscription')).toBeNull();
-  });
-
   it('reactivates a deactivated subscription after confirmation', async () => {
-    mockQueries({ date: '2026-02-01T10:00:00.000Z', reason: 'none' });
-    renderEditView();
+    const { user } = renderSubscription(
+      '/subscriptions/edit/subscription-1',
+      subscriptionFixture({ deactivation: pastDeactivation })
+    );
 
-    fireEvent.click(await screen.findByTestId('reactivateSubscription'));
+    await user.click(await screen.findByTestId('reactivateSubscription'));
 
-    const reactivate = mutationFor(ReactivateSubscriptionDocument);
-    expect(reactivate).not.toHaveBeenCalled();
+    expect(sent.reactivate).not.toHaveBeenCalled();
 
-    fireEvent.click(
+    await user.click(
       await screen.findByText('userSubscriptionEdit.reactivation.confirm')
     );
 
-    expect(reactivate).toHaveBeenCalledWith({
-      variables: { id: 'subscription-1' },
-    });
-  });
-
-  it('offers no upgrade revert when the upgrade has been paid', async () => {
-    mockQueries({ date: '2026-02-01T10:00:00.000Z', reason: 'none' }, false);
-    renderEditView();
-
-    expect(await screen.findByTestId('reactivateSubscription')).toBeTruthy();
-    expect(screen.queryByTestId('revertSubscriptionUpgrade')).toBeNull();
+    await waitFor(() =>
+      expect(sent.reactivate).toHaveBeenCalledWith({ id: 'subscription-1' })
+    );
   });
 
   it('reverts an unpaid upgrade after confirmation', async () => {
-    mockQueries(
-      {
-        date: '2026-02-01T10:00:00.000Z',
-        reason: 'userReplacedSubscription',
-      },
-      true
-    );
-    renderEditView();
-
-    fireEvent.click(await screen.findByTestId('revertSubscriptionUpgrade'));
-
-    const revert = mutationFor(RevertSubscriptionUpgradeDocument);
-    expect(revert).not.toHaveBeenCalled();
-
-    fireEvent.click(
-      await screen.findByText('userSubscriptionEdit.revertUpgrade.confirm')
+    const { user } = renderSubscription(
+      '/subscriptions/edit/subscription-1',
+      subscriptionFixture({
+        canRevertUpgrade: true,
+        deactivation: {
+          ...pastDeactivation,
+          reason: SubscriptionDeactivationReason.UserReplacedSubscription,
+        },
+      })
     );
 
-    expect(revert).toHaveBeenCalledWith({
-      variables: { id: 'subscription-1' },
+    await user.click(await screen.findByTestId('revertSubscriptionUpgrade'));
+
+    expect(sent.revert).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('reactivateSubscription')).toBeNull();
+
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: 'userSubscriptionEdit.revertUpgrade.confirm',
+      })
+    );
+
+    await waitFor(() =>
+      expect(sent.revert).toHaveBeenCalledWith({ id: 'subscription-1' })
+    );
+  });
+
+  it('renews an extendable subscription after confirmation', async () => {
+    const { user } = renderSubscription('/subscriptions/edit/subscription-1');
+
+    await loaded();
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'userSubscriptionEdit.renewNow',
+      })
+    );
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: 'userSubscriptionEdit.renewNow',
+      })
+    );
+
+    await waitFor(() =>
+      expect(sent.renew).toHaveBeenCalledWith({ id: 'subscription-1' })
+    );
+  });
+
+  it('turns off auto renew when the subscription stops being extendable', async () => {
+    const { user } = renderSubscription('/subscriptions/edit/subscription-1');
+
+    await loaded();
+
+    const autoRenew = await screen.findByRole('checkbox', {
+      name: /^userSubscriptionEdit\.autoRenew/,
+    });
+
+    expect(autoRenew).toBeChecked();
+
+    await user.click(
+      screen.getByRole('checkbox', {
+        name: /^memberplanForm\.extendableToggle/,
+      })
+    );
+
+    expect(
+      screen.queryByRole('checkbox', {
+        name: /^userSubscriptionEdit\.autoRenew/,
+      })
+    ).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'userSubscriptionEdit.renewNow' })
+    ).toBeNull();
+
+    await user.click(save());
+
+    await waitFor(() => expect(sent.update).toHaveBeenCalledTimes(1));
+    expect(sent.update.mock.calls[0][0]).toStrictEqual({
+      ...loadedVariables,
+      extendable: false,
+      autoRenew: false,
+    });
+  });
+
+  it('shows the loaded subscription in its sections', async () => {
+    renderSubscription('/subscriptions/edit/subscription-1');
+
+    await loaded();
+
+    await waitFor(() => expect(userField()).toHaveValue('Max Muster '));
+    expect(memberPlanField()).toHaveValue('Jahresabo');
+    expect(paymentMethodField()).toHaveValue('Kreditkarte');
+    expect(periodAmount()).toHaveValue('60.00');
+    expect(
+      screen.getByRole('region', { name: 'subscriptionEditView.detailsTitle' })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('region', { name: 'subscriptionEditView.renewalTitle' })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('region', { name: 'invoice.panel.invoiceHistory' })
+    ).toBeInTheDocument();
+  });
+
+  it('saves a new amount per payment interval as a monthly amount', async () => {
+    const { user } = renderSubscription('/subscriptions/edit/subscription-1');
+
+    await loaded();
+    await typeAmount(user, '120');
+    await user.click(save());
+
+    await waitFor(() => expect(sent.update).toHaveBeenCalledTimes(1));
+    expect(sent.update.mock.calls[0][0]).toStrictEqual({
+      ...loadedVariables,
+      monthlyAmount: 1000,
+    });
+  });
+
+  it('takes over the price and renewal of a newly picked plan', async () => {
+    const { user } = renderSubscription('/subscriptions/edit/subscription-1');
+
+    await loaded();
+    await pick(user, memberPlanField(), 'Probeabo');
+
+    await waitFor(() => expect(periodAmount()).toHaveValue('24.00'));
+    expect(
+      await screen.findByText('subscriptionEditView.extendableWasChanged')
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('checkbox', {
+        name: /^memberplanForm\.extendableToggle/,
+      })
+    ).not.toBeChecked();
+    expect(
+      screen.getByText('subscriptionEditView.trialSubscriptionConfigured')
+    ).toBeInTheDocument();
+
+    await user.click(save());
+
+    await waitFor(() => expect(sent.update).toHaveBeenCalledTimes(1));
+    expect(sent.update.mock.calls[0][0]).toStrictEqual({
+      ...loadedVariables,
+      memberPlanID: 'plan-trial',
+      monthlyAmount: 200,
+      extendable: false,
+      autoRenew: false,
+    });
+  });
+
+  describe('the first printed issue', () => {
+    it('shows and saves it where the print export is on', async () => {
+      const { user } = renderSubscription(
+        '/subscriptions/edit/subscription-1',
+        subscriptionFixture({ firstPrintIssueFrom: '2026-11-14T00:00:00.000Z' }),
+        ['print-export']
+      );
+
+      await loaded();
+      await waitFor(() => expect(firstPrintIssue()).toHaveValue('14.11.2026'));
+      await user.click(save());
+
+      await waitFor(() => expect(sent.update).toHaveBeenCalledTimes(1));
+      expect(sent.update.mock.calls[0][0]).toStrictEqual({
+        ...loadedVariables,
+        firstPrintIssueFrom: '2026-11-14T00:00:00.000Z',
+      });
+    });
+
+    it('is not there without the print export', async () => {
+      renderSubscription('/subscriptions/edit/subscription-1');
+
+      await loaded();
+
+      expect(firstPrintIssue()).not.toBeInTheDocument();
+    });
+  });
+
+  describe('an imported subscription', () => {
+    const imported = (legacy: boolean) =>
+      subscriptionFixture({ importedAt: '2026-03-01T00:00:00.000Z', legacy });
+
+    it('says that a subscription is a legacy one', async () => {
+      renderSubscription('/subscriptions/edit/subscription-1', imported(true), [
+        'legacy-subscriptions',
+      ]);
+
+      expect(
+        await screen.findByText('userSubscriptionEdit.imported.legacy')
+      ).toBeInTheDocument();
+    });
+
+    it('says that an imported subscription was since paid for here', async () => {
+      renderSubscription(
+        '/subscriptions/edit/subscription-1',
+        imported(false),
+        ['legacy-subscriptions']
+      );
+
+      expect(
+        await screen.findByText('userSubscriptionEdit.imported.paidHere')
+      ).toBeInTheDocument();
+    });
+
+    it('says nothing about a subscription created here', async () => {
+      renderSubscription(
+        '/subscriptions/edit/subscription-1',
+        subscriptionFixture(),
+        ['legacy-subscriptions']
+      );
+
+      await loaded();
+
+      expect(
+        screen.queryByText(/^userSubscriptionEdit\.imported\./)
+      ).not.toBeInTheDocument();
+    });
+
+    it('says nothing while the feature is off', async () => {
+      renderSubscription('/subscriptions/edit/subscription-1', imported(true));
+
+      await loaded();
+
+      expect(
+        screen.queryByText(/^userSubscriptionEdit\.imported\./)
+      ).not.toBeInTheDocument();
     });
   });
 
   it('gives a new subscription the only periodicity of the chosen plan', async () => {
-    mockQueries(null);
-    renderCreateView();
+    const { user } = renderSubscription('/subscriptions/create');
 
-    await screen.findByRole('combobox', {
-      name: /^userSubscriptionEdit.selectMemberPlan/,
-    });
-    choosePlan('Lifelong');
+    await pick(user, memberPlanField(), 'Monatsabo');
 
-    expect(periodicityPicker()).toHaveTextContent(
-      'memberPlanList.paymentPeriodicity.lifetime'
+    await waitFor(() =>
+      expect(periodicityField()).toHaveTextContent(
+        'memberPlanList.paymentPeriodicity.monthly'
+      )
     );
-    expect(offeredPeriodicities()).toEqual([
-      'memberPlanList.paymentPeriodicity.lifetime',
-    ]);
+    expect(periodAmount()).toHaveValue('10.00');
   });
 
   it('gives a new subscription the default periodicity of a plan that offers several', async () => {
-    mockQueries(null);
-    renderCreateView();
+    const { user } = renderSubscription('/subscriptions/create');
 
-    await screen.findByRole('combobox', {
-      name: /^userSubscriptionEdit.selectMemberPlan/,
-    });
-    choosePlan('Monthly or yearly');
+    await pick(user, memberPlanField(), 'Flexabo');
 
-    expect(periodicityPicker()).toHaveTextContent(
-      'memberPlanList.paymentPeriodicity.monthly'
+    await waitFor(() =>
+      expect(periodicityField()).toHaveTextContent(
+        'memberPlanList.paymentPeriodicity.quarterly'
+      )
     );
-    expect(offeredPeriodicities()).toEqual([
+    expect(periodAmount()).toHaveValue('27.00');
+
+    await user.click(periodicityField());
+
+    expect(
+      screen.getAllByRole('option').map(option => option.textContent)
+    ).toEqual([
+      'memberPlanList.paymentPeriodicity.monthly',
+      'memberPlanList.paymentPeriodicity.quarterly',
+    ]);
+  });
+
+  it('still lists the periodicity of an existing subscription its plan does not offer', async () => {
+    const { user } = renderSubscription(
+      '/subscriptions/edit/subscription-1',
+      subscriptionFixture({
+        memberPlan: monthlyOnlyPlan,
+        paymentPeriodicity: PaymentPeriodicity.Yearly,
+      })
+    );
+
+    await loaded();
+    await user.click(periodicityField());
+
+    expect(
+      screen.getAllByRole('option').map(option => option.textContent)
+    ).toEqual([
       'memberPlanList.paymentPeriodicity.monthly',
       'memberPlanList.paymentPeriodicity.yearly',
     ]);
   });
 
-  it('prices a new subscription for the periodicity the plan gave it', async () => {
-    mockQueries(null);
-    renderCreateView();
+  it('refuses an amount below the minimum of the plan', async () => {
+    const { user } = renderSubscription('/subscriptions/edit/subscription-1');
 
-    await screen.findByRole('combobox', {
-      name: /^userSubscriptionEdit.selectMemberPlan/,
-    });
-    choosePlan('Monthly or yearly');
+    await loaded();
+    await pick(user, memberPlanField(), 'Probeabo');
+    await typeAmount(user, '10');
+    await user.click(save());
 
     expect(
-      screen.getByRole('textbox', {
-        name: /^userSubscriptionEdit.periodAmount/,
-      })
-    ).toHaveValue('11.00');
+      await screen.findByText('errorMessages.amountTooLowErrorMessage')
+    ).toBeInTheDocument();
+    expect(sent.update).not.toHaveBeenCalled();
   });
 
-  it('still lists the periodicity of an existing subscription its plan does not offer', async () => {
-    mockQueries(null, false, null, {
-      memberPlan: lifelongPlan,
-      paymentPeriodicity: 'yearly',
-    });
-    renderEditView();
-
-    await screen.findByRole('checkbox', {
-      name: 'userSubscriptionEdit.autoRenew',
-    });
-
-    expect(periodicityPicker()).toHaveTextContent(
-      'memberPlanList.paymentPeriodicity.yearly'
+  it('creates a subscription for the member it came from, after the mail question', async () => {
+    const { user, currentPath } = renderSubscription(
+      '/subscriptions/create?userId=user-1'
     );
-    expect(offeredPeriodicities()).toEqual([
-      'memberPlanList.paymentPeriodicity.yearly',
-      'memberPlanList.paymentPeriodicity.lifetime',
-    ]);
+
+    await waitFor(() =>
+      expect(userField()).toHaveValue('Max Muster | max@test.ch ')
+    );
+    expect(periodAmount()).toBeDisabled();
+    expect(queryFieldByLabel(/^userSubscriptionEdit\.paidUntil/)).toBeNull();
+    expect(
+      screen.queryByRole('region', { name: 'invoice.panel.invoiceHistory' })
+    ).toBeNull();
+
+    await pick(user, memberPlanField(), 'Jahresabo');
+    await pick(user, paymentMethodField(), 'Rechnung');
+    await typeAmount(user, '120');
+    await user.click(save());
+
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: 'ok',
+      })
+    );
+
+    await waitFor(() =>
+      expect(currentPath()).toBe('/subscriptions/edit/subscription-new')
+    );
+    expect(sent.create.mock.calls[0][0]).toStrictEqual({
+      monthlyAmount: 1000,
+      paymentPeriodicity: 'yearly',
+      autoRenew: false,
+      startsAt: expect.any(String),
+      properties: [],
+      extendable: true,
+      userID: 'user-1',
+      paymentMethodID: 'payment-method-2',
+      memberPlanID: 'plan-1',
+      skipMail: false,
+    });
+    expect(await screen.findByText('toast.createdSuccess')).toBeInTheDocument();
+  });
+
+  it('creates nothing when the mail question is cancelled', async () => {
+    const { user, currentPath } = renderSubscription(
+      '/subscriptions/create?userId=user-1'
+    );
+
+    await waitFor(() =>
+      expect(userField()).toHaveValue('Max Muster | max@test.ch ')
+    );
+    await pick(user, memberPlanField(), 'Jahresabo');
+    await pick(user, paymentMethodField(), 'Rechnung');
+    await user.click(save());
+    await screen.findByRole('dialog');
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => expect(save()).toBeEnabled());
+    expect(sent.create).not.toHaveBeenCalled();
+    expect(currentPath()).toBe('/subscriptions/create');
+    expect(screen.queryByText('toast.createdSuccess')).toBeNull();
+  });
+
+  it('asks for a member, a plan and a payment method', async () => {
+    const { user } = renderSubscription('/subscriptions/create');
+
+    await user.click(save());
+
+    await waitFor(() =>
+      expect(screen.getAllByText('form.errors.required')).toHaveLength(3)
+    );
+    expect(sent.create).not.toHaveBeenCalled();
+  });
+
+  it('deactivates the subscription after the mail question', async () => {
+    const { user } = renderSubscription('/subscriptions/edit/subscription-1');
+
+    await user.click(await loaded());
+
+    const panel = within(await screen.findByRole('dialog'));
+
+    await user.click(panel.getByRole('combobox'));
+    await user.click(
+      await screen.findByRole('option', {
+        name: 'userSubscriptionEdit.deactivation.reasonNone',
+      })
+    );
+    await user.click(
+      panel.getByRole('button', {
+        name: 'userSubscriptionEdit.deactivation.action.activated',
+      })
+    );
+    await user.click(
+      within(
+        await screen.findByRole('dialog', { name: 'actionMail.noMailTitle' })
+      ).getByRole('button', { name: 'ok' })
+    );
+
+    await waitFor(() =>
+      expect(sent.cancel).toHaveBeenCalledWith({
+        cancelSubscriptionId: 'subscription-1',
+        reason: 'none',
+        skipMail: false,
+      })
+    );
   });
 });

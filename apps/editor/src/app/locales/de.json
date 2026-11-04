@@ -923,7 +923,6 @@
       "deleteBody": "Soll «{{name}}» endgültig gelöscht werden? Die Entscheidungen der Nutzer:innen dazu verschwinden mit."
     },
     "create": "Erstellen",
-    "createAndClose": "Erstellen & Schliessen",
     "createOrEditUserPassword": {
       "sendLoginLink": "Login-Link per E-Mail versenden?",
       "sendLoginLinkContent": "Willst du {{email}} einen Link senden, mit dem sich {{firstName}} {{name}} mit den bestehenden Rechten einloggen kann?"
@@ -1176,12 +1175,9 @@
       "invalidUrlErrorMessage": "Bitte eine gültige URL eingeben",
       "minimalAmountPerMonth": "Der Minimalbetrag / Monat ist {{amount}} {{currency}}.",
       "noAmountErrorMessage": "Der Betrag ist 5, wenn du nichts eingibst",
-      "noMemberPlanErrorMessage": "Bitte gib den Abo-Plan ein",
       "noNameErrorMessage": "Bitte Namen eingeben",
       "noPasswordErrorMessage": "Bitte Passwort eingeben",
-      "noPaymentMethodErrorMessage": "Bitte gib eine Zahlungsmethode ein",
       "noPaymentPeriodicityErrorMessage": "Bitte gib das Zahlungsintervall ein",
-      "noUserErrorMessage": "Bitte wähle eine:n Benutzer:in",
       "passwordTooShortErrorMessage": "Das Passwort muss mindestens 12 Zeichen lang sein",
       "passwordCompromisedErrorMessage": "Dieses Passwort ist in einem Datenleck aufgetaucht. Bitte wähle ein anderes Passwort.",
       "required": "Dieses Feld ist erforderlich",
@@ -3457,7 +3453,6 @@
         },
         "date": "Deaktivierungsdatum",
         "help": "Deaktivierte Abonnements können bis zum «bezahlt bis»-Datum gebraucht werden. Aber sie werden nicht automatisch erneuert, auch wenn die automatische Erneuerung gewählt ist. Eine Deaktivierung kann im Editor wieder aufgehoben werden.",
-        "isDeactivated": "Das Abonnement ist seit {{date, ccc PP p}} deaktiviert und kann nicht mehr bearbeitet werden. Grund: {{reason}}. Es kann reaktiviert werden oder es kann ein neues Abo gelöst werden.",
         "cancellation": "Stornierungsdatum",
         "modalMessage": {
           "activated": "Willst du das Abonnement von «{{userName}}» mit der E-Mail-Adresse «{{userEmail}}» deaktivieren?"
@@ -3473,8 +3468,7 @@
         "reasonUserSelfDeactivated": "Benutzer:in will deaktivieren",
         "title": {
           "activated": "Abonnement deaktivieren"
-        },
-        "willBeDeactivated": "Das Abonnement wird am {{date, ccc PP p}} deaktiviert"
+        }
       },
       "imported": {
         "legacy": "Altabo: am {{date, PP}} importiert und hier noch nicht bezahlt.",
@@ -3714,6 +3708,8 @@
       "extendModalTitle": "Abo frühzeitig verlängern?",
       "extendModalBody": "Das Abo wird frühzeitig um die nächstmögliche Periode verlängert. Es wird eine Rechnung erstellt.",
       "detailsTitle": "Plan und Zahlung",
+      "openUser": "Benutzer:in öffnen",
+      "openMemberPlan": "Abo-Plan öffnen",
       "renewalTitle": "Laufzeit und Verlängerung"
     },
     "subscriptionListFilter": {
