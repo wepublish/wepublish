@@ -1,8 +1,8 @@
 import { PaymentProviderType } from '@wepublish/editor/api';
 
 import {
-  bexioTestMailboxFields,
   creatablePaymentProviderTypes,
+  isTestEnvironment,
 } from './paymentIntegrationForm';
 
 describe('creatablePaymentProviderTypes', () => {
@@ -26,20 +26,16 @@ describe('creatablePaymentProviderTypes', () => {
   });
 });
 
-describe('bexioTestMailboxFields', () => {
-  const t = (key: string) => key;
-
+describe('isTestEnvironment', () => {
   it('offers the test mailbox outside of production', () => {
-    expect(
-      bexioTestMailboxFields('review', t).map(field => field.name)
-    ).toEqual(['bexio_testMailbox']);
+    expect(isTestEnvironment('review')).toBe(true);
   });
 
   it('hides the test mailbox on production', () => {
-    expect(bexioTestMailboxFields('production', t)).toEqual([]);
+    expect(isTestEnvironment('production')).toBe(false);
   });
 
   it('hides the test mailbox when the environment is not declared', () => {
-    expect(bexioTestMailboxFields('', t)).toEqual([]);
+    expect(isTestEnvironment('')).toBe(false);
   });
 });

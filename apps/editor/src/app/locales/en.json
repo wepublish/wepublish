@@ -4317,6 +4317,7 @@
       "updateError": "Settings update failed",
       "noSettingsFound": "No settings found",
       "lastLoaded": "Last loaded",
+      "editSetting": "Edit {{name}}",
       "aiSettings": {
         "apiKey": "API Key",
         "systemPrompt": "System Prompt",
@@ -4343,6 +4344,10 @@
         "vatRate": "VAT Rate",
         "declineRenewals": "Decline renewals (simulate failed recurring payments)",
         "webhookEndpointSecret": "Webhook Endpoint Secret",
+        "credentials": "Credentials",
+        "provider": "Provider settings",
+        "bexioAccounting": "Bexio accounting",
+        "bexioInvoice": "Bexio invoice",
         "bexioUserId": "Bexio User ID",
         "bexioCountryId": "Bexio Country ID",
         "bexioUnitId": "Bexio Unit ID",
@@ -4489,7 +4494,10 @@
         "plausibleUrl": "Plausible URL",
         "plausibleUrlInfo": "Only needed for a self-hosted Plausible, e.g. https://plausible.example.com. Leave it empty to use plausible.io.",
         "umamiUrl": "Umami API URL",
-        "umamiUrlInfo": "Only needed for a self-hosted Umami, e.g. https://umami.example.com/api. Leave it empty to use Umami Cloud."
+        "umamiUrlInfo": "Only needed for a self-hosted Umami, e.g. https://umami.example.com/api. Leave it empty to use Umami Cloud.",
+        "url": "URL",
+        "plausibleSiteIdPlaceholder": "example.com",
+        "umamiWebsiteIdPlaceholder": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
       },
       "mailchimpSync": "Mailchimp Sync",
       "mailchimpSyncSettings": {

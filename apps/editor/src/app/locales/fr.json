@@ -4242,6 +4242,7 @@
       "updateError": "Échec de la mise à jour des paramètres",
       "noSettingsFound": "Aucun paramètre trouvé",
       "lastLoaded": "Dernier chargement",
+      "editSetting": "Modifier {{name}}",
       "aiSettings": {
         "apiKey": "Clé API",
         "systemPrompt": "Invite système (System Prompt)",
@@ -4268,6 +4269,10 @@
         "vatRate": "Taux de TVA",
         "declineRenewals": "Refuser les renouvellements (simuler des paiements récurrents échoués)",
         "webhookEndpointSecret": "Secret du point de terminaison du webhook",
+        "credentials": "Identifiants",
+        "provider": "Paramètres du prestataire",
+        "bexioAccounting": "Comptabilité Bexio",
+        "bexioInvoice": "Facture Bexio",
         "bexioUserId": "ID utilisateur Bexio",
         "bexioCountryId": "ID pays Bexio",
         "bexioUnitId": "ID unité Bexio",
@@ -4399,7 +4404,10 @@
         "plausibleUrl": "URL de Plausible",
         "plausibleUrlInfo": "Uniquement pour un Plausible auto-hébergé, p. ex. https://plausible.example.com. Laissez vide pour utiliser plausible.io.",
         "umamiUrl": "URL de l’API Umami",
-        "umamiUrlInfo": "Uniquement pour un Umami auto-hébergé, p. ex. https://umami.example.com/api. Laissez vide pour utiliser Umami Cloud."
+        "umamiUrlInfo": "Uniquement pour un Umami auto-hébergé, p. ex. https://umami.example.com/api. Laissez vide pour utiliser Umami Cloud.",
+        "url": "URL",
+        "plausibleSiteIdPlaceholder": "example.com",
+        "umamiWebsiteIdPlaceholder": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
       },
       "mailchimpSync": "Mailchimp Sync",
       "mailchimpSyncSettings": {
