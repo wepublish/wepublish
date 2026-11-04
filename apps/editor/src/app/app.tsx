@@ -34,7 +34,8 @@ import {
   LetterLayoutList,
   MailTemplateEdit,
   MailTemplateList,
-  MemberPlanEdit,
+  MemberPlanCreateView,
+  MemberPlanEditView,
   SubscriptionFlowOverview,
   SubscriptionFlowPage,
 } from '@wepublish/membership/editor';
@@ -992,7 +993,7 @@ function AppRoutes() {
           path="memberplans/create"
           element={
             <Base>
-              <MemberPlanEdit />
+              <MemberPlanCreateView />
             </Base>
           }
         />
@@ -1000,7 +1001,7 @@ function AppRoutes() {
           path="memberplans/edit/:id"
           element={
             <Base>
-              <MemberPlanEdit />
+              <MemberPlanEditView />
             </Base>
           }
         />
