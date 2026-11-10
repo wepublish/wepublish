@@ -134,3 +134,4 @@ Key variables for local development (set via `.env` or docker-compose):
 | `CLOUDFLARE_ACCOUNT_ID` / `CLOUDFLARE_API_TOKEN` | — | Same fallback for a `cloudflare` pdf renderer |
 | `REDIS_URL` | `redis://wepublish-local:…@localhost:6379/0` | Dragonfly for shared caches and coordination (`@wepublish/dragonfly/api`, api), the page cache (websites) and the link cache (media); unset = all caching per replica |
 | `REDIS_KEY_PREFIX` | `wepublish-local` | Required with `REDIS_URL`; every key must start with it |
+| `APP_NAME` | — | The medium (`bajour`, `tsri`, …), read by api, editor and websites; the api names its TOTP issuer after it and writes a new newsletter issue in the kit of that name (`libs/newsletter/email/src/lib/kits/`), eenews where there is none |
