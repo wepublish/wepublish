@@ -1,7 +1,7 @@
 import { useMutation } from '@apollo/client/react';
 import {
-  type TagType,
   TagDocument,
+  TagType,
   UpdateTagDocument,
 } from '@wepublish/editor/api';
 import { FormPage, useEditForm, useQueryLoader } from '@wepublish/form/editor';
@@ -37,7 +37,11 @@ export const TagEditForm = ({ id, type }: TagEditFormProps) => {
     paths: tagPaths(type),
     writePermissions: WRITE_PERMISSIONS,
     load,
-    fields: { color: { props: { presetColors } } },
+    fields: {
+      color: { props: { presetColors } },
+      // Only article tags have a page on the website (`/a/tag/<tag>`).
+      pageId: { hidden: type !== TagType.Article },
+    },
     save: values => updateTag({ variables: toUpdateTagVariables(id, values) }),
   });
 

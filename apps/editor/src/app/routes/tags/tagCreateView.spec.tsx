@@ -13,6 +13,7 @@ import {
 import {
   formSectionOf,
   getFieldByLabel,
+  queryFieldByLabel,
   renderFormRoutes,
 } from '@wepublish/form/editor/testing';
 import { CanGetTags } from '@wepublish/permissions';
@@ -116,6 +117,7 @@ const storedTag = (
   main: variables.main ?? false,
   url: `https://example.com/a/tag/${variables.tag}`,
   color: variables.color ?? null,
+  pageId: null,
 });
 
 const sent = vi.fn<(variables: CreateTagMutationVariables) => void>();
@@ -235,6 +237,13 @@ describe('TagCreateView', () => {
     );
     expect(screen.getByTestId('saveButton')).toBeInTheDocument();
     expect(screen.getByTestId('saveAndCloseButton')).toBeInTheDocument();
+  });
+
+  it('offers no tag page before the tag exists', () => {
+    renderCreateView();
+
+    expect(nameField()).toBeInTheDocument();
+    expect(queryFieldByLabel(/^tags\.overview\.page/)).not.toBeInTheDocument();
   });
 
   it('renders its sections as regions', () => {
