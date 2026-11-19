@@ -12,8 +12,11 @@ import {
   WebsiteSettingsDocument,
 } from '@wepublish/editor/api';
 import {
+  clearButtonOf,
   formSectionOf,
   getFieldByLabel,
+  pageFixture,
+  pageListMock,
   queryFieldByLabel,
   renderFormRoutes,
 } from '@wepublish/form/editor/testing';
@@ -115,6 +118,7 @@ const sport: FullTagFragment = {
   main: true,
   url: 'https://example.com/a/tag/sport',
   color: '#0e5c56',
+  pageId: null,
 };
 
 const theatre: FullTagFragment = {
@@ -126,7 +130,12 @@ const theatre: FullTagFragment = {
   main: false,
   url: 'https://example.com/a/tag/kleintheater',
   color: null,
+  pageId: null,
 };
+
+const dossier = pageFixture('page-1', 'Dossier');
+const landingPage = pageFixture('page-2', 'Landingpage');
+const pages = pageListMock([dossier, landingPage]);
 
 const viewer: AuthContextState = {
   session: {
@@ -262,7 +271,12 @@ const renderTypedEditView = (type: TagType) =>
     },
     {
       route: `${tagListOf[type]}/edit/tag-1`,
-      mocks: [websiteSettings, tagQuery({ ...sport, type }), updateTag()],
+      mocks: [
+        websiteSettings,
+        pages,
+        tagQuery({ ...sport, type }),
+        updateTag(),
+      ],
       wrapper: Translated,
     }
   );
@@ -285,7 +299,7 @@ const renderEditView = (
     },
     {
       route: '/articles/tags/edit/tag-1',
-      mocks: [websiteSettings, ...mocks],
+      mocks: [websiteSettings, pages, ...mocks],
       wrapper,
     }
   );
@@ -293,6 +307,8 @@ const renderEditView = (
 const nameField = () => getFieldByLabel(/^tags\.overview\.name/);
 
 const colorField = () => getFieldByLabel(/^tags\.overview\.color/);
+
+const pageField = () => getFieldByLabel(/^tags\.overview\.page/);
 
 const mainCheckbox = () =>
   screen.getByRole('checkbox', { name: /^tags\.overview\.markAsMain/ });
@@ -411,6 +427,7 @@ describe('TagEditView', () => {
         description: storedDescription,
         main: true,
         color: '#0e5c56',
+        pageId: null,
       },
     ]);
     expect(currentPath()).toBe('/articles/tags/edit/tag-1');
@@ -444,6 +461,7 @@ describe('TagEditView', () => {
       description: storedDescription,
       main: true,
       color: null,
+      pageId: null,
     });
   });
 
@@ -560,6 +578,68 @@ describe('TagEditView', () => {
     await waitFor(() => expect(sent).toHaveBeenCalledTimes(1));
     expect(sent).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'tag-1', tag: 'Sports' })
+    );
+  });
+
+  describe('tag page', () => {
+    it('shows the page the website shows instead of the article list', async () => {
+      renderEditView([tagQuery({ ...sport, pageId: 'page-1' }), updateTag()]);
+
+      await loaded();
+
+      await waitFor(() => expect(pageField()).toHaveValue('Dossier'));
+      expect(
+        formSectionOf('tags.form.sections.display').getByLabelText(
+          /^tags\.overview\.page/,
+          { selector: 'input' }
+        )
+      ).toBe(pageField());
+    });
+
+    it('saves the page picked for the tag', async () => {
+      const { user } = renderEditView();
+
+      await loaded();
+      await user.click(pageField());
+      await user.click(
+        await screen.findByRole('option', { name: 'Landingpage' })
+      );
+      await user.click(screen.getByTestId('saveButton'));
+
+      await waitFor(() => expect(sent).toHaveBeenCalledTimes(1));
+      expect(sent).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'tag-1', pageId: 'page-2' })
+      );
+    });
+
+    it('goes back to the article list when the page is cleared', async () => {
+      const { user } = renderEditView([
+        tagQuery({ ...sport, pageId: 'page-1' }),
+        updateTag(),
+      ]);
+
+      await loaded();
+      await waitFor(() => expect(pageField()).toHaveValue('Dossier'));
+      await user.click(await clearButtonOf(user, pageField()));
+      await user.click(screen.getByTestId('saveButton'));
+
+      await waitFor(() => expect(sent).toHaveBeenCalledTimes(1));
+      expect(sent).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'tag-1', pageId: null })
+      );
+    });
+
+    it.each([TagType.Page, TagType.Comment, TagType.Event, TagType.Author])(
+      'is not offered for %s tags, which have no tag page',
+      async type => {
+        renderTypedEditView(type);
+
+        await loaded();
+
+        expect(
+          queryFieldByLabel(/^tags\.overview\.page/)
+        ).not.toBeInTheDocument();
+      }
     );
   });
 

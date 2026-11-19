@@ -27,6 +27,10 @@ export const tagSchema = z.object({
     label: 'tags.overview.color',
     description: 'tags.overview.colorInfo',
   }),
+  pageId: formFields.page().nullish().meta({
+    label: 'tags.overview.page',
+    description: 'tags.overview.pageInfo',
+  }),
 });
 
 export const tagListPath: Record<TagType, string> = {
@@ -51,11 +55,13 @@ export const fromTag = ({
   description,
   main,
   color,
+  pageId,
 }: FullTagFragment): FormDefaultValues<typeof tagSchema> => ({
   tag: tag ?? '',
   description,
   main,
   color,
+  pageId,
 });
 
 export const toCreateTagVariables = (
@@ -71,11 +77,12 @@ export const toCreateTagVariables = (
 
 export const toUpdateTagVariables = (
   id: string,
-  { tag, description, main, color }: FormOutput<typeof tagSchema>
+  { tag, description, main, color, pageId }: FormOutput<typeof tagSchema>
 ): UpdateTagMutationVariables => ({
   id,
   tag,
   description: description ?? null,
   main,
   color: color || null,
+  pageId: pageId ?? null,
 });
