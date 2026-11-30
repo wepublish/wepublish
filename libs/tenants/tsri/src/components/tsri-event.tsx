@@ -4,8 +4,8 @@ import { EventSEO, EventWrapper } from '@wepublish/event/website';
 import { ImageWrapper } from '@wepublish/image/website';
 import {
   BuilderEventProps,
-  formatInSiteTimeZone,
-  isSameDayInSiteTimeZone,
+  isSameDayInTimeZone,
+  useTimeZone,
   useWebsiteBuilder,
 } from '@wepublish/website/builder';
 import { MdCalendarToday, MdLocationOn, MdTag } from 'react-icons/md';
@@ -75,6 +75,7 @@ export const TsriEvent = ({ data, className }: BuilderEventProps) => {
     blocks: { RichText, Title, Image },
     date,
   } = useWebsiteBuilder();
+  const timeZone = useTimeZone();
 
   if (!data?.event) {
     return null;
@@ -84,7 +85,7 @@ export const TsriEvent = ({ data, className }: BuilderEventProps) => {
   const startDate = new Date(event.startsAt);
   const endDate = event.endsAt ? new Date(event.endsAt) : null;
   const endsOnOtherDay =
-    !!endDate && !isSameDayInSiteTimeZone(startDate, endDate);
+    !!endDate && !isSameDayInTimeZone(startDate, endDate, timeZone);
 
   return (
     <TsriEventWrapper
@@ -119,7 +120,12 @@ export const TsriEvent = ({ data, className }: BuilderEventProps) => {
                 >
                   {endsOnOtherDay ?
                     date.format(endDate)
-                  : formatInSiteTimeZone(endDate, 'HH:mm')}
+                  : endDate.toLocaleTimeString('de-CH', {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                      timeZone,
+                    })
+                  }
                 </time>
               </>
             )}

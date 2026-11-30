@@ -11,7 +11,7 @@ import {
 import {
   BuilderRouterContext,
   Link,
-  SITE_TIME_ZONE,
+  useTimeZone,
 } from '@wepublish/website/builder';
 import { useContext } from 'react';
 import { MdChevronLeft } from 'react-icons/md';
@@ -132,7 +132,10 @@ const InvoiceBody = styled(ProfileCardBody)`
 const isUnpaid = (invoice: FullInvoiceFragment): boolean =>
   !invoice.canceledAt && !invoice.paidAt;
 
-const formatDate = (raw: string | null | undefined): string => {
+const formatDate = (
+  raw: string | null | undefined,
+  timeZone: string
+): string => {
   if (!raw) {
     return '–';
   }
@@ -141,7 +144,7 @@ const formatDate = (raw: string | null | undefined): string => {
     return '–';
   }
   return d.toLocaleDateString('de-CH', {
-    timeZone: SITE_TIME_ZONE,
+    timeZone,
     day: 'numeric',
     month: 'long',
     year: 'numeric',
@@ -149,6 +152,7 @@ const formatDate = (raw: string | null | undefined): string => {
 };
 
 export const EenewsSubscriptionDetail = () => {
+  const timeZone = useTimeZone();
   const id = useContext(BuilderRouterContext).query.id as string | undefined;
 
   const { data } = useQuery(SubscriptionsDocument, {
@@ -211,8 +215,8 @@ export const EenewsSubscriptionDetail = () => {
         </Eyebrow>
         <Title variant="sectionTitle">{subscription.memberPlan.name}</Title>
         <Lead variant="articleLeadTop">
-          {typeLabel} seit {formatDate(subscription.startsAt)} · CHF {amount} /
-          Monat.
+          {typeLabel} seit {formatDate(subscription.startsAt, timeZone)} · CHF{' '}
+          {amount} / Monat.
         </Lead>
       </Header>
 
@@ -253,13 +257,13 @@ export const EenewsSubscriptionDetail = () => {
             <MetaBlock>
               <MetaLabel variant="inputLabel">Nächste Zahlung</MetaLabel>
               <MetaValue variant="teaserMeta">
-                {formatDate(subscription.paidUntil)}
+                {formatDate(subscription.paidUntil, timeZone)}
               </MetaValue>
             </MetaBlock>
             <MetaBlock>
               <MetaLabel variant="inputLabel">{typeLabel} seit</MetaLabel>
               <MetaValue variant="teaserMeta">
-                {formatDate(subscription.startsAt)}
+                {formatDate(subscription.startsAt, timeZone)}
               </MetaValue>
             </MetaBlock>
             <MetaBlock>

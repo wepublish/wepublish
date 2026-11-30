@@ -1,5 +1,5 @@
 import {
-  formatInSiteTimeZone,
+  SITE_TIME_ZONE,
   WebsiteTenantConfig,
 } from '@wepublish/website/builder';
 import { fr } from 'date-fns/locale';
@@ -21,10 +21,22 @@ import { CourantTitleBlock } from './components/courant-title-block';
 import frOverridden from './locales/frOverridden.json';
 import { createCourantTheme } from './theme';
 
-const dateFormatter = (date: Date, includeTime = true) =>
-  includeTime ?
-    `${formatInSiteTimeZone(date, 'dd. MMMM yyyy', { locale: fr })} à ${formatInSiteTimeZone(date, 'HH:mm', { locale: fr })}`
-  : formatInSiteTimeZone(date, 'dd. MMMM yyyy', { locale: fr });
+const dateFormatter = (
+  date: Date,
+  includeTime = true,
+  timeZone = SITE_TIME_ZONE
+) => {
+  const day = date.toLocaleDateString('fr-CH', {
+    day: '2-digit',
+    month: 'long',
+    year: 'numeric',
+    timeZone,
+  });
+
+  return includeTime ?
+      `${day} à ${date.toLocaleTimeString('fr-CH', { hour: '2-digit', minute: '2-digit', timeZone })}`
+    : day;
+};
 
 /**
  * Framework-neutral tenant config: no `next/link` so the TanStack Start app

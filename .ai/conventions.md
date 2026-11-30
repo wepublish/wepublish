@@ -213,12 +213,16 @@ editor preview would otherwise always show header and footer.
 
 ### Website dates
 
-Format dates on the website in `SITE_TIME_ZONE` (Europe/Zurich) with
-`formatInSiteTimeZone` / `isSameDayInSiteTimeZone` from
-`@wepublish/website/builder`, or `toLocale*String({timeZone: SITE_TIME_ZONE})`.
-Never use plain date-fns `format`, `toDateString` or zone-less `toLocale*`: the
-server renders in UTC, and `suppressHydrationWarning` keeps that text, so
-visitors would see different days or times for the same date.
+Dates show in the visitor's browser time zone. The server can't know it, so the
+server render and the hydration pass use `SITE_TIME_ZONE` (Europe/Zurich) and
+React re-renders in the browser's zone right after (`useTimeZone()` from
+`@wepublish/website/builder`, a `useSyncExternalStore`). `date.format` from
+`useWebsiteBuilder()` already gets that zone; tenant formatters take it as their
+third argument. Anything else formats with Intl and `{timeZone: useTimeZone()}`
+(`isSameDayInTimeZone` for same-day checks). Never format a date without a
+zone during render (plain date-fns `format`, `toDateString`, zone-less
+`toLocale*`): the server runs in UTC and `suppressHydrationWarning` keeps its
+text, so visitors would see different days or times for the same date.
 
 ## File naming
 

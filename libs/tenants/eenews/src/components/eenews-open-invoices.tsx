@@ -3,7 +3,7 @@ import styled from '@emotion/styled';
 import { Typography } from '@mui/material';
 import { InvoiceListContainer } from '@wepublish/membership/website';
 import { FullInvoiceFragment, InvoicesDocument } from '@wepublish/website/api';
-import { Link, SITE_TIME_ZONE } from '@wepublish/website/builder';
+import { Link, useTimeZone } from '@wepublish/website/builder';
 import { MdChevronLeft } from 'react-icons/md';
 
 import {
@@ -27,7 +27,10 @@ const InvoiceBody = styled(ProfileCardBody)`
   }
 `;
 
-const formatDeadline = (raw: string | null | undefined): string => {
+const formatDeadline = (
+  raw: string | null | undefined,
+  timeZone: string
+): string => {
   if (!raw) {
     return '';
   }
@@ -36,13 +39,14 @@ const formatDeadline = (raw: string | null | undefined): string => {
     return '';
   }
   return d.toLocaleDateString('de-CH', {
-    timeZone: SITE_TIME_ZONE,
+    timeZone,
     day: 'numeric',
     month: 'long',
   });
 };
 
 export const OpenInvoicesCard = () => {
+  const timeZone = useTimeZone();
   const { data, loading } = useQuery(InvoicesDocument);
   const unpaid = (data?.userInvoices ?? []).filter(isUnpaid);
 
@@ -79,7 +83,7 @@ export const OpenInvoicesCard = () => {
             alert
             variant="teaserMeta"
           >
-            Bitte begleichen bis {formatDeadline(earliestDue)}
+            Bitte begleichen bis {formatDeadline(earliestDue, timeZone)}
           </ProfileCardAside>
         )}
       </ProfileCardHead>

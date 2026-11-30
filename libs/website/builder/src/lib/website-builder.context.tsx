@@ -10,6 +10,8 @@ import {
   useMemo,
 } from 'react';
 import { PartialDeep } from 'type-fest';
+
+import { useTimeZone } from './site-time-zone';
 import {
   BuilderArticleAuthorsProps,
   BuilderArticleDateProps,
@@ -276,7 +278,8 @@ export type WebsiteBuilderProps = {
   };
 
   date: {
-    format: (date: Date, includeTime?: boolean) => string;
+    /** `timeZone` is the zone to show the date in; `useWebsiteBuilder` passes it. */
+    format: (date: Date, includeTime?: boolean, timeZone?: string) => string;
   };
 
   meta: {
@@ -440,12 +443,27 @@ const WebsiteBuilderContext = createContext<WebsiteBuilderProps>({
   thirdParty: {},
 });
 
-export const useWebsiteBuilder = () => useContext(WebsiteBuilderContext);
+export const useWebsiteBuilder = () => {
+  const builder = useContext(WebsiteBuilderContext);
+  const timeZone = useTimeZone();
+
+  return useMemo(
+    () => ({
+      ...builder,
+      date: {
+        ...builder.date,
+        format: (date: Date, includeTime?: boolean) =>
+          builder.date.format(date, includeTime, timeZone),
+      },
+    }),
+    [builder, timeZone]
+  );
+};
 
 export const WebsiteBuilderProvider = memo<
   PropsWithChildren<PartialDeep<WebsiteBuilderProps>>
 >(({ children, ...components }) => {
-  const parentComponents = useWebsiteBuilder();
+  const parentComponents = useContext(WebsiteBuilderContext);
   const newComponents = useMemo(
     () =>
       ({

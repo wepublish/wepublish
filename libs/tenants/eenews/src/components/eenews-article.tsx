@@ -16,7 +16,7 @@ import {
   Image,
   Link,
   Paywall,
-  SITE_TIME_ZONE,
+  useTimeZone,
   useWebsiteBuilder,
   WebsiteBuilderProvider,
 } from '@wepublish/website/builder';
@@ -233,7 +233,10 @@ const RelatedGrid = styled('div')`
   }
 `;
 
-const formatDateDE = (raw: string | Date | null | undefined): string => {
+const formatDateDE = (
+  raw: string | Date | null | undefined,
+  timeZone: string
+): string => {
   if (!raw) {
     return '';
   }
@@ -242,7 +245,7 @@ const formatDateDE = (raw: string | Date | null | undefined): string => {
     return '';
   }
   return d.toLocaleDateString('de-CH', {
-    timeZone: SITE_TIME_ZONE,
+    timeZone,
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
@@ -257,6 +260,7 @@ export const EenewsArticle = ({
   className,
   children,
 }: BuilderArticleProps) => {
+  const timeZone = useTimeZone();
   const {
     blocks: { Teaser },
     Share,
@@ -290,7 +294,7 @@ export const EenewsArticle = ({
   }
 
   const latest = article.latest;
-  const dateStr = formatDateDE(article.publishedAt);
+  const dateStr = formatDateDE(article.publishedAt, timeZone);
   const topicLabel = article.tags?.find(t => t.main)?.tag ?? undefined;
   const adsSuppressed = (article.tags ?? []).some(
     t => t.tag?.trim().toLowerCase() === PUBLIREPORTAGE_TAG

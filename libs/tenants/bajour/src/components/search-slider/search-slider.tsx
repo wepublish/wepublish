@@ -16,10 +16,7 @@ import {
   SlimArticleFragment,
   SortOrder,
 } from '@wepublish/website/api';
-import {
-  formatInSiteTimeZone,
-  useWebsiteBuilder,
-} from '@wepublish/website/builder';
+import { useTimeZone, useWebsiteBuilder } from '@wepublish/website/builder';
 import {
   KeenSliderInstance,
   TrackDetails,
@@ -290,6 +287,7 @@ export function SearchSlider(props: SearchSliderProps) {
   const {
     elements: { Image, H5, Button },
   } = useWebsiteBuilder();
+  const timeZone = useTimeZone();
 
   const router = useRouter();
 
@@ -505,11 +503,19 @@ export function SearchSlider(props: SearchSliderProps) {
   );
   const publicationDate =
     mainArticle?.publishedAt ?
-      formatInSiteTimeZone(new Date(mainArticle?.publishedAt), 'd. MMM yyyy')
+      new Date(mainArticle.publishedAt).toLocaleDateString('de-CH', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        timeZone,
+      })
     : '';
   const publicationDay =
     mainArticle?.publishedAt ?
-      formatInSiteTimeZone(new Date(mainArticle?.publishedAt), 'eeee')
+      new Date(mainArticle.publishedAt).toLocaleDateString('de-CH', {
+        weekday: 'long',
+        timeZone,
+      })
     : '';
 
   const articlesWithVideos = sliderArticles

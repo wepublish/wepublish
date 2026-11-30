@@ -3,7 +3,7 @@ import { Typography } from '@mui/material';
 import {
   BuilderSubscriptionListItemProps,
   Link,
-  SITE_TIME_ZONE,
+  useTimeZone,
 } from '@wepublish/website/builder';
 
 const Row = styled(Link)`
@@ -66,7 +66,10 @@ const Arrow = styled('span')`
   }
 `;
 
-const formatDateDE = (raw: string | null | undefined): string => {
+const formatDateDE = (
+  raw: string | null | undefined,
+  timeZone: string
+): string => {
   if (!raw) {
     return '';
   }
@@ -75,7 +78,7 @@ const formatDateDE = (raw: string | null | undefined): string => {
     return '';
   }
   return d.toLocaleDateString('de-CH', {
-    timeZone: SITE_TIME_ZONE,
+    timeZone,
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
@@ -91,6 +94,7 @@ export const EenewsSubscriptionListItem = ({
   paidUntil,
   startsAt,
 }: BuilderSubscriptionListItemProps) => {
+  const timeZone = useTimeZone();
   const amountChf = (monthlyAmount / 100).toFixed(2);
   return (
     <Row
@@ -100,7 +104,7 @@ export const EenewsSubscriptionListItem = ({
       <div>
         <Name variant="articleH2">{memberPlan.name}</Name>
         <Meta variant="teaserMeta">
-          {paymentPeriodicity} · seit {formatDateDE(startsAt)}
+          {paymentPeriodicity} · seit {formatDateDE(startsAt, timeZone)}
         </Meta>
       </div>
       <div>
@@ -109,7 +113,7 @@ export const EenewsSubscriptionListItem = ({
       </div>
       <div>
         <Label variant="inputLabel">Nächste Zahlung</Label>
-        <Value variant="teaserMeta">{formatDateDE(paidUntil)}</Value>
+        <Value variant="teaserMeta">{formatDateDE(paidUntil, timeZone)}</Value>
       </div>
       <div></div>
       <Arrow>→</Arrow>

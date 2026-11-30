@@ -9,8 +9,8 @@ import { EventSEO } from '@wepublish/event/website';
 import { ImageWrapper } from '@wepublish/image/website';
 import {
   BuilderEventProps,
-  formatInSiteTimeZone,
-  isSameDayInSiteTimeZone,
+  isSameDayInTimeZone,
+  useTimeZone,
   useWebsiteBuilder,
 } from '@wepublish/website/builder';
 import { CiCalendar, CiHashtag, CiLocationOn } from 'react-icons/ci';
@@ -189,6 +189,7 @@ export const GanzGrazEvent = ({
     blocks: { RichText, Title, Image },
     date,
   } = useWebsiteBuilder();
+  const timeZone = useTimeZone();
 
   if (!data?.event) {
     return null;
@@ -197,12 +198,19 @@ export const GanzGrazEvent = ({
   const event = data.event;
   const startDate = new Date(event.startsAt);
   const endDate = event.endsAt ? new Date(event.endsAt) : null;
-  const isSameDay = !!endDate && isSameDayInSiteTimeZone(startDate, endDate);
+  const isSameDay =
+    !!endDate && isSameDayInTimeZone(startDate, endDate, timeZone);
   const showInlineEndTime = !!endDate && isSameDay;
   const showSiblingEndTime = !!endDate && !isSameDay;
 
   const endTime = endDate && (
-    <EventEndTime>{formatInSiteTimeZone(endDate, 'HH:mm')}</EventEndTime>
+    <EventEndTime>
+      {endDate.toLocaleTimeString('de-AT', {
+        hour: '2-digit',
+        minute: '2-digit',
+        timeZone,
+      })}
+    </EventEndTime>
   );
 
   return (
@@ -245,7 +253,11 @@ export const GanzGrazEvent = ({
 
           <EventTimeSameDay data-show-dash={showInlineEndTime}>
             <EventStartTime>
-              {formatInSiteTimeZone(startDate, 'HH:mm')}
+              {startDate.toLocaleTimeString('de-AT', {
+                hour: '2-digit',
+                minute: '2-digit',
+                timeZone,
+              })}
             </EventStartTime>
 
             {showInlineEndTime && endTime}

@@ -42,7 +42,7 @@ describe('EenewsArticle', () => {
     expect(container.innerHTML).toBe('');
   });
 
-  it('shows the publication date in Zurich time, also when rendered on a UTC server', () => {
+  it("shows the publication date in the browser's zone", () => {
     const article = {
       __typename: 'Article',
       id: 'article',
@@ -80,7 +80,8 @@ describe('EenewsArticle', () => {
       </MockedProvider>
     );
 
-    expect(screen.getByText(/01\.01\.2026/)).toBeInTheDocument();
+    // 00:30 on 1 January in Zurich, still 31 December in the test browser's UTC
+    expect(screen.getByText(/31\.12\.2025/)).toBeInTheDocument();
   });
 
   it('renders the ProLitteris tracking pixel so the visit is counted', () => {

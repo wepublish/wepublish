@@ -20,7 +20,7 @@ import {
 import { WebsiteProvider } from '@wepublish/website';
 import { WebsiteSettingsFragment } from '@wepublish/website/api';
 import {
-  formatInSiteTimeZone,
+  SITE_TIME_ZONE,
   WebsiteBuilderProvider,
 } from '@wepublish/website/builder';
 import { PropsWithChildren } from 'react';
@@ -51,10 +51,22 @@ const NavBar = styled(NavbarContainer)`
   z-index: 11;
 `;
 
-const dateFormatter = (date: Date, includeTime = true) =>
-  includeTime ?
-    `${formatInSiteTimeZone(date, 'dd. MMMM yyyy')} um ${formatInSiteTimeZone(date, 'HH:mm')}`
-  : formatInSiteTimeZone(date, 'dd. MMMM yyyy');
+const dateFormatter = (
+  date: Date,
+  includeTime = true,
+  timeZone = SITE_TIME_ZONE
+) => {
+  const day = date.toLocaleDateString('de-CH', {
+    day: '2-digit',
+    month: 'long',
+    year: 'numeric',
+    timeZone,
+  });
+
+  return includeTime ?
+      `${day} um ${date.toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit', timeZone })}`
+    : day;
+};
 
 type AppShellProps = PropsWithChildren<{
   websiteSettings: WebsiteSettingsFragment | undefined;

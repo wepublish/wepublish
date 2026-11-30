@@ -1,15 +1,20 @@
-import { formatInTimeZone } from 'date-fns-tz';
+import { useSyncExternalStore } from 'react';
 
-// All tenants are in Switzerland/Austria. Formatting in a fixed zone keeps the
-// server render (UTC container) and the browser render identical.
+// The server can't know the visitor's zone. It and the hydration pass render
+// in the newsroom's zone so the HTML matches, then React re-renders in the
+// browser's zone.
 export const SITE_TIME_ZONE = 'Europe/Zurich';
 
-export const formatInSiteTimeZone = (
-  date: Date,
-  formatStr: string,
-  options?: Parameters<typeof formatInTimeZone>[3]
-) => formatInTimeZone(date, SITE_TIME_ZONE, formatStr, options);
+const subscribe = () => () => undefined;
+const browserTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+const siteTimeZone = () => SITE_TIME_ZONE;
 
-export const isSameDayInSiteTimeZone = (a: Date, b: Date) =>
-  formatInSiteTimeZone(a, 'yyyy-MM-dd') ===
-  formatInSiteTimeZone(b, 'yyyy-MM-dd');
+export const useTimeZone = () =>
+  useSyncExternalStore(subscribe, browserTimeZone, siteTimeZone);
+
+// en-CA formats as yyyy-mm-dd
+const calendarDay = (date: Date, timeZone: string) =>
+  date.toLocaleDateString('en-CA', { timeZone });
+
+export const isSameDayInTimeZone = (a: Date, b: Date, timeZone: string) =>
+  calendarDay(a, timeZone) === calendarDay(b, timeZone);

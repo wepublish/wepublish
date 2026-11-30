@@ -2,7 +2,7 @@ import styled from '@emotion/styled';
 import { alpha, Button, Typography } from '@mui/material';
 import {
   BuilderInvoiceListItemProps,
-  SITE_TIME_ZONE,
+  useTimeZone,
 } from '@wepublish/website/builder';
 
 const Row = styled('div')`
@@ -47,7 +47,10 @@ const PayButton = styled(Button)`
   flex: 0 0 auto;
 `;
 
-const formatDateDE = (raw: string | null | undefined): string => {
+const formatDateDE = (
+  raw: string | null | undefined,
+  timeZone: string
+): string => {
   if (!raw) {
     return '';
   }
@@ -56,7 +59,7 @@ const formatDateDE = (raw: string | null | undefined): string => {
     return '';
   }
   return d.toLocaleDateString('de-CH', {
-    timeZone: SITE_TIME_ZONE,
+    timeZone,
     day: '2-digit',
     month: '2-digit',
     year: '2-digit',
@@ -72,12 +75,15 @@ export const EenewsInvoiceListItem = ({
   canPay,
   pay,
 }: BuilderInvoiceListItemProps) => {
+  const timeZone = useTimeZone();
   const chf = (total / 100).toFixed(2);
   return (
     <Row className={className}>
       <Nr variant="teaserMeta">{id.slice(0, 8)}</Nr>
       <Desc variant="teaserMeta">{description ?? 'Mitgliedschaft'}</Desc>
-      <DueDate variant="teaserMeta">Fällig: {formatDateDE(dueAt)}</DueDate>
+      <DueDate variant="teaserMeta">
+        Fällig: {formatDateDE(dueAt, timeZone)}
+      </DueDate>
       <Amount variant="teaserMeta">CHF {chf}</Amount>
       {canPay && pay && (
         <PayButton

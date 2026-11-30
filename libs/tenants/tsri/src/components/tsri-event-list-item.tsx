@@ -4,7 +4,8 @@ import { ImageWrapper } from '@wepublish/image/website';
 import {
   BuilderEventListItemProps,
   BuilderEventListProps,
-  isSameDayInSiteTimeZone,
+  isSameDayInTimeZone,
+  useTimeZone,
   useWebsiteBuilder,
 } from '@wepublish/website/builder';
 import { useState } from 'react';
@@ -340,6 +341,7 @@ export const TsriEventListItem = ({
     blocks: { RichText },
     date,
   } = useWebsiteBuilder();
+  const timeZone = useTimeZone();
   const [imageFailed, setImageFailed] = useState(false);
 
   return (
@@ -365,7 +367,11 @@ export const TsriEventListItem = ({
           </time>
 
           {endsAt &&
-            !isSameDayInSiteTimeZone(new Date(startsAt), new Date(endsAt)) && (
+            !isSameDayInTimeZone(
+              new Date(startsAt),
+              new Date(endsAt),
+              timeZone
+            ) && (
               <span>
                 {' '}
                 &ndash;{' '}

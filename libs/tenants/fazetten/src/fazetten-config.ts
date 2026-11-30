@@ -1,5 +1,5 @@
 import {
-  formatInSiteTimeZone,
+  SITE_TIME_ZONE,
   WebsiteTenantConfig,
 } from '@wepublish/website/builder';
 import { de } from 'date-fns/locale';
@@ -13,10 +13,22 @@ import { FazettenBaseTeaser } from './components/teasers/fazetten-base-teaser';
 import deOverriden from './locales/deOverriden.json';
 import theme, { FazettenGlobalStyles } from './theme';
 
-const dateFormatter = (date: Date, includeTime = true) =>
-  includeTime ?
-    `${formatInSiteTimeZone(date, 'dd. MMMM yyyy', { locale: de })} um ${formatInSiteTimeZone(date, 'HH:mm', { locale: de })}`
-  : formatInSiteTimeZone(date, 'dd. MMMM yyyy', { locale: de });
+const dateFormatter = (
+  date: Date,
+  includeTime = true,
+  timeZone = SITE_TIME_ZONE
+) => {
+  const day = date.toLocaleDateString('de-CH', {
+    day: '2-digit',
+    month: 'long',
+    year: 'numeric',
+    timeZone,
+  });
+
+  return includeTime ?
+      `${day} um ${date.toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit', timeZone })}`
+    : day;
+};
 
 /**
  * The tenant config without `elements.Link`.

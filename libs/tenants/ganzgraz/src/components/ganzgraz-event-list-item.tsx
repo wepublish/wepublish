@@ -2,7 +2,8 @@ import styled from '@emotion/styled';
 import { css } from '@mui/material';
 import {
   BuilderEventListItemProps,
-  isSameDayInSiteTimeZone,
+  isSameDayInTimeZone,
+  useTimeZone,
   useWebsiteBuilder,
 } from '@wepublish/website/builder';
 import { CiCalendar, CiHashtag, CiLocationOn } from 'react-icons/ci';
@@ -123,6 +124,7 @@ export const GanzGrazEventListItem = ({
     blocks: { RichText },
     date,
   } = useWebsiteBuilder();
+  const timeZone = useTimeZone();
 
   return (
     <Link
@@ -148,9 +150,10 @@ export const GanzGrazEventListItem = ({
             </EventListItemDate>
 
             {endsAt &&
-              !isSameDayInSiteTimeZone(
+              !isSameDayInTimeZone(
                 new Date(startsAt),
-                new Date(endsAt)
+                new Date(endsAt),
+                timeZone
               ) && (
                 <>
                   &ndash;{' '}

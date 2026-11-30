@@ -132,7 +132,7 @@ import {
 } from '@wepublish/ui';
 import { ImageUpload, PersonalDataForm } from '@wepublish/user/website';
 import {
-  formatInSiteTimeZone,
+  SITE_TIME_ZONE,
   WebsiteBuilderProvider,
 } from '@wepublish/website/builder';
 import { getDefaultOptions, Locale } from 'date-fns';
@@ -147,10 +147,22 @@ import { TypographyVariantsOptions } from '@mui/material/styles';
 
 export type WebsiteProps = PropsWithChildren;
 
-const dateFormatter = (date: Date, includeTime = true) =>
-  formatInSiteTimeZone(date, includeTime ? 'dd.MM.yyyy HH:mm' : 'dd.MM.yyyy', {
-    locale: (getDefaultOptions() as { locale: Locale }).locale,
+const dateFormatter = (
+  date: Date,
+  includeTime = true,
+  timeZone = SITE_TIME_ZONE
+) => {
+  const day = date.toLocaleDateString('de-CH', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    timeZone,
   });
+
+  return includeTime ?
+      `${day} ${date.toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit', timeZone })}`
+    : day;
+};
 
 const globalStyles = (
   <GlobalStyles

@@ -11,7 +11,7 @@ import {
   BuilderTeaserProps,
   Image,
   Link,
-  SITE_TIME_ZONE,
+  useTimeZone,
 } from '@wepublish/website/builder';
 import { useContext } from 'react';
 
@@ -128,7 +128,10 @@ const Excerpt = styled(Typography)`
   text-wrap: pretty;
 `;
 
-const formatDateDE = (raw: string | Date | null | undefined): string => {
+const formatDateDE = (
+  raw: string | Date | null | undefined,
+  timeZone: string
+): string => {
   if (!raw) {
     return '';
   }
@@ -137,7 +140,7 @@ const formatDateDE = (raw: string | Date | null | undefined): string => {
     return '';
   }
   return d.toLocaleDateString('de-CH', {
-    timeZone: SITE_TIME_ZONE,
+    timeZone,
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
@@ -149,6 +152,7 @@ export const EenewsTeaser = ({
   blockStyle,
   className,
 }: BuilderTeaserProps) => {
+  const timeZone = useTimeZone();
   const theme = useTheme();
   const priorityBadgeTag = useContext(ActiveBadgeTagContext);
 
@@ -234,7 +238,7 @@ export const EenewsTeaser = ({
       <Meta variant="teaserMeta">
         {topic && <MetaTopic>{capitalizeTag(topic.tag)}</MetaTopic>}
         {topic && date && <MetaSep>|</MetaSep>}
-        {date && formatDateDE(date)}
+        {date && formatDateDE(date, timeZone)}
       </Meta>
 
       {preTitle && <PreTitle variant="articleEyebrow">{preTitle}</PreTitle>}
