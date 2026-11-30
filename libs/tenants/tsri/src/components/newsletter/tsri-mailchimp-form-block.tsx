@@ -1,27 +1,30 @@
 import styled from '@emotion/styled';
+import { Button } from '@mui/material';
 import {
   MailchimpFormBlock,
   MailchimpFormOptionCard,
   MailchimpFormOptionCardImage,
   MailchimpFormOptionItemImage,
 } from '@wepublish/block-content/website';
-import { BuilderMailchimpFormBlockProps } from '@wepublish/website/builder';
+import {
+  BuilderMailchimpFormBlockProps,
+  WebsiteBuilderProvider,
+} from '@wepublish/website/builder';
 
 export enum TsriMailchimpFormBlockType {
   Minimal = 'NewsletterMinimal',
 }
 
 const radius = '0.75rem';
+const pill = '999px';
 
-const StyledMailchimpFormBlock = styled(MailchimpFormBlock)`
-  .MuiButton-root {
-    padding: ${({ theme }) => theme.spacing(1, 4)};
-    font-size: 16px;
-    font-weight: 700;
-    transition: none;
-  }
+const TsriNewsletterButton = styled(Button)`
+  padding: ${({ theme }) => theme.spacing(1, 4)};
+  font-size: 16px;
+  font-weight: 700;
+  transition: none;
 
-  .MuiButton-contained {
+  &.MuiButton-contained {
     background-color: ${({ theme }) => theme.palette.primary.main};
     color: ${({ theme }) => theme.palette.common.white};
 
@@ -31,7 +34,7 @@ const StyledMailchimpFormBlock = styled(MailchimpFormBlock)`
     }
   }
 
-  .MuiButton-outlined {
+  &.MuiButton-outlined {
     border-color: ${({ theme }) => theme.palette.common.black};
     color: ${({ theme }) => theme.palette.common.black};
 
@@ -39,7 +42,21 @@ const StyledMailchimpFormBlock = styled(MailchimpFormBlock)`
       background-color: ${({ theme }) => theme.palette.primary.light};
     }
   }
+`;
 
+const TsriMinimalNewsletterButton = styled(TsriNewsletterButton)`
+  border-radius: ${pill};
+  padding: ${({ theme }) => theme.spacing(0.75, 2.5)};
+
+  &.MuiButton-contained {
+    width: 100%;
+    justify-content: flex-start;
+    background-color: ${({ theme }) => theme.palette.common.black};
+    color: ${({ theme }) => theme.palette.common.white};
+  }
+`;
+
+const StyledMailchimpFormBlock = styled(MailchimpFormBlock)`
   .MuiTypography-subtitle2 {
     font-weight: 700;
   }
@@ -56,8 +73,6 @@ const StyledMailchimpFormBlock = styled(MailchimpFormBlock)`
     border-radius: ${radius};
   }
 `;
-
-const pill = '999px';
 
 const MinimalMailchimpFormBlock = styled(StyledMailchimpFormBlock)`
   form {
@@ -93,33 +108,26 @@ const MinimalMailchimpFormBlock = styled(StyledMailchimpFormBlock)`
   .MuiFormHelperText-root {
     margin-left: ${({ theme }) => theme.spacing(2.5)};
   }
-
-  .MuiButton-root {
-    border-radius: ${pill};
-    padding: ${({ theme }) => theme.spacing(0.75, 2.5)};
-  }
-
-  .MuiButton-contained {
-    width: 100%;
-    justify-content: flex-start;
-    background-color: ${({ theme }) => theme.palette.common.black};
-    color: ${({ theme }) => theme.palette.common.white};
-  }
 `;
 
 export const TsriMailchimpFormBlock = (
   props: BuilderMailchimpFormBlockProps
 ) => {
+  const isMinimal = props.blockStyle === TsriMailchimpFormBlockType.Minimal;
   const Component =
-    props.blockStyle === TsriMailchimpFormBlockType.Minimal ?
-      MinimalMailchimpFormBlock
-    : StyledMailchimpFormBlock;
+    isMinimal ? MinimalMailchimpFormBlock : StyledMailchimpFormBlock;
 
   return (
-    <Component
-      {...props}
-      buttonColor={null}
-      buttonFontColor={null}
-    />
+    <WebsiteBuilderProvider
+      elements={{
+        Button: isMinimal ? TsriMinimalNewsletterButton : TsriNewsletterButton,
+      }}
+    >
+      <Component
+        {...props}
+        buttonColor={null}
+        buttonFontColor={null}
+      />
+    </WebsiteBuilderProvider>
   );
 };
