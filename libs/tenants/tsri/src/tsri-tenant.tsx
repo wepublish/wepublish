@@ -15,6 +15,10 @@ import {
 } from './components/break-blocks/tsri-base-break-block';
 import { TsriContextBox } from './components/break-blocks/tsri-context-box';
 import { TsriSubscribeType } from './components/membership/tsri-subscribe-type';
+import {
+  TsriMailchimpFormBlock,
+  TsriMailchimpFormBlockType,
+} from './components/newsletter/tsri-mailchimp-form-block';
 import { TsriRenderElement } from './components/richtext/tsri-render-element';
 import { TsriBaseTeaserSlots } from './components/teaser-layouts/tsri-base-teaser-slots';
 import { TsriLayoutType } from './components/teaser-layouts/tsri-layout';
@@ -105,6 +109,7 @@ export const tsriTenant: WebsiteTenantConfig = {
       Blocks: TsriBlocks,
       FlexBlock: TsriFlexBlock,
       BildwurfAd: TsriBildwurfAdBlock,
+      MailchimpForm: TsriMailchimpFormBlock,
     },
     blockStyles: {
       ContextBox: TsriContextBox,
@@ -118,6 +123,7 @@ export const tsriTenant: WebsiteTenantConfig = {
     ...Object.values(TsriTeaserType),
     ...Object.values(TsriBreakBlockType),
     ...Object.values(TsriTabbedContentType),
+    ...Object.values(TsriMailchimpFormBlockType),
     ...Object.values(TsriSubscribeType),
   ]),
   translations: {
