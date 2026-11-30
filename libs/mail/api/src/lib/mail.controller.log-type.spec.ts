@@ -14,7 +14,7 @@ async function loggedType(mailType: mailLogType) {
   const create = vi.fn();
   const prisma = {
     mailLog: { count: vi.fn(async () => 0), create },
-    mailTemplate: { findUnique: vi.fn(async () => null) },
+    mailTemplateVariant: { findUnique: vi.fn(async () => null) },
   } as unknown as PrismaClient;
 
   await new MailController(prisma, mailContext, {

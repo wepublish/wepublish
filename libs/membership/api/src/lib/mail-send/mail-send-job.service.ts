@@ -608,6 +608,14 @@ export class MailSendJobService {
       const optionalData = await this.buildOptionalData(template, recipient);
 
       if (isLetter) {
+        // The words printed are the letter variant's (the template's own
+        // content columns are a stale pre-variant copy).
+        const variant = await findTemplateVariant(
+          this.prisma,
+          template.id,
+          MailChannel.letter
+        );
+
         await this.letterContext.sendLetter({
           mailTemplateId: template.id,
           recipient: recipient.user,
@@ -616,8 +624,8 @@ export class MailSendJobService {
             optionalData,
             mode: 'send',
             purlOrigin: 'letter',
-            mintJwt: templateUsesJwt(template),
-            mintPurl: templateUsesPurl(template),
+            mintJwt: !!variant && templateUsesJwt(variant),
+            mintPurl: !!variant && templateUsesPurl(variant),
           }),
           print: {
             addressPosition: job.addressPosition,

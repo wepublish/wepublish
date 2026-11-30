@@ -848,6 +848,55 @@ describe('MailSendJobService', () => {
       );
     });
 
+    // The words printed are the letter variant's; the template's own content
+    // columns are an empty (or stale) pre-variant copy.
+    async function letterMintsFor(letterVariant: Record<string, unknown>) {
+      const prisma = fakePrisma({
+        ...template('custom'),
+        htmlContent: '<p>{{purlCode}} {{jwt}}</p>',
+      });
+      prisma.mailTemplateVariant.findUnique = vi.fn(async ({ where }: any) =>
+        where.templateId_channel.channel === MailChannel.letter ?
+          {
+            subject: '',
+            htmlContent: '',
+            textContent: null,
+            sameAsMail: false,
+            letterLayoutId: null,
+            letterAppendixId: null,
+            ...letterVariant,
+            channel: MailChannel.letter,
+          }
+        : null
+      ) as any;
+      const buildMailData = vi.fn(async () => ({}) as never);
+
+      await makeService(
+        prisma,
+        { sendMail: vi.fn(), buildMailData },
+        recipientServiceFor(['u1']),
+        { sendLetter: vi.fn(async () => 'log-1') }
+      ).createJob(
+        { mailTemplateId: 'tpl-1', audience, channel: MailChannel.letter },
+        'editor-1'
+      );
+      await settle(prisma);
+
+      return (buildMailData.mock.calls as any[][])[0]?.[0];
+    }
+
+    it('prints the login code the letter variant shows', async () => {
+      expect(
+        await letterMintsFor({ htmlContent: '<p>{{purlCode}}</p>' })
+      ).toMatchObject({ mintPurl: true, mintJwt: false });
+    });
+
+    it('issues nothing when only the stale template copy shows a login code', async () => {
+      expect(
+        await letterMintsFor({ htmlContent: '<p>Hallo {{user_firstName}}</p>' })
+      ).toMatchObject({ mintPurl: false, mintJwt: false });
+    });
+
     it('plans and queues a letter send once per person', async () => {
       const prisma = fakePrisma();
       const recipientService = recipientServiceFor(['u1']);

@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import {
   EmailQualityEventSource,
+  MailChannel,
   MailLogState,
   MailLogType,
   PrismaClient,
@@ -17,6 +18,7 @@ import {
 } from './email-quality-recorder';
 import { LetterDeliveryError, LetterRecipient } from './letter-sender';
 import { resolveLetterRecipient } from './resolve-letter-recipient';
+import { findTemplateVariant } from './template-variant';
 
 export enum mailLogType {
   SubscriptionFlow,
@@ -172,10 +174,14 @@ export class MailController {
    * @returns a HashMap of configuration data
    */
   private async buildData(purlOrigin: PurlOrigin = 'mail') {
-    const template = await this.prismaService.mailTemplate.findUnique({
-      where: { id: this.config.mailTemplateId },
-      select: { subject: true, htmlContent: true, textContent: true },
-    });
+    // The words sent are the variant's (the template's own content columns are
+    // a stale pre-variant copy), so only the variant says whether the login
+    // link or code is shown. Without one the placeholders are unknown: mint.
+    const template = await findTemplateVariant(
+      this.prismaService,
+      this.config.mailTemplateId,
+      purlOrigin === 'letter' ? MailChannel.letter : MailChannel.mail
+    );
 
     // Cloned, so the caller's objects are not touched and no template sees a
     // user's authorization fields, nested ones included.
