@@ -21,12 +21,12 @@ describe('zwoelfConfig', () => {
 });
 
 describe('zwoelf theme', () => {
-  // Named, not loaded: the app's document requests the stylesheet, because
-  // only Next has `next/font`.
-  it('sets Hanken Grotesk by name', () => {
-    expect(theme.typography.body1.fontFamily).toBe(
-      'Hanken Grotesk,sans-serif'
-    );
-    expect(theme.typography.h1.fontFamily).toBe('Hanken Grotesk,sans-serif');
+  // As `next/font` set it: the face, then the Arial-based fallback whose
+  // metrics match, so the text does not jump when the face arrives.
+  it('sets Hanken Grotesk with its metric-matched fallback', () => {
+    const family = "'Hanken Grotesk','Hanken Grotesk Fallback',sans-serif";
+
+    expect(theme.typography.body1.fontFamily).toBe(family);
+    expect(theme.typography.h1.fontFamily).toBe(family);
   });
 });

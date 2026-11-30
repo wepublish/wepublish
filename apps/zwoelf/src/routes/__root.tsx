@@ -7,7 +7,11 @@ import {
   ScriptOnce,
   Scripts,
 } from '@tanstack/react-router';
-import { zwoelfConfig, zwoelfTheme } from '@wepublish/tenant/zwoelf';
+import {
+  hankenGroteskPreloads,
+  zwoelfConfig,
+  zwoelfTheme,
+} from '@wepublish/tenant/zwoelf';
 import { initWePublishTranslator } from '@wepublish/utils/website';
 import { googleFontsUrl } from '@wepublish/utils/website/google-fonts';
 import { getRenderEmotionCache } from '@wepublish/utils/website/tanstack';
@@ -112,19 +116,15 @@ export const Route = createRootRouteWithContext<ApolloRouterContext>()({
         title: 'Sitemap',
         href: '/sitemap.xml',
       },
-      // Hanken Grotesk came from `next/font/google` in the theme; a non-Next
-      // build has no such loader, so the stylesheet is requested here instead.
-      // Same weights and styles the theme asked for.
-      { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
-      {
-        rel: 'preconnect',
-        href: 'https://fonts.gstatic.com',
+      // `next/font` preloaded the latin files; the faces themselves are
+      // declared by the tenant's `ZwoelfFontFaces`.
+      ...hankenGroteskPreloads.map(href => ({
+        rel: 'preload',
+        as: 'font',
+        type: 'font/woff2',
+        href,
         crossOrigin: 'anonymous' as const,
-      },
-      {
-        rel: 'stylesheet',
-        href: 'https://fonts.googleapis.com/css2?family=Hanken+Grotesk:ital,wght@0,100;0,300;0,400;0,500;0,600;0,700;1,100;1,300;1,400;1,500;1,600;1,700&display=swap',
-      },
+      })),
       ...googleFontLinks(loaderData?.websiteSettings),
     ],
   }),
