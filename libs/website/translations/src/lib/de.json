@@ -280,11 +280,7 @@
       "suggested": "Vorgeschlagen",
       "occupation": "Funktion / Beruf",
       "passwordsDoNotMatch": "Passwörter stimmen nicht überein.",
-      "emailsDoNotMatch": "E-Mailadressen stimmen nicht überein.",
-      "errors": {
-        "minLength": "{minimum, plural, one {Darf nicht leer sein} other {Mind. # Zeichen}}",
-        "chooseOption": "Bitte eine Option wählen"
-      }
+      "emailsDoNotMatch": "E-Mailadressen stimmen nicht überein."
     },
     "sections": {
       "personalData": "Benutzerdaten",
@@ -342,83 +338,83 @@
   },
   "zod": {
     "errors": {
-      "invalid_type": "{expected} erwartet, {received} erhalten",
-      "invalid_type_received_undefined": "Darf nicht leer sein",
-      "invalid_type_received_null": "Darf nicht leer sein",
-      "invalid_literal": "Ungültiger Literalwert, {expected} erwartet",
-      "unrecognized_keys": "Unbekannte Schlüssel im Objekt: {keys}",
-      "invalid_union": "Ungültige Eingabe",
-      "invalid_union_discriminator": "Ungültiger Diskriminatorwert, {options} erwartet",
-      "invalid_enum_value": "Ungültiger Enum-Wert. {options} erwartet, \"{received}\" erhalten",
-      "invalid_arguments": "Ungültige Funktionsargumente",
-      "invalid_return_type": "Ungültiger Funktionsrückgabewert",
-      "invalid_date": "Ungültiges Datum",
-      "custom": "Ungültige Eingabe",
-      "invalid_intersection_types": "Schnittmengenergebnisse konnten nicht zusammengeführt werden",
-      "not_multiple_of": "Zahl muss ein Vielfaches von {multipleOf} sein",
-      "not_finite": "Zahl muss endlich sein",
+      "invalid_type": "Bitte überprüfe deine Eingabe",
+      "invalid_type_received_undefined": "Bitte ausfüllen",
+      "invalid_type_received_null": "Bitte ausfüllen",
+      "invalid_literal": "Bitte überprüfe deine Eingabe",
+      "unrecognized_keys": "Bitte überprüfe deine Eingabe",
+      "invalid_union": "Bitte überprüfe deine Eingabe",
+      "invalid_union_discriminator": "Bitte wähle eine Option aus",
+      "invalid_enum_value": "Bitte wähle eine Option aus",
+      "invalid_arguments": "Bitte überprüfe deine Eingabe",
+      "invalid_return_type": "Bitte überprüfe deine Eingabe",
+      "invalid_date": "Bitte gib ein gültiges Datum ein",
+      "custom": "Bitte überprüfe deine Eingabe",
+      "invalid_intersection_types": "Bitte überprüfe deine Eingabe",
+      "not_multiple_of": "Bitte gib ein Vielfaches von {multipleOf} ein",
+      "not_finite": "Bitte gib eine gültige Zahl ein",
       "invalid_string": {
-        "email": "Ungültige {validation}",
-        "url": "Ungültige {validation}",
-        "uuid": "Ungültige {validation}",
-        "cuid": "Ungültige {validation}",
-        "regex": "Ungültig",
-        "datetime": "Ungültiger {validation}",
-        "startsWith": "Ungültige Eingabe: muss mit \"{startsWith}\" beginnen",
-        "endsWith": "Ungültige Eingabe: muss mit \"{endsWith}\" enden"
+        "email": "Bitte gib eine gültige E-Mail-Adresse ein",
+        "url": "Bitte gib einen gültigen Link ein, z. B. https://…",
+        "uuid": "Bitte überprüfe deine Eingabe",
+        "cuid": "Bitte überprüfe deine Eingabe",
+        "regex": "Bitte überprüfe deine Eingabe",
+        "datetime": "Bitte gib ein gültiges Datum ein",
+        "startsWith": "Bitte beginne mit «{startsWith}»",
+        "endsWith": "Bitte ende mit «{endsWith}»"
       },
       "too_small": {
         "array": {
-          "exact": "Array muss genau {minimum} Element(e) enthalten",
-          "inclusive": "Array muss mindestens {minimum} Element(e) enthalten",
-          "not_inclusive": "Array muss mehr als {minimum} Element(e) enthalten"
+          "exact": "{minimum, plural, one {Bitte wähle genau eine Option aus} other {Bitte wähle genau # Optionen aus}}",
+          "inclusive": "{minimum, plural, one {Bitte wähle mindestens eine Option aus} other {Bitte wähle mindestens # Optionen aus}}",
+          "not_inclusive": "{minimum, plural, one {Bitte wähle mehr als eine Option aus} other {Bitte wähle mehr als # Optionen aus}}"
         },
         "string": {
-          "exact": "String muss genau {minimum} Zeichen enthalten",
-          "inclusive": "String muss mindestens {minimum} Zeichen enthalten",
-          "not_inclusive": "String muss mehr als {minimum} Zeichen enthalten"
+          "exact": "{minimum, plural, one {Bitte gib genau ein Zeichen ein} other {Bitte gib genau # Zeichen ein}}",
+          "inclusive": "{minimum, plural, one {Bitte ausfüllen} other {Bitte gib mindestens # Zeichen ein}}",
+          "not_inclusive": "{minimum, plural, one {Bitte gib mehr als ein Zeichen ein} other {Bitte gib mehr als # Zeichen ein}}"
         },
         "number": {
-          "exact": "Zahl muss genau {minimum} sein",
-          "inclusive": "Zahl muss größer oder gleich {minimum} sein",
-          "not_inclusive": "Zahl muss größer als {minimum} sein"
-        },
-        "set": {
-          "exact": "Ungültige Eingabe",
-          "inclusive": "Ungültige Eingabe",
-          "not_inclusive": "Ungültige Eingabe"
+          "exact": "Bitte gib {minimum} ein",
+          "inclusive": "Bitte gib mindestens {minimum} ein",
+          "not_inclusive": "Bitte gib mehr als {minimum} ein"
         },
         "date": {
-          "exact": "Datum muss genau {minimum, date, medium} sein",
-          "inclusive": "Datum muss größer oder gleich {minimum, date, medium} sein",
-          "not_inclusive": "Datum muss größer als {minimum, date, medium} sein"
+          "exact": "Bitte wähle den {minimum, date, medium}",
+          "inclusive": "Bitte wähle ein Datum ab dem {minimum, date, medium}",
+          "not_inclusive": "Bitte wähle ein Datum nach dem {minimum, date, medium}"
+        },
+        "set": {
+          "exact": "Bitte überprüfe deine Eingabe",
+          "inclusive": "Bitte überprüfe deine Eingabe",
+          "not_inclusive": "Bitte überprüfe deine Eingabe"
         }
       },
       "too_big": {
         "array": {
-          "exact": "Array muss genau {maximum} Element(e) enthalten",
-          "inclusive": "Array darf höchstens {maximum} Element(e) enthalten",
-          "not_inclusive": "Array muss weniger als {maximum} Element(e) enthalten"
+          "exact": "{maximum, plural, one {Bitte wähle genau eine Option aus} other {Bitte wähle genau # Optionen aus}}",
+          "inclusive": "{maximum, plural, one {Bitte wähle höchstens eine Option aus} other {Bitte wähle höchstens # Optionen aus}}",
+          "not_inclusive": "{maximum, plural, one {Bitte wähle weniger als eine Option aus} other {Bitte wähle weniger als # Optionen aus}}"
         },
         "string": {
-          "exact": "String muss genau {maximum} Zeichen enthalten",
-          "inclusive": "String darf höchstens {maximum} Zeichen enthalten",
-          "not_inclusive": "String muss weniger als {maximum} Zeichen enthalten"
+          "exact": "{maximum, plural, one {Bitte gib genau ein Zeichen ein} other {Bitte gib genau # Zeichen ein}}",
+          "inclusive": "{maximum, plural, one {Bitte gib höchstens ein Zeichen ein} other {Bitte gib höchstens # Zeichen ein}}",
+          "not_inclusive": "{maximum, plural, one {Bitte gib weniger als ein Zeichen ein} other {Bitte gib weniger als # Zeichen ein}}"
         },
         "number": {
-          "exact": "Zahl muss genau {maximum} sein",
-          "inclusive": "Zahl muss kleiner oder gleich {maximum} sein",
-          "not_inclusive": "Zahl muss kleiner als {maximum} sein"
-        },
-        "set": {
-          "exact": "Ungültige Eingabe",
-          "inclusive": "Ungültige Eingabe",
-          "not_inclusive": "Ungültige Eingabe"
+          "exact": "Bitte gib {maximum} ein",
+          "inclusive": "Bitte gib höchstens {maximum} ein",
+          "not_inclusive": "Bitte gib weniger als {maximum} ein"
         },
         "date": {
-          "exact": "Datum muss genau {maximum, date, medium} sein",
-          "inclusive": "Datum muss kleiner oder gleich {maximum, date, medium} sein",
-          "not_inclusive": "Datum muss kleiner als {maximum, date, medium} sein"
+          "exact": "Bitte wähle den {maximum, date, medium}",
+          "inclusive": "Bitte wähle ein Datum bis zum {maximum, date, medium}",
+          "not_inclusive": "Bitte wähle ein Datum vor dem {maximum, date, medium}"
+        },
+        "set": {
+          "exact": "Bitte überprüfe deine Eingabe",
+          "inclusive": "Bitte überprüfe deine Eingabe",
+          "not_inclusive": "Bitte überprüfe deine Eingabe"
         }
       }
     },

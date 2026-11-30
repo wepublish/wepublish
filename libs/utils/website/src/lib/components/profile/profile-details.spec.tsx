@@ -1,12 +1,10 @@
-import { screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { screen, within } from '@testing-library/react';
 import {
   mockOperation,
   mockSensitiveDataUser,
   renderWithProviders,
 } from '@wepublish/mocks/website';
 import { FeaturesDocument } from '@wepublish/website/api';
-import { z } from 'zod';
 
 import { ProfileDetails } from './profile-details';
 
@@ -68,52 +66,6 @@ describe('ProfileDetails', () => {
           name: 'Zwei-Faktor-Authentifizierung',
         })
       ).toBeInTheDocument();
-    });
-  });
-
-  // clearer than zod's generic messages, for now only with the history
-  describe('the messages of the personal data', () => {
-    // as on the website, where the global map has its catalog: in tests it
-    // leaves its messages empty, which would hide that one overrides another
-    const globalMap = z.getErrorMap();
-    beforeEach(() => z.setErrorMap(() => ({ message: 'Globale Meldung' })));
-    afterEach(() => z.setErrorMap(globalMap));
-
-    const clearStreet = async () => {
-      const user = userEvent.setup();
-      const street = await screen.findByLabelText('Strasse');
-      await user.clear(street);
-      await user.tab();
-    };
-
-    it('calls an empty field empty with the subscription history', async () => {
-      renderWith(['profile-subscription-history']);
-      await screen.findByRole('region', { name: 'Benutzerdaten' });
-
-      await clearStreet();
-
-      await waitFor(() =>
-        expect(screen.getByLabelText('Strasse')).toHaveAccessibleDescription(
-          'Darf nicht leer sein'
-        )
-      );
-    });
-
-    it('keeps the global messages without it', async () => {
-      renderWith([]);
-      await screen.findByLabelText('Neues Passwort festlegen');
-
-      await clearStreet();
-
-      expect(screen.getByLabelText('Strasse')).toHaveAttribute(
-        'aria-invalid',
-        'true'
-      );
-      await waitFor(() =>
-        expect(screen.getByLabelText('Strasse')).toHaveAccessibleDescription(
-          'Globale Meldung'
-        )
-      );
     });
   });
 

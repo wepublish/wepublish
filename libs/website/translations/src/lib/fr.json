@@ -280,11 +280,7 @@
       "suggested": "Suggéré",
       "occupation": "Fonction / Profession",
       "passwordsDoNotMatch": "Les mots de passe ne correspondent pas.",
-      "emailsDoNotMatch": "Les adresses e-mail ne correspondent pas.",
-      "errors": {
-        "minLength": "{minimum, plural, one {Ne doit pas être vide} other {Min. # caractères}}",
-        "chooseOption": "Veuillez choisir une option"
-      }
+      "emailsDoNotMatch": "Les adresses e-mail ne correspondent pas."
     },
     "sections": {
       "personalData": "Données personnelles",
@@ -342,83 +338,83 @@
   },
   "zod": {
     "errors": {
-      "invalid_type": "{expected} attendu, {received} reçu",
-      "invalid_type_received_undefined": "Ne peut pas être vide",
-      "invalid_type_received_null": "Ne peut pas être vide",
-      "invalid_literal": "Valeur littérale invalide, {expected} attendu",
-      "unrecognized_keys": "Clé(s) non reconnue(s) dans l'objet : {keys}",
-      "invalid_union": "Entrée invalide",
-      "invalid_union_discriminator": "Valeur de discriminateur invalide, {options} attendu",
-      "invalid_enum_value": "Valeur d'énumération invalide. {options} attendu, \"{received}\" reçu",
-      "invalid_arguments": "Arguments de fonction invalides",
-      "invalid_return_type": "Valeur de retour de fonction invalide",
-      "invalid_date": "Date invalide",
-      "custom": "Entrée invalide",
-      "invalid_intersection_types": "Les résultats d'intersection n'ont pas pu être fusionnés",
-      "not_multiple_of": "Le nombre doit être un multiple de {multipleOf}",
-      "not_finite": "Le nombre doit être fini",
+      "invalid_type": "Veuillez vérifier votre saisie",
+      "invalid_type_received_undefined": "Veuillez remplir ce champ",
+      "invalid_type_received_null": "Veuillez remplir ce champ",
+      "invalid_literal": "Veuillez vérifier votre saisie",
+      "unrecognized_keys": "Veuillez vérifier votre saisie",
+      "invalid_union": "Veuillez vérifier votre saisie",
+      "invalid_union_discriminator": "Veuillez choisir une option",
+      "invalid_enum_value": "Veuillez choisir une option",
+      "invalid_arguments": "Veuillez vérifier votre saisie",
+      "invalid_return_type": "Veuillez vérifier votre saisie",
+      "invalid_date": "Veuillez saisir une date valide",
+      "custom": "Veuillez vérifier votre saisie",
+      "invalid_intersection_types": "Veuillez vérifier votre saisie",
+      "not_multiple_of": "Veuillez saisir un multiple de {multipleOf}",
+      "not_finite": "Veuillez saisir un nombre valide",
       "invalid_string": {
-        "email": "{validation} invalide",
-        "url": "{validation} invalide",
-        "uuid": "{validation} invalide",
-        "cuid": "{validation} invalide",
-        "regex": "Invalide",
-        "datetime": "{validation} invalide",
-        "startsWith": "Entrée invalide : doit commencer par \"{startsWith}\"",
-        "endsWith": "Entrée invalide : doit se terminer par \"{endsWith}\""
+        "email": "Veuillez saisir une adresse e-mail valide",
+        "url": "Veuillez saisir un lien valide, p. ex. https://…",
+        "uuid": "Veuillez vérifier votre saisie",
+        "cuid": "Veuillez vérifier votre saisie",
+        "regex": "Veuillez vérifier votre saisie",
+        "datetime": "Veuillez saisir une date valide",
+        "startsWith": "Veuillez commencer par « {startsWith} »",
+        "endsWith": "Veuillez terminer par « {endsWith} »"
       },
       "too_small": {
         "array": {
-          "exact": "Le tableau doit contenir exactement {minimum} élément(s)",
-          "inclusive": "Le tableau doit contenir au moins {minimum} élément(s)",
-          "not_inclusive": "Le tableau doit contenir plus de {minimum} élément(s)"
+          "exact": "{minimum, plural, one {Veuillez choisir exactement une option} other {Veuillez choisir exactement # options}}",
+          "inclusive": "{minimum, plural, one {Veuillez choisir au moins une option} other {Veuillez choisir au moins # options}}",
+          "not_inclusive": "{minimum, plural, one {Veuillez choisir plus d’une option} other {Veuillez choisir plus de # options}}"
         },
         "string": {
-          "exact": "La chaîne doit contenir exactement {minimum} caractère(s)",
-          "inclusive": "La chaîne doit contenir au moins {minimum} caractère(s)",
-          "not_inclusive": "La chaîne doit contenir plus de {minimum} caractère(s)"
+          "exact": "{minimum, plural, one {Veuillez saisir exactement un caractère} other {Veuillez saisir exactement # caractères}}",
+          "inclusive": "{minimum, plural, one {Veuillez remplir ce champ} other {Veuillez saisir au moins # caractères}}",
+          "not_inclusive": "{minimum, plural, one {Veuillez saisir plus d’un caractère} other {Veuillez saisir plus de # caractères}}"
         },
         "number": {
-          "exact": "Le nombre doit être exactement égal à {minimum}",
-          "inclusive": "Le nombre doit être supérieur ou égal à {minimum}",
-          "not_inclusive": "Le nombre doit être supérieur à {minimum}"
-        },
-        "set": {
-          "exact": "Entrée invalide",
-          "inclusive": "Entrée invalide",
-          "not_inclusive": "Entrée invalide"
+          "exact": "Veuillez saisir {minimum}",
+          "inclusive": "Veuillez saisir au moins {minimum}",
+          "not_inclusive": "Veuillez saisir plus de {minimum}"
         },
         "date": {
-          "exact": "La date doit être exactement égale à {minimum, date, medium}",
-          "inclusive": "La date doit être postérieure ou égale à {minimum, date, medium}",
-          "not_inclusive": "La date doit être postérieure à {minimum, date, medium}"
+          "exact": "Veuillez choisir le {minimum, date, medium}",
+          "inclusive": "Veuillez choisir une date à partir du {minimum, date, medium}",
+          "not_inclusive": "Veuillez choisir une date après le {minimum, date, medium}"
+        },
+        "set": {
+          "exact": "Veuillez vérifier votre saisie",
+          "inclusive": "Veuillez vérifier votre saisie",
+          "not_inclusive": "Veuillez vérifier votre saisie"
         }
       },
       "too_big": {
         "array": {
-          "exact": "Le tableau doit contenir exactement {maximum} élément(s)",
-          "inclusive": "Le tableau peut contenir au plus {maximum} élément(s)",
-          "not_inclusive": "Le tableau doit contenir moins de {maximum} élément(s)"
+          "exact": "{maximum, plural, one {Veuillez choisir exactement une option} other {Veuillez choisir exactement # options}}",
+          "inclusive": "{maximum, plural, one {Veuillez choisir au plus une option} other {Veuillez choisir au plus # options}}",
+          "not_inclusive": "{maximum, plural, one {Veuillez choisir moins d’une option} other {Veuillez choisir moins de # options}}"
         },
         "string": {
-          "exact": "La chaîne doit contenir exactement {maximum} caractère(s)",
-          "inclusive": "La chaîne peut contenir au plus {maximum} caractère(s)",
-          "not_inclusive": "La chaîne doit contenir moins de {maximum} caractère(s)"
+          "exact": "{maximum, plural, one {Veuillez saisir exactement un caractère} other {Veuillez saisir exactement # caractères}}",
+          "inclusive": "{maximum, plural, one {Veuillez saisir au plus un caractère} other {Veuillez saisir au plus # caractères}}",
+          "not_inclusive": "{maximum, plural, one {Veuillez saisir moins d’un caractère} other {Veuillez saisir moins de # caractères}}"
         },
         "number": {
-          "exact": "Le nombre doit être exactement égal à {maximum}",
-          "inclusive": "Le nombre doit être inférieur ou égal à {maximum}",
-          "not_inclusive": "Le nombre doit être inférieur à {maximum}"
-        },
-        "set": {
-          "exact": "Entrée invalide",
-          "inclusive": "Entrée invalide",
-          "not_inclusive": "Entrée invalide"
+          "exact": "Veuillez saisir {maximum}",
+          "inclusive": "Veuillez saisir au plus {maximum}",
+          "not_inclusive": "Veuillez saisir moins de {maximum}"
         },
         "date": {
-          "exact": "La date doit être exactement égale à {maximum, date, medium}",
-          "inclusive": "La date doit être antérieure ou égale à {maximum, date, medium}",
-          "not_inclusive": "La date doit être antérieure à {maximum, date, medium}"
+          "exact": "Veuillez choisir le {maximum, date, medium}",
+          "inclusive": "Veuillez choisir une date jusqu’au {maximum, date, medium}",
+          "not_inclusive": "Veuillez choisir une date avant le {maximum, date, medium}"
+        },
+        "set": {
+          "exact": "Veuillez vérifier votre saisie",
+          "inclusive": "Veuillez vérifier votre saisie",
+          "not_inclusive": "Veuillez vérifier votre saisie"
         }
       }
     },
