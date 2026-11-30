@@ -1,34 +1,34 @@
 import styled from '@emotion/styled';
-import { css, GlobalStyles, Theme } from '@mui/material';
+import { GlobalStyles } from '@mui/material';
 import { ContentWidthProvider } from '@wepublish/content/website';
 import { Page } from '@wepublish/page/website';
 import { BuilderPageProps } from '@wepublish/website/builder';
 
-const fullWidthMainSpacer = (theme: Theme) => css`
-  main > .MuiContainer-root {
-    max-width: initial;
-    padding-left: 0;
-    padding-right: 0;
-  }
-`;
+/**
+ * The container of <main> as wide as the page, so that each block can take
+ * its own column (see `MainSpacer`). Exception to the rule of no library
+ * selectors: the container is set in _app.tsx, which renders no hook for it.
+ */
+export const fullWidthMain = (
+  <GlobalStyles
+    styles={{
+      'main > .MuiContainer-root': {
+        maxWidth: 'initial',
+        paddingLeft: 0,
+        paddingRight: 0,
+      },
+    }}
+  />
+);
 
 const StyledWepPage = styled(Page)`
   padding-bottom: ${({ theme }) => theme.spacing(12)};
-  & > .MuiContainer-root {
-    max-width: initial;
-    grid-template-columns: minmax(
-      auto,
-      ${({ theme }) => theme.breakpoints.values['lg']}px
-    );
-    justify-content: center;
-  }
 `;
 
-const pageGlobalStyles = <GlobalStyles styles={fullWidthMainSpacer} />;
 export const WepPage = (props: BuilderPageProps) => {
   return (
     <ContentWidthProvider fullWidth>
-      {pageGlobalStyles}
+      {fullWidthMain}
 
       <StyledWepPage {...props} />
     </ContentWidthProvider>
