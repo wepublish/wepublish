@@ -1,6 +1,62 @@
+import {
+  Breakpoint,
+  PaletteColor,
+  PaletteColorOptions,
+} from '@mui/material/styles';
 import { CSSProperties } from 'react';
 
+/** theme.spacing factors per breakpoint, mobile first */
+export type ResponsiveSpacing = Partial<Record<Breakpoint, number>>;
+
+/** The layout of the Figma design (file "Website") */
+export interface LayoutTokens {
+  /** Columns as a fraction of the 10 content columns (1273px in the design) */
+  columns: { intro: number; quote: number; text: number };
+  space: {
+    pageTop: ResponsiveSpacing;
+    pageBottom: ResponsiveSpacing;
+    pageGap: ResponsiveSpacing;
+    section: ResponsiveSpacing;
+    block: ResponsiveSpacing;
+    homeBlock: ResponsiveSpacing;
+    heroLinks: ResponsiveSpacing;
+  };
+  /** px */
+  radius: { card: number; pill: number };
+  /** px */
+  borderWidth: { thin: number; thick: number };
+}
+
 declare module '@mui/material/styles' {
+  interface BreakpointOverrides {
+    xxl: true;
+  }
+
+  interface Palette {
+    rose: PaletteColor;
+    blue: PaletteColor;
+    meta: PaletteColor;
+  }
+
+  interface PaletteOptions {
+    rose?: PaletteColorOptions;
+    blue?: PaletteColorOptions;
+    meta?: PaletteColorOptions;
+  }
+
+  interface TypeAction {
+    hoverOnDark: string;
+    activeOnDark: string;
+  }
+
+  interface Theme {
+    layout: LayoutTokens;
+  }
+
+  interface ThemeOptions {
+    layout?: LayoutTokens;
+  }
+
   interface TypographyVariants {
     // Article
     articleAuthors: CSSProperties;
@@ -24,9 +80,8 @@ declare module '@mui/material/styles' {
     categoryAddress: CSSProperties;
     categoryAddressText: CSSProperties;
 
-    // Button Links
-    buttonLinkMain: CSSProperties;
-    buttonLinkSecondary: CSSProperties;
+    // Network news
+    captionSmall: CSSProperties;
 
     // Banner
     bannerTitle: CSSProperties;
@@ -45,11 +100,6 @@ declare module '@mui/material/styles' {
     ulDownloads: CSSProperties;
     liDownloads: CSSProperties;
     linkDownloads: CSSProperties;
-
-    // Author List Item
-    authorListItemName: CSSProperties;
-    authorListItemBio: CSSProperties;
-    authorListItemLink: CSSProperties;
   }
 
   // Optional
@@ -67,8 +117,7 @@ declare module '@mui/material/styles' {
     categoryLinkItem?: CSSProperties;
     categoryAddress?: CSSProperties;
     categoryAddressText?: CSSProperties;
-    buttonLinkMain?: CSSProperties;
-    buttonLinkSecondary?: CSSProperties;
+    captionSmall?: CSSProperties;
     bannerTitle?: CSSProperties;
     bannerText?: CSSProperties;
     bannerCta?: CSSProperties;
@@ -81,9 +130,6 @@ declare module '@mui/material/styles' {
     ulDownloads?: CSSProperties;
     liDownloads?: CSSProperties;
     linkDownloads?: CSSProperties;
-    authorListItemName?: CSSProperties;
-    authorListItemBio?: CSSProperties;
-    authorListItemLink?: CSSProperties;
   }
 }
 
@@ -102,8 +148,7 @@ declare module '@mui/material/Typography' {
     categoryLinkItem: true;
     categoryAddress: true;
     categoryAddressText: true;
-    buttonLinkMain: true;
-    buttonLinkSecondary: true;
+    captionSmall: true;
     bannerTitle: true;
     bannerText: true;
     bannerCta: true;
@@ -117,15 +162,6 @@ declare module '@mui/material/Typography' {
     ulDownloads: true;
     liDownloads: true;
     linkDownloads: true;
-    authorListItemName: true;
-    authorListItemBio: true;
-    authorListItemLink: true;
-  }
-}
-
-declare module '@mui/material/Toolbar' {
-  interface ToolbarPropsVariantOverrides {
-    navbarInnerWrapper: true;
   }
 }
 
@@ -134,10 +170,17 @@ declare module '@mui/material/Link' {
     categoryLink: true;
     teaserTitleLink: true;
     teaserPretitleLink: true;
-    buttonLinkMain: true;
-    buttonLinkSecondary: true;
     linkToc: true;
     linkDownloads: true;
-    authorListItemLink: true;
+  }
+}
+
+declare module '@mui/material/Button' {
+  interface ButtonPropsVariantOverrides {
+    primary: true;
+    secondary: true;
+    tertiary: true;
+    /** The call to action of the navbar: primary, tertiary from lg */
+    cta: true;
   }
 }

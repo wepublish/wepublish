@@ -19,6 +19,10 @@ import {
   MailchimpContactStatus,
   MailchimpFormOptionsLayout,
 } from '@wepublish/website/api';
+import {
+  BuilderButtonProps,
+  WebsiteBuilderProvider,
+} from '@wepublish/website/builder';
 import { t } from 'i18next';
 import { MailchimpFormBlock } from './mailchimp-form-block';
 
@@ -90,6 +94,25 @@ describe('MailchimpFormBlock', () => {
     expect(
       screen.getByRole('button', { name: 'Jetzt anmelden' })
     ).toHaveAttribute('type', 'submit');
+  });
+
+  it('renders its buttons with the website builder Button', () => {
+    const ContextButton = ({ children, type }: BuilderButtonProps) => (
+      <button
+        type={type}
+        data-context-button
+      >
+        {children}
+      </button>
+    );
+
+    renderWithProviders(
+      <WebsiteBuilderProvider elements={{ Button: ContextButton }}>
+        <MailchimpFormBlock {...mockMailchimpFormBlock()} />
+      </WebsiteBuilderProvider>
+    );
+
+    expect(submitButton()).toHaveAttribute('data-context-button');
   });
 
   it('subscribes with double opt-in and the preset interests, then shows the success page', async () => {

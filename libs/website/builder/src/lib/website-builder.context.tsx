@@ -285,6 +285,8 @@ export type WebsiteBuilderProps = {
 
   date: {
     format: (date: Date, includeTime?: boolean) => string;
+    /** A period such as an event, from `start` to `end` (or only its start) */
+    formatRange: (start: Date, end?: Date | null) => string;
   };
 
   meta: {
@@ -442,6 +444,8 @@ const WebsiteBuilderContext = createContext<WebsiteBuilderProps>({
 
   date: {
     format: date => date.toString(),
+    formatRange: (start, end) =>
+      end ? `${start.toString()} – ${end.toString()}` : start.toString(),
   },
 
   meta: {
