@@ -1555,6 +1555,31 @@ flow would still message it with that flow off. So switching a flow can move
 the sum (29 → 30 on review02, 2026-11-23); that is correct. Don't count
 elsewhere.
 
+---
+
+### ⚠️ A restricted session is refused everywhere unless the handler says otherwise
+
+A session from a login code (`/code/<code>`) is `restricted` until it confirmed an
+email address **itself** (`Session.emailConfirmedAt`; the account's
+`emailVerifiedAt` does not count: someone else may hold the same letter).
+`RestrictedSessionGuard` refuses it on every handler that is not `@Public`,
+`@Permissions` ones included.
+
+- A handler the account setup needs gets `@AllowsRestrictedSession()`. The
+  list is pinned in `app.module.boot.spec.ts`; extending it hands the handler
+  to whoever holds a letter, so do it on purpose.
+- The guard does not look at `@Public` handlers. One that acts under the
+  signed-in reader's name never reads the session with `userSessionOf`. If a
+  guest may do the same (comment, rate, vote), use `unrestrictedUserSessionOf`:
+  a restricted session goes on as a guest. If there is no guest path
+  (subscribing without naming a user), use `fullUserSessionOf`, which refuses
+  with `SESSION_RESTRICTED`. The website shows that code untranslated.
+- The website never redeems a code or confirms an address on a plain GET: mail
+  scanners open every link. Both happen from the browser, on a click or in an
+  effect.
+
+---
+
 ## Adding an entry
 
 Keep the house style: a future agent must be able to tell _why_ the obvious
