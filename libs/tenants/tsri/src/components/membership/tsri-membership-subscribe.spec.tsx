@@ -350,6 +350,60 @@ describe('TsriMembershipSubscribe', () => {
     expect(summary('Chlii', 'CHF 200', 'Jahr')).toBeInTheDocument();
   });
 
+  it('shows an own amount on the selected plan and in the summary', async () => {
+    setTestViewportWidth(375);
+    const { user } = renderBlock();
+    const selectedPlan = () =>
+      within(
+        screen.getByRole('region', {
+          name: t('tsri.membership.selectedPlan') as string,
+        })
+      );
+
+    await user.click(
+      screen.getByRole('button', {
+        name: t('tsri.membership.customAmount') as string,
+      })
+    );
+
+    const amountInput = screen.getByRole('textbox', { name: /^CHF Min/ });
+    await user.clear(amountInput);
+    await user.type(amountInput, '300');
+
+    expect(selectedPlan().getByText('CHF 25')).toBeInTheDocument();
+    expect(within(card('Mega')).getByText('CHF 25')).toBeInTheDocument();
+    expect(within(card('Chlii')).getByText('CHF 10')).toBeInTheDocument();
+    expect(summary('Mega', 'CHF 300', 'Jahr')).toBeInTheDocument();
+  });
+
+  it('closes the own amount again and goes back to the plan price', async () => {
+    const { user } = renderBlock();
+    const openButton = () =>
+      screen.queryByRole('button', {
+        name: t('tsri.membership.customAmount') as string,
+      });
+    const closeButton = () =>
+      screen.queryByRole('button', {
+        name: t('tsri.membership.customAmountClose') as string,
+      });
+
+    expect(closeButton()).not.toBeInTheDocument();
+
+    await user.click(openButton() as HTMLElement);
+
+    const amountInput = screen.getByRole('textbox', { name: /^CHF Min/ });
+    await user.clear(amountInput);
+    await user.type(amountInput, '300');
+    await user.click(closeButton() as HTMLElement);
+
+    expect(
+      screen.queryByRole('textbox', { name: /^CHF Min/ })
+    ).not.toBeInTheDocument();
+    expect(closeButton()).not.toBeInTheDocument();
+    expect(openButton()).toBeInTheDocument();
+    expect(summary('Mega', 'CHF 180', 'Jahr')).toBeInTheDocument();
+  });
+
   it('asks for the personal data with a plain submit button and the tsri texts', async () => {
     renderBlock();
 

@@ -32,6 +32,7 @@
       "selected": "Ausgewählt",
       "selectedPlan": "Deine Mitgliedschaft",
       "customAmount": "+ eigenen Betrag festlegen",
+      "customAmountClose": "− eigenen Betrag entfernen",
       "summary": "Deine Wahl: {memberPlan} für {price}/{unit} — jederzeit änderbar",
       "transactionFee": "Ich übernehme die 2% Bearbeitungsgebühr, damit der ganze Betrag bei Tsüri ankommt",
       "submit": "Weiter",

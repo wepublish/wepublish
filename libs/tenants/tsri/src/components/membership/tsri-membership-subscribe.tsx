@@ -36,11 +36,9 @@ import { useContext, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MdCheck, MdFavorite } from 'react-icons/md';
 
+import { TsriMembershipCustomAmountContext } from './tsri-membership-custom-amount';
 import { TsriMembershipPlanItem } from './tsri-membership-plan-item';
-import {
-  TsriMembershipCustomAmountContext,
-  TsriMembershipPlanPicker,
-} from './tsri-membership-plan-picker';
+import { TsriMembershipPlanPicker } from './tsri-membership-plan-picker';
 import { formatMembershipPrice } from './tsri-membership-price';
 import { TsriSubscribeType } from './tsri-subscribe-type';
 
