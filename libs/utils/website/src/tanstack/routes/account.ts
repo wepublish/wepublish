@@ -11,14 +11,25 @@ import {
   ConfirmEmailPageOptions,
   createConfirmEmailPage,
 } from '../pages/confirm-email-page';
+import {
+  createLoginCodePage,
+  LoginCodePageOptions,
+} from '../pages/login-code-page';
 import { loadLogin } from '../pages/login-page';
 import { loadProfile, ProfilePage } from '../pages/profile-page';
 import { loadSubscribe } from '../pages/subscribe-page';
 import { loadSubscription, SubscriptionPage } from '../pages/subscription-page';
 import {
+  createWelcomePage,
+  loadWelcome,
+  WelcomePageOptions,
+} from '../pages/welcome-page';
+import {
   ApolloRouterContext,
   bailOutNotFound,
   jwtSearchSchema,
+  searchText,
+  searchValueSchema,
 } from './shared';
 
 /**
@@ -38,18 +49,18 @@ import {
 export const profileRoute = () => ({
   validateSearch: jwtSearchSchema.extend({
     // Set by the confirm-email page once the new address is in place.
-    emailConfirmed: z.string().optional(),
+    emailConfirmed: searchValueSchema.optional(),
     // Only in confirmation mails sent before /confirm-email existed.
-    confirmEmailChange: z.string().optional(),
+    confirmEmailChange: searchValueSchema.optional(),
   }),
   // Such a mail links here with the address to confirm. Its token confirms
   // that address and logs nobody in, so the page made for it takes over.
   beforeLoad: ({
     search: { jwt, confirmEmailChange },
   }: {
-    search: { jwt?: string; confirmEmailChange?: string };
+    search: { jwt?: string; confirmEmailChange?: string | number | boolean };
   }) => {
-    if (jwt && confirmEmailChange) {
+    if (jwt && searchText(confirmEmailChange)) {
       throw redirect({
         href: `/confirm-email?token=${encodeURIComponent(jwt)}`,
       });
@@ -81,9 +92,9 @@ export const confirmEmailRoute = (options: ConfirmEmailPageOptions = {}) => {
   const loginPath = options.loginPath ?? '/login';
 
   return {
-    validateSearch: z.object({ token: z.string().optional() }),
-    beforeLoad: ({ search }: { search: { token?: string } }) => {
-      if (!search.token) {
+    validateSearch: z.object({ token: searchValueSchema.optional() }),
+    beforeLoad: ({ search }: { search: { token?: string | number | boolean } }) => {
+      if (search.token == null || search.token === '') {
         throw redirect({ href: loginPath });
       }
     },
@@ -179,10 +190,56 @@ export const loginRouteLoader = async ({
   return { sessionToken };
 };
 
+/**
+ * `pages/code/[code].tsx`: the personal login link from a letter or a mail.
+ * Loads nothing and redeems nothing: the page asks the reader to log in and
+ * redeems the code on their click, in the browser, then moves on to `next`. A
+ * code that needs another step (TOTP, challenge) is finished on the login
+ * page.
+ *
+ * The address carries the code: keep `/code/` `no-store` and `no-referrer`.
+ */
+export const loginCodeRoute = (options: LoginCodePageOptions = {}) => ({
+  component: createLoginCodePage(options),
+});
+
+/**
+ * `pages/welcome.tsx`: the steps after a personal login link (confirm the
+ * email address, set a password). Behind the auth guard and the reader's own:
+ * keep `/welcome` `no-store`.
+ */
+export const welcomeRoute = (options: WelcomePageOptions = {}) => ({
+  validateSearch: z.object({
+    // Set by the confirm-email page once the address is in place.
+    emailConfirmed: searchValueSchema.optional(),
+    // Where the reader came from (`purl` for the personal login link).
+    src: z.string().optional(),
+  }),
+  loader: async ({
+    context: { apolloClient },
+  }: {
+    context: ApolloRouterContext;
+  }) => {
+    const { sessionToken, apollo } = await loadWelcome();
+
+    mergeApolloCache(apolloClient, apollo);
+
+    return { sessionToken };
+  },
+  component: createWelcomePage(options),
+});
+
 /** Search params a login page must accept. */
 export const loginSearchSchema = jwtSearchSchema.extend({
   intended: z.string().optional(),
   mail: z.string().optional(),
   requirePassword: z.coerce.boolean().optional(),
   error: z.string().optional(),
+  // Set by the personal login link (`loginCodeRoute`) when the code alone is
+  // not enough: the form asks for the second step and redeems the code.
+  // Taken as the router reads them, see `searchValueSchema`: the login form
+  // looks for exactly `totpRequired=1` in the address.
+  loginCode: searchValueSchema.optional(),
+  totpRequired: searchValueSchema.optional(),
+  challenge: searchValueSchema.optional(),
 });
