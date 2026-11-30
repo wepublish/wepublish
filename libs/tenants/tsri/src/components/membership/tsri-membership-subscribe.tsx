@@ -316,7 +316,8 @@ const hasOpenPrice = ({
   periodicityPricing,
 }: BuilderSubscribeBlockProps['memberPlans'][number]) =>
   periodicityPricing.some(
-    ({ amountMin, amountMax }) => amountMax == null || amountMax > amountMin
+    ({ amountMin, amountMax }) =>
+      amountMax == null || amountMax > (amountMin ?? 0)
   );
 
 /**
