@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { PaymentPeriodicity, PrismaClient } from '@prisma/client';
 import { MailContext, mailLogType } from '@wepublish/mail/api';
 import { GiftCodeMailService } from './gift-code-mail.service';
@@ -121,6 +122,24 @@ describe('GiftCodeMailService', () => {
       await service.sendPurchaseMail('gc-1');
 
       expect(mailContext.sendMail).not.toHaveBeenCalled();
+    });
+
+    it('warns when a bought code has no purchase template to send', async () => {
+      const warn = vi
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      const { service } = setup(
+        giftCode({
+          offer: { ...giftCode().offer, purchaseMailTemplateId: null },
+        })
+      );
+
+      await service.sendPurchaseMail('gc-1');
+
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining('has no purchase mail template')
+      );
+      warn.mockRestore();
     });
 
     // Codes an admin created, or whose buyer was deleted, have nobody to

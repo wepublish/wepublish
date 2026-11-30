@@ -71,6 +71,12 @@ export class GiftCodeMailService {
       });
       const mailTemplateId = giftCode?.offer.purchaseMailTemplateId;
 
+      if (giftCode?.buyer && !mailTemplateId) {
+        this.logger.warn(
+          `Gift code ${giftCodeId} was bought, but its offer ${giftCode.offerId} has no purchase mail template`
+        );
+      }
+
       if (!giftCode?.buyer || !mailTemplateId) {
         return false;
       }
