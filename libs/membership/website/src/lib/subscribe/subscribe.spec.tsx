@@ -407,6 +407,22 @@ describe('Subscribe', () => {
       );
     });
 
+    it('labels the submit button with the given text instead of the price', async () => {
+      const onInvalid = vi.fn();
+      const { user } = renderSubscribe({ submitText: 'Weiter', onInvalid });
+
+      await screen.findByRole('group', { name: TEST_CAPTCHA_LABEL });
+      expect(
+        screen.queryByRole('button', {
+          name: name => name.includes(price(7)),
+        })
+      ).not.toBeInTheDocument();
+
+      await user.click(screen.getByRole('button', { name: 'Weiter' }));
+
+      await waitFor(() => expect(onInvalid).toHaveBeenCalled());
+    });
+
     it('reports the validation errors of a failed submit', async () => {
       const onInvalid = vi.fn();
       const { user } = renderSubscribe({ onInvalid });
@@ -418,6 +434,46 @@ describe('Subscribe', () => {
           expect.objectContaining({ email: expect.anything() })
         )
       );
+    });
+  });
+
+  describe('periodicity toggle over all plans', () => {
+    const renderToggle = (periodicitiesOfAllPlans?: boolean) =>
+      renderLoggedIn({
+        periodicityDisplay: SubscribePeriodicityDisplay.Toggle,
+        periodicitiesOfAllPlans,
+        memberPlans: memberPlanList([euroPlan, lifetimeOnlyPlan]),
+      });
+    const toggle = (name: string) => screen.getByRole('button', { name });
+    const planRadio = (plan: FullMemberPlanFragment) =>
+      screen.getByLabelText(plan.name, { exact: false });
+
+    it('only offers the periodicities of the selected plan by default', () => {
+      renderToggle();
+
+      expect(toggle('Monatlich')).toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'Lebenslang' })
+      ).not.toBeInTheDocument();
+      expect(planRadio(lifetimeOnlyPlan)).toBeDisabled();
+    });
+
+    it('offers what any plan bills and switches the periodicity to a picked plan', async () => {
+      const { user } = renderToggle(true);
+
+      expect(toggle('Monatlich')).toHaveAttribute('aria-pressed', 'true');
+      expect(toggle('Lebenslang')).toBeInTheDocument();
+      expect(planRadio(lifetimeOnlyPlan)).toBeEnabled();
+
+      await user.click(planRadio(lifetimeOnlyPlan));
+
+      expect(planRadio(lifetimeOnlyPlan)).toBeChecked();
+      expect(toggle('Lebenslang')).toHaveAttribute('aria-pressed', 'true');
+
+      await user.click(toggle('Monatlich'));
+
+      expect(planRadio(euroPlan)).toBeChecked();
+      expect(toggle('Monatlich')).toHaveAttribute('aria-pressed', 'true');
     });
   });
 
@@ -650,6 +706,55 @@ describe('Subscribe', () => {
         })
       );
       expect(onSubscribeWithRegister).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('extras a tenant adds to the subscription', () => {
+    const extras = {
+      firstPrintIssue: { currentIssueId: 'issue-117', choice: 'current' },
+    } as never;
+
+    it('adds them to what is subscribed', async () => {
+      const { user, onSubscribe } = renderLoggedIn({
+        subscribeExtras: () => extras,
+      });
+
+      await confirm(user);
+
+      await waitFor(() =>
+        expect(onSubscribe).toHaveBeenCalledWith({
+          ...expectedSubscribe,
+          ...(extras as object),
+        })
+      );
+    });
+
+    it('adds them for a returning reader too', async () => {
+      const { user, onResubscribe } = renderSubscribe({
+        returningUserId: 'returning-user',
+        defaults: { firstName: 'Foo', name: 'Bar' },
+        subscribeExtras: () => extras,
+      });
+
+      await user.click(subscribeButton());
+
+      await waitFor(() =>
+        expect(onResubscribe).toHaveBeenCalledWith({
+          ...expectedSubscribe,
+          ...(extras as object),
+          userId: 'returning-user',
+        })
+      );
+    });
+
+    it('subscribes nothing while the tenant says something is missing', async () => {
+      const subscribeExtras = vi.fn(() => false as const);
+      const { user, onSubscribe } = renderLoggedIn({ subscribeExtras });
+
+      await confirm(user);
+
+      await waitFor(() => expect(subscribeExtras).toHaveBeenCalled());
+      expect(onSubscribe).not.toHaveBeenCalled();
     });
   });
 
@@ -1143,5 +1248,42 @@ describe('Subscribe', () => {
         })
       ).toBeInTheDocument();
     });
+  });
+});
+
+describe('Subscribe gift code redemption', () => {
+  it('links to the redemption page next to the plan heading', () => {
+    renderSubscribe({ giftCodeRedemptionUrl: '/geschenk-einloesen' });
+
+    const heading = screen.getByRole('heading', {
+      name: t('subscribe.chooseSubscription'),
+    });
+    const link = screen.getByRole('link', {
+      name: t('subscribe.giftCodeRedemption.link'),
+    });
+
+    expect(link).toHaveAttribute('href', '/geschenk-einloesen');
+    expect(heading.parentElement).toContainElement(link);
+  });
+
+  it('uses the given link text', () => {
+    renderSubscribe({
+      giftCodeRedemptionUrl: '/geschenk-einloesen',
+      giftCodeRedemptionText: 'Geschenk erhalten? Hier einlösen.',
+    });
+
+    expect(
+      screen.getByRole('link', { name: 'Geschenk erhalten? Hier einlösen.' })
+    ).toHaveAttribute('href', '/geschenk-einloesen');
+  });
+
+  it('shows no link without a redemption page', () => {
+    renderSubscribe();
+
+    expect(
+      screen.queryByRole('link', {
+        name: t('subscribe.giftCodeRedemption.link'),
+      })
+    ).not.toBeInTheDocument();
   });
 });

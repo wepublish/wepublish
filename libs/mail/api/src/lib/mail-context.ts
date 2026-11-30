@@ -1,4 +1,9 @@
-import { PrismaClient, SettingMailProvider, UserEvent } from '@prisma/client';
+import {
+  MailChannel,
+  PrismaClient,
+  SettingMailProvider,
+  UserEvent,
+} from '@prisma/client';
 import { BaseMailProvider } from './mail-provider/base-mail-provider';
 
 import { Injectable } from '@nestjs/common';
@@ -8,9 +13,9 @@ import { SecretCrypto } from '@wepublish/settings/api';
 import { composeMail, MailTemplateContent } from './mail-renderer';
 import { EmailQualityRecorder } from './email-quality-recorder';
 import { LetterSender } from './letter-sender';
+import { requireTemplateVariant } from './template-variant';
 import {
-  attachmentIdsOf,
-  MAIL_TEMPLATE_ATTACHMENT_IDS,
+  loadAttachmentIds,
   MailAttachment,
   MailAttachmentError,
   MailAttachmentRenderer,
@@ -26,6 +31,12 @@ export interface SendComposedMailProps {
    * out; account mails send without them.
    */
   readonly withAttachments?: boolean;
+  /**
+   * Ready-made files the caller sends along, after the template's own
+   * documents — e.g. the payment provider's invoice pdf. Sent even when
+   * `withAttachments` is off: that switch only concerns the template.
+   */
+  readonly attachments?: MailAttachment[];
 }
 
 export interface SendComposedContentProps {
@@ -175,6 +186,7 @@ export class MailContext implements MailContextInterface {
     data,
     mailLogID,
     withAttachments = true,
+    attachments: extraAttachments = [],
   }: SendComposedMailProps): Promise<{
     subject: string;
     providerMessageID?: string;
@@ -183,14 +195,11 @@ export class MailContext implements MailContextInterface {
       throw new Error('MailProvider is not set!');
     }
 
-    const template = await this.prisma.mailTemplate.findUnique({
-      where: { id: mailTemplateId },
-      include: MAIL_TEMPLATE_ATTACHMENT_IDS,
-    });
-
-    if (!template) {
-      throw new Error(`MailTemplate <${mailTemplateId}> not found!`);
-    }
+    const template = await requireTemplateVariant(
+      this.prisma as PrismaClient,
+      mailTemplateId,
+      MailChannel.mail
+    );
 
     const config = await new MailContextConfig(
       this.prisma,
@@ -201,10 +210,15 @@ export class MailContext implements MailContextInterface {
     const composed = composeMail(template, data);
     // Rendered before anything is handed over: a mail whose documents cannot
     // be rendered fails as a whole rather than going out without them.
-    const attachments = await this.renderAttachments(
-      withAttachments ? attachmentIdsOf(template) : [],
-      data
-    );
+    const attachments = [
+      ...(await this.renderAttachments(
+        withAttachments ?
+          await loadAttachmentIds(this.prisma as PrismaClient, mailTemplateId)
+        : [],
+        data
+      )),
+      ...extraAttachments,
+    ];
 
     const result = await this.mailProvider.sendMail({
       mailLogID,
@@ -318,15 +332,15 @@ export class MailContext implements MailContextInterface {
   }
 
   /**
-   * Ids of every mail template referenced by a subscription interval or a user
-   * flow mail.
+   * Ids of every mail template referenced by a subscription interval, a user
+   * flow mail or a gift code offer.
    *
    * Selects the foreign key rather than joining the template: only the id is
    * ever read, and joining pulled each row's full `htmlContent`/`textContent`
    * along with it.
    */
   async getUsedTemplateIdentifiers(): Promise<string[]> {
-    const [intervals, userFlowMails] = await Promise.all([
+    const [intervals, userFlowMails, giftCodeOffers] = await Promise.all([
       this.prisma.subscriptionInterval.findMany({
         select: {
           mailTemplateId: true,
@@ -337,6 +351,12 @@ export class MailContext implements MailContextInterface {
           mailTemplateId: true,
         },
       }),
+      this.prisma.giftCodeOffer.findMany({
+        select: {
+          purchaseMailTemplateId: true,
+          redemptionMailTemplateId: true,
+        },
+      }),
     ]);
 
     return [
@@ -344,6 +364,12 @@ export class MailContext implements MailContextInterface {
       ...userFlowMails.flatMap(
         userFlowMail => userFlowMail.mailTemplateId ?? []
       ),
+      ...giftCodeOffers.flatMap(offer => [
+        ...(offer.purchaseMailTemplateId ? [offer.purchaseMailTemplateId] : []),
+        ...(offer.redemptionMailTemplateId ?
+          [offer.redemptionMailTemplateId]
+        : []),
+      ]),
     ];
   }
 }

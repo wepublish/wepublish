@@ -232,6 +232,28 @@ describe('MailchimpSyncService', () => {
     );
   });
 
+  it('reports to the job log how many audiences synced and why one failed', async () => {
+    vi.spyOn(
+      service as unknown as { executeSyncForConfig: () => Promise<void> },
+      'executeSyncForConfig'
+    ).mockRejectedValue({ status: 401, detail: 'API key invalid' });
+
+    expect(await service.executeAllSync()).toEqual({
+      synced: 0,
+      failed: 1,
+      firstError: '401 API key invalid',
+    });
+  });
+
+  it('reports a sync without failures', async () => {
+    vi.spyOn(
+      service as unknown as { executeSyncForConfig: () => Promise<void> },
+      'executeSyncForConfig'
+    ).mockResolvedValue(undefined);
+
+    expect(await service.executeAllSync()).toEqual({ synced: 1, failed: 0 });
+  });
+
   describe('newly created CMS user', () => {
     it('syncs a user missing on Mailchimp as a new contact', async () => {
       prismaMock.subscription.findMany.mockResolvedValue([buildSubscription()]);
@@ -524,15 +546,28 @@ describe('MailchimpSyncService', () => {
     });
 
     it('reads the clicks of the last week of campaigns on a real run', async () => {
-      const before = Date.now();
+      // The service reads the clock itself, after this test does. Frozen, both
+      // see the same instant. The slow evidence step makes a real clock here
+      // fail on every run instead of only when the millisecond happens to tick.
+      const now = new Date();
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(now);
+      audienceEvidence.record.mockImplementationOnce(async () => {
+        await new Promise(resolve => setTimeout(resolve, 2));
+        return { recorded: 0 };
+      });
 
-      await service.executeSyncById(CONFIG_ID);
+      try {
+        await service.executeSyncById(CONFIG_ID);
+      } finally {
+        vi.useRealTimers();
+      }
 
       expect(campaignClicks.record).toHaveBeenCalledTimes(1);
-      const [listId, since] = campaignClicks.record.mock.calls[0];
-      expect(listId).toBe(syncConfig.mailchimp_listId);
-      expect(before - since.getTime()).toBeGreaterThanOrEqual(7 * DAY_MS);
-      expect(before - since.getTime()).toBeLessThan(7 * DAY_MS + 60_000);
+      expect(campaignClicks.record).toHaveBeenCalledWith(
+        syncConfig.mailchimp_listId,
+        new Date(now.getTime() - 7 * DAY_MS)
+      );
     });
 
     it('records nothing on a dry run', async () => {

@@ -14,6 +14,7 @@ import {
   TsriBreakBlockType,
 } from './components/break-blocks/tsri-base-break-block';
 import { TsriContextBox } from './components/break-blocks/tsri-context-box';
+import { TsriSubscribeType } from './components/membership/tsri-subscribe-type';
 import {
   TsriMailchimpFormBlock,
   TsriMailchimpFormBlockType,
@@ -123,6 +124,7 @@ export const tsriTenant: WebsiteTenantConfig = {
     ...Object.values(TsriBreakBlockType),
     ...Object.values(TsriTabbedContentType),
     ...Object.values(TsriMailchimpFormBlockType),
+    ...Object.values(TsriSubscribeType),
   ]),
   translations: {
     lng: 'de',
