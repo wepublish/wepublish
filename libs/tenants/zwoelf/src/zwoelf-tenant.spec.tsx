@@ -19,6 +19,7 @@ import { ZwoelfMemberPlanPicker } from './components/zwoelf-memberplan-picker';
 import { ZwoelfPeriodicityPicker } from './components/zwoelf-periodicity-picker';
 import { ZwoelfSubscribeBlock } from './components/zwoelf-subscribe-block';
 import { ZwoelfSubscribeSummary } from './components/zwoelf-subscribe-summary';
+import { ZwoelfTeaserSlider } from './components/zwoelf-teaser-slider';
 import deOverriden from './locales/deOverriden.json';
 import theme from './theme';
 import { zwoelfTenant } from './zwoelf-tenant';
@@ -41,13 +42,14 @@ describe('zwoelfTenant', () => {
     expect(zwoelfTenant.dateLocale).toBe(de);
   });
 
-  it('overrides the base teaser and the focus teaser block style', () => {
+  it('overrides the base teaser and the focus teaser and slider block styles', () => {
     expect(zwoelfTenant.builder.blocks).toEqual({
       BaseTeaser: ZwoelfBaseTeaser,
       Subscribe: ZwoelfSubscribeBlock,
     });
     expect(zwoelfTenant.builder.blockStyles).toEqual({
       FocusTeaser: ZwoelfFocusTeaser,
+      TeaserSlider: ZwoelfTeaserSlider,
     });
     expect(zwoelfTenant.builder.elements?.Link).toBeDefined();
   });

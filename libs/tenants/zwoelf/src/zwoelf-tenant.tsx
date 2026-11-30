@@ -10,6 +10,7 @@ import { ZwoelfMemberPlanPicker } from './components/zwoelf-memberplan-picker';
 import { ZwoelfPeriodicityPicker } from './components/zwoelf-periodicity-picker';
 import { ZwoelfSubscribeBlock } from './components/zwoelf-subscribe-block';
 import { ZwoelfSubscribeSummary } from './components/zwoelf-subscribe-summary';
+import { ZwoelfTeaserSlider } from './components/zwoelf-teaser-slider';
 import deOverriden from './locales/deOverriden.json';
 import theme from './theme';
 
@@ -25,7 +26,10 @@ export const zwoelfTenant: WebsiteTenantConfig = {
   builder: {
     elements: { Link: NextWepublishLink },
     blocks: { BaseTeaser: ZwoelfBaseTeaser, Subscribe: ZwoelfSubscribeBlock },
-    blockStyles: { FocusTeaser: ZwoelfFocusTeaser },
+    blockStyles: {
+      FocusTeaser: ZwoelfFocusTeaser,
+      TeaserSlider: ZwoelfTeaserSlider,
+    },
     MemberPlanPicker: ZwoelfMemberPlanPicker,
     PeriodicityPicker: ZwoelfPeriodicityPicker,
     GoodiePicker: ZwoelfGoodiePicker,

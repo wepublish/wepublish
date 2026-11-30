@@ -2,7 +2,6 @@ import { useMutation } from '@apollo/client/react';
 import styled from '@emotion/styled';
 import {
   Alert,
-  Button,
   Checkbox,
   CircularProgress,
   TextField,
@@ -18,6 +17,7 @@ import {
 import {
   BuilderMailchimpFormBlockProps,
   Image,
+  useWebsiteBuilder,
 } from '@wepublish/website/builder';
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -227,6 +227,9 @@ export const MailchimpFormBlock = ({
   successUrl,
   successPage,
 }: BuilderMailchimpFormBlockProps) => {
+  const {
+    elements: { Button },
+  } = useWebsiteBuilder();
   const [addMailchimpContact] = useMutation(AddMailchimpContactDocument);
   const { t } = useTranslation();
 

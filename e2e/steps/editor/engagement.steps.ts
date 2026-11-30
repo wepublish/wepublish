@@ -157,7 +157,13 @@ Given(
   async ({ data }, alias: string, slug: string) => {
     const reader = await data.createUser(alias);
 
-    await data.createSubscription({ reader, memberPlanSlug: slug });
+    const subscription = await data.createSubscription({
+      reader,
+      memberPlanSlug: slug,
+    });
+
+    // Active only once its first invoice is paid.
+    await data.payOpenInvoices(subscription.id);
   }
 );
 
