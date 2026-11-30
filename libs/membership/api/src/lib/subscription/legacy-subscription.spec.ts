@@ -1,5 +1,8 @@
 import { PrismaClient } from '@prisma/client';
-import { InvoicePaidNotifier } from '@wepublish/payment/api';
+import {
+  InvoicePaidListener,
+  InvoicePaidNotifier,
+} from '@wepublish/payment/api';
 
 import {
   isLegacySubscription,
@@ -60,9 +63,11 @@ describe('LegacySubscriptionService', () => {
       subscription: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
     };
     const notifier = new InvoicePaidNotifier();
+    const renewalMail: InvoicePaidListener = { onInvoicePaid: vi.fn() };
     const service = new LegacySubscriptionService(
       prisma as unknown as PrismaClient,
-      notifier
+      notifier,
+      renewalMail
     );
 
     return { prisma, notifier, service };
@@ -93,7 +98,8 @@ describe('LegacySubscriptionService', () => {
   });
 
   // The renewal mail of the payment that ends the legacy state still has to
-  // come from the legacy flow, so that mail is looked up first.
+  // come from the legacy flow, so that mail is looked up first, whichever of
+  // the two modules is initialised first.
   it('runs after the renewal mail listener', async () => {
     const order: string[] = [];
     const prisma = {
@@ -104,15 +110,19 @@ describe('LegacySubscriptionService', () => {
         }),
       },
     };
-    const notifier = new InvoicePaidNotifier({
+    const notifier = new InvoicePaidNotifier();
+    const renewalMail: InvoicePaidListener = {
       onInvoicePaid: async () => {
         order.push('renewal-mail');
       },
-    });
+    };
     new LegacySubscriptionService(
       prisma as unknown as PrismaClient,
-      notifier
+      notifier,
+      renewalMail
     ).onModuleInit();
+    // the renewal mail module registering itself afterwards
+    notifier.register(renewalMail);
 
     await notifier.notify('invoice-1');
 

@@ -35,6 +35,9 @@ export const SubscribeBlock = ({
   hiddenAreas,
   onInvalid,
   subscribeExtras,
+  showGiftCodeRedemption,
+  giftCodeRedemptionPage,
+  giftCodeRedemptionLinkText,
 }: BuilderSubscribeBlockProps) => {
   const {
     register: [register],
@@ -138,6 +141,10 @@ export const SubscribeBlock = ({
           hiddenAreas={hiddenAreas}
           onInvalid={onInvalid}
           subscribeExtras={subscribeExtras}
+          giftCodeRedemptionUrl={
+            showGiftCodeRedemption ? giftCodeRedemptionPage?.url : null
+          }
+          giftCodeRedemptionText={giftCodeRedemptionLinkText}
           defaults={{
             email: mail as string | undefined,
             firstName: firstName as string | undefined,

@@ -21,6 +21,8 @@ import {
   FullSoundCloudTrackBlockFragment,
   FullStreamableVideoBlockFragment,
   FullSubscribeBlockFragment,
+  FullRedeemGiftCodeBlockFragment,
+  FullGiftCodeOffersBlockFragment,
   FullMailchimpFormBlockFragment,
   FullTeaserGridFlexBlockFragment,
   FullTeaserListBlockFragment,
@@ -118,6 +120,10 @@ export type BuilderSubscribeBlockProps =
       BuilderSubscribeProps,
       'hiddenAreas' | 'onInvalid' | 'subscribeExtras'
     >;
+export type BuilderRedeemGiftCodeBlockProps =
+  WithBlockProps<FullRedeemGiftCodeBlockFragment>;
+export type BuilderGiftCodeOffersBlockProps =
+  WithBlockProps<FullGiftCodeOffersBlockFragment>;
 export type BuilderTeaserGridFlexBlockProps =
   WithBlockProps<FullTeaserGridFlexBlockFragment>;
 export type BuilderTeaserGridBlockProps =
