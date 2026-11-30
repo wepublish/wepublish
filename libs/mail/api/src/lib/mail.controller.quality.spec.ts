@@ -15,7 +15,7 @@ const send = async (error: Error, withRecorder = true) => {
   };
   const prisma = {
     mailLog: { create: vi.fn(async () => ({})) },
-    mailTemplate: { findUnique: vi.fn(async () => null) },
+    mailTemplateVariant: { findUnique: vi.fn(async () => null) },
   };
   const mailContext = {
     sendComposedMail: vi.fn(async () => {
@@ -109,7 +109,7 @@ describe('MailController email quality evidence', () => {
       new MailController(
         {
           mailLog: { create: vi.fn() },
-          mailTemplate: { findUnique: vi.fn(async () => null) },
+          mailTemplateVariant: { findUnique: vi.fn(async () => null) },
         } as any,
         mailContext as any,
         {

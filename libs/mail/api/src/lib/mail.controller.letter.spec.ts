@@ -67,7 +67,6 @@ function setup({
 
   const prisma = {
     mailLog: { count: vi.fn(async () => 0), create: vi.fn() },
-    mailTemplate: { findUnique: vi.fn(async () => null) },
     user: {
       findUnique: vi.fn(async () => ({
         ...user(),
@@ -76,7 +75,11 @@ function setup({
     },
     userDeliveryPreference: { findUnique: vi.fn(async () => preference) },
     mailTemplateVariant: {
-      findUnique: vi.fn(async () => ({ id: 'variant-1' })),
+      // Shows the login link, so the data carries a token.
+      findUnique: vi.fn(async () => ({
+        id: 'variant-1',
+        htmlContent: '<a href="/login?jwt={{jwt}}">Login</a>',
+      })),
     },
   };
 

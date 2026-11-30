@@ -35,7 +35,6 @@ function setup() {
   };
 
   const prisma = {
-    mailTemplate: { findUnique: vi.fn(async () => null) },
     mailLog: { count: vi.fn(async () => 0), create: vi.fn() },
     user: {
       findUnique: vi.fn(async () => ({ ...user(), address: { city: 'Bern' } })),

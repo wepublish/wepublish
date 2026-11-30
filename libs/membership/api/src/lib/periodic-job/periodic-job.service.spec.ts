@@ -37,6 +37,9 @@ const createMockPrisma = () => ({
   mailTemplate: {
     findUnique: vi.fn().mockResolvedValue(null),
   },
+  mailTemplateVariant: {
+    findUnique: vi.fn().mockResolvedValue(null),
+  },
   subscriptionFlow: {
     findMany: vi.fn().mockResolvedValue([
       {

@@ -15,7 +15,7 @@ async function composedAs(mailType: mailLogType) {
     sendComposedMail,
   } as unknown as MailContext;
   const prisma = {
-    mailTemplate: { findUnique: vi.fn(async () => null) },
+    mailTemplateVariant: { findUnique: vi.fn(async () => null) },
     mailLog: { count: vi.fn(async () => 0), create: vi.fn() },
   } as any;
 

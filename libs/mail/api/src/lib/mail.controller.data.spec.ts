@@ -36,7 +36,7 @@ async function templateData(optionalData: Record<string, any>) {
   } as unknown as MailContext;
   const prisma = {
     mailLog: { count: vi.fn(async () => 0), create: vi.fn() },
-    mailTemplate: { findUnique: vi.fn(async () => null) },
+    mailTemplateVariant: { findUnique: vi.fn(async () => null) },
   } as any;
 
   await new MailController(prisma, mailContext, {
@@ -100,6 +100,7 @@ describe('MailController template data', () => {
 });
 
 describe('MailController login codes', () => {
+  // `template` is what the mail variant says; null: no variant to read.
   async function purlRequestsFor(template: Record<string, unknown> | null) {
     const purlFor = vi.fn(async () => EMPTY_PURL_DATA);
     const mailContext = {
@@ -115,7 +116,13 @@ describe('MailController login codes', () => {
     } as unknown as MailContext;
     const prisma = {
       mailLog: { count: vi.fn(async () => 0), create: vi.fn() },
-      mailTemplate: { findUnique: vi.fn(async () => template) },
+      mailTemplateVariant: {
+        findUnique: vi.fn(async ({ where }: any) =>
+          template && where.templateId_channel.channel === 'mail' ?
+            { sameAsMail: false, ...template }
+          : null
+        ),
+      },
     } as any;
 
     await new MailController(prisma, mailContext, {
@@ -150,5 +157,81 @@ describe('MailController login codes', () => {
 
   it('issues it for a template kept at the mail provider, whose placeholders are unknown', async () => {
     expect(await purlRequestsFor(null)).toBe(1);
+  });
+});
+
+// The words of a template live on its variants; the template's own content
+// columns are an empty (or stale) pre-variant copy.
+describe('MailController reads the placeholders from the variant it sends', () => {
+  const EMPTY = { subject: '', htmlContent: '', textContent: null };
+
+  async function send(mailVariant: Record<string, unknown>) {
+    const purlFor = vi.fn(async () => EMPTY_PURL_DATA);
+    const sendComposedMail = vi.fn(async () => ({
+      subject: 'S',
+      providerMessageID: 'msg-1',
+    }));
+    const mailContext = {
+      mailProvider: { id: 'mailgun' },
+      jwtGenerator: vi.fn(async () => 'jwt-1'),
+      purlProvider: { purlFor },
+      isPlaceholderEmail: vi.fn(async () => false),
+      buildMailData: MailContext.prototype.buildMailData,
+      sendComposedMail,
+    } as unknown as MailContext;
+    const prisma = {
+      mailLog: { count: vi.fn(async () => 0), create: vi.fn() },
+      mailTemplate: {
+        // The stale pre-variant copy: it must not decide anything.
+        findUnique: vi.fn(async () => ({
+          ...EMPTY,
+          htmlContent: '<a href="{{purl}}">alt</a>',
+        })),
+      },
+      mailTemplateVariant: {
+        findUnique: vi.fn(async ({ where }: any) =>
+          where.templateId_channel.channel === 'mail' ?
+            { ...EMPTY, sameAsMail: false, ...mailVariant }
+          : null
+        ),
+      },
+    } as any;
+
+    await new MailController(prisma, mailContext, {
+      mailTemplateId: 'template-1',
+      recipient,
+      optionalData: {},
+      mailType: mailLogType.UserFlow,
+    }).sendMail();
+
+    return {
+      jwt: (sendComposedMail.mock.calls[0] as any)[0].data.jwt,
+      purlRequests: purlFor.mock.calls.length,
+    };
+  }
+
+  it('puts the login link into a mail whose variant shows {{jwt}}', async () => {
+    const { jwt } = await send({
+      htmlContent:
+        '<a href="https://www.zwoelf.ch/login?jwt={{jwt}}">Login</a>',
+    });
+
+    expect(jwt).toBe('jwt-1');
+  });
+
+  it('issues the login code a variant shows', async () => {
+    const { purlRequests } = await send({
+      htmlContent: '<a href="{{purl}}">Anmelden</a>',
+    });
+
+    expect(purlRequests).toBe(1);
+  });
+
+  it('issues no login code when only the stale template copy shows one', async () => {
+    const { purlRequests } = await send({
+      htmlContent: '<p>Hallo {{user_firstName}}</p>',
+    });
+
+    expect(purlRequests).toBe(0);
   });
 });
