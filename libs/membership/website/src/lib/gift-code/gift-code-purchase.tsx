@@ -56,7 +56,7 @@ export const GiftCodePurchase = <
 }: BuilderGiftCodePurchaseProps<T>) => {
   const {
     MemberPlanItem,
-    elements: { H5, TextField },
+    elements: { H5, Paragraph, TextField },
     PaymentMethodPicker,
     UserForm,
   } = useWebsiteBuilder();
@@ -223,6 +223,11 @@ export const GiftCodePurchase = <
 
       {!hasUser && (
         <SubscribeSection area="userForm">
+          <H5 component="h2">{t('giftCode.purchase.yourDetails')}</H5>
+          <Paragraph gutterBottom={false}>
+            {t('giftCode.purchase.yourDetailsHint')}
+          </Paragraph>
+
           <UserForm
             control={control}
             fields={fields}

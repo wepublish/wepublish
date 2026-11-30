@@ -278,6 +278,10 @@ describe('GiftCodePurchaseContainer', () => {
       false
     );
 
+    expect(
+      screen.getByRole('heading', { name: t('giftCode.purchase.yourDetails') })
+    ).toBeInTheDocument();
+
     await user.type(
       screen.getByLabelText(t('giftCode.purchase.recipientName')),
       'Anna'

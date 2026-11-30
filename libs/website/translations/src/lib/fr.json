@@ -550,7 +550,9 @@
       "chooseOffer": "Choisir un cadeau",
       "recipientName": "Nom du destinataire",
       "recipientNameHint": "Facultatif, figure sur le bon cadeau",
-      "submit": "Acheter le cadeau pour {amount}"
+      "submit": "Acheter le cadeau pour {amount}",
+      "yourDetails": "Vos coordonnées",
+      "yourDetailsHint": "Nous créons votre compte avec ces informations. Le bon cadeau sera envoyé à cette adresse e-mail."
     }
   }
 }

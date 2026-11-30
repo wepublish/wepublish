@@ -550,7 +550,9 @@
       "chooseOffer": "Geschenk-Abo wählen",
       "recipientName": "Name der beschenkten Person",
       "recipientNameHint": "Optional, erscheint auf dem Gutschein",
-      "submit": "Geschenk-Abo für {amount} kaufen"
+      "submit": "Geschenk-Abo für {amount} kaufen",
+      "yourDetails": "Deine Angaben",
+      "yourDetailsHint": "Mit diesen Angaben erstellen wir dein Konto. Den Geschenkgutschein schicken wir an diese E-Mail-Adresse."
     }
   }
 }
