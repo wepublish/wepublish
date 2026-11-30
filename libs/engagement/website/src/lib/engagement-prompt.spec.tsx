@@ -309,6 +309,50 @@ describe('EngagementPrompt', () => {
     expect(screen.queryByText(t('engagement.dismiss'))).toBeNull();
   });
 
+  it("follows the tenant's own login, signup and membership pages", () => {
+    renderWithProviders(
+      <EngagementPrompt
+        prompt={mockHardEngagementPrompt({
+          actions: [
+            mockEngagementAction({
+              id: 'register',
+              type: EngagementActionType.Register,
+              label: '',
+              url: '',
+            }),
+            mockEngagementAction({
+              id: 'login',
+              type: EngagementActionType.Login,
+              label: '',
+              url: '',
+            }),
+            mockEngagementAction({
+              id: 'membership',
+              type: EngagementActionType.Membership,
+              label: '',
+              url: '',
+            }),
+          ],
+        })}
+      />,
+      {
+        builder: {
+          meta: {
+            pages: {
+              login: '/anmelden',
+              signup: '/mitmachen',
+              membership: '/abo',
+            },
+          },
+        },
+      }
+    );
+
+    expect(linkOf(t('engagement.action.REGISTER'))).toBe('/mitmachen');
+    expect(linkOf(t('engagement.action.LOGIN'))).toBe('/anmelden');
+    expect(linkOf(t('engagement.action.MEMBERSHIP'))).toBe('/abo');
+  });
+
   it('sends readers past a membership cutoff to the membership page, keeping the newsletter path open', () => {
     renderWithProviders(
       <EngagementPrompt

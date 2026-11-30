@@ -292,6 +292,8 @@ export type WebsiteBuilderProps = {
   meta: {
     siteTitle: string;
     locale: string;
+    /** Where actions that log in, sign up or ask for a membership lead; they differ between media. */
+    pages: { login: string; signup: string; membership: string };
   };
 
   thirdParty: Partial<{
@@ -450,6 +452,7 @@ const WebsiteBuilderContext = createContext<WebsiteBuilderProps>({
   meta: {
     siteTitle: 'Newsroom Name',
     locale: 'de-CH',
+    pages: { login: '/login', signup: '/signup', membership: '/mitmachen' },
   },
 
   thirdParty: {},

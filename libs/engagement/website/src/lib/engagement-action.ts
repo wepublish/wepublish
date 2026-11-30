@@ -4,18 +4,24 @@ import {
 } from '@wepublish/website/api';
 import { TFunction } from 'i18next';
 
-/** Where an action leads. Login, signup and membership have their pages. */
-export const actionHref = ({
-  type,
-  url,
-}: Pick<FullEngagementActionFragment, 'type' | 'url'>) => {
+export type EngagementPages = {
+  login: string;
+  signup: string;
+  membership: string;
+};
+
+/** Where an action leads: login, signup and membership go to the medium's own pages. */
+export const actionHref = (
+  { type, url }: Pick<FullEngagementActionFragment, 'type' | 'url'>,
+  pages: EngagementPages
+) => {
   switch (type) {
     case EngagementActionType.Login:
-      return '/login';
+      return pages.login;
     case EngagementActionType.Register:
-      return '/signup';
+      return pages.signup;
     case EngagementActionType.Membership:
-      return url || '/mitmachen';
+      return url || pages.membership;
     default:
       return url;
   }
