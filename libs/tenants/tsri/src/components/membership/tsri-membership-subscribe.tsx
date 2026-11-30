@@ -187,7 +187,7 @@ export const TsriMembershipSubscribeBlock = styled(SubscribeBlock)`
 `;
 
 export const TsriMembershipPeriodicityToggle = styled(PeriodicityPicker)`
-  justify-self: end;
+  justify-self: center;
   gap: ${({ theme }) => theme.spacing(0.5)};
   padding: ${({ theme }) => theme.spacing(0.5)};
   border: 1px solid ${({ theme }) => theme.palette.common.black};
