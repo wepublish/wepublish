@@ -164,15 +164,22 @@ describe('GiftCodePurchaseContainer', () => {
     );
   });
 
-  it('requires the recipient name when it is asked for', async () => {
+  it('lets the buyer leave the recipient name empty', async () => {
     const user = userEvent.setup();
-    renderContainer([]);
+    renderContainer([
+      purchase({
+        offerId: yearly.id,
+        recipientName: null,
+        discountCode: null,
+        paymentMethodId: card.id,
+      }),
+    ]);
 
     await user.click(buyButton(120));
 
-    expect(
-      screen.getByLabelText(t('giftCode.purchase.recipientName'))
-    ).toBeInvalid();
+    await waitFor(() =>
+      expect(window.location.href).toBe(redirectUrl('/profile'))
+    );
   });
 
   it('keeps the buy button enabled for a logged-in buyer while a challenge loads', () => {

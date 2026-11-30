@@ -549,6 +549,7 @@
     "purchase": {
       "chooseOffer": "Choisir un cadeau",
       "recipientName": "Nom du destinataire",
+      "recipientNameHint": "Facultatif, figure sur le bon cadeau",
       "submit": "Acheter le cadeau pour {amount}"
     }
   }

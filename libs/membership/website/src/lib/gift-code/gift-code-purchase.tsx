@@ -33,6 +33,13 @@ import {
   useGiftCodeFormSchema,
 } from './gift-code-register-schema';
 
+const purchaseSchema = z.object({
+  offerId: z.string().min(1),
+  paymentMethodId: z.string().min(1),
+  recipientName: z.string().trim().max(200).nullish(),
+  discountCode: z.string().nullish(),
+});
+
 export const GiftCodePurchase = <
   T extends Exclude<BuilderUserFormFields, 'flair'>,
 >({
@@ -59,20 +66,6 @@ export const GiftCodePurchase = <
   const [error, setError] = useState<Error>();
   const callAction = useAsyncAction(setLoading, setError);
   const challengeRef = useRef<BuilderChallengeRef>(null);
-
-  const purchaseSchema = useMemo(
-    () =>
-      z.object({
-        offerId: z.string().min(1),
-        paymentMethodId: z.string().min(1),
-        recipientName:
-          askRecipientName ?
-            z.string().trim().min(1).max(200)
-          : z.string().nullish(),
-        discountCode: z.string().nullish(),
-      }),
-    [askRecipientName]
-  );
 
   const formSchema = useGiftCodeFormSchema(
     purchaseSchema,
@@ -131,7 +124,7 @@ export const GiftCodePurchase = <
       const purchase: BuilderGiftCodePurchaseVariables = {
         offerId: data.offerId,
         paymentMethodId: data.paymentMethodId,
-        recipientName: askRecipientName ? data.recipientName.trim() : null,
+        recipientName: (askRecipientName && data.recipientName?.trim()) || null,
         discountCode: (showDiscountCode && data.discountCode?.trim()) || null,
       };
 
@@ -217,7 +210,10 @@ export const GiftCodePurchase = <
                   value={field.value ?? ''}
                   label={t('giftCode.purchase.recipientName')}
                   error={!!fieldError}
-                  helperText={fieldError?.message}
+                  helperText={
+                    fieldError?.message ??
+                    t('giftCode.purchase.recipientNameHint')
+                  }
                 />
               )}
             />
