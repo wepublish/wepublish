@@ -548,7 +548,8 @@
       "recipientNameHint": "Optional, erscheint auf dem Gutschein",
       "submit": "Geschenk-Abo für {amount} kaufen",
       "yourDetails": "Deine Angaben",
-      "yourDetailsHint": "Mit diesen Angaben erstellen wir dein Konto. Den Geschenkgutschein schicken wir an diese E-Mail-Adresse."
+      "yourDetailsHint": "Mit diesen Angaben erstellen wir dein Konto. Den Geschenkgutschein schicken wir an diese E-Mail-Adresse.",
+      "success": "Danke für dein Geschenk! Sobald die Zahlung eingegangen ist, schicken wir dir den Geschenkgutschein per E-Mail."
     }
   }
 }

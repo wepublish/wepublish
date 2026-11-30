@@ -94,8 +94,8 @@ chosen set of offers. Still open:
   ([05-editor-and-website.md](05-editor-and-website.md#not-built-yet-the-profile)).
   Should the profile show it to every reader, or only on tenants with the
   feature on?
-- Buyers land on `/profile` after paying, which shows no code and no
-  thank-you note yet. Should a purchase get a success page of its own?
+- Buyers land on `/profile` after paying, which thanks them but shows no
+  code yet. Should a purchase get a success page of its own?
 - An active offer whose payment methods are all unusable still shows in the
   block, and its form cannot be sent. Should the block leave such offers
   out, as it does offers of inactive plans?

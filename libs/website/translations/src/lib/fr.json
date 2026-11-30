@@ -548,7 +548,8 @@
       "recipientNameHint": "Facultatif, figure sur le bon cadeau",
       "submit": "Acheter le cadeau pour {amount}",
       "yourDetails": "Vos coordonnées",
-      "yourDetailsHint": "Nous créons votre compte avec ces informations. Le bon cadeau sera envoyé à cette adresse e-mail."
+      "yourDetailsHint": "Nous créons votre compte avec ces informations. Le bon cadeau sera envoyé à cette adresse e-mail.",
+      "success": "Merci pour votre cadeau ! Dès réception du paiement, nous vous enverrons le bon cadeau par e-mail."
     }
   }
 }

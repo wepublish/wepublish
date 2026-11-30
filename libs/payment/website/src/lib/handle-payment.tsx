@@ -241,7 +241,7 @@ export const usePurchaseGiftCode = (
 
   const callback = useCallback(
     async (...callbackParams: Parameters<typeof result>) => {
-      const successUrl = relativeToAbsolute('/profile');
+      const successUrl = relativeToAbsolute('/profile?giftCode=purchased');
       const failUrl = relativeToAbsolute('/profile');
 
       setRedirectPages({

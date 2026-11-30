@@ -22,6 +22,7 @@ export * from './lib/gift-code/gift-code-redeem';
 export * from './lib/gift-code/gift-code-redeem-container';
 export * from './lib/gift-code/gift-code-purchase';
 export * from './lib/gift-code/gift-code-purchase-container';
+export * from './lib/gift-code/gift-code-purchased-alert';
 export * from './lib/upgrade/upgrade';
 export * from './lib/upgrade/upgrade-container';
 

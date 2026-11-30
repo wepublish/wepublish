@@ -53,7 +53,7 @@ const redirectUrl = (path: string) => `${window.location.origin}${path}`;
 const purchase = (variables: Record<string, unknown>) =>
   mockOperation(PurchaseGiftCodeDocument, {
     variables: {
-      successURL: redirectUrl('/profile'),
+      successURL: redirectUrl('/profile?giftCode=purchased'),
       failureURL: redirectUrl('/profile'),
       ...variables,
     },
@@ -135,7 +135,9 @@ describe('GiftCodePurchaseContainer', () => {
     await user.click(buyButton(120));
 
     await waitFor(() =>
-      expect(window.location.href).toBe(redirectUrl('/profile'))
+      expect(window.location.href).toBe(
+        redirectUrl('/profile?giftCode=purchased')
+      )
     );
   });
 
@@ -160,7 +162,9 @@ describe('GiftCodePurchaseContainer', () => {
     await user.click(buyButton(120));
 
     await waitFor(() =>
-      expect(window.location.href).toBe(redirectUrl('/profile'))
+      expect(window.location.href).toBe(
+        redirectUrl('/profile?giftCode=purchased')
+      )
     );
   });
 
@@ -178,7 +182,9 @@ describe('GiftCodePurchaseContainer', () => {
     await user.click(buyButton(120));
 
     await waitFor(() =>
-      expect(window.location.href).toBe(redirectUrl('/profile'))
+      expect(window.location.href).toBe(
+        redirectUrl('/profile?giftCode=purchased')
+      )
     );
   });
 
@@ -224,7 +230,9 @@ describe('GiftCodePurchaseContainer', () => {
     await user.click(buyButton(15));
 
     await waitFor(() =>
-      expect(window.location.href).toBe(redirectUrl('/profile'))
+      expect(window.location.href).toBe(
+        redirectUrl('/profile?giftCode=purchased')
+      )
     );
   });
 
@@ -300,7 +308,9 @@ describe('GiftCodePurchaseContainer', () => {
 
     await waitFor(() => expect(setToken).toHaveBeenCalledTimes(1));
     await waitFor(() =>
-      expect(window.location.href).toBe(redirectUrl('/profile'))
+      expect(window.location.href).toBe(
+        redirectUrl('/profile?giftCode=purchased')
+      )
     );
   });
 
@@ -314,7 +324,7 @@ describe('GiftCodePurchaseContainer', () => {
             recipientName: null,
             discountCode: null,
             paymentMethodId: card.id,
-            successURL: redirectUrl('/profile'),
+            successURL: redirectUrl('/profile?giftCode=purchased'),
             failureURL: redirectUrl('/profile'),
           },
           errors: [{ message: 'Card declined' }],
