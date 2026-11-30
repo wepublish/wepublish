@@ -30,7 +30,10 @@ export const GiftCodePurchaseContainer = (
   const purchaseGiftCode = async (
     variables: BuilderGiftCodePurchaseVariables
   ) => {
-    const { error } = await purchase({ variables });
+    const { error } = await purchase(
+      props.offers.find(({ id }) => id === variables.offerId),
+      { variables }
+    );
 
     if (error) {
       throw error;

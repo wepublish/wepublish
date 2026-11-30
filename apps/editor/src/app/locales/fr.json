@@ -4039,12 +4039,16 @@
           "details": "Offre",
           "sale": "Vente",
           "mails": "E-mails",
-          "mailsDescription": "Sans modèle, aucun e-mail n’est envoyé. Les documents joints au modèle sont remplis comme l’e-mail lui-même."
+          "mailsDescription": "Sans modèle, aucun e-mail n’est envoyé. Les documents joints au modèle sont remplis comme l’e-mail lui-même.",
+          "redirects": "Redirections",
+          "redirectsDescription": "Sans page, l’acheteur arrive sur son profil."
         },
         "purchaseMailTemplate": "E-mail après l’achat",
         "purchaseMailTemplateHelp": "Envoyé avec le code à l’acheteur·euse dès que le paiement est confirmé.",
         "redemptionMailTemplate": "E-mail après l’utilisation",
-        "redemptionMailTemplateHelp": "Envoyé à la personne qui a utilisé le code."
+        "redemptionMailTemplateHelp": "Envoyé à la personne qui a utilisé le code.",
+        "successPage": "Redirection vers la page en cas de succès du paiement",
+        "failPage": "Redirection vers la page en cas d’erreur de paiement"
       },
       "overview": {
         "title": "Offres cadeaux",

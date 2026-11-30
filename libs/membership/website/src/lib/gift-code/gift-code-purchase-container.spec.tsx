@@ -168,6 +168,34 @@ describe('GiftCodePurchaseContainer', () => {
     );
   });
 
+  it("sends the buyer to the offer's own pages after paying", async () => {
+    const user = userEvent.setup();
+    const withPages = mockGiftCodeOffer({
+      ...yearly,
+      successPage: { __typename: 'Page', url: redirectUrl('/danke') },
+      failPage: { __typename: 'Page', url: redirectUrl('/schade') },
+    });
+    renderContainer(
+      [
+        purchase({
+          offerId: withPages.id,
+          recipientName: null,
+          discountCode: null,
+          paymentMethodId: card.id,
+          successURL: redirectUrl('/danke'),
+          failureURL: redirectUrl('/schade'),
+        }),
+      ],
+      { offers: [withPages] }
+    );
+
+    await user.click(buyButton(120));
+
+    await waitFor(() =>
+      expect(window.location.href).toBe(redirectUrl('/danke'))
+    );
+  });
+
   it('lets the buyer leave the recipient name empty', async () => {
     const user = userEvent.setup();
     renderContainer([

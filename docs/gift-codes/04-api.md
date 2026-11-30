@@ -40,8 +40,9 @@ and its existing invoice permission.
 `memberPlanId`, `periodicity`, `redemptionWindowMonths`, `price` (`Int`, cents
 of the plan's currency, [D40](decisions.md#d40-offers-store-their-own-price)),
 `allowDiscountCodes`, `autoRenew`, `renewalPaymentMethodId`,
-`purchaseMailTemplateId`, `redemptionMailTemplateId`, `imageID`, plus
-three field resolvers: `paymentMethods: [PaymentMethod]` (the offer's methods filtered
+`purchaseMailTemplateId`, `redemptionMailTemplateId`, `successPageId`,
+`failPageId`, `imageID`, plus five field resolvers: `successPage` and
+`failPage` (through `PageDataloaderService`, null without a page), `paymentMethods: [PaymentMethod]` (the offer's methods filtered
 through `getStandalonePaymentMethods`), `paymentMethodIds: [String]` (as
 configured, for the editor form) and `renewalPaymentMethod: PaymentMethod`
 (through `PaymentMethodDataloader`, null without renewal). The offer reads accept any of the three

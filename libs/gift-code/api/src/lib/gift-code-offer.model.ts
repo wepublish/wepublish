@@ -77,6 +77,19 @@ export class GiftCodeOffer extends HasImage {
       'Mail template sent to the reader who redeemed a code. None, no mail.',
   })
   redemptionMailTemplateId?: string | null;
+
+  @Field(() => String, {
+    nullable: true,
+    description: 'Page the buyer lands on after paying. None, the profile.',
+  })
+  successPageId?: string | null;
+
+  @Field(() => String, {
+    nullable: true,
+    description:
+      'Page the buyer lands on when the payment failed. None, the profile.',
+  })
+  failPageId?: string | null;
 }
 
 @InputType()
@@ -152,6 +165,8 @@ export class CreateGiftCodeOfferInput extends PickType(
     'price',
     'purchaseMailTemplateId',
     'redemptionMailTemplateId',
+    'successPageId',
+    'failPageId',
   ] as const,
   ArgsType
 ) {

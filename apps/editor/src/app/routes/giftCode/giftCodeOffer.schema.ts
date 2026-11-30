@@ -71,6 +71,14 @@ const giftCodeOfferFields = z.object({
     label: 'giftCodeOffer.form.redemptionMailTemplate',
     helperText: 'giftCodeOffer.form.redemptionMailTemplateHelp',
   }),
+  successPageId: formFields
+    .page()
+    .nullish()
+    .meta({ label: 'giftCodeOffer.form.successPage' }),
+  failPageId: formFields
+    .page()
+    .nullish()
+    .meta({ label: 'giftCodeOffer.form.failPage' }),
 });
 
 export const giftCodeOfferSchema = crossField(
@@ -109,6 +117,8 @@ export const fromGiftCodeOffer = (
   renewalPaymentMethodId: offer.renewalPaymentMethodId ?? null,
   purchaseMailTemplateId: offer.purchaseMailTemplateId ?? null,
   redemptionMailTemplateId: offer.redemptionMailTemplateId ?? null,
+  successPageId: offer.successPageId ?? null,
+  failPageId: offer.failPageId ?? null,
 });
 
 export const toGiftCodeOfferVariables = ({
@@ -126,6 +136,8 @@ export const toGiftCodeOfferVariables = ({
   renewalPaymentMethodId,
   purchaseMailTemplateId,
   redemptionMailTemplateId,
+  successPageId,
+  failPageId,
 }: FormOutput<
   typeof giftCodeOfferSchema
 >): CreateGiftCodeOfferMutationVariables => ({
@@ -143,4 +155,6 @@ export const toGiftCodeOfferVariables = ({
   renewalPaymentMethodId: (autoRenew && renewalPaymentMethodId) || null,
   purchaseMailTemplateId: purchaseMailTemplateId || null,
   redemptionMailTemplateId: redemptionMailTemplateId || null,
+  successPageId: successPageId || null,
+  failPageId: failPageId || null,
 });

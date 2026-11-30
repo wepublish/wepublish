@@ -9,6 +9,7 @@ import {
 } from '@nestjs/graphql';
 import { GiftCodeOffer as PGiftCodeOffer } from '@prisma/client';
 import { Feature } from '@wepublish/features/api';
+import { Page, PageDataloaderService } from '@wepublish/page/api';
 import { PaymentMethod, PaymentMethodDataloader } from '@wepublish/payment/api';
 import {
   CanDeleteGiftCodes,
@@ -32,7 +33,8 @@ export class GiftCodeOfferResolver {
   constructor(
     private offerService: GiftCodeOfferService,
     private dataloader: GiftCodeOfferDataloader,
-    private paymentMethodDataloader: PaymentMethodDataloader
+    private paymentMethodDataloader: PaymentMethodDataloader,
+    private pageDataloader: PageDataloaderService
   ) {}
 
   @Permissions(CanGetGiftCodes, CanUpdateGiftCodes, CanDeleteGiftCodes)
@@ -100,5 +102,17 @@ export class GiftCodeOfferResolver {
     }
 
     return this.paymentMethodDataloader.load(offer.renewalPaymentMethodId);
+  }
+
+  @ResolveField(() => Page, { nullable: true })
+  public async successPage(@Parent() offer: PGiftCodeOffer) {
+    return offer.successPageId ?
+        this.pageDataloader.load(offer.successPageId)
+      : null;
+  }
+
+  @ResolveField(() => Page, { nullable: true })
+  public async failPage(@Parent() offer: PGiftCodeOffer) {
+    return offer.failPageId ? this.pageDataloader.load(offer.failPageId) : null;
   }
 }

@@ -63,6 +63,8 @@ const offer = {
   price: 9900,
   purchaseMailTemplateId: 'tpl-bought',
   redemptionMailTemplateId: null,
+  successPageId: 'page-thanks',
+  failPageId: null,
 };
 
 const mailTemplates = [
@@ -268,6 +270,8 @@ describe('GiftCodeOfferEditView', () => {
           renewalPaymentMethodId: 'method-3',
           purchaseMailTemplateId: 'tpl-bought',
           redemptionMailTemplateId: null,
+          successPageId: 'page-thanks',
+          failPageId: null,
         },
       })
     );

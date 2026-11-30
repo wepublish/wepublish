@@ -2095,6 +2095,10 @@ type GiftCodeOffer implements HasImage & HasMemberPlanLc {
   autoRenew: Boolean!
   createdAt: DateTime!
   description: RichText
+  failPage: Page
+
+  """Page the buyer lands on when the payment failed. None, the profile."""
+  failPageId: String
   id: String!
   image: Image
   imageID: String
@@ -2127,6 +2131,10 @@ type GiftCodeOffer implements HasImage & HasMemberPlanLc {
   """The payment method of subscriptions that renew automatically."""
   renewalPaymentMethod: PaymentMethod
   renewalPaymentMethodId: String
+  successPage: Page
+
+  """Page the buyer lands on after paying. None, the profile."""
+  successPageId: String
 }
 
 input GiftCodeOfferFilter {
@@ -4243,6 +4251,9 @@ type Mutation {
     allowDiscountCodes: Boolean
     autoRenew: Boolean
     description: RichText
+
+    """Page the buyer lands on when the payment failed. None, the profile."""
+    failPageId: String
     imageID: String
     memberPlanId: String!
     name: String!
@@ -4263,6 +4274,9 @@ type Mutation {
     redemptionMailTemplateId: String
     redemptionWindowMonths: Int
     renewalPaymentMethodId: String
+
+    """Page the buyer lands on after paying. None, the profile."""
+    successPageId: String
   ): GiftCodeOffer!
 
   """
@@ -5035,6 +5049,9 @@ type Mutation {
     allowDiscountCodes: Boolean
     autoRenew: Boolean
     description: RichText
+
+    """Page the buyer lands on when the payment failed. None, the profile."""
+    failPageId: String
     id: String!
     imageID: String
     memberPlanId: String
@@ -5056,6 +5073,9 @@ type Mutation {
     redemptionMailTemplateId: String
     redemptionWindowMonths: Int
     renewalPaymentMethodId: String
+
+    """Page the buyer lands on after paying. None, the profile."""
+    successPageId: String
   ): GiftCodeOffer!
 
   """Updates an existing goodie."""

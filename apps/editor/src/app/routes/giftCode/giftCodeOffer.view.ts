@@ -36,5 +36,10 @@ export const giftCodeOfferView = formView(giftCodeOfferSchema, {
       component: GiftCodeOfferMailFields,
       covers: ['purchaseMailTemplateId', 'redemptionMailTemplateId'],
     },
+    {
+      title: 'giftCodeOffer.form.sections.redirects',
+      description: 'giftCodeOffer.form.sections.redirectsDescription',
+      fields: ['successPageId', 'failPageId'],
+    },
   ],
 });

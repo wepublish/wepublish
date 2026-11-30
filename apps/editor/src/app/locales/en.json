@@ -4112,12 +4112,16 @@
           "details": "Offer",
           "sale": "Sale",
           "mails": "Emails",
-          "mailsDescription": "Without a template, no mail is sent. Documents attached to the template are filled in like the mail itself."
+          "mailsDescription": "Without a template, no mail is sent. Documents attached to the template are filled in like the mail itself.",
+          "redirects": "Redirects",
+          "redirectsDescription": "Without a page, buyers land on their profile."
         },
         "purchaseMailTemplate": "Mail when bought",
         "purchaseMailTemplateHelp": "Sent to the buyer once the payment is confirmed, with the code.",
         "redemptionMailTemplate": "Mail when redeemed",
-        "redemptionMailTemplateHelp": "Sent to the reader who redeemed the code."
+        "redemptionMailTemplateHelp": "Sent to the reader who redeemed the code.",
+        "successPage": "Redirect to page on payment success",
+        "failPage": "Redirect to page on payment error"
       },
       "overview": {
         "title": "Gift offers",

@@ -1,6 +1,7 @@
 import { CombinedGraphQLErrors } from '@apollo/client';
 import { useMutation } from '@apollo/client/react';
 import {
+  FullGiftCodeOfferFragment,
   FullMemberPlanFragment,
   FullPaymentFragment,
   PayInvoiceDocument,
@@ -240,9 +241,15 @@ export const usePurchaseGiftCode = (
   });
 
   const callback = useCallback(
-    async (...callbackParams: Parameters<typeof result>) => {
-      const successUrl = relativeToAbsolute('/profile?giftCode=purchased');
-      const failUrl = relativeToAbsolute('/profile');
+    async (
+      offer:
+        Pick<FullGiftCodeOfferFragment, 'successPage' | 'failPage'> | undefined,
+      ...callbackParams: Parameters<typeof result>
+    ) => {
+      const successUrl = relativeToAbsolute(
+        offer?.successPage?.url ?? '/profile?giftCode=purchased'
+      );
+      const failUrl = relativeToAbsolute(offer?.failPage?.url ?? '/profile');
 
       setRedirectPages({
         successUrl,

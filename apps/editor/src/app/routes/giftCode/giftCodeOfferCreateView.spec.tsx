@@ -438,6 +438,8 @@ describe('GiftCodeOfferCreateView', () => {
           renewalPaymentMethodId: null,
           purchaseMailTemplateId: null,
           redemptionMailTemplateId: null,
+          successPageId: null,
+          failPageId: null,
         },
       })
     );

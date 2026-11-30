@@ -104,6 +104,10 @@ model GiftCodeOffer {
   purchaseMailTemplate     MailTemplate? @relation("GiftCodeOfferPurchaseMail", fields: [purchaseMailTemplateId], references: [id], onDelete: Restrict)
   redemptionMailTemplateId String?
   redemptionMailTemplate   MailTemplate? @relation("GiftCodeOfferRedemptionMail", fields: [redemptionMailTemplateId], references: [id], onDelete: Restrict)
+  successPageId            String?
+  successPage              Page?         @relation("GiftCodeOfferSuccessPage", fields: [successPageId], references: [id], onDelete: SetNull)
+  failPageId               String?
+  failPage                 Page?         @relation("GiftCodeOfferFailPage", fields: [failPageId], references: [id], onDelete: SetNull)
   @@map("gift-codes.offers")
 }
 ```
@@ -151,6 +155,10 @@ offer then asks for a new method.
 none. The delete rule is `Restrict`, and `deleteMailTemplate` refuses first
 with "This template is still assigned to a gift code offer", as it does for
 subscription flows and system mails.
+
+`successPageId` and `failPageId` are where the website sends the buyer after
+paying, like a member plan's pages; null falls back to `/profile`. Deleting
+the page clears them.
 
 ## GiftCode (`gift-codes`)
 

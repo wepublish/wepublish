@@ -17,6 +17,12 @@ fragment FullGiftCodeOffer on GiftCodeOffer {
   paymentMethods {
     ...FullPaymentMethod
   }
+  successPage {
+    url
+  }
+  failPage {
+    url
+  }
 }
 
 fragment FullGiftCodeRedemption on GiftCodeRedemption {

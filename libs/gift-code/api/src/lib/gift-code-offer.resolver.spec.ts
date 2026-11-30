@@ -1,6 +1,7 @@
 import { NotFoundException } from '@nestjs/common';
 import { PaymentPeriodicity } from '@prisma/client';
 import { FEATURE_METADATA_KEY } from '@wepublish/features/api';
+import { PageDataloaderService } from '@wepublish/page/api';
 import { PaymentMethodDataloader } from '@wepublish/payment/api';
 import {
   CanDeleteGiftCodes,
@@ -32,13 +33,18 @@ const setup = () => {
     load: vi.fn().mockResolvedValue({ id: 'pm-renew', name: 'Rechnung' }),
   };
 
+  const pages = {
+    load: vi.fn().mockResolvedValue({ id: 'page-1', slug: 'danke' }),
+  };
+
   const resolver = new GiftCodeOfferResolver(
     service as unknown as GiftCodeOfferService,
     dataloader as unknown as GiftCodeOfferDataloader,
-    paymentMethods as unknown as PaymentMethodDataloader
+    paymentMethods as unknown as PaymentMethodDataloader,
+    pages as unknown as PageDataloaderService
   );
 
-  return { resolver, service, dataloader, paymentMethods };
+  return { resolver, service, dataloader, paymentMethods, pages };
 };
 
 describe('GiftCodeOfferResolver', () => {
@@ -155,4 +161,34 @@ describe('GiftCodeOfferResolver', () => {
     ).resolves.toBeNull();
     expect(paymentMethods.load).not.toHaveBeenCalled();
   });
+
+  it.each(['successPage', 'failPage'] as const)(
+    'resolves the %s buyers are sent to after paying',
+    async field => {
+      const { resolver, pages } = setup();
+
+      await expect(
+        resolver[field]({
+          ...(offer as object),
+          [`${field}Id`]: 'page-1',
+        } as never)
+      ).resolves.toEqual({ id: 'page-1', slug: 'danke' });
+      expect(pages.load).toHaveBeenCalledWith('page-1');
+    }
+  );
+
+  it.each(['successPage', 'failPage'] as const)(
+    'resolves no %s when the offer has none',
+    async field => {
+      const { resolver, pages } = setup();
+
+      await expect(
+        resolver[field]({
+          ...(offer as object),
+          [`${field}Id`]: null,
+        } as never)
+      ).resolves.toBeNull();
+      expect(pages.load).not.toHaveBeenCalled();
+    }
+  );
 });

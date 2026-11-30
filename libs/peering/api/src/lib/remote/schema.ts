@@ -2002,6 +2002,9 @@ export type GiftCodeOffer = HasImage & HasMemberPlanLc & {
   autoRenew: Scalars['Boolean']['output'];
   createdAt: Scalars['DateTime']['output'];
   description?: Maybe<Scalars['RichText']['output']>;
+  failPage?: Maybe<Page>;
+  /** Page the buyer lands on when the payment failed. None, the profile. */
+  failPageId?: Maybe<Scalars['String']['output']>;
   id: Scalars['String']['output'];
   image?: Maybe<Image>;
   imageID?: Maybe<Scalars['String']['output']>;
@@ -2024,6 +2027,9 @@ export type GiftCodeOffer = HasImage & HasMemberPlanLc & {
   /** The payment method of subscriptions that renew automatically. */
   renewalPaymentMethod?: Maybe<PaymentMethod>;
   renewalPaymentMethodId?: Maybe<Scalars['String']['output']>;
+  successPage?: Maybe<Page>;
+  /** Page the buyer lands on after paying. None, the profile. */
+  successPageId?: Maybe<Scalars['String']['output']>;
 };
 
 export type GiftCodeOfferFilter = {
@@ -4567,6 +4573,7 @@ export type MutationCreateGiftCodeOfferArgs = {
   allowDiscountCodes?: InputMaybe<Scalars['Boolean']['input']>;
   autoRenew?: InputMaybe<Scalars['Boolean']['input']>;
   description?: InputMaybe<Scalars['RichText']['input']>;
+  failPageId?: InputMaybe<Scalars['String']['input']>;
   imageID?: InputMaybe<Scalars['String']['input']>;
   memberPlanId: Scalars['String']['input'];
   name: Scalars['String']['input'];
@@ -4577,6 +4584,7 @@ export type MutationCreateGiftCodeOfferArgs = {
   redemptionMailTemplateId?: InputMaybe<Scalars['String']['input']>;
   redemptionWindowMonths?: InputMaybe<Scalars['Int']['input']>;
   renewalPaymentMethodId?: InputMaybe<Scalars['String']['input']>;
+  successPageId?: InputMaybe<Scalars['String']['input']>;
 };
 
 
@@ -5839,6 +5847,7 @@ export type MutationUpdateGiftCodeOfferArgs = {
   allowDiscountCodes?: InputMaybe<Scalars['Boolean']['input']>;
   autoRenew?: InputMaybe<Scalars['Boolean']['input']>;
   description?: InputMaybe<Scalars['RichText']['input']>;
+  failPageId?: InputMaybe<Scalars['String']['input']>;
   id: Scalars['String']['input'];
   imageID?: InputMaybe<Scalars['String']['input']>;
   memberPlanId?: InputMaybe<Scalars['String']['input']>;
@@ -5850,6 +5859,7 @@ export type MutationUpdateGiftCodeOfferArgs = {
   redemptionMailTemplateId?: InputMaybe<Scalars['String']['input']>;
   redemptionWindowMonths?: InputMaybe<Scalars['Int']['input']>;
   renewalPaymentMethodId?: InputMaybe<Scalars['String']['input']>;
+  successPageId?: InputMaybe<Scalars['String']['input']>;
 };
 
 
