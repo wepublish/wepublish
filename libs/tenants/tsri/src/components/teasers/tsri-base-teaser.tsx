@@ -7,6 +7,7 @@ import {
   TeaserFullsizeImage,
 } from './teaser-fullsize-image';
 import { isTeaserHeroTeaser, TeaserHeroTeaser } from './teaser-hero-teaser';
+import { isTeaserImageOnly, TeaserImageOnly } from './teaser-image-only';
 import { isTeaserMoreAbout, TeaserMoreAbout } from './teaser-more-about';
 import { isTeaserNoImage, TeaserNoImage } from './teaser-no-image';
 import {
@@ -58,6 +59,7 @@ export enum TsriTeaserType {
   TwoRowAuthor = 'T_TwoRowAuthor',
   TwoRow = 'T_TwoRow',
   HeroTeaser = 'T_HeroTeaser',
+  ImageOnly = 'T_ImageOnly',
   Default = 'TsriTeaser',
   Events = 'SB_Events',
   ShopProducts = 'SB_ShopProducts',
@@ -71,6 +73,7 @@ export const TsriBaseTeaser = cond([
   [isTeaserEvents, props => <TeaserEvents {...props} />],
   [isTeaserHeroTeaser, props => <TeaserHeroTeaser {...props} />],
   [isTeaserFullsizeImage, props => <TeaserFullsizeImage {...props} />],
+  [isTeaserImageOnly, props => <TeaserImageOnly {...props} />],
   [isTeaserNoImage, props => <TeaserNoImage {...props} />],
   [isTeaserNoImageAltColor, props => <TeaserNoImageAltColor {...props} />],
   [isTeaserTopicMeta, props => <TeaserTopicMeta {...props} />],

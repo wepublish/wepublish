@@ -20,6 +20,10 @@ export const teaserBlockStyleByIndex = (index: number): TsriTeaserType => {
   }
 };
 
+// the text teaser followed by pictures without any text
+export const teaserBlockStyleByIndexImages = (index: number): TsriTeaserType =>
+  index === 0 ? TsriTeaserType.MoreAbout : TsriTeaserType.ImageOnly;
+
 export const alignmentForTeaserBlock = (
   index: number,
   count?: number
@@ -53,7 +57,11 @@ export const isTeaserSlotsDossier = allPass([
   },
 ]);
 
-const DossierSlots = styled(TeaserSlots)`
+export const isTeaserSlotsDossierImages = ({
+  blockStyle,
+}: BuilderTeaserSlotsBlockProps) => blockStyle === TsriLayoutType.DossierImages;
+
+export const DossierSlots = styled(TeaserSlots)`
   background: linear-gradient(
     to bottom,
     ${({ theme }: { theme: Theme }) => theme.palette.primary.dark} 0%,
