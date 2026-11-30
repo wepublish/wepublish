@@ -540,7 +540,11 @@
         "createdSubscription": "Dein Abo «{memberPlan}» ist jetzt aktiv.",
         "extendedSubscription": "Dein Abo «{memberPlan}» wurde verlängert.",
         "paidInvoice": "Die offene Rechnung deines Abos «{memberPlan}» ist bezahlt."
-      }
+      },
+      "open": "Geschenkcode einlösen",
+      "title": "Geschenkcode einlösen",
+      "intro": "Gib den Code von deinem Gutschein ein. Wir verbinden das Geschenk-Abo direkt mit deinem Konto.",
+      "close": "Schliessen"
     },
     "purchase": {
       "chooseOffer": "Geschenk-Abo wählen",

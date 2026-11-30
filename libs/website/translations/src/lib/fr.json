@@ -540,7 +540,11 @@
         "createdSubscription": "Votre abonnement « {memberPlan} » est maintenant actif.",
         "extendedSubscription": "Votre abonnement « {memberPlan} » a été prolongé.",
         "paidInvoice": "La facture ouverte de votre abonnement « {memberPlan} » est payée."
-      }
+      },
+      "open": "Utiliser un code cadeau",
+      "title": "Utiliser un code cadeau",
+      "intro": "Saisissez le code de votre bon cadeau. Nous ajoutons l’abonnement cadeau directement à votre compte.",
+      "close": "Fermer"
     },
     "purchase": {
       "chooseOffer": "Choisir un cadeau",

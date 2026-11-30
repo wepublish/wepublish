@@ -1,6 +1,9 @@
 import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { t } from 'i18next';
 import {
   mockMemberPlan,
+  mockSensitiveDataUser,
   mockSubscription,
   renderWithProviders,
 } from '@wepublish/mocks/website';
@@ -97,5 +100,37 @@ describe('ProfileSubscriptions', () => {
     expect(
       screen.queryByRole('heading', { name: 'Abos und Rechnungen' })
     ).not.toBeInTheDocument();
+  });
+
+  describe('redeeming a gift code', () => {
+    const redeemButton = () =>
+      screen.queryByRole('button', { name: t('giftCode.redeem.open') });
+
+    it('offers it beside subscribing when the medium sells gift codes', async () => {
+      const user = userEvent.setup();
+      renderWithProviders(<ProfileSubscriptions />, {
+        mocks: mocks(['gift-codes']),
+        user: mockSensitiveDataUser(),
+      });
+
+      await user.click(
+        await screen.findByRole('button', { name: t('giftCode.redeem.open') })
+      );
+
+      expect(
+        await screen.findByRole('dialog', { name: t('giftCode.redeem.title') })
+      ).toBeInTheDocument();
+      expect(
+        screen.getByLabelText(t('giftCode.redeem.code'))
+      ).toBeInTheDocument();
+    });
+
+    it('is not offered without gift codes', async () => {
+      renderWith([]);
+
+      await screen.findByRole('heading', { name: 'Aktive Abos' });
+
+      expect(redeemButton()).not.toBeInTheDocument();
+    });
   });
 });

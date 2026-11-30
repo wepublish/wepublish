@@ -304,13 +304,16 @@ Mocks: `mockGiftCodeOffer`, `mockGiftCodeRedemption`,
 `mockRedeemGiftCodeBlock` and `mockGiftCodeOffersBlock` in
 `libs/mocks/website`.
 
-### Not built yet: the profile
+### The profile
 
-The buyer's codes and a redeem field on `/profile` come later. What that
-step can use:
+With the `gift-codes` feature on, the card under the active subscriptions
+(the cards layout, not the subscription history) has an outlined
+«Geschenkcode einlösen» button beside «Anderes Abo lösen», and shows even
+without an active subscription. It opens `GiftCodeRedeemDialog`, which wraps
+`GiftCodeRedeemContainer` without registration fields; its `onRedeemed`
+refetches `Subscriptions` so the new subscription appears behind the dialog.
 
-- `GiftCodeRedeemContainer` mounts without block data; pass the
-  registration fields the profile wants, or none for a logged-in reader.
+The buyer's codes are not on the profile yet. What that step can use:
 - `myGiftCodes` returns the buyer's codes newest first, with `code` only
   once a code is issued, and `[]` while the feature is off. Calling
   `checkInvoiceStatus(invoiceId)` for unpaid codes (`ordered`, or `issued`

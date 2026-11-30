@@ -89,11 +89,10 @@ The two gift code blocks and the subscribe block link are built
 [D45](decisions.md#d45-a-block-to-sell-gift-codes)). The gift block sells a
 chosen set of offers. Still open:
 
-- The profile page: the buyer's codes (`myGiftCodes`) and a redeem field.
-  The plan is to mount `GiftCodeRedeemContainer` there as is
-  ([05-editor-and-website.md](05-editor-and-website.md#not-built-yet-the-profile)).
-  Should the profile show it to every reader, or only on tenants with the
-  feature on?
+- The profile page: the buyer's codes (`myGiftCodes`). Redeeming is there,
+  behind the feature
+  ([05-editor-and-website.md](05-editor-and-website.md#the-profile)). The
+  subscription history layout has no redeem button yet.
 - An active offer whose payment methods are all unusable still shows in the
   block, and its form cannot be sent. Should the block leave such offers
   out, as it does offers of inactive plans?

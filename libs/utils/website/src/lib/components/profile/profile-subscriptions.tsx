@@ -1,7 +1,8 @@
-import { useQuery } from '@apollo/client/react';
+import { useApolloClient, useQuery } from '@apollo/client/react';
 import styled from '@emotion/styled';
 import { css } from '@mui/material';
 import {
+  GiftCodeRedeemDialog,
   InvoiceListContainer,
   InvoiceListItemWrapper,
   SubscriptionHistory,
@@ -23,6 +24,7 @@ import {
   Link,
   useWebsiteBuilder,
 } from '@wepublish/website/builder';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useWebsiteFeature } from '../../use-website-feature';
 
@@ -97,6 +99,9 @@ export function ProfileSubscriptions({ className }: { className?: string }) {
   } = useWebsiteBuilder();
   const { t } = useTranslation();
   const showHistory = useWebsiteFeature('profile-subscription-history');
+  const giftCodes = useWebsiteFeature('gift-codes');
+  const [redeemOpen, setRedeemOpen] = useState(false);
+  const client = useApolloClient();
 
   const { data: subscriptonData } = useQuery(SubscriptionsDocument, {
     fetchPolicy: 'cache-only',
@@ -204,17 +209,42 @@ export function ProfileSubscriptions({ className }: { className?: string }) {
           </>
         )}
 
-        {hasActiveSubscriptions && (
+        {(hasActiveSubscriptions || giftCodes) && (
           <SubscriptionListItemWrapper>
             <SubscriptionListItemContent>
-              <Button
-                LinkComponent={Link}
-                href={'/mitmachen'}
-              >
-                {t('user.subscribeAnother')}
-              </Button>
+              {hasActiveSubscriptions && (
+                <Button
+                  LinkComponent={Link}
+                  href={'/mitmachen'}
+                >
+                  {t('user.subscribeAnother')}
+                </Button>
+              )}
+
+              {giftCodes && (
+                <Button
+                  variant="outlined"
+                  color="secondary"
+                  onClick={() => setRedeemOpen(true)}
+                >
+                  {t('giftCode.redeem.open')}
+                </Button>
+              )}
             </SubscriptionListItemContent>
           </SubscriptionListItemWrapper>
+        )}
+
+        {giftCodes && (
+          <GiftCodeRedeemDialog
+            open={redeemOpen}
+            onClose={() => setRedeemOpen(false)}
+            onRedeemed={() =>
+              client.query({
+                query: SubscriptionsDocument,
+                fetchPolicy: 'network-only',
+              })
+            }
+          />
         )}
 
         {hasDeactivatedSubscriptions && (
