@@ -1,26 +1,11 @@
-import { css, SerializedStyles, Theme } from '@emotion/react';
+import { css, SerializedStyles } from '@emotion/react';
 import styled from '@emotion/styled';
-import { GlobalStyles } from '@mui/material';
-import useMediaQuery from '@mui/material/useMediaQuery';
+import { ArticleTrackingPixels } from '@wepublish/article/website';
 import {
-  ArticleListWrapper,
-  ArticleTrackingPixels,
-} from '@wepublish/article/website';
-import {
-  BreakBlockWrapper,
-  EventBlockWrapper,
-  ImageBlockWrapper,
-  ImageGalleryBlockWrapper,
-  LightboxWrapper,
-  SliderWrapper,
-  TeaserGridBlockWrapper,
-  TeaserGridFlexBlockWrapper,
-  TeaserListBlockWrapper,
-  TeaserSlotsBlockWrapper,
-} from '@wepublish/block-content/website';
-import { CommentListWrapper } from '@wepublish/comments/website';
-import { ContentUnavailable, ContentWrapper } from '@wepublish/content/website';
-import { SubscribeWrapper } from '@wepublish/membership/website';
+  ContentUnavailable,
+  ContentWidthProvider,
+  ContentWrapper,
+} from '@wepublish/content/website';
 import { FullBlockFragment } from '@wepublish/website/api';
 import {
   BuilderArticleProps,
@@ -29,17 +14,23 @@ import {
 } from '@wepublish/website/builder';
 import { Paywall } from '@wepublish/website/builder';
 
-const fullWidthMainSpacer = (theme: Theme) => css`
-  main > .MuiContainer-root {
-    max-width: initial;
-    padding: 0;
-  }
-`;
+import { ArticleInfo } from './article-info';
+import { blockGap } from './wep-content-wrapper';
+import { fullWidthMain } from './wep-page';
 
 export const ArticleInfoWrapper = styled('aside')`
   display: grid;
   gap: ${({ theme }) => theme.spacing(4)};
+  // Right below the intro (title block)
   grid-row-start: 2;
+  // 40px below the lead of the intro, closer than the gap between blocks
+  margin-top: calc(${({ theme }) => theme.spacing(5)} - ${blockGap});
+  align-self: start;
+
+  ${({ theme }) => theme.breakpoints.up('md')} {
+    width: calc(100% * ${({ theme }) => theme.layout.columns.intro});
+    justify-self: start;
+  }
 `;
 
 export const defaultFadeoutStyles = css`
@@ -60,57 +51,20 @@ export const ArticleWrapper = styled(ContentWrapper)<{
   fadeoutStyles?: SerializedStyles;
 }>`
   padding-bottom: ${({ theme }) => theme.spacing(14)};
+  // The page margin of the container of <main> (its gutters), which the
+  // article takes over to place its blocks
+  padding-inline: ${({ theme }) => theme.spacing(2)};
 
-  & > :is(.abc, .def) {
-    margin-left: -${({ theme }) => theme.spacing(2)};
-    margin-right: -${({ theme }) => theme.spacing(2)};
+  ${({ theme }) => theme.breakpoints.up('sm')} {
+    padding-inline: ${({ theme }) => theme.spacing(3)};
   }
 
+  // The hero columns in the middle, each block in its column (see BlockColumn)
   ${({ theme }) => theme.breakpoints.up('md')} {
-    grid-template-columns:
-      max(calc(100vw - var(--breakpoint-width)) / 2, 0px)
-      repeat(12, 1fr)
-      max(calc(100vw - var(--breakpoint-width)) / 2, 0px) !important;
-    justify-content: start;
-
-    & > *,
-    & > :is(${ImageBlockWrapper}) {
-      grid-column: 4/12;
-      margin-left: ${({ theme }) => theme.spacing(4)};
-      margin-right: ${({ theme }) => theme.spacing(4)};
-    }
-
-    &
-      > :is(
-        ${SliderWrapper},
-          ${LightboxWrapper},
-          ${EventBlockWrapper},
-          ${BreakBlockWrapper},
-      ) {
-      grid-column: 2/14;
-      margin-left: 0;
-      margin-right: 0;
-    }
-
-    &
-      > :is(
-        ${TeaserGridFlexBlockWrapper},
-          ${TeaserGridBlockWrapper},
-          ${TeaserListBlockWrapper},
-          ${TeaserSlotsBlockWrapper},
-          ${ImageGalleryBlockWrapper},
-          ${SubscribeWrapper}
-      ) {
-      grid-column: 2/12;
-      margin-left: 0;
-      margin-right: 0;
-    }
-
-    & > :is(.abc, .def) {
-      grid-column: -1/1;
-      margin-left: 0;
-      margin-right: 0;
-    }
+    padding-inline: max(
+      ${({ theme }) => theme.spacing(3)},
+      (100% - ${({ theme }) => theme.breakpoints.values.lg}px) / 2
+    );
   }
 
   ${({
@@ -121,10 +75,9 @@ export const ArticleWrapper = styled(ContentWrapper)<{
   }) =>
     hideContent &&
     css`
-      // Shows the first N blocks (usually title, image, richtext) and hides the rest
-      > :nth-child(n + ${hideContentAfter + 1}):not(
-          :is(${ArticleInfoWrapper})
-        ) {
+      // Exception to the rule of no structural selectors: the paywall shows
+      // the first N blocks (usually title, image, richtext) and hides the rest
+      > :nth-child(n + ${hideContentAfter + 1}):not(${ArticleInfoWrapper}) {
         display: none;
       }
 
@@ -138,15 +91,7 @@ export const ArticleWrapper = styled(ContentWrapper)<{
         `
       }
     `}
-
-  ${({ theme }) => theme.breakpoints.up('md')} {
-    & > :is(${ArticleListWrapper}, ${CommentListWrapper}) {
-      grid-column: 3/13;
-    }
-  }
 `;
-
-const articleGlobalStyles = <GlobalStyles styles={fullWidthMainSpacer} />;
 
 export function WepArticle({
   className,
@@ -162,50 +107,52 @@ export function WepArticle({
     blocks: { Blocks },
   } = useWebsiteBuilder();
 
-  const isDesktop = useMediaQuery((theme: Theme) => theme.breakpoints.up('md'));
-
   const article = data?.article;
 
   return (
-    <ArticleWrapper
-      className={className}
-      hideContent={hideContent}
-      hideContentAfter={article?.paywall?.hideContentAfter}
-      fadeout={article?.paywall?.fadeout}
-    >
-      {isDesktop && articleGlobalStyles}
+    <ContentWidthProvider fullWidth>
+      <ArticleWrapper
+        className={className}
+        hideContent={hideContent}
+        hideContentAfter={article?.paywall?.hideContentAfter}
+        fadeout={article?.paywall?.fadeout}
+      >
+        {fullWidthMain}
 
-      {!article && !loading && <ContentUnavailable />}
+        {!article && !loading && <ContentUnavailable />}
 
-      {article && <ArticleSEO article={article} />}
+        {article && <ArticleSEO article={article} />}
 
-      {article && (
-        <Blocks
-          key={article.id}
-          blocks={(article.latest.blocks as FullBlockFragment[]) ?? []}
-          type="Article"
-        />
-      )}
-
-      <ArticleInfoWrapper>
-        {data?.article?.peer && (
-          <PeerInformation
-            {...data.article.peer}
-            originUrl={data.article.latest.canonicalUrl ?? undefined}
+        {article && (
+          <Blocks
+            key={article.id}
+            blocks={(article.latest.blocks as FullBlockFragment[]) ?? []}
+            type="Article"
           />
         )}
-      </ArticleInfoWrapper>
 
-      {showPaywall && article?.paywall && (
-        <Paywall
-          {...article.paywall}
-          hideContent={hideContent}
-        />
-      )}
+        <ArticleInfoWrapper>
+          {article && <ArticleInfo article={article} />}
 
-      {children}
+          {data?.article?.peer && (
+            <PeerInformation
+              {...data.article.peer}
+              originUrl={data.article.latest.canonicalUrl ?? undefined}
+            />
+          )}
+        </ArticleInfoWrapper>
 
-      <ArticleTrackingPixels trackingPixels={article?.trackingPixels} />
-    </ArticleWrapper>
+        {showPaywall && article?.paywall && (
+          <Paywall
+            {...article.paywall}
+            hideContent={hideContent}
+          />
+        )}
+
+        {children}
+
+        <ArticleTrackingPixels trackingPixels={article?.trackingPixels} />
+      </ArticleWrapper>
+    </ContentWidthProvider>
   );
 }
