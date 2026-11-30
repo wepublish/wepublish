@@ -25,7 +25,10 @@ import { t } from 'i18next';
 import { formatCurrency } from '../formatters/format-currency';
 import { MemberPlanPickerRadios } from '../memberplan-picker/memberplan-picker';
 import { MemberPlanItemPicker } from '../memberplan-picker/memberplan-picker-item';
+import { GiftCodePurchase } from './gift-code-purchase';
 import { GiftCodePurchaseContainer } from './gift-code-purchase-container';
+
+type ChallengeResult = Parameters<typeof GiftCodePurchase>[0]['challenge'];
 
 const card = mockPaymentMethod({ name: 'Karte', description: 'Stripe' });
 const twint = mockPaymentMethod({ name: 'Twint', description: 'Payrexx' });
@@ -170,6 +173,21 @@ describe('GiftCodePurchaseContainer', () => {
     expect(
       screen.getByLabelText(t('giftCode.purchase.recipientName'))
     ).toBeInvalid();
+  });
+
+  it('keeps the buy button enabled for a logged-in buyer while a challenge loads', () => {
+    renderWithProviders(
+      <GiftCodePurchase
+        offers={[yearly]}
+        fields={[]}
+        challenge={{ loading: true } as ChallengeResult}
+        onPurchase={vi.fn()}
+        onPurchaseWithRegister={vi.fn()}
+      />,
+      { user: mockSensitiveDataUser() }
+    );
+
+    expect(buyButton(120)).toBeEnabled();
   });
 
   it('offers a discount code only for offers that allow it', async () => {

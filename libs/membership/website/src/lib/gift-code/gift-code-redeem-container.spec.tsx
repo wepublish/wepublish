@@ -20,7 +20,10 @@ import {
 } from '@wepublish/website/api';
 import { t } from 'i18next';
 import type { MockLink } from '@apollo/client/testing';
+import { GiftCodeRedeem } from './gift-code-redeem';
 import { GiftCodeRedeemContainer } from './gift-code-redeem-container';
+
+type ChallengeResult = Parameters<typeof GiftCodeRedeem>[0]['challenge'];
 
 const subscription = mockSubscription({
   memberPlan: mockMemberPlan({ name: 'Jahresabo' }),
@@ -99,6 +102,22 @@ describe('GiftCodeRedeemContainer', () => {
     await submit(user);
 
     expect(screen.getByLabelText(t('giftCode.redeem.code'))).toBeInvalid();
+  });
+
+  it('keeps the redeem button enabled for a logged-in reader while a challenge loads', () => {
+    renderWithProviders(
+      <GiftCodeRedeem
+        fields={[]}
+        challenge={{ loading: true } as ChallengeResult}
+        onRedeem={vi.fn()}
+        onRedeemWithRegister={vi.fn()}
+      />,
+      { user: mockSensitiveDataUser() }
+    );
+
+    expect(
+      screen.getByRole('button', { name: t('giftCode.redeem.submit') })
+    ).toBeEnabled();
   });
 
   it('shows the error of a refused code and keeps the form', async () => {

@@ -188,7 +188,7 @@ export const GiftCodeRedeem = <
         <SubscribeButton
           type="submit"
           size="large"
-          disabled={loading || challenge.loading}
+          disabled={loading || (!hasUser && challenge.loading)}
         >
           {t('giftCode.redeem.submit')}
         </SubscribeButton>
