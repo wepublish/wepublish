@@ -6404,7 +6404,9 @@
         "audienceUtm": "UTM-Parameter",
         "audienceUtmHint": "So viele du willst, je als key=value; drück nach jedem Enter. Leser*innen brauchen einen davon, Gross- und Kleinschreibung egal.",
         "audienceNewsletterImplied": "Wer die E-Mail-Adresse schon angegeben hat, sieht eine Newsletter-Regel nie.",
-        "newBlockTemplate": "Neue Block-Vorlage"
+        "newBlockTemplate": "Neue Block-Vorlage",
+        "collapsible": "Beim Schliessen verkleinern",
+        "collapsibleInfo": "Ein geschlossenes Banner schrumpft zu einer kleinen Variante mit dem Call to Action, statt zu verschwinden – falls die Website eine hat."
       },
       "validation": {
         "required": "Pflichtfeld",

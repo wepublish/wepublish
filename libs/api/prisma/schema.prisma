@@ -2138,6 +2138,8 @@ model EngagementStage {
   previewBlocks Int?
 
   dismissible    Boolean @default(true)
+  /// A closed banner shrinks to its small variant instead of disappearing.
+  collapsible    Boolean @default(false)
   hideForMinutes Int     @default(1440)
   delaySeconds   Int     @default(0)
 

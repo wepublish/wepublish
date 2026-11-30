@@ -143,14 +143,17 @@ export function EngagementBannerSlot({
   className,
 }: EngagementBannerSlotProps) {
   const { t } = useTranslation();
-  const { Banner } = useWebsiteBuilder();
+  const {
+    Banner,
+    meta: { pages },
+  } = useWebsiteBuilder();
   const closedBefore = useRef<string | null>(null);
   const data = useMemo(
     () => ({
       __typename: 'Query' as const,
-      primaryBanner: promptToBanner(prompt, t),
+      primaryBanner: promptToBanner(prompt, t, pages),
     }),
-    [prompt, t]
+    [prompt, t, pages]
   );
 
   useImpressionWhenShown(prompt);

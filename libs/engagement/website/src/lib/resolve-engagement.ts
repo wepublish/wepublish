@@ -36,7 +36,12 @@ const isDismissed = (
   legacyBannerClosedAt: number | undefined,
   now: number
 ) => {
-  if (!prompt.stage.dismissible) {
+  // A closed collapsible banner stays, the Banner shows its small variant.
+  if (
+    !prompt.stage.dismissible ||
+    (prompt.stage.placement === EngagementPlacement.Banner &&
+      prompt.stage.collapsible)
+  ) {
     return false;
   }
 

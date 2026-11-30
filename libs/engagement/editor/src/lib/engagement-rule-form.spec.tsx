@@ -67,6 +67,7 @@ const competing: FullEngagementRuleFragment = {
       requirement: null,
       previewBlocks: null,
       dismissible: true,
+      collapsible: false,
       hideForMinutes: 1440,
       delaySeconds: 0,
       title: 'Help us',
@@ -521,6 +522,7 @@ describe('EngagementRuleForm', () => {
           ...rule.stages[0],
           placement: EngagementPlacement.Modal,
           dismissible: false,
+          collapsible: false,
           actions: [],
         },
       ],
@@ -534,6 +536,26 @@ describe('EngagementRuleForm', () => {
     renderForm({ ...trap, stages: [{ ...trap.stages[0], dismissible: true }] });
 
     expect(screen.queryByText('engagement.form.noWayOut')).toBeNull();
+  });
+
+  it('lets a banner that can be closed shrink instead of disappearing', () => {
+    renderForm(ENGAGEMENT_PRESETS.displayAnnouncement());
+
+    const collapsible = screen.getByRole('switch', {
+      name: /engagement.form.collapsible/,
+    });
+
+    fireEvent.click(collapsible);
+
+    expect(values().stages[0].collapsible).toBe(true);
+
+    fireEvent.click(
+      screen.getByRole('switch', { name: /engagement.form.dismissible/ })
+    );
+
+    expect(
+      screen.queryByRole('switch', { name: /engagement.form.collapsible/ })
+    ).toBeNull();
   });
 
   it('keeps rarely needed stage options behind more options', () => {

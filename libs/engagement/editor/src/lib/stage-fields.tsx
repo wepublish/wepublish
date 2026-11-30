@@ -620,6 +620,17 @@ export const StageFields = ({
               />
             )}
 
+            {stage?.placement === EngagementPlacement.Banner &&
+              stage.dismissible && (
+                <SwitchControl
+                  name={`stages.${index}.collapsible`}
+                  label={label(
+                    t('engagement.form.collapsible'),
+                    t('engagement.form.collapsibleInfo')
+                  )}
+                />
+              )}
+
             <ActionList stageIndex={index} />
 
             {stage?.placement === EngagementPlacement.Modal &&

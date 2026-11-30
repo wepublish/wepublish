@@ -1748,6 +1748,8 @@ export type EngagementStage = {
   blockTemplate?: Maybe<BlockTemplate>;
   /** A block template shown instead of the texts. */
   blockTemplateId?: Maybe<Scalars['String']['output']>;
+  /** A closed banner shrinks to its small variant instead of disappearing. */
+  collapsible: Scalars['Boolean']['output'];
   cta?: Maybe<Scalars['String']['output']>;
   delaySeconds: Scalars['Int']['output'];
   description?: Maybe<Scalars['RichText']['output']>;
@@ -1772,6 +1774,7 @@ export type EngagementStageInput = {
   afterArticles: Scalars['Int']['input'];
   /** A block template shown instead of the texts. */
   blockTemplateId?: InputMaybe<Scalars['String']['input']>;
+  collapsible?: Scalars['Boolean']['input'];
   cta?: InputMaybe<Scalars['String']['input']>;
   delaySeconds?: Scalars['Int']['input'];
   description?: InputMaybe<Scalars['RichText']['input']>;

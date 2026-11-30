@@ -29,6 +29,7 @@ export type EngagementStageValues = {
   requirement: EngagementRequirement | null;
   previewBlocks: number | null;
   dismissible: boolean;
+  collapsible: boolean;
   hideForMinutes: number;
   delaySeconds: number;
   title: string | null;
@@ -82,6 +83,7 @@ export const stageDefaults = (
   requirement: null,
   previewBlocks: null,
   dismissible: true,
+  collapsible: false,
   hideForMinutes: 1440,
   delaySeconds: 0,
   title: null,
@@ -328,6 +330,7 @@ const stageSchema = (t: TFunction) =>
     requirement: z.nativeEnum(EngagementRequirement).nullable(),
     previewBlocks: wholeNumber(t).nullable(),
     dismissible: z.boolean(),
+    collapsible: z.boolean(),
     hideForMinutes: wholeNumber(t).min(0, t('engagement.validation.min')),
     delaySeconds: wholeNumber(t).min(0, t('engagement.validation.min')),
     title: z.string().nullable(),

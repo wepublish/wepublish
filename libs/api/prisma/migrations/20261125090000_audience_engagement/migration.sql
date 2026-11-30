@@ -82,6 +82,7 @@ CREATE TABLE "engagement_stages" (
     "requirement" "EngagementRequirement",
     "previewBlocks" INTEGER,
     "dismissible" BOOLEAN NOT NULL DEFAULT true,
+    "collapsible" BOOLEAN NOT NULL DEFAULT false,
     "hideForMinutes" INTEGER NOT NULL DEFAULT 1440,
     "delaySeconds" INTEGER NOT NULL DEFAULT 0,
     "title" TEXT,
@@ -371,12 +372,13 @@ FROM "_m_banners";
 
 INSERT INTO "engagement_stages" (
     "createdAt", "modifiedAt", "ruleId", "afterArticles", "placement", "enforcement",
-    "dismissible", "hideForMinutes", "delaySeconds",
+    "dismissible", "collapsible", "hideForMinutes", "delaySeconds",
     "title", "text", "cta", "html", "embedUrl", "imageId"
 )
 SELECT
     "createdAt", "modifiedAt", "id", 0, 'BANNER', 'SOFT',
-    "collapsible", "hideForMinutes", "delay",
+    -- Banners always had a close button; collapsible only chose the small variant.
+    true, "collapsible", "hideForMinutes", "delay",
     "title", "text", "cta", "html", "embedUrl", "imageId"
 FROM "_m_banners";
 

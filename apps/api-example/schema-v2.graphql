@@ -1833,6 +1833,9 @@ type EngagementStage {
 
   """A block template shown instead of the texts."""
   blockTemplateId: String
+
+  """A closed banner shrinks to its small variant instead of disappearing."""
+  collapsible: Boolean!
   cta: String
   delaySeconds: Int!
   description: RichText
@@ -1859,6 +1862,7 @@ input EngagementStageInput {
 
   """A block template shown instead of the texts."""
   blockTemplateId: String
+  collapsible: Boolean! = false
   cta: String
   delaySeconds: Int! = 0
   description: RichText

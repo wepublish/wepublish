@@ -6404,7 +6404,9 @@
         "audienceUtm": "UTM parameters",
         "audienceUtmHint": "As many as you like, each as key=value; press Enter after each. A reader needs any one of them, upper or lower case.",
         "audienceNewsletterImplied": "Readers who already gave their email never see a newsletter rule.",
-        "newBlockTemplate": "New block template"
+        "newBlockTemplate": "New block template",
+        "collapsible": "Shrink when closed",
+        "collapsibleInfo": "A closed banner shrinks to a small variant with its call to action instead of disappearing, if the website has one."
       },
       "validation": {
         "required": "Required",

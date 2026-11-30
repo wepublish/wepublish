@@ -6404,7 +6404,9 @@
         "audienceUtm": "Paramètres UTM",
         "audienceUtmHint": "Autant que tu veux, chacun sous la forme key=value ; appuie sur Entrée après chacun. Il en faut un seul, majuscules ou minuscules.",
         "audienceNewsletterImplied": "Qui a déjà donné son e-mail ne voit jamais une règle newsletter.",
-        "newBlockTemplate": "Nouveau modèle de blocs"
+        "newBlockTemplate": "Nouveau modèle de blocs",
+        "collapsible": "Réduire à la fermeture",
+        "collapsibleInfo": "Une bannière fermée se réduit à une petite variante avec son appel à l’action au lieu de disparaître, si le site en a une."
       },
       "validation": {
         "required": "Obligatoire",

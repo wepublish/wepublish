@@ -120,6 +120,11 @@ export class EngagementStage {
   @Field()
   dismissible!: boolean;
 
+  @Field({
+    description: `A closed banner shrinks to its small variant instead of disappearing.`,
+  })
+  collapsible!: boolean;
+
   @Field(() => Int)
   hideForMinutes!: number;
 
@@ -172,6 +177,7 @@ export class EngagementStageInput extends OmitType(
     'blockTemplate',
     'actions',
     'dismissible',
+    'collapsible',
     'hideForMinutes',
     'delaySeconds',
   ],
@@ -179,6 +185,9 @@ export class EngagementStageInput extends OmitType(
 ) {
   @Field({ defaultValue: true })
   dismissible!: boolean;
+
+  @Field({ defaultValue: false })
+  collapsible!: boolean;
 
   @Field(() => Int, { defaultValue: 1440 })
   hideForMinutes!: number;

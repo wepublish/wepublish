@@ -20,6 +20,7 @@ fragment FullEngagementPrompt on EngagementPrompt {
     requirement
     previewBlocks
     dismissible
+    collapsible
     hideForMinutes
     delaySeconds
     title

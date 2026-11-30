@@ -210,6 +210,7 @@ export const EngagementPrompt = ({
   const {
     elements: { Button, Link, Modal, H4, Paragraph },
     blocks: { RichText },
+    meta: { pages },
   } = useWebsiteBuilder();
   const { stage } = prompt;
   const [closed, setClosed] = useState(false);
@@ -308,7 +309,7 @@ export const EngagementPrompt = ({
           primary ?
             () => {
               follow(primary);
-              window.location.assign(actionHref(primary));
+              window.location.assign(actionHref(primary, pages));
             }
           : onDismiss && dismiss
         }
@@ -351,7 +352,7 @@ export const EngagementPrompt = ({
               color="secondary"
               data-role={action.role}
               LinkComponent={Link}
-              href={actionHref(action)}
+              href={actionHref(action, pages)}
               onClick={() => follow(action)}
             >
               {actionLabel(action, t)}

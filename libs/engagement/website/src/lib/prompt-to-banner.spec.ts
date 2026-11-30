@@ -20,6 +20,7 @@ describe('promptToBanner', () => {
           delaySeconds: 3,
           hideForMinutes: 60,
           dismissible: false,
+          collapsible: true,
           cta: 'Join now',
           actions: [
             mockEngagementAction(),
@@ -32,7 +33,8 @@ describe('promptToBanner', () => {
             }),
           ],
         }),
-        t
+        t,
+        { login: '/login', signup: '/signup', membership: '/mitmachen' }
       )
     ).toEqual({
       __typename: 'Banner',
@@ -40,7 +42,7 @@ describe('promptToBanner', () => {
       title: 'Our annual crowdfunding',
       text: 'Help us reach 1000 members.',
       cta: 'Join now',
-      collapsible: false,
+      collapsible: true,
       html: null,
       embedUrl: null,
       delay: 3,
@@ -82,7 +84,8 @@ describe('promptToBanner', () => {
             blocks: [],
           },
         }),
-        t
+        t,
+        { login: '/login', signup: '/signup', membership: '/mitmachen' }
       )
     ).toMatchObject({
       title: 'Our annual crowdfunding',

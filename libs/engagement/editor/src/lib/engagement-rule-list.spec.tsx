@@ -46,6 +46,7 @@ const rule: FullEngagementRuleFragment = {
       requirement: null,
       previewBlocks: null,
       dismissible: true,
+      collapsible: false,
       hideForMinutes: 1440,
       delaySeconds: 0,
       title: 'Help us',

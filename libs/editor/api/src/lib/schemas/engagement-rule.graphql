@@ -15,6 +15,7 @@ fragment FullEngagementStage on EngagementStage {
   requirement
   previewBlocks
   dismissible
+  collapsible
   hideForMinutes
   delaySeconds
   title

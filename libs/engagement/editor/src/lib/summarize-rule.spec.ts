@@ -70,6 +70,7 @@ describe('summarizeStages', () => {
               afterArticles: 0,
               placement: EngagementPlacement.Inline,
               dismissible: false,
+              collapsible: false,
             }),
             stageDefaults({ afterArticles: 1 }),
           ],

@@ -197,6 +197,22 @@ describe('resolveEngagement', () => {
     ).toBe(announcement);
   });
 
+  it('keeps a closed collapsible banner, which shows its small variant', () => {
+    const collapsible = mockEngagementPrompt({
+      ...announcement,
+      stage: { ...announcement.stage, collapsible: true },
+    });
+
+    expect(
+      resolveEngagement({
+        prompts: [collapsible],
+        dismissals: { [dismissalKey(collapsible)]: now },
+        legacyBannerClosedAt: now,
+        now,
+      }).banner
+    ).toBe(collapsible);
+  });
+
   it('puts a soft cutoff after the article, like an inline prompt', () => {
     const softCutoff = mockEngagementPrompt({
       stage: { id: 'soft-cutoff', placement: EngagementPlacement.Cutoff },

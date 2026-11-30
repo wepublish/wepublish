@@ -5,7 +5,7 @@ import {
   FullEngagementPromptFragment,
 } from '@wepublish/website/api';
 import { TFunction } from 'i18next';
-import { actionHref, actionLabel } from './engagement-action';
+import { EngagementPages, actionHref, actionLabel } from './engagement-action';
 
 const ROLE: Record<EngagementActionRole, BannerActionRole> = {
   [EngagementActionRole.Primary]: BannerActionRole.Primary,
@@ -15,14 +15,15 @@ const ROLE: Record<EngagementActionRole, BannerActionRole> = {
 
 export const promptToBanner = (
   { ruleId, stage }: FullEngagementPromptFragment,
-  t: TFunction
+  t: TFunction,
+  pages: EngagementPages
 ): FullBannerFragment => ({
   __typename: 'Banner',
   id: ruleId,
   title: stage.title ?? '',
   text: (!stage.blockTemplate && stage.text) || '',
   cta: stage.blockTemplate ? null : stage.cta,
-  collapsible: stage.dismissible,
+  collapsible: stage.collapsible,
   html: stage.blockTemplate ? null : stage.html,
   embedUrl: stage.blockTemplate ? null : stage.embedUrl,
   delay: stage.delaySeconds,
@@ -34,7 +35,7 @@ export const promptToBanner = (
     __typename: 'BannerAction',
     id: action.id,
     label: actionLabel(action, t),
-    url: actionHref(action),
+    url: actionHref(action, pages),
     style: action.style,
     role: ROLE[action.role],
   })),
