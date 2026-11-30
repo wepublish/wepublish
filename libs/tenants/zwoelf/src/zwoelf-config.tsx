@@ -12,6 +12,7 @@ import { ZwoelfSubscribeSummary } from './components/zwoelf-subscribe-summary';
 import { ZwoelfTeaserSlider } from './components/zwoelf-teaser-slider';
 import deOverriden from './locales/deOverriden.json';
 import theme from './theme';
+import { ZwoelfFontFaces } from './zwoelf-font-faces';
 
 const dateFormatter = (date: Date, includeTime = true) =>
   includeTime ?
@@ -29,6 +30,7 @@ export const zwoelfConfig: WebsiteTenantConfig = {
   id: 'zwoelf',
   name: 'Zwölf',
   createTheme: () => theme,
+  GlobalStyles: ZwoelfFontFaces,
   builder: {
     blocks: { BaseTeaser: ZwoelfBaseTeaser, Subscribe: ZwoelfSubscribeBlock },
     blockStyles: {

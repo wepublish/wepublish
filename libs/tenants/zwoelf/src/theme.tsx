@@ -2,9 +2,15 @@ import { createTheme, Theme, ThemeOptions } from '@mui/material';
 import { theme as WePTheme } from '@wepublish/ui';
 import { PartialDeep } from 'type-fest';
 
-// Named, not loaded: `next/font/google` only exists in Next. The app requests
-// the stylesheet in its document head (`apps/zwoelf/src/routes/__root.tsx`).
-const hankenGrotesk = { style: { fontFamily: 'Hanken Grotesk' } };
+import { hankenGrotesk as hankenGroteskFaces } from './zwoelf-font-faces';
+
+const { family, fallback } = hankenGroteskFaces;
+
+// The faces are declared by `ZwoelfFontFaces`; the fallback's metrics match,
+// so the text does not jump when the face arrives.
+const hankenGrotesk = {
+  style: { fontFamily: `'${family}','${fallback}'` },
+};
 
 const {
   palette: { augmentColor },
