@@ -8,6 +8,7 @@ import {
 } from '@wepublish/block-content/website';
 import {
   formatPeriodUnit,
+  isFixedAmountLayout,
   PeriodicityPicker,
   Subscribe,
   SubscribeButton,
@@ -18,6 +19,7 @@ import {
 } from '@wepublish/membership/website';
 import {
   FullBlockFragment,
+  SubscribeBlockRenderLayout,
   SubscribePeriodicityDisplay,
 } from '@wepublish/website/api';
 import {
@@ -34,12 +36,12 @@ import { useContext, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MdCheck, MdFavorite } from 'react-icons/md';
 
-import { formatMembershipPrice } from './tsri-membership-price';
 import { TsriMembershipPlanItem } from './tsri-membership-plan-item';
 import {
   TsriMembershipCustomAmountContext,
   TsriMembershipPlanPicker,
 } from './tsri-membership-plan-picker';
+import { formatMembershipPrice } from './tsri-membership-price';
 import { TsriSubscribeType } from './tsri-subscribe-type';
 
 export const isTsriMembershipSubscribe = (
@@ -312,6 +314,41 @@ export const TsriMembershipBenefits = styled('ul')`
 
 const BENEFITS = ['cancellable', 'securePayment', 'instantAccess'] as const;
 
+const hasOpenPrice = ({
+  periodicityPricing,
+}: BuilderSubscribeBlockProps['memberPlans'][number]) =>
+  periodicityPricing.some(
+    ({ amountMin, amountMax }) => amountMax == null || amountMax > amountMin
+  );
+
+/**
+ * The cards already show each plan's price, the own amount is the only
+ * choice left, so a plan with an open price gets an amount input even when
+ * the block shows it with a fixed amount (the default of unconfigured plans).
+ */
+const withOwnAmount = (
+  memberPlans: BuilderSubscribeBlockProps['memberPlans'],
+  renderSettings: BuilderSubscribeBlockProps['memberPlanRenderSettings']
+) =>
+  renderSettings?.map(setting =>
+    (
+      isFixedAmountLayout(setting.layout) &&
+      memberPlans.some(
+        memberPlan =>
+          memberPlan.id === setting.memberPlanId && hasOpenPrice(memberPlan)
+      )
+    ) ?
+      {
+        ...setting,
+        layout: {
+          __typename: 'SubscribeBlockLayoutSliderConfig' as const,
+          type: SubscribeBlockRenderLayout.Slider,
+          showInput: true,
+        },
+      }
+    : setting
+  );
+
 export const TsriMembershipSubscribe = (props: BuilderSubscribeBlockProps) => {
   const { t } = useTranslation();
   const {
@@ -319,6 +356,10 @@ export const TsriMembershipSubscribe = (props: BuilderSubscribeBlockProps) => {
   } = useContext(BuilderRouterContext);
   const [open, setOpen] = useState(false);
   const customAmount = useMemo(() => ({ open, setOpen }), [open]);
+  const memberPlanRenderSettings = useMemo(
+    () => withOwnAmount(props.memberPlans, props.memberPlanRenderSettings),
+    [props.memberPlans, props.memberPlanRenderSettings]
+  );
 
   return (
     <TsriMembershipCustomAmountContext value={customAmount}>
@@ -334,6 +375,7 @@ export const TsriMembershipSubscribe = (props: BuilderSubscribeBlockProps) => {
           <TsriMembershipSubscribeBlock
             {...props}
             className={undefined}
+            memberPlanRenderSettings={memberPlanRenderSettings}
             periodicityDisplay={SubscribePeriodicityDisplay.Toggle}
             hiddenAreas={open ? NOTHING_HIDDEN : AMOUNT_HIDDEN}
           />

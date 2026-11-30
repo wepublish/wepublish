@@ -1,9 +1,6 @@
 import styled from '@emotion/styled';
 import {
-  findMemberPlanRenderSetting,
   getPeriodPriceRange,
-  isAmountPickerLayout,
-  isAmountSliderLayout,
   MemberPlanPicker,
   MemberPlanPickerRadios,
 } from '@wepublish/membership/website';
@@ -75,21 +72,14 @@ export const TsriMembershipCustomAmountButton = styled('button')`
   }
 `;
 
+// plans with a fixed amount layout but an open price get an input from the subscribe block
 const offersCustomAmount = (
   memberPlan: FullMemberPlanFragment,
-  periodicity: PaymentPeriodicity,
-  memberPlanRenderSettings: BuilderMemberPlanPickerProps['memberPlanRenderSettings']
+  periodicity: PaymentPeriodicity
 ) => {
-  const layout = findMemberPlanRenderSetting(
-    memberPlanRenderSettings,
-    memberPlan.id
-  )?.layout;
   const { amountMin, amountMax } = getPeriodPriceRange(memberPlan, periodicity);
 
-  return (
-    amountMin !== amountMax &&
-    (isAmountPickerLayout(layout) || isAmountSliderLayout(layout))
-  );
+  return amountMin !== amountMax;
 };
 
 export const TsriMembershipPlanPicker = forwardRef<
@@ -130,11 +120,7 @@ export const TsriMembershipPlanPicker = forwardRef<
       {selectedMemberPlan &&
         periodicity &&
         !customAmount.open &&
-        offersCustomAmount(
-          selectedMemberPlan,
-          periodicity,
-          props.memberPlanRenderSettings
-        ) && (
+        offersCustomAmount(selectedMemberPlan, periodicity) && (
           <TsriMembershipCustomAmountButton
             type="button"
             onClick={() => customAmount.setOpen(true)}
