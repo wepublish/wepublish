@@ -2005,7 +2005,7 @@
       },
       "autoCharge": {
         "none": "N’est jamais envoyé dans ce flux : aucun de ses moyens de paiement ne prélève automatiquement les renouvellements. Cela dépend de l’option « Paiements hors session » du prestataire de paiement (Intégrations).",
-        "some": "Ne part que pour les abonnements prélevés automatiquement : {{charging}}. Jamais pour : {{notCharging}} – rien n’y est prélevé, donc rien ne peut échouer."
+        "some": "Ne part que pour les abonnements prélevés automatiquement (c.-à-d. « Paiements hors session » activé chez le prestataire de paiement)."
       },
       "sendAsLetterHint": "L’e-mail part toujours. Si la lettre est cochée, les personnes au canal lettre reçoivent ce message imprimé au lieu de l’e-mail.",
       "noMailSentSelectNow": "Ne pas envoyer d’e-mail"

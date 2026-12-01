@@ -239,10 +239,7 @@ export function MailTemplateSelect({
             severity="info"
             role="status"
           >
-            {t('mailTemplateSelect.autoCharge.some', {
-              charging: coverage.charging.join(', '),
-              notCharging: coverage.notCharging.join(', '),
-            })}
+            {t('mailTemplateSelect.autoCharge.some')}
           </Alert>
         )}
     </Stack>

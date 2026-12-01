@@ -2006,7 +2006,7 @@
       },
       "autoCharge": {
         "none": "Is never sent in this flow: none of its payment methods charges renewals automatically. That is the “Off-Session Payments” switch of the payment provider (Integrations).",
-        "some": "Only goes to subscriptions that are charged automatically: {{charging}}. Never for: {{notCharging}} – nothing is charged there, so nothing can fail."
+        "some": "Only goes to subscriptions that are charged automatically (i.e. “Off-Session Payments” switched on at the payment provider)."
       },
       "sendAsLetterHint": "The email always goes out. With letter ticked, people on the letter channel get this message printed instead of by email.",
       "noMailSentSelectNow": "Do not send an email"
