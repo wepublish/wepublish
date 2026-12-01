@@ -558,6 +558,14 @@
         "visible": "Merci pour votre cadeau ! Vous trouverez le code cadeau dans votre profil. Il pourra être utilisé dès réception du paiement.",
         "redeemable": "Merci pour votre cadeau ! Vous trouverez le code cadeau dans votre profil, il peut être utilisé tout de suite."
       }
+    },
+    "profile": {
+      "title": "Codes cadeaux",
+      "forRecipient": "Pour {name}",
+      "unpaid": "Pas encore payé",
+      "codeAfterPayment": "Le code apparaîtra ici dès réception du paiement.",
+      "redeemableUntil": "Utilisable jusqu’au {date}",
+      "redeemableAnytime": "Utilisable à tout moment"
     }
   }
 }

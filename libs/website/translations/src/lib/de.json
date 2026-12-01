@@ -558,6 +558,14 @@
         "visible": "Danke für dein Geschenk! Den Geschenkcode findest du in deinem Profil. Einlösen lässt er sich, sobald die Zahlung eingegangen ist.",
         "redeemable": "Danke für dein Geschenk! Den Geschenkcode findest du in deinem Profil, er lässt sich sofort einlösen."
       }
+    },
+    "profile": {
+      "title": "Geschenkcodes",
+      "forRecipient": "Für {name}",
+      "unpaid": "Noch nicht bezahlt",
+      "codeAfterPayment": "Der Code erscheint hier, sobald die Zahlung eingegangen ist.",
+      "redeemableUntil": "Einlösbar bis {date}",
+      "redeemableAnytime": "Jederzeit einlösbar"
     }
   }
 }

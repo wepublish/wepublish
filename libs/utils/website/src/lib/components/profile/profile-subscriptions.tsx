@@ -2,6 +2,7 @@ import { useApolloClient, useQuery } from '@apollo/client/react';
 import styled from '@emotion/styled';
 import { css } from '@mui/material';
 import {
+  GiftCodeListItem,
   GiftCodeRedeemDialog,
   InvoiceListContainer,
   InvoiceListItemWrapper,
@@ -12,9 +13,11 @@ import {
   isSubscriptionActive,
   isSubscriptionDeactivated,
   useHasUnpaidInvoices,
+  useOpenGiftCodes,
 } from '@wepublish/membership/website';
 import {
   FullSubscriptionFragment,
+  MyGiftCodesDocument,
   ProductType,
   SubscriptionsDocument,
 } from '@wepublish/website/api';
@@ -100,6 +103,7 @@ export function ProfileSubscriptions({ className }: { className?: string }) {
   const { t } = useTranslation();
   const showHistory = useWebsiteFeature('profile-subscription-history');
   const giftCodes = useWebsiteFeature('gift-codes');
+  const openGiftCodes = useOpenGiftCodes(!giftCodes);
   const [redeemOpen, setRedeemOpen] = useState(false);
   const client = useApolloClient();
 
@@ -231,15 +235,34 @@ export function ProfileSubscriptions({ className }: { className?: string }) {
           </SubscriptionListItemWrapper>
         )}
 
+        {giftCodes && !!openGiftCodes.length && (
+          <>
+            <H4 component={'h2'}>{t('giftCode.profile.title')}</H4>
+
+            {openGiftCodes.map(giftCode => (
+              <GiftCodeListItem
+                key={giftCode.id}
+                {...giftCode}
+              />
+            ))}
+          </>
+        )}
+
         {giftCodes && (
           <GiftCodeRedeemDialog
             open={redeemOpen}
             onClose={() => setRedeemOpen(false)}
             onRedeemed={() =>
-              client.query({
-                query: SubscriptionsDocument,
-                fetchPolicy: 'network-only',
-              })
+              Promise.all([
+                client.query({
+                  query: SubscriptionsDocument,
+                  fetchPolicy: 'network-only',
+                }),
+                client.query({
+                  query: MyGiftCodesDocument,
+                  fetchPolicy: 'network-only',
+                }),
+              ])
             }
           />
         )}

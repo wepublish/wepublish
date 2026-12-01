@@ -65,3 +65,23 @@ mutation RedeemGiftCode($code: String!) {
     ...FullGiftCodeRedemption
   }
 }
+
+fragment FullMyGiftCode on GiftCode {
+  id
+  code
+  status
+  paid
+  recipientName
+  issuedAt
+  expiresAt
+  offer {
+    id
+    name
+  }
+}
+
+query MyGiftCodes {
+  myGiftCodes {
+    ...FullMyGiftCode
+  }
+}

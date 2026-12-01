@@ -13,7 +13,10 @@ import {
   CheckInvoiceStatusDocument,
   FeaturesDocument,
   FullInvoiceFragment,
+  FullMyGiftCodeFragment,
   FullSubscriptionFragment,
+  GiftCodeStatus,
+  MyGiftCodesDocument,
   InvoicesDocument,
   ProductType,
   SubscriptionDeactivationReason,
@@ -25,8 +28,14 @@ import { ProfileSubscriptions } from './profile-subscriptions';
 const mocks = (
   features: string[],
   subscriptions: FullSubscriptionFragment[] = [],
-  invoices: FullInvoiceFragment[] = []
+  invoices: FullInvoiceFragment[] = [],
+  giftCodes: FullMyGiftCodeFragment[] = []
 ) => [
+  {
+    request: { query: MyGiftCodesDocument },
+    result: { data: { myGiftCodes: giftCodes } },
+    maxUsageCount: Number.POSITIVE_INFINITY,
+  },
   {
     request: { query: FeaturesDocument },
     result: { data: { features } },
@@ -173,5 +182,77 @@ describe('ProfileSubscriptions', () => {
     expect(
       screen.queryByRole('button', { name: t('invoice.payNow') })
     ).not.toBeInTheDocument();
+  });
+
+  describe('gift codes', () => {
+    const giftCode = (
+      name: string,
+      overrides: Partial<FullMyGiftCodeFragment> = {}
+    ): FullMyGiftCodeFragment => ({
+      __typename: 'GiftCode',
+      id: name,
+      code: null,
+      status: GiftCodeStatus.Ordered,
+      paid: false,
+      recipientName: null,
+      issuedAt: null,
+      expiresAt: null,
+      offer: { __typename: 'GiftCodeOffer', id: `offer-${name}`, name },
+      ...overrides,
+    });
+
+    it('lists the gift codes that are not paid or not redeemed yet', async () => {
+      renderWithProviders(<ProfileSubscriptions />, {
+        mocks: mocks(
+          ['gift-codes'],
+          [],
+          [],
+          [
+            giftCode('Geschenk Abo Plus', { recipientName: 'Ursula' }),
+            giftCode('Geschenk Basis-Abo', {
+              status: GiftCodeStatus.Issued,
+              paid: true,
+              code: 'ABCD-EFGH-JKMN',
+              issuedAt: '2026-11-01T00:00:00.000Z',
+              expiresAt: '2027-11-01T00:00:00.000Z',
+            }),
+            giftCode('Geschenk Gönner-Abo', {
+              status: GiftCodeStatus.Redeemed,
+              paid: true,
+              code: 'ZZZZ-ZZZZ-ZZZZ',
+            }),
+          ]
+        ),
+        user: mockSensitiveDataUser(),
+      });
+
+      expect(
+        await screen.findByRole('heading', {
+          name: t('giftCode.profile.title'),
+        })
+      ).toBeInTheDocument();
+      expect(screen.getByText('Geschenk Abo Plus')).toBeInTheDocument();
+      expect(
+        screen.getByText(t('giftCode.profile.forRecipient', { name: 'Ursula' }))
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText(t('giftCode.profile.unpaid'))
+      ).toBeInTheDocument();
+      expect(screen.getByText('ABCD-EFGH-JKMN')).toBeInTheDocument();
+      expect(screen.queryByText('Geschenk Gönner-Abo')).not.toBeInTheDocument();
+    });
+
+    it('lists none without gift codes', async () => {
+      renderWithProviders(<ProfileSubscriptions />, {
+        mocks: mocks([], [], [], [giftCode('Geschenk Abo Plus')]),
+        user: mockSensitiveDataUser(),
+      });
+
+      await screen.findByRole('heading', { name: 'Aktive Abos' });
+
+      expect(
+        screen.queryByRole('heading', { name: t('giftCode.profile.title') })
+      ).not.toBeInTheDocument();
+    });
   });
 });

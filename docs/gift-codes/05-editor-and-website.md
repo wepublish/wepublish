@@ -315,7 +315,10 @@ without an active subscription. It opens `GiftCodeRedeemDialog`, which wraps
 `GiftCodeRedeemContainer` without registration fields; its `onRedeemed`
 refetches `Subscriptions` so the new subscription appears behind the dialog.
 
-The buyer's codes are not on the profile yet. What that step can use:
+Below it, `GiftCodeListItem` lists the buyer's codes that are still
+`ordered` or `issued` (unpaid, or not redeemed yet) from `myGiftCodes`: the
+offer, the recipient, «Noch nicht bezahlt» while unpaid, and the code with
+its redemption deadline once the buyer may see it. What it builds on:
 - `myGiftCodes` returns the buyer's codes newest first, with `code` only
   once a code is issued, and `[]` while the feature is off. Calling
   `checkInvoiceStatus(invoiceId)` for unpaid codes (`ordered`, or `issued`
