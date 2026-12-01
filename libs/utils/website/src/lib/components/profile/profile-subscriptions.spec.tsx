@@ -2,13 +2,17 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { t } from 'i18next';
 import {
+  mockInvoice,
+  mockInvoiceItem,
   mockMemberPlan,
   mockSensitiveDataUser,
   mockSubscription,
   renderWithProviders,
 } from '@wepublish/mocks/website';
 import {
+  CheckInvoiceStatusDocument,
   FeaturesDocument,
+  FullInvoiceFragment,
   FullSubscriptionFragment,
   InvoicesDocument,
   ProductType,
@@ -20,7 +24,8 @@ import { ProfileSubscriptions } from './profile-subscriptions';
 
 const mocks = (
   features: string[],
-  subscriptions: FullSubscriptionFragment[] = []
+  subscriptions: FullSubscriptionFragment[] = [],
+  invoices: FullInvoiceFragment[] = []
 ) => [
   {
     request: { query: FeaturesDocument },
@@ -34,9 +39,17 @@ const mocks = (
   },
   {
     request: { query: InvoicesDocument },
-    result: { data: { userInvoices: [] } },
+    result: { data: { userInvoices: invoices } },
     maxUsageCount: Number.POSITIVE_INFINITY,
   },
+  ...invoices.map(invoice => ({
+    request: {
+      query: CheckInvoiceStatusDocument,
+      variables: { id: invoice.id },
+    },
+    result: { data: { checkInvoiceStatus: invoice } },
+    maxUsageCount: Number.POSITIVE_INFINITY,
+  })),
 ];
 
 const renderWith = (
@@ -132,5 +145,33 @@ describe('ProfileSubscriptions', () => {
 
       expect(redeemButton()).not.toBeInTheDocument();
     });
+  });
+
+  it('lists an open gift code invoice under the open invoices, named after what was bought', async () => {
+    const giftInvoice = mockInvoice({
+      id: 'gift-invoice',
+      subscription: null,
+      paidAt: null,
+      total: 19000,
+      items: [mockInvoiceItem({ name: 'Geschenk Abo Plus', amount: 19000 })],
+    });
+
+    renderWithProviders(<ProfileSubscriptions />, {
+      mocks: mocks([], [], [giftInvoice]),
+      user: mockSensitiveDataUser(),
+    });
+
+    expect(
+      await screen.findByRole('heading', { name: t('invoice.openInvoices') })
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        t('invoice.forPlan', { plan: 'Geschenk Abo Plus' }),
+        { exact: false }
+      )
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: t('invoice.payNow') })
+    ).not.toBeInTheDocument();
   });
 });

@@ -155,10 +155,30 @@ describe('InvoiceService.checkInvoiceStatus', () => {
   });
 });
 
+describe('InvoiceService.getUserInvoices', () => {
+  it('lists the invoices of the reader subscriptions and the ones they bought directly', async () => {
+    const { service, prisma } = await setupCheck(null);
+
+    await service.getUserInvoices('reader-1');
+
+    expect(prisma.invoice.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          OR: [
+            { subscription: { userID: 'reader-1' } },
+            { userID: 'reader-1' },
+          ],
+        },
+      })
+    );
+  });
+});
+
 async function setupCheck(invoice: unknown) {
   const prisma = {
     invoice: {
       findUnique: vi.fn().mockResolvedValue(invoice),
+      findMany: vi.fn().mockResolvedValue([]),
     },
     payment: { findMany: vi.fn().mockResolvedValue([]) },
     paymentMethod: { findMany: vi.fn().mockResolvedValue([]) },

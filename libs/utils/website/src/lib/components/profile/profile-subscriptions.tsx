@@ -163,10 +163,7 @@ export function ProfileSubscriptions({ className }: { className?: string }) {
 
           <UnpaidInvoiceListContainer
             filter={invoices =>
-              invoices.filter(
-                invoice =>
-                  invoice.subscription && !invoice.canceledAt && !invoice.paidAt
-              )
+              invoices.filter(invoice => !invoice.canceledAt && !invoice.paidAt)
             }
           />
         </SubscriptionListWrapper>
