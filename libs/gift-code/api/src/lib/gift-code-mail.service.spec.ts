@@ -41,6 +41,7 @@ const giftCode = (overrides: Record<string, unknown> = {}) => ({
     price: 12000,
     purchaseMailTemplateId: 'tpl-bought',
     redemptionMailTemplateId: 'tpl-redeemed',
+    orderMailTemplateId: 'tpl-ordered',
   },
   memberPlan: { name: 'Jahres-Abo', slug: 'jahres-abo', currency: 'CHF' },
   buyer,
@@ -185,6 +186,50 @@ describe('GiftCodeMailService', () => {
       mailContext.sendMail.mockRejectedValue(new Error('provider down'));
 
       await expect(service.sendPurchaseMail('gc-1')).resolves.toBeUndefined();
+    });
+  });
+
+  describe('sendOrderMail', () => {
+    it("sends the offer's order template to the buyer with the invoice", async () => {
+      const { service, mailContext } = setup();
+
+      await service.sendOrderMail('gc-1');
+
+      expect(mailContext.sendMail).toHaveBeenCalledWith({
+        mailTemplateId: 'tpl-ordered',
+        recipient: buyer,
+        mailType: mailLogType.GiftCode,
+        optionalData: {
+          giftCode: { ...expectedGiftCode, redeemedAt: null },
+          invoice,
+        },
+      });
+    });
+
+    it('leaves the code out while it is not issued', async () => {
+      const { service, mailContext } = setup(
+        giftCode({ issuedAt: null, expiresAt: null })
+      );
+
+      await service.sendOrderMail('gc-1');
+
+      expect(mailContext.sendMail).toHaveBeenCalledWith(
+        expect.objectContaining({
+          optionalData: expect.objectContaining({
+            giftCode: expect.objectContaining({ code: null }),
+          }),
+        })
+      );
+    });
+
+    it('sends nothing when the offer has no order template', async () => {
+      const { service, mailContext } = setup(
+        giftCode({ offer: { ...giftCode().offer, orderMailTemplateId: null } })
+      );
+
+      await service.sendOrderMail('gc-1');
+
+      expect(mailContext.sendMail).not.toHaveBeenCalled();
     });
   });
 

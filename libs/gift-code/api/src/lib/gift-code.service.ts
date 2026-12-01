@@ -120,6 +120,7 @@ export class GiftCodeService {
       : amount;
 
     const issuedAt = offer.issueBeforePayment ? new Date() : null;
+    let orderedId: string | undefined;
 
     const { payment } = await this.checkout.checkout({
       userId: user.id,
@@ -138,7 +139,7 @@ export class GiftCodeService {
           quantity: 1,
           discountCodeId: discount?.id,
           attach: async (tx, item) => {
-            await tx.giftCode.create({
+            const created = await tx.giftCode.create({
               data: {
                 ...(issuedAt && {
                   issuedAt,
@@ -156,10 +157,16 @@ export class GiftCodeService {
                 renewalPaymentMethodId: offer.renewalPaymentMethodId,
               },
             });
+
+            orderedId = created?.id;
           },
         },
       ],
     });
+
+    if (orderedId) {
+      await this.mails.sendOrderMail(orderedId);
+    }
 
     return payment;
   }

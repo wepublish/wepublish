@@ -403,6 +403,7 @@ export class MailTemplateService {
             userFlowMails: true,
             giftCodeOfferPurchaseMails: true,
             giftCodeOfferRedemptionMails: true,
+            giftCodeOfferOrderMails: true,
             mailLog: true,
           },
         },
@@ -427,7 +428,8 @@ export class MailTemplateService {
 
     if (
       template._count.giftCodeOfferPurchaseMails > 0 ||
-      template._count.giftCodeOfferRedemptionMails > 0
+      template._count.giftCodeOfferRedemptionMails > 0 ||
+      template._count.giftCodeOfferOrderMails > 0
     ) {
       throw new BadRequestException(
         'This template is still assigned to a gift code offer. Please unassign it before deleting.'

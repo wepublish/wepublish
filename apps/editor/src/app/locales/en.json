@@ -4124,7 +4124,9 @@
         "issueBeforePayment": "Show the code before payment",
         "issueBeforePaymentHelp": "Buyers see the code in their profile right after ordering, not only once the payment has arrived.",
         "redeemBeforePayment": "Redeemable before payment",
-        "redeemBeforePaymentHelp": "The code can be redeemed before the order is paid. If it stays unpaid, the subscription still runs and the invoice stays open."
+        "redeemBeforePaymentHelp": "The code can be redeemed before the order is paid. If it stays unpaid, the subscription still runs and the invoice stays open.",
+        "orderMailTemplate": "Mail when ordered",
+        "orderMailTemplateHelp": "Sent to the buyer right after ordering, even before the payment. It only contains the code when the code is shown before payment."
       },
       "overview": {
         "title": "Gift offers",

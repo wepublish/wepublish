@@ -4059,7 +4059,9 @@
         "issueBeforePayment": "Code vor der Zahlung anzeigen",
         "issueBeforePaymentHelp": "Käufer:innen sehen den Code in ihrem Profil direkt nach der Bestellung, nicht erst, wenn die Zahlung eingegangen ist.",
         "redeemBeforePayment": "Vor der Zahlung einlösbar",
-        "redeemBeforePaymentHelp": "Der Code lässt sich einlösen, bevor die Bestellung bezahlt ist. Bleibt sie unbezahlt, läuft das Abo trotzdem; die Rechnung bleibt offen."
+        "redeemBeforePaymentHelp": "Der Code lässt sich einlösen, bevor die Bestellung bezahlt ist. Bleibt sie unbezahlt, läuft das Abo trotzdem; die Rechnung bleibt offen.",
+        "orderMailTemplate": "E-Mail nach der Bestellung",
+        "orderMailTemplateHelp": "Geht direkt nach der Bestellung an die Käufer:innen, auch wenn noch nicht bezahlt ist. Den Code enthält sie nur, wenn er vor der Zahlung angezeigt wird."
       },
       "overview": {
         "title": "Geschenkangebote",

@@ -150,7 +150,7 @@ is no CHECK pairing the two columns: deleting the method sets
 `renewalPaymentMethodId` to null and must not fail, and the next save of the
 offer then asks for a new method.
 
-`purchaseMailTemplateId` and `redemptionMailTemplateId` choose the mails
+`orderMailTemplateId`, `purchaseMailTemplateId` and `redemptionMailTemplateId` choose the mails
 ([D46](decisions.md#d46-offers-choose-the-gift-code-mails)); null sends
 none. The delete rule is `Restrict`, and `deleteMailTemplate` refuses first
 with "This template is still assigned to a gift code offer", as it does for

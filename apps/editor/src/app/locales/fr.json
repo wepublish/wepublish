@@ -4051,7 +4051,9 @@
         "issueBeforePayment": "Afficher le code avant le paiement",
         "issueBeforePaymentHelp": "Les acheteurs voient le code dans leur profil dès la commande, et non seulement après réception du paiement.",
         "redeemBeforePayment": "Utilisable avant le paiement",
-        "redeemBeforePaymentHelp": "Le code peut être utilisé avant que la commande soit payée. Si elle reste impayée, l’abonnement continue et la facture reste ouverte."
+        "redeemBeforePaymentHelp": "Le code peut être utilisé avant que la commande soit payée. Si elle reste impayée, l’abonnement continue et la facture reste ouverte.",
+        "orderMailTemplate": "E-mail après la commande",
+        "orderMailTemplateHelp": "Envoyé à l’acheteur dès la commande, même avant le paiement. Il ne contient le code que si celui-ci est affiché avant le paiement."
       },
       "overview": {
         "title": "Offres cadeaux",

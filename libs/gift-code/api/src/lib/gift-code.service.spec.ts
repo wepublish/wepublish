@@ -142,7 +142,10 @@ const setup = () => {
     checkout: vi.fn().mockResolvedValue({ invoice: openInvoice, payment }),
   };
   const notifier = { notify: vi.fn().mockResolvedValue(undefined) };
-  const mails = { sendPurchaseMail: vi.fn().mockResolvedValue(undefined) };
+  const mails = {
+    sendPurchaseMail: vi.fn().mockResolvedValue(undefined),
+    sendOrderMail: vi.fn().mockResolvedValue(undefined),
+  };
 
   const service = new GiftCodeService(
     prisma as unknown as PrismaClient,
@@ -253,6 +256,21 @@ describe('GiftCodeService', () => {
           expiresAt: addMonths(NOW, 12),
         }),
       });
+    });
+
+    it('sends the order mail for the new code right after the order', async () => {
+      const { service, checkout, tx, mails } = setup();
+      tx.giftCode.create.mockResolvedValue({ id: 'gc-new' });
+      checkout.checkout.mockImplementation(
+        async ({ lines }: { lines: SellableLineDraft[] }) => {
+          await lines[0].attach(tx as never, { id: 'item-9' } as never);
+          return { invoice: openInvoice, payment: { id: 'payment-1' } };
+        }
+      );
+
+      await service.purchase(buyer, purchaseInput());
+
+      expect(mails.sendOrderMail).toHaveBeenCalledWith('gc-new');
     });
 
     it('sends no purchase mail at the order, even for a code shown before payment', async () => {

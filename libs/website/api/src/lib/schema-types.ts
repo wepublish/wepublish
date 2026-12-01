@@ -2014,6 +2014,8 @@ export type GiftCodeOffer = HasImage & HasMemberPlanLc & {
   memberPlanId: Scalars['String']['output'];
   modifiedAt: Scalars['DateTime']['output'];
   name: Scalars['String']['output'];
+  /** Mail template sent to the buyer at the order, before any payment. None, no mail. */
+  orderMailTemplateId?: Maybe<Scalars['String']['output']>;
   /** The payment methods configured on this offer. */
   paymentMethodIds: Array<Scalars['String']['output']>;
   /** The payment methods a buyer can use for this offer. */
@@ -4582,6 +4584,7 @@ export type MutationCreateGiftCodeOfferArgs = {
   issueBeforePayment?: InputMaybe<Scalars['Boolean']['input']>;
   memberPlanId: Scalars['String']['input'];
   name: Scalars['String']['input'];
+  orderMailTemplateId?: InputMaybe<Scalars['String']['input']>;
   paymentMethodIds: Array<Scalars['String']['input']>;
   periodicity: PaymentPeriodicity;
   price: Scalars['Int']['input'];
@@ -5859,6 +5862,7 @@ export type MutationUpdateGiftCodeOfferArgs = {
   issueBeforePayment?: InputMaybe<Scalars['Boolean']['input']>;
   memberPlanId?: InputMaybe<Scalars['String']['input']>;
   name?: InputMaybe<Scalars['String']['input']>;
+  orderMailTemplateId?: InputMaybe<Scalars['String']['input']>;
   paymentMethodIds?: InputMaybe<Array<Scalars['String']['input']>>;
   periodicity?: InputMaybe<PaymentPeriodicity>;
   price?: InputMaybe<Scalars['Int']['input']>;

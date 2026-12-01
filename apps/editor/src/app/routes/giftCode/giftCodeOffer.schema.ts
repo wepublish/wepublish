@@ -79,6 +79,10 @@ const giftCodeOfferFields = z.object({
     label: 'giftCodeOffer.form.redemptionMailTemplate',
     helperText: 'giftCodeOffer.form.redemptionMailTemplateHelp',
   }),
+  orderMailTemplateId: z.string().nullish().meta({
+    label: 'giftCodeOffer.form.orderMailTemplate',
+    helperText: 'giftCodeOffer.form.orderMailTemplateHelp',
+  }),
   successPageId: formFields
     .page()
     .nullish()
@@ -127,6 +131,7 @@ export const fromGiftCodeOffer = (
   redeemBeforePayment: offer.redeemBeforePayment,
   purchaseMailTemplateId: offer.purchaseMailTemplateId ?? null,
   redemptionMailTemplateId: offer.redemptionMailTemplateId ?? null,
+  orderMailTemplateId: offer.orderMailTemplateId ?? null,
   successPageId: offer.successPageId ?? null,
   failPageId: offer.failPageId ?? null,
 });
@@ -146,6 +151,7 @@ export const toGiftCodeOfferVariables = ({
   renewalPaymentMethodId,
   purchaseMailTemplateId,
   redemptionMailTemplateId,
+  orderMailTemplateId,
   successPageId,
   failPageId,
   issueBeforePayment,
@@ -167,6 +173,7 @@ export const toGiftCodeOfferVariables = ({
   renewalPaymentMethodId: (autoRenew && renewalPaymentMethodId) || null,
   purchaseMailTemplateId: purchaseMailTemplateId || null,
   redemptionMailTemplateId: redemptionMailTemplateId || null,
+  orderMailTemplateId: orderMailTemplateId || null,
   successPageId: successPageId || null,
   failPageId: failPageId || null,
   issueBeforePayment,

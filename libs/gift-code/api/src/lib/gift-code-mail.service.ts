@@ -104,6 +104,42 @@ export class GiftCodeMailService {
     });
   }
 
+  async sendOrderMail(giftCodeId: string): Promise<void> {
+    await this.send(giftCodeId, 'order', async () => {
+      const giftCode = await this.prisma.giftCode.findUnique({
+        where: { id: giftCodeId },
+        include: {
+          offer: true,
+          memberPlan: true,
+          buyer: true,
+          invoiceItem: {
+            include: { invoices: { include: { items: true } } },
+          },
+        },
+      });
+      const mailTemplateId = giftCode?.offer.orderMailTemplateId;
+
+      if (!giftCode?.buyer || !mailTemplateId) {
+        return false;
+      }
+
+      await this.mailContext.sendMail({
+        mailTemplateId,
+        recipient: giftCode.buyer,
+        mailType: mailLogType.GiftCode,
+        optionalData: {
+          giftCode: {
+            ...giftCodeMailData(giftCode),
+            code: giftCode.issuedAt ? formatGiftCode(giftCode.code) : null,
+          },
+          invoice: giftCode.invoiceItem?.invoices,
+        },
+      });
+
+      return true;
+    });
+  }
+
   async sendRedemptionMail(giftCodeId: string): Promise<void> {
     await this.send(giftCodeId, 'redemption', async () => {
       const giftCode = await this.prisma.giftCode.findUnique({
@@ -141,7 +177,7 @@ export class GiftCodeMailService {
 
   private async send(
     giftCodeId: string,
-    mail: 'purchase' | 'redemption',
+    mail: 'purchase' | 'order' | 'redemption',
     run: () => Promise<boolean>
   ) {
     try {

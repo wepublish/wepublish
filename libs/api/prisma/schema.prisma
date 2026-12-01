@@ -1873,6 +1873,7 @@ model MailTemplate {
 
   giftCodeOfferPurchaseMails   GiftCodeOffer[] @relation("GiftCodeOfferPurchaseMail")
   giftCodeOfferRedemptionMails GiftCodeOffer[] @relation("GiftCodeOfferRedemptionMail")
+  giftCodeOfferOrderMails      GiftCodeOffer[] @relation("GiftCodeOfferOrderMail")
 
   // Stationery a letter printed from this template is set on. Null means the
   // default layout; the medium is still the send job's choice.
@@ -3336,6 +3337,8 @@ model GiftCodeOffer {
   purchaseMailTemplate     MailTemplate? @relation("GiftCodeOfferPurchaseMail", fields: [purchaseMailTemplateId], references: [id], onDelete: Restrict)
   redemptionMailTemplateId String?
   redemptionMailTemplate   MailTemplate? @relation("GiftCodeOfferRedemptionMail", fields: [redemptionMailTemplateId], references: [id], onDelete: Restrict)
+  orderMailTemplateId      String?
+  orderMailTemplate        MailTemplate? @relation("GiftCodeOfferOrderMail", fields: [orderMailTemplateId], references: [id], onDelete: Restrict)
 
   issueBeforePayment  Boolean @default(false)
   redeemBeforePayment Boolean @default(false)

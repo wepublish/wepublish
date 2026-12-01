@@ -63,6 +63,7 @@ const offer = {
   price: 9900,
   purchaseMailTemplateId: 'tpl-bought',
   redemptionMailTemplateId: null,
+  orderMailTemplateId: 'tpl-ordered',
   successPageId: 'page-thanks',
   failPageId: null,
   issueBeforePayment: true,
@@ -75,6 +76,12 @@ const mailTemplates = [
     name: 'Gutschein gekauft',
     context: MailTemplateContext.GiftCodePurchase,
     attachmentIds: ['doc-voucher', 'doc-terms'],
+  },
+  {
+    id: 'tpl-ordered',
+    name: 'Gutschein bestellt',
+    context: MailTemplateContext.GiftCodePurchase,
+    attachmentIds: [],
   },
   {
     id: 'tpl-redeemed',
@@ -272,6 +279,7 @@ describe('GiftCodeOfferEditView', () => {
           renewalPaymentMethodId: 'method-3',
           purchaseMailTemplateId: 'tpl-bought',
           redemptionMailTemplateId: null,
+          orderMailTemplateId: 'tpl-ordered',
           successPageId: 'page-thanks',
           failPageId: null,
           issueBeforePayment: true,
@@ -347,6 +355,9 @@ describe('GiftCodeOfferEditView', () => {
       expect(
         mailSelect(/^giftCodeOffer\.form\.redemptionMailTemplate/)
       ).not.toHaveTextContent(/Gutschein/);
+      expect(
+        mailSelect(/^giftCodeOffer\.form\.orderMailTemplate/)
+      ).toHaveTextContent(/^Gutschein bestellt/);
     });
 
     it('names the mail type of each template', async () => {

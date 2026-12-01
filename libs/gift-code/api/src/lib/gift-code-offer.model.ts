@@ -78,6 +78,13 @@ export class GiftCodeOffer extends HasImage {
   })
   redemptionMailTemplateId?: string | null;
 
+  @Field(() => String, {
+    nullable: true,
+    description:
+      'Mail template sent to the buyer at the order, before any payment. None, no mail.',
+  })
+  orderMailTemplateId?: string | null;
+
   @Field({
     description:
       'Whether codes are issued and mailed at the order instead of once paid.',
@@ -176,6 +183,7 @@ export class CreateGiftCodeOfferInput extends PickType(
     'price',
     'purchaseMailTemplateId',
     'redemptionMailTemplateId',
+    'orderMailTemplateId',
     'successPageId',
     'failPageId',
   ] as const,

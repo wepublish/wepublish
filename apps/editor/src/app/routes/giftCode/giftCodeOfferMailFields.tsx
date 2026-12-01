@@ -18,7 +18,8 @@ const { Field } = editorForm.fieldsFor(giftCodeOfferSchema);
 
 const MailTemplateSelect = bindComponent(SelectField);
 
-type MailField = 'purchaseMailTemplateId' | 'redemptionMailTemplateId';
+type MailField =
+  'orderMailTemplateId' | 'purchaseMailTemplateId' | 'redemptionMailTemplateId';
 
 export function GiftCodeOfferMailFields() {
   const { t } = useTranslation();
@@ -43,6 +44,17 @@ export function GiftCodeOfferMailFields() {
 
   return (
     <>
+      <Field
+        name="orderMailTemplateId"
+        component={MailTemplateSelect}
+        options={({ orderMailTemplateId }: GiftCodeOfferFormValues) =>
+          templateOptions(orderMailTemplateId)
+        }
+      />
+      <MailAttachments
+        name="orderMailTemplateId"
+        templates={templates}
+      />
       <Field
         name="purchaseMailTemplateId"
         component={MailTemplateSelect}

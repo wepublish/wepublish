@@ -2110,6 +2110,11 @@ type GiftCodeOffer implements HasImage & HasMemberPlanLc {
   modifiedAt: DateTime!
   name: String!
 
+  """
+  Mail template sent to the buyer at the order, before any payment. None, no mail.
+  """
+  orderMailTemplateId: String
+
   """The payment methods configured on this offer."""
   paymentMethodIds: [String!]!
 
@@ -4264,6 +4269,11 @@ type Mutation {
     issueBeforePayment: Boolean
     memberPlanId: String!
     name: String!
+
+    """
+    Mail template sent to the buyer at the order, before any payment. None, no mail.
+    """
+    orderMailTemplateId: String
     paymentMethodIds: [String!]!
     periodicity: PaymentPeriodicity!
 
@@ -5065,6 +5075,11 @@ type Mutation {
     issueBeforePayment: Boolean
     memberPlanId: String
     name: String
+
+    """
+    Mail template sent to the buyer at the order, before any payment. None, no mail.
+    """
+    orderMailTemplateId: String
     paymentMethodIds: [String!]
     periodicity: PaymentPeriodicity
 
