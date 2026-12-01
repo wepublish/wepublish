@@ -24,8 +24,8 @@ Lorsque les codes cadeaux sont activés pour votre média :
 - Les boutons d’achat et d’utilisation ne restent plus grisés pour les lecteurs
   connectés.
 - **Avant le paiement :** deux nouveaux réglages dans chaque offre cadeau.
-  **Envoyer le code avant le paiement** envoie le bon cadeau dès la commande
-  au lieu d’attendre le paiement. **Utilisable avant le paiement** permet en
+  **Afficher le code avant le paiement** affiche le code dans le profil des
+  acheteurs dès la commande au lieu d’attendre le paiement. **Utilisable avant le paiement** permet en
   plus d’utiliser le code tout de suite ; si la commande reste impayée,
   l’abonnement continue et la facture reste ouverte au lieu d’être annulée.
 - **Les factures cadeaux ouvertes** apparaissent désormais dans le profil des

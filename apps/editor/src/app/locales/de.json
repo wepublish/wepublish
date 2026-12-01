@@ -4056,8 +4056,8 @@
         "redemptionMailTemplateHelp": "Geht an die Person, die den Code eingelöst hat.",
         "successPage": "Weiterleitung zur Seite bei erfolgreicher Zahlung",
         "failPage": "Weiterleitung zur Seite bei Zahlungsfehler",
-        "issueBeforePayment": "Code vor der Zahlung verschicken",
-        "issueBeforePaymentHelp": "Käufer:innen erhalten den Gutschein direkt nach der Bestellung, nicht erst, wenn die Zahlung eingegangen ist.",
+        "issueBeforePayment": "Code vor der Zahlung anzeigen",
+        "issueBeforePaymentHelp": "Käufer:innen sehen den Code in ihrem Profil direkt nach der Bestellung, nicht erst, wenn die Zahlung eingegangen ist.",
         "redeemBeforePayment": "Vor der Zahlung einlösbar",
         "redeemBeforePaymentHelp": "Der Code lässt sich einlösen, bevor die Bestellung bezahlt ist. Bleibt sie unbezahlt, läuft das Abo trotzdem; die Rechnung bleibt offen."
       },

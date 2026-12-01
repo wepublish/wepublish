@@ -24,8 +24,8 @@ Wenn Geschenkcodes für dein Medium eingeschaltet sind:
 - Die Buttons zum Kaufen und Einlösen bleiben bei eingeloggten Leser:innen
   nicht mehr ausgegraut.
 - **Vor der Zahlung:** Zwei neue Einstellungen in jedem Geschenkangebot.
-  **Code vor der Zahlung verschicken** schickt den Gutschein direkt nach der
-  Bestellung statt erst nach Zahlungseingang. **Vor der Zahlung einlösbar**
+  **Code vor der Zahlung anzeigen** zeigt den Code direkt nach der Bestellung
+  im Profil der Käufer:innen statt erst nach Zahlungseingang. **Vor der Zahlung einlösbar**
   lässt den Code zusätzlich sofort einlösen; bleibt die Bestellung danach
   unbezahlt, läuft das Abo weiter und die Rechnung bleibt offen, statt
   storniert zu werden.

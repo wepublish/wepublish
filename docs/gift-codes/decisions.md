@@ -1077,7 +1077,9 @@ Decision.
 - The purchase mail goes to the buyer once the code is issued, because the
   code is only shown once paid
   ([D39](#d39-codes-are-issued-and-shown-only-once-paid)). Only the run of
-  `issueForInvoiceItem` that issued the code sends it.
+  `issueForInvoiceItem` that issued the code sends it (since
+  [D47](#d47-offers-may-issue-and-redeem-codes-before-payment), the run that
+  claims `purchaseMailSentAt`).
 - The redemption mail goes to the reader who redeemed the code, for every
   action. A new subscription still gets the plan's `SUBSCRIBE` mail as well.
 - They go through `MailContext.sendMail` like subscription mails, logged as
@@ -1101,10 +1103,11 @@ asked to hand gifts over before the money arrived.
 
 Decision.
 - `GiftCodeOffer.issueBeforePayment` (default false): the checkout's `attach`
-  creates the code issued (`issuedAt` now, `expiresAt` from the order), the
-  purchase mail goes out right after the order, and `GiftCode.code` shows it
-  to the buyer while the invoice is still open. The later payment issues
-  nothing again, so no second mail.
+  creates the code issued (`issuedAt` now, `expiresAt` from the order), and
+  `GiftCode.code` shows it to the buyer on the profile while the invoice is
+  still open. The purchase mail still goes out on payment; the handler mails
+  the line's code whether this payment issued it or the order did, and
+  `GiftCode.purchaseMailSentAt` makes sure it goes out once.
 - `GiftCodeOffer.redeemBeforePayment` (default false, only with
   `issueBeforePayment`): redemption no longer reads "issued" as "paid". A code
   is redeemable when its purchase is paid, an admin created it, or its offer

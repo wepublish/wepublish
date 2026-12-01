@@ -53,7 +53,10 @@ const giftCode = (overrides: Record<string, unknown> = {}) => ({
 
 const setup = (found: ReturnType<typeof giftCode> | null = giftCode()) => {
   const prisma = {
-    giftCode: { findUnique: vi.fn().mockResolvedValue(found) },
+    giftCode: {
+      findUnique: vi.fn().mockResolvedValue(found),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+    },
   };
   const mailContext = { sendMail: vi.fn().mockResolvedValue(undefined) };
   const service = new GiftCodeMailService(
@@ -92,6 +95,19 @@ describe('GiftCodeMailService', () => {
           invoice,
         },
       });
+    });
+
+    it('sends it once, however often the payment is reconciled', async () => {
+      const { service, prisma, mailContext } = setup();
+      prisma.giftCode.updateMany.mockResolvedValue({ count: 0 });
+
+      await service.sendPurchaseMail('gc-1');
+
+      expect(prisma.giftCode.updateMany).toHaveBeenCalledWith({
+        where: { id: 'gc-1', purchaseMailSentAt: null },
+        data: { purchaseMailSentAt: expect.any(Date) },
+      });
+      expect(mailContext.sendMail).not.toHaveBeenCalled();
     });
 
     it('loads the invoice the buyer paid with its items', async () => {

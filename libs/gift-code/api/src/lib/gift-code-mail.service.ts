@@ -81,6 +81,15 @@ export class GiftCodeMailService {
         return false;
       }
 
+      const { count } = await this.prisma.giftCode.updateMany({
+        where: { id: giftCodeId, purchaseMailSentAt: null },
+        data: { purchaseMailSentAt: new Date() },
+      });
+
+      if (count === 0) {
+        return false;
+      }
+
       await this.mailContext.sendMail({
         mailTemplateId,
         recipient: giftCode.buyer,

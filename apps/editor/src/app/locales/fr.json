@@ -4048,8 +4048,8 @@
         "redemptionMailTemplateHelp": "Envoyé à la personne qui a utilisé le code.",
         "successPage": "Redirection vers la page en cas de succès du paiement",
         "failPage": "Redirection vers la page en cas d’erreur de paiement",
-        "issueBeforePayment": "Envoyer le code avant le paiement",
-        "issueBeforePaymentHelp": "Les acheteurs reçoivent le bon cadeau dès la commande, et non seulement après réception du paiement.",
+        "issueBeforePayment": "Afficher le code avant le paiement",
+        "issueBeforePaymentHelp": "Les acheteurs voient le code dans leur profil dès la commande, et non seulement après réception du paiement.",
         "redeemBeforePayment": "Utilisable avant le paiement",
         "redeemBeforePaymentHelp": "Le code peut être utilisé avant que la commande soit payée. Si elle reste impayée, l’abonnement continue et la facture reste ouverte."
       },

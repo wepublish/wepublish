@@ -119,7 +119,6 @@ export class GiftCodeService {
         amount - Math.round((amount * discount.discountPercent) / 100)
       : amount;
 
-    let issuedId: string | undefined;
     const issuedAt = offer.issueBeforePayment ? new Date() : null;
 
     const { payment } = await this.checkout.checkout({
@@ -139,7 +138,7 @@ export class GiftCodeService {
           quantity: 1,
           discountCodeId: discount?.id,
           attach: async (tx, item) => {
-            const created = await tx.giftCode.create({
+            await tx.giftCode.create({
               data: {
                 ...(issuedAt && {
                   issuedAt,
@@ -157,16 +156,10 @@ export class GiftCodeService {
                 renewalPaymentMethodId: offer.renewalPaymentMethodId,
               },
             });
-
-            issuedId = issuedAt ? created?.id : undefined;
           },
         },
       ],
     });
-
-    if (issuedId) {
-      await this.mails.sendPurchaseMail(issuedId);
-    }
 
     return payment;
   }
@@ -242,6 +235,15 @@ export class GiftCodeService {
 
       return count === 1 ? giftCode.id : null;
     });
+  }
+
+  async codeIdForInvoiceItem(invoiceItemId: string) {
+    const giftCode = await this.prisma.giftCode.findFirst({
+      where: { invoiceItemId, canceledAt: null },
+      select: { id: true },
+    });
+
+    return giftCode?.id ?? null;
   }
 
   async isRedeemedForInvoiceItem(invoiceItemId: string) {

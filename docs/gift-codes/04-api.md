@@ -158,7 +158,8 @@ block can skip the question, see [D45](decisions.md#d45-a-block-to-sell-gift-cod
    Its `attach` creates the `GiftCode` with a generated code, the snapshot
    fields, `buyerId` and the recipient name. The code is created unissued and
    the paid invoice issues it; with the offer's `issueBeforePayment` it is
-   issued at once and the purchase mail goes out right after the checkout
+   issued at once and shown on the buyer's profile, while the purchase mail
+   still waits for the payment
    ([D47](decisions.md#d47-offers-may-issue-and-redeem-codes-before-payment)).
 7. Returns the `Payment`. A website hands it to the shared payment handling
    (redirect, Stripe Elements, or paid at once), as it does for a

@@ -34,15 +34,14 @@ export class GiftCodeSellableHandler implements SellableHandler, OnModuleInit {
   }
 
   async fulfil(item: InvoiceItem, invoice: SellableInvoice) {
-    const issuedId = await this.giftCodes.issueForInvoiceItem(
-      item.id,
-      invoice.paidAt ?? new Date()
-    );
+    const giftCodeId =
+      (await this.giftCodes.issueForInvoiceItem(
+        item.id,
+        invoice.paidAt ?? new Date()
+      )) ?? (await this.giftCodes.codeIdForInvoiceItem(item.id));
 
-    // Only the run that issued the code mails it, so a webhook and the
-    // polling reconciling the same invoice send one mail between them.
-    if (issuedId) {
-      await this.mails.sendPurchaseMail(issuedId);
+    if (giftCodeId) {
+      await this.mails.sendPurchaseMail(giftCodeId);
     }
   }
 

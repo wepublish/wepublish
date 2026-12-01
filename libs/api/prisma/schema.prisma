@@ -3381,6 +3381,7 @@ model GiftCode {
   recipientName String?
 
   issuedAt  DateTime? @db.Timestamptz(3)
+  purchaseMailSentAt DateTime? @db.Timestamptz(3)
   expiresAt DateTime? @db.Timestamptz(3)
 
   canceledAt         DateTime?                   @db.Timestamptz(3)

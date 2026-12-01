@@ -24,10 +24,10 @@ When gift codes are switched on for your medium:
   the voucher goes to this e-mail address.
 - The buy and redeem buttons no longer stay greyed out for readers who are
   logged in.
-- **Before payment:** two new settings in each gift offer. **Send the code
-  before payment** mails the voucher right after the order instead of once
-  the payment has arrived. **Redeemable before payment** also lets the code
-  be redeemed straight away; if the order then stays unpaid, the subscription
+- **Before payment:** two new settings in each gift offer. **Show the code
+  before payment** shows the code in the buyer's profile right after the
+  order instead of once the payment has arrived. **Redeemable before
+  payment** also lets the code be redeemed straight away; if the order then stays unpaid, the subscription
   keeps running and the invoice stays open instead of being canceled.
 - **Open gift invoices** now show on the buyer's profile and in the editor on
   the user's page, which lists all of a person's invoices. In
