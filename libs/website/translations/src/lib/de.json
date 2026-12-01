@@ -554,9 +554,9 @@
       "yourDetails": "Deine Angaben",
       "yourDetailsHint": "Mit diesen Angaben erstellen wir dein Konto. Den Geschenkgutschein schicken wir an diese E-Mail-Adresse.",
       "ordered": {
-        "afterPayment": "Danke für dein Geschenk-Abo! Sobald die Zahlung eingegangen ist, findest du es in deinem Profil.",
-        "visible": "Danke für dein Geschenk-Abo! Du findest es in deinem Profil. Einlösen lässt es sich, sobald die Zahlung eingegangen ist.",
-        "redeemable": "Danke für dein Geschenk-Abo! Du findest es in deinem Profil, es lässt sich sofort einlösen."
+        "afterPayment": "Danke, dass du ein Geschenk-Abo gekauft hast! Sobald die Zahlung eingegangen ist, findest du es in deinem Profil.",
+        "visible": "Danke, dass du ein Geschenk-Abo gekauft hast! Du findest es in deinem Profil. Einlösen lässt es sich, sobald die Zahlung eingegangen ist.",
+        "redeemable": "Danke, dass du ein Geschenk-Abo gekauft hast! Du findest es in deinem Profil, es lässt sich sofort einlösen."
       }
     },
     "profile": {
