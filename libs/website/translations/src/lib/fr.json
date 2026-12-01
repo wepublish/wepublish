@@ -576,5 +576,19 @@
       "past": "Anciens codes cadeaux",
       "showPast": "Afficher les anciens codes cadeaux"
     }
+  },
+  "apiErrors": {
+    "emailAlreadyInUse": "Un compte existe déjà avec cette adresse e-mail.",
+    "paymentAlreadyRunning": "Un paiement est déjà en cours pour cette facture. Veuillez attendre au moins une minute avant de réessayer.",
+    "giftCodeRejected": "Ce code cadeau ne peut pas être utilisé. Veuillez vérifier que vous l’avez bien saisi.",
+    "giftCodeTooManyAttempts": "Trop de tentatives. Veuillez réessayer dans une heure.",
+    "giftCodeCannotBePaid": "Ce cadeau ne peut plus être payé.",
+    "giftCodeCannotBeCanceled": "Ce cadeau ne peut plus être annulé.",
+    "giftCodeOfferUnavailable": "Cet abonnement cadeau n’est plus disponible.",
+    "giftCodeNoDiscount": "Les codes de réduction ne peuvent pas être utilisés pour ce cadeau.",
+    "discountCodeInvalid": "Ce code de réduction n’est pas valable.",
+    "discountCodeExpired": "Ce code de réduction a expiré.",
+    "paymentMethodNotAllowed": "Ce moyen de paiement ne peut pas être utilisé ici.",
+    "giftCodeNotFound": "Ce code cadeau est introuvable."
   }
 }

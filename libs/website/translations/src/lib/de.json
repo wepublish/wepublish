@@ -576,5 +576,19 @@
       "past": "Frühere Geschenkcodes",
       "showPast": "Frühere Geschenkcodes anzeigen"
     }
+  },
+  "apiErrors": {
+    "emailAlreadyInUse": "Es besteht bereits ein Konto mit dieser E-Mail-Adresse.",
+    "paymentAlreadyRunning": "Es läuft bereits eine Zahlung für diese Rechnung. Bitte warte mindestens eine Minute, bevor du es erneut versuchst.",
+    "giftCodeRejected": "Dieser Geschenkcode lässt sich nicht einlösen. Prüfe bitte, ob du ihn richtig abgetippt hast.",
+    "giftCodeTooManyAttempts": "Zu viele Versuche. Bitte versuche es in einer Stunde noch einmal.",
+    "giftCodeCannotBePaid": "Dieses Geschenk lässt sich nicht mehr bezahlen.",
+    "giftCodeCannotBeCanceled": "Dieses Geschenk lässt sich nicht mehr stornieren.",
+    "giftCodeOfferUnavailable": "Dieses Geschenk-Abo ist nicht mehr erhältlich.",
+    "giftCodeNoDiscount": "Für dieses Geschenk lassen sich keine Rabattcodes verwenden.",
+    "discountCodeInvalid": "Dieser Rabattcode ist ungültig.",
+    "discountCodeExpired": "Dieser Rabattcode ist abgelaufen.",
+    "paymentMethodNotAllowed": "Mit dieser Zahlungsmethode lässt sich das nicht bezahlen.",
+    "giftCodeNotFound": "Dieser Geschenkcode wurde nicht gefunden."
   }
 }

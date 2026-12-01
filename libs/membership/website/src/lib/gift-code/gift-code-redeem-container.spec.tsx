@@ -120,7 +120,7 @@ describe('GiftCodeRedeemContainer', () => {
     ).toBeEnabled();
   });
 
-  it('shows the error of a refused code and keeps the form', async () => {
+  it('shows the translated error of a refused code and keeps the form', async () => {
     const user = userEvent.setup();
     renderContainer([
       mockOperation(RedeemGiftCodeDocument, {
@@ -133,7 +133,7 @@ describe('GiftCodeRedeemContainer', () => {
     await submit(user);
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'This gift code cannot be redeemed.'
+      t('apiErrors.giftCodeRejected')
     );
     expect(screen.getByLabelText(t('giftCode.redeem.code'))).toHaveValue(
       'WRONG'
