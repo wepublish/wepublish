@@ -1081,9 +1081,9 @@ Decision.
   [D47](#d47-offers-may-issue-and-redeem-codes-before-payment), the run that
   claims `purchaseMailSentAt`).
 - `orderMailTemplateId` sends a mail to the buyer right after the checkout,
-  paid or not. It uses the purchase placeholders; `optional_giftCode_code` is
-  only filled when the code is already issued (the offer shows codes before
-  payment), so an unpaid code never leaves by mail otherwise.
+  paid or not, with the same placeholders as the purchase mail, the code
+  included. Choosing this template means the code leaves by mail before the
+  payment, whatever the offer's profile settings are.
 - The redemption mail goes to the reader who redeemed the code, for every
   action. A new subscription still gets the plan's `SUBSCRIBE` mail as well.
 - They go through `MailContext.sendMail` like subscription mails, logged as

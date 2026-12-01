@@ -22,9 +22,8 @@ Wenn Geschenkcodes für dein Medium eingeschaltet sind:
   wann er einlösbar ist. Unbezahlte Geschenke lassen sich dort bezahlen; bei
   Bestellungen auf Rechnung steht stattdessen ein Hinweis auf die Rechnung.
 - **E-Mail nach der Bestellung:** Eine dritte E-Mail-Vorlage in jedem
-  Geschenkangebot geht direkt nach der Bestellung an die Käufer:innen, auch
-  vor der Zahlung. Den Code enthält sie nur, wenn das Angebot Codes vor der
-  Zahlung anzeigt.
+  Geschenkangebot geht direkt nach der Bestellung mit dem Code an die
+  Käufer:innen, auch vor der Zahlung.
 - **Name der beschenkten Person:** Käufer:innen können das Feld leer lassen,
   etwa wenn sie noch nicht wissen, wer das Geschenk bekommt.
 - **Verständlicheres Kaufformular:** Leser:innen, die nicht eingeloggt sind,

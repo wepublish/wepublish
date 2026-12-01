@@ -206,7 +206,7 @@ describe('GiftCodeMailService', () => {
       });
     });
 
-    it('leaves the code out while it is not issued', async () => {
+    it('includes the code even while the order is unpaid', async () => {
       const { service, mailContext } = setup(
         giftCode({ issuedAt: null, expiresAt: null })
       );
@@ -216,7 +216,7 @@ describe('GiftCodeMailService', () => {
       expect(mailContext.sendMail).toHaveBeenCalledWith(
         expect.objectContaining({
           optionalData: expect.objectContaining({
-            giftCode: expect.objectContaining({ code: null }),
+            giftCode: expect.objectContaining({ code: 'ABCD-EFGH-JKMN' }),
           }),
         })
       );

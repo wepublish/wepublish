@@ -22,9 +22,8 @@ Lorsque les codes cadeaux sont activés pour votre média :
   cadeaux impayés peuvent y être payés ; pour une commande sur facture, un
   renvoi à la facture s’affiche à la place.
 - **E-mail après la commande :** un troisième modèle d’e-mail dans chaque
-  offre cadeau est envoyé à l’acheteur dès la commande, même avant le
-  paiement. Il ne contient le code que si l’offre affiche les codes avant le
-  paiement.
+  offre cadeau est envoyé à l’acheteur avec le code dès la commande, même
+  avant le paiement.
 - **Nom du destinataire :** les acheteurs peuvent le laisser vide, par exemple
   s’ils ne savent pas encore à qui offrir le cadeau.
 - **Formulaire d’achat plus clair :** les lecteurs non connectés voient le

@@ -128,10 +128,7 @@ export class GiftCodeMailService {
         recipient: giftCode.buyer,
         mailType: mailLogType.GiftCode,
         optionalData: {
-          giftCode: {
-            ...giftCodeMailData(giftCode),
-            code: giftCode.issuedAt ? formatGiftCode(giftCode.code) : null,
-          },
+          giftCode: giftCodeMailData(giftCode),
           invoice: giftCode.invoiceItem?.invoices,
         },
       });

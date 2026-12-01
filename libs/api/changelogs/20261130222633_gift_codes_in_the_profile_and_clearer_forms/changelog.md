@@ -22,8 +22,7 @@ When gift codes are switched on for your medium:
   it, the code and until when it can be redeemed. Unpaid gifts can be paid
   right there; gifts ordered by invoice point to the invoice instead.
 - **Mail when ordered:** a third mail template in each gift offer goes to the
-  buyer right after ordering, even before the payment. It only contains the
-  code when the offer shows codes before payment.
+  buyer with the code right after ordering, even before the payment.
 - **Name of the recipient:** buyers may leave it empty, for example when they
   do not know yet who gets the gift.
 - **Clearer purchase form:** readers who are not logged in see a «Deine
