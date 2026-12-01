@@ -331,6 +331,51 @@ describe('ProfileSubscriptions', () => {
       ).not.toBeInTheDocument();
     });
 
+    it('shows no gift code section when every code is redeemed and paid', async () => {
+      const { client } = renderWithProviders(<ProfileSubscriptions />, {
+        mocks: mocks(
+          ['gift-codes'],
+          [],
+          [],
+          [
+            giftCode('Geschenk Gönner-Abo', {
+              status: GiftCodeStatus.Redeemed,
+              paid: true,
+              code: 'ZZZZ-ZZZZ-ZZZZ',
+            }),
+          ]
+        ),
+        user: mockSensitiveDataUser(),
+      });
+
+      await waitFor(() =>
+        expect(
+          client.readQuery({ query: MyGiftCodesDocument })?.myGiftCodes
+        ).toHaveLength(1)
+      );
+
+      expect(
+        screen.queryByRole('heading', { name: t('giftCode.profile.title') })
+      ).not.toBeInTheDocument();
+    });
+
+    it('shows no gift code section without gift codes', async () => {
+      const { client } = renderWithProviders(<ProfileSubscriptions />, {
+        mocks: mocks(['gift-codes'], [], [], []),
+        user: mockSensitiveDataUser(),
+      });
+
+      await waitFor(() =>
+        expect(
+          client.readQuery({ query: MyGiftCodesDocument })?.myGiftCodes
+        ).toEqual([])
+      );
+
+      expect(
+        screen.queryByRole('heading', { name: t('giftCode.profile.title') })
+      ).not.toBeInTheDocument();
+    });
+
     it('lists none without gift codes', async () => {
       renderWithProviders(<ProfileSubscriptions />, {
         mocks: mocks([], [], [], [giftCode('Geschenk Abo Plus')]),
