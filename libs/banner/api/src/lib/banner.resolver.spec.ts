@@ -31,6 +31,7 @@ const stage = (
   requirement: null,
   previewBlocks: null,
   dismissible: true,
+  collapsible: false,
   hideForMinutes: 1440,
   delaySeconds: 5,
   title: 'Test Banner',
@@ -246,5 +247,13 @@ describe('toBanner', () => {
     expect(toBanner(rule, rule.stages[0]).showForLoginStatus).toBe(
       LoginStatus.SUBSCRIBED
     );
+  });
+
+  it('keeps a migrated banner that was not collapsible hidden once closed on older websites', () => {
+    const rule = announcement('not-collapsible', {
+      stages: [stage({ dismissible: true, collapsible: false })],
+    });
+
+    expect(toBanner(rule, rule.stages[0]).collapsible).toBe(false);
   });
 });
