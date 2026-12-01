@@ -4930,6 +4930,8 @@ export type MutationCreateSubscriptionFlowArgs = {
 export type MutationCreateSubscriptionIntervalArgs = {
   daysAwayFromEnding?: InputMaybe<Scalars['Int']['input']>;
   event: SubscriptionEvent;
+  letterRepeatDays?: InputMaybe<Scalars['Int']['input']>;
+  mailRepeatDays?: InputMaybe<Scalars['Int']['input']>;
   mailTemplateId?: InputMaybe<Scalars['String']['input']>;
   sendAsLetter?: InputMaybe<Scalars['Boolean']['input']>;
   subscriptionFlowId: Scalars['String']['input'];
@@ -6219,6 +6221,8 @@ export type MutationUpdateSubscriptionFlowArgs = {
 export type MutationUpdateSubscriptionIntervalArgs = {
   daysAwayFromEnding?: InputMaybe<Scalars['Int']['input']>;
   id: Scalars['String']['input'];
+  letterRepeatDays?: InputMaybe<Scalars['Int']['input']>;
+  mailRepeatDays?: InputMaybe<Scalars['Int']['input']>;
   mailTemplateId?: InputMaybe<Scalars['String']['input']>;
   sendAsLetter?: InputMaybe<Scalars['Boolean']['input']>;
 };
@@ -7067,6 +7071,8 @@ export type PaymentProvider = {
   __typename: 'PaymentProvider';
   id: Scalars['String']['output'];
   name?: Maybe<Scalars['String']['output']>;
+  /** Renewals are charged to the saved means of payment without the subscriber. Only then is there a charge that can fail, and with it the RENEWAL_FAILED message of a subscription flow. */
+  offSessionPayments: Scalars['Boolean']['output'];
 };
 
 export type PaymentProviderCustomer = {
@@ -10366,6 +10372,10 @@ export type SubscriptionInterval = {
   daysAwayFromEnding?: Maybe<Scalars['Int']['output']>;
   event: SubscriptionEvent;
   id: Scalars['String']['output'];
+  /** RENEWAL_FAILED only: the letter about a renewal that keeps failing is repeated every so many days. Null sends it once per invoice. */
+  letterRepeatDays?: Maybe<Scalars['Int']['output']>;
+  /** RENEWAL_FAILED only: the email about a renewal that keeps failing is repeated every so many days. Null sends it once per invoice. */
+  mailRepeatDays?: Maybe<Scalars['Int']['output']>;
   mailTemplate?: Maybe<MailTemplateRef>;
   /** Users in letter mode get this event printed instead of mailed. */
   sendAsLetter: Scalars['Boolean']['output'];
