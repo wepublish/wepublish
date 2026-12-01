@@ -13,9 +13,17 @@ Wenn Geschenkcodes für dein Medium eingeschaltet sind:
   du im neuen Abschnitt **Weiterleitungen** die Seite, auf der Käufer:innen
   nach dem Bezahlen landen, und jene bei einer fehlgeschlagenen Zahlung, wie
   bei den Abo-Plänen.
-- **Dankeschön:** Ohne eine solche Seite kommen Käufer:innen zurück ins
-  Profil. Dort steht jetzt ein Dank und der Hinweis, dass der Gutschein per
-  E-Mail folgt, sobald die Zahlung eingegangen ist.
+- **Dankeschön:** Nach der Bestellung sagt eine kurze Meldung, ob der Code
+  sofort einlösbar ist, schon im Profil steht oder folgt, sobald die Zahlung
+  eingegangen ist.
+- **Geschenkcodes im Profil:** Käufer:innen sehen ihre gekauften
+  Geschenkcodes, die noch nicht bezahlt oder noch nicht eingelöst sind, mit
+  der beschenkten Person und, sobald sie ihn sehen dürfen, dem Code und bis
+  wann er einlösbar ist.
+- **E-Mail nach der Bestellung:** Eine dritte E-Mail-Vorlage in jedem
+  Geschenkangebot geht direkt nach der Bestellung an die Käufer:innen, auch
+  vor der Zahlung. Den Code enthält sie nur, wenn das Angebot Codes vor der
+  Zahlung anzeigt.
 - **Name der beschenkten Person:** Käufer:innen können das Feld leer lassen,
   etwa wenn sie noch nicht wissen, wer das Geschenk bekommt.
 - **Verständlicheres Kaufformular:** Leser:innen, die nicht eingeloggt sind,

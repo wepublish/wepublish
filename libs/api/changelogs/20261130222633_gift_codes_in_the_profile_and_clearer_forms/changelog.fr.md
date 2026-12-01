@@ -13,9 +13,16 @@ Lorsque les codes cadeaux sont activés pour votre média :
   section **Redirections** permet de choisir la page affichée après le
   paiement et celle affichée en cas d’échec, comme pour les plans
   d’abonnement.
-- **Remerciement :** sans une telle page, les acheteurs reviennent sur leur
-  profil, qui les remercie et indique que le bon cadeau suivra par e-mail dès
-  réception du paiement.
+- **Remerciement :** après la commande, un court message indique si le code
+  peut être utilisé tout de suite, s’il est déjà visible dans le profil ou
+  s’il suivra dès réception du paiement.
+- **Codes cadeaux dans le profil :** les acheteurs voient leurs codes cadeaux
+  pas encore payés ou pas encore utilisés, avec le destinataire et, dès
+  qu’ils peuvent le voir, le code et sa date limite d’utilisation.
+- **E-mail après la commande :** un troisième modèle d’e-mail dans chaque
+  offre cadeau est envoyé à l’acheteur dès la commande, même avant le
+  paiement. Il ne contient le code que si l’offre affiche les codes avant le
+  paiement.
 - **Nom du destinataire :** les acheteurs peuvent le laisser vide, par exemple
   s’ils ne savent pas encore à qui offrir le cadeau.
 - **Formulaire d’achat plus clair :** les lecteurs non connectés voient le

@@ -14,9 +14,15 @@ When gift codes are switched on for your medium:
   **Redirects** section lets you pick the page buyers land on after paying,
   and the one they land on when the payment fails, just like for
   subscription plans.
-- **Thank-you note:** without such a page, buyers come back to their profile,
-  which now thanks them and says that the voucher follows by e-mail once the
-  payment has arrived.
+- **Thank-you note:** after ordering, a short message tells buyers whether
+  their code can be redeemed right away, can already be seen in their profile
+  or follows once the payment has arrived.
+- **Gift codes in the profile:** buyers see the gift codes they bought that
+  are unpaid or not redeemed yet, with the recipient and, once they may see
+  it, the code and until when it can be redeemed.
+- **Mail when ordered:** a third mail template in each gift offer goes to the
+  buyer right after ordering, even before the payment. It only contains the
+  code when the offer shows codes before payment.
 - **Name of the recipient:** buyers may leave it empty, for example when they
   do not know yet who gets the gift.
 - **Clearer purchase form:** readers who are not logged in see a «Deine
