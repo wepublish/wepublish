@@ -2008,7 +2008,7 @@
       },
       "autoCharge": {
         "none": "Wird in diesem Ablauf nie verschickt: Keine seiner Zahlungsmethoden bucht Verlängerungen automatisch ab. Das steuert der Schalter «Off-Session-Zahlungen» beim Zahlungsanbieter (Integrationen).",
-        "some": "Geht nur an Abos mit automatischer Abbuchung: {{charging}}. Nie bei: {{notCharging}} – dort wird nichts abgebucht, also kann auch nichts fehlschlagen."
+        "some": "Geht nur an Abos mit automatischer Abbuchung (d. h. «Off-Session-Zahlungen» beim Zahlungsanbieter aktiviert)."
       },
       "sendAsLetterHint": "Die E-Mail geht immer raus. Ist Brief angewählt, bekommen Personen mit Zustellkanal Brief diese Mitteilung gedruckt statt per E-Mail.",
       "noMailSentSelectNow": "Keine E-Mail senden"
