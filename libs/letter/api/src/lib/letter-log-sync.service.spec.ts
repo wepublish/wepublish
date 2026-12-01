@@ -24,7 +24,7 @@ const makeService = ({
   pending?: LogRow[];
   dispatched?: LogRow[];
   getMessageStates?: Mock;
-  provider?: 'configured' | 'unconfigured' | 'absent';
+  provider?: 'configured' | 'unconfigured' | 'absent' | 'unloaded';
 }) => {
   // The letters still in production are asked for first, the dispatched ones
   // with whatever is left of the limit.
@@ -37,7 +37,20 @@ const makeService = ({
   const update = vi.fn(async (args: any) => args);
   const letterContext = {
     letterProvider:
-      provider === 'absent' ? undefined : (
+      provider === 'absent' ? undefined
+        // What the provider registry hands out while no integration is set
+        // up: truthy, answers `in` with false and throws on any use.
+      : provider === 'unloaded' ?
+        new Proxy(
+          {},
+          {
+            get() {
+              throw new Error('No letter provider is configured.');
+            },
+            has: () => false,
+          }
+        )
+      : (
         {
           id: 'pingen',
           isConfigured: async () => provider === 'configured',
@@ -140,6 +153,17 @@ describe('shouldUpdateLetterLogState', () => {
 describe('LetterLogSyncService', () => {
   it('asks nothing without a letter provider', async () => {
     const { service, findMany } = makeService({ provider: 'absent' });
+
+    await expect(service.syncOpenStates()).resolves.toEqual({
+      checked: 0,
+      updated: 0,
+      skipped: true,
+    });
+    expect(findMany).not.toHaveBeenCalled();
+  });
+
+  it('asks nothing while the registry has no letter provider loaded', async () => {
+    const { service, findMany } = makeService({ provider: 'unloaded' });
 
     await expect(service.syncOpenStates()).resolves.toEqual({
       checked: 0,

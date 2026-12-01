@@ -1586,3 +1586,13 @@ Rules of thumb:
 - **Prefer numbers to adjectives.** "Died at ~5 000 rows" beats "died partway".
 - **Delete an entry when the constraint is genuinely gone.** A stale gotcha is
   worse than none — it makes readers distrust the whole file.
+
+### ⚠️ A registry provider is never falsy: ask `isProviderLoaded`, not `!provider`
+
+`registry.mailProvider`, `letterProvider`, `pdfRenderer` and `challengeProvider`
+are swappable proxies ([`swappable-provider.ts`](../../libs/provider-registry/api/src/lib/swappable-provider.ts)).
+With no integration set up they stay truthy and throw
+`ProviderNotConfiguredError` on any property read, so `if (!provider)` never
+fires. Guard with `isProviderLoaded(provider)` (`@wepublish/utils/api`), which
+uses `in` and does not throw. A nightly step that hits the error anyway is
+recorded as `skipped`, not failed (`PeriodicJobExecutor.runStep`).

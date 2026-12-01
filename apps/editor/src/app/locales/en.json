@@ -2747,7 +2747,13 @@
         "toMail_one": "{{count}} to email",
         "toMail_other": "{{count}} to email",
         "removed_one": "{{count}} removed",
-        "removed_other": "{{count}} removed"
+        "removed_other": "{{count}} removed",
+        "polled_one": "{{count}} polled",
+        "polled_other": "{{count}} polled",
+        "canceled_one": "{{count}} canceled",
+        "canceled_other": "{{count}} canceled",
+        "resynced_one": "{{count}} resynced",
+        "resynced_other": "{{count}} resynced"
       },
       "stepProblems": "Done, but not every step went smoothly.",
       "stepStatus": {

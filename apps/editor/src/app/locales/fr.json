@@ -2746,7 +2746,13 @@
         "toMail_one": "{{count}} vers e-mail",
         "toMail_other": "{{count}} vers e-mail",
         "removed_one": "{{count}} retiré",
-        "removed_other": "{{count}} retirés"
+        "removed_other": "{{count}} retirés",
+        "polled_one": "{{count}} interrogé",
+        "polled_other": "{{count}} interrogés",
+        "canceled_one": "{{count}} annulé",
+        "canceled_other": "{{count}} annulés",
+        "resynced_one": "{{count}} resynchronisé",
+        "resynced_other": "{{count}} resynchronisés"
       },
       "stepProblems": "Terminé, mais toutes les étapes ne se sont pas bien passées.",
       "stepStatus": {
