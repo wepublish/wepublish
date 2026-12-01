@@ -44,7 +44,7 @@ describe('date format', () => {
     });
 
     it('falls back to German for another language', async () => {
-      await i18next.changeLanguage('en');
+      await i18next.changeLanguage('it');
 
       expect(format(date, false)).toBe('09. April 2026');
     });
@@ -129,6 +129,38 @@ describe('date format', () => {
           '30 décembre 2026 – 2 janvier 2027'
         );
       });
+    });
+  });
+
+  describe('in English', () => {
+    beforeEach(() => setTestLocale('en'));
+
+    it('writes the date and the time', () => {
+      expect(format(at(4, 9, 15, 30))).toBe('9 April 2026 at 15:30');
+    });
+
+    it('writes the date of an article', () => {
+      expect(format(at(4, 9, 15, 30), false)).toBe('9 April 2026');
+    });
+
+    it('shows the weekday, the date and the hours of an event on one day', () => {
+      expect(formatRange(at(11, 18, 13, 30), at(11, 18, 15))).toBe(
+        'Wednesday, 18 November 2026, 13:30–15:00'
+      );
+    });
+
+    it('leaves out the time of an event that lasts the whole day', () => {
+      expect(formatRange(at(11, 18))).toBe('Wednesday, 18 November 2026');
+    });
+
+    it('joins the days of an event over several days in the same month', () => {
+      expect(formatRange(at(10, 17), at(10, 19))).toBe('17–19 October 2026');
+    });
+
+    it('names both months of an event over the end of a month', () => {
+      expect(formatRange(at(9, 30), at(10, 2))).toBe(
+        '30 September – 2 October 2026'
+      );
     });
   });
 

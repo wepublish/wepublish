@@ -16,6 +16,7 @@ import { WepPage } from './components/wep-page';
 import { WepQuoteBlock } from './components/wep-quote-block';
 import { WepTitleBlock } from './components/wep-title-block';
 import deOverriden from './locales/deOverriden.json';
+import enOverriden from './locales/enOverriden.json';
 import frOverriden from './locales/frOverriden.json';
 import { swissTime } from './testing/swiss-time';
 import theme from './theme';
@@ -60,7 +61,7 @@ describe('wepublishSiteTenant', () => {
   it('carries the translation overrides and the german date locale', () => {
     expect(wepublishSiteTenant.translations).toEqual({
       lng: 'de',
-      overrides: { de: deOverriden, fr: frOverriden },
+      overrides: { de: deOverriden, fr: frOverriden, en: enOverriden },
     });
     expect(wepublishSiteTenant.dateLocale).toBe(de);
   });
