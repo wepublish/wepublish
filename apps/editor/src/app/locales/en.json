@@ -1498,7 +1498,6 @@
       "paidAt": "Paid at",
       "panel": {
         "invoiceHistory": "Invoice history",
-        "missingSubscriptionId": "Unexpected error: subscriptionId is missing.",
         "noInvoices": "No invoices."
       },
       "payManually": "Pay manually",
@@ -4168,7 +4167,8 @@
         "expiresAt": "Expires",
         "redeemedAt": "Redeemed",
         "canceledAt": "Canceled",
-        "date": "{{date, PP}}"
+        "date": "{{date, PP}}",
+        "openInvoice": "Open the invoice at the buyer"
       },
       "filters": {
         "search": "Code, recipient or buyer email",

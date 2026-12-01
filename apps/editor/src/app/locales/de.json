@@ -1498,7 +1498,6 @@
       "paidAt": "Bezahlt am",
       "panel": {
         "invoiceHistory": "Rechnungsverlauf",
-        "missingSubscriptionId": "Unerwarteter Fehler: Die subscriptionId konnte nicht gefunden werden.",
         "noInvoices": "Keine Rechnungen vorhanden."
       },
       "payManually": "Manuell bezahlen",
@@ -4103,7 +4102,8 @@
         "expiresAt": "Läuft ab",
         "redeemedAt": "Eingelöst",
         "canceledAt": "Storniert",
-        "date": "{{date, PP}}"
+        "date": "{{date, PP}}",
+        "openInvoice": "Rechnung beim Käufer öffnen"
       },
       "filters": {
         "search": "Code, Empfänger:in oder E-Mail der Käufer:in",

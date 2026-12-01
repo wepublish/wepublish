@@ -2,6 +2,7 @@ import { createTheme, ThemeProvider } from '@mui/material';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import {
   AccountCreationMailDocument,
+  InvoicesDocument,
   UserDocument,
   UserSubscriptionListDocument,
 } from '@wepublish/editor/api';
@@ -158,6 +159,24 @@ describe('UserEditView', () => {
       null
     );
     expect(screen.getByTestId('user-columns')).toBeTruthy();
+  });
+
+  it('lists every invoice of the user, gift code purchases included', async () => {
+    mockQueries([
+      [UserDocument, { user }],
+      [InvoicesDocument, { invoices: { nodes: [] } }],
+    ]);
+    renderAt('/users/edit/user-1');
+
+    const header = await screen.findByText('invoice.panel.invoiceHistory');
+
+    expect(header.closest('#invoices')).not.toBe(null);
+    expect(mockedUseQuery).toHaveBeenCalledWith(
+      InvoicesDocument,
+      expect.objectContaining({
+        variables: expect.objectContaining({ filter: { userID: 'user-1' } }),
+      })
+    );
   });
 
   it('fills both columns', async () => {
