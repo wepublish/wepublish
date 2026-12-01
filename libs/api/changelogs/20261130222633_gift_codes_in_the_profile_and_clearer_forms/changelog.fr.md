@@ -20,7 +20,8 @@ Lorsque les codes cadeaux sont activés pour votre média :
   pas encore payés ou pas encore utilisés, avec le destinataire et, dès
   qu’ils peuvent le voir, le code et sa date limite d’utilisation. Les
   cadeaux impayés peuvent y être payés ; pour une commande sur facture, un
-  renvoi à la facture s’affiche à la place.
+  renvoi à la facture s’affiche à la place. Un cadeau impayé peut aussi y
+  être annulé, comme un abonnement.
 - **E-mail après la commande :** un troisième modèle d’e-mail dans chaque
   offre cadeau est envoyé à l’acheteur avec le code dès la commande, même
   avant le paiement.

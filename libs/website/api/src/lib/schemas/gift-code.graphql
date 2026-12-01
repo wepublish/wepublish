@@ -107,3 +107,10 @@ mutation PayGiftCode(
     ...FullPayment
   }
 }
+
+mutation CancelMyGiftCode($id: String!) {
+  cancelMyGiftCode(id: $id) {
+    id
+    status
+  }
+}

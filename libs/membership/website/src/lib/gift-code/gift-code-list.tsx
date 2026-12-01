@@ -5,7 +5,11 @@ import {
   GiftCodeStatus,
   MyGiftCodesDocument,
 } from '@wepublish/website/api';
-import { useAsyncAction, useWebsiteBuilder } from '@wepublish/website/builder';
+import {
+  Modal,
+  useAsyncAction,
+  useWebsiteBuilder,
+} from '@wepublish/website/builder';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -46,7 +50,11 @@ export const GiftCodeListItem = ({
   expiresAt,
   paymentMethod,
   onPay,
-}: FullMyGiftCodeFragment & { onPay?: () => Promise<void> }) => {
+  onCancel,
+}: FullMyGiftCodeFragment & {
+  onPay?: () => Promise<void>;
+  onCancel?: () => Promise<void>;
+}) => {
   const {
     elements: { H6, Alert, Button },
     date,
@@ -55,6 +63,7 @@ export const GiftCodeListItem = ({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<Error>();
   const callAction = useAsyncAction(setLoading, setError);
+  const [confirmCancel, setConfirmCancel] = useState(false);
 
   return (
     <SubscriptionListItemWrapper>
@@ -120,7 +129,34 @@ export const GiftCodeListItem = ({
               {t('invoice.payNow')}
             </Button>
           )}
+
+        {onCancel && (
+          <Button
+            variant="text"
+            color="secondary"
+            onClick={() => setConfirmCancel(true)}
+            disabled={loading}
+          >
+            {t('giftCode.profile.cancel')}
+          </Button>
+        )}
       </SubscriptionListItemContent>
+
+      {onCancel && (
+        <Modal
+          open={confirmCancel}
+          onSubmit={async () => {
+            setConfirmCancel(false);
+            await callAction(onCancel)();
+          }}
+          onCancel={() => setConfirmCancel(false)}
+          submitText={t('giftCode.profile.cancel')}
+          cancelText={t('user.cancel')}
+          title={t('giftCode.profile.cancelTitle')}
+        >
+          {t('giftCode.profile.cancelConfirmation')}
+        </Modal>
+      )}
     </SubscriptionListItemWrapper>
   );
 };

@@ -4123,6 +4123,11 @@ type Mutation {
   """
   cancelMailSendJob(id: String!): MailSendJobModel!
 
+  """
+  Cancels an unpaid gift code the current user bought, together with its order.
+  """
+  cancelMyGiftCode(id: String!): GiftCode!
+
   """Cancels a subscription."""
   cancelSubscription(
     id: String!

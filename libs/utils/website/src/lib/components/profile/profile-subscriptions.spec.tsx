@@ -13,6 +13,7 @@ import {
   renderWithProviders,
 } from '@wepublish/mocks/website';
 import {
+  CancelMyGiftCodeDocument,
   CheckInvoiceStatusDocument,
   FeaturesDocument,
   FullInvoiceFragment,
@@ -328,6 +329,76 @@ describe('ProfileSubscriptions', () => {
 
       expect(
         screen.queryByRole('heading', { name: t('invoice.openInvoices') })
+      ).not.toBeInTheDocument();
+    });
+
+    it('cancels an unpaid gift code once the buyer confirms', async () => {
+      const user = userEvent.setup();
+      const cancel = vi.fn(() => ({
+        data: {
+          __typename: 'Mutation',
+          cancelMyGiftCode: {
+            __typename: 'GiftCode',
+            id: 'Geschenk Abo Plus',
+            status: GiftCodeStatus.Canceled,
+          },
+        },
+      }));
+      renderWithProviders(<ProfileSubscriptions />, {
+        mocks: [
+          ...mocks(['gift-codes'], [], [], [giftCode('Geschenk Abo Plus')]),
+          {
+            request: {
+              query: CancelMyGiftCodeDocument,
+              variables: { id: 'Geschenk Abo Plus' },
+            },
+            result: cancel,
+          },
+        ],
+        user: mockSensitiveDataUser(),
+      });
+
+      await user.click(
+        await screen.findByRole('button', {
+          name: t('giftCode.profile.cancel'),
+        })
+      );
+
+      const dialog = await screen.findByRole('dialog', {
+        name: t('giftCode.profile.cancelTitle'),
+      });
+      expect(cancel).not.toHaveBeenCalled();
+
+      await user.click(
+        within(dialog).getByRole('button', {
+          name: t('giftCode.profile.cancel'),
+        })
+      );
+
+      await waitFor(() => expect(cancel).toHaveBeenCalledTimes(1));
+    });
+
+    it('offers no cancel for a paid gift code', async () => {
+      renderWithProviders(<ProfileSubscriptions />, {
+        mocks: mocks(
+          ['gift-codes'],
+          [],
+          [],
+          [
+            giftCode('Geschenk Basis-Abo', {
+              status: GiftCodeStatus.Issued,
+              paid: true,
+              code: 'ABCD-EFGH-JKMN',
+            }),
+          ]
+        ),
+        user: mockSensitiveDataUser(),
+      });
+
+      await screen.findByText('ABCD-EFGH-JKMN');
+
+      expect(
+        screen.queryByRole('button', { name: t('giftCode.profile.cancel') })
       ).not.toBeInTheDocument();
     });
 

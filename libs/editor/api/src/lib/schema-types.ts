@@ -3769,6 +3769,8 @@ export type Mutation = {
   cancelGiftCode: GiftCode;
   /** Stop a running send job. Unsent recipients stay open and can be continued. */
   cancelMailSendJob: MailSendJobModel;
+  /** Cancels an unpaid gift code the current user bought, together with its order. */
+  cancelMyGiftCode: GiftCode;
   /** Cancels a subscription. */
   cancelSubscription: PublicSubscription;
   /** Cancels a pending payment method change; the subscription keeps its current payment method. */
@@ -4346,6 +4348,11 @@ export type MutationCancelGiftCodeArgs = {
 
 
 export type MutationCancelMailSendJobArgs = {
+  id: Scalars['String']['input'];
+};
+
+
+export type MutationCancelMyGiftCodeArgs = {
   id: Scalars['String']['input'];
 };
 

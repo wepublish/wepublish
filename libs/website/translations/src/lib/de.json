@@ -566,7 +566,10 @@
       "codeAfterPayment": "Der Code erscheint hier, sobald die Zahlung eingegangen ist.",
       "redeemableUntil": "Einlösbar bis {date}",
       "redeemableAnytime": "Jederzeit einlösbar",
-      "paymentThanks": "Danke für deine Zahlung! Sobald sie eingegangen ist, gilt der Geschenkcode als bezahlt."
+      "paymentThanks": "Danke für deine Zahlung! Sobald sie eingegangen ist, gilt der Geschenkcode als bezahlt.",
+      "cancel": "Geschenk stornieren",
+      "cancelTitle": "Willst du dieses Geschenk wirklich stornieren?",
+      "cancelConfirmation": "Die Bestellung und ihre offene Rechnung werden storniert. Der Geschenkcode lässt sich danach nicht mehr einlösen."
     }
   }
 }

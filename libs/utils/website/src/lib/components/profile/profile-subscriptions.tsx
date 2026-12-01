@@ -1,4 +1,4 @@
-import { useApolloClient, useQuery } from '@apollo/client/react';
+import { useApolloClient, useMutation, useQuery } from '@apollo/client/react';
 import styled from '@emotion/styled';
 import { css } from '@mui/material';
 import {
@@ -16,8 +16,11 @@ import {
   useOpenGiftCodes,
 } from '@wepublish/membership/website';
 import {
+  CancelMyGiftCodeDocument,
   FullInvoiceFragment,
   FullMyGiftCodeFragment,
+  GiftCodeStatus,
+  InvoicesDocument,
   FullSubscriptionFragment,
   MyGiftCodesDocument,
   ProductType,
@@ -138,6 +141,30 @@ export function ProfileSubscriptions({ className }: { className?: string }) {
   const hasUnpaidInvoices = useHasUnpaidInvoices({ filter: shownInvoice });
   const [payGiftCode, giftCodeRedirectPages, giftCodeStripeClientSecret] =
     usePayGiftCode();
+
+  const [cancelGiftCode] = useMutation(CancelMyGiftCodeDocument);
+
+  const cancelOf = ({ id, paid, status }: FullMyGiftCodeFragment) =>
+    paid === false && status !== GiftCodeStatus.Redeemed ?
+      async () => {
+        const { error } = await cancelGiftCode({ variables: { id } });
+
+        if (error) {
+          throw error;
+        }
+
+        await Promise.all([
+          client.query({
+            query: MyGiftCodesDocument,
+            fetchPolicy: 'network-only',
+          }),
+          client.query({
+            query: InvoicesDocument,
+            fetchPolicy: 'network-only',
+          }),
+        ]);
+      }
+    : undefined;
 
   const payWith = ({
     id,
@@ -286,6 +313,7 @@ export function ProfileSubscriptions({ className }: { className?: string }) {
                 key={giftCode.id}
                 {...giftCode}
                 onPay={payWith(giftCode)}
+                onCancel={cancelOf(giftCode)}
               />
             ))}
           </>

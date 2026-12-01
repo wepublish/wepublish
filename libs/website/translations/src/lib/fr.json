@@ -566,7 +566,10 @@
       "codeAfterPayment": "Le code apparaîtra ici dès réception du paiement.",
       "redeemableUntil": "Utilisable jusqu’au {date}",
       "redeemableAnytime": "Utilisable à tout moment",
-      "paymentThanks": "Merci pour votre paiement ! Dès sa réception, le code cadeau est considéré comme payé."
+      "paymentThanks": "Merci pour votre paiement ! Dès sa réception, le code cadeau est considéré comme payé.",
+      "cancel": "Annuler le cadeau",
+      "cancelTitle": "Voulez-vous vraiment annuler ce cadeau ?",
+      "cancelConfirmation": "La commande et sa facture ouverte sont annulées. Le code cadeau ne pourra plus être utilisé."
     }
   }
 }
