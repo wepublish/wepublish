@@ -16,7 +16,7 @@ import {
 } from '@wepublish/authentication/api';
 import { Feature, FeaturesService } from '@wepublish/features/api';
 import { Invoice } from '@wepublish/membership/api';
-import { Payment } from '@wepublish/payment/api';
+import { Payment, PaymentMethod } from '@wepublish/payment/api';
 import { CanGetGiftCodes, CanUpdateGiftCodes } from '@wepublish/permissions';
 import {
   hasPermission,
@@ -292,6 +292,23 @@ export class GiftCodeResolver {
     const purchase = await this.purchaseOf(giftCode);
 
     return purchase?.invoiceId ?? null;
+  }
+
+  @ResolveField(() => PaymentMethod, {
+    nullable: true,
+    description:
+      'The payment method the purchase was last paid with. Null for codes created by an admin.',
+  })
+  public async paymentMethod(@Parent() giftCode: PGiftCode) {
+    if (!giftCode.invoiceItemId) {
+      return null;
+    }
+
+    const purchase = await this.purchaseOf(giftCode);
+
+    return purchase?.invoiceId ?
+        this.giftCodeService.purchasePaymentMethod(purchase.invoiceId)
+      : null;
   }
 
   @ResolveField(() => Boolean, {

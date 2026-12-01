@@ -189,7 +189,6 @@ export class GiftCodeService {
 
     if (
       giftCode.canceledAt ||
-      giftCode.redeemedAt ||
       !invoice ||
       invoice.paidAt ||
       invoice.canceledAt
@@ -242,6 +241,16 @@ export class GiftCodeService {
 
       return count === 1 ? giftCode.id : null;
     });
+  }
+
+  async purchasePaymentMethod(invoiceId: string) {
+    const payment = await this.prisma.payment.findFirst({
+      where: { invoiceID: invoiceId },
+      orderBy: { createdAt: 'desc' },
+      include: { paymentMethod: true },
+    });
+
+    return payment?.paymentMethod ?? null;
   }
 
   async codeIdForInvoiceItem(invoiceItemId: string) {

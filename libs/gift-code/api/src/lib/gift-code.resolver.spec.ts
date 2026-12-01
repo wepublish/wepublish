@@ -59,6 +59,9 @@ const setup = () => {
     pay: vi.fn().mockResolvedValue({ id: 'payment-2' }),
     cancel: vi.fn().mockResolvedValue(giftCode({ canceledAt: issuedAt })),
     createByAdmin: vi.fn().mockResolvedValue([giftCode()]),
+    purchasePaymentMethod: vi
+      .fn()
+      .mockResolvedValue({ id: 'pm-bexio', slug: 'bexio-invoice' }),
   };
   const offers = { load: vi.fn().mockResolvedValue({ id: 'offer-1' }) };
   const purchases = {
@@ -490,5 +493,26 @@ describe('GiftCodeResolver', () => {
     });
 
     await expect(resolver.paid(giftCode())).resolves.toBe(true);
+  });
+
+  describe('paymentMethod', () => {
+    it('resolves the method the purchase was last paid with', async () => {
+      const { resolver, service } = setup();
+
+      await expect(resolver.paymentMethod(giftCode())).resolves.toEqual({
+        id: 'pm-bexio',
+        slug: 'bexio-invoice',
+      });
+      expect(service.purchasePaymentMethod).toHaveBeenCalledWith('inv-1');
+    });
+
+    it('resolves none for a code an admin created', async () => {
+      const { resolver, service } = setup();
+
+      await expect(
+        resolver.paymentMethod(giftCode({ invoiceItemId: null }))
+      ).resolves.toBeNull();
+      expect(service.purchasePaymentMethod).not.toHaveBeenCalled();
+    });
   });
 });

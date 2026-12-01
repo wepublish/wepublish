@@ -120,6 +120,11 @@ const setup = () => {
     invoice: {
       updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
+    payment: {
+      findFirst: vi
+        .fn()
+        .mockResolvedValue({ paymentMethod: { id: 'pm-bexio' } }),
+    },
     discountCode: {
       findUnique: vi.fn().mockResolvedValue(discountCode()),
     },
@@ -597,7 +602,6 @@ describe('GiftCodeService', () => {
 
     it.each([
       ['a canceled code', ownedCode({ canceledAt: NOW })],
-      ['a redeemed code', ownedCode({ issuedAt: NOW, redeemedAt: NOW })],
       [
         'a paid invoice',
         ownedCode({
@@ -629,6 +633,17 @@ describe('GiftCodeService', () => {
         'Gift code cannot be paid'
       );
       expect(payments.createStandaloneInvoicePayment).not.toHaveBeenCalled();
+    });
+
+    it('pays a code that was redeemed before its purchase was paid', async () => {
+      const { service, prisma, payments } = setup();
+      prisma.giftCode.findFirst.mockResolvedValue(
+        ownedCode({ issuedAt: NOW, redeemedAt: NOW })
+      );
+
+      await service.pay('user-1', payInput());
+
+      expect(payments.createStandaloneInvoicePayment).toHaveBeenCalled();
     });
 
     it('rejects a payment method that is not on the offer', async () => {
@@ -1244,6 +1259,21 @@ describe('GiftCodeService', () => {
       expect(prisma.giftCode.findFirst).toHaveBeenCalledWith({
         where: { invoiceItemId: 'item-1', canceledAt: null },
         select: { id: true },
+      });
+    });
+  });
+
+  describe('purchasePaymentMethod', () => {
+    it('reads the method of the latest payment of the invoice', async () => {
+      const { service, prisma } = setup();
+
+      await expect(service.purchasePaymentMethod('inv-1')).resolves.toEqual({
+        id: 'pm-bexio',
+      });
+      expect(prisma.payment.findFirst).toHaveBeenCalledWith({
+        where: { invoiceID: 'inv-1' },
+        orderBy: { createdAt: 'desc' },
+        include: { paymentMethod: true },
       });
     });
   });
