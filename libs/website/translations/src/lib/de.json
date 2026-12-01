@@ -565,7 +565,8 @@
       "unpaid": "Noch nicht bezahlt",
       "codeAfterPayment": "Der Code erscheint hier, sobald die Zahlung eingegangen ist.",
       "redeemableUntil": "Einlösbar bis {date}",
-      "redeemableAnytime": "Jederzeit einlösbar"
+      "redeemableAnytime": "Jederzeit einlösbar",
+      "paymentThanks": "Danke für deine Zahlung! Sobald sie eingegangen ist, gilt der Geschenkcode als bezahlt."
     }
   }
 }

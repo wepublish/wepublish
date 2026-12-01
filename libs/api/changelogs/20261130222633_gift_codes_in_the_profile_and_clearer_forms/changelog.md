@@ -19,7 +19,8 @@ When gift codes are switched on for your medium:
   or follows once the payment has arrived.
 - **Gift codes in the profile:** buyers see the gift codes they bought that
   are unpaid or not redeemed yet, with the recipient and, once they may see
-  it, the code and until when it can be redeemed.
+  it, the code and until when it can be redeemed. Unpaid gifts can be paid
+  right there; gifts ordered by invoice point to the invoice instead.
 - **Mail when ordered:** a third mail template in each gift offer goes to the
   buyer right after ordering, even before the payment. It only contains the
   code when the offer shows codes before payment.

@@ -4,6 +4,7 @@ import {
   FullGiftCodeOfferFragment,
   FullMemberPlanFragment,
   FullPaymentFragment,
+  PayGiftCodeDocument,
   PayInvoiceDocument,
   PayInvoiceMutation,
   PayInvoiceMutationVariables,
@@ -279,6 +280,46 @@ export const usePurchaseGiftCode = (
             setStripeClientSecret,
           });
         },
+        onError: error =>
+          (window.location.href = `${failUrl}?error=${encodeURIComponent(error.message)}`),
+      });
+    },
+    [result]
+  );
+
+  return [callback, redirectPages, stripeClientSecret] as const;
+};
+
+export const usePayGiftCode = () => {
+  const [stripeClientSecret, setStripeClientSecret] = useState<string>();
+  const [redirectPages, setRedirectPages] = useState<RedirectPages>();
+  const [result] = useMutation(PayGiftCodeDocument);
+
+  const callback = useCallback(
+    async (
+      info: string,
+      variables: { id: string; paymentMethodId: string }
+    ) => {
+      const success = new URL(relativeToAbsolute('/profile'));
+      success.searchParams.set('info', info);
+      const successUrl = success.toString();
+      const failUrl = relativeToAbsolute('/profile');
+
+      setRedirectPages({ successUrl, failUrl });
+
+      return result({
+        variables: {
+          ...variables,
+          successURL: successUrl,
+          failureURL: failUrl,
+        },
+        onCompleted: data =>
+          handlePayment({
+            intent: data.payGiftCode ?? undefined,
+            successUrl,
+            failUrl,
+            setStripeClientSecret,
+          }),
         onError: error =>
           (window.location.href = `${failUrl}?error=${encodeURIComponent(error.message)}`),
       });

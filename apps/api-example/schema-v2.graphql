@@ -2048,6 +2048,11 @@ type GiftCode implements HasMemberPlanLc {
   Whether the invoice of the purchase is paid. Null for codes created by an admin.
   """
   paid: Boolean
+
+  """
+  The payment method the purchase was last paid with. Null for codes created by an admin.
+  """
+  paymentMethod: PaymentMethod
   periodicity: PaymentPeriodicity!
   recipientName: String
   redeemedAt: DateTime

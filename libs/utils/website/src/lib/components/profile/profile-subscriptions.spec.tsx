@@ -1,10 +1,13 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { t } from 'i18next';
 import {
   mockInvoice,
   mockInvoiceItem,
   mockMemberPlan,
+  mockOperation,
+  mockPayment,
+  mockPaymentMethod,
   mockSensitiveDataUser,
   mockSubscription,
   renderWithProviders,
@@ -17,6 +20,8 @@ import {
   FullSubscriptionFragment,
   GiftCodeStatus,
   MyGiftCodesDocument,
+  PayGiftCodeDocument,
+  PaymentState,
   InvoicesDocument,
   ProductType,
   SubscriptionDeactivationReason,
@@ -185,6 +190,7 @@ describe('ProfileSubscriptions', () => {
   });
 
   describe('gift codes', () => {
+    const card = mockPaymentMethod({ id: 'pm-card', slug: 'stripe' });
     const giftCode = (
       name: string,
       overrides: Partial<FullMyGiftCodeFragment> = {}
@@ -197,7 +203,13 @@ describe('ProfileSubscriptions', () => {
       recipientName: null,
       issuedAt: null,
       expiresAt: null,
-      offer: { __typename: 'GiftCodeOffer', id: `offer-${name}`, name },
+      paymentMethod: null,
+      offer: {
+        __typename: 'GiftCodeOffer',
+        id: `offer-${name}`,
+        name,
+        paymentMethods: [card],
+      },
       ...overrides,
     });
 
@@ -240,6 +252,83 @@ describe('ProfileSubscriptions', () => {
       ).toBeInTheDocument();
       expect(screen.getByText('ABCD-EFGH-JKMN')).toBeInTheDocument();
       expect(screen.queryByText('Geschenk Gönner-Abo')).not.toBeInTheDocument();
+    });
+
+    it('pays an unpaid gift code with the method it was ordered with', async () => {
+      const user = userEvent.setup();
+      const unpaid = giftCode('Geschenk Abo Plus', { paymentMethod: card });
+      renderWithProviders(<ProfileSubscriptions />, {
+        mocks: [
+          ...mocks(['gift-codes'], [], [], [unpaid]),
+          mockOperation(PayGiftCodeDocument, {
+            variables: {
+              id: unpaid.id,
+              paymentMethodId: card.id,
+              successURL: `${window.location.origin}/profile?${new URLSearchParams({ info: t('giftCode.profile.paymentThanks') })}`,
+              failureURL: `${window.location.origin}/profile`,
+            },
+            data: {
+              __typename: 'Mutation',
+              payGiftCode: mockPayment({ state: PaymentState.Paid }),
+            },
+          }),
+        ],
+        user: mockSensitiveDataUser(),
+      });
+
+      await user.click(
+        await screen.findByRole('button', { name: t('invoice.payNow') })
+      );
+
+      await waitFor(() => expect(window.location.search).toContain('info='));
+      window.history.replaceState(null, '', '/');
+    });
+
+    it('points to the invoice instead of paying a gift ordered by invoice', async () => {
+      renderWithProviders(<ProfileSubscriptions />, {
+        mocks: mocks(
+          ['gift-codes'],
+          [],
+          [],
+          [
+            giftCode('Geschenk Abo Plus', {
+              paymentMethod: mockPaymentMethod({ slug: 'bexio-invoice' }),
+            }),
+          ]
+        ),
+        user: mockSensitiveDataUser(),
+      });
+
+      expect(
+        await screen.findByText(t('invoice.bexioWarning'))
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: t('invoice.payNow') })
+      ).not.toBeInTheDocument();
+    });
+
+    it('leaves gift invoices to the gift code list', async () => {
+      const giftInvoice = mockInvoice({
+        id: 'gift-invoice',
+        subscription: null,
+        paidAt: null,
+        items: [mockInvoiceItem({ name: 'Geschenk Abo Plus' })],
+      });
+      renderWithProviders(<ProfileSubscriptions />, {
+        mocks: mocks(
+          ['gift-codes'],
+          [],
+          [giftInvoice],
+          [giftCode('Geschenk Abo Plus')]
+        ),
+        user: mockSensitiveDataUser(),
+      });
+
+      await screen.findByRole('heading', { name: t('giftCode.profile.title') });
+
+      expect(
+        screen.queryByRole('heading', { name: t('invoice.openInvoices') })
+      ).not.toBeInTheDocument();
     });
 
     it('lists none without gift codes', async () => {

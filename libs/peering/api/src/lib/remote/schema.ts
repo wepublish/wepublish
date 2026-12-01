@@ -1962,6 +1962,8 @@ export type GiftCode = HasMemberPlanLc & {
   offerId: Scalars['String']['output'];
   /** Whether the invoice of the purchase is paid. Null for codes created by an admin. */
   paid?: Maybe<Scalars['Boolean']['output']>;
+  /** The payment method the purchase was last paid with. Null for codes created by an admin. */
+  paymentMethod?: Maybe<PaymentMethod>;
   periodicity: PaymentPeriodicity;
   recipientName?: Maybe<Scalars['String']['output']>;
   redeemedAt?: Maybe<Scalars['DateTime']['output']>;

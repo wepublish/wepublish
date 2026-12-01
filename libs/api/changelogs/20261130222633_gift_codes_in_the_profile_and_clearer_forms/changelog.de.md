@@ -19,7 +19,8 @@ Wenn Geschenkcodes für dein Medium eingeschaltet sind:
 - **Geschenkcodes im Profil:** Käufer:innen sehen ihre gekauften
   Geschenkcodes, die noch nicht bezahlt oder noch nicht eingelöst sind, mit
   der beschenkten Person und, sobald sie ihn sehen dürfen, dem Code und bis
-  wann er einlösbar ist.
+  wann er einlösbar ist. Unbezahlte Geschenke lassen sich dort bezahlen; bei
+  Bestellungen auf Rechnung steht stattdessen ein Hinweis auf die Rechnung.
 - **E-Mail nach der Bestellung:** Eine dritte E-Mail-Vorlage in jedem
   Geschenkangebot geht direkt nach der Bestellung an die Käufer:innen, auch
   vor der Zahlung. Den Code enthält sie nur, wenn das Angebot Codes vor der

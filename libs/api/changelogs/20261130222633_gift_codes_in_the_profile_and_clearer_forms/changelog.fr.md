@@ -18,7 +18,9 @@ Lorsque les codes cadeaux sont activés pour votre média :
   s’il suivra dès réception du paiement.
 - **Codes cadeaux dans le profil :** les acheteurs voient leurs codes cadeaux
   pas encore payés ou pas encore utilisés, avec le destinataire et, dès
-  qu’ils peuvent le voir, le code et sa date limite d’utilisation.
+  qu’ils peuvent le voir, le code et sa date limite d’utilisation. Les
+  cadeaux impayés peuvent y être payés ; pour une commande sur facture, un
+  renvoi à la facture s’affiche à la place.
 - **E-mail après la commande :** un troisième modèle d’e-mail dans chaque
   offre cadeau est envoyé à l’acheteur dès la commande, même avant le
   paiement. Il ne contient le code que si l’offre affiche les codes avant le

@@ -318,7 +318,14 @@ refetches `Subscriptions` so the new subscription appears behind the dialog.
 Below it, `GiftCodeListItem` lists the buyer's codes that are still
 `ordered` or `issued` (unpaid, or not redeemed yet) from `myGiftCodes`: the
 offer, the recipient, «Noch nicht bezahlt» while unpaid, and the code with
-its redemption deadline once the buyer may see it. What it builds on:
+its redemption deadline once the buyer may see it. Codes redeemed before
+payment stay listed until paid. An unpaid code has «Jetzt bezahlen»
+(`payGiftCode` through `usePayGiftCode`, with the method the purchase was
+last paid with, `GiftCode.paymentMethod`, else the offer's first). Like
+subscription invoices (`isSepaMethod`, `isBexioMethod`), a gift ordered by
+SEPA or Bexio invoice shows the matching warning instead. With gift codes on,
+the profile leaves subscription-less invoices out of «Offene Rechnungen»;
+the list above is where they are paid. What it builds on:
 - `myGiftCodes` returns the buyer's codes newest first, with `code` only
   once a code is issued, and `[]` while the feature is off. Calling
   `checkInvoiceStatus(invoiceId)` for unpaid codes (`ordered`, or `issued`

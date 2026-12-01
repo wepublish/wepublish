@@ -5,7 +5,8 @@ import {
   GiftCodeStatus,
   MyGiftCodesDocument,
 } from '@wepublish/website/api';
-import { useWebsiteBuilder } from '@wepublish/website/builder';
+import { useAsyncAction, useWebsiteBuilder } from '@wepublish/website/builder';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   MdCardGiftcard,
@@ -13,6 +14,7 @@ import {
   MdOutlinePayments,
   MdPerson,
 } from 'react-icons/md';
+import { isBexioMethod, isSepaMethod } from '../invoice-list/invoice-list';
 import {
   SubscriptionListItemContent,
   SubscriptionListItemMeta,
@@ -25,8 +27,10 @@ export const GiftCodeListCode = styled('strong')`
   letter-spacing: 0.1em;
 `;
 
-const isOpen = ({ status }: FullMyGiftCodeFragment) =>
-  status === GiftCodeStatus.Ordered || status === GiftCodeStatus.Issued;
+const isOpen = ({ status, paid }: FullMyGiftCodeFragment) =>
+  status === GiftCodeStatus.Ordered ||
+  status === GiftCodeStatus.Issued ||
+  (status === GiftCodeStatus.Redeemed && paid === false);
 
 export const useOpenGiftCodes = (skip = false) => {
   const { data } = useQuery(MyGiftCodesDocument, { skip });
@@ -40,12 +44,17 @@ export const GiftCodeListItem = ({
   paid,
   recipientName,
   expiresAt,
-}: FullMyGiftCodeFragment) => {
+  paymentMethod,
+  onPay,
+}: FullMyGiftCodeFragment & { onPay?: () => Promise<void> }) => {
   const {
-    elements: { H6 },
+    elements: { H6, Alert, Button },
     date,
   } = useWebsiteBuilder();
   const { t } = useTranslation();
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<Error>();
+  const callAction = useAsyncAction(setLoading, setError);
 
   return (
     <SubscriptionListItemWrapper>
@@ -89,6 +98,28 @@ export const GiftCodeListItem = ({
             </SubscriptionListItemMetaItem>
           )}
         </SubscriptionListItemMeta>
+
+        {error && <Alert severity="error">{error.message}</Alert>}
+
+        {!paid && isSepaMethod(paymentMethod) && (
+          <Alert severity="warning">{t('invoice.sepaWarning')}</Alert>
+        )}
+
+        {!paid && isBexioMethod(paymentMethod) && (
+          <Alert severity="warning">{t('invoice.bexioWarning')}</Alert>
+        )}
+
+        {!paid &&
+          onPay &&
+          !isSepaMethod(paymentMethod) &&
+          !isBexioMethod(paymentMethod) && (
+            <Button
+              onClick={callAction(onPay)}
+              disabled={loading}
+            >
+              {t('invoice.payNow')}
+            </Button>
+          )}
       </SubscriptionListItemContent>
     </SubscriptionListItemWrapper>
   );

@@ -16,6 +16,8 @@ import {
   useOpenGiftCodes,
 } from '@wepublish/membership/website';
 import {
+  FullInvoiceFragment,
+  FullMyGiftCodeFragment,
   FullSubscriptionFragment,
   MyGiftCodesDocument,
   ProductType,
@@ -27,8 +29,9 @@ import {
   Link,
   useWebsiteBuilder,
 } from '@wepublish/website/builder';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { PaymentForm, usePayGiftCode } from '@wepublish/payment/website';
 import { useWebsiteFeature } from '../../use-website-feature';
 
 const SubscriptionsWrapper = styled('div')`
@@ -128,7 +131,36 @@ export function ProfileSubscriptions({ className }: { className?: string }) {
       subscription.memberPlan.productType === ProductType.Donation
   );
 
-  const hasUnpaidInvoices = useHasUnpaidInvoices();
+  const shownInvoice = useCallback(
+    (invoice: FullInvoiceFragment) => !!invoice.subscription || !giftCodes,
+    [giftCodes]
+  );
+  const hasUnpaidInvoices = useHasUnpaidInvoices({ filter: shownInvoice });
+  const [payGiftCode, giftCodeRedirectPages, giftCodeStripeClientSecret] =
+    usePayGiftCode();
+
+  const payWith = ({
+    id,
+    offer: { paymentMethods },
+    paymentMethod,
+  }: FullMyGiftCodeFragment) => {
+    const method =
+      paymentMethods.find(({ id }) => id === paymentMethod?.id) ??
+      paymentMethods[0];
+
+    return method ?
+        async () => {
+          const { error } = await payGiftCode(
+            t('giftCode.profile.paymentThanks'),
+            { id, paymentMethodId: method.id }
+          );
+
+          if (error) {
+            throw error;
+          }
+        }
+      : undefined;
+  };
 
   if (showHistory) {
     return (
@@ -167,7 +199,12 @@ export function ProfileSubscriptions({ className }: { className?: string }) {
 
           <UnpaidInvoiceListContainer
             filter={invoices =>
-              invoices.filter(invoice => !invoice.canceledAt && !invoice.paidAt)
+              invoices.filter(
+                invoice =>
+                  shownInvoice(invoice) &&
+                  !invoice.canceledAt &&
+                  !invoice.paidAt
+              )
             }
           />
         </SubscriptionListWrapper>
@@ -237,12 +274,18 @@ export function ProfileSubscriptions({ className }: { className?: string }) {
 
         {giftCodes && !!openGiftCodes.length && (
           <>
+            <PaymentForm
+              stripeClientSecret={giftCodeStripeClientSecret}
+              redirectPages={giftCodeRedirectPages}
+            />
+
             <H4 component={'h2'}>{t('giftCode.profile.title')}</H4>
 
             {openGiftCodes.map(giftCode => (
               <GiftCodeListItem
                 key={giftCode.id}
                 {...giftCode}
+                onPay={payWith(giftCode)}
               />
             ))}
           </>

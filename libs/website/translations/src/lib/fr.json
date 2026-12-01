@@ -565,7 +565,8 @@
       "unpaid": "Pas encore payé",
       "codeAfterPayment": "Le code apparaîtra ici dès réception du paiement.",
       "redeemableUntil": "Utilisable jusqu’au {date}",
-      "redeemableAnytime": "Utilisable à tout moment"
+      "redeemableAnytime": "Utilisable à tout moment",
+      "paymentThanks": "Merci pour votre paiement ! Dès sa réception, le code cadeau est considéré comme payé."
     }
   }
 }

@@ -74,14 +74,36 @@ fragment FullMyGiftCode on GiftCode {
   recipientName
   issuedAt
   expiresAt
+  paymentMethod {
+    ...FullPaymentMethod
+  }
   offer {
     id
     name
+    paymentMethods {
+      ...FullPaymentMethod
+    }
   }
 }
 
 query MyGiftCodes {
   myGiftCodes {
     ...FullMyGiftCode
+  }
+}
+
+mutation PayGiftCode(
+  $id: String!
+  $paymentMethodId: String
+  $successURL: String
+  $failureURL: String
+) {
+  payGiftCode(
+    id: $id
+    paymentMethodId: $paymentMethodId
+    successURL: $successURL
+    failureURL: $failureURL
+  ) {
+    ...FullPayment
   }
 }
