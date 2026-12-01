@@ -533,7 +533,7 @@
   },
   "giftCode": {
     "redeem": {
-      "code": "Geschenkcode",
+      "code": "Code des Geschenk-Abos",
       "submit": "Code einlösen",
       "loginLink": "Du hast schon ein Konto? Hier anmelden.",
       "success": {
@@ -541,8 +541,8 @@
         "extendedSubscription": "Dein Abo «{memberPlan}» wurde verlängert.",
         "paidInvoice": "Die offene Rechnung deines Abos «{memberPlan}» ist bezahlt."
       },
-      "open": "Geschenkcode einlösen",
-      "title": "Geschenkcode einlösen",
+      "open": "Geschenk-Abo einlösen",
+      "title": "Geschenk-Abo einlösen",
       "intro": "Gib den Code von deinem Gutschein ein. Wir verbinden das Geschenk-Abo direkt mit deinem Konto.",
       "close": "Schliessen"
     },
@@ -554,41 +554,41 @@
       "yourDetails": "Deine Angaben",
       "yourDetailsHint": "Mit diesen Angaben erstellen wir dein Konto. Den Geschenkgutschein schicken wir an diese E-Mail-Adresse.",
       "ordered": {
-        "afterPayment": "Danke für dein Geschenk! Sobald die Zahlung eingegangen ist, findest du den Geschenkcode in deinem Profil.",
-        "visible": "Danke für dein Geschenk! Den Geschenkcode findest du in deinem Profil. Einlösen lässt er sich, sobald die Zahlung eingegangen ist.",
-        "redeemable": "Danke für dein Geschenk! Den Geschenkcode findest du in deinem Profil, er lässt sich sofort einlösen."
+        "afterPayment": "Danke für dein Geschenk-Abo! Sobald die Zahlung eingegangen ist, findest du es in deinem Profil.",
+        "visible": "Danke für dein Geschenk-Abo! Du findest es in deinem Profil. Einlösen lässt es sich, sobald die Zahlung eingegangen ist.",
+        "redeemable": "Danke für dein Geschenk-Abo! Du findest es in deinem Profil, es lässt sich sofort einlösen."
       }
     },
     "profile": {
-      "title": "Geschenkcodes",
+      "title": "Geschenk-Abos",
       "forRecipient": "Für {name}",
       "unpaid": "Noch nicht bezahlt",
       "codeAfterPayment": "Der Code erscheint hier, sobald die Zahlung eingegangen ist.",
       "redeemableUntil": "Einlösbar bis {date}",
       "redeemableAnytime": "Jederzeit einlösbar",
-      "paymentThanks": "Danke für deine Zahlung! Sobald sie eingegangen ist, gilt der Geschenkcode als bezahlt.",
-      "cancel": "Geschenk stornieren",
-      "cancelTitle": "Willst du dieses Geschenk wirklich stornieren?",
-      "cancelConfirmation": "Die Bestellung und ihre offene Rechnung werden storniert. Der Geschenkcode lässt sich danach nicht mehr einlösen.",
+      "paymentThanks": "Danke für deine Zahlung! Sobald sie eingegangen ist, gilt das Geschenk-Abo als bezahlt.",
+      "cancel": "Geschenk-Abo stornieren",
+      "cancelTitle": "Willst du dieses Geschenk-Abo wirklich stornieren?",
+      "cancelConfirmation": "Die Bestellung und ihre offene Rechnung werden storniert. Das Geschenk-Abo lässt sich danach nicht mehr einlösen.",
       "redeemedAt": "Eingelöst am {date}",
       "canceled": "Storniert",
       "expired": "Abgelaufen",
-      "past": "Frühere Geschenkcodes",
-      "showPast": "Frühere Geschenkcodes anzeigen"
+      "past": "Entwertete Geschenk-Abos",
+      "showPast": "Entwertete Geschenk-Abos anzeigen"
     }
   },
   "apiErrors": {
     "emailAlreadyInUse": "Es besteht bereits ein Konto mit dieser E-Mail-Adresse.",
     "paymentAlreadyRunning": "Es läuft bereits eine Zahlung für diese Rechnung. Bitte warte mindestens eine Minute, bevor du es erneut versuchst.",
-    "giftCodeRejected": "Dieser Geschenkcode lässt sich nicht einlösen. Prüfe bitte, ob du ihn richtig abgetippt hast.",
+    "giftCodeRejected": "Dieses Geschenk-Abo lässt sich nicht einlösen. Prüfe bitte, ob du den Code richtig abgetippt hast.",
     "giftCodeTooManyAttempts": "Zu viele Versuche. Bitte versuche es in einer Stunde noch einmal.",
-    "giftCodeCannotBePaid": "Dieses Geschenk lässt sich nicht mehr bezahlen.",
-    "giftCodeCannotBeCanceled": "Dieses Geschenk lässt sich nicht mehr stornieren.",
+    "giftCodeCannotBePaid": "Dieses Geschenk-Abo lässt sich nicht mehr bezahlen.",
+    "giftCodeCannotBeCanceled": "Dieses Geschenk-Abo lässt sich nicht mehr stornieren.",
     "giftCodeOfferUnavailable": "Dieses Geschenk-Abo ist nicht mehr erhältlich.",
-    "giftCodeNoDiscount": "Für dieses Geschenk lassen sich keine Rabattcodes verwenden.",
+    "giftCodeNoDiscount": "Für dieses Geschenk-Abo lassen sich keine Rabattcodes verwenden.",
     "discountCodeInvalid": "Dieser Rabattcode ist ungültig.",
     "discountCodeExpired": "Dieser Rabattcode ist abgelaufen.",
     "paymentMethodNotAllowed": "Mit dieser Zahlungsmethode lässt sich das nicht bezahlen.",
-    "giftCodeNotFound": "Dieser Geschenkcode wurde nicht gefunden."
+    "giftCodeNotFound": "Dieses Geschenk-Abo wurde nicht gefunden."
   }
 }

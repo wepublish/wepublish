@@ -554,9 +554,9 @@
       "yourDetails": "Vos coordonnées",
       "yourDetailsHint": "Nous créons votre compte avec ces informations. Le bon cadeau sera envoyé à cette adresse e-mail.",
       "ordered": {
-        "afterPayment": "Merci pour votre cadeau ! Dès réception du paiement, vous trouverez le code cadeau dans votre profil.",
-        "visible": "Merci pour votre cadeau ! Vous trouverez le code cadeau dans votre profil. Il pourra être utilisé dès réception du paiement.",
-        "redeemable": "Merci pour votre cadeau ! Vous trouverez le code cadeau dans votre profil, il peut être utilisé tout de suite."
+        "afterPayment": "Merci pour votre abonnement cadeau ! Dès réception du paiement, vous trouverez le code cadeau dans votre profil.",
+        "visible": "Merci pour votre abonnement cadeau ! Vous trouverez le code cadeau dans votre profil. Il pourra être utilisé dès réception du paiement.",
+        "redeemable": "Merci pour votre abonnement cadeau ! Vous trouverez le code cadeau dans votre profil, il peut être utilisé tout de suite."
       }
     },
     "profile": {
@@ -567,14 +567,14 @@
       "redeemableUntil": "Utilisable jusqu’au {date}",
       "redeemableAnytime": "Utilisable à tout moment",
       "paymentThanks": "Merci pour votre paiement ! Dès sa réception, le code cadeau est considéré comme payé.",
-      "cancel": "Annuler le cadeau",
-      "cancelTitle": "Voulez-vous vraiment annuler ce cadeau ?",
+      "cancel": "Annuler l’abonnement cadeau",
+      "cancelTitle": "Voulez-vous vraiment annuler cet abonnement cadeau ?",
       "cancelConfirmation": "La commande et sa facture ouverte sont annulées. Le code cadeau ne pourra plus être utilisé.",
       "redeemedAt": "Utilisé le {date}",
       "canceled": "Annulé",
       "expired": "Expiré",
-      "past": "Anciens codes cadeaux",
-      "showPast": "Afficher les anciens codes cadeaux"
+      "past": "Codes cadeaux invalidés",
+      "showPast": "Afficher les codes cadeaux invalidés"
     }
   },
   "apiErrors": {
@@ -582,8 +582,8 @@
     "paymentAlreadyRunning": "Un paiement est déjà en cours pour cette facture. Veuillez attendre au moins une minute avant de réessayer.",
     "giftCodeRejected": "Ce code cadeau ne peut pas être utilisé. Veuillez vérifier que vous l’avez bien saisi.",
     "giftCodeTooManyAttempts": "Trop de tentatives. Veuillez réessayer dans une heure.",
-    "giftCodeCannotBePaid": "Ce cadeau ne peut plus être payé.",
-    "giftCodeCannotBeCanceled": "Ce cadeau ne peut plus être annulé.",
+    "giftCodeCannotBePaid": "Cet abonnement cadeau ne peut plus être payé.",
+    "giftCodeCannotBeCanceled": "Cet abonnement cadeau ne peut plus être annulé.",
     "giftCodeOfferUnavailable": "Cet abonnement cadeau n’est plus disponible.",
     "giftCodeNoDiscount": "Les codes de réduction ne peuvent pas être utilisés pour ce cadeau.",
     "discountCodeInvalid": "Ce code de réduction n’est pas valable.",

@@ -7,7 +7,7 @@ actionRequired: false
 When gift codes are switched on for your medium:
 
 - **Redeem from the profile:** next to «Anderes Abo lösen» there is now a
-  «Geschenkcode einlösen» button. It opens a small window where readers enter
+  «Geschenk-Abo einlösen» button. It opens a small window where readers enter
   their code, without going to a separate page. The button also shows for
   readers who have no subscription yet.
 - **Pages after paying:** under **Gifts → Gift offers**, the new

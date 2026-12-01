@@ -6,7 +6,7 @@ lead: Leser:innen können einen Geschenkcode direkt im Profil einlösen, Käufer
 Wenn Geschenkcodes für dein Medium eingeschaltet sind:
 
 - **Einlösen im Profil:** Neben «Anderes Abo lösen» gibt es neu den Button
-  «Geschenkcode einlösen». Er öffnet ein kleines Fenster, in dem Leser:innen
+  «Geschenk-Abo einlösen». Er öffnet ein kleines Fenster, in dem Leser:innen
   ihren Code eingeben, ohne auf eine eigene Seite zu wechseln. Der Button
   erscheint auch bei Leser:innen, die noch kein Abo haben.
 - **Seiten nach dem Bezahlen:** Unter **Geschenke → Geschenkangebote** wählst

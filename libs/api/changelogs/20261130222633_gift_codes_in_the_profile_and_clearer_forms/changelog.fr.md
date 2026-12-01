@@ -6,7 +6,7 @@ lead: Les lecteurs peuvent utiliser un code cadeau directement depuis leur profi
 Lorsque les codes cadeaux sont activés pour votre média :
 
 - **Utiliser un code depuis le profil :** à côté de « Anderes Abo lösen », un
-  nouveau bouton « Geschenkcode einlösen » ouvre une petite fenêtre où les
+  nouveau bouton « Geschenk-Abo einlösen » ouvre une petite fenêtre où les
   lecteurs saisissent leur code, sans passer par une page séparée. Le bouton
   apparaît aussi pour les lecteurs qui n’ont pas encore d’abonnement.
 - **Pages après le paiement :** sous **Cadeaux → Offres cadeaux**, la nouvelle
