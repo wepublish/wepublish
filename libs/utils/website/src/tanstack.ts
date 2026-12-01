@@ -40,6 +40,7 @@ export * from './tanstack/pages/author-list-page';
 export * from './tanstack/pages/event-list-page';
 export * from './tanstack/pages/author-page';
 export * from './tanstack/pages/deactivated-subscriptions-page';
+export * from './tanstack/pages/past-gift-codes-page';
 export * from './tanstack/pages/login-page';
 export * from './tanstack/pages/page-page';
 export * from './tanstack/pages/profile-page';

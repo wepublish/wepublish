@@ -12,7 +12,9 @@ import {
   SubscriptionListItemWrapper,
   isSubscriptionActive,
   isSubscriptionDeactivated,
+  isPastGiftCode,
   useHasUnpaidInvoices,
+  useMyGiftCodes,
   useOpenGiftCodes,
 } from '@wepublish/membership/website';
 import {
@@ -110,6 +112,7 @@ export function ProfileSubscriptions({ className }: { className?: string }) {
   const showHistory = useWebsiteFeature('profile-subscription-history');
   const giftCodes = useWebsiteFeature('gift-codes');
   const openGiftCodes = useOpenGiftCodes(!giftCodes);
+  const pastGiftCodes = useMyGiftCodes(isPastGiftCode, !giftCodes);
   const [redeemOpen, setRedeemOpen] = useState(false);
   const client = useApolloClient();
 
@@ -317,6 +320,14 @@ export function ProfileSubscriptions({ className }: { className?: string }) {
               />
             ))}
           </>
+        )}
+
+        {giftCodes && !!pastGiftCodes.length && (
+          <DeactivatedSubscriptions>
+            <Link href="/profile/gift-codes">
+              {t('giftCode.profile.showPast')}
+            </Link>
+          </DeactivatedSubscriptions>
         )}
 
         {giftCodes && (

@@ -21,7 +21,9 @@ When gift codes are switched on for your medium:
   are unpaid or not redeemed yet, with the recipient and, once they may see
   it, the code and until when it can be redeemed. Unpaid gifts can be paid
   right there; gifts ordered by invoice point to the invoice instead. An
-  unpaid gift can also be canceled there, like a subscription.
+  unpaid gift can also be canceled there, like a subscription. Redeemed,
+  canceled and expired gift codes are listed on a page of their own, linked
+  from the profile like canceled subscriptions.
 - **Mail when ordered:** a third mail template in each gift offer goes to the
   buyer with the code right after ordering, even before the payment.
 - **Name of the recipient:** buyers may leave it empty, for example when they

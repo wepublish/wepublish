@@ -22,6 +22,8 @@ Wenn Geschenkcodes für dein Medium eingeschaltet sind:
   wann er einlösbar ist. Unbezahlte Geschenke lassen sich dort bezahlen; bei
   Bestellungen auf Rechnung steht stattdessen ein Hinweis auf die Rechnung.
   Unbezahlte Geschenke lassen sich dort auch stornieren, wie ein Abo.
+  Eingelöste, stornierte und abgelaufene Geschenkcodes stehen auf einer
+  eigenen Seite, die das Profil wie die gekündigten Abos verlinkt.
 - **E-Mail nach der Bestellung:** Eine dritte E-Mail-Vorlage in jedem
   Geschenkangebot geht direkt nach der Bestellung mit dem Code an die
   Käufer:innen, auch vor der Zahlung.

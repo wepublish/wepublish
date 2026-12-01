@@ -569,7 +569,12 @@
       "paymentThanks": "Danke für deine Zahlung! Sobald sie eingegangen ist, gilt der Geschenkcode als bezahlt.",
       "cancel": "Geschenk stornieren",
       "cancelTitle": "Willst du dieses Geschenk wirklich stornieren?",
-      "cancelConfirmation": "Die Bestellung und ihre offene Rechnung werden storniert. Der Geschenkcode lässt sich danach nicht mehr einlösen."
+      "cancelConfirmation": "Die Bestellung und ihre offene Rechnung werden storniert. Der Geschenkcode lässt sich danach nicht mehr einlösen.",
+      "redeemedAt": "Eingelöst am {date}",
+      "canceled": "Storniert",
+      "expired": "Abgelaufen",
+      "past": "Frühere Geschenkcodes",
+      "showPast": "Frühere Geschenkcodes anzeigen"
     }
   }
 }

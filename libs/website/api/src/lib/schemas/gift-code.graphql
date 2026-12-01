@@ -74,6 +74,8 @@ fragment FullMyGiftCode on GiftCode {
   recipientName
   issuedAt
   expiresAt
+  redeemedAt
+  canceledAt
   paymentMethod {
     ...FullPaymentMethod
   }

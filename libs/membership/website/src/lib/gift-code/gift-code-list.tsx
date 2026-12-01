@@ -13,8 +13,10 @@ import {
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  MdBlock,
   MdCardGiftcard,
   MdEventAvailable,
+  MdEventBusy,
   MdOutlinePayments,
   MdPerson,
 } from 'react-icons/md';
@@ -31,16 +33,25 @@ export const GiftCodeListCode = styled('strong')`
   letter-spacing: 0.1em;
 `;
 
-const isOpen = ({ status, paid }: FullMyGiftCodeFragment) =>
+export const isOpenGiftCode = ({ status, paid }: FullMyGiftCodeFragment) =>
   status === GiftCodeStatus.Ordered ||
   status === GiftCodeStatus.Issued ||
   (status === GiftCodeStatus.Redeemed && paid === false);
 
-export const useOpenGiftCodes = (skip = false) => {
+export const isPastGiftCode = (giftCode: FullMyGiftCodeFragment) =>
+  !isOpenGiftCode(giftCode);
+
+export const useMyGiftCodes = (
+  filter: (giftCode: FullMyGiftCodeFragment) => boolean,
+  skip = false
+) => {
   const { data } = useQuery(MyGiftCodesDocument, { skip });
 
-  return (data?.myGiftCodes ?? []).filter(isOpen);
+  return (data?.myGiftCodes ?? []).filter(filter);
 };
+
+export const useOpenGiftCodes = (skip = false) =>
+  useMyGiftCodes(isOpenGiftCode, skip);
 
 export const GiftCodeListItem = ({
   offer,
@@ -48,6 +59,8 @@ export const GiftCodeListItem = ({
   paid,
   recipientName,
   expiresAt,
+  status,
+  redeemedAt,
   paymentMethod,
   onPay,
   onCancel,
@@ -80,21 +93,48 @@ export const GiftCodeListItem = ({
             </SubscriptionListItemMetaItem>
           )}
 
-          {!paid && (
+          {status === GiftCodeStatus.Canceled && (
+            <SubscriptionListItemMetaItem>
+              <MdBlock />
+              <span>{t('giftCode.profile.canceled')}</span>
+            </SubscriptionListItemMetaItem>
+          )}
+
+          {status === GiftCodeStatus.Expired && (
+            <SubscriptionListItemMetaItem>
+              <MdEventBusy />
+              <span>{t('giftCode.profile.expired')}</span>
+            </SubscriptionListItemMetaItem>
+          )}
+
+          {!paid && status !== GiftCodeStatus.Canceled && (
             <SubscriptionListItemMetaItem>
               <MdOutlinePayments />
               <span>{t('giftCode.profile.unpaid')}</span>
             </SubscriptionListItemMetaItem>
           )}
 
-          <SubscriptionListItemMetaItem>
-            <MdCardGiftcard />
-            {code ?
-              <GiftCodeListCode>{code}</GiftCodeListCode>
-            : <span>{t('giftCode.profile.codeAfterPayment')}</span>}
-          </SubscriptionListItemMetaItem>
+          {(code || status !== GiftCodeStatus.Canceled) && (
+            <SubscriptionListItemMetaItem>
+              <MdCardGiftcard />
+              {code ?
+                <GiftCodeListCode>{code}</GiftCodeListCode>
+              : <span>{t('giftCode.profile.codeAfterPayment')}</span>}
+            </SubscriptionListItemMetaItem>
+          )}
 
-          {code && (
+          {redeemedAt && (
+            <SubscriptionListItemMetaItem>
+              <MdEventAvailable />
+              <span>
+                {t('giftCode.profile.redeemedAt', {
+                  date: date.format(new Date(redeemedAt)),
+                })}
+              </span>
+            </SubscriptionListItemMetaItem>
+          )}
+
+          {code && !redeemedAt && status !== GiftCodeStatus.Expired && (
             <SubscriptionListItemMetaItem>
               <MdEventAvailable />
               <span>

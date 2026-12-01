@@ -29,6 +29,7 @@ import { Route as ApiRssFeedRouteImport } from './routes/api/rss-feed'
 import { Route as ApiSitemapRouteImport } from './routes/api/sitemap'
 import { Route as IdIdRouteImport } from './routes/id/$id'
 import { Route as ProfileIndexRouteImport } from './routes/profile/index'
+import { Route as ProfileGiftCodesRouteImport } from './routes/profile/gift-codes'
 import { Route as ProfileRechnungenRouteImport } from './routes/profile/rechnungen'
 import { Route as SitemapChunkRouteImport } from './routes/sitemap/$chunk'
 import { Route as AIdIdRouteImport } from './routes/a/id/$id'
@@ -138,6 +139,11 @@ const ProfileIndexRoute = ProfileIndexRouteImport.update({
   path: '/profile/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ProfileGiftCodesRoute = ProfileGiftCodesRouteImport.update({
+  id: '/profile/gift-codes',
+  path: '/profile/gift-codes',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProfileRechnungenRoute = ProfileRechnungenRouteImport.update({
   id: '/profile/rechnungen',
   path: '/profile/rechnungen',
@@ -201,6 +207,7 @@ export interface FileRoutesByFullPath {
   '/api/rss-feed': typeof ApiRssFeedRoute
   '/api/sitemap': typeof ApiSitemapRoute
   '/id/$id': typeof IdIdRoute
+  '/profile/gift-codes': typeof ProfileGiftCodesRoute
   '/profile/rechnungen': typeof ProfileRechnungenRoute
   '/sitemap/$chunk': typeof SitemapChunkRoute
   '/profile/': typeof ProfileIndexRoute
@@ -231,6 +238,7 @@ export interface FileRoutesByTo {
   '/api/rss-feed': typeof ApiRssFeedRoute
   '/api/sitemap': typeof ApiSitemapRoute
   '/id/$id': typeof IdIdRoute
+  '/profile/gift-codes': typeof ProfileGiftCodesRoute
   '/profile/rechnungen': typeof ProfileRechnungenRoute
   '/sitemap/$chunk': typeof SitemapChunkRoute
   '/profile': typeof ProfileIndexRoute
@@ -262,6 +270,7 @@ export interface FileRoutesById {
   '/api/rss-feed': typeof ApiRssFeedRoute
   '/api/sitemap': typeof ApiSitemapRoute
   '/id/$id': typeof IdIdRoute
+  '/profile/gift-codes': typeof ProfileGiftCodesRoute
   '/profile/rechnungen': typeof ProfileRechnungenRoute
   '/sitemap/$chunk': typeof SitemapChunkRoute
   '/profile/': typeof ProfileIndexRoute
@@ -294,6 +303,7 @@ export interface FileRouteTypes {
     | '/api/rss-feed'
     | '/api/sitemap'
     | '/id/$id'
+    | '/profile/gift-codes'
     | '/profile/rechnungen'
     | '/sitemap/$chunk'
     | '/profile/'
@@ -324,6 +334,7 @@ export interface FileRouteTypes {
     | '/api/rss-feed'
     | '/api/sitemap'
     | '/id/$id'
+    | '/profile/gift-codes'
     | '/profile/rechnungen'
     | '/sitemap/$chunk'
     | '/profile'
@@ -354,6 +365,7 @@ export interface FileRouteTypes {
     | '/api/rss-feed'
     | '/api/sitemap'
     | '/id/$id'
+    | '/profile/gift-codes'
     | '/profile/rechnungen'
     | '/sitemap/$chunk'
     | '/profile/'
@@ -385,6 +397,7 @@ export interface RootRouteChildren {
   ApiRssFeedRoute: typeof ApiRssFeedRoute
   ApiSitemapRoute: typeof ApiSitemapRoute
   IdIdRoute: typeof IdIdRoute
+  ProfileGiftCodesRoute: typeof ProfileGiftCodesRoute
   ProfileRechnungenRoute: typeof ProfileRechnungenRoute
   SitemapChunkRoute: typeof SitemapChunkRoute
   ProfileIndexRoute: typeof ProfileIndexRoute
@@ -538,6 +551,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProfileIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/profile/gift-codes': {
+      id: '/profile/gift-codes'
+      path: '/profile/gift-codes'
+      fullPath: '/profile/gift-codes'
+      preLoaderRoute: typeof ProfileGiftCodesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/profile/rechnungen': {
       id: '/profile/rechnungen'
       path: '/profile/rechnungen'
@@ -617,6 +637,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiRssFeedRoute: ApiRssFeedRoute,
   ApiSitemapRoute: ApiSitemapRoute,
   IdIdRoute: IdIdRoute,
+  ProfileGiftCodesRoute: ProfileGiftCodesRoute,
   ProfileRechnungenRoute: ProfileRechnungenRoute,
   SitemapChunkRoute: SitemapChunkRoute,
   ProfileIndexRoute: ProfileIndexRoute,

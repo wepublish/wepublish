@@ -327,7 +327,11 @@ SEPA or Bexio invoice shows the matching warning instead. An unpaid code
 that is not redeemed can be canceled after a confirmation
 (`cancelMyGiftCode`): the API cancels the open invoice and notifies it, so the
 code is revoked with reason `invoiceCanceled` exactly like after the unpaid
-timeout. With gift codes on,
+timeout. Codes that are no longer open (redeemed and paid, canceled, expired)
+are on `/profile/gift-codes` (`PastGiftCodesPage` for Next,
+`pastGiftCodesRoute` for TanStack, wired in every app that has the
+deactivated-subscriptions page); the profile links there, like «Gekündigte
+Abos», once there is one. With gift codes on,
 the profile leaves subscription-less invoices out of «Offene Rechnungen»;
 the list above is where they are paid. What it builds on:
 - `myGiftCodes` returns the buyer's codes newest first, with `code` only

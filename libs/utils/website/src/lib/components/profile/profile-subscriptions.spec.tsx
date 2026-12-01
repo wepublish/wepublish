@@ -204,6 +204,8 @@ describe('ProfileSubscriptions', () => {
       recipientName: null,
       issuedAt: null,
       expiresAt: null,
+      redeemedAt: null,
+      canceledAt: null,
       paymentMethod: null,
       offer: {
         __typename: 'GiftCodeOffer',
@@ -399,6 +401,46 @@ describe('ProfileSubscriptions', () => {
 
       expect(
         screen.queryByRole('button', { name: t('giftCode.profile.cancel') })
+      ).not.toBeInTheDocument();
+    });
+
+    it('links to the past gift codes once there are any', async () => {
+      renderWithProviders(<ProfileSubscriptions />, {
+        mocks: mocks(
+          ['gift-codes'],
+          [],
+          [],
+          [
+            giftCode('Geschenk Gönner-Abo', {
+              status: GiftCodeStatus.Redeemed,
+              paid: true,
+            }),
+          ]
+        ),
+        user: mockSensitiveDataUser(),
+      });
+
+      expect(
+        await screen.findByRole('link', {
+          name: t('giftCode.profile.showPast'),
+        })
+      ).toHaveAttribute('href', '/profile/gift-codes');
+    });
+
+    it('does not link to past gift codes while every code is open', async () => {
+      const { client } = renderWithProviders(<ProfileSubscriptions />, {
+        mocks: mocks(['gift-codes'], [], [], [giftCode('Geschenk Abo Plus')]),
+        user: mockSensitiveDataUser(),
+      });
+
+      await waitFor(() =>
+        expect(
+          client.readQuery({ query: MyGiftCodesDocument })?.myGiftCodes
+        ).toHaveLength(1)
+      );
+
+      expect(
+        screen.queryByRole('link', { name: t('giftCode.profile.showPast') })
       ).not.toBeInTheDocument();
     });
 
