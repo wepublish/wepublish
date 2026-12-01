@@ -18,6 +18,7 @@ import {
 import { getMaxTake, logger, SortOrder } from '@wepublish/utils/api';
 import { addMonths } from 'date-fns';
 import { generateGiftCode, normalizeGiftCode } from './gift-code-generator';
+import { GiftCodeMailService } from './gift-code-mail.service';
 import { GiftCodeOfferService } from './gift-code-offer.service';
 import { giftCodeStatusWhere } from './gift-code-status';
 import {
@@ -65,7 +66,8 @@ export class GiftCodeService {
     private offers: GiftCodeOfferService,
     private payments: PaymentsService,
     private checkout: SellableCheckoutService,
-    private invoicePaidNotifier: InvoicePaidNotifier
+    private invoicePaidNotifier: InvoicePaidNotifier,
+    private mails: GiftCodeMailService
   ) {}
 
   async purchase(
@@ -117,6 +119,9 @@ export class GiftCodeService {
         amount - Math.round((amount * discount.discountPercent) / 100)
       : amount;
 
+    let issuedId: string | undefined;
+    const issuedAt = offer.issueBeforePayment ? new Date() : null;
+
     const { payment } = await this.checkout.checkout({
       userId: user.id,
       mail: user.email,
@@ -134,8 +139,12 @@ export class GiftCodeService {
           quantity: 1,
           discountCodeId: discount?.id,
           attach: async (tx, item) => {
-            await tx.giftCode.create({
+            const created = await tx.giftCode.create({
               data: {
+                ...(issuedAt && {
+                  issuedAt,
+                  expiresAt: expiryFrom(issuedAt, offer.redemptionWindowMonths),
+                }),
                 code: generateGiftCode(),
                 offerId: offer.id,
                 memberPlanId: offer.memberPlanId,
@@ -148,10 +157,16 @@ export class GiftCodeService {
                 renewalPaymentMethodId: offer.renewalPaymentMethodId,
               },
             });
+
+            issuedId = issuedAt ? created?.id : undefined;
           },
         },
       ],
     });
+
+    if (issuedId) {
+      await this.mails.sendPurchaseMail(issuedId);
+    }
 
     return payment;
   }
@@ -227,6 +242,14 @@ export class GiftCodeService {
 
       return count === 1 ? giftCode.id : null;
     });
+  }
+
+  async isRedeemedForInvoiceItem(invoiceItemId: string) {
+    const count = await this.prisma.giftCode.count({
+      where: { invoiceItemId, redeemedAt: { not: null } },
+    });
+
+    return count > 0;
   }
 
   async cancelForInvoiceItem(

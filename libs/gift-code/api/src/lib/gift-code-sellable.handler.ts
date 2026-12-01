@@ -59,6 +59,10 @@ export class GiftCodeSellableHandler implements SellableHandler, OnModuleInit {
     );
   }
 
+  async keepOpen(item: InvoiceItem, _invoice: SellableInvoice) {
+    return this.giftCodes.isRedeemedForInvoiceItem(item.id);
+  }
+
   async allowedPaymentMethodIds(item: InvoiceItem, _invoice: SellableInvoice) {
     return this.giftCodes.paymentMethodIdsForInvoiceItem(item.id);
   }

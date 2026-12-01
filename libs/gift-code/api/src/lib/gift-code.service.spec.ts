@@ -13,6 +13,8 @@ import {
   SellableLineDraft,
 } from '@wepublish/payment/api';
 import { SortOrder } from '@wepublish/utils/api';
+import { addMonths } from 'date-fns';
+import { GiftCodeMailService } from './gift-code-mail.service';
 import { GiftCodeOfferService } from './gift-code-offer.service';
 import { GiftCodeService } from './gift-code.service';
 import { GiftCodeStatus } from './gift-code-status';
@@ -140,13 +142,15 @@ const setup = () => {
     checkout: vi.fn().mockResolvedValue({ invoice: openInvoice, payment }),
   };
   const notifier = { notify: vi.fn().mockResolvedValue(undefined) };
+  const mails = { sendPurchaseMail: vi.fn().mockResolvedValue(undefined) };
 
   const service = new GiftCodeService(
     prisma as unknown as PrismaClient,
     offers as unknown as GiftCodeOfferService,
     payments as unknown as PaymentsService,
     checkout as unknown as SellableCheckoutService,
-    notifier as unknown as InvoicePaidNotifier
+    notifier as unknown as InvoicePaidNotifier,
+    mails as unknown as GiftCodeMailService
   );
 
   return {
@@ -158,6 +162,7 @@ const setup = () => {
     checkout,
     payment,
     notifier,
+    mails,
   };
 };
 
@@ -228,6 +233,58 @@ describe('GiftCodeService', () => {
           renewalPaymentMethodId: null,
         },
       });
+    });
+
+    it('issues the code at once when the offer issues codes before payment', async () => {
+      const { service, checkout, tx, prisma } = setup();
+      prisma.giftCodeOffer.findUnique.mockResolvedValue(
+        offer({ issueBeforePayment: true })
+      );
+
+      await service.purchase(buyer, purchaseInput());
+      await checkoutLine(checkout).attach(
+        tx as never,
+        { id: 'item-9' } as never
+      );
+
+      expect(tx.giftCode.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          issuedAt: NOW,
+          expiresAt: addMonths(NOW, 12),
+        }),
+      });
+    });
+
+    it('mails a code issued before payment right after the order', async () => {
+      const { service, checkout, tx, prisma, mails } = setup();
+      prisma.giftCodeOffer.findUnique.mockResolvedValue(
+        offer({ issueBeforePayment: true })
+      );
+      tx.giftCode.create.mockResolvedValue({ id: 'gc-new' });
+      checkout.checkout.mockImplementation(
+        async ({ lines }: { lines: SellableLineDraft[] }) => {
+          await lines[0].attach(tx as never, { id: 'item-9' } as never);
+          return { invoice: openInvoice, payment: { id: 'payment-1' } };
+        }
+      );
+
+      await service.purchase(buyer, purchaseInput());
+
+      expect(mails.sendPurchaseMail).toHaveBeenCalledWith('gc-new');
+    });
+
+    it('mails nothing at the order when the code waits for the payment', async () => {
+      const { service, checkout, tx, mails } = setup();
+      checkout.checkout.mockImplementation(
+        async ({ lines }: { lines: SellableLineDraft[] }) => {
+          await lines[0].attach(tx as never, { id: 'item-9' } as never);
+          return { invoice: openInvoice, payment: { id: 'payment-1' } };
+        }
+      );
+
+      await service.purchase(buyer, purchaseInput());
+
+      expect(mails.sendPurchaseMail).not.toHaveBeenCalled();
     });
 
     it('snapshots the renewal settings of the offer onto the code', async () => {
@@ -1154,6 +1211,20 @@ describe('GiftCodeService', () => {
       expect(prisma.giftCode.findMany).toHaveBeenCalledWith({
         where: { buyerId: 'user-1' },
         orderBy: { createdAt: 'desc' },
+      });
+    });
+  });
+
+  describe('isRedeemedForInvoiceItem', () => {
+    it('tells whether the code of a line was redeemed', async () => {
+      const { service, prisma } = setup();
+      prisma.giftCode.count.mockResolvedValue(1);
+
+      await expect(service.isRedeemedForInvoiceItem('item-1')).resolves.toBe(
+        true
+      );
+      expect(prisma.giftCode.count).toHaveBeenCalledWith({
+        where: { invoiceItemId: 'item-1', redeemedAt: { not: null } },
       });
     });
   });

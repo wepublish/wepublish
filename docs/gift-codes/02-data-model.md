@@ -290,8 +290,9 @@ eingelöst = `redeemed`, storniert = `canceled`, abgelaufen = `expired`.
 - `issuedAt`, `expiresAt`: `GiftCodeService.issueForInvoiceItem` sets them in
   one transaction, `where {invoiceItemId, issuedAt: null, canceledAt: null}`.
   `issuedAt` is the invoice's `paidAt`. `expiresAt` is `paidAt` plus the
-  window, or null. A purchased code is always created unissued; only the
-  paid invoice issues it ([D39](decisions.md#d39-codes-are-issued-and-shown-only-once-paid)).
+  window, or null. A purchased code is created unissued and the paid invoice
+  issues it, unless the offer has `issueBeforePayment`; then `attach` issues
+  it at the order ([D47](decisions.md#d47-offers-may-issue-and-redeem-codes-before-payment)).
 - `canceledAt`, `cancellationReason`: `cancelForInvoiceItem` (chargeback,
   invoice canceled) `where {invoiceItemId, canceledAt: null}`, or `cancel`
   (manual) `where {id, canceledAt: null, redeemedAt: null}`, which also

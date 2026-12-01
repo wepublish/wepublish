@@ -65,6 +65,8 @@ const offer = {
   redemptionMailTemplateId: null,
   successPageId: 'page-thanks',
   failPageId: null,
+  issueBeforePayment: true,
+  redeemBeforePayment: false,
 };
 
 const mailTemplates = [
@@ -272,6 +274,8 @@ describe('GiftCodeOfferEditView', () => {
           redemptionMailTemplateId: null,
           successPageId: 'page-thanks',
           failPageId: null,
+          issueBeforePayment: true,
+          redeemBeforePayment: false,
         },
       })
     );

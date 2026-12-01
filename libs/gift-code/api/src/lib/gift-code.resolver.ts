@@ -160,7 +160,7 @@ export class GiftCodeResolver {
   @ResolveField(() => String, {
     nullable: true,
     description:
-      'Only visible to admins and to the buyer of an issued, uncanceled code whose purchase is paid.',
+      'Only visible to admins and to the buyer of an issued, uncanceled code whose purchase is paid, or whose offer issues codes before payment.',
   })
   public async code(
     @Parent() giftCode: PGiftCode,
@@ -175,6 +175,12 @@ export class GiftCodeResolver {
 
     if (!isBuyer || !giftCode.issuedAt || giftCode.canceledAt) {
       return null;
+    }
+
+    const offer = await this.offers.load(giftCode.offerId);
+
+    if (offer?.issueBeforePayment) {
+      return formatGiftCode(giftCode.code);
     }
 
     const purchase = await this.purchaseOf(giftCode);

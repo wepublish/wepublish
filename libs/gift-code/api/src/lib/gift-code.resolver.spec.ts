@@ -245,6 +245,19 @@ describe('GiftCodeResolver', () => {
       expect(purchases.load).toHaveBeenCalledWith('item-1');
     });
 
+    it('is shown to the buyer before payment when the offer issues codes before payment', async () => {
+      const { resolver, offers } = setup();
+      offers.load.mockResolvedValue({
+        id: 'offer-1',
+        issueBeforePayment: true,
+      });
+
+      expect(await resolver.code(giftCode(), session('buyer-1'))).toBe(
+        'ABCD-EFGH-JKMN'
+      );
+      expect(offers.load).toHaveBeenCalledWith('offer-1');
+    });
+
     it('is shown formatted to the buyer once the purchase invoice is paid', async () => {
       const { resolver, purchases } = setup();
       purchases.load.mockResolvedValue(paidPurchase);

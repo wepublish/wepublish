@@ -26,6 +26,8 @@ export const giftCodeOfferView = formView(giftCodeOfferSchema, {
         'redemptionWindowMonths',
         'paymentMethodIds',
         'allowDiscountCodes',
+        'issueBeforePayment',
+        'redeemBeforePayment',
         'autoRenew',
         'renewalPaymentMethodId',
       ],

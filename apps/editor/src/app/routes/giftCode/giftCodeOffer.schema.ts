@@ -58,6 +58,14 @@ const giftCodeOfferFields = z.object({
     label: 'giftCodeOffer.form.allowDiscountCodes',
     helperText: 'giftCodeOffer.form.allowDiscountCodesHelp',
   }),
+  issueBeforePayment: z.boolean().meta({
+    label: 'giftCodeOffer.form.issueBeforePayment',
+    helperText: 'giftCodeOffer.form.issueBeforePaymentHelp',
+  }),
+  redeemBeforePayment: z.boolean().meta({
+    label: 'giftCodeOffer.form.redeemBeforePayment',
+    helperText: 'giftCodeOffer.form.redeemBeforePaymentHelp',
+  }),
   autoRenew: z.boolean().meta({ label: 'giftCodeOffer.form.autoRenew' }),
   renewalPaymentMethodId: z.string().nullish().meta({
     label: 'giftCodeOffer.form.renewalPaymentMethod',
@@ -115,6 +123,8 @@ export const fromGiftCodeOffer = (
   allowDiscountCodes: offer.allowDiscountCodes,
   autoRenew: offer.autoRenew,
   renewalPaymentMethodId: offer.renewalPaymentMethodId ?? null,
+  issueBeforePayment: offer.issueBeforePayment,
+  redeemBeforePayment: offer.redeemBeforePayment,
   purchaseMailTemplateId: offer.purchaseMailTemplateId ?? null,
   redemptionMailTemplateId: offer.redemptionMailTemplateId ?? null,
   successPageId: offer.successPageId ?? null,
@@ -138,6 +148,8 @@ export const toGiftCodeOfferVariables = ({
   redemptionMailTemplateId,
   successPageId,
   failPageId,
+  issueBeforePayment,
+  redeemBeforePayment,
 }: FormOutput<
   typeof giftCodeOfferSchema
 >): CreateGiftCodeOfferMutationVariables => ({
@@ -157,4 +169,6 @@ export const toGiftCodeOfferVariables = ({
   redemptionMailTemplateId: redemptionMailTemplateId || null,
   successPageId: successPageId || null,
   failPageId: failPageId || null,
+  issueBeforePayment,
+  redeemBeforePayment: issueBeforePayment && redeemBeforePayment,
 });

@@ -2027,7 +2027,7 @@ type GiftCode implements HasMemberPlanLc {
   cancellationReason: GiftCodeCancellationReason
 
   """
-  Only visible to admins and to the buyer of an issued, uncanceled code whose purchase is paid.
+  Only visible to admins and to the buyer of an issued, uncanceled code whose purchase is paid, or whose offer issues codes before payment.
   """
   code: String
   createdAt: DateTime!
@@ -2102,6 +2102,9 @@ type GiftCodeOffer implements HasImage & HasMemberPlanLc {
   id: String!
   image: Image
   imageID: String
+
+  """Whether codes are issued and mailed at the order instead of once paid."""
+  issueBeforePayment: Boolean!
   memberPlan: MemberPlan!
   memberPlanId: String!
   modifiedAt: DateTime!
@@ -2123,6 +2126,9 @@ type GiftCodeOffer implements HasImage & HasMemberPlanLc {
   Mail template sent to the buyer once the code is issued. None, no mail.
   """
   purchaseMailTemplateId: String
+
+  """Whether codes can be redeemed before the purchase is paid."""
+  redeemBeforePayment: Boolean!
 
   """Mail template sent to the reader who redeemed a code. None, no mail."""
   redemptionMailTemplateId: String
@@ -4255,6 +4261,7 @@ type Mutation {
     """Page the buyer lands on when the payment failed. None, the profile."""
     failPageId: String
     imageID: String
+    issueBeforePayment: Boolean
     memberPlanId: String!
     name: String!
     paymentMethodIds: [String!]!
@@ -4269,6 +4276,7 @@ type Mutation {
     Mail template sent to the buyer once the code is issued. None, no mail.
     """
     purchaseMailTemplateId: String
+    redeemBeforePayment: Boolean
 
     """Mail template sent to the reader who redeemed a code. None, no mail."""
     redemptionMailTemplateId: String
@@ -5054,6 +5062,7 @@ type Mutation {
     failPageId: String
     id: String!
     imageID: String
+    issueBeforePayment: Boolean
     memberPlanId: String
     name: String
     paymentMethodIds: [String!]
@@ -5068,6 +5077,7 @@ type Mutation {
     Mail template sent to the buyer once the code is issued. None, no mail.
     """
     purchaseMailTemplateId: String
+    redeemBeforePayment: Boolean
 
     """Mail template sent to the reader who redeemed a code. None, no mail."""
     redemptionMailTemplateId: String

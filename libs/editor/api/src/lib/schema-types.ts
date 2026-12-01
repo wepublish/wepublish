@@ -1946,7 +1946,7 @@ export type GiftCode = HasMemberPlanLc & {
   buyerId?: Maybe<Scalars['String']['output']>;
   canceledAt?: Maybe<Scalars['DateTime']['output']>;
   cancellationReason?: Maybe<GiftCodeCancellationReason>;
-  /** Only visible to admins and to the buyer of an issued, uncanceled code whose purchase is paid. */
+  /** Only visible to admins and to the buyer of an issued, uncanceled code whose purchase is paid, or whose offer issues codes before payment. */
   code?: Maybe<Scalars['String']['output']>;
   createdAt: Scalars['DateTime']['output'];
   /** The admin who created the code. Only visible to admins. */
@@ -2008,6 +2008,8 @@ export type GiftCodeOffer = HasImage & HasMemberPlanLc & {
   id: Scalars['String']['output'];
   image?: Maybe<Image>;
   imageID?: Maybe<Scalars['String']['output']>;
+  /** Whether codes are issued and mailed at the order instead of once paid. */
+  issueBeforePayment: Scalars['Boolean']['output'];
   memberPlan: MemberPlan;
   memberPlanId: Scalars['String']['output'];
   modifiedAt: Scalars['DateTime']['output'];
@@ -2021,6 +2023,8 @@ export type GiftCodeOffer = HasImage & HasMemberPlanLc & {
   price: Scalars['Int']['output'];
   /** Mail template sent to the buyer once the code is issued. None, no mail. */
   purchaseMailTemplateId?: Maybe<Scalars['String']['output']>;
+  /** Whether codes can be redeemed before the purchase is paid. */
+  redeemBeforePayment: Scalars['Boolean']['output'];
   /** Mail template sent to the reader who redeemed a code. None, no mail. */
   redemptionMailTemplateId?: Maybe<Scalars['String']['output']>;
   redemptionWindowMonths?: Maybe<Scalars['Int']['output']>;
@@ -4575,12 +4579,14 @@ export type MutationCreateGiftCodeOfferArgs = {
   description?: InputMaybe<Scalars['RichText']['input']>;
   failPageId?: InputMaybe<Scalars['String']['input']>;
   imageID?: InputMaybe<Scalars['String']['input']>;
+  issueBeforePayment?: InputMaybe<Scalars['Boolean']['input']>;
   memberPlanId: Scalars['String']['input'];
   name: Scalars['String']['input'];
   paymentMethodIds: Array<Scalars['String']['input']>;
   periodicity: PaymentPeriodicity;
   price: Scalars['Int']['input'];
   purchaseMailTemplateId?: InputMaybe<Scalars['String']['input']>;
+  redeemBeforePayment?: InputMaybe<Scalars['Boolean']['input']>;
   redemptionMailTemplateId?: InputMaybe<Scalars['String']['input']>;
   redemptionWindowMonths?: InputMaybe<Scalars['Int']['input']>;
   renewalPaymentMethodId?: InputMaybe<Scalars['String']['input']>;
@@ -5850,12 +5856,14 @@ export type MutationUpdateGiftCodeOfferArgs = {
   failPageId?: InputMaybe<Scalars['String']['input']>;
   id: Scalars['String']['input'];
   imageID?: InputMaybe<Scalars['String']['input']>;
+  issueBeforePayment?: InputMaybe<Scalars['Boolean']['input']>;
   memberPlanId?: InputMaybe<Scalars['String']['input']>;
   name?: InputMaybe<Scalars['String']['input']>;
   paymentMethodIds?: InputMaybe<Array<Scalars['String']['input']>>;
   periodicity?: InputMaybe<PaymentPeriodicity>;
   price?: InputMaybe<Scalars['Int']['input']>;
   purchaseMailTemplateId?: InputMaybe<Scalars['String']['input']>;
+  redeemBeforePayment?: InputMaybe<Scalars['Boolean']['input']>;
   redemptionMailTemplateId?: InputMaybe<Scalars['String']['input']>;
   redemptionWindowMonths?: InputMaybe<Scalars['Int']['input']>;
   renewalPaymentMethodId?: InputMaybe<Scalars['String']['input']>;

@@ -3337,6 +3337,9 @@ model GiftCodeOffer {
   redemptionMailTemplateId String?
   redemptionMailTemplate   MailTemplate? @relation("GiftCodeOfferRedemptionMail", fields: [redemptionMailTemplateId], references: [id], onDelete: Restrict)
 
+  issueBeforePayment  Boolean @default(false)
+  redeemBeforePayment Boolean @default(false)
+
   // Where the buyer lands after paying. None, the profile.
   successPageId String?
   successPage   Page?   @relation("GiftCodeOfferSuccessPage", fields: [successPageId], references: [id], onDelete: SetNull)

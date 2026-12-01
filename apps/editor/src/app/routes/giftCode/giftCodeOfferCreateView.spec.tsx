@@ -440,9 +440,43 @@ describe('GiftCodeOfferCreateView', () => {
           redemptionMailTemplateId: null,
           successPageId: null,
           failPageId: null,
+          issueBeforePayment: false,
+          redeemBeforePayment: false,
         },
       })
     );
+  });
+
+  describe('before payment', () => {
+    const issueEarly = () =>
+      screen.getByRole('checkbox', {
+        name: 'giftCodeOffer.form.issueBeforePayment',
+      });
+    const redeemEarly = () =>
+      screen.getByRole('checkbox', {
+        name: 'giftCodeOffer.form.redeemBeforePayment',
+      });
+
+    it('waits for the payment by default', () => {
+      renderView();
+
+      expect(issueEarly()).not.toBeChecked();
+      expect(redeemEarly()).not.toBeChecked();
+    });
+
+    it('only lets codes be redeemed early once they are issued early', () => {
+      renderView();
+
+      expect(redeemEarly()).toBeDisabled();
+
+      fireEvent.click(issueEarly());
+      expect(redeemEarly()).toBeEnabled();
+
+      fireEvent.click(redeemEarly());
+      fireEvent.click(issueEarly());
+      expect(redeemEarly()).not.toBeChecked();
+      expect(redeemEarly()).toBeDisabled();
+    });
   });
 
   describe('automatic renewal', () => {
