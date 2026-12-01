@@ -21,6 +21,7 @@ import {
   MdPerson,
 } from 'react-icons/md';
 import { isBexioMethod, isSepaMethod } from '../invoice-list/invoice-list';
+import { SubscriptionListItemActions } from '../subscription-list/subscription-actions';
 import {
   SubscriptionListItemContent,
   SubscriptionListItemMeta,
@@ -77,6 +78,11 @@ export const GiftCodeListItem = ({
   const [error, setError] = useState<Error>();
   const callAction = useAsyncAction(setLoading, setError);
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const showPay =
+    !paid &&
+    !!onPay &&
+    !isSepaMethod(paymentMethod) &&
+    !isBexioMethod(paymentMethod);
 
   return (
     <SubscriptionListItemWrapper>
@@ -158,27 +164,28 @@ export const GiftCodeListItem = ({
           <Alert severity="warning">{t('invoice.bexioWarning')}</Alert>
         )}
 
-        {!paid &&
-          onPay &&
-          !isSepaMethod(paymentMethod) &&
-          !isBexioMethod(paymentMethod) && (
-            <Button
-              onClick={callAction(onPay)}
-              disabled={loading}
-            >
-              {t('invoice.payNow')}
-            </Button>
-          )}
+        {(showPay || onCancel) && (
+          <SubscriptionListItemActions>
+            {onCancel && (
+              <Button
+                variant="text"
+                color="secondary"
+                onClick={() => setConfirmCancel(true)}
+                disabled={loading}
+              >
+                {t('giftCode.profile.cancel')}
+              </Button>
+            )}
 
-        {onCancel && (
-          <Button
-            variant="text"
-            color="secondary"
-            onClick={() => setConfirmCancel(true)}
-            disabled={loading}
-          >
-            {t('giftCode.profile.cancel')}
-          </Button>
+            {showPay && (
+              <Button
+                onClick={callAction(onPay)}
+                disabled={loading}
+              >
+                {t('invoice.payNow')}
+              </Button>
+            )}
+          </SubscriptionListItemActions>
         )}
       </SubscriptionListItemContent>
 
