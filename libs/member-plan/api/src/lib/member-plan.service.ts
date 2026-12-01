@@ -16,26 +16,26 @@ import {
   UpdateMemberPlanInput,
 } from './member-plan.model';
 import { MemberPlanDataloader } from './member-plan.dataloader';
+import { NamespacedCache, NamespaceResets } from '@wepublish/kv-ttl-cache/api';
+import { PublicContentCacheInvalidator } from '@wepublish/public-content-cache/api';
 import {
-  KvTtlCacheService,
-  PublicContentCacheInvalidator,
-} from '@wepublish/kv-ttl-cache/api';
-
-const CACHE_NAMESPACE = 'member-plans';
-const CACHE_TTL_SECONDS = 300;
+  MEMBER_PLAN_CACHE_NAMESPACE,
+  MEMBER_PLAN_CACHE_TTL_SECONDS,
+} from './member-plan-cache';
 
 @Injectable()
 export class MemberPlanService {
   constructor(
     private prisma: PrismaClient,
-    private kv: KvTtlCacheService,
+    private kv: NamespacedCache,
+    private resets: NamespaceResets,
     private publicContentCache: PublicContentCacheInvalidator
   ) {}
 
   @PrimeDataLoader(MemberPlanDataloader)
   async getMemberPlanBySlug(slug: string) {
     return this.kv.getOrLoadNs(
-      CACHE_NAMESPACE,
+      MEMBER_PLAN_CACHE_NAMESPACE,
       `slug:${slug}`,
       () =>
         this.prisma.memberPlan.findFirst({
@@ -47,17 +47,17 @@ export class MemberPlanService {
             periodicityPricing: true,
           },
         }),
-      CACHE_TTL_SECONDS
+      MEMBER_PLAN_CACHE_TTL_SECONDS
     );
   }
 
   @PrimeDataLoader(MemberPlanDataloader)
   async getMemberPlans(args: MemberPlanListArgs) {
     return this.kv.getOrLoadNs(
-      CACHE_NAMESPACE,
+      MEMBER_PLAN_CACHE_NAMESPACE,
       `list:${JSON.stringify(args)}`,
       () => this.loadMemberPlans(args),
-      CACHE_TTL_SECONDS
+      MEMBER_PLAN_CACHE_TTL_SECONDS
     );
   }
 
@@ -112,7 +112,7 @@ export class MemberPlanService {
   @PrimeDataLoader(MemberPlanDataloader)
   async getActiveMemberPlans() {
     return this.kv.getOrLoadNs(
-      CACHE_NAMESPACE,
+      MEMBER_PLAN_CACHE_NAMESPACE,
       'active',
       () =>
         this.prisma.memberPlan.findMany({
@@ -124,7 +124,7 @@ export class MemberPlanService {
             periodicityPricing: true,
           },
         }),
-      CACHE_TTL_SECONDS
+      MEMBER_PLAN_CACHE_TTL_SECONDS
     );
   }
 
@@ -161,8 +161,8 @@ export class MemberPlanService {
         input.defaultPaymentPeriodicity === null ?
           null
         : ((input.defaultPaymentPeriodicity as
-            | PaymentPeriodicity
-            | undefined) ?? existingMemberPlan.defaultPaymentPeriodicity),
+            PaymentPeriodicity | undefined) ??
+          existingMemberPlan.defaultPaymentPeriodicity),
 
       availablePaymentMethods:
         availablePaymentMethods ?? existingMemberPlan.availablePaymentMethods,
@@ -263,18 +263,41 @@ export class MemberPlanService {
   }
 
   async deleteMemberPlan(id: string) {
-    const memberPlan = await this.prisma.memberPlan.delete({
-      where: {
-        id,
-      },
-    });
+    // The database would only clear the plan of its flows. A flow that is
+    // neither the default one nor a plan's stops every automatic message, so
+    // the plan's flows go with it; their intervals follow by cascade. A plan
+    // still in use is refused by the transaction as a whole, which keeps the
+    // flows too.
+    const [, memberPlan] = await this.prisma
+      .$transaction([
+        this.prisma.subscriptionFlow.deleteMany({
+          where: { memberPlanId: id, default: false },
+        }),
+        this.prisma.memberPlan.delete({
+          where: {
+            id,
+          },
+        }),
+      ])
+      .catch(error => {
+        if (
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          error.code === 'P2003'
+        ) {
+          throw new BadRequestException(
+            'This member plan is still used by subscriptions or gift codes and cannot be deleted.'
+          );
+        }
+
+        throw error;
+      });
     await this.forgetMemberPlans();
 
     return memberPlan;
   }
 
   private async forgetMemberPlans() {
-    await this.kv.resetNamespace(CACHE_NAMESPACE);
+    await this.resets.reset(MEMBER_PLAN_CACHE_NAMESPACE);
     await this.publicContentCache.invalidate('paywalls');
   }
 }
@@ -402,6 +425,7 @@ function toPeriodicityPriceCreate({
   amountMin,
   amountTarget,
   amountMax,
+  printIssues,
 }: PeriodicityPriceInput): Prisma.MemberPlanPeriodicityPriceCreateManyMemberPlanInput {
   return {
     periodicity,
@@ -409,6 +433,7 @@ function toPeriodicityPriceCreate({
     amountMin: amountMin ?? null,
     amountTarget: amountTarget ?? null,
     amountMax: amountMax ?? null,
+    printIssues: printIssues ?? null,
   };
 }
 

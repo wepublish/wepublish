@@ -8,7 +8,7 @@ import { ContentWrapper } from '@wepublish/content/website';
 import { ArticleListWrapper } from '@wepublish/article/website';
 import { useMemo } from 'react';
 import { capitalize } from '@mui/material';
-import Head from 'next/head';
+import { isEmptyRichtext } from '@wepublish/richtext';
 import { useTranslation } from 'react-i18next';
 
 export const TagWrapper = styled(ContentWrapper)`
@@ -35,6 +35,7 @@ export function Tag({
   onVariablesChange,
 }: BuilderTagProps) {
   const {
+    Head,
     ArticleList,
     elements: { Alert, Pagination, H2 },
     blocks: { RichText },
@@ -60,7 +61,7 @@ export function Tag({
     return;
   }
 
-  const canonicalUrl = `/a/tag/${tag}`;
+  const canonicalUrl = `/a/tag/${tag.tag}`;
 
   return (
     <TagWrapper className={className}>
@@ -69,7 +70,7 @@ export function Tag({
       <TagTitleWrapper>
         <H2 component={TagTitle}>{capitalize(tag.tag ?? '')}</H2>
 
-        {!!tag.description?.content?.length && (
+        {tag.description && !isEmptyRichtext(tag.description) && (
           <RichText richText={tag.description} />
         )}
       </TagTitleWrapper>

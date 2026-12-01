@@ -13,12 +13,16 @@ import {
   BuilderQuoteBlockProps,
   BuilderRichTextBlockProps,
   BuilderSubscribeBlockProps,
+  BuilderRedeemGiftCodeBlockProps,
+  BuilderGiftCodeOffersBlockProps,
   BuilderTitleBlockProps,
   useWebsiteBuilder,
 } from '@wepublish/website/builder';
 import { isFlexBlock } from './nested-blocks/flex-block';
 import { isHtmlBlock } from './html/html-block';
 import { isSubscribeBlock } from './subscribe/subscribe-block';
+import { isRedeemGiftCodeBlock } from './gift-code/redeem-gift-code-block';
+import { isGiftCodeOffersBlock } from './gift-code/gift-code-offers-block';
 import { isMailchimpFormBlock } from './mailchimp-form/mailchimp-form-block';
 import { isImageBlock } from './image/image-block';
 import { isQuoteBlock } from './quote/quote-block';
@@ -64,7 +68,7 @@ import { isTeaserSlotsBlock } from './teaser/teaser-slots-block';
 import { css } from '@emotion/react';
 
 export const BlockRenderer = memo(
-  ({ block, className }: BuilderBlockRendererProps) => {
+  ({ block, className, type, level }: BuilderBlockRendererProps) => {
     const { blocks, blockStyles } = useWebsiteBuilder();
 
     const emptyBlockCss = css`
@@ -416,6 +420,24 @@ export const BlockRenderer = memo(
           ),
         ],
         [
+          isRedeemGiftCodeBlock,
+          block => (
+            <blocks.RedeemGiftCode
+              {...(block as BuilderRedeemGiftCodeBlockProps)}
+              className={className}
+            />
+          ),
+        ],
+        [
+          isGiftCodeOffersBlock,
+          block => (
+            <blocks.GiftCodeOffers
+              {...(block as BuilderGiftCodeOffersBlockProps)}
+              className={className}
+            />
+          ),
+        ],
+        [
           isMailchimpFormBlock,
           block => (
             <blocks.MailchimpForm
@@ -466,6 +488,8 @@ export const BlockRenderer = memo(
             <blocks.FlexBlock
               {...(block as BuilderFlexBlockProps)}
               className={className}
+              type={type}
+              level={level}
             />
           ),
         ],

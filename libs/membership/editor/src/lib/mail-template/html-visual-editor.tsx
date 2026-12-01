@@ -1,4 +1,4 @@
-import { ReactNode, useEffect } from 'react';
+import { KeyboardEvent, ReactNode, useEffect, useId } from 'react';
 import { forwardRef, memo, useImperativeHandle, useRef, useState } from 'react';
 import {
   Box,
@@ -45,6 +45,12 @@ import {
 } from 'react-icons/md';
 import { useTranslation } from 'react-i18next';
 import { MailColorPicker } from './color-picker';
+import {
+  BAND_SELECTOR,
+  bandDocument,
+  cleanEditorMarkup,
+  serializeBand,
+} from './letter-band-frame';
 import { appendJwtParam, hasJwtParam, JWT_QUERY_PARAM } from './mail-html';
 
 type Device = 'desktop' | 'tablet' | 'mobile';
@@ -121,6 +127,52 @@ const SQUARE_BUTTON_SX = {
   height: CONTROL_SIZE,
   p: 0,
 } as const;
+
+const FORMAT_COMMANDS = [
+  'bold',
+  'italic',
+  'underline',
+  'strikeThrough',
+  'insertUnorderedList',
+  'insertOrderedList',
+  'justifyLeft',
+  'justifyCenter',
+  'justifyRight',
+] as const;
+
+type FormatState = {
+  commands: Partial<Record<string, boolean>>;
+  block: string;
+};
+
+const TOOLBAR_KEYS = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
+
+const moveToolbarFocus = (event: KeyboardEvent<HTMLElement>) => {
+  if (!TOOLBAR_KEYS.includes(event.key)) {
+    return;
+  }
+
+  const controls = Array.from(
+    event.currentTarget.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), [role="button"]:not([aria-disabled="true"])'
+    )
+  );
+  const index = controls.indexOf(
+    event.currentTarget.ownerDocument.activeElement as HTMLElement
+  );
+
+  if (index === -1) {
+    return;
+  }
+
+  event.preventDefault();
+  const next =
+    event.key === 'Home' ? 0
+    : event.key === 'End' ? controls.length - 1
+    : (index + (event.key === 'ArrowRight' ? 1 : -1) + controls.length) %
+      controls.length;
+  controls[next]?.focus();
+};
 
 const LABEL_BUTTON_SX = {
   minWidth: CONTROL_SIZE,
@@ -221,6 +273,12 @@ export interface HtmlVisualEditorProps {
    * in an iframe, so they never surface as focus events on the host page.
    */
   onActivate?: () => void;
+  /**
+   * Edits a band of letter stationery instead of an email: the value is an
+   * html fragment, shown on a sheet as wide as the printed one, and the email
+   * only tools (device widths, buttons, login links) are left out.
+   */
+  band?: { heightMm: number };
 }
 
 const EDITABLE_SELECTOR = '.mail-body';
@@ -231,26 +289,9 @@ const EDITOR_STYLE_ID = '__wepublish_editor_only';
 const serializeDocument = (doc: Document): string => {
   const clone = doc.documentElement.cloneNode(true) as HTMLElement;
 
-  // Remove browser-extension injected nodes (e.g. Grammarly) that otherwise
-  // leak into the saved/sent template HTML.
-  clone
-    .querySelectorAll(
-      'grammarly-desktop-integration, [data-grammarly-shadow-root]'
-    )
-    .forEach(el => el.remove());
-
-  // Strip editor-only and extension-injected attributes.
-  clone.querySelectorAll('*').forEach(el => {
-    Array.from(el.attributes).forEach(attr => {
-      if (
-        /^data-(new-)?gr/i.test(attr.name) ||
-        attr.name === 'spellcheck' ||
-        attr.name === 'contenteditable'
-      ) {
-        el.removeAttribute(attr.name);
-      }
-    });
-  });
+  // Editor-only and extension-injected nodes and attributes (e.g. Grammarly)
+  // would otherwise leak into the saved/sent template HTML.
+  cleanEditorMarkup(clone);
 
   // Remove the editor-only style and any empty style tags.
   clone.querySelector(`#${EDITOR_STYLE_ID}`)?.remove();
@@ -307,7 +348,7 @@ function JwtParamButton({
 const HtmlVisualEditorComponent = forwardRef<
   HtmlVisualEditorHandle,
   HtmlVisualEditorProps
->(function HtmlVisualEditor({ value, onChange, onActivate }, ref) {
+>(function HtmlVisualEditor({ value, onChange, onActivate, band }, ref) {
   const { t } = useTranslation();
   const [device, setDevice] = useState<Device>('desktop');
   const [linkDialog, setLinkDialog] = useState<LinkDialogState>({
@@ -336,6 +377,13 @@ const HtmlVisualEditorComponent = forwardRef<
     null
   );
   const frameRef = useRef<HTMLIFrameElement>(null);
+  const [formatState, setFormatState] = useState<FormatState>({
+    commands: {},
+    block: '',
+  });
+  const fontSizeMenuId = useId();
+  const returnFocusRef = useRef<HTMLElement | null>(null);
+  const dialogApplied = useRef(false);
 
   // The iframe listeners are registered once per load, so read the callback
   // through a ref to avoid calling a stale one.
@@ -355,14 +403,48 @@ const HtmlVisualEditorComponent = forwardRef<
     if (!doc) {
       return null;
     }
-    return doc.querySelector<HTMLElement>(EDITABLE_SELECTOR) ?? doc.body;
+    return (
+      doc.querySelector<HTMLElement>(
+        band ? BAND_SELECTOR : EDITABLE_SELECTOR
+      ) ?? doc.body
+    );
   };
 
   const emit = () => {
     const doc = getDoc();
     if (doc) {
-      onChange(serializeDocument(doc));
+      onChange(band ? serializeBand(doc) : serializeDocument(doc));
     }
+  };
+
+  const readFormatState = () => {
+    const doc = getDoc();
+    if (!doc) {
+      return;
+    }
+    try {
+      setFormatState({
+        commands: Object.fromEntries(
+          FORMAT_COMMANDS.map(command => [
+            command,
+            doc.queryCommandState(command),
+          ])
+        ),
+        block: String(doc.queryCommandValue('formatBlock') ?? '').toUpperCase(),
+      });
+    } catch {
+      setFormatState({ commands: {}, block: '' });
+    }
+  };
+
+  const restoreFocusAfterDialog = () => {
+    if (dialogApplied.current) {
+      dialogApplied.current = false;
+      getEditable()?.focus();
+      restoreSelection();
+      return;
+    }
+    returnFocusRef.current?.focus();
   };
 
   const handleLoad = () => {
@@ -382,7 +464,10 @@ const HtmlVisualEditorComponent = forwardRef<
       style.id = EDITOR_STYLE_ID;
       // Give the editable cell a comfortable minimum writing area (editor-only;
       // stripped before saving so it never affects the sent mail).
-      style.textContent = '[contenteditable]{outline:none;min-height:360px;}';
+      style.textContent =
+        band ?
+          '[contenteditable]{outline:none;}'
+        : '[contenteditable]{outline:none;min-height:360px;}';
       doc.head.appendChild(style);
     }
     try {
@@ -396,6 +481,7 @@ const HtmlVisualEditorComponent = forwardRef<
     // outside the iframe (toolbar dialogs, the placeholder picker) drops the
     // iframe's selection, and we need it back to insert at the right spot.
     doc.addEventListener('selectionchange', saveSelection);
+    doc.addEventListener('selectionchange', readFormatState);
     const activate = () => onActivateRef.current?.();
     doc.addEventListener('mousedown', activate);
     doc.addEventListener('keydown', activate);
@@ -408,8 +494,10 @@ const HtmlVisualEditorComponent = forwardRef<
       return;
     }
     getEditable()?.focus();
+    restoreSelection();
     doc.execCommand(command, false, argument);
     emit();
+    readFormatState();
   };
 
   // Walks up from the current selection to find the enclosing <a>, so an
@@ -521,6 +609,7 @@ const HtmlVisualEditorComponent = forwardRef<
     setLinkDialog(state => ({ ...state, open: false }));
 
   const applyLink = () => {
+    dialogApplied.current = true;
     const doc = getDoc();
     if (!doc) {
       closeLinkDialog();
@@ -595,6 +684,7 @@ const HtmlVisualEditorComponent = forwardRef<
     setImageDialog(state => ({ ...state, open: false }));
 
   const applyImage = () => {
+    dialogApplied.current = true;
     const doc = getDoc();
     const url = imageDialog.url.trim();
     if (!doc || !url) {
@@ -640,6 +730,7 @@ const HtmlVisualEditorComponent = forwardRef<
     setButtonDialog(state => ({ ...state, open: false }));
 
   const applyButton = () => {
+    dialogApplied.current = true;
     const doc = getDoc();
     const url = buttonDialog.url.trim();
     const text = buttonDialog.text.trim();
@@ -779,22 +870,26 @@ const HtmlVisualEditorComponent = forwardRef<
     icon: ReactNode,
     command: string,
     argument?: string
-  ) => (
-    <Tooltip title={title}>
-      <ToggleButton
-        size="small"
-        value={command + (argument ?? '')}
-        aria-label={title}
-        sx={SQUARE_BUTTON_SX}
-        onMouseDown={event => {
-          event.preventDefault();
-          exec(command, argument);
-        }}
-      >
-        {icon}
-      </ToggleButton>
-    </Tooltip>
-  );
+  ) => {
+    const isToggle = (FORMAT_COMMANDS as readonly string[]).includes(command);
+
+    return (
+      <Tooltip title={title}>
+        <ToggleButton
+          size="small"
+          value={command + (argument ?? '')}
+          aria-label={title}
+          selected={isToggle && !!formatState.commands[command]}
+          aria-pressed={isToggle ? !!formatState.commands[command] : undefined}
+          sx={SQUARE_BUTTON_SX}
+          onMouseDown={event => event.preventDefault()}
+          onClick={() => exec(command, argument)}
+        >
+          {icon}
+        </ToggleButton>
+      </Tooltip>
+    );
+  };
 
   const headingButton = (label: string, block: string, title: string) => (
     <Tooltip title={title}>
@@ -802,11 +897,10 @@ const HtmlVisualEditorComponent = forwardRef<
         size="small"
         value={block}
         aria-label={title}
+        selected={formatState.block === block}
         sx={LABEL_BUTTON_SX}
-        onMouseDown={event => {
-          event.preventDefault();
-          exec('formatBlock', block);
-        }}
+        onMouseDown={event => event.preventDefault()}
+        onClick={() => exec('formatBlock', block)}
       >
         {label}
       </ToggleButton>
@@ -814,8 +908,12 @@ const HtmlVisualEditorComponent = forwardRef<
   );
 
   return (
-    <EditorWrapper>
-      <Toolbar>
+    <EditorWrapper sx={band ? { minHeight: 0 } : undefined}>
+      <Toolbar
+        role="toolbar"
+        aria-label={t('mailTemplates.editor.toolbar')}
+        onKeyDown={moveToolbarFocus}
+      >
         {toolButton(t('mailTemplates.editor.undo', 'Undo'), <MdUndo />, 'undo')}
         {toolButton(t('mailTemplates.editor.redo', 'Redo'), <MdRedo />, 'redo')}
 
@@ -907,9 +1005,13 @@ const HtmlVisualEditorComponent = forwardRef<
             size="small"
             value="fontSize"
             aria-label={t('mailTemplates.editor.fontSize', 'Size')}
+            aria-pressed={undefined}
+            aria-haspopup="menu"
+            aria-expanded={Boolean(fontSizeAnchor)}
+            aria-controls={fontSizeAnchor ? fontSizeMenuId : undefined}
             sx={SQUARE_BUTTON_SX}
-            onMouseDown={event => {
-              event.preventDefault();
+            onMouseDown={event => event.preventDefault()}
+            onClick={event => {
               saveSelection();
               setFontSizeAnchor(event.currentTarget);
             }}
@@ -918,6 +1020,7 @@ const HtmlVisualEditorComponent = forwardRef<
           </ToggleButton>
         </Tooltip>
         <Menu
+          id={fontSizeMenuId}
           anchorEl={fontSizeAnchor}
           open={Boolean(fontSizeAnchor)}
           onClose={() => setFontSizeAnchor(null)}
@@ -955,9 +1058,12 @@ const HtmlVisualEditorComponent = forwardRef<
             size="small"
             value="link"
             aria-label={t('mailTemplates.editor.link', 'Link')}
+            aria-pressed={undefined}
+            aria-haspopup="dialog"
             sx={SQUARE_BUTTON_SX}
-            onMouseDown={event => {
-              event.preventDefault();
+            onMouseDown={event => event.preventDefault()}
+            onClick={event => {
+              returnFocusRef.current = event.currentTarget;
               openLinkDialog();
             }}
           >
@@ -970,9 +1076,12 @@ const HtmlVisualEditorComponent = forwardRef<
             size="small"
             value="image"
             aria-label={t('mailTemplates.editor.image', 'Image')}
+            aria-pressed={undefined}
+            aria-haspopup="dialog"
             sx={SQUARE_BUTTON_SX}
-            onMouseDown={event => {
-              event.preventDefault();
+            onMouseDown={event => event.preventDefault()}
+            onClick={event => {
+              returnFocusRef.current = event.currentTarget;
               openImageDialog();
             }}
           >
@@ -980,72 +1089,105 @@ const HtmlVisualEditorComponent = forwardRef<
           </ToggleButton>
         </Tooltip>
 
-        <Tooltip title={t('mailTemplates.editor.button', 'Button')}>
-          <ToggleButton
-            size="small"
-            value="button"
-            aria-label={t('mailTemplates.editor.button', 'Button')}
-            sx={SQUARE_BUTTON_SX}
-            onMouseDown={event => {
-              event.preventDefault();
-              openButtonDialog();
-            }}
-          >
-            <MdSmartButton />
-          </ToggleButton>
-        </Tooltip>
+        {!band && (
+          <Tooltip title={t('mailTemplates.editor.button', 'Button')}>
+            <ToggleButton
+              size="small"
+              value="button"
+              aria-label={t('mailTemplates.editor.button', 'Button')}
+              aria-pressed={undefined}
+              aria-haspopup="dialog"
+              sx={SQUARE_BUTTON_SX}
+              onMouseDown={event => event.preventDefault()}
+              onClick={event => {
+                returnFocusRef.current = event.currentTarget;
+                openButtonDialog();
+              }}
+            >
+              <MdSmartButton />
+            </ToggleButton>
+          </Tooltip>
+        )}
 
-        <ToolbarSpacer />
+        {!band && (
+          <>
+            <ToolbarSpacer />
 
-        <ToggleButtonGroup
-          size="small"
-          exclusive
-          value={device}
-          onChange={(_event, next: Device | null) => next && setDevice(next)}
-        >
-          <Tooltip title={t('mailTemplates.editor.desktop', 'Desktop')}>
-            <ToggleButton
-              value="desktop"
-              aria-label={t('mailTemplates.editor.desktop', 'Desktop')}
-              sx={SQUARE_BUTTON_SX}
+            <ToggleButtonGroup
+              size="small"
+              exclusive
+              value={device}
+              onChange={(_event, next: Device | null) =>
+                next && setDevice(next)
+              }
             >
-              <MdLaptopMac />
-            </ToggleButton>
-          </Tooltip>
-          <Tooltip title={t('mailTemplates.editor.tablet', 'Tablet')}>
-            <ToggleButton
-              value="tablet"
-              aria-label={t('mailTemplates.editor.tablet', 'Tablet')}
-              sx={SQUARE_BUTTON_SX}
-            >
-              <MdTabletMac />
-            </ToggleButton>
-          </Tooltip>
-          <Tooltip title={t('mailTemplates.editor.mobile', 'Mobile')}>
-            <ToggleButton
-              value="mobile"
-              aria-label={t('mailTemplates.editor.mobile', 'Mobile')}
-              sx={SQUARE_BUTTON_SX}
-            >
-              <MdPhoneIphone />
-            </ToggleButton>
-          </Tooltip>
-        </ToggleButtonGroup>
+              <Tooltip title={t('mailTemplates.editor.desktop', 'Desktop')}>
+                <ToggleButton
+                  value="desktop"
+                  aria-label={t('mailTemplates.editor.desktop', 'Desktop')}
+                  sx={SQUARE_BUTTON_SX}
+                >
+                  <MdLaptopMac />
+                </ToggleButton>
+              </Tooltip>
+              <Tooltip title={t('mailTemplates.editor.tablet', 'Tablet')}>
+                <ToggleButton
+                  value="tablet"
+                  aria-label={t('mailTemplates.editor.tablet', 'Tablet')}
+                  sx={SQUARE_BUTTON_SX}
+                >
+                  <MdTabletMac />
+                </ToggleButton>
+              </Tooltip>
+              <Tooltip title={t('mailTemplates.editor.mobile', 'Mobile')}>
+                <ToggleButton
+                  value="mobile"
+                  aria-label={t('mailTemplates.editor.mobile', 'Mobile')}
+                  sx={SQUARE_BUTTON_SX}
+                >
+                  <MdPhoneIphone />
+                </ToggleButton>
+              </Tooltip>
+            </ToggleButtonGroup>
+          </>
+        )}
       </Toolbar>
-      <Canvas>
-        <DeviceFrame sx={{ maxWidth: DEVICE_WIDTH[device] }}>
+      <Canvas sx={band ? { justifyContent: 'flex-start' } : undefined}>
+        <DeviceFrame
+          sx={
+            band ?
+              // A sheet wider than the window scrolls instead of being cut.
+              { width: '210mm', flexShrink: 0, margin: '0 auto' }
+            : { maxWidth: DEVICE_WIDTH[device] }
+          }
+        >
           <Frame
             ref={frameRef}
             title={t('mailTemplates.editor.frameTitle')}
             sandbox="allow-same-origin"
-            srcDoc={value}
+            srcDoc={
+              band ?
+                bandDocument(
+                  value,
+                  band.heightMm,
+                  t('mailTemplates.editor.bandCutOff')
+                )
+              : value
+            }
             onLoad={handleLoad}
+            style={
+              band ?
+                { minHeight: 0, height: `${band.heightMm + 15}mm` }
+              : undefined
+            }
           />
         </DeviceFrame>
       </Canvas>
       <Dialog
         open={linkDialog.open}
         onClose={closeLinkDialog}
+        disableRestoreFocus
+        slotProps={{ transition: { onExited: restoreFocusAfterDialog } }}
         fullWidth
         maxWidth="sm"
       >
@@ -1065,10 +1207,12 @@ const HtmlVisualEditorComponent = forwardRef<
                 setLinkDialog(state => ({ ...state, url: event.target.value }))
               }
             />
-            <JwtParamButton
-              url={linkDialog.url}
-              onAppend={url => setLinkDialog(state => ({ ...state, url }))}
-            />
+            {!band && (
+              <JwtParamButton
+                url={linkDialog.url}
+                onAppend={url => setLinkDialog(state => ({ ...state, url }))}
+              />
+            )}
             <TextField
               fullWidth
               label={t('mailTemplates.editor.linkText', 'Link text')}
@@ -1108,6 +1252,16 @@ const HtmlVisualEditorComponent = forwardRef<
       <Dialog
         open={imageDialog.open && !libraryOpen}
         onClose={closeImageDialog}
+        disableRestoreFocus
+        slotProps={{
+          transition: {
+            onExited: () => {
+              if (!libraryOpen) {
+                restoreFocusAfterDialog();
+              }
+            },
+          },
+        }}
         fullWidth
         maxWidth="sm"
       >
@@ -1174,10 +1328,12 @@ const HtmlVisualEditorComponent = forwardRef<
                 }))
               }
             />
-            <JwtParamButton
-              url={imageDialog.link}
-              onAppend={link => setImageDialog(state => ({ ...state, link }))}
-            />
+            {!band && (
+              <JwtParamButton
+                url={imageDialog.link}
+                onAppend={link => setImageDialog(state => ({ ...state, link }))}
+              />
+            )}
           </Stack>
         </DialogContent>
         <DialogActions>
@@ -1195,6 +1351,8 @@ const HtmlVisualEditorComponent = forwardRef<
       <Dialog
         open={buttonDialog.open}
         onClose={closeButtonDialog}
+        disableRestoreFocus
+        slotProps={{ transition: { onExited: restoreFocusAfterDialog } }}
         fullWidth
         maxWidth="sm"
       >
@@ -1230,10 +1388,12 @@ const HtmlVisualEditorComponent = forwardRef<
                 }))
               }
             />
-            <JwtParamButton
-              url={buttonDialog.url}
-              onAppend={url => setButtonDialog(state => ({ ...state, url }))}
-            />
+            {!band && (
+              <JwtParamButton
+                url={buttonDialog.url}
+                onAppend={url => setButtonDialog(state => ({ ...state, url }))}
+              />
+            )}
             <Stack
               spacing={2}
               sx={{

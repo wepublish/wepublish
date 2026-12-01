@@ -4,7 +4,13 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, PrismaClient, Subscription } from '@prisma/client';
+import {
+  PaymentState,
+  Prisma,
+  PrismaClient,
+  Subscription,
+  User,
+} from '@prisma/client';
 import {
   getMaxTake,
   graphQLSortOrderToPrisma,
@@ -26,12 +32,15 @@ import {
 } from './subscription.model';
 import { MemberContextService } from '../legacy/member-context.service';
 import {
+  InvoiceWithItems,
   PAYMENT_METHOD_CONFIG,
   PaymentMethodConfig,
 } from '@wepublish/payment/api';
+import { FeaturesService } from '@wepublish/features/api';
+import { InvoiceDeliveryService } from '../periodic-job/invoice-delivery.service';
 import { SubscriptionWithRelations } from '../legacy/member-context';
-import { unselectPassword } from '@wepublish/authentication/api';
 import { mapSubscriptionsAsCsv } from './subscription-as-csv';
+import { legacySubscriptionWhere } from './legacy-subscription';
 
 @Injectable()
 export class SubscriptionService {
@@ -39,7 +48,9 @@ export class SubscriptionService {
     private prisma: PrismaClient,
     private memberContext: MemberContextService,
     @Inject(PAYMENT_METHOD_CONFIG)
-    private paymentMethodConfig: PaymentMethodConfig
+    private paymentMethodConfig: PaymentMethodConfig,
+    private features: FeaturesService,
+    private invoiceDelivery: InvoiceDeliveryService
   ) {}
 
   @PrimeDataLoader(SubscriptionDataloader)
@@ -179,7 +190,7 @@ export class SubscriptionService {
         periods: true,
         memberPlan: true,
         user: {
-          select: unselectPassword,
+          include: { address: true, paymentProviderCustomers: true },
         },
         paymentMethod: true,
         invoices: {
@@ -199,9 +210,87 @@ export class SubscriptionService {
 
   @PrimeDataLoader(SubscriptionDataloader)
   async createSubscription(input: CreatePublicSubscriptionInput) {
-    const { subscription } = await this.memberContext.createSubscription(input);
+    const { subscription, invoice } =
+      await this.memberContext.createSubscription(input);
 
-    return subscription;
+    return (
+      (await this.settleWithoutCharge(subscription, invoice)) ?? subscription
+    );
+  }
+
+  /**
+   * A subscription an editor creates comes with an open invoice. On a payment
+   * provider that never charges nobody would ever pay it and the subscription
+   * would be deactivated as unpaid — so it is settled at once, the way the
+   * provider settles it for a reader in the checkout. Returns the subscription
+   * as paid, or nothing when the provider is one that charges.
+   */
+  private async settleWithoutCharge(
+    subscription: SubscriptionWithRelations,
+    invoice: InvoiceWithItems
+  ) {
+    const paymentMethod = await this.prisma.paymentMethod.findUnique({
+      where: { id: subscription.paymentMethodID },
+    });
+    const paymentProvider = this.paymentMethodConfig.paymentProviders.find(
+      provider => provider.id === paymentMethod?.paymentProviderID
+    );
+
+    if (!paymentMethod || !paymentProvider?.settlesWithoutCharge) {
+      return;
+    }
+
+    const period = await this.prisma.subscriptionPeriod.findFirst({
+      where: { invoiceID: invoice.id },
+    });
+
+    if (!period) {
+      return;
+    }
+
+    const payment = await this.prisma.payment.create({
+      data: {
+        paymentMethodID: paymentMethod.id,
+        invoiceID: invoice.id,
+        state: PaymentState.created,
+      },
+    });
+    const intent = await paymentProvider.createIntent({
+      paymentID: payment.id,
+      invoice,
+      currency: invoice.currency,
+      saveCustomer: false,
+      backgroundTask: true,
+    });
+
+    await this.prisma.payment.update({
+      where: { id: payment.id },
+      data: {
+        state: intent.state,
+        intentID: intent.intentID,
+        intentData: intent.intentData,
+        intentSecret: intent.intentSecret,
+        paymentData: intent.paymentData,
+      },
+    });
+
+    if (intent.state !== PaymentState.paid) {
+      return;
+    }
+
+    const [, paidSubscription] = await this.prisma.$transaction([
+      this.prisma.invoice.update({
+        where: { id: invoice.id },
+        data: { paidAt: intent.paidAt ?? new Date() },
+      }),
+      this.prisma.subscription.update({
+        where: { id: subscription.id },
+        data: { paidUntil: period.endsAt },
+        include: { deactivation: true, periods: true },
+      }),
+    ]);
+
+    return paidSubscription;
   }
 
   @PrimeDataLoader(SubscriptionDataloader)
@@ -294,6 +383,7 @@ export class SubscriptionService {
       include: {
         deactivation: true,
         periods: true,
+        user: true,
       },
     });
 
@@ -320,9 +410,11 @@ export class SubscriptionService {
       subscription.paidUntil && subscription.paidUntil > new Date();
 
     if (!isPaid) {
-      await this.memberContext.renewSubscriptionForUser({
+      const invoice = await this.memberContext.renewSubscriptionForUser({
         subscription: reactivatedSubscription as SubscriptionWithRelations,
       });
+
+      await this.deliverEditorInvoice(reactivatedSubscription, invoice);
     }
 
     return reactivatedSubscription;
@@ -342,6 +434,7 @@ export class SubscriptionService {
       include: {
         deactivation: true,
         periods: true,
+        user: true,
       },
     });
 
@@ -362,11 +455,33 @@ export class SubscriptionService {
       );
     }
 
-    await this.memberContext.renewSubscriptionForUser({
+    const invoice = await this.memberContext.renewSubscriptionForUser({
       subscription,
     });
 
+    await this.deliverEditorInvoice(subscription, invoice);
+
     return subscription;
+  }
+
+  /**
+   * With `editor-renewal-provider-invoice`, an invoice an editor created is
+   * handled like the nightly job's: created at the payment provider, kept as
+   * a payment, mailed or printed. Without it the invoice exists in we.publish
+   * only, as before.
+   */
+  private async deliverEditorInvoice(
+    subscription: Subscription & { user: User },
+    invoice: InvoiceWithItems | null
+  ) {
+    if (
+      !invoice ||
+      !(await this.features.isEnabled('editor-renewal-provider-invoice'))
+    ) {
+      return;
+    }
+
+    await this.invoiceDelivery.deliverRenewal(subscription, invoice);
   }
 }
 
@@ -715,6 +830,11 @@ const createUserFilter = (
   return {};
 };
 
+const createLegacyFilter = (
+  filter: Partial<SubscriptionFilter>
+): Prisma.SubscriptionWhereInput =>
+  filter?.legacy == null ? {} : legacySubscriptionWhere(filter.legacy);
+
 export const createSubscriptionFilter = (
   filter: Partial<SubscriptionFilter>
 ): Prisma.SubscriptionWhereInput => ({
@@ -738,5 +858,6 @@ export const createSubscriptionFilter = (
     createExtendableFilter(filter),
     createUserIDsFilter(filter),
     createSubscriptionIDsFilter(filter),
+    createLegacyFilter(filter),
   ],
 });

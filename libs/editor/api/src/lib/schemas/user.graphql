@@ -28,9 +28,15 @@ fragment FullUser on SensitiveDataUser {
   }
   email
   emailVerifiedAt
+  emailQuality {
+    level
+    reason
+    since
+  }
   note
   totpEnabled
   totpExempt
+  managedByWepublishLogin
   roles {
     ...FullUserRole
   }
@@ -46,6 +52,7 @@ fragment TinyUser on SensitiveDataUser {
   lastLogin
   email
   totpEnabled
+  managedByWepublishLogin
   roles {
     ...FullUserRole
   }
@@ -54,6 +61,17 @@ fragment TinyUser on SensitiveDataUser {
     id
     memberPlanName
     status
+  }
+  emailQuality {
+    level
+    since
+  }
+  printIssuesOwed
+  printIssueProgress {
+    subscriptionId
+    received
+    entitled
+    relevant
   }
 }
 
@@ -216,4 +234,8 @@ mutation DeleteUser($id: String!) {
   deleteUser(id: $id) {
     ...FullUser
   }
+}
+
+query UserEmailSegments {
+  userEmailSegments
 }

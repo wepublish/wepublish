@@ -1,21 +1,47 @@
-import { BadRequestException } from '@nestjs/common';
-import { MailContext, mailLogType } from '@wepublish/mail/api';
-import { PrismaClient } from '@prisma/client';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import {
+  MailAttachmentError,
+  MailContext,
+  mailLogType,
+} from '@wepublish/mail/api';
+import { FeaturesService } from '@wepublish/features/api';
+import {
+  DocumentAttachmentRenderer,
+  LetterContext,
+} from '@wepublish/letter/api';
+import {
+  LetterAddressPosition,
+  LetterDeliveryProduct,
+  LetterPrintMode,
+  LetterPrintSpectrum,
+  MailChannel,
+  PrismaClient,
+} from '@prisma/client';
 import { MailSendJobService } from './mail-send-job.service';
 import { MailSendRecipientService } from './mail-send-recipient.service';
-import { MailRecipientBase } from './mail-send.model';
+import {
+  MailAudienceInput,
+  MailRecipientBase,
+  MailRollingKind,
+} from './mail-send.model';
 import type { Mock } from 'vitest';
 import { version } from 'uuid';
 
 const makeService = (
   prisma: any,
   mailContext: any = { sendMail: vi.fn() },
-  recipientService: any = {}
+  recipientService: any = {},
+  letterContext: any = { sendLetter: vi.fn(), renderLetter: vi.fn() },
+  features: any = { isEnabled: vi.fn(async () => true) },
+  attachments: any = { placeholders: vi.fn(async () => []) }
 ) =>
   new MailSendJobService(
     prisma as PrismaClient,
     mailContext as unknown as MailContext,
-    recipientService as MailSendRecipientService
+    letterContext as unknown as LetterContext,
+    recipientService as MailSendRecipientService,
+    features as FeaturesService,
+    attachments as DocumentAttachmentRenderer
   );
 
 const template = (context: string | null) => ({
@@ -29,7 +55,11 @@ const template = (context: string | null) => ({
  * two arrays, so a test can assert what a second run does to rows a first run
  * already touched.
  */
-function fakePrisma(templateRow: any = template('custom')) {
+function fakePrisma(
+  templateRow: any = template('custom'),
+  // The channels the template is written for; its content is the same on each.
+  channels: MailChannel[] = [MailChannel.mail, MailChannel.letter]
+) {
   const jobs: any[] = [];
   const entries: any[] = [];
   let entrySeq = 0;
@@ -87,6 +117,21 @@ function fakePrisma(templateRow: any = template('custom')) {
     jobs,
     entries,
     mailTemplate: { findUnique: vi.fn(async () => templateRow) },
+    mailTemplateVariant: {
+      findUnique: vi.fn(async ({ where }: any) =>
+        channels.includes(where.templateId_channel.channel) ?
+          {
+            subject: '',
+            htmlContent: '',
+            textContent: null,
+            letterLayoutId: null,
+            letterAppendixId: null,
+            ...templateRow,
+            channel: where.templateId_channel.channel,
+          }
+        : null
+      ),
+    },
     invoice: { findFirst: vi.fn(async () => null) },
     user: {
       findUnique: vi.fn(async ({ where }: any) => ({
@@ -245,6 +290,79 @@ const recipientServiceFor = (users: string[]) => {
 
 const audience = { base: MailRecipientBase.allUsers };
 
+const postalUser = {
+  id: 'u1',
+  email: 'u1@x.ch',
+  firstName: 'Jane',
+  name: 'Doe',
+  address: {
+    company: null,
+    streetAddress: 'Musterstrasse',
+    streetAddressNumber: '7',
+    streetAddress2: null,
+    streetAddress2Number: null,
+    zipCode: '8000',
+    city: 'Zürich',
+    country: 'CH',
+  },
+};
+
+/**
+ * One row read both ways: the template carries the attachments, its version
+ * on the channel asked for carries the words.
+ */
+const withVersions = (row: Record<string, unknown>) => ({
+  mailTemplate: { findUnique: vi.fn(async () => row) },
+  mailTemplateVariant: {
+    findUnique: vi.fn(async ({ where }: any) => ({
+      letterLayoutId: null,
+      letterAppendixId: null,
+      sameAsMail: false,
+      ...row,
+      channel: where.templateId_channel.channel,
+    })),
+  },
+});
+
+describe('previewForAudience as a letter', () => {
+  const recipientService = {
+    resolvePage: vi.fn(async () => [{ user: postalUser }]),
+  };
+
+  it('prints the preview on the stationery the template points at', async () => {
+    const prisma = fakePrisma({
+      ...template('custom'),
+      htmlContent: '<p>Hallo</p>',
+      subject: 'Brief',
+      letterLayoutId: 'layout-1',
+    });
+    const layout = { headerHtml: '<b>Zwölf</b>' };
+    const letterContext = {
+      renderLetter: vi.fn(async () => Buffer.from('%PDF-1.4 preview')),
+      resolveLayout: vi.fn(async () => layout),
+    };
+
+    const preview = await makeService(
+      prisma,
+      undefined,
+      recipientService,
+      letterContext
+    ).previewForAudience({
+      mailTemplateId: 'tpl-1',
+      audience,
+      channel: MailChannel.letter,
+    });
+
+    expect(letterContext.resolveLayout).toHaveBeenCalledWith('layout-1');
+    expect(letterContext.renderLetter).toHaveBeenCalledWith(
+      expect.objectContaining({ layout })
+    );
+    expect(Buffer.from(preview.pdf ?? '', 'base64').toString()).toBe(
+      '%PDF-1.4 preview'
+    );
+  });
+});
+
 /**
  * Put a job straight into the fake database. Tests that exercise the send loop
  * do not go through `createJob`, whose fire-and-forget drain would race them.
@@ -394,6 +512,45 @@ describe('MailSendJobService', () => {
       await settle(prisma);
     });
 
+    it('keeps a rolling range as the dates it meant when the send was created', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-11-22T12:00:00.000Z'));
+
+      try {
+        const prisma = fakePrisma();
+        const recipientService = recipientServiceFor(['u1']);
+
+        await makeService(
+          prisma,
+          { sendMail: vi.fn(async () => undefined) },
+          recipientService
+        ).createJob(
+          {
+            mailTemplateId: 'tpl-1',
+            audience: {
+              base: MailRecipientBase.hasSubscription,
+              startsAtRolling: { kind: MailRollingKind.lastDays, days: 30 },
+            },
+          },
+          'editor-1'
+        );
+
+        const applied = {
+          base: MailRecipientBase.hasSubscription,
+          startsAtFrom: new Date('2026-10-23T12:00:00.000Z'),
+          startsAtTo: new Date('2026-11-22T12:00:00.000Z'),
+        };
+
+        expect(prisma.jobs[0].recipientFilter).toEqual(applied);
+        // Counted with the same dates the queue is built from.
+        expect(recipientService.count.mock.calls[0][0]).toEqual(applied);
+
+        await settle(prisma);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('sends to every recipient of the audience it resolved', async () => {
       const prisma = fakePrisma();
       const recipientService = recipientServiceFor(['u1', 'u2']);
@@ -407,6 +564,230 @@ describe('MailSendJobService', () => {
 
       expect(mailContext.sendMail).toHaveBeenCalledTimes(2);
       expect(prisma.jobs[0].status).toBe('done');
+    });
+  });
+
+  describe('what a send is about', () => {
+    const subscriptionRecipients = () => {
+      const recipient = {
+        user: { id: 'u1', email: 'u1@x.ch' },
+        subscription: { id: 'sub-1' },
+      };
+
+      return {
+        count: vi.fn(async () => 1),
+        allowsSubscriptionTemplates: () => true,
+        resolvePage: vi.fn(async (_audience: any, skip: number) =>
+          skip === 0 ? [recipient] : []
+        ),
+        loadQueued: vi.fn(
+          async (refs: any[]) =>
+            new Map(
+              refs.map(ref => [
+                `${ref.userId}:${ref.subscriptionId ?? ''}`,
+                recipient,
+              ])
+            )
+        ),
+      };
+    };
+    const subscriptionAudience = { base: MailRecipientBase.hasSubscription };
+
+    it('tells the mail log which subscription and invoice a mail is about', async () => {
+      const prisma = fakePrisma(template('renewal'));
+      prisma.invoice.findFirst.mockResolvedValue({ id: 'inv-1', items: [] });
+      const mailContext = { sendMail: vi.fn(async () => undefined) };
+
+      await makeService(
+        prisma,
+        mailContext,
+        subscriptionRecipients()
+      ).createJob(
+        { mailTemplateId: 'tpl-1', audience: subscriptionAudience },
+        'editor-1'
+      );
+      await settle(prisma);
+
+      expect((mailContext.sendMail as Mock).mock.calls[0][0]).toMatchObject({
+        subscriptionId: 'sub-1',
+        invoiceId: 'inv-1',
+      });
+    });
+
+    it('names no invoice when the template shows none', async () => {
+      const prisma = fakePrisma(template('subscription'));
+      prisma.invoice.findFirst.mockResolvedValue({ id: 'inv-1', items: [] });
+      const mailContext = { sendMail: vi.fn(async () => undefined) };
+
+      await makeService(
+        prisma,
+        mailContext,
+        subscriptionRecipients()
+      ).createJob(
+        { mailTemplateId: 'tpl-1', audience: subscriptionAudience },
+        'editor-1'
+      );
+      await settle(prisma);
+
+      const sent = (mailContext.sendMail as Mock).mock.calls[0][0];
+
+      expect(sent.subscriptionId).toBe('sub-1');
+      expect(sent.invoiceId ?? null).toBeNull();
+    });
+
+    it('tells the letter log the same', async () => {
+      const prisma = fakePrisma(template('renewal'));
+      prisma.invoice.findFirst.mockResolvedValue({ id: 'inv-1', items: [] });
+      const letterContext = { sendLetter: vi.fn(async () => 'log-1') };
+
+      await makeService(
+        prisma,
+        { sendMail: vi.fn() },
+        subscriptionRecipients(),
+        letterContext
+      ).createJob(
+        {
+          mailTemplateId: 'tpl-1',
+          audience: subscriptionAudience,
+          channel: MailChannel.letter,
+        },
+        'editor-1'
+      );
+      await settle(prisma);
+
+      expect(
+        (letterContext.sendLetter as Mock).mock.calls[0][0].log
+      ).toMatchObject({ subscriptionId: 'sub-1', invoiceId: 'inv-1' });
+    });
+
+    it('names no trigger for a send to people without a subscription', async () => {
+      const prisma = fakePrisma();
+      const mailContext = { sendMail: vi.fn(async () => undefined) };
+
+      await makeService(
+        prisma,
+        mailContext,
+        recipientServiceFor(['u1'])
+      ).createJob({ mailTemplateId: 'tpl-1', audience }, 'editor-1');
+      await settle(prisma);
+
+      const sent = (mailContext.sendMail as Mock).mock.calls[0][0];
+
+      expect(sent.subscriptionId ?? null).toBeNull();
+      expect(sent.invoiceId ?? null).toBeNull();
+    });
+  });
+
+  describe('letter channel', () => {
+    it('posts letters instead of mails and records the print options', async () => {
+      const prisma = fakePrisma();
+      const recipientService = recipientServiceFor(['u1', 'u2']);
+      const mailContext = { sendMail: vi.fn(async () => undefined) };
+      const letterContext = { sendLetter: vi.fn(async () => 'log-1') };
+
+      await makeService(
+        prisma,
+        mailContext,
+        recipientService,
+        letterContext
+      ).createJob(
+        {
+          mailTemplateId: 'tpl-1',
+          audience,
+          channel: MailChannel.letter,
+          print: { deliveryProduct: LetterDeliveryProduct.fast },
+        },
+        'editor-1'
+      );
+      await settle(prisma);
+
+      expect(mailContext.sendMail).not.toHaveBeenCalled();
+      expect(letterContext.sendLetter).toHaveBeenCalledTimes(2);
+      expect(letterContext.sendLetter).toHaveBeenCalledWith(
+        expect.objectContaining({
+          print: {
+            // The one option the send chose; the rest fall back to the defaults.
+            deliveryProduct: LetterDeliveryProduct.fast,
+            addressPosition: LetterAddressPosition.left,
+            printMode: LetterPrintMode.simplex,
+            printSpectrum: LetterPrintSpectrum.grayscale,
+          },
+        })
+      );
+      expect(prisma.jobs[0].status).toBe('done');
+    });
+
+    it('plans and queues a letter send once per person', async () => {
+      const prisma = fakePrisma();
+      const recipientService = recipientServiceFor(['u1']);
+
+      await makeService(
+        prisma,
+        { sendMail: vi.fn(async () => undefined) },
+        recipientService,
+        { sendLetter: vi.fn(async () => 'log-1') }
+      ).createJob(
+        { mailTemplateId: 'tpl-1', audience, channel: MailChannel.letter },
+        'editor-1'
+      );
+      await settle(prisma);
+
+      expect(recipientService.count).toHaveBeenCalledWith(
+        audience,
+        MailChannel.letter
+      );
+      expect(recipientService.resolvePage).toHaveBeenCalledWith(
+        audience,
+        0,
+        expect.any(Number),
+        MailChannel.letter
+      );
+    });
+
+    it('records a letter that could not be posted and keeps going', async () => {
+      const prisma = fakePrisma();
+      const recipientService = recipientServiceFor(['u1', 'u2']);
+      const letterContext = {
+        sendLetter: vi
+          .fn()
+          .mockRejectedValueOnce(new Error('no postal address'))
+          .mockResolvedValue('log-2'),
+      };
+
+      await makeService(
+        prisma,
+        { sendMail: vi.fn() },
+        recipientService,
+        letterContext
+      ).createJob(
+        { mailTemplateId: 'tpl-1', audience, channel: MailChannel.letter },
+        'editor-1'
+      );
+      await settle(prisma);
+
+      expect(prisma.entries.map((entry: any) => entry.state)).toEqual([
+        'failed',
+        'sent',
+      ]);
+      expect(prisma.entries[0].error).toBe('no postal address');
+    });
+
+    it('defaults to mail when no channel is chosen', async () => {
+      const prisma = fakePrisma();
+      const recipientService = recipientServiceFor(['u1']);
+      const mailContext = { sendMail: vi.fn(async () => undefined) };
+      const letterContext = { sendLetter: vi.fn() };
+
+      await makeService(
+        prisma,
+        mailContext,
+        recipientService,
+        letterContext
+      ).createJob({ mailTemplateId: 'tpl-1', audience }, 'editor-1');
+      await settle(prisma);
+
+      expect(mailContext.sendMail).toHaveBeenCalledTimes(1);
+      expect(letterContext.sendLetter).not.toHaveBeenCalled();
     });
   });
 
@@ -456,6 +837,85 @@ describe('MailSendJobService', () => {
         sentCount: 1,
         failedCount: 1,
       });
+    });
+
+    it('keeps its heartbeat fresh while slow mails go out', async () => {
+      // A job is taken for dead after ten minutes without a heartbeat; ten
+      // mails that each wait a minute for their attachments are not that.
+      const start = new Date('2026-11-13T10:00:00Z').getTime();
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(start);
+
+      try {
+        const prisma = fakePrisma();
+        const recipientService = recipientServiceFor(['u1', 'u2', 'u3']);
+        const heartbeats: number[] = [];
+        const mailContext = {
+          sendMail: vi.fn(async () => {
+            heartbeats.push(prisma.jobs[0].heartbeatAt.getTime());
+            vi.setSystemTime(Date.now() + 70_000);
+          }),
+        };
+        seedJob(prisma);
+
+        await makeService(prisma, mailContext, recipientService).drain();
+
+        expect(heartbeats).toEqual([start, start + 70_000, start + 140_000]);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('stops when the attachments of several mails in a row cannot be rendered', async () => {
+      // Every mail of the job carries the same documents: once they fail a
+      // few times in a row, they fail for everyone left.
+      const prisma = fakePrisma();
+      const recipientService = recipientServiceFor(['u1', 'u2', 'u3', 'u4']);
+      const mailContext = {
+        sendMail: vi.fn(async () => {
+          throw new MailAttachmentError('Gotenberg is down');
+        }),
+      };
+      seedJob(prisma);
+
+      await makeService(prisma, mailContext, recipientService).drain();
+
+      expect(mailContext.sendMail).toHaveBeenCalledTimes(3);
+      expect(prisma.entries.map((entry: any) => entry.state)).toEqual([
+        'failed',
+        'failed',
+        'failed',
+        'pending',
+      ]);
+      expect(prisma.jobs[0].status).toBe('failed');
+      expect(prisma.jobs[0].error).toMatch(/attachments .* Gotenberg is down/);
+    });
+
+    it('goes on through attachment failures with a sent mail in between', async () => {
+      const prisma = fakePrisma();
+      const recipientService = recipientServiceFor([
+        'u1',
+        'u2',
+        'u3',
+        'u4',
+        'u5',
+      ]);
+      const failure = new MailAttachmentError('timeout');
+      const mailContext = {
+        sendMail: vi
+          .fn()
+          .mockRejectedValueOnce(failure)
+          .mockRejectedValueOnce(failure)
+          .mockResolvedValueOnce(undefined)
+          .mockRejectedValueOnce(failure)
+          .mockRejectedValueOnce(failure),
+      };
+      seedJob(prisma);
+
+      await makeService(prisma, mailContext, recipientService).drain();
+
+      expect(mailContext.sendMail).toHaveBeenCalledTimes(5);
+      expect(prisma.jobs[0].status).toBe('done');
     });
 
     it('never sends to a recipient a second time when the job runs again', async () => {
@@ -662,6 +1122,377 @@ describe('MailSendJobService', () => {
           job.id
         )
       ).rejects.toThrow(BadRequestException);
+    });
+  });
+});
+
+describe('MailSendJobService.previewForAudience as letter', () => {
+  it('previews the template appendix with the chosen print mode', async () => {
+    const user = {
+      id: 'u1',
+      email: 'jane@example.com',
+      firstName: 'Jane',
+      name: 'Doe',
+      address: {
+        company: null,
+        streetAddress: 'Musterstrasse',
+        streetAddressNumber: '7',
+        streetAddress2: null,
+        streetAddress2Number: null,
+        zipCode: '8000',
+        city: 'Zürich',
+        country: 'CH',
+      },
+    };
+    const prisma = {
+      mailTemplate: { findUnique: vi.fn(async () => template('custom')) },
+      mailTemplateVariant: {
+        findUnique: vi.fn(async () => ({
+          channel: MailChannel.letter,
+          subject: 'Rechnung',
+          htmlContent: '<p>Hallo</p>',
+          letterAppendixId: 'qr-bill',
+        })),
+      },
+    };
+    const renderLetter = vi.fn(async () => Buffer.from('%PDF-1.4 letter'));
+    const service = makeService(
+      prisma,
+      {},
+      { resolvePage: vi.fn(async () => [{ user }]) },
+      { renderLetter, resolveLayout: vi.fn(async () => null) }
+    );
+
+    await service.previewForAudience({
+      mailTemplateId: 'tpl-1',
+      audience: { base: 'allUsers' } as any,
+      channel: MailChannel.letter,
+      print: { printMode: LetterPrintMode.duplex } as any,
+    });
+
+    expect(renderLetter).toHaveBeenCalledWith(
+      expect.objectContaining({
+        template: {
+          htmlContent: '<p>Hallo</p>',
+          letterAppendixId: 'qr-bill',
+          attachmentIds: [],
+        },
+        printMode: LetterPrintMode.duplex,
+      })
+    );
+    expect(prisma.mailTemplateVariant.findUnique).toHaveBeenCalledWith({
+      where: {
+        templateId_channel: {
+          templateId: 'tpl-1',
+          channel: MailChannel.letter,
+        },
+      },
+    });
+  });
+
+  it("prints the template's attachments in the preview", async () => {
+    const prisma = withVersions({
+      ...template('custom'),
+      htmlContent: '<p>Hallo</p>',
+      attachments: [{ documentId: 'contract' }],
+    });
+    const renderLetter = vi.fn(async () => Buffer.from('%PDF-1.4 letter'));
+    const service = makeService(
+      prisma,
+      {},
+      {
+        resolvePage: vi.fn(async () => [
+          {
+            user: {
+              id: 'u1',
+              firstName: 'Jane',
+              name: 'Doe',
+              address: {
+                streetAddress: 'Musterstrasse',
+                streetAddressNumber: '7',
+                zipCode: '8000',
+                city: 'Zürich',
+                country: 'CH',
+              },
+            },
+          },
+        ]),
+      },
+      { renderLetter, resolveLayout: vi.fn(async () => null) }
+    );
+
+    const preview = await service.previewForAudience({
+      mailTemplateId: 'tpl-1',
+      audience: { base: 'allUsers' } as any,
+      channel: MailChannel.letter,
+    });
+
+    // The letter prints them inside its pdf, not beside it.
+    expect(preview.attachments).toEqual([]);
+    expect(prisma.mailTemplate.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({
+        include: {
+          attachments: {
+            select: { documentId: true },
+            orderBy: { position: 'asc' },
+          },
+        },
+      })
+    );
+    expect(renderLetter).toHaveBeenCalledWith(
+      expect.objectContaining({
+        template: expect.objectContaining({ attachmentIds: ['contract'] }),
+      })
+    );
+  });
+});
+
+describe('MailSendJobService.previewForAudience by mail', () => {
+  const user = { id: 'u1', email: 'jane@example.com', firstName: 'Jane' };
+  const audience: MailAudienceInput = { base: MailRecipientBase.allUsers };
+
+  const prismaWith = (attachments: { documentId: string }[]) =>
+    withVersions({
+      ...template('custom'),
+      subject: 'Ihr Vertrag',
+      htmlContent: '<p>Hallo {{user_firstName}}</p>',
+      textContent: null,
+      attachments,
+    });
+
+  const preview = (
+    prisma: ReturnType<typeof prismaWith>,
+    attachments: { render: Mock }
+  ) =>
+    makeService(
+      prisma,
+      { jwtGenerator: vi.fn(async () => 'jwt-1') },
+      { resolvePage: vi.fn(async () => [{ user }]) },
+      undefined,
+      undefined,
+      { placeholders: vi.fn(), ...attachments }
+    ).previewForAudience({ mailTemplateId: 'tpl-1', audience });
+
+  it('renders the attachments for the recipient, as the mail carries them', async () => {
+    const render = vi.fn(async () => [
+      {
+        filename: 'Vertrag.pdf',
+        contentType: 'application/pdf',
+        content: Buffer.from('%PDF-contract'),
+      },
+      {
+        filename: 'AGB.pdf',
+        contentType: 'application/pdf',
+        content: Buffer.from('%PDF-terms'),
+      },
+    ]);
+
+    const result = await preview(
+      prismaWith([{ documentId: 'contract' }, { documentId: 'terms' }]),
+      { render }
+    );
+
+    expect(render).toHaveBeenCalledWith(
+      ['contract', 'terms'],
+      expect.objectContaining({ user, optional: {}, jwt: 'jwt-1' })
+    );
+    expect(result.html).toContain('Hallo Jane');
+    expect(result.attachments).toEqual([
+      {
+        filename: 'Vertrag.pdf',
+        pdf: Buffer.from('%PDF-contract').toString('base64'),
+      },
+      {
+        filename: 'AGB.pdf',
+        pdf: Buffer.from('%PDF-terms').toString('base64'),
+      },
+    ]);
+  });
+
+  it('renders nothing for a template without attachments', async () => {
+    const render = vi.fn(async () => []);
+
+    const result = await preview(prismaWith([]), { render });
+
+    expect(render).not.toHaveBeenCalled();
+    expect(result.attachments).toEqual([]);
+  });
+
+  // The send would fail for this recipient too, so the preview says why
+  // before anything goes out.
+  it('fails like the send when an attachment cannot be rendered', async () => {
+    const render = vi
+      .fn()
+      .mockRejectedValue(
+        new Error('Attachment "Vertrag" could not be rendered: timeout')
+      );
+
+    await expect(
+      preview(prismaWith([{ documentId: 'contract' }]), { render })
+    ).rejects.toThrow('Attachment "Vertrag" could not be rendered: timeout');
+  });
+});
+
+describe('MailSendJobService.missingPlaceholders', () => {
+  const prisma = withVersions({
+    ...template('custom'),
+    subject: 'Hallo {{user_firstName}}',
+    htmlContent: '<p>{{optional_does_not_exist}}</p>',
+    textContent: null,
+    attachments: [{ documentId: 'contract' }],
+  });
+
+  it('warns about the placeholders of the attachments too', async () => {
+    const attachments = {
+      placeholders: vi.fn(async () => [
+        'user_firstName',
+        'optional_subscription_memberPlan_name',
+      ]),
+    };
+    const service = makeService(
+      prisma,
+      {},
+      {},
+      undefined,
+      undefined,
+      attachments
+    );
+
+    expect(await service.missingPlaceholders('tpl-1', false)).toEqual([
+      'optional_does_not_exist',
+      'optional_subscription_memberPlan_name',
+    ]);
+    expect(attachments.placeholders).toHaveBeenCalledWith(['contract']);
+  });
+
+  it('still warns about the template when an attachment cannot be read', async () => {
+    const service = makeService(prisma, {}, {}, undefined, undefined, {
+      placeholders: vi.fn().mockRejectedValue(new Error('media is down')),
+    });
+
+    expect(await service.missingPlaceholders('tpl-1', false)).toEqual([
+      'optional_does_not_exist',
+    ]);
+  });
+});
+
+// The channel is an argument, so the guard decorator cannot see it: the
+// service refuses letters itself while the feature is off.
+describe('letter channel behind the paper-letters feature', () => {
+  const audience = { base: MailRecipientBase.allUsers } as any;
+  const featureOff = { isEnabled: vi.fn(async () => false) };
+
+  it('refuses to create a letter job while the feature is off', async () => {
+    const service = makeService({}, {}, {}, undefined, featureOff);
+
+    await expect(
+      service.createJob(
+        { mailTemplateId: 'tpl-1', audience, channel: MailChannel.letter },
+        'editor-1'
+      )
+    ).rejects.toThrow(ForbiddenException);
+    expect(featureOff.isEnabled).toHaveBeenCalledWith('paper-letters');
+  });
+
+  it('refuses a letter preview while the feature is off', async () => {
+    const service = makeService({}, {}, {}, undefined, featureOff);
+
+    await expect(
+      service.previewForAudience({
+        mailTemplateId: 'tpl-1',
+        audience,
+        channel: MailChannel.letter,
+      })
+    ).rejects.toThrow(ForbiddenException);
+  });
+
+  it('still creates mail jobs', async () => {
+    const service = makeService(
+      fakePrisma(),
+      {},
+      { count: vi.fn(async () => 0) },
+      undefined,
+      featureOff
+    );
+
+    await expect(
+      service.createJob({ mailTemplateId: 'tpl-1', audience }, 'editor-1')
+    ).resolves.toMatchObject({ channel: MailChannel.mail });
+  });
+});
+
+// A template is written per channel: a send needs the version of its channel.
+describe('sending a template on a channel it is not written for', () => {
+  const audience = { base: MailRecipientBase.allUsers } as any;
+  const recipientService = { count: vi.fn(async () => 3) };
+
+  it('refuses a letter job for a template without a letter version', async () => {
+    const prisma = fakePrisma(template('custom'), [MailChannel.mail]);
+
+    await expect(
+      makeService(prisma, undefined, recipientService).createJob(
+        { mailTemplateId: 'tpl-1', audience, channel: MailChannel.letter },
+        'editor-1'
+      )
+    ).rejects.toThrow(BadRequestException);
+    expect(prisma.jobs).toHaveLength(0);
+  });
+
+  it('refuses a mail job for a template written as a letter only', async () => {
+    const prisma = fakePrisma(template('custom'), [MailChannel.letter]);
+
+    await expect(
+      makeService(prisma, undefined, recipientService).createJob(
+        { mailTemplateId: 'tpl-1', audience },
+        'editor-1'
+      )
+    ).rejects.toThrow(BadRequestException);
+    expect(prisma.jobs).toHaveLength(0);
+  });
+
+  it('refuses to mail a single user a template written as a letter only', async () => {
+    const prisma = fakePrisma(template('custom'), [MailChannel.letter]);
+    const mailContext = { sendMail: vi.fn() };
+
+    await expect(
+      makeService(prisma, mailContext).sendToUser('tpl-1', 'u1', 'editor-1')
+    ).rejects.toThrow(BadRequestException);
+    expect(mailContext.sendMail).not.toHaveBeenCalled();
+    expect(prisma.jobs).toHaveLength(0);
+  });
+
+  it('refuses to preview a channel the template is not written for', async () => {
+    const prisma = fakePrisma(template('custom'), [MailChannel.mail]);
+
+    await expect(
+      makeService(prisma).previewForAudience({
+        mailTemplateId: 'tpl-1',
+        audience,
+        channel: MailChannel.letter,
+      })
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('checks the placeholders of the version that is about to go out', async () => {
+    const prisma = fakePrisma({
+      ...template('custom'),
+      htmlContent: '<p>{{optional_subscription_memberPlan_name}}</p>',
+    });
+
+    await expect(
+      makeService(prisma).missingPlaceholders(
+        'tpl-1',
+        false,
+        MailChannel.letter
+      )
+    ).resolves.toEqual(['optional_subscription_memberPlan_name']);
+    expect(prisma.mailTemplateVariant.findUnique).toHaveBeenCalledWith({
+      where: {
+        templateId_channel: {
+          templateId: 'tpl-1',
+          channel: MailChannel.letter,
+        },
+      },
     });
   });
 });

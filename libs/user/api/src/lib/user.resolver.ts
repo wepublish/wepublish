@@ -22,6 +22,8 @@ import {
   SensitiveDataUser,
 } from './user.model';
 import { UserService } from './user.service';
+import { MailEmailSegment } from './email-segment';
+import { assertNotManagedByWepublishLogin } from './managed-by-wepublish-login';
 import { Image, ImageDataloaderService } from '@wepublish/image/api';
 import { UserDataloaderService } from './user-dataloader.service';
 import {
@@ -33,7 +35,8 @@ import { NotFoundException } from '@nestjs/common';
 import {
   Authenticated,
   CurrentUser,
-  UserSession,
+  AuthSession,
+  requireSessionUser,
 } from '@wepublish/authentication/api';
 import { User as PUser } from '@prisma/client';
 
@@ -54,6 +57,14 @@ export class UserResolver {
     return this.service.getUsers(filter);
   }
 
+  @Permissions(CanGetUsers)
+  @Query(() => [MailEmailSegment], {
+    description: `The email segments the user list can be filtered by, best to worst; placeholder only when a placeholder pattern is configured.`,
+  })
+  public userEmailSegments() {
+    return this.service.getEmailSegments();
+  }
+
   @Permissions(CanGetUser)
   @Query(() => SensitiveDataUser, { description: `Returns a user by id.` })
   public async user(@Args('id') id: string) {
@@ -70,10 +81,12 @@ export class UserResolver {
   @Mutation(() => SensitiveDataUser, {
     description: `Resets the password of a user.`,
   })
-  public resetPassword(
+  public async resetPassword(
     @Args('id') id: string,
     @Args('password', { nullable: true }) password?: string
   ) {
+    assertNotManagedByWepublishLogin(await this.dataloader.load(id));
+
     return this.service.resetPassword(id, password);
   }
 
@@ -87,7 +100,9 @@ export class UserResolver {
   @Mutation(() => SensitiveDataUser, {
     description: `Updates an existing user.`,
   })
-  public updateUser(@Args() input: UpdateUserInput) {
+  public async updateUser(@Args() input: UpdateUserInput) {
+    assertNotManagedByWepublishLogin(await this.dataloader.load(input.id));
+
     return this.service.updateUser({
       ...input,
     });
@@ -97,10 +112,14 @@ export class UserResolver {
   @Mutation(() => SensitiveDataUser, {
     description: `Updates the current logged in user.`,
   })
-  public updateCurrentUser(
+  public async updateCurrentUser(
     @Args() input: UpdateCurrentUserInput,
-    @CurrentUser() { user }: UserSession
+    @CurrentUser() session: AuthSession
   ) {
+    const user = requireSessionUser(session);
+
+    assertNotManagedByWepublishLogin(user);
+
     return this.service.updateUser({
       ...input,
       id: user.id,
@@ -111,7 +130,9 @@ export class UserResolver {
   @Mutation(() => SensitiveDataUser, {
     description: `Deletes an existing user.`,
   })
-  public deleteUser(@Args('id') id: string) {
+  public async deleteUser(@Args('id') id: string) {
+    assertNotManagedByWepublishLogin(await this.dataloader.load(id));
+
     return this.service.deleteUser(id);
   }
 
@@ -129,7 +150,7 @@ export class UserResolver {
   @ResolveField(() => String, { nullable: true })
   public note(
     @Parent() user: PUser,
-    @CurrentUser() session: UserSession | undefined
+    @CurrentUser() session: AuthSession | undefined
   ) {
     if (!hasPermission(CanGetUser, permissionsOf(session))) {
       return null;

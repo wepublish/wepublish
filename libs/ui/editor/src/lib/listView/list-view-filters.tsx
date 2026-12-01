@@ -1,4 +1,4 @@
-import { useLazyQuery } from '@apollo/client/react';
+import { useLazyQuery, useQuery } from '@apollo/client/react';
 import styled from '@emotion/styled';
 import {
   Autocomplete,
@@ -14,6 +14,7 @@ import {
   FullAuthorFragment,
   ImportedEventFilter,
   InputMaybe,
+  MailEmailSegment,
   PageFilter,
   PeerArticleFilter,
   PeerListDocument,
@@ -21,6 +22,7 @@ import {
   PollVoteFilter,
   Scalars,
   TagType,
+  UserEmailSegmentsDocument,
   UserFilter,
   UserRoleListDocument,
 } from '@wepublish/editor/api';
@@ -97,6 +99,7 @@ type Field =
   | 'dates'
   | 'providers'
   | 'userRole'
+  | 'emailSegments'
   | 'text'
   | 'name'
   | 'location'
@@ -145,6 +148,12 @@ export function ListViewFilters({
     useLazyQuery(UserRoleListDocument);
 
   const userRoles = userRoleData?.userRoles?.nodes ?? [];
+
+  // The API leaves out placeholder when no placeholder pattern is configured.
+  const { data: emailSegmentData } = useQuery(UserEmailSegmentsDocument, {
+    skip: !fields.includes('emailSegments'),
+  });
+  const emailSegments = emailSegmentData?.userEmailSegments ?? [];
 
   const [peerListFetch, { data: peerListData }] = useLazyQuery(
     PeerListDocument,
@@ -207,6 +216,10 @@ export function ListViewFilters({
       value = { userRole: null };
     }
 
+    if (value.emailSegments && !value.emailSegments.length) {
+      value = { emailSegments: null };
+    }
+
     if (value.answerIds && !value.answerIds.length) {
       value = { answerIds: null };
     }
@@ -237,7 +250,7 @@ export function ListViewFilters({
         <div>
           <WideInput
             value={filter.text || ''}
-            placeholder={t('subscriptionList.filter.searchPlaceholder')}
+            label={t('subscriptionList.filter.searchPlaceholder')}
             onChange={event => updateFilter({ text: event.target.value })}
           />
         </div>
@@ -254,6 +267,25 @@ export function ListViewFilters({
             }))}
             value={filter?.userRole ?? []}
             onChange={userRole => updateFilter({ userRole })}
+          />
+        </div>
+      )}
+
+      {fields.includes('emailSegments') && (
+        <div>
+          <MultiSelectFilter
+            data-testid="emailSegments-combobox"
+            label={t('userList.overview.emailQuality')}
+            options={emailSegments.map(segment => ({
+              value: segment,
+              label: t(`userList.overview.emailSegments.${segment}`),
+              hint:
+                segment === MailEmailSegment.Dead ?
+                  t('userList.overview.emailSegments.deadHint')
+                : undefined,
+            }))}
+            value={filter?.emailSegments ?? []}
+            onChange={emailSegments => updateFilter({ emailSegments })}
           />
         </div>
       )}
@@ -277,7 +309,7 @@ export function ListViewFilters({
         <div>
           <TextField
             value={filter.title || ''}
-            placeholder={t('filterableList.filter.title')}
+            label={t('filterableList.filter.title')}
             onChange={event => updateFilter({ title: event.target.value })}
           />
         </div>
@@ -287,7 +319,7 @@ export function ListViewFilters({
         <div>
           <TextField
             value={filter.description || ''}
-            placeholder={t('filterableList.filter.description')}
+            label={t('filterableList.filter.description')}
             onChange={event =>
               updateFilter({ description: event.target.value })
             }
@@ -299,7 +331,7 @@ export function ListViewFilters({
         <div>
           <TextField
             value={filter.slug || ''}
-            placeholder={t('filterableList.filter.slug')}
+            label={t('filterableList.filter.slug')}
             onChange={event => updateFilter({ slug: event.target.value })}
           />
         </div>
@@ -309,7 +341,7 @@ export function ListViewFilters({
         <div>
           <TextField
             value={filter.preTitle || ''}
-            placeholder={t('filterableList.filter.preTitle')}
+            label={t('filterableList.filter.preTitle')}
             onChange={event => updateFilter({ preTitle: event.target.value })}
           />
         </div>
@@ -319,7 +351,7 @@ export function ListViewFilters({
         <div>
           <TextField
             value={filter.lead || ''}
-            placeholder={t('filterableList.filter.lead')}
+            label={t('filterableList.filter.lead')}
             onChange={event => updateFilter({ lead: event.target.value })}
           />
         </div>
@@ -329,7 +361,7 @@ export function ListViewFilters({
         <div>
           <TextField
             value={filter.fingerprint || ''}
-            placeholder={t('pollVoteList.fingerprint')}
+            label={t('pollVoteList.fingerprint')}
             onChange={event =>
               updateFilter({ fingerprint: event.target.value })
             }
@@ -341,7 +373,7 @@ export function ListViewFilters({
         <div>
           <TextField
             value={filter.name || ''}
-            placeholder={t('filterableList.filter.name')}
+            label={t('filterableList.filter.name')}
             onChange={event => updateFilter({ name: event.target.value })}
           />
         </div>
@@ -351,7 +383,7 @@ export function ListViewFilters({
         <div>
           <TextField
             value={filter.location || ''}
-            placeholder={t('filterableList.filter.location')}
+            label={t('filterableList.filter.location')}
             onChange={event => updateFilter({ location: event.target.value })}
           />
         </div>
@@ -377,7 +409,7 @@ export function ListViewFilters({
             selectedTags={filter.tags ?? null}
             tagType={tagType ?? TagType.Article}
             setSelectedTags={tags => updateFilter({ tags })}
-            placeholder={t('navbar.articleTags')}
+            label={t('navbar.articleTags')}
           />
         </div>
       )}

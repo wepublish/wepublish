@@ -30,10 +30,14 @@ import { InvoiceService } from './invoice.service';
 import { InvoiceDataloader } from './invoice.dataloader';
 import { NotFoundException } from '@nestjs/common';
 import { InvoiceItemDataloader } from './invoice-items.dataloader';
+import { InvoicePaymentsDataloader } from './invoice-payments.dataloader';
+import { Payment } from '@wepublish/payment/api';
 import {
   Authenticated,
   CurrentUser,
-  UserSession,
+  actorOf,
+  requireSessionUser,
+  AuthSession,
 } from '@wepublish/authentication/api';
 import { User, UserDataloaderService } from '@wepublish/user/api';
 
@@ -43,7 +47,8 @@ export class InvoiceResolver {
     private service: InvoiceService,
     private dataloader: InvoiceDataloader,
     private itemDataloader: InvoiceItemDataloader,
-    private userDataloader: UserDataloaderService
+    private userDataloader: UserDataloaderService,
+    private paymentsDataloader: InvoicePaymentsDataloader
   ) {}
 
   @Permissions(CanGetInvoice)
@@ -72,8 +77,8 @@ export class InvoiceResolver {
     description: 'Get all invoices for the authenticated user',
   })
   @Authenticated()
-  async userInvoices(@CurrentUser() session: UserSession) {
-    return this.service.getUserInvoices(session.user.id);
+  async userInvoices(@CurrentUser() session: AuthSession) {
+    return this.service.getUserInvoices(requireSessionUser(session).id);
   }
 
   @Query(() => Invoice, {
@@ -83,9 +88,9 @@ export class InvoiceResolver {
   @Authenticated()
   async checkInvoiceStatus(
     @Args('id') id: string,
-    @CurrentUser() session: UserSession
+    @CurrentUser() session: AuthSession
   ) {
-    return this.service.checkInvoiceStatus(id, session.user.id);
+    return this.service.checkInvoiceStatus(id, requireSessionUser(session).id);
   }
 
   @Permissions(CanCreateInvoice)
@@ -118,11 +123,11 @@ export class InvoiceResolver {
   })
   public markInvoiceAsPaid(
     @Args('id') id: string,
-    @CurrentUser() session: UserSession,
+    @CurrentUser() session: AuthSession,
     @Args('sendMail', { type: () => Boolean, defaultValue: true })
     sendMail: boolean
   ) {
-    return this.service.markInvoiceAsPaid(id, session.user.id, sendMail);
+    return this.service.markInvoiceAsPaid(id, actorOf(session), sendMail);
   }
 
   @ResolveField(() => [InvoiceItem])
@@ -144,6 +149,14 @@ export class InvoiceResolver {
     return invoice.manuallySetAsPaidByUserId ?
         this.userDataloader.load(invoice.manuallySetAsPaidByUserId)
       : null;
+  }
+
+  @Permissions(CanGetInvoice)
+  @ResolveField(() => [Payment], {
+    description: `The payments made or attempted for this invoice, oldest first. Invoices imported from another system have none.`,
+  })
+  async payments(@Parent() invoice: PInvoice) {
+    return (await this.paymentsDataloader.load(invoice.id)) ?? [];
   }
 }
 

@@ -20,6 +20,13 @@ import {
   useUnsavedChangesDialog,
   enqueueSnackbar,
   PageTitle,
+  FeatureControl,
+  PrintExportOptionsFields,
+  printExportOptionsOf,
+  describePrintExportOptions,
+  DEFAULT_PRINT_EXPORT_OPTIONS,
+  PrintBexioKindsFields,
+  printBexioKindsOf,
 } from '@wepublish/ui/editor';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -27,9 +34,15 @@ import { MdCancel, MdSave, MdWarning } from 'react-icons/md';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
+import {
+  DEFAULT_ISSUE_NUMBERING,
+  formatIssueLabel,
+  type IssueCounting,
+  LABEL_FORMAT_PRESETS,
+  validateLabelFormat,
+} from '@wepublish/utils';
 import { CanGetSettings, CanUpdateSettings } from '@wepublish/permissions';
 import {
-  Box,
   Button,
   Card,
   CardContent,
@@ -45,6 +58,8 @@ import {
   FormLabel,
   Grid,
   InputAdornment,
+  Radio,
+  RadioGroup,
   Stack,
   TextField,
 } from '@mui/material';
@@ -59,16 +74,11 @@ const DescriptionListItemWrapper = styled(DescriptionListItem)`
   min-width: 100px;
 `;
 
-type SettingLabelProps = {
-  label: string;
-  info: string;
-};
-
-const SettingLabel = ({ label, info }: SettingLabelProps) => (
-  <>
-    {label} <InfoTooltip text={info} />
-  </>
-);
+const SettingRow = styled('div')`
+  display: flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.spacing(0.5)};
+`;
 
 const SETTINGS = {
   [SettingName.AllowGuestCommenting]: {
@@ -86,6 +96,18 @@ const SETTINGS = {
   [SettingName.SessionTtlDays]: {
     label: 'settingList.sessionTtlDays',
     value: 7,
+  },
+  [SettingName.EmailQualityUnresponsiveAfterDays]: {
+    label: 'settingList.emailQualityUnresponsiveAfterDays',
+    value: 180,
+  },
+  [SettingName.EmailQualityMinMailsForUnresponsive]: {
+    label: 'settingList.emailQualityMinMailsForUnresponsive',
+    value: 1,
+  },
+  [SettingName.EmailQualityEvidenceWarnAfterDays]: {
+    label: 'settingList.emailQualityEvidenceWarnAfterDays',
+    value: 14,
   },
   [SettingName.SendLoginJwtExpiresMin]: {
     label: 'settingList.loginMinutes',
@@ -147,7 +169,66 @@ const SETTINGS = {
     label: 'settingList.subscriptionUpgradeModel',
     value: false,
   },
+  [SettingName.SubscriptionExtendWindowDays]: {
+    label: 'settingList.subscriptionExtendWindowDays',
+    value: 30,
+  },
+  [SettingName.PaymentMethodChangeExpiryDays]: {
+    label: 'settingList.paymentMethodChangeExpiryDays',
+    value: 14,
+  },
+  [SettingName.PrintIssuesPerYear]: {
+    label: 'settingList.printIssuesPerYear',
+    value: 0,
+  },
+  [SettingName.PrintIssueCounting]: {
+    label: 'settingList.printIssueCounting',
+    value: 'perPeriod',
+  },
+  [SettingName.PrintIssueNumbering]: {
+    label: 'settingList.printIssueNumbering',
+    value: DEFAULT_ISSUE_NUMBERING.counting,
+  },
+  [SettingName.PrintIssueLabelFormat]: {
+    label: 'settingList.printIssueLabelFormat',
+    value: DEFAULT_ISSUE_NUMBERING.format,
+  },
+  [SettingName.PrintExportDefaults]: {
+    label: 'settingList.printExportDefaults',
+    value: DEFAULT_PRINT_EXPORT_OPTIONS,
+  },
+  [SettingName.PrintBexioKinds]: {
+    label: 'settingList.printBexioKinds',
+    value: [],
+  },
+  [SettingName.FeedPaywalledContent]: {
+    label: 'settingList.feedPaywalledContent',
+    value: 'lead',
+  },
 } as Record<SettingName, { label: string; value: unknown }>;
+
+const FEED_PAYWALLED_CONTENT_CHOICES = ['lead', 'visible', 'full'] as const;
+
+/** Per period: every issue while it runs. Per copy: until it got its number. */
+const PRINT_ISSUE_COUNTING_CHOICES = ['perPeriod', 'perCopy'] as const;
+
+/** Numbers restart every year («6.26») or run on («#117»). */
+const PRINT_ISSUE_NUMBERING_CHOICES = ['perYear', 'continuous'] as const;
+
+/** What the template preview shows: a single and a double issue. */
+const previewIssues = (counting: IssueCounting) =>
+  counting === 'continuous' ?
+    [
+      { number: 117, year: 2026 },
+      { number: 117, numberTo: 118, year: 2026 },
+    ]
+  : [
+      { number: 6, year: 2026 },
+      { number: 3, numberTo: 4, year: 2026 },
+    ];
+
+const countingOf = (value: unknown): IssueCounting =>
+  value === 'continuous' ? 'continuous' : 'perYear';
 
 type SettingValues = Record<SettingName, unknown>;
 
@@ -157,10 +238,15 @@ const EMPTY_SETTINGS = Object.fromEntries(
 
 const NUMBER_FALLBACK_RANGES: Partial<Record<SettingName, [number, number]>> = {
   [SettingName.SessionTtlDays]: [1, 365],
+  [SettingName.EmailQualityUnresponsiveAfterDays]: [1, 3650],
+  [SettingName.EmailQualityMinMailsForUnresponsive]: [1, 100],
   [SettingName.SendLoginJwtExpiresMin]: [1, 10080],
   [SettingName.ResetPasswordJwtExpiresMin]: [10, 10080],
   [SettingName.PeeringTimeoutMs]: [1000, 10000],
   [SettingName.CommentCharLimit]: [0, 10000],
+  [SettingName.SubscriptionExtendWindowDays]: [0, 366],
+  [SettingName.PaymentMethodChangeExpiryDays]: [1, 90],
+  [SettingName.PrintIssuesPerYear]: [0, 52],
 };
 
 type Restrictions = Partial<
@@ -168,21 +254,45 @@ type Restrictions = Partial<
 >;
 
 const buildSchema = (restrictions: Restrictions) =>
-  z.object(
-    Object.fromEntries(
-      Object.entries(NUMBER_FALLBACK_RANGES).map(([name, [min, max]]) => {
-        const restriction = restrictions[name as SettingName];
+  z
+    .object({
+      ...Object.fromEntries(
+        Object.entries(NUMBER_FALLBACK_RANGES).map(([name, [min, max]]) => {
+          const restriction = restrictions[name as SettingName];
 
-        return [
-          name,
-          z.coerce
-            .number()
-            .min(restriction?.minValue ?? min)
-            .max(restriction?.maxValue ?? max),
-        ];
-      })
-    )
-  );
+          return [
+            name,
+            z.coerce
+              .number()
+              .min(restriction?.minValue ?? min)
+              .max(restriction?.maxValue ?? max),
+          ];
+        })
+      ),
+      [SettingName.PrintIssueNumbering]: z.unknown().optional(),
+      [SettingName.PrintIssueLabelFormat]: z.unknown().optional(),
+    })
+    // the label template has to fit the counting: per year it needs the year
+    .superRefine((values, ctx) => {
+      const format = values[SettingName.PrintIssueLabelFormat];
+
+      if (format === undefined) {
+        return;
+      }
+
+      const [error] = validateLabelFormat(
+        String(format),
+        countingOf(values[SettingName.PrintIssueNumbering])
+      );
+
+      if (error) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [SettingName.PrintIssueLabelFormat],
+          message: error,
+        });
+      }
+    });
 
 function SettingList() {
   const [showWarning, setShowWarning] = useState<boolean>(false);
@@ -283,7 +393,19 @@ function SettingList() {
   }, [fetchError, t, updateSettingError]);
 
   const valueText = useCallback(
-    (value: boolean | string): string => {
+    (value: unknown, name?: SettingName): string => {
+      if (name === SettingName.FeedPaywalledContent) {
+        return t(`settingList.feedPaywalledContentChoice.${value}`);
+      }
+
+      if (name === SettingName.PrintIssueCounting) {
+        return t(`settingList.printIssueCountingChoice.${value}`);
+      }
+
+      if (name === SettingName.PrintIssueNumbering) {
+        return t(`settingList.printIssueNumberingChoice.${value}`);
+      }
+
       if (value === true) {
         return t('settingList.enabled');
       }
@@ -292,18 +414,33 @@ function SettingList() {
         return t('settingList.disabled');
       }
 
-      return value;
+      // the bexio kinds are a list: name them
+      if (Array.isArray(value)) {
+        return (
+          printBexioKindsOf(value)
+            .map(kind => kind.label || kind.word)
+            .join(', ') || t('printBexioKinds.empty')
+        );
+      }
+
+      // the print export defaults are an object: name what they switch on
+      if (typeof value === 'object' && value !== null) {
+        return describePrintExportOptions(printExportOptionsOf(value), t);
+      }
+
+      return String(value ?? '');
     },
     [t]
   );
 
   const renderToggle = (name: SettingName, info: string) => (
-    <Box>
+    <SettingRow>
       <Controller
         control={control}
         name={name}
         render={({ field }) => (
           <FormControlLabel
+            sx={{ marginRight: 0 }}
             control={
               <Checkbox
                 {...field}
@@ -311,16 +448,12 @@ function SettingList() {
                 checked={field.value as boolean}
               />
             }
-            label={
-              <SettingLabel
-                label={t(SETTINGS[name].label)}
-                info={info}
-              />
-            }
+            label={t(SETTINGS[name].label)}
           />
         )}
       />
-    </Box>
+      <InfoTooltip text={info} />
+    </SettingRow>
   );
 
   const renderNumberInput = (
@@ -335,12 +468,7 @@ function SettingList() {
         <TextField
           {...field}
           value={field.value as number}
-          label={
-            <SettingLabel
-              label={t(SETTINGS[name].label)}
-              info={info}
-            />
-          }
+          label={t(SETTINGS[name].label)}
           type="number"
           disabled={isDisabled}
           onChange={event => field.onChange(+event.target.value)}
@@ -349,10 +477,12 @@ function SettingList() {
           fullWidth
           slotProps={{
             input: {
-              endAdornment:
-                unit ?
-                  <InputAdornment position="end">{unit}</InputAdornment>
-                : undefined,
+              endAdornment: (
+                <InputAdornment position="end">
+                  {unit}
+                  <InfoTooltip text={info} />
+                </InputAdornment>
+              ),
             },
           }}
         />
@@ -407,7 +537,7 @@ function SettingList() {
             container
             spacing={2}
           >
-            <Grid size={{ xs: 6 }}>
+            <Grid size={{ xs: 12, md: 6 }}>
               <Grid
                 container
                 spacing={2}
@@ -524,14 +654,255 @@ function SettingList() {
                           SettingName.SubscriptionUpgradeBillsFullDifference,
                           t('settingList.warnings.subscriptionUpgradeModel')
                         )}
+
+                        {renderNumberInput(
+                          SettingName.SubscriptionExtendWindowDays,
+                          t('settingList.info.subscriptionExtendWindowDays'),
+                          t('settingList.days')
+                        )}
+
+                        {renderNumberInput(
+                          SettingName.PaymentMethodChangeExpiryDays,
+                          t('settingList.info.paymentMethodChangeExpiryDays'),
+                          t('settingList.days')
+                        )}
                       </Stack>
                     </CardContent>
                   </Card>
                 </Grid>
+
+                <FeatureControl feature="print-export">
+                  <Grid size={{ xs: 12 }}>
+                    <Card>
+                      <CardHeader title={t('settingList.printIssues')} />
+
+                      <CardContent>
+                        <Stack
+                          spacing={3}
+                          sx={{ width: '100%' }}
+                        >
+                          {renderNumberInput(
+                            SettingName.PrintIssuesPerYear,
+                            t('settingList.info.printIssuesPerYear'),
+                            t('settingList.issues')
+                          )}
+
+                          {/* whether a running period stops once it got its number */}
+                          <FormControl fullWidth>
+                            <SettingRow>
+                              <FormLabel id="setting-print-issue-counting-label">
+                                {t(
+                                  SETTINGS[SettingName.PrintIssueCounting].label
+                                )}
+                              </FormLabel>
+                              <InfoTooltip
+                                text={t('settingList.info.printIssueCounting')}
+                              />
+                            </SettingRow>
+
+                            <Controller
+                              control={control}
+                              name={SettingName.PrintIssueCounting}
+                              render={({ field }) => (
+                                <RadioGroup
+                                  {...field}
+                                  aria-labelledby="setting-print-issue-counting-label"
+                                  value={field.value as string}
+                                >
+                                  {PRINT_ISSUE_COUNTING_CHOICES.map(choice => (
+                                    <FormControlLabel
+                                      key={choice}
+                                      value={choice}
+                                      disabled={isDisabled}
+                                      control={<Radio />}
+                                      label={t(
+                                        `settingList.printIssueCountingChoice.${choice}`
+                                      )}
+                                    />
+                                  ))}
+                                </RadioGroup>
+                              )}
+                            />
+                          </FormControl>
+
+                          {/* numbers restart every year or run on */}
+                          <FormControl fullWidth>
+                            <SettingRow>
+                              <FormLabel id="setting-print-issue-numbering-label">
+                                {t(
+                                  SETTINGS[SettingName.PrintIssueNumbering]
+                                    .label
+                                )}
+                              </FormLabel>
+                              <InfoTooltip
+                                text={t('settingList.info.printIssueNumbering')}
+                              />
+                            </SettingRow>
+
+                            <Controller
+                              control={control}
+                              name={SettingName.PrintIssueNumbering}
+                              render={({ field }) => (
+                                <RadioGroup
+                                  {...field}
+                                  aria-labelledby="setting-print-issue-numbering-label"
+                                  value={countingOf(field.value)}
+                                >
+                                  {PRINT_ISSUE_NUMBERING_CHOICES.map(choice => (
+                                    <FormControlLabel
+                                      key={choice}
+                                      value={choice}
+                                      disabled={isDisabled}
+                                      control={<Radio />}
+                                      label={t(
+                                        `settingList.printIssueNumberingChoice.${choice}`
+                                      )}
+                                    />
+                                  ))}
+                                </RadioGroup>
+                              )}
+                            />
+                          </FormControl>
+
+                          {/* how a label is written: {range}, {number}, {yy}, {yyyy} */}
+                          <Controller
+                            control={control}
+                            name={SettingName.PrintIssueLabelFormat}
+                            render={({ field, fieldState: { error } }) => {
+                              const format = String(field.value ?? '');
+                              const counting = countingOf(
+                                values[SettingName.PrintIssueNumbering]
+                              );
+
+                              return (
+                                <Stack spacing={1}>
+                                  <TextField
+                                    {...field}
+                                    value={format}
+                                    label={t(
+                                      SETTINGS[
+                                        SettingName.PrintIssueLabelFormat
+                                      ].label
+                                    )}
+                                    disabled={isDisabled}
+                                    error={Boolean(error)}
+                                    helperText={
+                                      error ?
+                                        t(
+                                          `settingList.printIssueLabelFormatError.${error.message}`
+                                        )
+                                      : `${t('settingList.printIssueLabelFormatPreview')}: ${previewIssues(
+                                          counting
+                                        )
+                                          .map(issue =>
+                                            formatIssueLabel(issue, format)
+                                          )
+                                          .join(' · ')}`
+                                    }
+                                    fullWidth
+                                    slotProps={{
+                                      input: {
+                                        endAdornment: (
+                                          <InputAdornment position="end">
+                                            <InfoTooltip
+                                              text={t(
+                                                'settingList.info.printIssueLabelFormat'
+                                              )}
+                                            />
+                                          </InputAdornment>
+                                        ),
+                                      },
+                                    }}
+                                  />
+
+                                  <Stack
+                                    direction="row"
+                                    spacing={1}
+                                    useFlexGap
+                                    sx={{ flexWrap: 'wrap' }}
+                                  >
+                                    {LABEL_FORMAT_PRESETS.map(preset => (
+                                      <Button
+                                        key={preset}
+                                        size="small"
+                                        variant="outlined"
+                                        disabled={isDisabled}
+                                        onClick={() => field.onChange(preset)}
+                                      >
+                                        {formatIssueLabel(
+                                          previewIssues(
+                                            preset.includes('{y') ? 'perYear'
+                                            : 'continuous'
+                                          )[0]!,
+                                          preset
+                                        )}
+                                      </Button>
+                                    ))}
+                                  </Stack>
+                                </Stack>
+                              );
+                            }}
+                          />
+
+                          {/* how lists recognise orders in bexio; the defaults below offer these kinds */}
+                          <Controller
+                            control={control}
+                            name={SettingName.PrintBexioKinds}
+                            render={({ field }) => (
+                              <Stack spacing={1}>
+                                <SettingRow>
+                                  <FormLabel>
+                                    {t('settingList.printBexioKinds')}
+                                  </FormLabel>
+                                  <InfoTooltip
+                                    text={t('settingList.info.printBexioKinds')}
+                                  />
+                                </SettingRow>
+                                <PrintBexioKindsFields
+                                  value={printBexioKindsOf(field.value)}
+                                  onChange={field.onChange}
+                                  disabled={isDisabled}
+                                />
+                              </Stack>
+                            )}
+                          />
+
+                          {/* what a new print issue starts from; the form saves it like every setting */}
+                          <Controller
+                            control={control}
+                            name={SettingName.PrintExportDefaults}
+                            render={({ field }) => (
+                              <Stack spacing={1}>
+                                <SettingRow>
+                                  <FormLabel>
+                                    {t('settingList.printExportDefaults')}
+                                  </FormLabel>
+                                  <InfoTooltip
+                                    text={t(
+                                      'settingList.info.printExportDefaults'
+                                    )}
+                                  />
+                                </SettingRow>
+                                <PrintExportOptionsFields
+                                  value={printExportOptionsOf(field.value)}
+                                  onChange={field.onChange}
+                                  disabled={isDisabled}
+                                  bexioKinds={printBexioKindsOf(
+                                    values[SettingName.PrintBexioKinds]
+                                  )}
+                                />
+                              </Stack>
+                            )}
+                          />
+                        </Stack>
+                      </CardContent>
+                    </Card>
+                  </Grid>
+                </FeatureControl>
               </Grid>
             </Grid>
 
-            <Grid size={{ xs: 6 }}>
+            <Grid size={{ xs: 12, md: 6 }}>
               <Grid
                 container
                 spacing={2}
@@ -567,6 +938,43 @@ function SettingList() {
                   </Card>
                 </Grid>
 
+                {/* email quality: when a mailed address counts as unresponsive */}
+                <Grid size={{ xs: 12 }}>
+                  <Card>
+                    <CardHeader title={t('settingList.emailQuality')} />
+
+                    <CardContent>
+                      <Stack
+                        spacing={3}
+                        sx={{ width: '100%' }}
+                      >
+                        {renderNumberInput(
+                          SettingName.EmailQualityUnresponsiveAfterDays,
+                          t(
+                            'settingList.warnings.emailQualityUnresponsiveAfterDays'
+                          ),
+                          t('settingList.days')
+                        )}
+
+                        {renderNumberInput(
+                          SettingName.EmailQualityMinMailsForUnresponsive,
+                          t(
+                            'settingList.warnings.emailQualityMinMailsForUnresponsive'
+                          )
+                        )}
+
+                        {renderNumberInput(
+                          SettingName.EmailQualityEvidenceWarnAfterDays,
+                          t(
+                            'settingList.warnings.emailQualityEvidenceWarnAfterDays'
+                          ),
+                          t('settingList.days')
+                        )}
+                      </Stack>
+                    </CardContent>
+                  </Card>
+                </Grid>
+
                 <Grid size={{ xs: 12 }}>
                   <Card>
                     <CardHeader title={t('settingList.peering')} />
@@ -582,6 +990,53 @@ function SettingList() {
                           t('settingList.ms')
                         )}
                       </Stack>
+                    </CardContent>
+                  </Card>
+                </Grid>
+
+                <Grid size={{ xs: 12 }}>
+                  <Card>
+                    <CardHeader title={t('settingList.feeds')} />
+
+                    <CardContent>
+                      <FormControl fullWidth>
+                        <SettingRow>
+                          <FormLabel id="setting-feed-paywalled-content-label">
+                            {t(
+                              SETTINGS[SettingName.FeedPaywalledContent].label
+                            )}
+                          </FormLabel>
+                          <InfoTooltip
+                            text={t(
+                              'settingList.warnings.feedPaywalledContent'
+                            )}
+                          />
+                        </SettingRow>
+
+                        <Controller
+                          control={control}
+                          name={SettingName.FeedPaywalledContent}
+                          render={({ field }) => (
+                            <RadioGroup
+                              {...field}
+                              aria-labelledby="setting-feed-paywalled-content-label"
+                              value={field.value as string}
+                            >
+                              {FEED_PAYWALLED_CONTENT_CHOICES.map(choice => (
+                                <FormControlLabel
+                                  key={choice}
+                                  value={choice}
+                                  disabled={isDisabled}
+                                  control={<Radio />}
+                                  label={t(
+                                    `settingList.feedPaywalledContentChoice.${choice}`
+                                  )}
+                                />
+                              ))}
+                            </RadioGroup>
+                          )}
+                        />
+                      </FormControl>
                     </CardContent>
                   </Card>
                 </Grid>
@@ -602,20 +1057,21 @@ function SettingList() {
                         )}
 
                         <FormControl fullWidth>
-                          <FormLabel>
-                            <SettingLabel
-                              label={t(
-                                SETTINGS[SettingName.NewArticlePaywall].label
-                              )}
-                              info={t('settingList.warnings.newArticlePaywall')}
+                          <SettingRow>
+                            <FormLabel id="setting-new-article-paywall-label">
+                              {t(SETTINGS[SettingName.NewArticlePaywall].label)}
+                            </FormLabel>
+                            <InfoTooltip
+                              text={t('settingList.warnings.newArticlePaywall')}
                             />
-                          </FormLabel>
+                          </SettingRow>
 
                           <Controller
                             control={control}
                             name={SettingName.NewArticlePaywall}
                             render={({ field }) => (
                               <SelectPaywall
+                                aria-labelledby="setting-new-article-paywall-label"
                                 disabled={isDisabled}
                                 selectedPaywall={field.value as string | null}
                                 setSelectedPaywall={field.onChange}
@@ -658,8 +1114,8 @@ function SettingList() {
                 label={t(SETTINGS[name].label)}
                 key={name}
               >
-                <s>{valueText(defaultValues?.[name] as boolean | string)}</s>{' '}
-                {valueText(values[name] as boolean | string)}
+                <s>{valueText(defaultValues?.[name], name)}</s>{' '}
+                {valueText(values[name], name)}
               </DescriptionListItemWrapper>
             ))}
           </DescriptionList>

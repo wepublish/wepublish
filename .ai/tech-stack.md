@@ -1,7 +1,11 @@
 # We.Publish
 
-Nx monorepo: NestJS/GraphQL API, a React admin editor, and ~20 Next.js tenant
-websites, sharing code through `libs/`. **Different parts of this repo use
+Nx monorepo: NestJS/GraphQL API, a React admin editor, and ~20 tenant
+websites, sharing code through `libs/`. Tenant sites are Next.js 16 (Pages Router)
+or TanStack Start — an app with a `vite.config.mts` is a TanStack one (cultur,
+factuel, fazetten, flimmer, ganzgraz, glocal, gruppetto, mannschaft,
+munotgloeggli, website-example, wnti). Read [tanstack-start-migration.md](.claude/docs/tanstack-start-migration.md)
+before working on one or migrating another tenant (it is not `@`-included). **Different parts of this repo use
 different test runners and different verification commands** — read
 [repo-map.md](.claude/docs/repo-map.md) to work out which stack you are in
 before you start.
@@ -13,7 +17,8 @@ before you start.
    test exists. Details and per-stack patterns:
    [testing.md](.claude/docs/testing.md).
 2. **Verify before claiming done.** Run `pnpm nx affected -t lint test --uncommitted`
-   (plus `tsc --noEmit` if you touched `apps/`) and read the output. Never say
+   (plus `tsc --noEmit` if you touched `apps/`; `pnpm nx run editor:typecheck`
+   for the editor or an editor lib) and read the output. Never say
    "done", "fixed", or "tests pass" without having run the command in this
    session: [verification.md](.claude/docs/verification.md).
 3. **Never commit.** The user commits. See
@@ -24,9 +29,8 @@ before you start.
    thinking and put it in the reply. Scratch files go in a temp directory, never
    in the working tree.
 5. **Never edit generated code** — the codegen output (`gql/`,
-   `schema-types.ts`, `possible-types.ts`, the `editor`/`website` api
-   `index.ts`), `schema-v2.graphql`, `__generated__/`, Prisma client. Fix the
-   source and regenerate:
+   `schema-types.ts`, `possible-types.ts`), `schema-v2.graphql`,
+   `__generated__/`, Prisma client. Fix the source and regenerate:
    [graphql-prisma.md](.claude/docs/graphql-prisma.md).
 6. **Never run Prettier.** A Husky pre-commit hook handles it.
 7. **Check [gotchas.md](.claude/docs/gotchas.md) before "simplifying"** config,
@@ -61,7 +65,7 @@ reference — architecture, repo-specific patterns, commands, env vars.
 `.claude/docs/` holds agent behaviour — what to do, what never to do, and what
 to run before claiming something is done.
 
-**Keep the whole set under ~60 KB** (it is ~109 KB today — over budget,
+**Keep the whole set under ~60 KB** (it is ~121 KB today — over budget,
 mostly [gotchas.md](.claude/docs/gotchas.md) at 44 KB; prune before adding).
 This is context every task pays for, so a new doc earns its place by
 changing what an agent _does_.

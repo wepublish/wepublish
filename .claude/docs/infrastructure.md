@@ -18,7 +18,7 @@
 ## Containerization
 
 - **Docker** for local development (`docker-compose.yml`)
-- Multi-stage Dockerfile for all production builds (API, editor, website, media, migration, storybook)
+- Multi-stage Dockerfile for all production builds (API, editor, website, media, migration)
 - **MinIO** as S3-compatible object storage for media in local dev
 
 ### Runtime dependencies of api, media and editor
@@ -54,7 +54,10 @@ deleted after each deploy.
 `dragonfly01.wepublish.cloud:6379` (TLS, internal CA `/wepublish/ca.crt`)
 serves all media. Terraform in `application-configuration` creates a user
 `wepublish-<app>-<env>` per medium and sets `REDIS_URL`, `REDIS_KEY_PREFIX` and
-`NODE_EXTRA_CA_CERTS` on api and website pods; media are separated by key
+`NODE_EXTRA_CA_CERTS` on api and website pods. The media server reads the same
+three variables through `DragonflyModule` + `MediaLinkCacheModule` for its link
+cache (`media:links`, `media:rejected-variants` and `media:generations`; misses stay per pod) and caches per pod when
+they're unset; media are separated by key
 prefix ([gotchas.md](gotchas.md)), mirrored locally by `docker/dragonfly/users.acl`.
 In production the api refuses `redis://` and verifies Dragonfly against the CA.
 It holds page data, articles/pages/authors/images and anonymous GraphQL
@@ -65,7 +68,17 @@ it headroom (`used_memory` well below `maxmemory`). The local
 `docker-compose.yml` still starts it with `--cache_mode=true`.
 With Dragonfly configured but unreachable the nightly job does not run (without
 `REDIS_URL` the database keeps it to one replica), and the UptimeRobot check
-(`/health`, `monitoring.tf`) turns red; pod probes ignore it.
+(`/health`, `monitoring.tf`) turns red; pod probes ignore it. The night
+(`PeriodicJobExecutor.runNight`) runs, each step failing on its own: periodic
+jobs → Mailchimp sync (contacts out; audience status and campaign clicks back
+in as email quality evidence) → mail log sync (poll fallback for missed
+webhooks; notes `lastPollAt`/`lastPollError` on the mail provider row) →
+email quality recompute (`EmailQualityService.recomputeAll`, the only thing
+that turns an address `unresponsive` by time passing; settings
+`emailQualityUnresponsiveAfterDays` / `emailQualityMinMailsForUnresponsive`).
+`runPeriodicJobNow` reruns today's periodic job on demand, under the same run
+lock. It is refused outside review, development and local (`isLoadTestAllowed`)
+and exists for the e2e `@load` test, which reads `apiProcessStats` meanwhile.
 Cross-replica locks (`lock:*`: jobs, the running periodic job, migrator ticks,
 tracking pixels, used TOTP codes) and counters (`count:*`: TOTP failures) live there as well.
 Websites share their rendered ISR pages there too (Next `cacheHandler`, nothing

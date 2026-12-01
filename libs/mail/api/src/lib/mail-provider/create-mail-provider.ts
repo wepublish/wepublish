@@ -1,7 +1,8 @@
 import { MailProviderType, PrismaClient } from '@prisma/client';
-import { KvTtlCacheService } from '@wepublish/kv-ttl-cache/api';
+import { NamespacedCache } from '@wepublish/kv-ttl-cache/api';
 import bodyParser from 'body-parser';
 import { BaseMailProvider } from './base-mail-provider';
+import { BrevoMailProvider } from './brevo-mail-provider';
 import { LogMailProvider } from './log-mail-provider';
 import { MailchimpMailProvider } from './mailchimp-mail-provider';
 import { MailgunMailProvider } from './mailgun-mail-provider';
@@ -10,8 +11,10 @@ import { SmtpMailProvider } from './smtp-mail-provider';
 
 export type MailProviderDeps = {
   prisma: PrismaClient;
-  kv: KvTtlCacheService;
+  kv: NamespacedCache;
 };
+
+const WEBHOOK_BODY_LIMIT = '10mb';
 
 export const createMailProvider = (
   id: string,
@@ -22,14 +25,24 @@ export const createMailProvider = (
     case MailProviderType.MAILGUN:
       return new MailgunMailProvider({
         id,
-        incomingRequestHandler: bodyParser.json(),
+        incomingRequestHandler: bodyParser.json({ limit: WEBHOOK_BODY_LIMIT }),
         prisma,
         kv,
       });
     case MailProviderType.MAILCHIMP:
       return new MailchimpMailProvider({
         id,
-        incomingRequestHandler: bodyParser.urlencoded({ extended: true }),
+        incomingRequestHandler: bodyParser.urlencoded({
+          extended: true,
+          limit: WEBHOOK_BODY_LIMIT,
+        }),
+        prisma,
+        kv,
+      });
+    case MailProviderType.BREVO:
+      return new BrevoMailProvider({
+        id,
+        incomingRequestHandler: bodyParser.json({ limit: WEBHOOK_BODY_LIMIT }),
         prisma,
         kv,
       });

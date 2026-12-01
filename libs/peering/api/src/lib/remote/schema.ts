@@ -31,6 +31,13 @@ export enum AiProviderType {
   V0 = 'V0'
 }
 
+/** The API key that did something on behalf of the user named next to it. */
+export type ActingApiToken = {
+  __typename?: 'ActingApiToken';
+  id: Scalars['String']['output'];
+  name: Scalars['String']['output'];
+};
+
 export type Action = ArticleCreatedAction | AuthorCreatedAction | CommentCreatedAction | EventCreatedAction | PageCreatedAction | PollStartedAction | SubscriptionCreatedAction | UserCreatedAction;
 
 /** The mail an admin action in the editor would send to the user, or why it sends none, so the editor can ask the admin before running the action. */
@@ -73,8 +80,30 @@ export type AllowedSettingVals = {
 };
 
 export enum AnalyticsProviderType {
-  Google = 'GOOGLE'
+  Google = 'GOOGLE',
+  Plausible = 'PLAUSIBLE',
+  Umami = 'UMAMI'
 }
+
+export type AnonymousSubscriber = {
+  __typename?: 'AnonymousSubscriber';
+  /** When the subscription was created. */
+  createdAt: Scalars['DateTime']['output'];
+  firstName?: Maybe<Scalars['String']['output']>;
+};
+
+/** Memory and uptime of the API process that answers. Load tests read it while the periodic job runs: a new hostname or a smaller uptime means the pod restarted. */
+export type ApiProcessStats = {
+  __typename?: 'ApiProcessStats';
+  /** Memory outside the V8 heap, e.g. the buffers of pdfs and attachments. */
+  externalBytes: Scalars['Float']['output'];
+  heapUsedBytes: Scalars['Float']['output'];
+  /** The pod's name. */
+  hostname: Scalars['String']['output'];
+  /** Resident memory, the number the pod's memory limit is about. */
+  rssBytes: Scalars['Float']['output'];
+  uptimeSeconds: Scalars['Float']['output'];
+};
 
 export type ApiToken = {
   __typename?: 'ApiToken';
@@ -82,6 +111,8 @@ export type ApiToken = {
   /** The user who created this token. Null once that user is deleted. */
   createdBy?: Maybe<User>;
   createdById?: Maybe<Scalars['String']['output']>;
+  /** Whether the user who created this key still allows it to work, checked the way a call with the key is. A key list asks this once per row. */
+  creatorState: ApiTokenCreatorState;
   /** When the token stops working. */
   expiresAt: Scalars['DateTime']['output'];
   id: Scalars['String']['output'];
@@ -95,10 +126,37 @@ export type ApiToken = {
   scopes: Array<Scalars['String']['output']>;
 };
 
+export enum ApiTokenBlockedReason {
+  CreatorInactive = 'CreatorInactive',
+  CreatorMayNotCreateApiTokens = 'CreatorMayNotCreateApiTokens',
+  CreatorMissing = 'CreatorMissing'
+}
+
+/** A key acts on behalf of the user who created it. This is the check every call with the key goes through; expiry and revocation are separate. */
+export type ApiTokenCreatorState = {
+  __typename?: 'ApiTokenCreatorState';
+  blockedReason?: Maybe<ApiTokenBlockedReason>;
+  /** Permissions of the key its creator no longer holds; calls that need one are refused. */
+  missingScopes: Array<Scalars['String']['output']>;
+  state: ApiTokenCreatorStateKind;
+};
+
+/** What the user who created a key still allows it: everything it holds (ok), nothing (blocked: every call is refused), or only some of its permissions (limited). */
+export enum ApiTokenCreatorStateKind {
+  Blocked = 'Blocked',
+  Limited = 'Limited',
+  Ok = 'Ok'
+}
+
+/** Status sorts working keys before expired and revoked ones (ascending). Owner sorts by the creator's name, then first name. */
 export enum ApiTokenSort {
   CreatedAt = 'CreatedAt',
+  ExpiresAt = 'ExpiresAt',
   LastUsedAt = 'LastUsedAt',
-  Name = 'Name'
+  Name = 'Name',
+  Owner = 'Owner',
+  ScopeCount = 'ScopeCount',
+  Status = 'Status'
 }
 
 /** A revoked token counts as revoked even once it has also expired. */
@@ -181,6 +239,8 @@ export type ArticleRevision = HasBlockContent & HasOptionalUserLc & {
   archivedAt?: Maybe<Scalars['DateTime']['output']>;
   authors: Array<ArticleRevisionAuthor>;
   blocks: Array<BlockContent>;
+  /** When the set of displayed blocks changes next, so caches can expire in time. Null while no block is timed. */
+  blocksChangeAt?: Maybe<Scalars['DateTime']['output']>;
   breaking: Scalars['Boolean']['output'];
   canonicalUrl?: Maybe<Scalars['String']['output']>;
   createdAt: Scalars['DateTime']['output'];
@@ -202,6 +262,11 @@ export type ArticleRevision = HasBlockContent & HasOptionalUserLc & {
   title?: Maybe<Scalars['String']['output']>;
   user?: Maybe<User>;
   userId?: Maybe<Scalars['String']['output']>;
+};
+
+
+export type ArticleRevisionBlocksArgs = {
+  onlyDisplayed?: Scalars['Boolean']['input'];
 };
 
 export type ArticleRevisionAuthor = {
@@ -243,6 +308,111 @@ export type ArticleTeaserInput = {
   lead?: InputMaybe<Scalars['String']['input']>;
   preTitle?: InputMaybe<Scalars['String']['input']>;
   title?: InputMaybe<Scalars['String']['input']>;
+};
+
+export type ArticleTemplate = {
+  __typename?: 'ArticleTemplate';
+  /** The content (name and blocks) of the article template. */
+  blockTemplate: BlockTemplate;
+  blockTemplateId: Scalars['String']['output'];
+  createdAt: Scalars['DateTime']['output'];
+  id: Scalars['String']['output'];
+  metadata: ArticleTemplateMetadata;
+  modifiedAt: Scalars['DateTime']['output'];
+};
+
+export type ArticleTemplateFilter = {
+  name?: InputMaybe<Scalars['String']['input']>;
+};
+
+export type ArticleTemplateMetadata = {
+  __typename?: 'ArticleTemplateMetadata';
+  authors: Array<ArticleRevisionAuthor>;
+  breaking: Scalars['Boolean']['output'];
+  canonicalUrl?: Maybe<Scalars['String']['output']>;
+  disableComments: Scalars['Boolean']['output'];
+  hidden: Scalars['Boolean']['output'];
+  hideAuthor: Scalars['Boolean']['output'];
+  image?: Maybe<Image>;
+  imageID?: Maybe<Scalars['String']['output']>;
+  lead?: Maybe<Scalars['String']['output']>;
+  paywallId?: Maybe<Scalars['String']['output']>;
+  preTitle?: Maybe<Scalars['String']['output']>;
+  properties: Array<Property>;
+  seoDescription?: Maybe<Scalars['String']['output']>;
+  seoTitle?: Maybe<Scalars['String']['output']>;
+  shared: Scalars['Boolean']['output'];
+  socialMediaAuthors: Array<Author>;
+  socialMediaDescription?: Maybe<Scalars['String']['output']>;
+  socialMediaImage?: Maybe<Image>;
+  socialMediaImageID?: Maybe<Scalars['String']['output']>;
+  socialMediaTitle?: Maybe<Scalars['String']['output']>;
+  tags: Array<Tag>;
+  title?: Maybe<Scalars['String']['output']>;
+};
+
+export type ArticleTemplateMetadataInput = {
+  authors: Array<ArticleRevisionAuthorInput>;
+  breaking: Scalars['Boolean']['input'];
+  canonicalUrl?: InputMaybe<Scalars['String']['input']>;
+  disableComments: Scalars['Boolean']['input'];
+  hidden: Scalars['Boolean']['input'];
+  hideAuthor: Scalars['Boolean']['input'];
+  imageID?: InputMaybe<Scalars['String']['input']>;
+  lead?: InputMaybe<Scalars['String']['input']>;
+  paywallId?: InputMaybe<Scalars['String']['input']>;
+  preTitle?: InputMaybe<Scalars['String']['input']>;
+  properties: Array<PropertyInput>;
+  seoDescription?: InputMaybe<Scalars['String']['input']>;
+  seoTitle?: InputMaybe<Scalars['String']['input']>;
+  shared: Scalars['Boolean']['input'];
+  socialMediaAuthorIds: Array<Scalars['String']['input']>;
+  socialMediaDescription?: InputMaybe<Scalars['String']['input']>;
+  socialMediaImageID?: InputMaybe<Scalars['String']['input']>;
+  socialMediaTitle?: InputMaybe<Scalars['String']['input']>;
+  tagIds: Array<Scalars['String']['input']>;
+  title?: InputMaybe<Scalars['String']['input']>;
+};
+
+export enum ArticleTemplateSort {
+  CreatedAt = 'CreatedAt',
+  ModifiedAt = 'ModifiedAt',
+  Name = 'Name'
+}
+
+export type Audio = {
+  __typename?: 'Audio';
+  createdAt: Scalars['DateTime']['output'];
+  description?: Maybe<Scalars['String']['output']>;
+  /** Length in seconds, as the browser reported it on upload. */
+  duration?: Maybe<Scalars['Float']['output']>;
+  extension: Scalars['String']['output'];
+  fileSize: Scalars['Int']['output'];
+  filename?: Maybe<Scalars['String']['output']>;
+  id: Scalars['String']['output'];
+  license?: Maybe<Scalars['String']['output']>;
+  link?: Maybe<Scalars['String']['output']>;
+  mimeType: Scalars['String']['output'];
+  modifiedAt: Scalars['DateTime']['output'];
+  source?: Maybe<Scalars['String']['output']>;
+  title?: Maybe<Scalars['String']['output']>;
+  url: Scalars['String']['output'];
+};
+
+export type AudioFilter = {
+  title?: InputMaybe<Scalars['String']['input']>;
+};
+
+export enum AudioSort {
+  CreatedAt = 'CreatedAt',
+  ModifiedAt = 'ModifiedAt'
+}
+
+export type AudioStorageUsage = {
+  __typename?: 'AudioStorageUsage';
+  audioCount: Scalars['Int']['output'];
+  limitBytes: Scalars['Float']['output'];
+  usedBytes: Scalars['Float']['output'];
 };
 
 export type AuditLog = {
@@ -413,6 +583,10 @@ export type BaseBlock = {
   blockStyle?: Maybe<Scalars['String']['output']>;
   blockStyleName?: Maybe<Scalars['String']['output']>;
   disabled?: Maybe<Scalars['Boolean']['output']>;
+  /** Whether the block should display. */
+  shouldDisplay: Scalars['Boolean']['output'];
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: Maybe<BlockTiming>;
   type: BlockType;
 };
 
@@ -466,6 +640,10 @@ export type BildwurfAdBlock = BaseBlock & {
   blockStyle?: Maybe<Scalars['String']['output']>;
   blockStyleName?: Maybe<Scalars['String']['output']>;
   disabled?: Maybe<Scalars['Boolean']['output']>;
+  /** Whether the block should display. */
+  shouldDisplay: Scalars['Boolean']['output'];
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: Maybe<BlockTiming>;
   type: BlockType;
   zoneID?: Maybe<Scalars['String']['output']>;
 };
@@ -474,10 +652,12 @@ export type BildwurfAdBlockInput = {
   blockStyle?: InputMaybe<Scalars['String']['input']>;
   blockStyleName?: InputMaybe<Scalars['String']['input']>;
   disabled?: InputMaybe<Scalars['Boolean']['input']>;
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: InputMaybe<BlockTimingInput>;
   zoneID?: InputMaybe<Scalars['String']['input']>;
 };
 
-export type BlockContent = BildwurfAdBlock | BlockTemplateBlock | BreakBlock | CommentBlock | CrowdfundingBlock | EventBlock | FacebookPostBlock | FacebookVideoBlock | FlexBlock | HtmlBlock | IFrameBlock | ImageBlock | ImageGalleryBlock | InstagramPostBlock | ListicleBlock | MailchimpFormBlock | PolisConversationBlock | PollBlock | QuoteBlock | RichTextBlock | SoundCloudTrackBlock | StreamableVideoBlock | SubscribeBlock | TeaserGridBlock | TeaserGridFlexBlock | TeaserListBlock | TeaserSlotsBlock | TikTokVideoBlock | TitleBlock | TwitterTweetBlock | UnknownBlock | VimeoVideoBlock | YouTubeVideoBlock;
+export type BlockContent = BildwurfAdBlock | BlockTemplateBlock | BreakBlock | CommentBlock | CrowdfundingBlock | EventBlock | FacebookPostBlock | FacebookVideoBlock | FlexBlock | GiftCodeOffersBlock | HtmlBlock | IFrameBlock | ImageBlock | ImageGalleryBlock | InstagramPostBlock | ListicleBlock | MailchimpFormBlock | PolisConversationBlock | PollBlock | QuoteBlock | RedeemGiftCodeBlock | RichTextBlock | SoundCloudTrackBlock | StreamableVideoBlock | SubscribeBlock | TeaserGridBlock | TeaserGridFlexBlock | TeaserListBlock | TeaserSlotsBlock | TikTokVideoBlock | TitleBlock | TwitterTweetBlock | UnknownBlock | VimeoVideoBlock | YouTubeVideoBlock;
 
 export type BlockContentInput = {
   bildwurfAd?: InputMaybe<BildwurfAdBlockInput>;
@@ -489,6 +669,7 @@ export type BlockContentInput = {
   facebookPost?: InputMaybe<FacebookPostBlockInput>;
   facebookVideo?: InputMaybe<FacebookVideoBlockInput>;
   flexBlock?: InputMaybe<FlexBlockInput>;
+  giftCodeOffers?: InputMaybe<GiftCodeOffersBlockInput>;
   html?: InputMaybe<HtmlBlockInput>;
   image?: InputMaybe<ImageBlockInput>;
   imageGallery?: InputMaybe<ImageGalleryBlockInput>;
@@ -499,6 +680,7 @@ export type BlockContentInput = {
   polisConversation?: InputMaybe<PolisConversationBlockInput>;
   poll?: InputMaybe<PollBlockInput>;
   quote?: InputMaybe<QuoteBlockInput>;
+  redeemGiftCode?: InputMaybe<RedeemGiftCodeBlockInput>;
   richText?: InputMaybe<RichTextBlockInput>;
   soundCloudTrack?: InputMaybe<SoundCloudTrackBlockInput>;
   streamableVideo?: InputMaybe<StreamableVideoBlockInput>;
@@ -532,13 +714,22 @@ export type BlockTemplate = HasBlockContent & {
   name: Scalars['String']['output'];
 };
 
+
+export type BlockTemplateBlocksArgs = {
+  onlyDisplayed?: Scalars['Boolean']['input'];
+};
+
 export type BlockTemplateBlock = BaseBlock & {
   __typename?: 'BlockTemplateBlock';
   blockStyle?: Maybe<Scalars['String']['output']>;
   blockStyleName?: Maybe<Scalars['String']['output']>;
   disabled?: Maybe<Scalars['Boolean']['output']>;
+  /** Whether the block should display. */
+  shouldDisplay: Scalars['Boolean']['output'];
   template?: Maybe<BlockTemplate>;
   templateId: Scalars['String']['output'];
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: Maybe<BlockTiming>;
   type: BlockType;
 };
 
@@ -547,6 +738,8 @@ export type BlockTemplateBlockInput = {
   blockStyleName?: InputMaybe<Scalars['String']['input']>;
   disabled?: InputMaybe<Scalars['Boolean']['input']>;
   templateId: Scalars['String']['input'];
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: InputMaybe<BlockTimingInput>;
 };
 
 export type BlockTemplateFilter = {
@@ -559,6 +752,44 @@ export enum BlockTemplateSort {
   Name = 'Name'
 }
 
+export type BlockTimeOfDay = {
+  __typename?: 'BlockTimeOfDay';
+  /** Start of the daily window, as `HH:mm` in the site timezone. */
+  from: Scalars['String']['output'];
+  /** End of the daily window, as `HH:mm` in the site timezone. An end before the start wraps over midnight. */
+  to: Scalars['String']['output'];
+};
+
+export type BlockTimeOfDayInput = {
+  /** Start of the daily window, as `HH:mm` in the site timezone. */
+  from: Scalars['String']['input'];
+  /** End of the daily window, as `HH:mm` in the site timezone. An end before the start wraps over midnight. */
+  to: Scalars['String']['input'];
+};
+
+export type BlockTiming = {
+  __typename?: 'BlockTiming';
+  /** The block is hidden before this moment. */
+  from?: Maybe<Scalars['DateTime']['output']>;
+  /** The block is only displayed during this daily window. */
+  timeOfDay?: Maybe<BlockTimeOfDay>;
+  /** The block is hidden from this moment on. */
+  to?: Maybe<Scalars['DateTime']['output']>;
+  /** The block is only displayed on these weekdays. Empty means every day. */
+  weekdays?: Maybe<Array<Weekday>>;
+};
+
+export type BlockTimingInput = {
+  /** The block is hidden before this moment. */
+  from?: InputMaybe<Scalars['DateTime']['input']>;
+  /** The block is only displayed during this daily window. */
+  timeOfDay?: InputMaybe<BlockTimeOfDayInput>;
+  /** The block is hidden from this moment on. */
+  to?: InputMaybe<Scalars['DateTime']['input']>;
+  /** The block is only displayed on these weekdays. Empty means every day. */
+  weekdays?: InputMaybe<Array<Weekday>>;
+};
+
 export enum BlockType {
   BildwurfAd = 'BildwurfAd',
   BlockTemplate = 'BlockTemplate',
@@ -569,6 +800,7 @@ export enum BlockType {
   FacebookPost = 'FacebookPost',
   FacebookVideo = 'FacebookVideo',
   FlexBlock = 'FlexBlock',
+  GiftCodeOffers = 'GiftCodeOffers',
   Html = 'HTML',
   Image = 'Image',
   ImageGallery = 'ImageGallery',
@@ -579,6 +811,7 @@ export enum BlockType {
   PolisConversation = 'PolisConversation',
   Poll = 'Poll',
   Quote = 'Quote',
+  RedeemGiftCode = 'RedeemGiftCode',
   RichText = 'RichText',
   SoundCloudTrack = 'SoundCloudTrack',
   StreamableVideo = 'StreamableVideo',
@@ -617,7 +850,11 @@ export type BreakBlock = BaseBlock & HasImage & {
   linkText?: Maybe<Scalars['String']['output']>;
   linkURL?: Maybe<Scalars['String']['output']>;
   richText?: Maybe<Scalars['RichText']['output']>;
+  /** Whether the block should display. */
+  shouldDisplay: Scalars['Boolean']['output'];
   text?: Maybe<Scalars['String']['output']>;
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: Maybe<BlockTiming>;
   type: BlockType;
 };
 
@@ -632,6 +869,8 @@ export type BreakBlockInput = {
   linkURL?: InputMaybe<Scalars['String']['input']>;
   richText?: InputMaybe<Scalars['RichText']['input']>;
   text?: InputMaybe<Scalars['String']['input']>;
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: InputMaybe<BlockTimingInput>;
 };
 
 export type CalculatedRating = {
@@ -736,6 +975,10 @@ export type CommentBlock = BaseBlock & {
   comments: Array<Comment>;
   disabled?: Maybe<Scalars['Boolean']['output']>;
   filter: CommentBlockFilter;
+  /** Whether the block should display. */
+  shouldDisplay: Scalars['Boolean']['output'];
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: Maybe<BlockTiming>;
   type: BlockType;
 };
 
@@ -757,6 +1000,8 @@ export type CommentBlockInput = {
   blockStyleName?: InputMaybe<Scalars['String']['input']>;
   disabled?: InputMaybe<Scalars['Boolean']['input']>;
   filter: CommentBlockFilterInput;
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: InputMaybe<BlockTimingInput>;
 };
 
 export type CommentCreatedAction = BaseAction & HasComment & {
@@ -910,6 +1155,12 @@ export type CreateExternalAppInput = {
   url: Scalars['String']['input'];
 };
 
+export type CreateSavedAudienceFilterInput = {
+  audience: MailAudienceInput;
+  description?: InputMaybe<Scalars['String']['input']>;
+  name: Scalars['String']['input'];
+};
+
 export type CreateSubscriptionInfo = {
   __typename?: 'CreateSubscriptionInfo';
   discountCodeValid?: Maybe<Scalars['Boolean']['output']>;
@@ -948,6 +1199,10 @@ export type CrowdfundingBlock = BaseBlock & HasOptionalCrowdfunding & {
   crowdfunding?: Maybe<Crowdfunding>;
   crowdfundingId?: Maybe<Scalars['String']['output']>;
   disabled?: Maybe<Scalars['Boolean']['output']>;
+  /** Whether the block should display. */
+  shouldDisplay: Scalars['Boolean']['output'];
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: Maybe<BlockTiming>;
   type: BlockType;
 };
 
@@ -956,6 +1211,8 @@ export type CrowdfundingBlockInput = {
   blockStyleName?: InputMaybe<Scalars['String']['input']>;
   crowdfundingId?: InputMaybe<Scalars['String']['input']>;
   disabled?: InputMaybe<Scalars['Boolean']['input']>;
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: InputMaybe<BlockTimingInput>;
 };
 
 export type CrowdfundingGoal = BaseCrowdfundingGoal & {
@@ -988,6 +1245,16 @@ export enum Currency {
   Chf = 'CHF',
   Eur = 'EUR'
 }
+
+/** What the current session may do and whether it is an impersonation. */
+export type CurrentSession = {
+  __typename?: 'CurrentSession';
+  /** Whether the session may impersonate users: a We.Publish login with the impersonate-cms role. */
+  canImpersonate: Scalars['Boolean']['output'];
+  expiresAt?: Maybe<Scalars['DateTime']['output']>;
+  /** Who is signed in as this user, if the session is an impersonation. */
+  impersonatedBy?: Maybe<Scalars['String']['output']>;
+};
 
 export type CustomTeaser = BaseTeaser & HasImage & {
   __typename?: 'CustomTeaser';
@@ -1089,6 +1356,136 @@ export type DeletePollVotesResult = {
   count: Scalars['Int']['output'];
 };
 
+export type DeliveryChannelCount = {
+  __typename?: 'DeliveryChannelCount';
+  channel: MailChannel;
+  /** People on this channel; mail also counts everyone without a decision. */
+  userCount: Scalars['Int']['output'];
+};
+
+/** One person and how their messages reach them. */
+export type DeliveryChannelUserModel = {
+  __typename?: 'DeliveryChannelUserModel';
+  /** Whether the postal address is complete enough for letters; letters cannot be chosen otherwise. */
+  canReceiveLetters: Scalars['Boolean']['output'];
+  changedAt?: Maybe<Scalars['DateTime']['output']>;
+  changedBy?: Maybe<MailLogRecipient>;
+  /** Set when an API key made the change on behalf of `changedBy`. */
+  changedByApiToken?: Maybe<ActingApiToken>;
+  /** How automated subscription mails reach this user. */
+  channel: MailChannel;
+  /** How the email address fares: a placeholder or dead address is not reached by email, though email may still be chosen. */
+  emailSegment: MailEmailSegment;
+  origin?: Maybe<DeliveryPreferenceOrigin>;
+  reason?: Maybe<Scalars['String']['output']>;
+  user: MailLogRecipient;
+};
+
+export type DeliveryModeAudiencePreview = {
+  __typename?: 'DeliveryModeAudiencePreview';
+  /** How the people split by email segment. */
+  segments: Array<MailSegmentCount>;
+  /** People in the audience. */
+  userCount: Scalars['Int']['output'];
+  /** People without a usable postal address; they are skipped when moving to letters. */
+  withoutAddressCount: Scalars['Int']['output'];
+};
+
+/** One bulk switch of an audience, kept for the record with the filter that chose them. */
+export type DeliveryModeBulkChangeModel = {
+  __typename?: 'DeliveryModeBulkChangeModel';
+  /** The MailAudienceInput that was applied. */
+  audience: Scalars['JSONObject']['output'];
+  changed: Scalars['Int']['output'];
+  changedBy?: Maybe<MailLogRecipient>;
+  /** Set when an API key made the change on behalf of `changedBy`. */
+  changedByApiToken?: Maybe<ActingApiToken>;
+  channel: MailChannel;
+  createdAt: Scalars['DateTime']['output'];
+  id: Scalars['String']['output'];
+  skippedWithoutAddress: Scalars['Int']['output'];
+  /** People the filter matched. */
+  userCount: Scalars['Int']['output'];
+};
+
+export type DeliveryModeBulkResult = {
+  __typename?: 'DeliveryModeBulkResult';
+  changed: Scalars['Int']['output'];
+  skippedWithoutAddress: Scalars['Int']['output'];
+};
+
+/** manual: set by an admin, final until an admin changes it. suggestion: set by confirming a suggestion, may be suggested back. */
+export enum DeliveryPreferenceOrigin {
+  Manual = 'manual',
+  Suggestion = 'suggestion'
+}
+
+export type DeliverySuggestionConfirmAllResult = {
+  __typename?: 'DeliverySuggestionConfirmAllResult';
+  confirmed: Scalars['Int']['output'];
+  /** Suggestions that no longer applied. */
+  skipped: Scalars['Int']['output'];
+};
+
+export type DeliverySuggestionCounts = {
+  __typename?: 'DeliverySuggestionCounts';
+  toLetter: Scalars['Int']['output'];
+  toMail: Scalars['Int']['output'];
+};
+
+export type DeliverySuggestionEmailQuality = {
+  __typename?: 'DeliverySuggestionEmailQuality';
+  level: EmailQualityLevel;
+  reason: Scalars['String']['output'];
+  since: Scalars['DateTime']['output'];
+};
+
+export type DeliverySuggestionFilter = {
+  /** Suggested since, from. */
+  createdFrom?: InputMaybe<Scalars['DateTime']['input']>;
+  /** Suggested since, to. */
+  createdTo?: InputMaybe<Scalars['DateTime']['input']>;
+  /** Email status since, from. */
+  emailSinceFrom?: InputMaybe<Scalars['DateTime']['input']>;
+  /** Email status since, to. */
+  emailSinceTo?: InputMaybe<Scalars['DateTime']['input']>;
+  /** Any of these reasons: placeholderEmail, the evidence type behind the email status (e.g. hardBounce, login), or none. */
+  reasons?: InputMaybe<Array<Scalars['String']['input']>>;
+};
+
+/** toLetter: move to printed letters. toMail: move back to mail. */
+export enum DeliverySuggestionKind {
+  ToLetter = 'toLetter',
+  ToMail = 'toMail'
+}
+
+export type DeliverySuggestionModel = {
+  __typename?: 'DeliverySuggestionModel';
+  /** Suggested since. */
+  createdAt: Scalars['DateTime']['output'];
+  emailQuality?: Maybe<DeliverySuggestionEmailQuality>;
+  id: Scalars['String']['output'];
+  kind: DeliverySuggestionKind;
+  /** Why, e.g. emailQuality:dead or placeholderEmail. */
+  reason: Scalars['String']['output'];
+  user: MailLogRecipient;
+};
+
+export type DeliverySuggestionReasonCount = {
+  __typename?: 'DeliverySuggestionReasonCount';
+  count: Scalars['Int']['output'];
+  /** A reason as DeliverySuggestionFilter.reasons takes it. */
+  reason: Scalars['String']['output'];
+};
+
+export type DeliverySuggestionRecomputeResult = {
+  __typename?: 'DeliverySuggestionRecomputeResult';
+  /** Suggestions that no longer apply. */
+  removed: Scalars['Int']['output'];
+  toLetter: Scalars['Int']['output'];
+  toMail: Scalars['Int']['output'];
+};
+
 export type DiscountCode = HasMemberPlanLc & {
   __typename?: 'DiscountCode';
   code: Scalars['String']['output'];
@@ -1156,6 +1553,7 @@ export enum EditorBlockType {
   Embed = 'Embed',
   Event = 'Event',
   FlexBlock = 'FlexBlock',
+  GiftCodeOffers = 'GiftCodeOffers',
   Html = 'HTML',
   Image = 'Image',
   ImageGallery = 'ImageGallery',
@@ -1164,6 +1562,7 @@ export enum EditorBlockType {
   MailchimpForm = 'MailchimpForm',
   Poll = 'Poll',
   Quote = 'Quote',
+  RedeemGiftCode = 'RedeemGiftCode',
   RichText = 'RichText',
   Subscribe = 'Subscribe',
   TeaserGrid1 = 'TeaserGrid1',
@@ -1173,6 +1572,61 @@ export enum EditorBlockType {
   TeaserSlots = 'TeaserSlots',
   Title = 'Title'
 }
+
+/** Where the email status comes from: whether the mail provider reports anything, when it last did, and how much evidence arrived lately. */
+export type EmailEvidenceModel = {
+  __typename?: 'EmailEvidenceModel';
+  /** When the provider was last asked for delivery states. */
+  lastPollAt?: Maybe<Scalars['DateTime']['output']>;
+  /** What went wrong on the last poll; null when it succeeded. */
+  lastPollError?: Maybe<Scalars['String']['output']>;
+  /** Newest evidence from any provider source. Null means the status rests on logins and confirmations alone. */
+  lastProviderEvidenceAt?: Maybe<Scalars['DateTime']['output']>;
+  /** When the provider last called the webhook with a verified request. */
+  lastWebhookAt?: Maybe<Scalars['DateTime']['output']>;
+  providerName?: Maybe<Scalars['String']['output']>;
+  /** Whether the configured provider reports delivery outcomes at all. SMTP never does. */
+  providerReportsDelivery: Scalars['Boolean']['output'];
+  providerType?: Maybe<MailProviderType>;
+  sources: Array<EmailEvidenceSourceModel>;
+  /** Days without provider evidence after which the editor warns (setting emailQualityEvidenceWarnAfterDays). */
+  warnAfterDays: Scalars['Int']['output'];
+};
+
+export type EmailEvidenceSourceModel = {
+  __typename?: 'EmailEvidenceSourceModel';
+  /** Events of this source in the last 30 days. */
+  count: Scalars['Int']['output'];
+  /** When the newest event of this source arrived, ever. */
+  lastAt?: Maybe<Scalars['DateTime']['output']>;
+  source: EmailQualityEventSource;
+};
+
+/** send: the provider refused the address when a mail was sent. webhook: the provider reported it. poll: asked of the provider or read from a newsletter audience. verification: an address verification service. */
+export enum EmailQualityEventSource {
+  Poll = 'poll',
+  Send = 'send',
+  Verification = 'verification',
+  Webhook = 'webhook'
+}
+
+/** active: logged in or clicked recently. unknown: nothing decided. unresponsive: mails delivered, no reaction for a long time. dead: bounced, invalid, complained or unsubscribed. */
+export enum EmailQualityLevel {
+  Active = 'active',
+  Dead = 'dead',
+  Unknown = 'unknown',
+  Unresponsive = 'unresponsive'
+}
+
+export type EmailQualityRefreshModel = {
+  __typename?: 'EmailQualityRefreshModel';
+  /** Mails that were still in an open state and could be looked up at the provider. */
+  checked: Scalars['Int']['output'];
+  /** People whose email level was re-evaluated. */
+  recomputed: Scalars['Int']['output'];
+  /** Mails whose state the provider reported differently. */
+  updated: Scalars['Int']['output'];
+};
 
 export type Event = {
   __typename?: 'Event';
@@ -1201,6 +1655,10 @@ export type EventBlock = BaseBlock & {
   disabled?: Maybe<Scalars['Boolean']['output']>;
   events: Array<Event>;
   filter: EventBlockFilter;
+  /** Whether the block should display. */
+  shouldDisplay: Scalars['Boolean']['output'];
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: Maybe<BlockTiming>;
   type: BlockType;
 };
 
@@ -1220,6 +1678,8 @@ export type EventBlockInput = {
   blockStyleName?: InputMaybe<Scalars['String']['input']>;
   disabled?: InputMaybe<Scalars['Boolean']['input']>;
   filter: EventBlockFilterInput;
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: InputMaybe<BlockTimingInput>;
 };
 
 export type EventCreatedAction = BaseAction & HasEventLc & {
@@ -1340,6 +1800,10 @@ export type FacebookPostBlock = BaseBlock & {
   blockStyleName?: Maybe<Scalars['String']['output']>;
   disabled?: Maybe<Scalars['Boolean']['output']>;
   postID?: Maybe<Scalars['String']['output']>;
+  /** Whether the block should display. */
+  shouldDisplay: Scalars['Boolean']['output'];
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: Maybe<BlockTiming>;
   type: BlockType;
   userID?: Maybe<Scalars['String']['output']>;
 };
@@ -1349,6 +1813,8 @@ export type FacebookPostBlockInput = {
   blockStyleName?: InputMaybe<Scalars['String']['input']>;
   disabled?: InputMaybe<Scalars['Boolean']['input']>;
   postID?: InputMaybe<Scalars['String']['input']>;
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: InputMaybe<BlockTimingInput>;
   userID?: InputMaybe<Scalars['String']['input']>;
 };
 
@@ -1357,6 +1823,10 @@ export type FacebookVideoBlock = BaseBlock & {
   blockStyle?: Maybe<Scalars['String']['output']>;
   blockStyleName?: Maybe<Scalars['String']['output']>;
   disabled?: Maybe<Scalars['Boolean']['output']>;
+  /** Whether the block should display. */
+  shouldDisplay: Scalars['Boolean']['output'];
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: Maybe<BlockTiming>;
   type: BlockType;
   userID?: Maybe<Scalars['String']['output']>;
   videoID?: Maybe<Scalars['String']['output']>;
@@ -1366,8 +1836,23 @@ export type FacebookVideoBlockInput = {
   blockStyle?: InputMaybe<Scalars['String']['input']>;
   blockStyleName?: InputMaybe<Scalars['String']['input']>;
   disabled?: InputMaybe<Scalars['Boolean']['input']>;
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: InputMaybe<BlockTimingInput>;
   userID?: InputMaybe<Scalars['String']['input']>;
   videoID?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** current: the issue shipped last is the first one. upcoming: the next one is. */
+export enum FirstPrintIssueChoice {
+  Current = 'current',
+  Upcoming = 'upcoming'
+}
+
+/** Which printed issue the subscription starts with («Abo-Start»), as the reader chose it from printIssueStart. */
+export type FirstPrintIssueInput = {
+  choice: FirstPrintIssueChoice;
+  /** The id of the current issue the reader was shown. */
+  currentIssueId: Scalars['String']['input'];
 };
 
 export type FlexAlignment = {
@@ -1395,6 +1880,10 @@ export type FlexBlock = BaseBlock & {
   blockStyleName?: Maybe<Scalars['String']['output']>;
   blocks: Array<BlockWithAlignment>;
   disabled?: Maybe<Scalars['Boolean']['output']>;
+  /** Whether the block should display. */
+  shouldDisplay: Scalars['Boolean']['output'];
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: Maybe<BlockTiming>;
   type: BlockType;
 };
 
@@ -1403,6 +1892,8 @@ export type FlexBlockInput = {
   blockStyleName?: InputMaybe<Scalars['String']['input']>;
   blocks: Array<BlockWithAlignmentInput>;
   disabled?: InputMaybe<Scalars['Boolean']['input']>;
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: InputMaybe<BlockTimingInput>;
 };
 
 export type FlexTeaser = {
@@ -1445,6 +1936,173 @@ export type FullPoll = {
   question?: Maybe<Scalars['String']['output']>;
 };
 
+export type GiftCode = HasMemberPlanLc & {
+  __typename?: 'GiftCode';
+  /** Null for codes created by an admin. */
+  amount?: Maybe<Scalars['Int']['output']>;
+  autoRenew: Scalars['Boolean']['output'];
+  /** Only visible to admins. */
+  buyer?: Maybe<SensitiveDataUser>;
+  buyerId?: Maybe<Scalars['String']['output']>;
+  canceledAt?: Maybe<Scalars['DateTime']['output']>;
+  cancellationReason?: Maybe<GiftCodeCancellationReason>;
+  /** Only visible to admins and to the buyer of an issued, uncanceled code whose purchase is paid. */
+  code?: Maybe<Scalars['String']['output']>;
+  createdAt: Scalars['DateTime']['output'];
+  /** The admin who created the code. Only visible to admins. */
+  createdBy?: Maybe<SensitiveDataUser>;
+  currency?: Maybe<Currency>;
+  expiresAt?: Maybe<Scalars['DateTime']['output']>;
+  id: Scalars['String']['output'];
+  invoiceId?: Maybe<Scalars['String']['output']>;
+  issuedAt?: Maybe<Scalars['DateTime']['output']>;
+  memberPlan: MemberPlan;
+  memberPlanId: Scalars['String']['output'];
+  offer: GiftCodeOffer;
+  offerId: Scalars['String']['output'];
+  /** Whether the invoice of the purchase is paid. Null for codes created by an admin. */
+  paid?: Maybe<Scalars['Boolean']['output']>;
+  periodicity: PaymentPeriodicity;
+  recipientName?: Maybe<Scalars['String']['output']>;
+  redeemedAt?: Maybe<Scalars['DateTime']['output']>;
+  /** Only visible to admins. */
+  redeemedBy?: Maybe<SensitiveDataUser>;
+  /** The subscription invoice the code paid. Only visible to admins. */
+  redeemedInvoice?: Maybe<Invoice>;
+  redemptionWindowMonths?: Maybe<Scalars['Int']['output']>;
+  renewalPaymentMethodId?: Maybe<Scalars['String']['output']>;
+  source: GiftCodeSource;
+  status: GiftCodeStatus;
+};
+
+export enum GiftCodeCancellationReason {
+  Chargeback = 'chargeback',
+  InvoiceCanceled = 'invoiceCanceled',
+  Manual = 'manual'
+}
+
+export type GiftCodeFilter = {
+  buyerId?: InputMaybe<Scalars['String']['input']>;
+  createdFrom?: InputMaybe<Scalars['DateTime']['input']>;
+  createdTo?: InputMaybe<Scalars['DateTime']['input']>;
+  memberPlanId?: InputMaybe<Scalars['String']['input']>;
+  offerId?: InputMaybe<Scalars['String']['input']>;
+  /** True lists codes with a paid invoice, false codes whose invoice is not paid. */
+  paid?: InputMaybe<Scalars['Boolean']['input']>;
+  search?: InputMaybe<Scalars['String']['input']>;
+  source?: InputMaybe<GiftCodeSource>;
+  status?: InputMaybe<GiftCodeStatus>;
+};
+
+export type GiftCodeOffer = HasImage & HasMemberPlanLc & {
+  __typename?: 'GiftCodeOffer';
+  active: Scalars['Boolean']['output'];
+  allowDiscountCodes: Scalars['Boolean']['output'];
+  /** Whether subscriptions started with codes of this offer renew automatically. */
+  autoRenew: Scalars['Boolean']['output'];
+  createdAt: Scalars['DateTime']['output'];
+  description?: Maybe<Scalars['RichText']['output']>;
+  id: Scalars['String']['output'];
+  image?: Maybe<Image>;
+  imageID?: Maybe<Scalars['String']['output']>;
+  memberPlan: MemberPlan;
+  memberPlanId: Scalars['String']['output'];
+  modifiedAt: Scalars['DateTime']['output'];
+  name: Scalars['String']['output'];
+  /** The payment methods configured on this offer. */
+  paymentMethodIds: Array<Scalars['String']['output']>;
+  /** The payment methods a buyer can use for this offer. */
+  paymentMethods: Array<PaymentMethod>;
+  periodicity: PaymentPeriodicity;
+  /** What the buyer pays, in cents of the member plan currency. The redeemed subscription keeps the plan price. */
+  price: Scalars['Int']['output'];
+  /** Mail template sent to the buyer once the code is issued. None, no mail. */
+  purchaseMailTemplateId?: Maybe<Scalars['String']['output']>;
+  /** Mail template sent to the reader who redeemed a code. None, no mail. */
+  redemptionMailTemplateId?: Maybe<Scalars['String']['output']>;
+  redemptionWindowMonths?: Maybe<Scalars['Int']['output']>;
+  /** The payment method of subscriptions that renew automatically. */
+  renewalPaymentMethod?: Maybe<PaymentMethod>;
+  renewalPaymentMethodId?: Maybe<Scalars['String']['output']>;
+};
+
+export type GiftCodeOfferFilter = {
+  active?: InputMaybe<Scalars['Boolean']['input']>;
+  memberPlanId?: InputMaybe<Scalars['String']['input']>;
+  name?: InputMaybe<Scalars['String']['input']>;
+};
+
+export enum GiftCodeOfferSort {
+  CreatedAt = 'CreatedAt',
+  ModifiedAt = 'ModifiedAt',
+  Name = 'Name'
+}
+
+export type GiftCodeOffersBlock = BaseBlock & {
+  __typename?: 'GiftCodeOffersBlock';
+  askRecipientName: Scalars['Boolean']['output'];
+  blockStyle?: Maybe<Scalars['String']['output']>;
+  blockStyleName?: Maybe<Scalars['String']['output']>;
+  defaultGiftCodeOfferId?: Maybe<Scalars['String']['output']>;
+  disabled?: Maybe<Scalars['Boolean']['output']>;
+  fields: Array<SubscribeBlockField>;
+  giftCodeOfferIds: Array<Scalars['String']['output']>;
+  giftCodeOffers: Array<GiftCodeOffer>;
+  /** Whether the block should display. */
+  shouldDisplay: Scalars['Boolean']['output'];
+  showDiscountCodes: Scalars['Boolean']['output'];
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: Maybe<BlockTiming>;
+  type: BlockType;
+};
+
+export type GiftCodeOffersBlockInput = {
+  askRecipientName?: Scalars['Boolean']['input'];
+  blockStyle?: InputMaybe<Scalars['String']['input']>;
+  blockStyleName?: InputMaybe<Scalars['String']['input']>;
+  defaultGiftCodeOfferId?: InputMaybe<Scalars['String']['input']>;
+  disabled?: InputMaybe<Scalars['Boolean']['input']>;
+  fields?: Array<SubscribeBlockField>;
+  giftCodeOfferIds?: Array<Scalars['String']['input']>;
+  showDiscountCodes?: Scalars['Boolean']['input'];
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: InputMaybe<BlockTimingInput>;
+};
+
+export type GiftCodeRedemption = {
+  __typename?: 'GiftCodeRedemption';
+  action: GiftCodeRedemptionAction;
+  invoice: Invoice;
+  subscription: PublicSubscription;
+};
+
+export enum GiftCodeRedemptionAction {
+  /** The code started a new subscription and paid its first period. */
+  CreatedSubscription = 'createdSubscription',
+  /** The code paid the next period of an existing subscription. */
+  ExtendedSubscription = 'extendedSubscription',
+  /** The code paid the open invoice of an existing subscription. */
+  PaidInvoice = 'paidInvoice'
+}
+
+export enum GiftCodeSort {
+  CreatedAt = 'CreatedAt',
+  IssuedAt = 'IssuedAt'
+}
+
+export enum GiftCodeSource {
+  Admin = 'admin',
+  Purchase = 'purchase'
+}
+
+export enum GiftCodeStatus {
+  Canceled = 'canceled',
+  Expired = 'expired',
+  Issued = 'issued',
+  Ordered = 'ordered',
+  Redeemed = 'redeemed'
+}
+
 export type Goodie = HasImage & {
   __typename?: 'Goodie';
   active: Scalars['Boolean']['output'];
@@ -1457,6 +2115,8 @@ export type Goodie = HasImage & {
   memberPlans: Array<MemberPlan>;
   modifiedAt: Scalars['DateTime']['output'];
   name: Scalars['String']['output'];
+  /** Payment periodicities the goodie is offered with. Empty means every periodicity of the member plan. */
+  paymentPeriodicities: Array<PaymentPeriodicity>;
   stock?: Maybe<Scalars['Int']['output']>;
 };
 
@@ -1478,6 +2138,10 @@ export type HtmlBlock = BaseBlock & {
   blockStyleName?: Maybe<Scalars['String']['output']>;
   disabled?: Maybe<Scalars['Boolean']['output']>;
   html?: Maybe<Scalars['String']['output']>;
+  /** Whether the block should display. */
+  shouldDisplay: Scalars['Boolean']['output'];
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: Maybe<BlockTiming>;
   type: BlockType;
 };
 
@@ -1486,6 +2150,8 @@ export type HtmlBlockInput = {
   blockStyleName?: InputMaybe<Scalars['String']['input']>;
   disabled?: InputMaybe<Scalars['Boolean']['input']>;
   html?: InputMaybe<Scalars['String']['input']>;
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: InputMaybe<BlockTimingInput>;
 };
 
 export type HasArticle = {
@@ -1633,7 +2299,11 @@ export type IFrameBlock = BaseBlock & {
   disabled?: Maybe<Scalars['Boolean']['output']>;
   height?: Maybe<Scalars['Int']['output']>;
   sandbox?: Maybe<Scalars['String']['output']>;
+  /** Whether the block should display. */
+  shouldDisplay: Scalars['Boolean']['output'];
   styleCustom?: Maybe<Scalars['String']['output']>;
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: Maybe<BlockTiming>;
   title?: Maybe<Scalars['String']['output']>;
   type: BlockType;
   url?: Maybe<Scalars['String']['output']>;
@@ -1647,6 +2317,8 @@ export type IFrameBlockInput = {
   height?: InputMaybe<Scalars['Int']['input']>;
   sandbox?: InputMaybe<Scalars['String']['input']>;
   styleCustom?: InputMaybe<Scalars['String']['input']>;
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: InputMaybe<BlockTimingInput>;
   title?: InputMaybe<Scalars['String']['input']>;
   url?: InputMaybe<Scalars['String']['input']>;
   width?: InputMaybe<Scalars['Int']['input']>;
@@ -1692,6 +2364,10 @@ export type ImageBlock = BaseBlock & HasImage & {
   image?: Maybe<Image>;
   imageID?: Maybe<Scalars['String']['output']>;
   linkUrl?: Maybe<Scalars['String']['output']>;
+  /** Whether the block should display. */
+  shouldDisplay: Scalars['Boolean']['output'];
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: Maybe<BlockTiming>;
   type: BlockType;
 };
 
@@ -1702,6 +2378,8 @@ export type ImageBlockInput = {
   disabled?: InputMaybe<Scalars['Boolean']['input']>;
   imageID?: InputMaybe<Scalars['String']['input']>;
   linkUrl?: InputMaybe<Scalars['String']['input']>;
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: InputMaybe<BlockTimingInput>;
 };
 
 export type ImageFilter = {
@@ -1715,6 +2393,10 @@ export type ImageGalleryBlock = BaseBlock & {
   blockStyleName?: Maybe<Scalars['String']['output']>;
   disabled?: Maybe<Scalars['Boolean']['output']>;
   images: Array<ImageGalleryImage>;
+  /** Whether the block should display. */
+  shouldDisplay: Scalars['Boolean']['output'];
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: Maybe<BlockTiming>;
   type: BlockType;
 };
 
@@ -1723,6 +2405,8 @@ export type ImageGalleryBlockInput = {
   blockStyleName?: InputMaybe<Scalars['String']['input']>;
   disabled?: InputMaybe<Scalars['Boolean']['input']>;
   images: Array<ImageGalleryImageInput>;
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: InputMaybe<BlockTimingInput>;
 };
 
 export type ImageGalleryImage = HasImage & {
@@ -1760,35 +2444,6 @@ export type ImageTransformation = {
   width?: InputMaybe<Scalars['Int']['input']>;
 };
 
-export type ImpersonationGrantResult = {
-  __typename?: 'ImpersonationGrantResult';
-  durationMinutes: Scalars['Int']['output'];
-  email: Scalars['String']['output'];
-  expiresAt: Scalars['DateTime']['output'];
-  token: Scalars['String']['output'];
-};
-
-export type ImpersonationSessionInfo = {
-  __typename?: 'ImpersonationSessionInfo';
-  createdAt: Scalars['DateTime']['output'];
-  expiresAt: Scalars['DateTime']['output'];
-  id: Scalars['String']['output'];
-  impersonatedBy?: Maybe<Scalars['String']['output']>;
-  impersonationReason?: Maybe<Scalars['String']['output']>;
-  userEmail: Scalars['String']['output'];
-  userId: Scalars['String']['output'];
-  userName?: Maybe<Scalars['String']['output']>;
-};
-
-export type ImpersonationUser = {
-  __typename?: 'ImpersonationUser';
-  active: Scalars['Boolean']['output'];
-  email: Scalars['String']['output'];
-  id: Scalars['String']['output'];
-  name?: Maybe<Scalars['String']['output']>;
-  roles: Array<Scalars['String']['output']>;
-};
-
 export type ImportArticleOptions = {
   importAuthors?: InputMaybe<Scalars['Boolean']['input']>;
   importContentImages?: InputMaybe<Scalars['Boolean']['input']>;
@@ -1816,6 +2471,10 @@ export type InstagramPostBlock = BaseBlock & {
   blockStyleName?: Maybe<Scalars['String']['output']>;
   disabled?: Maybe<Scalars['Boolean']['output']>;
   postID?: Maybe<Scalars['String']['output']>;
+  /** Whether the block should display. */
+  shouldDisplay: Scalars['Boolean']['output'];
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: Maybe<BlockTiming>;
   type: BlockType;
 };
 
@@ -1824,6 +2483,8 @@ export type InstagramPostBlockInput = {
   blockStyleName?: InputMaybe<Scalars['String']['input']>;
   disabled?: InputMaybe<Scalars['Boolean']['input']>;
   postID?: InputMaybe<Scalars['String']['input']>;
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: InputMaybe<BlockTimingInput>;
 };
 
 export type Invoice = HasOptionalSubscription & {
@@ -1836,14 +2497,20 @@ export type Invoice = HasOptionalSubscription & {
   id: Scalars['String']['output'];
   items: Array<InvoiceItem>;
   mail: Scalars['String']['output'];
+  /** Set when an API key marked the invoice as paid on behalf of `manuallySetAsPaidByUser`. */
+  manuallySetAsPaidByApiTokenId?: Maybe<Scalars['String']['output']>;
   manuallySetAsPaidByUser?: Maybe<User>;
   manuallySetAsPaidByUserId?: Maybe<Scalars['String']['output']>;
   modifiedAt: Scalars['DateTime']['output'];
   paidAt?: Maybe<Scalars['DateTime']['output']>;
+  /** The payments made or attempted for this invoice, oldest first. Invoices imported from another system have none. */
+  payments: Array<Payment>;
   scheduledDeactivationAt: Scalars['DateTime']['output'];
+  sellableKind?: Maybe<SellableKind>;
   subscription?: Maybe<PublicSubscription>;
   subscriptionID?: Maybe<Scalars['String']['output']>;
   total: Scalars['Int']['output'];
+  userID?: Maybe<Scalars['String']['output']>;
 };
 
 export type InvoiceConnection = {
@@ -1900,12 +2567,95 @@ export type KeyEnabledInput = {
   key?: InputMaybe<Scalars['String']['input']>;
 };
 
+/** Where the address window sits on the printed sheet. */
+export enum LetterAddressPosition {
+  Left = 'left',
+  Right = 'right'
+}
+
+export enum LetterDeliveryProduct {
+  Bulk = 'bulk',
+  Cheap = 'cheap',
+  Fast = 'fast',
+  Premium = 'premium',
+  Registered = 'registered'
+}
+
+export type LetterLayoutInput = {
+  footerHeightMm: Scalars['Int']['input'];
+  footerHtml: Scalars['String']['input'];
+  headerHeightMm: Scalars['Int']['input'];
+  headerHtml: Scalars['String']['input'];
+  isDefault: Scalars['Boolean']['input'];
+  name: Scalars['String']['input'];
+};
+
+/** Stationery for printed letters: a header and a footer repeated on every page of the pdf. */
+export type LetterLayoutModel = {
+  __typename?: 'LetterLayoutModel';
+  createdAt: Scalars['DateTime']['output'];
+  /** Height of the footer band in millimetres from the bottom edge. */
+  footerHeightMm: Scalars['Int']['output'];
+  footerHtml: Scalars['String']['output'];
+  /** Height of the header band in millimetres from the top edge. */
+  headerHeightMm: Scalars['Int']['output'];
+  headerHtml: Scalars['String']['output'];
+  id: Scalars['String']['output'];
+  /** Templates without stationery of their own print on this one. */
+  isDefault: Scalars['Boolean']['output'];
+  modifiedAt: Scalars['DateTime']['output'];
+  name: Scalars['String']['output'];
+};
+
+export type LetterLayoutPreviewInput = {
+  footerHeightMm: Scalars['Int']['input'];
+  footerHtml: Scalars['String']['input'];
+  headerHeightMm: Scalars['Int']['input'];
+  headerHtml: Scalars['String']['input'];
+};
+
+export type LetterLayoutPreviewModel = {
+  __typename?: 'LetterLayoutPreviewModel';
+  /** A sample letter on this stationery, as base64 pdf. */
+  pdf: Scalars['String']['output'];
+};
+
+export type LetterPrintInput = {
+  addressPosition?: InputMaybe<LetterAddressPosition>;
+  deliveryProduct?: InputMaybe<LetterDeliveryProduct>;
+  printMode?: InputMaybe<LetterPrintMode>;
+  printSpectrum?: InputMaybe<LetterPrintSpectrum>;
+};
+
+export enum LetterPrintMode {
+  Duplex = 'duplex',
+  Simplex = 'simplex'
+}
+
+export enum LetterPrintSpectrum {
+  Color = 'color',
+  Grayscale = 'grayscale'
+}
+
+export enum LetterProviderEnvironment {
+  Production = 'production',
+  Staging = 'staging'
+}
+
+export enum LetterProviderType {
+  Pingen = 'pingen'
+}
+
 export type ListicleBlock = BaseBlock & {
   __typename?: 'ListicleBlock';
   blockStyle?: Maybe<Scalars['String']['output']>;
   blockStyleName?: Maybe<Scalars['String']['output']>;
   disabled?: Maybe<Scalars['Boolean']['output']>;
   items: Array<ListicleItem>;
+  /** Whether the block should display. */
+  shouldDisplay: Scalars['Boolean']['output'];
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: Maybe<BlockTiming>;
   type: BlockType;
 };
 
@@ -1914,6 +2664,8 @@ export type ListicleBlockInput = {
   blockStyleName?: InputMaybe<Scalars['String']['input']>;
   disabled?: InputMaybe<Scalars['Boolean']['input']>;
   items: Array<ListicleItemInput>;
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: InputMaybe<BlockTimingInput>;
 };
 
 export type ListicleItem = HasImage & {
@@ -1939,9 +2691,25 @@ export enum LoginStatus {
   Unsubscribed = 'UNSUBSCRIBED'
 }
 
+export type MailAndLetterLogSyncModel = {
+  __typename?: 'MailAndLetterLogSyncModel';
+  /** Mails that were still in an open state and could be looked up at the provider. */
+  checked: Scalars['Int']['output'];
+  /** Letters that can still change and were looked up at the letter provider. */
+  lettersChecked: Scalars['Int']['output'];
+  /** Letters whose state the provider reported differently. */
+  lettersUpdated: Scalars['Int']['output'];
+  /** Mails whose state the provider reported differently. */
+  updated: Scalars['Int']['output'];
+};
+
 export type MailAudienceInput = {
   autoRenew?: InputMaybe<Scalars['Boolean']['input']>;
   base: MailRecipientBase;
+  /** Restrict to placeholder or real email addresses. Defaults to all. */
+  emailFilter?: InputMaybe<MailEmailFilter>;
+  /** Restrict to people in any of these email segments. Empty or absent means everyone. */
+  emailSegments?: InputMaybe<Array<MailEmailSegment>>;
   /** Win-back audience only: start of an explicit period the subscription ended in. */
   endedFrom?: InputMaybe<Scalars['DateTime']['input']>;
   /** Win-back audience only: end of an explicit period the subscription ended in. */
@@ -1950,46 +2718,130 @@ export type MailAudienceInput = {
   endedWithinDays?: InputMaybe<Scalars['Int']['input']>;
   /** Subscribers audience only: only subscriptions whose effective end (cancellation date, else paidUntil) is on or after this date. */
   endsAtFrom?: InputMaybe<Scalars['DateTime']['input']>;
+  /** Subscribers audience only: effective end within a range relative to now. Takes the place of endsAtFrom and endsAtTo when given. */
+  endsAtRolling?: InputMaybe<MailRollingRange>;
   /** Subscribers audience only: only subscriptions whose effective end (cancellation date, else paidUntil) is on or before this date. */
   endsAtTo?: InputMaybe<Scalars['DateTime']['input']>;
   /** Subscribers audience only: true keeps only subscriptions that replaced another one (typically an upgrade, but downgrades and lateral plan switches are included too, and manual or imported changes are not detected). */
   hasReplacedSubscription?: InputMaybe<Scalars['Boolean']['input']>;
   /** Subscribers audience only: true keeps only subscriptions that have given notice, including cancellations that only take effect in the future; false keeps the rest. */
   isCanceled?: InputMaybe<Scalars['Boolean']['input']>;
+  /** Subscribers and win-back audience: true keeps only legacy subscriptions, imported from another system and not paid for here yet; false keeps the rest. */
+  isLegacy?: InputMaybe<Scalars['Boolean']['input']>;
   /** Subscribers audience only: true keeps only subscriptions that are currently paid up (started and paidUntil in the future); false keeps the rest. Grace periods are not considered. */
   isPaid?: InputMaybe<Scalars['Boolean']['input']>;
+  /** Applies to every base: which mails the person did or did not receive. An empty list means no restriction. */
+  mailHistory?: InputMaybe<MailHistoryFilterInput>;
   /** Restrict to subscriptions of these member plans. */
   memberPlanIDs?: InputMaybe<Array<Scalars['String']['input']>>;
   paymentMethodID?: InputMaybe<Scalars['String']['input']>;
   paymentPeriodicity?: InputMaybe<PaymentPeriodicity>;
   /** Subscribers audience only: only subscriptions that started on or after this date. */
   startsAtFrom?: InputMaybe<Scalars['DateTime']['input']>;
+  /** Subscribers audience only: started within a range relative to now. Takes the place of startsAtFrom and startsAtTo when given. */
+  startsAtRolling?: InputMaybe<MailRollingRange>;
   /** Subscribers audience only: only subscriptions that started on or before this date. */
   startsAtTo?: InputMaybe<Scalars['DateTime']['input']>;
   subscriptionState?: InputMaybe<MailSubscriptionState>;
 };
 
+/** Whether a send goes out as an email or as a printed letter. */
+export enum MailChannel {
+  Letter = 'letter',
+  Mail = 'mail'
+}
+
+export enum MailEmailFilter {
+  All = 'all',
+  Placeholder = 'placeholder',
+  Real = 'real'
+}
+
+/** placeholder: generated address, reachable by letter only. dead: bounced, invalid, complained or unsubscribed. unresponsive: mails delivered, no login or click for a long time. unknown: nothing decided yet. active: logged in or clicked recently. */
+export enum MailEmailSegment {
+  Active = 'active',
+  Dead = 'dead',
+  Placeholder = 'placeholder',
+  Unknown = 'unknown',
+  Unresponsive = 'unresponsive'
+}
+
+export type MailHistoryCondition = {
+  /** Only mails sent on this channel. Absent means either. */
+  channel?: InputMaybe<MailChannel>;
+  /** Sent on or after. */
+  from?: InputMaybe<Scalars['DateTime']['input']>;
+  /** The mail template that was, or was not, sent. */
+  mailTemplateId: Scalars['String']['input'];
+  /** How many such mails it takes, at least. Defaults to 1. With negate: keeps people who got fewer. */
+  minCount?: InputMaybe<Scalars['Int']['input']>;
+  /** true: keeps people who did NOT receive such a mail, including people with no mail at all. */
+  negate?: InputMaybe<Scalars['Boolean']['input']>;
+  /** true: only mails about an invoice that is still open (neither paid nor cancelled). Mails sent before the invoice was recorded in the mail log never match. */
+  onlyOpenInvoice?: InputMaybe<Scalars['Boolean']['input']>;
+  /** Sent within a range relative to now. Takes the place of from and to when given. */
+  rolling?: InputMaybe<MailRollingRange>;
+  /** Defaults to person. Mails sent before the subscription was recorded in the mail log never match the subscription scope. */
+  scope?: InputMaybe<MailHistoryScope>;
+  /** Only mails that ended in one of these states. Empty or absent means any. */
+  states?: InputMaybe<Array<MailLogState>>;
+  /** Sent on or before. */
+  to?: InputMaybe<Scalars['DateTime']['input']>;
+};
+
+export type MailHistoryFilterInput = {
+  conditions: Array<MailHistoryCondition>;
+  /** Defaults to all. */
+  match?: InputMaybe<MailHistoryMatch>;
+};
+
+/** all: every condition must hold (AND). any: one condition suffices (OR). */
+export enum MailHistoryMatch {
+  All = 'all',
+  Any = 'any'
+}
+
+/** person: any mail the person got. subscription: only mails about the very subscription the audience selects; on an audience without subscriptions it falls back to person. */
+export enum MailHistoryScope {
+  Person = 'person',
+  Subscription = 'subscription'
+}
+
 export type MailLogFilter = {
+  channel?: InputMaybe<MailChannel>;
+  /** Only mails about this invoice. */
+  invoiceId?: InputMaybe<Scalars['String']['input']>;
   mailSendJobId?: InputMaybe<Scalars['String']['input']>;
   mailTemplateId?: InputMaybe<Scalars['String']['input']>;
   recipientId?: InputMaybe<Scalars['String']['input']>;
   state?: InputMaybe<MailLogState>;
+  /** Only mails about this subscription. */
+  subscriptionId?: InputMaybe<Scalars['String']['input']>;
   type?: InputMaybe<MailLogType>;
 };
 
 export type MailLogModel = {
   __typename?: 'MailLogModel';
+  /** Letters only: the address the letter was sent to. */
+  address?: Maybe<Scalars['String']['output']>;
+  channel: MailChannel;
   createdAt: Scalars['DateTime']['output'];
-  /** Why a rejected mail could not be delivered. */
+  /** Why the mail could not be delivered: the error of a rejected one, or what the mail provider said about a bounced or held-back one (its bounce description and the receiving server's answer). */
   error?: Maybe<Scalars['String']['output']>;
   id: Scalars['String']['output'];
+  /** The invoice the mail is about, for invoice mails. Null otherwise and for mails sent before this was recorded. */
+  invoiceId?: Maybe<Scalars['String']['output']>;
   mailProviderID: Scalars['String']['output'];
   mailSendJobId?: Maybe<Scalars['String']['output']>;
   mailTemplate: MailLogTemplate;
+  /** Letters only: id the print vendor assigned to the letter. */
+  providerLetterID?: Maybe<Scalars['String']['output']>;
   recipient: MailLogRecipient;
   sentDate: Scalars['DateTime']['output'];
   state: MailLogState;
   subject?: Maybe<Scalars['String']['output']>;
+  /** The subscription the mail is about. Null for mails with no such trigger and for mails sent before this was recorded. */
+  subscriptionId?: Maybe<Scalars['String']['output']>;
   type?: Maybe<MailLogType>;
 };
 
@@ -2003,20 +2855,16 @@ export type MailLogRecipient = {
 
 export enum MailLogState {
   Accepted = 'accepted',
+  ActionRequired = 'actionRequired',
   Bounced = 'bounced',
+  Canceled = 'canceled',
   Deferred = 'deferred',
   Delivered = 'delivered',
+  Dispatched = 'dispatched',
   Rejected = 'rejected',
-  Submitted = 'submitted'
+  Submitted = 'submitted',
+  Undeliverable = 'undeliverable'
 }
-
-export type MailLogSyncModel = {
-  __typename?: 'MailLogSyncModel';
-  /** Mails that were still in an open state and could be looked up at the provider. */
-  checked: Scalars['Int']['output'];
-  /** Mails whose state the provider reported differently. */
-  updated: Scalars['Int']['output'];
-};
 
 export type MailLogTemplate = {
   __typename?: 'MailLogTemplate';
@@ -2026,6 +2874,7 @@ export type MailLogTemplate = {
 
 /** Origin of a sent mail. */
 export enum MailLogType {
+  GiftCode = 'giftCode',
   Manual = 'manual',
   SubscriptionFlow = 'subscriptionFlow',
   SystemMail = 'systemMail',
@@ -2038,6 +2887,7 @@ export type MailProviderModel = {
 };
 
 export enum MailProviderType {
+  Brevo = 'BREVO',
   Log = 'LOG',
   Mailchimp = 'MAILCHIMP',
   Mailgun = 'MAILGUN',
@@ -2053,6 +2903,24 @@ export enum MailRecipientBase {
   NoActiveSubscription = 'noActiveSubscription'
 }
 
+/** lastDays: within the last x days. olderThanDays: more than x days ago. nextDays: within the next x days. */
+export enum MailRollingKind {
+  LastDays = 'lastDays',
+  NextDays = 'nextDays',
+  OlderThanDays = 'olderThanDays'
+}
+
+export type MailRollingRange = {
+  days: Scalars['Int']['input'];
+  kind: MailRollingKind;
+};
+
+export type MailSegmentCount = {
+  __typename?: 'MailSegmentCount';
+  segment: MailEmailSegment;
+  userCount: Scalars['Int']['output'];
+};
+
 export enum MailSendAudience {
   AllUsers = 'allUsers',
   FilteredSubscriptions = 'filteredSubscriptions',
@@ -2061,12 +2929,17 @@ export enum MailSendAudience {
 
 export type MailSendJobInput = {
   audience: MailAudienceInput;
+  /** Defaults to mail. */
+  channel?: InputMaybe<MailChannel>;
   mailTemplateId: Scalars['String']['input'];
+  /** Letter sends only. Ignored for mail. */
+  print?: InputMaybe<LetterPrintInput>;
 };
 
 export type MailSendJobModel = {
   __typename?: 'MailSendJobModel';
   audience: MailSendAudience;
+  channel: MailChannel;
   createdAt: Scalars['DateTime']['output'];
   createdByUserId: Scalars['String']['output'];
   error?: Maybe<Scalars['String']['output']>;
@@ -2078,6 +2951,8 @@ export type MailSendJobModel = {
   mailTemplate?: Maybe<MailLogTemplate>;
   mailTemplateId: Scalars['String']['output'];
   modifiedAt: Scalars['DateTime']['output'];
+  /** What became of the mails after sending. Bounces arrive over hours or days; refresh to pull late ones. */
+  outcome: MailSendJobOutcome;
   /** How often the job was picked up again after an interruption. */
   resumeCount: Scalars['Int']['output'];
   /** Mails handed to the provider whose outcome never came back — left over after an interruption. Never re-sent on their own. */
@@ -2086,6 +2961,18 @@ export type MailSendJobModel = {
   startedAt?: Maybe<Scalars['DateTime']['output']>;
   status: MailSendJobState;
   totalCount: Scalars['Int']['output'];
+};
+
+export type MailSendJobOutcome = {
+  __typename?: 'MailSendJobOutcome';
+  /** Mails that bounced or were rejected by the provider. */
+  bounced: Scalars['Int']['output'];
+  /** Mails somebody clicked a link in. */
+  clicked: Scalars['Int']['output'];
+  /** Recipients whose address counts as dead by now, from this or a later mail. */
+  dead: Scalars['Int']['output'];
+  /** Mails the provider reported as delivered. */
+  delivered: Scalars['Int']['output'];
 };
 
 export type MailSendJobRecipientModel = {
@@ -2118,16 +3005,32 @@ export enum MailSendJobState {
   Running = 'running'
 }
 
+export type MailSendPreviewAttachment = {
+  __typename?: 'MailSendPreviewAttachment';
+  /** The name the pdf is attached under. */
+  filename: Scalars['String']['output'];
+  /** The document filled in for the recipient, as pdf, base64 encoded, exactly as the mail carries it. */
+  pdf: Scalars['String']['output'];
+};
+
 export type MailSendPreviewInput = {
   audience: MailAudienceInput;
+  /** Defaults to mail. A letter preview renders the pdf. */
+  channel?: InputMaybe<MailChannel>;
   mailTemplateId: Scalars['String']['input'];
+  print?: InputMaybe<LetterPrintInput>;
   /** Row id of the recipient to render for. Defaults to the first of the audience. */
   recipientId?: InputMaybe<Scalars['String']['input']>;
 };
 
 export type MailSendPreviewModel = {
   __typename?: 'MailSendPreviewModel';
+  /** Mail previews only: the template's attachments, in their order. A letter preview prints them inside its pdf. */
+  attachments: Array<MailSendPreviewAttachment>;
+  /** Empty for a letter preview. */
   html: Scalars['String']['output'];
+  /** Letter previews only: the rendered pdf, base64 encoded, exactly as it would be printed. */
+  pdf?: Maybe<Scalars['String']['output']>;
   /** The recipient this preview was rendered for. */
   recipient?: Maybe<MailSendRecipientModel>;
   subject: Scalars['String']['output'];
@@ -2137,7 +3040,11 @@ export type MailSendPreviewModel = {
 export type MailSendRecipientModel = {
   __typename?: 'MailSendRecipientModel';
   email: Scalars['String']['output'];
+  /** Which email segment the recipient falls into. */
+  emailSegment: MailEmailSegment;
   firstName?: Maybe<Scalars['String']['output']>;
+  /** Whether the user has a postal address a letter can be sent to. A letter send skips recipients without one. */
+  hasAddress: Scalars['Boolean']['output'];
   /** Row identity. A user appears once per matching subscription, so this combines both. */
   id: Scalars['String']['output'];
   memberPlanName?: Maybe<Scalars['String']['output']>;
@@ -2150,10 +3057,14 @@ export type MailSendRecipientPreview = {
   __typename?: 'MailSendRecipientPreview';
   /** Whether recipients carry subscription data (subscription-context templates allowed). */
   allowsSubscriptionTemplates: Scalars['Boolean']['output'];
-  /** Number of mails that would be sent. */
+  /** Number of messages that would be sent over the given channel. A letter send reaches every person once, so it equals `userCount`. */
   count: Scalars['Int']['output'];
+  /** How the people of this audience split into email segments, ignoring the segments picked, so the split stays visible while choosing. */
+  segments: Array<MailSegmentCount>;
   /** Number of distinct people reached. Lower than `count` when someone has several matching subscriptions. */
   userCount: Scalars['Int']['output'];
+  /** How many of the recipients have no usable postal address and would be skipped by a letter send. */
+  withoutAddressCount: Scalars['Int']['output'];
 };
 
 export enum MailSubscriptionState {
@@ -2168,36 +3079,79 @@ export enum MailTemplateContext {
   Custom = 'custom',
   CustomNoSubscription = 'customNoSubscription',
   EmailChange = 'emailChange',
+  GiftCodePurchase = 'giftCodePurchase',
+  GiftCodeRedemption = 'giftCodeRedemption',
   InvoiceCreation = 'invoiceCreation',
   Renewal = 'renewal',
   Subscription = 'subscription'
 }
 
 export type MailTemplateInput = {
+  /** Word documents (.docx) filled in with the same placeholders, converted to pdf and attached to every mail sent from this template, in this order. A printed letter carries them after its pages. Left out, the attachments stay as they are. */
+  attachmentIds?: InputMaybe<Array<Scalars['String']['input']>>;
   context?: InputMaybe<MailTemplateContext>;
   description?: InputMaybe<Scalars['String']['input']>;
-  htmlContent: Scalars['String']['input'];
   name: Scalars['String']['input'];
-  subject: Scalars['String']['input'];
-  textContent?: InputMaybe<Scalars['String']['input']>;
+  /** The versions to write, one per channel. A version left out stays as it is; removing one is `deleteMailTemplateVariant`. */
+  variants: Array<MailTemplateVariantInput>;
+};
+
+export type MailTemplateLetterPreviewModel = {
+  __typename?: 'MailTemplateLetterPreviewModel';
+  /** The rendered letter as a base64 encoded pdf. */
+  pdf: Scalars['String']['output'];
+};
+
+/** A member plan whose communication flow sends a template. */
+export type MailTemplateMemberPlanModel = {
+  __typename?: 'MailTemplateMemberPlanModel';
+  id: Scalars['String']['output'];
+  name: Scalars['String']['output'];
 };
 
 export type MailTemplateModel = {
   __typename?: 'MailTemplateModel';
+  /** Word documents (.docx) filled in with the same placeholders, converted to pdf and attached to every mail sent from this template, in this order. A printed letter carries them after its pages. */
+  attachmentIds: Array<Scalars['String']['output']>;
+  /** Title, or else the filename, of each attached document, in their order. For the template table. */
+  attachmentNames: Array<Scalars['String']['output']>;
+  /** The channels this template is written for, the email first. */
+  channels: Array<MailChannel>;
   context?: Maybe<MailTemplateContext>;
   description?: Maybe<Scalars['String']['output']>;
+  /** @deprecated Use `variants`: a template has a body per channel. */
   htmlContent: Scalars['String']['output'];
   id: Scalars['String']['output'];
+  /** @deprecated Use the letter entry of `variants`. */
+  letterAppendixId?: Maybe<Scalars['String']['output']>;
+  /** Title, or else the filename, of the pdf printed after the letter pages. Null without one. */
+  letterAppendixName?: Maybe<Scalars['String']['output']>;
+  /** @deprecated Use the letter entry of `variants`. */
+  letterLayoutId?: Maybe<Scalars['String']['output']>;
+  /** Name of the stationery the letter version is set on. Null for the default stationery and for a template without a letter version. */
+  letterLayoutName?: Maybe<Scalars['String']['output']>;
+  /** The member plans whose communication flow sends this template, by name. The default flow belongs to no plan and is not listed. */
+  memberPlans: Array<MailTemplateMemberPlanModel>;
   name: Scalars['String']['output'];
   status: Scalars['String']['output'];
+  /** The subject of the email version; the title of the letter for a template written as a letter only. */
   subject: Scalars['String']['output'];
+  /** @deprecated Use `variants`: a template has a body per channel. */
   textContent?: Maybe<Scalars['String']['output']>;
+  /** What the template says on each channel, bodies included. Ask for it on a single template, not on a list. */
+  variants: Array<MailTemplateVariantModel>;
 };
 
 export type MailTemplatePreviewInput = {
+  /** Attachments chosen on the draft, possibly not saved yet. */
+  attachmentIds?: InputMaybe<Array<Scalars['String']['input']>>;
   /** Mail type / context id, e.g. "renewal". */
   contextId: Scalars['String']['input'];
   htmlContent: Scalars['String']['input'];
+  /** Uploaded pdf printed after the letter pages, e.g. a QR-bill. */
+  letterAppendixId?: InputMaybe<Scalars['String']['input']>;
+  /** Stationery to show a letter preview on; null for the default. */
+  letterLayoutId?: InputMaybe<Scalars['String']['input']>;
   subject: Scalars['String']['input'];
   /** Subscription to take sample data from. */
   subscriptionId?: InputMaybe<Scalars['String']['input']>;
@@ -2221,6 +3175,44 @@ export type MailTemplateSubscriptionOption = {
   __typename?: 'MailTemplateSubscriptionOption';
   id: Scalars['String']['output'];
   label: Scalars['String']['output'];
+};
+
+export type MailTemplateVariantInput = {
+  channel: MailChannel;
+  htmlContent: Scalars['String']['input'];
+  /** Uploaded pdf printed after the letter pages, e.g. a QR-bill. */
+  letterAppendixId?: InputMaybe<Scalars['String']['input']>;
+  letterLayoutId?: InputMaybe<Scalars['String']['input']>;
+  /** Letter only: take subject and body from the email version, which the template must have. The subject and body handed in are ignored. */
+  sameAsMail?: InputMaybe<Scalars['Boolean']['input']>;
+  subject: Scalars['String']['input'];
+  textContent?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** What a template says on one channel. */
+export type MailTemplateVariantModel = {
+  __typename?: 'MailTemplateVariantModel';
+  channel: MailChannel;
+  htmlContent: Scalars['String']['output'];
+  id: Scalars['String']['output'];
+  /** Letter only: uploaded pdf printed after the letter pages, e.g. a QR-bill. */
+  letterAppendixId?: Maybe<Scalars['String']['output']>;
+  /** Letter only: stationery the letter is set on; null means the default. */
+  letterLayoutId?: Maybe<Scalars['String']['output']>;
+  /** Letter only: the letter says what the email says. Its own subject and body are empty then; sends read the email version. */
+  sameAsMail: Scalars['Boolean']['output'];
+  /** The email's subject line; for a letter the title its log entry carries. */
+  subject: Scalars['String']['output'];
+  /** Plain-text alternative of an email. Unused for a letter. */
+  textContent?: Maybe<Scalars['String']['output']>;
+};
+
+/** The audience webhook the api registered at Mailchimp; the URL carries the secret. */
+export type MailchimpAudienceWebhook = {
+  __typename?: 'MailchimpAudienceWebhook';
+  registeredAt: Scalars['DateTime']['output'];
+  url: Scalars['String']['output'];
+  webhookId: Scalars['String']['output'];
 };
 
 export type MailchimpContactInput = {
@@ -2256,11 +3248,15 @@ export type MailchimpFormBlock = BaseBlock & {
   doubleOptIn?: Maybe<Scalars['Boolean']['output']>;
   interests: Array<Scalars['String']['output']>;
   listId?: Maybe<Scalars['String']['output']>;
+  /** Whether the block should display. */
+  shouldDisplay: Scalars['Boolean']['output'];
   steps: Array<MailchimpFormStep>;
   submitButtonLabel?: Maybe<Scalars['String']['output']>;
   successPage?: Maybe<MailchimpFormSuccessPage>;
   successUrl?: Maybe<Scalars['String']['output']>;
   syncProviderId?: Maybe<Scalars['String']['output']>;
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: Maybe<BlockTiming>;
   type: BlockType;
 };
 
@@ -2279,6 +3275,8 @@ export type MailchimpFormBlockInput = {
   successPage?: InputMaybe<MailchimpFormSuccessPageInput>;
   successUrl?: InputMaybe<Scalars['String']['input']>;
   syncProviderId?: InputMaybe<Scalars['String']['input']>;
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: InputMaybe<BlockTimingInput>;
 };
 
 export type MailchimpFormFieldConfig = {
@@ -2753,14 +3751,30 @@ export type Mutation = {
   approveComment: Comment;
   /** Hides the campaign from the default list. Campaigns are never deleted. */
   archiveNewsletterCampaign: NewsletterCampaign;
+  /** Cancels a gift code. Refunds of paid codes happen outside We.Publish. */
+  cancelGiftCode: GiftCode;
   /** Stop a running send job. Unsent recipients stay open and can be continued. */
   cancelMailSendJob: MailSendJobModel;
   /** Cancels a subscription. */
   cancelSubscription: PublicSubscription;
+  /** Cancels a pending payment method change; the subscription keeps its current payment method. */
+  cancelSubscriptionPaymentMethodChange: SubscriptionPaymentMethodChange;
   /** This mutation allows to update the user's subscription by taking an input of type UserSubscription and throws an error if the user doesn't already have a subscription. Updating user subscriptions will set deactivation to null */
   cancelUserSubscription?: Maybe<PublicSubscription>;
+  /** Moves one of the authenticated user's subscriptions to another payment method. With an open invoice, the invoice is paid with the new payment method; otherwise the new payment method is authorized without a charge. The subscription keeps its current payment method until then. */
+  changeSubscriptionPaymentMethod: StartedSubscriptionPaymentMethodChange;
+  /** Asks the payment provider whether the reader finished paying or authorizing, for when they return before the provider reported it. */
+  checkSubscriptionPaymentMethodChange: SubscriptionPaymentMethodChange;
+  /** Close the issue: no more Nachlieferungen expected. Every delivery must be handed over. Reversible. */
+  closePrintIssue: PrintIssue;
+  /** Compute the list and store it for checking. What exporting it does follows from the state: the first delivery, the delivery not handed over yet written anew, or the next Nachlieferung. Replaces a stored list. */
+  computePrintIssueRun: PrintIssueRun;
+  /** Apply every open suggestion of a direction, or only those the filter keeps */
+  confirmAllDeliverySuggestions: DeliverySuggestionConfirmAllResult;
   /** Confirms that the manual action required by a changelog entry has been completed. Requires the permission to update settings. */
   confirmChangelogEntry: ChangelogEntry;
+  /** Apply one suggestion; refused when it no longer holds */
+  confirmDeliverySuggestion: Scalars['Boolean']['output'];
   /** Confirms a pending email change for the logged-in user. */
   confirmEmailChange: SensitiveDataUser;
   /** Confirms a notification for the whole instance, recording who confirmed it. Requires authentication. */
@@ -2773,6 +3787,8 @@ export type Mutation = {
   createApiToken: CreatedApiToken;
   /** Creates an article. */
   createArticle: Article;
+  /** Creates a new article template. */
+  createArticleTemplate: ArticleTemplate;
   /** Creates a new author. */
   createAuthor: Author;
   createBanner: Banner;
@@ -2800,13 +3816,20 @@ export type Mutation = {
   createExternalApp: ExternalApp;
   /** Generates a short-lived JWT token for authenticating with an external app. */
   createExternalAppToken: ExternalAppToken;
+  /** Creates a gift code offer. */
+  createGiftCodeOffer: GiftCodeOffer;
+  /** Creates issued gift codes without a purchase, e.g. to hand out at events. */
+  createGiftCodes: Array<GiftCode>;
   /** Creates a new goodie. */
   createGoodie: Goodie;
-  createImpersonationGrant: ImpersonationGrantResult;
   /** Creates a new invoice. */
   createInvoice: Invoice;
   /** Returns a JWT that is valid for 1min for the current logged in user. */
   createJWTForWebsiteLogin: SessionWithToken;
+  /** Create a letter layout. */
+  createLetterLayout: LetterLayoutModel;
+  /** Creates a new letter provider setting. */
+  createLetterProviderSetting: SettingLetterProvider;
   /** Sets up the mail provider. Only possible while none is configured. */
   createMailProviderSetting: SettingMailProvider;
   /** Start a background job sending a template to a filtered audience */
@@ -2820,6 +3843,8 @@ export type Mutation = {
   createNewsletterCampaign: NewsletterCampaign;
   /** Creates an page. */
   createPage: Page;
+  /** Creates a new page template. */
+  createPageTemplate: PageTemplate;
   /** This mutation allows to create payment by taking an input of type PaymentFromInvoiceInput. */
   createPaymentFromInvoice?: Maybe<Payment>;
   /** This mutation allows to create payment by referencing a subscription. */
@@ -2830,6 +3855,8 @@ export type Mutation = {
   createPaymentProviderSetting: SettingPaymentProvider;
   /** Creates a paywall. */
   createPaywall: Paywall;
+  /** Creates a new pdf renderer setting. */
+  createPdfRendererSetting: SettingPdfRenderer;
   /** Creates a new peer. */
   createPeer: Peer;
   /** Creates a new poll. */
@@ -2838,10 +3865,16 @@ export type Mutation = {
   createPollAnswer: PollAnswer;
   /** Creates a new external vote source. */
   createPollExternalVoteSource: PollExternalVoteSource;
+  /** Create a print issue. */
+  createPrintIssue: PrintIssue;
   /** Creates a rating system answer. */
   createRatingSystemAnswer: CommentRatingSystemAnswer;
+  /** Save a recipient filter under a name. */
+  createSavedAudienceFilter: SavedAudienceFilterModel;
   createSession: SessionWithToken;
   createSessionWithJWT: SessionWithToken;
+  /** Signs a We.Publish admin in with the code auth.wepublish.cloud returned: as the account connected to that We.Publish identity, else the one with its email, else a new one. The account becomes an admin with the names from We.Publish and can only sign in this way from then on. */
+  createSessionWithWepublishLogin: SessionWithToken;
   /** Creates a new subscription. */
   createSubscription: PublicSubscription;
   /** Create a new subscription flow */
@@ -2871,10 +3904,16 @@ export type Mutation = {
   createUserSubscription: Payment;
   /** Allows guests and authenticated users to create additional subscriptions */
   createUserSubscriptionWithConfirmation: Scalars['Boolean']['output'];
+  /** Lets a We.Publish supporter open the website as the given user for an hour. Needs a We.Publish login with the impersonate-cms role. */
+  createWebsiteImpersonation: WebsiteImpersonation;
   /** Deletes all sync errors for a config so all contacts will be retried. */
   deleteAllMailchimpSyncErrors: Scalars['Boolean']['output'];
   /** Deletes an article. */
   deleteArticle: Scalars['String']['output'];
+  /** Deletes an existing article template. */
+  deleteArticleTemplate: ArticleTemplate;
+  /** Deletes an existing audio. */
+  deleteAudio: Scalars['String']['output'];
   /** Deletes an existing author. */
   deleteAuthor: Author;
   deleteBanner?: Maybe<Scalars['Boolean']['output']>;
@@ -2899,14 +3938,22 @@ export type Mutation = {
   deleteEvent: Event;
   /** Deletes an external app. */
   deleteExternalApp: ExternalApp;
+  /** Deletes a gift code offer that has not sold any codes. */
+  deleteGiftCodeOffer: GiftCodeOffer;
   /** Deletes an existing goodie. */
   deleteGoodie: Goodie;
   /** Deletes an existing image. */
   deleteImage: Scalars['String']['output'];
   /** Deletes an existing invoice. */
   deleteInvoice: Invoice;
+  /** Delete a letter layout. Refused while a mail template still prints on it. */
+  deleteLetterLayout: LetterLayoutModel;
+  /** Deletes an existing letter provider setting. */
+  deleteLetterProviderSetting: SettingLetterProvider;
   /** Delete an existing mail template */
   deleteMailTemplate?: Maybe<Scalars['Boolean']['output']>;
+  /** Remove what a template says on one channel. Refused while something still sends the template on that channel, and for its last version. */
+  deleteMailTemplateVariant?: Maybe<Scalars['Boolean']['output']>;
   /** Deletes a single sync error so the contact will be retried. */
   deleteMailchimpSyncError: Scalars['Boolean']['output'];
   /** Deletes an existing memberplan. */
@@ -2915,12 +3962,16 @@ export type Mutation = {
   deleteNavigation: Navigation;
   /** Deletes an page. */
   deletePage: Scalars['String']['output'];
+  /** Deletes an existing page template. */
+  deletePageTemplate: PageTemplate;
   /** Deletes an existing payment method. */
   deletePaymentMethod: PaymentMethod;
   /** Deletes a payment provider setting. */
   deletePaymentProviderSetting: SettingPaymentProvider;
   /** Deletes a paywall. */
   deletePaywall: Paywall;
+  /** Deletes an existing pdf renderer setting. */
+  deletePdfRendererSetting: SettingPdfRenderer;
   /** Deletes an existing peer. */
   deletePeer: Scalars['String']['output'];
   /** Deletes an existing poll. */
@@ -2931,8 +3982,14 @@ export type Mutation = {
   deletePollExternalVoteSource: PollExternalVoteSource;
   /** Delete poll votes */
   deletePollVotes: DeletePollVotesResult;
+  /** Delete a print issue none of whose lists was handed to the printshop. */
+  deletePrintIssue: PrintIssue;
+  /** Delete a delivery that was not handed to the printshop yet. */
+  deletePrintIssueDelivery: PrintIssue;
   /** Deletes a rating system answer. */
   deleteRatingSystemAnswer: CommentRatingSystemAnswer;
+  /** Delete a saved recipient filter. */
+  deleteSavedAudienceFilter: SavedAudienceFilterModel;
   /** Deletes an existing subscription. */
   deleteSubscription: PublicSubscription;
   /** Delete an existing subscription flow */
@@ -2956,6 +4013,10 @@ export type Mutation = {
   deleteUserConsent: UserConsent;
   /** Deletes an existing userrole. */
   deleteUserRole: UserRole;
+  /** Deletes an existing video. */
+  deleteVideo: Scalars['String']['output'];
+  /** «Übergeben»: the file went to the printshop. The delivery is immutable from then on and its copies count for the readers' quota. Reversible with undeliverPrintIssueDelivery while no later list was built on it. */
+  deliverPrintIssueDelivery: PrintIssue;
   /** Discards the current draft and reverts to the latest published revision. */
   discardArticleDraft: Article;
   /** Discards the current draft and reverts to the latest published revision. */
@@ -2970,12 +4031,18 @@ export type Mutation = {
   duplicateNewsletterCampaign: NewsletterCampaign;
   /** Duplicates an page. */
   duplicatePage: Page;
+  /** Create the next issue of the same year with the same options. It keeps the ship day of the original until it is edited. */
+  duplicatePrintIssue: PrintIssue;
   /** Enables two-factor authentication for the current user after verifying the TOTP token. */
   enableTotp: Scalars['Boolean']['output'];
+  /** Write exactly the checked list (computedAt) as a delivery. Refuses a list computed again in between, one older than 24 hours, and one whose mode the state no longer allows. */
+  exportPrintIssueRun: PrintIssue;
   /** Allows authenticated users to extend existing subscriptions */
   extendUserSubscription: Payment;
   /** Generates a TOTP setup for the current user. Returns a QR code and secret for authenticator app configuration. */
   generateTotpSetup: TotpSetup;
+  /** Signs a We.Publish supporter in to the editor as the given user for an hour. Needs a We.Publish login with the impersonate-cms role. */
+  impersonateUser: SessionWithToken;
   /**
    *
    *       Creates and event based on data from importable events list and an id and provider.
@@ -2989,31 +4056,47 @@ export type Mutation = {
   importPeerArticle: Article;
   /** Imports a subscription. */
   importSubscription: PublicSubscription;
+  /** Decline one suggestion: the user stays on their channel as a manual decision, never suggested again */
+  keepDeliverySuggestion: Scalars['Boolean']['output'];
   /** Likes an article. */
   likeArticle: Article;
   /** Marks an invoice as paid. */
   markInvoiceAsPaid: Invoice;
   /** Marks a notification as read for the current user. Requires authentication. */
   markNotificationRead: NotificationRead;
+  /** Starts a new payment for an unpaid gift code. */
+  payGiftCode: Payment;
   /** Publishes an article at the given time. */
   publishArticle: Article;
   publishNewsletterCampaign: NewsletterPublishResult;
   /** Publishes an page at the given time. */
   publishPage: Page;
+  /** Buys a gift code and starts its payment. */
+  purchaseGiftCode: Payment;
   /** This mutation allows to rate a comment. Supports logged in and anonymous */
   rateComment: Comment;
   /** Reactivates a deactivated subscription. */
   reactivateSubscription: PublicSubscription;
   /** Removes the cancellation of one of the authenticated user's own subscriptions. If the subscription is no longer paid for, a new invoice is created. */
   reactivateUserSubscription: PublicSubscription;
+  /** Rebuild the suggestions now instead of waiting for the night */
+  recomputeDeliverySuggestions: DeliverySuggestionRecomputeResult;
+  /** Redeems a gift code for your own subscriptions. It pays the open invoice of a subscription with the same member plan and payment periodicity, pays the next period of such a subscription, or starts a new subscription. */
+  redeemGiftCode: GiftCodeRedemption;
+  /** Pull late delivery states from the mail provider, then re-evaluate everyone's email quality. The nightly job does the same; this is for looking at a campaign's result now. */
+  refreshEmailQuality: EmailQualityRefreshModel;
+  /** Registers (or renews) the audience webhook at Mailchimp, so cleaned and unsubscribed members reach the email quality as they happen. */
+  registerMailchimpAudienceWebhook: MailchimpAudienceWebhook;
   /** This mutation registers a new member by providing name, email, and other required information. */
   registerMember: Registration;
   /** Rejects a comment */
   rejectComment: Comment;
-  /** Rebuilds the payment, tracking pixel, mail and challenge providers from their settings, so integration changes take effect without restarting the API. */
+  /** Rebuilds the payment, tracking pixel, mail, challenge, letter and pdf renderer providers from their settings, so integration changes take effect without restarting the API. */
   reloadProviders: Scalars['Boolean']['output'];
   /** Renews a subscription. */
   renewSubscription: PublicSubscription;
+  /** Reopen a closed issue so that more Nachlieferungen can follow. */
+  reopenPrintIssue: PrintIssue;
   /** Requests the user to change the comment's content */
   requestChangesOnComment: Comment;
   /** Requests an email change. A confirmation link is sent to the current email address. */
@@ -3040,7 +4123,8 @@ export type Mutation = {
   revokeActiveSession: Scalars['Boolean']['output'];
   /** Revokes one of your api tokens, or anyone's with CAN_REVOKE_ALL_API_TOKENS. The token stops working immediately. */
   revokeApiToken: ApiToken;
-  revokeImpersonationSessions: Scalars['Int']['output'];
+  /** Runs today's periodic job again now, also when it already ran tonight. For load tests: only on review, development and local instances. Answers once the run has started; it goes on in the background. Refused while a run is going on. */
+  runPeriodicJobNow: PeriodicJob;
   /** This mutation sends a login link to the email if the user exists. Method will always return email address */
   sendJWTLogin: Scalars['String']['output'];
   /** Manually send a mail template to a single user */
@@ -3051,13 +4135,23 @@ export type Mutation = {
   sendTestMailTemplate?: Maybe<Scalars['Boolean']['output']>;
   /** This mutation sends a login link to the email if the user exists. Method will always return email address */
   sendWebsiteLogin: Scalars['String']['output'];
-  /** Ask the mail provider for the current delivery state of mails that are still open. Complements the provider webhook, which is not reachable in local development. */
-  syncMailLogStates: MailLogSyncModel;
+  /** Switch everyone in an audience; letters skip people without a usable address */
+  setDeliveryModeForAudience: DeliveryModeBulkResult;
+  /** Stores which customer of a payment provider each user is (for bexio the contact id), replacing the user's previous one of that provider; up to 500 users per call. Users that do not exist are skipped. Returns how many users were updated. */
+  setPaymentProviderCustomers: Scalars['Int']['output'];
+  /** Switches a flow on or off. The default flow stays on; a flow switched on must not share subscriptions with another active flow. */
+  setSubscriptionFlowActive: Array<SubscriptionFlowModel>;
+  /** Switch a user between mailed and printed subscription mails */
+  setUserDeliveryMode: UserDeliveryPreferenceModel;
+  /** Ask the mail provider and the letter provider for the current delivery state of mails and letters that are still open. Complements the provider webhooks, which are not reachable in local development. */
+  syncMailLogStates: MailAndLetterLogSyncModel;
   /** Sends a test email for the given event */
   testSystemMail: Scalars['Boolean']['output'];
   /** Triggers a mailchimp sync in the background. */
   triggerMailchimpSync: Scalars['Boolean']['output'];
   unarchiveNewsletterCampaign: NewsletterCampaign;
+  /** «Lieferung zurücknehmen»: the delivery is a draft again and its copies count for no quota until it is handed over anew. Only the newest list of the newest issue with lists, on an open issue. */
+  undeliverPrintIssueDelivery: PrintIssue;
   /** Unpublishes all revisions of an article. */
   unpublishArticle: Article;
   /** Unpublishes all revisions of an page. */
@@ -3068,6 +4162,10 @@ export type Mutation = {
   updateAnalyticsProviderSetting: SettingAnalyticsProvider;
   /** Updates an article. */
   updateArticle: Article;
+  /** Updates an existing article template. */
+  updateArticleTemplate: ArticleTemplate;
+  /** Updates an existing audio. */
+  updateAudio: Audio;
   /** Updates an existing author. */
   updateAuthor: Author;
   updateBanner: Banner;
@@ -3097,12 +4195,18 @@ export type Mutation = {
   updateEvent: Event;
   /** Updates an existing external app. */
   updateExternalApp: ExternalApp;
+  /** Updates a gift code offer. */
+  updateGiftCodeOffer: GiftCodeOffer;
   /** Updates an existing goodie. */
   updateGoodie: Goodie;
   /** Updates an existing image. */
   updateImage: Image;
   /** Updates an existing invoice. */
   updateInvoice: Invoice;
+  /** Update a letter layout. */
+  updateLetterLayout: LetterLayoutModel;
+  /** Updates an existing letter provider setting. */
+  updateLetterProviderSetting: SettingLetterProvider;
   /** Updates an existing mail provider setting. */
   updateMailProviderSetting: SettingMailProvider;
   /** Update an existing mail template */
@@ -3114,6 +4218,8 @@ export type Mutation = {
   updateNewsletterCampaign: NewsletterCampaign;
   /** Updates an page. */
   updatePage: Page;
+  /** Updates an existing page template. */
+  updatePageTemplate: PageTemplate;
   /** This mutation allows to update the user's password by entering the new password. The repeated new password gives an error if the passwords don't match or if the user is not authenticated. */
   updatePassword: SensitiveDataUser;
   /** Updates an existing payment method. */
@@ -3122,14 +4228,20 @@ export type Mutation = {
   updatePaymentProviderSetting: SettingPaymentProvider;
   /** Updates a paywall. */
   updatePaywall: Paywall;
+  /** Updates an existing pdf renderer setting. */
+  updatePdfRendererSetting: SettingPdfRenderer;
   /** Updates an existing peer. */
   updatePeer: Peer;
   /** Updates the peer profile of the current media. */
   updatePeerProfile: PeerProfile;
   /** Updates an existing poll. */
   updatePoll: FullPoll;
+  /** Update a print issue. The status never changes; a stored list is dropped when the ship day or the options change. */
+  updatePrintIssue: PrintIssue;
   /** Update the comment rating system. */
   updateRatingSystem: CommentRatingSystem;
+  /** Rename a saved recipient filter, change its description or replace the filter it holds. */
+  updateSavedAudienceFilter: SavedAudienceFilterModel;
   /** Marks an SEO checklist item as done or not done and returns all completed items. */
   updateSeoChecklistItem: Array<SeoChecklistItem>;
   /** Updates an existing setting. */
@@ -3163,15 +4275,21 @@ export type Mutation = {
   updateUserRole: UserRole;
   /** This mutation allows to update the user's subscription by taking an input of type UserSubscription and throws an error if the user doesn't already have a subscription. Updating user subscriptions will set deactivation to null */
   updateUserSubscription?: Maybe<PublicSubscription>;
+  /** Updates an existing video. */
+  updateVideo: Video;
   /** Updates the website settings. */
   updateWebsiteSettings: WebsiteSettings;
   upgradeUserSubscription: Payment;
+  /** Uploads a new audio. */
+  uploadAudio: Audio;
   /** Uploads a new document. */
   uploadDocument: Document;
   /** Uploads a new image. */
   uploadImage: Image;
   /** This mutation allows to upload and update the user's profile image. */
   uploadUserProfileImage?: Maybe<SensitiveDataUser>;
+  /** Uploads a new video. */
+  uploadVideo: Video;
   /** This mutation allows to vote on a poll (or update one's decision). Supports logged in and anonymous */
   voteOnPoll?: Maybe<PollVote>;
 };
@@ -3208,6 +4326,11 @@ export type MutationArchiveNewsletterCampaignArgs = {
 };
 
 
+export type MutationCancelGiftCodeArgs = {
+  id: Scalars['String']['input'];
+};
+
+
 export type MutationCancelMailSendJobArgs = {
   id: Scalars['String']['input'];
 };
@@ -3220,14 +4343,53 @@ export type MutationCancelSubscriptionArgs = {
 };
 
 
+export type MutationCancelSubscriptionPaymentMethodChangeArgs = {
+  id: Scalars['String']['input'];
+};
+
+
 export type MutationCancelUserSubscriptionArgs = {
   id: Scalars['String']['input'];
+};
+
+
+export type MutationChangeSubscriptionPaymentMethodArgs = {
+  failureURL?: InputMaybe<Scalars['String']['input']>;
+  paymentMethodId: Scalars['String']['input'];
+  subscriptionId: Scalars['String']['input'];
+  successURL?: InputMaybe<Scalars['String']['input']>;
+};
+
+
+export type MutationCheckSubscriptionPaymentMethodChangeArgs = {
+  id: Scalars['String']['input'];
+};
+
+
+export type MutationClosePrintIssueArgs = {
+  id: Scalars['String']['input'];
+};
+
+
+export type MutationComputePrintIssueRunArgs = {
+  id: Scalars['String']['input'];
+};
+
+
+export type MutationConfirmAllDeliverySuggestionsArgs = {
+  filter?: InputMaybe<DeliverySuggestionFilter>;
+  kind: DeliverySuggestionKind;
 };
 
 
 export type MutationConfirmChangelogEntryArgs = {
   id: Scalars['String']['input'];
   locale?: InputMaybe<Scalars['String']['input']>;
+};
+
+
+export type MutationConfirmDeliverySuggestionArgs = {
+  id: Scalars['String']['input'];
 };
 
 
@@ -3253,12 +4415,14 @@ export type MutationCreateAiSettingArgs = {
 
 
 export type MutationCreateAnalyticsProviderSettingArgs = {
+  apiKey?: InputMaybe<Scalars['String']['input']>;
   articlePrefix?: InputMaybe<Scalars['String']['input']>;
   credentials?: InputMaybe<SettingAnalyticsCredentialsInput>;
   id: Scalars['String']['input'];
   name?: InputMaybe<Scalars['String']['input']>;
   property?: InputMaybe<Scalars['String']['input']>;
   type: AnalyticsProviderType;
+  url?: InputMaybe<Scalars['String']['input']>;
 };
 
 
@@ -3293,6 +4457,13 @@ export type MutationCreateArticleArgs = {
   socialMediaTitle?: InputMaybe<Scalars['String']['input']>;
   tagIds: Array<Scalars['String']['input']>;
   title?: InputMaybe<Scalars['String']['input']>;
+};
+
+
+export type MutationCreateArticleTemplateArgs = {
+  blocks: Array<BlockContentInput>;
+  metadata: ArticleTemplateMetadataInput;
+  name: Scalars['String']['input'];
 };
 
 
@@ -3391,21 +4562,39 @@ export type MutationCreateExternalAppTokenArgs = {
 };
 
 
+export type MutationCreateGiftCodeOfferArgs = {
+  active: Scalars['Boolean']['input'];
+  allowDiscountCodes?: InputMaybe<Scalars['Boolean']['input']>;
+  autoRenew?: InputMaybe<Scalars['Boolean']['input']>;
+  description?: InputMaybe<Scalars['RichText']['input']>;
+  imageID?: InputMaybe<Scalars['String']['input']>;
+  memberPlanId: Scalars['String']['input'];
+  name: Scalars['String']['input'];
+  paymentMethodIds: Array<Scalars['String']['input']>;
+  periodicity: PaymentPeriodicity;
+  price: Scalars['Int']['input'];
+  purchaseMailTemplateId?: InputMaybe<Scalars['String']['input']>;
+  redemptionMailTemplateId?: InputMaybe<Scalars['String']['input']>;
+  redemptionWindowMonths?: InputMaybe<Scalars['Int']['input']>;
+  renewalPaymentMethodId?: InputMaybe<Scalars['String']['input']>;
+};
+
+
+export type MutationCreateGiftCodesArgs = {
+  count: Scalars['Int']['input'];
+  offerId: Scalars['String']['input'];
+  recipientName?: InputMaybe<Scalars['String']['input']>;
+};
+
+
 export type MutationCreateGoodieArgs = {
   active: Scalars['Boolean']['input'];
   description?: InputMaybe<Scalars['RichText']['input']>;
   imageID?: InputMaybe<Scalars['String']['input']>;
   memberPlanIDs: Array<Scalars['String']['input']>;
   name: Scalars['String']['input'];
+  paymentPeriodicities?: InputMaybe<Array<PaymentPeriodicity>>;
   stock?: InputMaybe<Scalars['Int']['input']>;
-};
-
-
-export type MutationCreateImpersonationGrantArgs = {
-  durationMinutes: Scalars['Int']['input'];
-  impersonatedBy: Scalars['String']['input'];
-  reason: Scalars['String']['input'];
-  userId: Scalars['String']['input'];
 };
 
 
@@ -3418,6 +4607,29 @@ export type MutationCreateInvoiceArgs = {
   manuallySetAsPaidByUserId?: InputMaybe<Scalars['String']['input']>;
   scheduledDeactivationAt: Scalars['DateTime']['input'];
   subscriptionID?: InputMaybe<Scalars['String']['input']>;
+};
+
+
+export type MutationCreateLetterLayoutArgs = {
+  input: LetterLayoutInput;
+};
+
+
+export type MutationCreateLetterProviderSettingArgs = {
+  autoSend?: InputMaybe<Scalars['Boolean']['input']>;
+  clientId?: InputMaybe<Scalars['String']['input']>;
+  clientSecret?: InputMaybe<Scalars['String']['input']>;
+  defaultAddressPosition?: InputMaybe<LetterAddressPosition>;
+  defaultDeliveryProduct?: InputMaybe<LetterDeliveryProduct>;
+  defaultPrintMode?: InputMaybe<LetterPrintMode>;
+  defaultPrintSpectrum?: InputMaybe<LetterPrintSpectrum>;
+  environment?: InputMaybe<LetterProviderEnvironment>;
+  id: Scalars['String']['input'];
+  name?: InputMaybe<Scalars['String']['input']>;
+  organisationId?: InputMaybe<Scalars['String']['input']>;
+  placeholderEmailContains?: InputMaybe<Scalars['String']['input']>;
+  type: LetterProviderType;
+  webhookSigningKey?: InputMaybe<Scalars['String']['input']>;
 };
 
 
@@ -3505,6 +4717,13 @@ export type MutationCreatePageArgs = {
 };
 
 
+export type MutationCreatePageTemplateArgs = {
+  blocks: Array<BlockContentInput>;
+  metadata: PageTemplateMetadataInput;
+  name: Scalars['String']['input'];
+};
+
+
 export type MutationCreatePaymentFromInvoiceArgs = {
   input: PaymentFromInvoiceInput;
 };
@@ -3531,9 +4750,11 @@ export type MutationCreatePaymentMethodArgs = {
 export type MutationCreatePaymentProviderSettingArgs = {
   apiKey?: InputMaybe<Scalars['String']['input']>;
   bexio_accountId?: InputMaybe<Scalars['Float']['input']>;
+  bexio_contactSync?: InputMaybe<Scalars['Boolean']['input']>;
   bexio_countryId?: InputMaybe<Scalars['Float']['input']>;
   bexio_invoiceMailBodyNewMembership?: InputMaybe<Scalars['String']['input']>;
   bexio_invoiceMailBodyRenewalMembership?: InputMaybe<Scalars['String']['input']>;
+  bexio_invoiceMailByWePublish?: InputMaybe<Scalars['Boolean']['input']>;
   bexio_invoiceMailSubjectNewMembership?: InputMaybe<Scalars['String']['input']>;
   bexio_invoiceMailSubjectRenewalMembership?: InputMaybe<Scalars['String']['input']>;
   bexio_invoiceTemplateNewMembership?: InputMaybe<Scalars['String']['input']>;
@@ -3542,6 +4763,7 @@ export type MutationCreatePaymentProviderSettingArgs = {
   bexio_invoiceTitleRenewalMembership?: InputMaybe<Scalars['String']['input']>;
   bexio_markInvoiceAsOpen?: InputMaybe<Scalars['Boolean']['input']>;
   bexio_taxId?: InputMaybe<Scalars['Float']['input']>;
+  bexio_testMailbox?: InputMaybe<Scalars['String']['input']>;
   bexio_unitId?: InputMaybe<Scalars['Float']['input']>;
   bexio_userId?: InputMaybe<Scalars['Float']['input']>;
   id: Scalars['String']['input'];
@@ -3576,6 +4798,19 @@ export type MutationCreatePaywallArgs = {
 };
 
 
+export type MutationCreatePdfRendererSettingArgs = {
+  cloudflare_accountId?: InputMaybe<Scalars['String']['input']>;
+  cloudflare_apiToken?: InputMaybe<Scalars['String']['input']>;
+  gotenberg_password?: InputMaybe<Scalars['String']['input']>;
+  gotenberg_url?: InputMaybe<Scalars['String']['input']>;
+  gotenberg_username?: InputMaybe<Scalars['String']['input']>;
+  id: Scalars['String']['input'];
+  name?: InputMaybe<Scalars['String']['input']>;
+  timeoutMs?: InputMaybe<Scalars['Int']['input']>;
+  type: PdfRendererType;
+};
+
+
 export type MutationCreatePeerArgs = {
   hostURL: Scalars['String']['input'];
   information?: InputMaybe<Scalars['RichText']['input']>;
@@ -3606,10 +4841,20 @@ export type MutationCreatePollExternalVoteSourceArgs = {
 };
 
 
+export type MutationCreatePrintIssueArgs = {
+  input: PrintIssueInputModel;
+};
+
+
 export type MutationCreateRatingSystemAnswerArgs = {
   answer?: InputMaybe<Scalars['String']['input']>;
   ratingSystemId: Scalars['String']['input'];
   type: RatingSystemType;
+};
+
+
+export type MutationCreateSavedAudienceFilterArgs = {
+  input: CreateSavedAudienceFilterInput;
 };
 
 
@@ -3626,9 +4871,16 @@ export type MutationCreateSessionWithJwtArgs = {
 };
 
 
+export type MutationCreateSessionWithWepublishLoginArgs = {
+  code: Scalars['String']['input'];
+  codeVerifier: Scalars['String']['input'];
+};
+
+
 export type MutationCreateSubscriptionArgs = {
   autoRenew: Scalars['Boolean']['input'];
   extendable: Scalars['Boolean']['input'];
+  firstPrintIssueFrom?: InputMaybe<Scalars['DateTime']['input']>;
   memberPlanID: Scalars['String']['input'];
   monthlyAmount: Scalars['Float']['input'];
   paidUntil?: InputMaybe<Scalars['DateTime']['input']>;
@@ -3642,8 +4894,10 @@ export type MutationCreateSubscriptionArgs = {
 
 
 export type MutationCreateSubscriptionFlowArgs = {
+  allMemberPlans?: InputMaybe<Scalars['Boolean']['input']>;
   autoRenewal: Array<Scalars['Boolean']['input']>;
-  memberPlanId: Scalars['String']['input'];
+  legacy?: InputMaybe<Array<Scalars['Boolean']['input']>>;
+  memberPlanId?: InputMaybe<Scalars['String']['input']>;
   paymentMethodIds: Array<Scalars['String']['input']>;
   periodicities: Array<PaymentPeriodicity>;
 };
@@ -3653,6 +4907,7 @@ export type MutationCreateSubscriptionIntervalArgs = {
   daysAwayFromEnding?: InputMaybe<Scalars['Int']['input']>;
   event: SubscriptionEvent;
   mailTemplateId?: InputMaybe<Scalars['String']['input']>;
+  sendAsLetter?: InputMaybe<Scalars['Boolean']['input']>;
   subscriptionFlowId: Scalars['String']['input'];
 };
 
@@ -3736,6 +4991,7 @@ export type MutationCreateUserSubscriptionArgs = {
   deactivateSubscriptionId?: InputMaybe<Scalars['String']['input']>;
   discountCode?: InputMaybe<Scalars['String']['input']>;
   failureURL?: InputMaybe<Scalars['String']['input']>;
+  firstPrintIssue?: InputMaybe<FirstPrintIssueInput>;
   goodieId?: InputMaybe<Scalars['String']['input']>;
   memberPlanID?: InputMaybe<Scalars['String']['input']>;
   memberPlanSlug?: InputMaybe<Scalars['Slug']['input']>;
@@ -3751,6 +5007,7 @@ export type MutationCreateUserSubscriptionArgs = {
 export type MutationCreateUserSubscriptionWithConfirmationArgs = {
   autoRenew: Scalars['Boolean']['input'];
   discountCode?: InputMaybe<Scalars['String']['input']>;
+  firstPrintIssue?: InputMaybe<FirstPrintIssueInput>;
   goodieId?: InputMaybe<Scalars['String']['input']>;
   memberPlanID?: InputMaybe<Scalars['String']['input']>;
   memberPlanSlug?: InputMaybe<Scalars['Slug']['input']>;
@@ -3763,12 +5020,28 @@ export type MutationCreateUserSubscriptionWithConfirmationArgs = {
 };
 
 
+export type MutationCreateWebsiteImpersonationArgs = {
+  reason: Scalars['String']['input'];
+  userId: Scalars['String']['input'];
+};
+
+
 export type MutationDeleteAllMailchimpSyncErrorsArgs = {
   configId: Scalars['String']['input'];
 };
 
 
 export type MutationDeleteArticleArgs = {
+  id: Scalars['String']['input'];
+};
+
+
+export type MutationDeleteArticleTemplateArgs = {
+  id: Scalars['String']['input'];
+};
+
+
+export type MutationDeleteAudioArgs = {
   id: Scalars['String']['input'];
 };
 
@@ -3828,6 +5101,11 @@ export type MutationDeleteExternalAppArgs = {
 };
 
 
+export type MutationDeleteGiftCodeOfferArgs = {
+  id: Scalars['String']['input'];
+};
+
+
 export type MutationDeleteGoodieArgs = {
   id: Scalars['String']['input'];
 };
@@ -3843,8 +5121,24 @@ export type MutationDeleteInvoiceArgs = {
 };
 
 
+export type MutationDeleteLetterLayoutArgs = {
+  id: Scalars['String']['input'];
+};
+
+
+export type MutationDeleteLetterProviderSettingArgs = {
+  id: Scalars['String']['input'];
+};
+
+
 export type MutationDeleteMailTemplateArgs = {
   id: Scalars['String']['input'];
+};
+
+
+export type MutationDeleteMailTemplateVariantArgs = {
+  channel: MailChannel;
+  templateId: Scalars['String']['input'];
 };
 
 
@@ -3868,6 +5162,11 @@ export type MutationDeletePageArgs = {
 };
 
 
+export type MutationDeletePageTemplateArgs = {
+  id: Scalars['String']['input'];
+};
+
+
 export type MutationDeletePaymentMethodArgs = {
   id: Scalars['String']['input'];
 };
@@ -3879,6 +5178,11 @@ export type MutationDeletePaymentProviderSettingArgs = {
 
 
 export type MutationDeletePaywallArgs = {
+  id: Scalars['String']['input'];
+};
+
+
+export type MutationDeletePdfRendererSettingArgs = {
   id: Scalars['String']['input'];
 };
 
@@ -3908,7 +5212,22 @@ export type MutationDeletePollVotesArgs = {
 };
 
 
+export type MutationDeletePrintIssueArgs = {
+  id: Scalars['String']['input'];
+};
+
+
+export type MutationDeletePrintIssueDeliveryArgs = {
+  id: Scalars['String']['input'];
+};
+
+
 export type MutationDeleteRatingSystemAnswerArgs = {
+  id: Scalars['String']['input'];
+};
+
+
+export type MutationDeleteSavedAudienceFilterArgs = {
   id: Scalars['String']['input'];
 };
 
@@ -3958,6 +5277,16 @@ export type MutationDeleteUserRoleArgs = {
 };
 
 
+export type MutationDeleteVideoArgs = {
+  id: Scalars['String']['input'];
+};
+
+
+export type MutationDeliverPrintIssueDeliveryArgs = {
+  id: Scalars['String']['input'];
+};
+
+
 export type MutationDiscardArticleDraftArgs = {
   id: Scalars['String']['input'];
 };
@@ -3994,8 +5323,19 @@ export type MutationDuplicatePageArgs = {
 };
 
 
+export type MutationDuplicatePrintIssueArgs = {
+  id: Scalars['String']['input'];
+};
+
+
 export type MutationEnableTotpArgs = {
   totpToken: Scalars['String']['input'];
+};
+
+
+export type MutationExportPrintIssueRunArgs = {
+  computedAt: Scalars['DateTime']['input'];
+  id: Scalars['String']['input'];
 };
 
 
@@ -4008,6 +5348,12 @@ export type MutationExtendUserSubscriptionArgs = {
 
 export type MutationGenerateTotpSetupArgs = {
   website?: InputMaybe<Scalars['Boolean']['input']>;
+};
+
+
+export type MutationImpersonateUserArgs = {
+  reason: Scalars['String']['input'];
+  userId: Scalars['String']['input'];
 };
 
 
@@ -4027,6 +5373,7 @@ export type MutationImportPeerArticleArgs = {
 export type MutationImportSubscriptionArgs = {
   autoRenew: Scalars['Boolean']['input'];
   extendable: Scalars['Boolean']['input'];
+  firstPrintIssueFrom?: InputMaybe<Scalars['DateTime']['input']>;
   memberPlanID: Scalars['String']['input'];
   monthlyAmount: Scalars['Float']['input'];
   paidUntil?: InputMaybe<Scalars['DateTime']['input']>;
@@ -4036,6 +5383,11 @@ export type MutationImportSubscriptionArgs = {
   skipMail?: InputMaybe<Scalars['Boolean']['input']>;
   startsAt: Scalars['DateTime']['input'];
   userID: Scalars['String']['input'];
+};
+
+
+export type MutationKeepDeliverySuggestionArgs = {
+  id: Scalars['String']['input'];
 };
 
 
@@ -4056,6 +5408,15 @@ export type MutationMarkNotificationReadArgs = {
 };
 
 
+export type MutationPayGiftCodeArgs = {
+  failureURL?: InputMaybe<Scalars['String']['input']>;
+  id: Scalars['String']['input'];
+  paymentMethodId?: InputMaybe<Scalars['String']['input']>;
+  paymentMethodSlug?: InputMaybe<Scalars['Slug']['input']>;
+  successURL?: InputMaybe<Scalars['String']['input']>;
+};
+
+
 export type MutationPublishArticleArgs = {
   id: Scalars['String']['input'];
   publishedAt: Scalars['DateTime']['input'];
@@ -4073,6 +5434,17 @@ export type MutationPublishPageArgs = {
 };
 
 
+export type MutationPurchaseGiftCodeArgs = {
+  discountCode?: InputMaybe<Scalars['String']['input']>;
+  failureURL?: InputMaybe<Scalars['String']['input']>;
+  offerId: Scalars['String']['input'];
+  paymentMethodId?: InputMaybe<Scalars['String']['input']>;
+  paymentMethodSlug?: InputMaybe<Scalars['Slug']['input']>;
+  recipientName?: InputMaybe<Scalars['String']['input']>;
+  successURL?: InputMaybe<Scalars['String']['input']>;
+};
+
+
 export type MutationRateCommentArgs = {
   answerId: Scalars['String']['input'];
   commentId: Scalars['String']['input'];
@@ -4086,6 +5458,16 @@ export type MutationReactivateSubscriptionArgs = {
 
 
 export type MutationReactivateUserSubscriptionArgs = {
+  id: Scalars['String']['input'];
+};
+
+
+export type MutationRedeemGiftCodeArgs = {
+  code: Scalars['String']['input'];
+};
+
+
+export type MutationRegisterMailchimpAudienceWebhookArgs = {
   id: Scalars['String']['input'];
 };
 
@@ -4109,6 +5491,11 @@ export type MutationRejectCommentArgs = {
 
 
 export type MutationRenewSubscriptionArgs = {
+  id: Scalars['String']['input'];
+};
+
+
+export type MutationReopenPrintIssueArgs = {
   id: Scalars['String']['input'];
 };
 
@@ -4174,11 +5561,6 @@ export type MutationRevokeApiTokenArgs = {
 };
 
 
-export type MutationRevokeImpersonationSessionsArgs = {
-  ids?: InputMaybe<Array<Scalars['String']['input']>>;
-};
-
-
 export type MutationSendJwtLoginArgs = {
   email: Scalars['String']['input'];
 };
@@ -4205,6 +5587,31 @@ export type MutationSendWebsiteLoginArgs = {
 };
 
 
+export type MutationSetDeliveryModeForAudienceArgs = {
+  audience: MailAudienceInput;
+  channel: MailChannel;
+};
+
+
+export type MutationSetPaymentProviderCustomersArgs = {
+  customers: Array<PaymentProviderCustomerInput>;
+  paymentProviderId: Scalars['String']['input'];
+};
+
+
+export type MutationSetSubscriptionFlowActiveArgs = {
+  active: Scalars['Boolean']['input'];
+  id: Scalars['String']['input'];
+};
+
+
+export type MutationSetUserDeliveryModeArgs = {
+  channel: MailChannel;
+  reason?: InputMaybe<Scalars['String']['input']>;
+  userId: Scalars['String']['input'];
+};
+
+
 export type MutationSyncMailLogStatesArgs = {
   limit?: InputMaybe<Scalars['Int']['input']>;
 };
@@ -4221,6 +5628,11 @@ export type MutationTriggerMailchimpSyncArgs = {
 
 
 export type MutationUnarchiveNewsletterCampaignArgs = {
+  id: Scalars['String']['input'];
+};
+
+
+export type MutationUndeliverPrintIssueDeliveryArgs = {
   id: Scalars['String']['input'];
 };
 
@@ -4245,11 +5657,14 @@ export type MutationUpdateAiSettingArgs = {
 
 
 export type MutationUpdateAnalyticsProviderSettingArgs = {
+  apiKey?: InputMaybe<Scalars['String']['input']>;
   articlePrefix?: InputMaybe<Scalars['String']['input']>;
   credentials?: InputMaybe<SettingAnalyticsCredentialsInput>;
+  hotAndTrending?: InputMaybe<Scalars['Boolean']['input']>;
   id?: InputMaybe<Scalars['String']['input']>;
   name?: InputMaybe<Scalars['String']['input']>;
   property?: InputMaybe<Scalars['String']['input']>;
+  url?: InputMaybe<Scalars['String']['input']>;
 };
 
 
@@ -4277,6 +5692,24 @@ export type MutationUpdateArticleArgs = {
   socialMediaImageID?: InputMaybe<Scalars['String']['input']>;
   socialMediaTitle?: InputMaybe<Scalars['String']['input']>;
   tagIds: Array<Scalars['String']['input']>;
+  title?: InputMaybe<Scalars['String']['input']>;
+};
+
+
+export type MutationUpdateArticleTemplateArgs = {
+  blocks: Array<BlockContentInput>;
+  id: Scalars['String']['input'];
+  metadata: ArticleTemplateMetadataInput;
+  name: Scalars['String']['input'];
+};
+
+
+export type MutationUpdateAudioArgs = {
+  description?: InputMaybe<Scalars['String']['input']>;
+  id: Scalars['String']['input'];
+  license?: InputMaybe<Scalars['String']['input']>;
+  link?: InputMaybe<Scalars['String']['input']>;
+  source?: InputMaybe<Scalars['String']['input']>;
   title?: InputMaybe<Scalars['String']['input']>;
 };
 
@@ -4401,6 +5834,25 @@ export type MutationUpdateExternalAppArgs = {
 };
 
 
+export type MutationUpdateGiftCodeOfferArgs = {
+  active?: InputMaybe<Scalars['Boolean']['input']>;
+  allowDiscountCodes?: InputMaybe<Scalars['Boolean']['input']>;
+  autoRenew?: InputMaybe<Scalars['Boolean']['input']>;
+  description?: InputMaybe<Scalars['RichText']['input']>;
+  id: Scalars['String']['input'];
+  imageID?: InputMaybe<Scalars['String']['input']>;
+  memberPlanId?: InputMaybe<Scalars['String']['input']>;
+  name?: InputMaybe<Scalars['String']['input']>;
+  paymentMethodIds?: InputMaybe<Array<Scalars['String']['input']>>;
+  periodicity?: InputMaybe<PaymentPeriodicity>;
+  price?: InputMaybe<Scalars['Int']['input']>;
+  purchaseMailTemplateId?: InputMaybe<Scalars['String']['input']>;
+  redemptionMailTemplateId?: InputMaybe<Scalars['String']['input']>;
+  redemptionWindowMonths?: InputMaybe<Scalars['Int']['input']>;
+  renewalPaymentMethodId?: InputMaybe<Scalars['String']['input']>;
+};
+
+
 export type MutationUpdateGoodieArgs = {
   active?: InputMaybe<Scalars['Boolean']['input']>;
   description?: InputMaybe<Scalars['RichText']['input']>;
@@ -4408,6 +5860,7 @@ export type MutationUpdateGoodieArgs = {
   imageID?: InputMaybe<Scalars['String']['input']>;
   memberPlanIDs?: InputMaybe<Array<Scalars['String']['input']>>;
   name?: InputMaybe<Scalars['String']['input']>;
+  paymentPeriodicities?: InputMaybe<Array<PaymentPeriodicity>>;
   stock?: InputMaybe<Scalars['Int']['input']>;
 };
 
@@ -4436,6 +5889,30 @@ export type MutationUpdateInvoiceArgs = {
   manuallySetAsPaidByUserId?: InputMaybe<Scalars['String']['input']>;
   scheduledDeactivationAt?: InputMaybe<Scalars['DateTime']['input']>;
   subscriptionID?: InputMaybe<Scalars['String']['input']>;
+};
+
+
+export type MutationUpdateLetterLayoutArgs = {
+  id: Scalars['String']['input'];
+  input: LetterLayoutInput;
+};
+
+
+export type MutationUpdateLetterProviderSettingArgs = {
+  autoSend?: InputMaybe<Scalars['Boolean']['input']>;
+  clientId?: InputMaybe<Scalars['String']['input']>;
+  clientSecret?: InputMaybe<Scalars['String']['input']>;
+  defaultAddressPosition?: InputMaybe<LetterAddressPosition>;
+  defaultDeliveryProduct?: InputMaybe<LetterDeliveryProduct>;
+  defaultPrintMode?: InputMaybe<LetterPrintMode>;
+  defaultPrintSpectrum?: InputMaybe<LetterPrintSpectrum>;
+  environment?: InputMaybe<LetterProviderEnvironment>;
+  id?: InputMaybe<Scalars['String']['input']>;
+  name?: InputMaybe<Scalars['String']['input']>;
+  organisationId?: InputMaybe<Scalars['String']['input']>;
+  placeholderEmailContains?: InputMaybe<Scalars['String']['input']>;
+  type?: InputMaybe<LetterProviderType>;
+  webhookSigningKey?: InputMaybe<Scalars['String']['input']>;
 };
 
 
@@ -4523,6 +6000,14 @@ export type MutationUpdatePageArgs = {
 };
 
 
+export type MutationUpdatePageTemplateArgs = {
+  blocks: Array<BlockContentInput>;
+  id: Scalars['String']['input'];
+  metadata: PageTemplateMetadataInput;
+  name: Scalars['String']['input'];
+};
+
+
 export type MutationUpdatePasswordArgs = {
   password: Scalars['String']['input'];
   passwordRepeated: Scalars['String']['input'];
@@ -4544,9 +6029,11 @@ export type MutationUpdatePaymentMethodArgs = {
 export type MutationUpdatePaymentProviderSettingArgs = {
   apiKey?: InputMaybe<Scalars['String']['input']>;
   bexio_accountId?: InputMaybe<Scalars['Float']['input']>;
+  bexio_contactSync?: InputMaybe<Scalars['Boolean']['input']>;
   bexio_countryId?: InputMaybe<Scalars['Float']['input']>;
   bexio_invoiceMailBodyNewMembership?: InputMaybe<Scalars['String']['input']>;
   bexio_invoiceMailBodyRenewalMembership?: InputMaybe<Scalars['String']['input']>;
+  bexio_invoiceMailByWePublish?: InputMaybe<Scalars['Boolean']['input']>;
   bexio_invoiceMailSubjectNewMembership?: InputMaybe<Scalars['String']['input']>;
   bexio_invoiceMailSubjectRenewalMembership?: InputMaybe<Scalars['String']['input']>;
   bexio_invoiceTemplateNewMembership?: InputMaybe<Scalars['String']['input']>;
@@ -4555,6 +6042,7 @@ export type MutationUpdatePaymentProviderSettingArgs = {
   bexio_invoiceTitleRenewalMembership?: InputMaybe<Scalars['String']['input']>;
   bexio_markInvoiceAsOpen?: InputMaybe<Scalars['Boolean']['input']>;
   bexio_taxId?: InputMaybe<Scalars['Float']['input']>;
+  bexio_testMailbox?: InputMaybe<Scalars['String']['input']>;
   bexio_unitId?: InputMaybe<Scalars['Float']['input']>;
   bexio_userId?: InputMaybe<Scalars['Float']['input']>;
   id?: InputMaybe<Scalars['String']['input']>;
@@ -4586,6 +6074,19 @@ export type MutationUpdatePaywallArgs = {
   name?: InputMaybe<Scalars['String']['input']>;
   upgradeCircumventDescription?: InputMaybe<Scalars['RichText']['input']>;
   upgradeDescription?: InputMaybe<Scalars['RichText']['input']>;
+};
+
+
+export type MutationUpdatePdfRendererSettingArgs = {
+  cloudflare_accountId?: InputMaybe<Scalars['String']['input']>;
+  cloudflare_apiToken?: InputMaybe<Scalars['String']['input']>;
+  gotenberg_password?: InputMaybe<Scalars['String']['input']>;
+  gotenberg_url?: InputMaybe<Scalars['String']['input']>;
+  gotenberg_username?: InputMaybe<Scalars['String']['input']>;
+  id?: InputMaybe<Scalars['String']['input']>;
+  name?: InputMaybe<Scalars['String']['input']>;
+  timeoutMs?: InputMaybe<Scalars['Int']['input']>;
+  type?: InputMaybe<PdfRendererType>;
 };
 
 
@@ -4624,10 +6125,22 @@ export type MutationUpdatePollArgs = {
 };
 
 
+export type MutationUpdatePrintIssueArgs = {
+  id: Scalars['String']['input'];
+  input: PrintIssueInputModel;
+};
+
+
 export type MutationUpdateRatingSystemArgs = {
   answers?: InputMaybe<Array<UpdateCommentRatingSystemAnswerInput>>;
   id: Scalars['String']['input'];
   name?: InputMaybe<Scalars['String']['input']>;
+};
+
+
+export type MutationUpdateSavedAudienceFilterArgs = {
+  id: Scalars['String']['input'];
+  input: UpdateSavedAudienceFilterInput;
 };
 
 
@@ -4646,6 +6159,7 @@ export type MutationUpdateSettingArgs = {
 export type MutationUpdateSubscriptionArgs = {
   autoRenew?: InputMaybe<Scalars['Boolean']['input']>;
   extendable?: InputMaybe<Scalars['Boolean']['input']>;
+  firstPrintIssueFrom?: InputMaybe<Scalars['DateTime']['input']>;
   id: Scalars['String']['input'];
   memberPlanID?: InputMaybe<Scalars['String']['input']>;
   monthlyAmount?: InputMaybe<Scalars['Float']['input']>;
@@ -4661,6 +6175,7 @@ export type MutationUpdateSubscriptionArgs = {
 export type MutationUpdateSubscriptionFlowArgs = {
   autoRenewal?: InputMaybe<Array<Scalars['Boolean']['input']>>;
   id: Scalars['String']['input'];
+  legacy?: InputMaybe<Array<Scalars['Boolean']['input']>>;
   paymentMethodIds?: InputMaybe<Array<Scalars['String']['input']>>;
   periodicities?: InputMaybe<Array<PaymentPeriodicity>>;
 };
@@ -4670,6 +6185,7 @@ export type MutationUpdateSubscriptionIntervalArgs = {
   daysAwayFromEnding?: InputMaybe<Scalars['Int']['input']>;
   id: Scalars['String']['input'];
   mailTemplateId?: InputMaybe<Scalars['String']['input']>;
+  sendAsLetter?: InputMaybe<Scalars['Boolean']['input']>;
 };
 
 
@@ -4760,11 +6276,20 @@ export type MutationUpdateUserSubscriptionArgs = {
 };
 
 
+export type MutationUpdateVideoArgs = {
+  description?: InputMaybe<Scalars['String']['input']>;
+  id: Scalars['String']['input'];
+  license?: InputMaybe<Scalars['String']['input']>;
+  link?: InputMaybe<Scalars['String']['input']>;
+  source?: InputMaybe<Scalars['String']['input']>;
+  title?: InputMaybe<Scalars['String']['input']>;
+};
+
+
 export type MutationUpdateWebsiteSettingsArgs = {
   ads?: InputMaybe<WebsiteAdsInput>;
   analytics?: InputMaybe<WebsiteAnalyticsInput>;
   fonts?: InputMaybe<Array<WebsiteRemoteFontInput>>;
-  mail?: InputMaybe<WebsiteMailInput>;
   theme?: InputMaybe<Scalars['JSONObject']['input']>;
 };
 
@@ -4778,6 +6303,18 @@ export type MutationUpgradeUserSubscriptionArgs = {
   paymentMethodId: Scalars['String']['input'];
   subscriptionId: Scalars['String']['input'];
   successURL?: InputMaybe<Scalars['String']['input']>;
+};
+
+
+export type MutationUploadAudioArgs = {
+  description?: InputMaybe<Scalars['String']['input']>;
+  duration?: InputMaybe<Scalars['Float']['input']>;
+  file: Scalars['Upload']['input'];
+  filename?: InputMaybe<Scalars['String']['input']>;
+  license?: InputMaybe<Scalars['String']['input']>;
+  link?: InputMaybe<Scalars['String']['input']>;
+  source?: InputMaybe<Scalars['String']['input']>;
+  title?: InputMaybe<Scalars['String']['input']>;
 };
 
 
@@ -4814,6 +6351,21 @@ export type MutationUploadUserProfileImageArgs = {
   source?: InputMaybe<Scalars['String']['input']>;
   tags: Array<Scalars['String']['input']>;
   title?: InputMaybe<Scalars['String']['input']>;
+};
+
+
+export type MutationUploadVideoArgs = {
+  description?: InputMaybe<Scalars['String']['input']>;
+  duration?: InputMaybe<Scalars['Float']['input']>;
+  file: Scalars['Upload']['input'];
+  filename?: InputMaybe<Scalars['String']['input']>;
+  height?: InputMaybe<Scalars['Int']['input']>;
+  license?: InputMaybe<Scalars['String']['input']>;
+  link?: InputMaybe<Scalars['String']['input']>;
+  poster?: InputMaybe<Scalars['Upload']['input']>;
+  source?: InputMaybe<Scalars['String']['input']>;
+  title?: InputMaybe<Scalars['String']['input']>;
+  width?: InputMaybe<Scalars['Int']['input']>;
 };
 
 
@@ -5023,6 +6575,8 @@ export type PageRevision = HasBlockContent & HasOptionalUserLc & {
   __typename?: 'PageRevision';
   archivedAt?: Maybe<Scalars['DateTime']['output']>;
   blocks: Array<BlockContent>;
+  /** When the set of displayed blocks changes next, so caches can expire in time. Null while no block is timed. */
+  blocksChangeAt?: Maybe<Scalars['DateTime']['output']>;
   createdAt: Scalars['DateTime']['output'];
   description?: Maybe<Scalars['String']['output']>;
   id: Scalars['String']['output'];
@@ -5039,6 +6593,11 @@ export type PageRevision = HasBlockContent & HasOptionalUserLc & {
   title?: Maybe<Scalars['String']['output']>;
   user?: Maybe<User>;
   userId?: Maybe<Scalars['String']['output']>;
+};
+
+
+export type PageRevisionBlocksArgs = {
+  onlyDisplayed?: Scalars['Boolean']['input'];
 };
 
 export type PageRevisionFilter = {
@@ -5071,6 +6630,62 @@ export type PageTeaserInput = {
   title?: InputMaybe<Scalars['String']['input']>;
 };
 
+export type PageTemplate = {
+  __typename?: 'PageTemplate';
+  /** The content (name and blocks) of the page template. */
+  blockTemplate: BlockTemplate;
+  blockTemplateId: Scalars['String']['output'];
+  createdAt: Scalars['DateTime']['output'];
+  id: Scalars['String']['output'];
+  metadata: PageTemplateMetadata;
+  modifiedAt: Scalars['DateTime']['output'];
+};
+
+export type PageTemplateFilter = {
+  name?: InputMaybe<Scalars['String']['input']>;
+};
+
+export type PageTemplateMetadata = {
+  __typename?: 'PageTemplateMetadata';
+  description?: Maybe<Scalars['String']['output']>;
+  hidden: Scalars['Boolean']['output'];
+  hideFooter: Scalars['Boolean']['output'];
+  hideHeader: Scalars['Boolean']['output'];
+  image?: Maybe<Image>;
+  imageID?: Maybe<Scalars['String']['output']>;
+  properties: Array<Property>;
+  seoDescription?: Maybe<Scalars['String']['output']>;
+  seoTitle?: Maybe<Scalars['String']['output']>;
+  socialMediaDescription?: Maybe<Scalars['String']['output']>;
+  socialMediaImage?: Maybe<Image>;
+  socialMediaImageID?: Maybe<Scalars['String']['output']>;
+  socialMediaTitle?: Maybe<Scalars['String']['output']>;
+  tags: Array<Tag>;
+  title?: Maybe<Scalars['String']['output']>;
+};
+
+export type PageTemplateMetadataInput = {
+  description?: InputMaybe<Scalars['String']['input']>;
+  hidden: Scalars['Boolean']['input'];
+  hideFooter?: Scalars['Boolean']['input'];
+  hideHeader?: Scalars['Boolean']['input'];
+  imageID?: InputMaybe<Scalars['String']['input']>;
+  properties: Array<PropertyInput>;
+  seoDescription?: InputMaybe<Scalars['String']['input']>;
+  seoTitle?: InputMaybe<Scalars['String']['input']>;
+  socialMediaDescription?: InputMaybe<Scalars['String']['input']>;
+  socialMediaImageID?: InputMaybe<Scalars['String']['input']>;
+  socialMediaTitle?: InputMaybe<Scalars['String']['input']>;
+  tagIds: Array<Scalars['String']['input']>;
+  title?: InputMaybe<Scalars['String']['input']>;
+};
+
+export enum PageTemplateSort {
+  CreatedAt = 'CreatedAt',
+  ModifiedAt = 'ModifiedAt',
+  Name = 'Name'
+}
+
 export type PaginatedApiTokens = {
   __typename?: 'PaginatedApiTokens';
   nodes: Array<ApiToken>;
@@ -5085,9 +6700,23 @@ export type PaginatedArticleRevisions = {
   totalCount: Scalars['Int']['output'];
 };
 
+export type PaginatedArticleTemplate = {
+  __typename?: 'PaginatedArticleTemplate';
+  nodes: Array<ArticleTemplate>;
+  pageInfo: PageInfo;
+  totalCount: Scalars['Int']['output'];
+};
+
 export type PaginatedArticles = {
   __typename?: 'PaginatedArticles';
   nodes: Array<Article>;
+  pageInfo: PageInfo;
+  totalCount: Scalars['Int']['output'];
+};
+
+export type PaginatedAudios = {
+  __typename?: 'PaginatedAudios';
+  nodes: Array<Audio>;
   pageInfo: PageInfo;
   totalCount: Scalars['Int']['output'];
 };
@@ -5129,6 +6758,24 @@ export type PaginatedComments = {
   totalCount: Scalars['Int']['output'];
 };
 
+export type PaginatedDeliveryChannelUsers = {
+  __typename?: 'PaginatedDeliveryChannelUsers';
+  nodes: Array<DeliveryChannelUserModel>;
+  totalCount: Scalars['Int']['output'];
+};
+
+export type PaginatedDeliveryModeBulkChanges = {
+  __typename?: 'PaginatedDeliveryModeBulkChanges';
+  nodes: Array<DeliveryModeBulkChangeModel>;
+  totalCount: Scalars['Int']['output'];
+};
+
+export type PaginatedDeliverySuggestions = {
+  __typename?: 'PaginatedDeliverySuggestions';
+  nodes: Array<DeliverySuggestionModel>;
+  totalCount: Scalars['Int']['output'];
+};
+
 export type PaginatedDiscountCodes = {
   __typename?: 'PaginatedDiscountCodes';
   nodes: Array<DiscountCode>;
@@ -5153,6 +6800,20 @@ export type PaginatedEvents = {
 export type PaginatedEventsFromSources = {
   __typename?: 'PaginatedEventsFromSources';
   nodes: Array<EventFromSource>;
+  pageInfo: PageInfo;
+  totalCount: Scalars['Int']['output'];
+};
+
+export type PaginatedGiftCodeOffers = {
+  __typename?: 'PaginatedGiftCodeOffers';
+  nodes: Array<GiftCodeOffer>;
+  pageInfo: PageInfo;
+  totalCount: Scalars['Int']['output'];
+};
+
+export type PaginatedGiftCodes = {
+  __typename?: 'PaginatedGiftCodes';
+  nodes: Array<GiftCode>;
   pageInfo: PageInfo;
   totalCount: Scalars['Int']['output'];
 };
@@ -5213,6 +6874,13 @@ export type PaginatedPageRevisions = {
   totalCount: Scalars['Int']['output'];
 };
 
+export type PaginatedPageTemplate = {
+  __typename?: 'PaginatedPageTemplate';
+  nodes: Array<PageTemplate>;
+  pageInfo: PageInfo;
+  totalCount: Scalars['Int']['output'];
+};
+
 export type PaginatedPages = {
   __typename?: 'PaginatedPages';
   nodes: Array<Page>;
@@ -5262,10 +6930,19 @@ export type PaginatedUserRoles = {
   totalCount: Scalars['Int']['output'];
 };
 
+export type PaginatedVideos = {
+  __typename?: 'PaginatedVideos';
+  nodes: Array<Video>;
+  pageInfo: PageInfo;
+  totalCount: Scalars['Int']['output'];
+};
+
 export type Payment = HasPaymentMethod & {
   __typename?: 'Payment';
+  createdAt: Scalars['DateTime']['output'];
   id: Scalars['String']['output'];
   intentSecret: Scalars['String']['output'];
+  modifiedAt: Scalars['DateTime']['output'];
   paymentMethod: PaymentMethod;
   paymentMethodID: Scalars['String']['output'];
   state: PaymentState;
@@ -5294,6 +6971,21 @@ export type PaymentMethod = HasImageLc & {
   paymentProviderID: Scalars['String']['output'];
   slug: Scalars['Slug']['output'];
 };
+
+/** How the reader proves the new payment method: by paying the open invoice with it, by authorizing it without a charge, or not at all. */
+export enum PaymentMethodChangeKind {
+  Authorization = 'authorization',
+  Immediate = 'immediate',
+  InvoicePayment = 'invoicePayment'
+}
+
+export enum PaymentMethodChangeState {
+  Canceled = 'canceled',
+  Completed = 'completed',
+  Expired = 'expired',
+  Failed = 'failed',
+  Pending = 'pending'
+}
 
 export enum PaymentMethodMollie {
   Alma = 'ALMA',
@@ -5346,6 +7038,12 @@ export type PaymentProviderCustomer = {
   __typename?: 'PaymentProviderCustomer';
   customerID: Scalars['String']['output'];
   paymentProviderID: Scalars['String']['output'];
+};
+
+export type PaymentProviderCustomerInput = {
+  /** The provider's id for the user, e.g. the bexio contact id. */
+  customerId: Scalars['String']['input'];
+  userId: Scalars['String']['input'];
 };
 
 export enum PaymentProviderType {
@@ -5477,6 +7175,11 @@ export type PaywallBypass = {
   token: Scalars['String']['output'];
 };
 
+export enum PdfRendererType {
+  Cloudflare = 'cloudflare',
+  Gotenberg = 'gotenberg'
+}
+
 export type Peer = {
   __typename?: 'Peer';
   createdAt: Scalars['DateTime']['output'];
@@ -5598,9 +7301,35 @@ export type PeriodicJob = {
   id: Scalars['String']['output'];
   modifiedAt: Scalars['DateTime']['output'];
   running: Scalars['Boolean']['output'];
+  steps: Array<PeriodicJobStep>;
   successfullyFinished?: Maybe<Scalars['DateTime']['output']>;
   tries: Scalars['Float']['output'];
 };
+
+/** What one step of a night did: the job's own steps and the syncs after it. */
+export type PeriodicJobStep = {
+  __typename?: 'PeriodicJobStep';
+  counts: Array<PeriodicJobStepCount>;
+  error?: Maybe<Scalars['String']['output']>;
+  finishedAt: Scalars['DateTime']['output'];
+  key: Scalars['String']['output'];
+  startedAt: Scalars['DateTime']['output'];
+  status: PeriodicJobStepStatus;
+};
+
+/** One number a step of the night reports. */
+export type PeriodicJobStepCount = {
+  __typename?: 'PeriodicJobStepCount';
+  name: Scalars['String']['output'];
+  value: Scalars['Int']['output'];
+};
+
+export enum PeriodicJobStepStatus {
+  Error = 'error',
+  Ok = 'ok',
+  Skipped = 'skipped',
+  Warning = 'warning'
+}
 
 export type PeriodicityPrice = {
   __typename?: 'PeriodicityPrice';
@@ -5609,6 +7338,8 @@ export type PeriodicityPrice = {
   amountTarget?: Maybe<Scalars['Int']['output']>;
   label?: Maybe<Scalars['String']['output']>;
   periodicity: PaymentPeriodicity;
+  /** Printed issues one paid period of this periodicity is worth (print export). Empty: the medium's issues per year, pro rata. */
+  printIssues?: Maybe<Scalars['Int']['output']>;
 };
 
 export type PeriodicityPriceInput = {
@@ -5617,6 +7348,8 @@ export type PeriodicityPriceInput = {
   amountTarget?: InputMaybe<Scalars['Int']['input']>;
   label?: InputMaybe<Scalars['String']['input']>;
   periodicity: PaymentPeriodicity;
+  /** Printed issues one paid period of this periodicity is worth (print export). Empty: the medium's issues per year, pro rata. */
+  printIssues?: InputMaybe<Scalars['Int']['input']>;
 };
 
 export type Permission = {
@@ -5638,6 +7371,10 @@ export type PolisConversationBlock = BaseBlock & {
   blockStyleName?: Maybe<Scalars['String']['output']>;
   conversationID?: Maybe<Scalars['String']['output']>;
   disabled?: Maybe<Scalars['Boolean']['output']>;
+  /** Whether the block should display. */
+  shouldDisplay: Scalars['Boolean']['output'];
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: Maybe<BlockTiming>;
   type: BlockType;
 };
 
@@ -5646,6 +7383,8 @@ export type PolisConversationBlockInput = {
   blockStyleName?: InputMaybe<Scalars['String']['input']>;
   conversationID?: InputMaybe<Scalars['String']['input']>;
   disabled?: InputMaybe<Scalars['Boolean']['input']>;
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: InputMaybe<BlockTimingInput>;
 };
 
 export type Poll = {
@@ -5683,6 +7422,10 @@ export type PollBlock = BaseBlock & HasOptionalPoll & {
   disabled?: Maybe<Scalars['Boolean']['output']>;
   poll?: Maybe<FullPoll>;
   pollId?: Maybe<Scalars['String']['output']>;
+  /** Whether the block should display. */
+  shouldDisplay: Scalars['Boolean']['output'];
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: Maybe<BlockTiming>;
   type: BlockType;
 };
 
@@ -5691,6 +7434,8 @@ export type PollBlockInput = {
   blockStyleName?: InputMaybe<Scalars['String']['input']>;
   disabled?: InputMaybe<Scalars['Boolean']['input']>;
   pollId?: InputMaybe<Scalars['String']['input']>;
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: InputMaybe<BlockTimingInput>;
 };
 
 export type PollExternalVote = {
@@ -5761,6 +7506,336 @@ export enum PollVoteSort {
   CreatedAt = 'CreatedAt'
 }
 
+/** One of the medium's bexio kinds (setting printBexioKinds). */
+export type PrintBexioKind = {
+  __typename?: 'PrintBexioKind';
+  id: Scalars['String']['output'];
+  /** What the lists call it. */
+  label: Scalars['String']['output'];
+  /** «period»: a year or a date range follows the word; «issue»: an issue. */
+  refersTo: Scalars['String']['output'];
+};
+
+/** What the options can do on this medium. */
+export type PrintExportContext = {
+  __typename?: 'PrintExportContext';
+  /** A bexio payment provider with an API key exists; without it the bexio option has no effect. */
+  bexioConfigured: Scalars['Boolean']['output'];
+  /** The medium's bexio kinds (setting printBexioKinds); none until configured. */
+  bexioKinds: Array<PrintBexioKind>;
+  /** The medium's defaults for a new issue (setting printExportDefaults). */
+  defaults: PrintIssueOptions;
+};
+
+/** One printed issue of the magazine. Its lists are evaluated as of the ship day. */
+export type PrintIssue = HasImageLc & {
+  __typename?: 'PrintIssue';
+  closedAt?: Maybe<Scalars['DateTime']['output']>;
+  closedBy?: Maybe<PrintIssueUser>;
+  /** Set when an API key did it on behalf of `closedBy`. */
+  closedByApiToken?: Maybe<PrintIssueApiToken>;
+  /** How many issues it counts as against a reader's period: the numbers it covers, or fewer. */
+  countsAs: Scalars['Int']['output'];
+  createdAt: Scalars['DateTime']['output'];
+  /** In batch order. */
+  deliveries: Array<PrintIssueDelivery>;
+  id: Scalars['String']['output'];
+  image?: Maybe<Image>;
+  imageId?: Maybe<Scalars['String']['output']>;
+  /** Ship day, YYYY-MM-DD. */
+  issueDate: Scalars['String']['output'];
+  /** «1.27»; a double issue «3/4.26» */
+  label: Scalars['String']['output'];
+  modifiedAt: Scalars['DateTime']['output'];
+  note?: Maybe<Scalars['String']['output']>;
+  number: Scalars['Int']['output'];
+  /** The last number of a double issue: «3/4.26» has 4. */
+  numberTo?: Maybe<Scalars['Int']['output']>;
+  options: PrintIssueOptions;
+  status: PrintIssueStatus;
+  /** The issue's topic. */
+  title?: Maybe<Scalars['String']['output']>;
+  year: Scalars['Int']['output'];
+};
+
+/** The API key that did something on behalf of the user named next to it. */
+export type PrintIssueApiToken = {
+  __typename?: 'PrintIssueApiToken';
+  id: Scalars['String']['output'];
+  name: Scalars['String']['output'];
+};
+
+export type PrintIssueBexioStats = {
+  __typename?: 'PrintIssueBexioStats';
+  canceled: Scalars['Int']['output'];
+  /** A bexio payment provider with an API key exists. */
+  configured: Scalars['Boolean']['output'];
+  contactMissing: Scalars['Int']['output'];
+  detailFetched: Scalars['Int']['output'];
+  /** Found, but of a kind the options leave out. */
+  excludedKind: Scalars['Int']['output'];
+  /** Counting per copy: recipients whose running period already received its number. */
+  exhausted: Scalars['Int']['output'];
+  /** The options asked for bexio and it was read. */
+  included: Scalars['Boolean']['output'];
+  invoicesInWindow: Scalars['Int']['output'];
+  /** A kind's word without a valid year, date range or issue. */
+  noValidPeriod: Scalars['Int']['output'];
+  otherPeriod: Scalars['Int']['output'];
+  path?: Maybe<Scalars['String']['output']>;
+  /** Invoices whose billed quantity differs from the linked recipients. */
+  quantityMismatch: Scalars['Int']['output'];
+  skippedImported: Scalars['Int']['output'];
+  /** Unpaid invoices left out because the options leave «offen» out. */
+  skippedOpen: Scalars['Int']['output'];
+  skippedProvider: Scalars['Int']['output'];
+  ungeprueft: Scalars['Int']['output'];
+  zeroCopies: Scalars['Int']['output'];
+};
+
+export type PrintIssueCount = {
+  __typename?: 'PrintIssueCount';
+  count: Scalars['Int']['output'];
+  key: Scalars['String']['output'];
+};
+
+/** perYear: numbers restart every year («6.26»). continuous: they run on («#117»). */
+export enum PrintIssueCounting {
+  Continuous = 'continuous',
+  PerYear = 'perYear'
+}
+
+/** One list handed to the printshop: the export (batch 0) or a Nachlieferung. Until it is handed over it can be computed again and replaced, or deleted; from then on it is immutable and its copies count for the readers' quota. */
+export type PrintIssueDelivery = {
+  __typename?: 'PrintIssueDelivery';
+  /** 0 = the export, n = the n-th Nachlieferung. */
+  batch: Scalars['Int']['output'];
+  copyCount: Scalars['Int']['output'];
+  /** When the list was exported. */
+  createdAt: Scalars['DateTime']['output'];
+  createdBy?: Maybe<PrintIssueUser>;
+  /** Set when an API key did it on behalf of `createdBy`. */
+  createdByApiToken?: Maybe<PrintIssueApiToken>;
+  /** «übergeben»: when the file went to the printshop. */
+  deliveredAt?: Maybe<Scalars['DateTime']['output']>;
+  deliveredBy?: Maybe<PrintIssueUser>;
+  /** Set when an API key did it on behalf of `deliveredBy`. */
+  deliveredByApiToken?: Maybe<PrintIssueApiToken>;
+  filename: Scalars['String']['output'];
+  id: Scalars['String']['output'];
+  /** The options this list was computed with. */
+  options: PrintIssueOptions;
+  rowCount: Scalars['Int']['output'];
+  summary: PrintIssueSummary;
+};
+
+export type PrintIssueFileModel = {
+  __typename?: 'PrintIssueFileModel';
+  /** UTF-8 with BOM, «;» separated, CRLF. */
+  csv: Scalars['String']['output'];
+  filename: Scalars['String']['output'];
+};
+
+export type PrintIssueInputModel = {
+  /** How many issues it counts as against a reader's period, 1 up to the numbers it covers. Left out: the numbers it covers. */
+  countsAs?: InputMaybe<Scalars['Int']['input']>;
+  /** Shipped before the export tracked issues. */
+  historic?: Scalars['Boolean']['input'];
+  /** e.g. the cover. Left out: an edit keeps the image; null removes it. */
+  imageId?: InputMaybe<Scalars['String']['input']>;
+  /** Ship day, YYYY-MM-DD. */
+  issueDate: Scalars['String']['input'];
+  note?: InputMaybe<Scalars['String']['input']>;
+  number: Scalars['Int']['input'];
+  /** The last number of a double issue («3/4.26»: 4); null for a single one. */
+  numberTo?: InputMaybe<Scalars['Int']['input']>;
+  /** Left out: a new issue takes the medium's defaults, an edited one keeps its own. */
+  options?: InputMaybe<PrintIssueOptionsInput>;
+  /** The issue's topic. */
+  title?: InputMaybe<Scalars['String']['input']>;
+  year: Scalars['Int']['input'];
+};
+
+/** How the medium numbers its print issues (settings printIssueNumbering and printIssueLabelFormat). */
+export type PrintIssueNumbering = {
+  __typename?: 'PrintIssueNumbering';
+  counting: PrintIssueCounting;
+  /** The label template: {range}, {number}, {yy}, {yyyy}, e.g. «{range}.{yy}» or «#{range}». */
+  format: Scalars['String']['output'];
+};
+
+/** What a list is computed from. */
+export type PrintIssueOptions = {
+  __typename?: 'PrintIssueOptions';
+  /** Only these of the medium's bexio kinds (ids from the export context); null = every one. */
+  bexioKindIds?: Maybe<Array<Scalars['String']['output']>>;
+  /** Read bexio (institutions, gifts, bookshops, single issues) when a provider is configured. */
+  includeBexio: Scalars['Boolean']['output'];
+  /** Renewing readers whose invoice is not paid yet stay in («offen»). */
+  includeOpen: Scalars['Boolean']['output'];
+  /** Subscriptions starting after the ship day get a copy as a gift («Vorab-Exemplar»). */
+  includeUpcoming: Scalars['Boolean']['output'];
+  /** Only these member plans; null = every subscription plan. */
+  memberPlanIds?: Maybe<Array<Scalars['String']['output']>>;
+};
+
+/** Options to set; what is left out keeps its value (the defaults for a new issue). */
+export type PrintIssueOptionsInput = {
+  /** Left out keeps the current kinds; null or empty = every kind. */
+  bexioKindIds?: InputMaybe<Array<Scalars['String']['input']>>;
+  includeBexio?: InputMaybe<Scalars['Boolean']['input']>;
+  includeOpen?: InputMaybe<Scalars['Boolean']['input']>;
+  includeUpcoming?: InputMaybe<Scalars['Boolean']['input']>;
+  memberPlanIds?: InputMaybe<Array<Scalars['String']['input']>>;
+};
+
+/** How many of the printed issues a subscription paid for it received, as the print export counts: the running period, else the latest paid one. */
+export type PrintIssueProgress = {
+  __typename?: 'PrintIssueProgress';
+  /** What the period is worth; null = unlimited (lifetime). */
+  entitled?: Maybe<Scalars['Int']['output']>;
+  issues: Array<ReceivedPrintIssue>;
+  /** Still to send, never below 0. */
+  owed: Scalars['Int']['output'];
+  periodId: Scalars['String']['output'];
+  /** Copies received in that period, historic issues inside it included. */
+  received: Scalars['Int']['output'];
+  /** Running, or ended and still owed copies within the time of two issues. */
+  relevant: Scalars['Boolean']['output'];
+  subscriptionId: Scalars['String']['output'];
+};
+
+/** One line of the print run: one address, `anzahl` copies. */
+export type PrintIssueRow = {
+  __typename?: 'PrintIssueRow';
+  aboTyp: Scalars['String']['output'];
+  adressnummer: Scalars['String']['output'];
+  anrede: Scalars['String']['output'];
+  anzahl: Scalars['Int']['output'];
+  beginn: Scalars['String']['output'];
+  bemerkungen: Scalars['String']['output'];
+  email: Scalars['String']['output'];
+  firma: Scalars['String']['output'];
+  hausnummer: Scalars['String']['output'];
+  hinweis: Scalars['String']['output'];
+  land: Scalars['String']['output'];
+  name: Scalars['String']['output'];
+  ort: Scalars['String']['output'];
+  plz: Scalars['String']['output'];
+  quelle: Scalars['String']['output'];
+  strasse: Scalars['String']['output'];
+  vorname: Scalars['String']['output'];
+  zahlungsstatus: Scalars['String']['output'];
+  zusatz: Scalars['String']['output'];
+};
+
+/** A computed list waiting to be checked. Exporting writes exactly these rows as a delivery. */
+export type PrintIssueRun = {
+  __typename?: 'PrintIssueRun';
+  /** The batch the delivery gets: 0 = the export, n = the n-th Nachlieferung. */
+  batch: Scalars['Int']['output'];
+  /** Pass it back when exporting: a run computed again in between is refused. */
+  computedAt: Scalars['DateTime']['output'];
+  computedBy?: Maybe<PrintIssueUser>;
+  /** Set when an API key did it on behalf of `computedBy`. */
+  computedByApiToken?: Maybe<PrintIssueApiToken>;
+  /** The delivery a replace run writes anew. */
+  deliveryId?: Maybe<Scalars['String']['output']>;
+  /** The CSV file name the delivery gets. */
+  filename: Scalars['String']['output'];
+  mode: PrintIssueRunMode;
+  rows: Array<PrintIssueRow>;
+  summary: PrintIssueSummary;
+};
+
+/** What exporting the run does: export creates the first delivery; replace writes the delivery not handed over yet anew; supplement appends the next Nachlieferung. */
+export enum PrintIssueRunMode {
+  Export = 'export',
+  Replace = 'replace',
+  Supplement = 'supplement'
+}
+
+/** Subscriptions the run left out, by reason. */
+export type PrintIssueSkipped = {
+  __typename?: 'PrintIssueSkipped';
+  /** Shipped before the first issue the reader chose when subscribing («Abo-Start»). */
+  beforeFirstIssue: Scalars['Int']['output'];
+  deactivated: Scalars['Int']['output'];
+  donation: Scalars['Int']['output'];
+  /** Plan not among the options' member plans. */
+  excludedPlan: Scalars['Int']['output'];
+  exhausted: Scalars['Int']['output'];
+  future: Scalars['Int']['output'];
+  lapsed: Scalars['Int']['output'];
+  /** Plan sets 0 printed issues for the subscription's periodicity. */
+  noPrintIssues: Scalars['Int']['output'];
+  replaced: Scalars['Int']['output'];
+  unpaidDeactivation: Scalars['Int']['output'];
+};
+
+export type PrintIssueSources = {
+  __typename?: 'PrintIssueSources';
+  bexio: Scalars['Int']['output'];
+  wepublish: Scalars['Int']['output'];
+};
+
+/** The issues a new subscriber chooses the first one from: the last shipped and the next. */
+export type PrintIssueStart = {
+  __typename?: 'PrintIssueStart';
+  /** Shipped today at the latest, whatever its status. */
+  current: PublicPrintIssue;
+  /** Ships later; none until staff created it. */
+  upcoming?: Maybe<PublicPrintIssue>;
+};
+
+/** open: lists can be computed, exported and handed over; closed: no more Nachlieferungen expected (reversible); historic: shipped before the export tracked issues (imported). */
+export enum PrintIssueStatus {
+  Closed = 'closed',
+  Historic = 'historic',
+  Open = 'open'
+}
+
+/** What one run of the export found. */
+export type PrintIssueSummary = {
+  __typename?: 'PrintIssueSummary';
+  /** Left out because another delivery of the issue exported them. */
+  alreadyExported: Scalars['Int']['output'];
+  bexio: PrintIssueBexioStats;
+  byCountry: Array<PrintIssueCount>;
+  byKind: Array<PrintIssueCount>;
+  byPlan: Array<PrintIssueCount>;
+  bySource: PrintIssueSources;
+  copies: Scalars['Int']['output'];
+  /** The day the entitlement was evaluated at (YYYY-MM-DD). */
+  date: Scalars['String']['output'];
+  duplicates: Scalars['Int']['output'];
+  /** Rows marked «Vorab-Exemplar»: subscriptions starting after the ship day. */
+  gifts: Scalars['Int']['output'];
+  /** Rows marked «Restexemplar»: copies still owed to an ended period. */
+  grace: Scalars['Int']['output'];
+  includeUpcoming: Scalars['Boolean']['output'];
+  /** The issue, e.g. «1.27». */
+  issue: Scalars['String']['output'];
+  kuendigungen: Scalars['Int']['output'];
+  missingAddress: Scalars['Int']['output'];
+  /** Of those, rows without any renewal invoice yet. */
+  openWithoutInvoice: Scalars['Int']['output'];
+  placeholderEmail: Scalars['Int']['output'];
+  rows: Scalars['Int']['output'];
+  skipped: PrintIssueSkipped;
+  totalSubscriptions: Scalars['Int']['output'];
+  /** Rows marked «offen»: renewing, invoice not paid yet. */
+  unpaid: Scalars['Int']['output'];
+  warnings: Array<Scalars['String']['output']>;
+};
+
+export type PrintIssueUser = {
+  __typename?: 'PrintIssueUser';
+  firstName?: Maybe<Scalars['String']['output']>;
+  id: Scalars['String']['output'];
+  name: Scalars['String']['output'];
+};
+
 export enum ProductType {
   Donation = 'Donation',
   Subscription = 'Subscription'
@@ -5780,10 +7855,24 @@ export type PropertyInput = {
   value: Scalars['String']['input'];
 };
 
+/** A printed issue as a new subscriber sees it («Abo-Start»). */
+export type PublicPrintIssue = {
+  __typename?: 'PublicPrintIssue';
+  id: Scalars['String']['output'];
+  /** The ship day (YYYY-MM-DD). */
+  issueDate: Scalars['String']['output'];
+  /** As the medium writes it, e.g. «6.26» or «#117». */
+  label: Scalars['String']['output'];
+  /** The topic. */
+  title?: Maybe<Scalars['String']['output']>;
+};
+
 export type PublicSubscription = HasMemberPlan & HasPaymentMethod & HasUser & {
   __typename?: 'PublicSubscription';
   autoRenew: Scalars['Boolean']['output'];
   canExtend: Scalars['Boolean']['output'];
+  /** Whether the reader can authorize the subscription's payment method anew, e.g. with a new card: only for payment methods renewals are charged with automatically. */
+  canRenewPaymentMethod: Scalars['Boolean']['output'];
   /** Whether an upgrade of this subscription can still be undone, meaning it has been replaced by a subscription that has not been paid for yet. */
   canRevertUpgrade: Scalars['Boolean']['output'];
   confirmed: Scalars['Boolean']['output'];
@@ -5792,9 +7881,15 @@ export type PublicSubscription = HasMemberPlan & HasPaymentMethod & HasUser & {
   deactivation?: Maybe<SubscriptionDeactivation>;
   extendable: Scalars['Boolean']['output'];
   externalReward?: Maybe<Scalars['String']['output']>;
+  /** «Abo-Start»: the first printed issue is the first one shipped on or after this day. */
+  firstPrintIssueFrom?: Maybe<Scalars['DateTime']['output']>;
   goodie?: Maybe<Goodie>;
   id: Scalars['String']['output'];
+  /** When the subscription was imported from another system. Null for a subscription created here. */
+  importedAt?: Maybe<Scalars['DateTime']['output']>;
   isActive: Scalars['Boolean']['output'];
+  /** Imported from another system and not paid for here yet. The first payment registered here ends it. */
+  legacy: Scalars['Boolean']['output'];
   memberPlan: MemberPlan;
   memberPlanID: Scalars['String']['output'];
   modifiedAt: Scalars['DateTime']['output'];
@@ -5803,7 +7898,11 @@ export type PublicSubscription = HasMemberPlan & HasPaymentMethod & HasUser & {
   paymentMethod: PaymentMethod;
   paymentMethodID: Scalars['String']['output'];
   paymentPeriodicity: PaymentPeriodicity;
+  /** A payment method change that is waiting for the reader to pay or authorize. Until it completes, the subscription keeps its payment method. */
+  pendingPaymentMethodChange?: Maybe<SubscriptionPaymentMethodChange>;
   periods: Array<SubscriptionPeriod>;
+  /** The printed issues the subscription received in its running (else latest paid) period; null where nothing is promised. */
+  printIssueProgress?: Maybe<PrintIssueProgress>;
   properties: Array<Property>;
   startsAt: Scalars['DateTime']['output'];
   url: Scalars['String']['output'];
@@ -5826,6 +7925,13 @@ export type Query = {
   actions: Array<Action>;
   /**
    *
+   *       Returns the first name and creation date of every active subscription, newest first.
+   *       Active means the same as for activeSubscribers. Nothing else about the subscriber is exposed.
+   *
+   */
+  activeSubscriberFirstNames: Array<AnonymousSubscriber>;
+  /**
+   *
    *       Returns all active subscribers.
    *       Includes subscribers with a cancelled but not run out subscription.
    *
@@ -5839,6 +7945,8 @@ export type Query = {
   analyticsProviderSetting: SettingAnalyticsProvider;
   /** Returns all analytics provider settings. */
   analyticsProviderSettings: Array<SettingAnalyticsProvider>;
+  /** Memory and uptime of the API process that answers. For load tests: only on review, development and local instances. */
+  apiProcessStats: ApiProcessStats;
   /** Returns your own api tokens, or everyone's with CAN_GET_ALL_API_TOKENS. Secrets are never included. */
   apiTokens: PaginatedApiTokens;
   /** Returns an article by id or slug. */
@@ -5847,8 +7955,18 @@ export type Query = {
   articleRevision?: Maybe<ArticleRevision>;
   /** Returns a paginated list of revisions (version history) for an article. */
   articleRevisions: PaginatedArticleRevisions;
+  /** Returns a single article template by ID. */
+  articleTemplate: ArticleTemplate;
+  /** Returns a paginated list of article templates. */
+  articleTemplates: PaginatedArticleTemplate;
   /** Returns a paginated list of articles based on the filters given. */
   articles: PaginatedArticles;
+  /** Returns a audio by id. */
+  audio: Audio;
+  /** Returns the current audio storage usage and limit. */
+  audioStorageUsage: AudioStorageUsage;
+  /** Returns a paginated list of audios based on the filters given. */
+  audios: PaginatedAudios;
   /** Returns a paginated list of audit log entries based on the filters given. */
   auditLogs: PaginatedAuditLogs;
   /** Get an author by ID or slug */
@@ -5899,12 +8017,25 @@ export type Query = {
   crowdfunding: Crowdfunding;
   /** Returns a list of crowdfundings. */
   crowdfundings: Array<Crowdfunding>;
+  currentSession: CurrentSession;
   /**
    *
    *       Returns daily stats in a given timeframe.
    *
    */
   dailySubscriptionStats: Array<DailySubscriptionStats>;
+  /** How many people each channel reaches, the default channel first */
+  deliveryChannelCounts: Array<DeliveryChannelCount>;
+  /** What switching an audience's delivery mode would touch */
+  deliveryModeAudiencePreview: DeliveryModeAudiencePreview;
+  /** Recent bulk switches of an audience's delivery mode, newest first */
+  deliveryModeBulkChanges: PaginatedDeliveryModeBulkChanges;
+  /** How many suggestions are open, per direction */
+  deliverySuggestionCounts: DeliverySuggestionCounts;
+  /** The reasons among the open suggestions of a direction, most first */
+  deliverySuggestionReasons: Array<DeliverySuggestionReasonCount>;
+  /** Open suggestions to move users to letters or back to mail */
+  deliverySuggestions: PaginatedDeliverySuggestions;
   /** Returns an discountCode by id or discountCode. */
   discountCode: DiscountCode;
   /** This query returns a list of discountCodes */
@@ -5915,6 +8046,8 @@ export type Query = {
   documentStorageUsage: DocumentStorageUsage;
   /** Returns a paginated list of documents based on the filters given. */
   documents: PaginatedDocuments;
+  /** Where the email status comes from: whether and when the mail provider reported anything. The editor warns when no provider evidence arrived for a while. */
+  emailEvidence: EmailEvidenceModel;
   /** Returns an event by id. */
   event: Event;
   /**
@@ -5940,6 +8073,14 @@ export type Query = {
   features: Array<Scalars['String']['output']>;
   /** Returns images by tag. */
   getImagesByTag: Array<Image>;
+  /** Returns a gift code. */
+  giftCode: GiftCode;
+  /** Returns a gift code offer. */
+  giftCodeOffer: GiftCodeOffer;
+  /** Returns a list of gift code offers. */
+  giftCodeOffers: PaginatedGiftCodeOffers;
+  /** Returns a list of gift codes. */
+  giftCodes: PaginatedGiftCodes;
   /** Returns a goodie by id. */
   goodie: Goodie;
   /** This query returns a list of goodies */
@@ -5954,9 +8095,6 @@ export type Query = {
   image: Image;
   /** Returns a paginated list of images based on the filters given. */
   images: PaginatedImages;
-  impersonationEnabled: Scalars['Boolean']['output'];
-  impersonationSearchUsers: Array<ImpersonationUser>;
-  impersonationSessions: Array<ImpersonationSessionInfo>;
   /**
    *
    *       Returns a more detailed version of a single importable event, by id and source.
@@ -5981,6 +8119,18 @@ export type Query = {
   invoicePaymentMail: ActionMail;
   /** Returns a paginated list of invoices based on the filters given. */
   invoices: InvoiceConnection;
+  /** Whether a letter integration is configured, so letters can be previewed and sent */
+  letterChannelAvailable: Scalars['Boolean']['output'];
+  /** A single letter layout. */
+  letterLayout: LetterLayoutModel;
+  /** A sample letter printed on the given, possibly unsaved, stationery. */
+  letterLayoutPreview: LetterLayoutPreviewModel;
+  /** All letter layouts, the default first. */
+  letterLayouts: Array<LetterLayoutModel>;
+  /** Returns a single letter provider setting by id. */
+  letterProviderSetting: SettingLetterProvider;
+  /** Returns all letter provider settings. */
+  letterProviderSettings: Array<SettingLetterProvider>;
   /** Paginated list of sent mails */
   mailLogs: PaginatedMailLog;
   /** Returns a single mail provider setting by id. */
@@ -5999,8 +8149,10 @@ export type Query = {
   mailSendRecipientPreview: MailSendRecipientPreview;
   /** The concrete recipients an audience resolves to */
   mailSendRecipients: PaginatedMailSendRecipient;
-  /** Return a single mail template, including its html and text body. */
+  /** Return a single mail template; its `variants` carry the html and text bodies. */
   mailTemplate?: Maybe<MailTemplateModel>;
+  /** Render a draft mail template as the letter a send would print */
+  mailTemplateLetterPreview: MailTemplateLetterPreviewModel;
   /** Placeholders a template uses that would render empty for the given send (empty = none missing) */
   mailTemplateMissingPlaceholders: Array<Scalars['String']['output']>;
   /** Render a draft mail template with a mail type's sample data */
@@ -6029,6 +8181,8 @@ export type Query = {
   memberPlan: MemberPlan;
   /** Returns a paginated list of memberplans based on the filters given. */
   memberPlans: PaginatedMemberPlans;
+  /** Returns the gift codes the current user bought. */
+  myGiftCodes: Array<GiftCode>;
   /** Returns a navigation by id. */
   navigation: Navigation;
   /** Returns a list of navigations. */
@@ -6064,6 +8218,10 @@ export type Query = {
   pageRevision?: Maybe<PageRevision>;
   /** Returns a paginated list of revisions (version history) for a page. */
   pageRevisions: PaginatedPageRevisions;
+  /** Returns a single page template by ID. */
+  pageTemplate: PageTemplate;
+  /** Returns a paginated list of page templates. */
+  pageTemplates: PaginatedPageTemplate;
   /** Returns a paginated list of pages based on the filters given. */
   pages: PaginatedPages;
   /** Returns a payment method by id */
@@ -6080,6 +8238,10 @@ export type Query = {
   paywall: Paywall;
   /** Returns a list of paywalls based on the filters given. */
   paywalls: Array<Paywall>;
+  /** Returns a single pdf renderer setting by id. */
+  pdfRendererSetting: SettingPdfRenderer;
+  /** Returns all pdf renderer settings. */
+  pdfRendererSettings: Array<SettingPdfRenderer>;
   /** This query takes either the ID or the slug and returns the peer profile. */
   peer?: Maybe<Peer>;
   /** Returns a paginated list of peer articles based on the filters given. */
@@ -6099,6 +8261,20 @@ export type Query = {
   /** Returns a paginated list of polls based on the filters given. */
   polls: PaginatedPolls;
   primaryBanner?: Maybe<Banner>;
+  /** What the options can do here, and the medium's defaults for a new issue. */
+  printExportContext: PrintExportContext;
+  /** One print issue with its deliveries. */
+  printIssue: PrintIssue;
+  /** The CSV for the printshop: one delivery, or every delivery of the issue merged in export order. */
+  printIssueCsv: PrintIssueFileModel;
+  /** How the medium numbers its print issues: restarting every year or running on, and the label template. */
+  printIssueNumbering: PrintIssueNumbering;
+  /** The computed list waiting to be checked, if any. */
+  printIssueRun?: Maybe<PrintIssueRun>;
+  /** The issues a new subscriber chooses where the subscription starts from; null while the print export is off or nothing shipped yet. */
+  printIssueStart?: Maybe<PrintIssueStart>;
+  /** All print issues, the newest first. */
+  printIssues: Array<PrintIssue>;
   promptHTML: Chat;
   provider: MailProviderModel;
   /** This query returns the comment rating system. */
@@ -6118,6 +8294,8 @@ export type Query = {
    *
    */
   revenue: Array<DashboardInvoice>;
+  /** The saved recipient filters, by name. Needs the permission to send manual messages or to manage delivery channels. */
+  savedAudienceFilters: Array<SavedAudienceFilterModel>;
   /** Returns a checklist of the SEO setup of the website. */
   seoChecklist: SeoChecklist;
   /**
@@ -6145,6 +8323,8 @@ export type Query = {
   subscriptionCancellationMail: ActionMail;
   /** The mail createSubscription would send for a subscription with these settings, or why it sends none. */
   subscriptionCreationMail: ActionMail;
+  /** How many subscriptions a flow handles, or would handle once switched on. Not narrowed by any filter. */
+  subscriptionFlowHandledCount: Scalars['Int']['output'];
   /** Returns all subscription flows */
   subscriptionFlows: Array<SubscriptionFlowModel>;
   /** Returns a paginated list of subscriptions based on the filters given. */
@@ -6182,6 +8362,12 @@ export type Query = {
    *
    */
   userConsents: Array<UserConsent>;
+  /** How a user's automated subscription mails are delivered */
+  userDeliveryPreference: UserDeliveryPreferenceModel;
+  /** The open suggestion for one user, if any */
+  userDeliverySuggestion?: Maybe<DeliverySuggestionModel>;
+  /** The email segments the user list can be filtered by, best to worst; placeholder only when a placeholder pattern is configured. */
+  userEmailSegments: Array<MailEmailSegment>;
   /** Get all invoices for the authenticated user */
   userInvoices: Array<Invoice>;
   userPollVote?: Maybe<Scalars['String']['output']>;
@@ -6193,9 +8379,19 @@ export type Query = {
   userSubscriptions: Array<PublicSubscription>;
   /** Returns a paginated list of users based on the filters given. */
   users: PaginatedSensitiveDataUsers;
+  /** The people on one channel, by name, with how they got there */
+  usersByDeliveryChannel: PaginatedDeliveryChannelUsers;
   versionInformation: VersionInformation;
+  /** Returns a video by id. */
+  video: Video;
+  /** Returns the current video storage usage and limit. */
+  videoStorageUsage: VideoStorageUsage;
+  /** Returns a paginated list of videos based on the filters given. */
+  videos: PaginatedVideos;
   /** Returns the website settings, requires authentication to get sensitive settings. */
   websiteSettings: WebsiteSettings;
+  /** How the editor starts the We.Publish login, or null where it is off. */
+  wepublishLogin?: Maybe<WepublishLoginClient>;
 };
 
 
@@ -6256,12 +8452,42 @@ export type QueryArticleRevisionsArgs = {
 };
 
 
+export type QueryArticleTemplateArgs = {
+  id: Scalars['String']['input'];
+};
+
+
+export type QueryArticleTemplatesArgs = {
+  cursorId?: InputMaybe<Scalars['String']['input']>;
+  filter?: InputMaybe<ArticleTemplateFilter>;
+  order?: InputMaybe<SortOrder>;
+  skip?: Scalars['Int']['input'];
+  sort?: ArticleTemplateSort;
+  take?: Scalars['Int']['input'];
+};
+
+
 export type QueryArticlesArgs = {
   cursorId?: InputMaybe<Scalars['String']['input']>;
   filter?: InputMaybe<ArticleFilter>;
   order?: InputMaybe<SortOrder>;
   skip?: InputMaybe<Scalars['Int']['input']>;
   sort?: InputMaybe<ArticleSort>;
+  take?: InputMaybe<Scalars['Int']['input']>;
+};
+
+
+export type QueryAudioArgs = {
+  id: Scalars['String']['input'];
+};
+
+
+export type QueryAudiosArgs = {
+  cursorId?: InputMaybe<Scalars['String']['input']>;
+  filter?: InputMaybe<AudioFilter>;
+  order?: InputMaybe<SortOrder>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  sort?: InputMaybe<AudioSort>;
   take?: InputMaybe<Scalars['Int']['input']>;
 };
 
@@ -6397,6 +8623,32 @@ export type QueryDailySubscriptionStatsArgs = {
 };
 
 
+export type QueryDeliveryModeAudiencePreviewArgs = {
+  audience: MailAudienceInput;
+  channel: MailChannel;
+};
+
+
+export type QueryDeliveryModeBulkChangesArgs = {
+  channel?: InputMaybe<MailChannel>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  take?: InputMaybe<Scalars['Int']['input']>;
+};
+
+
+export type QueryDeliverySuggestionReasonsArgs = {
+  kind: DeliverySuggestionKind;
+};
+
+
+export type QueryDeliverySuggestionsArgs = {
+  filter?: InputMaybe<DeliverySuggestionFilter>;
+  kind: DeliverySuggestionKind;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  take?: InputMaybe<Scalars['Int']['input']>;
+};
+
+
 export type QueryDiscountCodeArgs = {
   id: Scalars['String']['input'];
 };
@@ -6463,6 +8715,36 @@ export type QueryGetImagesByTagArgs = {
 };
 
 
+export type QueryGiftCodeArgs = {
+  id: Scalars['String']['input'];
+};
+
+
+export type QueryGiftCodeOfferArgs = {
+  id: Scalars['String']['input'];
+};
+
+
+export type QueryGiftCodeOffersArgs = {
+  cursorId?: InputMaybe<Scalars['String']['input']>;
+  filter?: InputMaybe<GiftCodeOfferFilter>;
+  order?: InputMaybe<SortOrder>;
+  skip?: Scalars['Int']['input'];
+  sort?: GiftCodeOfferSort;
+  take?: Scalars['Int']['input'];
+};
+
+
+export type QueryGiftCodesArgs = {
+  cursorId?: InputMaybe<Scalars['String']['input']>;
+  filter?: InputMaybe<GiftCodeFilter>;
+  order?: InputMaybe<SortOrder>;
+  skip?: Scalars['Int']['input'];
+  sort?: GiftCodeSort;
+  take?: Scalars['Int']['input'];
+};
+
+
 export type QueryGoodieArgs = {
   id: Scalars['String']['input'];
 };
@@ -6499,12 +8781,6 @@ export type QueryImagesArgs = {
 };
 
 
-export type QueryImpersonationSearchUsersArgs = {
-  limit?: InputMaybe<Scalars['Int']['input']>;
-  query: Scalars['String']['input'];
-};
-
-
 export type QueryImportedEventArgs = {
   filter: SingleEventFilter;
 };
@@ -6536,6 +8812,26 @@ export type QueryInvoicesArgs = {
   skip?: InputMaybe<Scalars['Int']['input']>;
   sort?: InputMaybe<InvoiceSort>;
   take?: InputMaybe<Scalars['Int']['input']>;
+};
+
+
+export type QueryLetterLayoutArgs = {
+  id: Scalars['String']['input'];
+};
+
+
+export type QueryLetterLayoutPreviewArgs = {
+  input: LetterLayoutPreviewInput;
+};
+
+
+export type QueryLetterProviderSettingArgs = {
+  id: Scalars['String']['input'];
+};
+
+
+export type QueryLetterProviderSettingsArgs = {
+  filter?: InputMaybe<SettingLetterProviderFilter>;
 };
 
 
@@ -6582,11 +8878,13 @@ export type QueryMailSendPreviewArgs = {
 
 export type QueryMailSendRecipientPreviewArgs = {
   audience: MailAudienceInput;
+  channel?: InputMaybe<MailChannel>;
 };
 
 
 export type QueryMailSendRecipientsArgs = {
   audience: MailAudienceInput;
+  channel?: InputMaybe<MailChannel>;
   skip?: InputMaybe<Scalars['Int']['input']>;
   take?: InputMaybe<Scalars['Int']['input']>;
 };
@@ -6597,7 +8895,13 @@ export type QueryMailTemplateArgs = {
 };
 
 
+export type QueryMailTemplateLetterPreviewArgs = {
+  input: MailTemplatePreviewInput;
+};
+
+
 export type QueryMailTemplateMissingPlaceholdersArgs = {
+  channel?: InputMaybe<MailChannel>;
   templateId: Scalars['String']['input'];
   withSubscriptionData: Scalars['Boolean']['input'];
 };
@@ -6739,6 +9043,21 @@ export type QueryPageRevisionsArgs = {
 };
 
 
+export type QueryPageTemplateArgs = {
+  id: Scalars['String']['input'];
+};
+
+
+export type QueryPageTemplatesArgs = {
+  cursorId?: InputMaybe<Scalars['String']['input']>;
+  filter?: InputMaybe<PageTemplateFilter>;
+  order?: InputMaybe<SortOrder>;
+  skip?: Scalars['Int']['input'];
+  sort?: PageTemplateSort;
+  take?: Scalars['Int']['input'];
+};
+
+
 export type QueryPagesArgs = {
   cursorId?: InputMaybe<Scalars['String']['input']>;
   filter?: InputMaybe<PageFilter>;
@@ -6766,6 +9085,16 @@ export type QueryPaymentProviderSettingsArgs = {
 
 export type QueryPaywallArgs = {
   id: Scalars['String']['input'];
+};
+
+
+export type QueryPdfRendererSettingArgs = {
+  id: Scalars['String']['input'];
+};
+
+
+export type QueryPdfRendererSettingsArgs = {
+  filter?: InputMaybe<SettingPdfRendererFilter>;
 };
 
 
@@ -6834,6 +9163,22 @@ export type QueryPrimaryBannerArgs = {
 };
 
 
+export type QueryPrintIssueArgs = {
+  id: Scalars['String']['input'];
+};
+
+
+export type QueryPrintIssueCsvArgs = {
+  deliveryId?: InputMaybe<Scalars['String']['input']>;
+  id: Scalars['String']['input'];
+};
+
+
+export type QueryPrintIssueRunArgs = {
+  id: Scalars['String']['input'];
+};
+
+
 export type QueryPromptHtmlArgs = {
   chatId?: InputMaybe<Scalars['String']['input']>;
   query: Scalars['String']['input'];
@@ -6893,6 +9238,11 @@ export type QuerySubscriptionCreationMailArgs = {
 };
 
 
+export type QuerySubscriptionFlowHandledCountArgs = {
+  id: Scalars['String']['input'];
+};
+
+
 export type QuerySubscriptionFlowsArgs = {
   defaultFlowOnly: Scalars['Boolean']['input'];
   memberPlanId?: InputMaybe<Scalars['String']['input']>;
@@ -6918,6 +9268,7 @@ export type QuerySubscriptionsAsCsvArgs = {
   deactivationDateTo?: InputMaybe<DateFilter>;
   deactivationReason?: InputMaybe<Scalars['String']['input']>;
   extendable?: InputMaybe<Scalars['Boolean']['input']>;
+  legacy?: InputMaybe<Scalars['Boolean']['input']>;
   memberPlanID?: InputMaybe<Scalars['String']['input']>;
   paidUntilFrom?: InputMaybe<DateFilter>;
   paidUntilTo?: InputMaybe<DateFilter>;
@@ -6993,6 +9344,16 @@ export type QueryUserConsentsArgs = {
 };
 
 
+export type QueryUserDeliveryPreferenceArgs = {
+  userId: Scalars['String']['input'];
+};
+
+
+export type QueryUserDeliverySuggestionArgs = {
+  userId: Scalars['String']['input'];
+};
+
+
 export type QueryUserPollVoteArgs = {
   pollId: Scalars['String']['input'];
 };
@@ -7022,6 +9383,29 @@ export type QueryUsersArgs = {
   take?: Scalars['Int']['input'];
 };
 
+
+export type QueryUsersByDeliveryChannelArgs = {
+  channel: MailChannel;
+  search?: InputMaybe<Scalars['String']['input']>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  take?: InputMaybe<Scalars['Int']['input']>;
+};
+
+
+export type QueryVideoArgs = {
+  id: Scalars['String']['input'];
+};
+
+
+export type QueryVideosArgs = {
+  cursorId?: InputMaybe<Scalars['String']['input']>;
+  filter?: InputMaybe<VideoFilter>;
+  order?: InputMaybe<SortOrder>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  sort?: InputMaybe<VideoSort>;
+  take?: InputMaybe<Scalars['Int']['input']>;
+};
+
 export type QuoteBlock = BaseBlock & HasImage & {
   __typename?: 'QuoteBlock';
   author?: Maybe<Scalars['String']['output']>;
@@ -7031,6 +9415,10 @@ export type QuoteBlock = BaseBlock & HasImage & {
   image?: Maybe<Image>;
   imageID?: Maybe<Scalars['String']['output']>;
   quote?: Maybe<Scalars['String']['output']>;
+  /** Whether the block should display. */
+  shouldDisplay: Scalars['Boolean']['output'];
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: Maybe<BlockTiming>;
   type: BlockType;
 };
 
@@ -7041,11 +9429,50 @@ export type QuoteBlockInput = {
   disabled?: InputMaybe<Scalars['Boolean']['input']>;
   imageID?: InputMaybe<Scalars['String']['input']>;
   quote?: InputMaybe<Scalars['String']['input']>;
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: InputMaybe<BlockTimingInput>;
 };
 
 export enum RatingSystemType {
   Star = 'star'
 }
+
+/** A printed issue a subscription received: a list handed to the printshop. */
+export type ReceivedPrintIssue = {
+  __typename?: 'ReceivedPrintIssue';
+  /** 0 = the print list, n = Nachlieferung n. */
+  batch: Scalars['Int']['output'];
+  /** How many issues it counts as: 2 for a double issue. */
+  countsAs: Scalars['Int']['output'];
+  /** When the list went to the printshop. */
+  deliveredAt: Scalars['String']['output'];
+  /** The ship day (YYYY-MM-DD). */
+  issueDate: Scalars['String']['output'];
+  /** As the medium writes it, e.g. «6.26» or «#117». */
+  label: Scalars['String']['output'];
+};
+
+export type RedeemGiftCodeBlock = BaseBlock & {
+  __typename?: 'RedeemGiftCodeBlock';
+  blockStyle?: Maybe<Scalars['String']['output']>;
+  blockStyleName?: Maybe<Scalars['String']['output']>;
+  disabled?: Maybe<Scalars['Boolean']['output']>;
+  fields: Array<SubscribeBlockField>;
+  /** Whether the block should display. */
+  shouldDisplay: Scalars['Boolean']['output'];
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: Maybe<BlockTiming>;
+  type: BlockType;
+};
+
+export type RedeemGiftCodeBlockInput = {
+  blockStyle?: InputMaybe<Scalars['String']['input']>;
+  blockStyleName?: InputMaybe<Scalars['String']['input']>;
+  disabled?: InputMaybe<Scalars['Boolean']['input']>;
+  fields?: Array<SubscribeBlockField>;
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: InputMaybe<BlockTimingInput>;
+};
 
 export type Registration = {
   __typename?: 'Registration';
@@ -7077,6 +9504,10 @@ export type RichTextBlock = BaseBlock & {
   blockStyleName?: Maybe<Scalars['String']['output']>;
   disabled?: Maybe<Scalars['Boolean']['output']>;
   richText?: Maybe<Scalars['RichText']['output']>;
+  /** Whether the block should display. */
+  shouldDisplay: Scalars['Boolean']['output'];
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: Maybe<BlockTiming>;
   type: BlockType;
 };
 
@@ -7085,9 +9516,28 @@ export type RichTextBlockInput = {
   blockStyleName?: InputMaybe<Scalars['String']['input']>;
   disabled?: InputMaybe<Scalars['Boolean']['input']>;
   richText?: InputMaybe<Scalars['RichText']['input']>;
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: InputMaybe<BlockTimingInput>;
 };
 
+export type SavedAudienceFilterModel = {
+  __typename?: 'SavedAudienceFilterModel';
+  /** The MailAudienceInput as it was saved. Rolling dates stay rolling, so the filter means the same thing whenever it is loaded. */
+  audience: Scalars['JSONObject']['output'];
+  createdAt: Scalars['DateTime']['output'];
+  description?: Maybe<Scalars['String']['output']>;
+  id: Scalars['String']['output'];
+  modifiedAt: Scalars['DateTime']['output'];
+  name: Scalars['String']['output'];
+};
+
+export enum SellableKind {
+  GiftCode = 'giftCode'
+}
+
 export type SendTestMailTemplateInput = {
+  /** Attachments chosen on the draft, possibly not saved yet. */
+  attachmentIds?: InputMaybe<Array<Scalars['String']['input']>>;
   contextId: Scalars['String']['input'];
   htmlContent: Scalars['String']['input'];
   subject: Scalars['String']['input'];
@@ -7102,18 +9552,26 @@ export type SensitiveDataUser = BaseUser & {
   birthday?: Maybe<Scalars['DateTime']['output']>;
   createdAt: Scalars['DateTime']['output'];
   email: Scalars['String']['output'];
+  /** How usable the address is, derived from bounces, logins and clicks. Null until evaluated, which counts as unknown. */
+  emailQuality?: Maybe<UserEmailQualityModel>;
   emailVerifiedAt?: Maybe<Scalars['DateTime']['output']>;
   firstName?: Maybe<Scalars['String']['output']>;
   flair?: Maybe<Scalars['String']['output']>;
   id: Scalars['String']['output'];
   image?: Maybe<Image>;
   lastLogin?: Maybe<Scalars['DateTime']['output']>;
+  /** Whether the account signs in with the We.Publish login. We.Publish manages it, so it cannot be changed or deleted. */
+  managedByWepublishLogin: Scalars['Boolean']['output'];
   modifiedAt: Scalars['DateTime']['output'];
   name: Scalars['String']['output'];
   note?: Maybe<Scalars['String']['output']>;
   paymentProviderCustomers?: Maybe<Array<PaymentProviderCustomer>>;
   pendingEmail?: Maybe<Scalars['String']['output']>;
   permissions: Array<Scalars['String']['output']>;
+  /** The printed issues each of the user's subscriptions received; null without print issues. */
+  printIssueProgress?: Maybe<Array<PrintIssueProgress>>;
+  /** Printed issues still to send to the user, over subscriptions running or still owed copies; null without printed issues. */
+  printIssuesOwed?: Maybe<Scalars['Int']['output']>;
   properties: Array<Property>;
   roleIDs: Array<Scalars['String']['output']>;
   roles: Array<UserRole>;
@@ -7198,6 +9656,8 @@ export type SettingAiProvider = SettingProvider & {
   __typename?: 'SettingAIProvider';
   createdAt: Scalars['DateTime']['output'];
   id: Scalars['String']['output'];
+  /** Whether an API key is stored. It is never returned itself. */
+  isApiKeySet: Scalars['Boolean']['output'];
   lastLoadedAt: Scalars['DateTime']['output'];
   modifiedAt: Scalars['DateTime']['output'];
   name?: Maybe<Scalars['String']['output']>;
@@ -7224,12 +9684,18 @@ export type SettingAnalyticsProvider = SettingProvider & {
   __typename?: 'SettingAnalyticsProvider';
   articlePrefix?: Maybe<Scalars['String']['output']>;
   createdAt: Scalars['DateTime']['output'];
+  /** Whether this provider powers the Hot & Trending query. */
+  hotAndTrending: Scalars['Boolean']['output'];
   id: Scalars['String']['output'];
+  /** Whether service account credentials are stored. They are never returned. */
+  isCredentialsSet: Scalars['Boolean']['output'];
   lastLoadedAt: Scalars['DateTime']['output'];
   modifiedAt: Scalars['DateTime']['output'];
   name?: Maybe<Scalars['String']['output']>;
   property?: Maybe<Scalars['String']['output']>;
   type: AnalyticsProviderType;
+  /** Base url of the API, used for self hosted instances. */
+  url?: Maybe<Scalars['String']['output']>;
 };
 
 export type SettingAnalyticsProviderFilter = {
@@ -7242,6 +9708,8 @@ export type SettingChallengeProvider = SettingProvider & {
   __typename?: 'SettingChallengeProvider';
   createdAt: Scalars['DateTime']['output'];
   id: Scalars['String']['output'];
+  /** Whether a secret is stored. It is never returned itself. */
+  isSecretSet: Scalars['Boolean']['output'];
   lastLoadedAt: Scalars['DateTime']['output'];
   modifiedAt: Scalars['DateTime']['output'];
   name?: Maybe<Scalars['String']['output']>;
@@ -7258,12 +9726,48 @@ export type SettingFilter = {
   name?: InputMaybe<Scalars['String']['input']>;
 };
 
+export type SettingLetterProvider = SettingProvider & {
+  __typename?: 'SettingLetterProvider';
+  autoSend: Scalars['Boolean']['output'];
+  clientId?: Maybe<Scalars['String']['output']>;
+  createdAt: Scalars['DateTime']['output'];
+  defaultAddressPosition?: Maybe<LetterAddressPosition>;
+  defaultDeliveryProduct?: Maybe<LetterDeliveryProduct>;
+  defaultPrintMode?: Maybe<LetterPrintMode>;
+  defaultPrintSpectrum?: Maybe<LetterPrintSpectrum>;
+  environment: LetterProviderEnvironment;
+  id: Scalars['String']['output'];
+  lastLoadedAt: Scalars['DateTime']['output'];
+  modifiedAt: Scalars['DateTime']['output'];
+  name?: Maybe<Scalars['String']['output']>;
+  organisationId?: Maybe<Scalars['String']['output']>;
+  /** Email addresses containing this are placeholders, not real inboxes (e.g. @placeholder.example.com). */
+  placeholderEmailContains?: Maybe<Scalars['String']['output']>;
+  type: LetterProviderType;
+};
+
+export type SettingLetterProviderFilter = {
+  id?: InputMaybe<Scalars['String']['input']>;
+  name?: InputMaybe<Scalars['String']['input']>;
+  type?: InputMaybe<LetterProviderType>;
+};
+
 export type SettingMailProvider = SettingProvider & {
   __typename?: 'SettingMailProvider';
   createdAt: Scalars['DateTime']['output'];
   fromAddress?: Maybe<Scalars['String']['output']>;
   id: Scalars['String']['output'];
+  /** Whether an API key is stored. The key itself is never returned. */
+  isApiKeySet: Scalars['Boolean']['output'];
+  /** Whether a webhook signing secret is stored. The secret itself is never returned. */
+  isWebhookEndpointSecretSet: Scalars['Boolean']['output'];
   lastLoadedAt: Scalars['DateTime']['output'];
+  /** When the provider was last asked for delivery states. */
+  lastPollAt?: Maybe<Scalars['DateTime']['output']>;
+  /** What went wrong on the last poll; null when it succeeded. */
+  lastPollError?: Maybe<Scalars['String']['output']>;
+  /** When the provider last called the webhook with a verified request. */
+  lastWebhookAt?: Maybe<Scalars['DateTime']['output']>;
   mailchimp_baseURL?: Maybe<Scalars['String']['output']>;
   mailgun_baseDomain?: Maybe<Scalars['String']['output']>;
   mailgun_mailDomain?: Maybe<Scalars['String']['output']>;
@@ -7290,6 +9794,10 @@ export enum SettingName {
   AllowGuestCommentRating = 'ALLOW_GUEST_COMMENT_RATING',
   AllowGuestPollVoting = 'ALLOW_GUEST_POLL_VOTING',
   CommentCharLimit = 'COMMENT_CHAR_LIMIT',
+  EmailQualityEvidenceWarnAfterDays = 'EMAIL_QUALITY_EVIDENCE_WARN_AFTER_DAYS',
+  EmailQualityMinMailsForUnresponsive = 'EMAIL_QUALITY_MIN_MAILS_FOR_UNRESPONSIVE',
+  EmailQualityUnresponsiveAfterDays = 'EMAIL_QUALITY_UNRESPONSIVE_AFTER_DAYS',
+  FeedPaywalledContent = 'FEED_PAYWALLED_CONTENT',
   MailProviderName = 'MAIL_PROVIDER_NAME',
   MakeActiveSubscribersApiPublic = 'MAKE_ACTIVE_SUBSCRIBERS_API_PUBLIC',
   MakeExpectedRevenueApiPublic = 'MAKE_EXPECTED_REVENUE_API_PUBLIC',
@@ -7299,20 +9807,32 @@ export enum SettingName {
   MakeRevenueApiPublic = 'MAKE_REVENUE_API_PUBLIC',
   NewArticlePaywall = 'NEW_ARTICLE_PAYWALL',
   NewArticlePeering = 'NEW_ARTICLE_PEERING',
+  PaymentMethodChangeExpiryDays = 'PAYMENT_METHOD_CHANGE_EXPIRY_DAYS',
   PeeringTimeoutMs = 'PEERING_TIMEOUT_MS',
+  PrintBexioKinds = 'PRINT_BEXIO_KINDS',
+  PrintExportDefaults = 'PRINT_EXPORT_DEFAULTS',
+  PrintIssuesPerYear = 'PRINT_ISSUES_PER_YEAR',
+  PrintIssueCounting = 'PRINT_ISSUE_COUNTING',
+  PrintIssueLabelFormat = 'PRINT_ISSUE_LABEL_FORMAT',
+  PrintIssueNumbering = 'PRINT_ISSUE_NUMBERING',
   ResetPasswordJwtExpiresMin = 'RESET_PASSWORD_JWT_EXPIRES_MIN',
   SendLoginJwtExpiresMin = 'SEND_LOGIN_JWT_EXPIRES_MIN',
   SessionTtlDays = 'SESSION_TTL_DAYS',
   ShowPendingWhenNotPublished = 'SHOW_PENDING_WHEN_NOT_PUBLISHED',
+  SubscriptionExtendWindowDays = 'SUBSCRIPTION_EXTEND_WINDOW_DAYS',
   SubscriptionUpgradeBillsFullDifference = 'SUBSCRIPTION_UPGRADE_BILLS_FULL_DIFFERENCE'
 }
 
 export type SettingPaymentProvider = SettingProvider & {
   __typename?: 'SettingPaymentProvider';
   bexio_accountId?: Maybe<Scalars['Float']['output']>;
+  bexio_contactSync?: Maybe<Scalars['Boolean']['output']>;
+  bexio_contactSyncAt?: Maybe<Scalars['DateTime']['output']>;
+  bexio_contactSyncError?: Maybe<Scalars['String']['output']>;
   bexio_countryId?: Maybe<Scalars['Float']['output']>;
   bexio_invoiceMailBodyNewMembership?: Maybe<Scalars['String']['output']>;
   bexio_invoiceMailBodyRenewalMembership?: Maybe<Scalars['String']['output']>;
+  bexio_invoiceMailByWePublish?: Maybe<Scalars['Boolean']['output']>;
   bexio_invoiceMailSubjectNewMembership?: Maybe<Scalars['String']['output']>;
   bexio_invoiceMailSubjectRenewalMembership?: Maybe<Scalars['String']['output']>;
   bexio_invoiceTemplateNewMembership?: Maybe<Scalars['String']['output']>;
@@ -7321,11 +9841,16 @@ export type SettingPaymentProvider = SettingProvider & {
   bexio_invoiceTitleRenewalMembership?: Maybe<Scalars['String']['output']>;
   bexio_markInvoiceAsOpen?: Maybe<Scalars['Boolean']['output']>;
   bexio_taxId?: Maybe<Scalars['Float']['output']>;
+  bexio_testMailbox?: Maybe<Scalars['String']['output']>;
   bexio_unitId?: Maybe<Scalars['Float']['output']>;
   bexio_userId?: Maybe<Scalars['Float']['output']>;
   createdAt: Scalars['DateTime']['output'];
   deletedAt?: Maybe<Scalars['DateTime']['output']>;
   id: Scalars['String']['output'];
+  /** Whether an API key is stored. It is never returned itself. */
+  isApiKeySet: Scalars['Boolean']['output'];
+  /** Whether a webhook signing secret is stored. It is never returned itself. */
+  isWebhookEndpointSecretSet: Scalars['Boolean']['output'];
   lastLoadedAt: Scalars['DateTime']['output'];
   modifiedAt: Scalars['DateTime']['output'];
   mollie_apiBaseUrl?: Maybe<Scalars['String']['output']>;
@@ -7345,6 +9870,26 @@ export type SettingPaymentProviderFilter = {
   id?: InputMaybe<Scalars['String']['input']>;
   name?: InputMaybe<Scalars['String']['input']>;
   type?: InputMaybe<PaymentProviderType>;
+};
+
+export type SettingPdfRenderer = SettingProvider & {
+  __typename?: 'SettingPdfRenderer';
+  cloudflare_accountId?: Maybe<Scalars['String']['output']>;
+  createdAt: Scalars['DateTime']['output'];
+  gotenberg_url?: Maybe<Scalars['String']['output']>;
+  gotenberg_username?: Maybe<Scalars['String']['output']>;
+  id: Scalars['String']['output'];
+  lastLoadedAt: Scalars['DateTime']['output'];
+  modifiedAt: Scalars['DateTime']['output'];
+  name?: Maybe<Scalars['String']['output']>;
+  timeoutMs?: Maybe<Scalars['Int']['output']>;
+  type: PdfRendererType;
+};
+
+export type SettingPdfRendererFilter = {
+  id?: InputMaybe<Scalars['String']['input']>;
+  name?: InputMaybe<Scalars['String']['input']>;
+  type?: InputMaybe<PdfRendererType>;
 };
 
 export type SettingProvider = {
@@ -7371,11 +9916,18 @@ export type SettingSyncProvider = SettingProvider & {
   lastLoadedAt: Scalars['DateTime']['output'];
   lastSyncAt?: Maybe<Scalars['DateTime']['output']>;
   lastSyncError?: Maybe<Scalars['String']['output']>;
+  /** When the audience webhook last delivered a verified call. */
+  lastWebhookAt?: Maybe<Scalars['DateTime']['output']>;
   mailchimp_defaultInterestGroupIds?: Maybe<Array<Scalars['String']['output']>>;
   mailchimp_extensions?: Maybe<Scalars['JSONObject']['output']>;
   mailchimp_interestGroupMappings?: Maybe<Array<Scalars['JSONObject']['output']>>;
+  /** Whether a Mailchimp API key is stored. It is never returned itself. */
+  mailchimp_isApiKeySet: Scalars['Boolean']['output'];
   mailchimp_listId?: Maybe<Scalars['String']['output']>;
   mailchimp_mergeFieldMappings?: Maybe<Array<Scalars['JSONObject']['output']>>;
+  /** Id of the audience webhook the api registered at Mailchimp. */
+  mailchimp_webhookId?: Maybe<Scalars['String']['output']>;
+  mailchimp_webhookRegisteredAt?: Maybe<Scalars['DateTime']['output']>;
   modifiedAt: Scalars['DateTime']['output'];
   name?: Maybe<Scalars['String']['output']>;
   type: SyncProviderType;
@@ -7402,6 +9954,8 @@ export type SettingTrackingPixelProvider = SettingProvider & {
   lastLoadedAt: Scalars['DateTime']['output'];
   modifiedAt: Scalars['DateTime']['output'];
   name?: Maybe<Scalars['String']['output']>;
+  /** Whether a ProLitteris password is stored. It is never returned itself. */
+  prolitteris_isPasswordSet: Scalars['Boolean']['output'];
   prolitteris_memberNr?: Maybe<Scalars['String']['output']>;
   prolitteris_onlyPaidContentAccess?: Maybe<Scalars['Boolean']['output']>;
   prolitteris_publisherInternalKeyDomain?: Maybe<Scalars['String']['output']>;
@@ -7425,6 +9979,10 @@ export type SoundCloudTrackBlock = BaseBlock & {
   blockStyle?: Maybe<Scalars['String']['output']>;
   blockStyleName?: Maybe<Scalars['String']['output']>;
   disabled?: Maybe<Scalars['Boolean']['output']>;
+  /** Whether the block should display. */
+  shouldDisplay: Scalars['Boolean']['output'];
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: Maybe<BlockTiming>;
   trackID?: Maybe<Scalars['String']['output']>;
   type: BlockType;
 };
@@ -7433,7 +9991,17 @@ export type SoundCloudTrackBlockInput = {
   blockStyle?: InputMaybe<Scalars['String']['input']>;
   blockStyleName?: InputMaybe<Scalars['String']['input']>;
   disabled?: InputMaybe<Scalars['Boolean']['input']>;
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: InputMaybe<BlockTimingInput>;
   trackID?: InputMaybe<Scalars['String']['input']>;
+};
+
+export type StartedSubscriptionPaymentMethodChange = {
+  __typename?: 'StartedSubscriptionPaymentMethodChange';
+  change: SubscriptionPaymentMethodChange;
+  /** Where the reader pays or authorizes: a redirect URL, or the client secret for Stripe. */
+  intentSecret?: Maybe<Scalars['String']['output']>;
+  paymentProviderID: Scalars['String']['output'];
 };
 
 export type Stats = {
@@ -7448,6 +10016,10 @@ export type StreamableVideoBlock = BaseBlock & {
   blockStyle?: Maybe<Scalars['String']['output']>;
   blockStyleName?: Maybe<Scalars['String']['output']>;
   disabled?: Maybe<Scalars['Boolean']['output']>;
+  /** Whether the block should display. */
+  shouldDisplay: Scalars['Boolean']['output'];
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: Maybe<BlockTiming>;
   type: BlockType;
   videoID?: Maybe<Scalars['String']['output']>;
 };
@@ -7456,6 +10028,8 @@ export type StreamableVideoBlockInput = {
   blockStyle?: InputMaybe<Scalars['String']['input']>;
   blockStyleName?: InputMaybe<Scalars['String']['input']>;
   disabled?: InputMaybe<Scalars['Boolean']['input']>;
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: InputMaybe<BlockTimingInput>;
   videoID?: InputMaybe<Scalars['String']['input']>;
 };
 
@@ -7490,6 +10064,9 @@ export type SubscribeBlock = BaseBlock & {
   blockStyleName?: Maybe<Scalars['String']['output']>;
   disabled?: Maybe<Scalars['Boolean']['output']>;
   fields: Array<SubscribeBlockField>;
+  giftCodeRedemptionLinkText?: Maybe<Scalars['String']['output']>;
+  giftCodeRedemptionPage?: Maybe<Page>;
+  giftCodeRedemptionPageId?: Maybe<Scalars['String']['output']>;
   goodieMinValue?: Maybe<Scalars['Int']['output']>;
   goodieMinValueAppliesToUpgrade: Scalars['Boolean']['output'];
   hideRepeatGoodieOnUpgrade: Scalars['Boolean']['output'];
@@ -7497,8 +10074,13 @@ export type SubscribeBlock = BaseBlock & {
   memberPlanRenderSettings: Array<SubscribeBlockMemberPlanRenderSetting>;
   memberPlans: Array<MemberPlan>;
   periodicityDisplay?: Maybe<SubscribePeriodicityDisplay>;
+  /** Whether the block should display. */
+  shouldDisplay: Scalars['Boolean']['output'];
   showDiscountCodes: Scalars['Boolean']['output'];
+  showGiftCodeRedemption: Scalars['Boolean']['output'];
   showGoodies: Scalars['Boolean']['output'];
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: Maybe<BlockTiming>;
   type: BlockType;
 };
 
@@ -7516,6 +10098,8 @@ export type SubscribeBlockInput = {
   blockStyleName?: InputMaybe<Scalars['String']['input']>;
   disabled?: InputMaybe<Scalars['Boolean']['input']>;
   fields?: Array<SubscribeBlockField>;
+  giftCodeRedemptionLinkText?: InputMaybe<Scalars['String']['input']>;
+  giftCodeRedemptionPageId?: InputMaybe<Scalars['String']['input']>;
   goodieMinValue?: InputMaybe<Scalars['Int']['input']>;
   goodieMinValueAppliesToUpgrade?: Scalars['Boolean']['input'];
   hideRepeatGoodieOnUpgrade?: Scalars['Boolean']['input'];
@@ -7523,7 +10107,10 @@ export type SubscribeBlockInput = {
   memberPlanRenderSettings: Array<SubscribeBlockMemberPlanRenderSettingInput>;
   periodicityDisplay?: InputMaybe<SubscribePeriodicityDisplay>;
   showDiscountCodes?: Scalars['Boolean']['input'];
+  showGiftCodeRedemption?: Scalars['Boolean']['input'];
   showGoodies?: Scalars['Boolean']['input'];
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: InputMaybe<BlockTimingInput>;
 };
 
 export type SubscribeBlockLayoutConfig = {
@@ -7635,6 +10222,8 @@ export type SubscriptionFilter = {
   deactivationDateTo?: InputMaybe<DateFilter>;
   deactivationReason?: InputMaybe<Scalars['String']['input']>;
   extendable?: InputMaybe<Scalars['Boolean']['input']>;
+  /** true keeps only legacy subscriptions: imported from another system and not paid for here yet. false keeps the rest. */
+  legacy?: InputMaybe<Scalars['Boolean']['input']>;
   memberPlanID?: InputMaybe<Scalars['String']['input']>;
   paidUntilFrom?: InputMaybe<DateFilter>;
   paidUntilTo?: InputMaybe<DateFilter>;
@@ -7648,21 +10237,53 @@ export type SubscriptionFilter = {
   userIDs?: InputMaybe<Array<Scalars['String']['input']>>;
 };
 
+/** What a list of flows is narrowed by. Each given field narrows the count of every flow to the subscriptions with one of its values. */
+export type SubscriptionFlowCountFilter = {
+  autoRenewal?: InputMaybe<Array<Scalars['Boolean']['input']>>;
+  memberPlanIds?: InputMaybe<Array<Scalars['String']['input']>>;
+  paymentMethodIds?: InputMaybe<Array<Scalars['String']['input']>>;
+  periodicities?: InputMaybe<Array<PaymentPeriodicity>>;
+};
+
+/** The earliest day an event of a flow may lie on, and what holds it there. */
+export type SubscriptionFlowEarliestDay = {
+  __typename?: 'SubscriptionFlowEarliestDay';
+  /** Days away from the end of the subscription, negative: before it ends. */
+  days: Scalars['Int']['output'];
+  /** The shortest periodicity a member plan flow applies to, which sets the day. Null for the default flow: its day is fixed. */
+  periodicity?: Maybe<PaymentPeriodicity>;
+};
+
 export type SubscriptionFlowModel = {
   __typename?: 'SubscriptionFlowModel';
+  /** An inactive flow is skipped: its subscriptions fall to the next flow. The default flow is always active. */
+  active: Scalars['Boolean']['output'];
+  /** A flow for the matching subscriptions of every member plan. It comes after the flows of the plan itself and before the default flow, and has no memberPlan. */
+  allMemberPlans: Scalars['Boolean']['output'];
   autoRenewal: Array<Scalars['Boolean']['output']>;
   default: Scalars['Boolean']['output'];
+  /** The earliest day an event of this flow may lie on. Follows from the shortest periodicity the flow applies to. */
+  earliestDay: SubscriptionFlowEarliestDay;
   id: Scalars['String']['output'];
   intervals: Array<SubscriptionInterval>;
+  /** Whom the flow is for: legacy subscriptions (true, imported and not paid for here yet), all the others (false), or both. */
+  legacy: Array<Scalars['Boolean']['output']>;
   memberPlan?: Maybe<MemberPlan>;
   numberOfSubscriptions: Scalars['Int']['output'];
   paymentMethods: Array<PaymentMethod>;
   periodicities: Array<PaymentPeriodicity>;
+  /** numberOfSubscriptions, narrowed to what a list of flows is filtered by. */
+  subscriptionCount: Scalars['Int']['output'];
 };
 
 
 export type SubscriptionFlowModelNumberOfSubscriptionsArgs = {
   memberPlanId?: InputMaybe<Scalars['String']['input']>;
+};
+
+
+export type SubscriptionFlowModelSubscriptionCountArgs = {
+  filter?: InputMaybe<SubscriptionFlowCountFilter>;
 };
 
 export type SubscriptionInterval = {
@@ -7671,6 +10292,26 @@ export type SubscriptionInterval = {
   event: SubscriptionEvent;
   id: Scalars['String']['output'];
   mailTemplate?: Maybe<MailTemplateRef>;
+  /** Users in letter mode get this event printed instead of mailed. */
+  sendAsLetter: Scalars['Boolean']['output'];
+};
+
+/** A reader's request to move a subscription to another payment method. The subscription keeps its current payment method until the change is completed. */
+export type SubscriptionPaymentMethodChange = HasPaymentMethod & {
+  __typename?: 'SubscriptionPaymentMethodChange';
+  /** Amount in cents held to authorize the payment method. It is released again and never charged. */
+  amount: Scalars['Int']['output'];
+  completedAt?: Maybe<Scalars['DateTime']['output']>;
+  createdAt: Scalars['DateTime']['output'];
+  currency: Currency;
+  expiresAt: Scalars['DateTime']['output'];
+  fromPaymentMethodID: Scalars['String']['output'];
+  id: Scalars['String']['output'];
+  kind: PaymentMethodChangeKind;
+  paymentMethod: PaymentMethod;
+  paymentMethodID: Scalars['String']['output'];
+  state: PaymentMethodChangeState;
+  subscriptionID: Scalars['String']['output'];
 };
 
 export type SubscriptionPeriod = {
@@ -7741,7 +10382,11 @@ export type TeaserGridBlock = BaseBlock & {
   blockStyleName?: Maybe<Scalars['String']['output']>;
   disabled?: Maybe<Scalars['Boolean']['output']>;
   numColumns: Scalars['Int']['output'];
+  /** Whether the block should display. */
+  shouldDisplay: Scalars['Boolean']['output'];
   teasers: Array<Maybe<Teaser>>;
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: Maybe<BlockTiming>;
   title?: Maybe<Scalars['String']['output']>;
   type: BlockType;
 };
@@ -7752,6 +10397,8 @@ export type TeaserGridBlockInput = {
   disabled?: InputMaybe<Scalars['Boolean']['input']>;
   numColumns: Scalars['Int']['input'];
   teasers: Array<InputMaybe<TeaserInput>>;
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: InputMaybe<BlockTimingInput>;
   title?: InputMaybe<Scalars['String']['input']>;
 };
 
@@ -7761,6 +10408,10 @@ export type TeaserGridFlexBlock = BaseBlock & {
   blockStyleName?: Maybe<Scalars['String']['output']>;
   disabled?: Maybe<Scalars['Boolean']['output']>;
   flexTeasers: Array<FlexTeaser>;
+  /** Whether the block should display. */
+  shouldDisplay: Scalars['Boolean']['output'];
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: Maybe<BlockTiming>;
   title?: Maybe<Scalars['String']['output']>;
   type: BlockType;
 };
@@ -7770,6 +10421,8 @@ export type TeaserGridFlexBlockInput = {
   blockStyleName?: InputMaybe<Scalars['String']['input']>;
   disabled?: InputMaybe<Scalars['Boolean']['input']>;
   flexTeasers: Array<FlexTeaserInput>;
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: InputMaybe<BlockTimingInput>;
   title?: InputMaybe<Scalars['String']['input']>;
 };
 
@@ -7786,11 +10439,15 @@ export type TeaserListBlock = BaseBlock & {
   blockStyleName?: Maybe<Scalars['String']['output']>;
   disabled?: Maybe<Scalars['Boolean']['output']>;
   filter: TeaserListBlockFilter;
+  /** Whether the block should display. */
+  shouldDisplay: Scalars['Boolean']['output'];
   skip?: Maybe<Scalars['Int']['output']>;
   sort?: Maybe<TeaserListBlockSort>;
   take?: Maybe<Scalars['Int']['output']>;
   teaserType: TeaserType;
   teasers: Array<Maybe<Teaser>>;
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: Maybe<BlockTiming>;
   title?: Maybe<Scalars['String']['output']>;
   type: BlockType;
 };
@@ -7814,6 +10471,8 @@ export type TeaserListBlockInput = {
   sort?: InputMaybe<TeaserListBlockSort>;
   take?: InputMaybe<Scalars['Int']['input']>;
   teaserType: TeaserType;
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: InputMaybe<BlockTimingInput>;
   title?: InputMaybe<Scalars['String']['input']>;
 };
 
@@ -7846,8 +10505,12 @@ export type TeaserSlotsAutofillConfig = BaseBlock & {
   disabled?: Maybe<Scalars['Boolean']['output']>;
   enabled: Scalars['Boolean']['output'];
   filter?: Maybe<TeaserListBlockFilter>;
+  /** Whether the block should display. */
+  shouldDisplay: Scalars['Boolean']['output'];
   sort?: Maybe<TeaserListBlockSort>;
   teaserType?: Maybe<TeaserType>;
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: Maybe<BlockTiming>;
   type: BlockType;
 };
 
@@ -7865,8 +10528,12 @@ export type TeaserSlotsBlock = BaseBlock & {
   blockStyle?: Maybe<Scalars['String']['output']>;
   blockStyleName?: Maybe<Scalars['String']['output']>;
   disabled?: Maybe<Scalars['Boolean']['output']>;
+  /** Whether the block should display. */
+  shouldDisplay: Scalars['Boolean']['output'];
   slots: Array<TeaserSlot>;
   teasers: Array<Maybe<Teaser>>;
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: Maybe<BlockTiming>;
   title?: Maybe<Scalars['String']['output']>;
   type: BlockType;
 };
@@ -7877,6 +10544,8 @@ export type TeaserSlotsBlockInput = {
   blockStyleName?: InputMaybe<Scalars['String']['input']>;
   disabled?: InputMaybe<Scalars['Boolean']['input']>;
   slots: Array<TeaserSlotInput>;
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: InputMaybe<BlockTimingInput>;
   title?: InputMaybe<Scalars['String']['input']>;
 };
 
@@ -7892,6 +10561,10 @@ export type TikTokVideoBlock = BaseBlock & {
   blockStyle?: Maybe<Scalars['String']['output']>;
   blockStyleName?: Maybe<Scalars['String']['output']>;
   disabled?: Maybe<Scalars['Boolean']['output']>;
+  /** Whether the block should display. */
+  shouldDisplay: Scalars['Boolean']['output'];
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: Maybe<BlockTiming>;
   type: BlockType;
   userID?: Maybe<Scalars['String']['output']>;
   videoID?: Maybe<Scalars['String']['output']>;
@@ -7901,6 +10574,8 @@ export type TikTokVideoBlockInput = {
   blockStyle?: InputMaybe<Scalars['String']['input']>;
   blockStyleName?: InputMaybe<Scalars['String']['input']>;
   disabled?: InputMaybe<Scalars['Boolean']['input']>;
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: InputMaybe<BlockTimingInput>;
   userID?: InputMaybe<Scalars['String']['input']>;
   videoID?: InputMaybe<Scalars['String']['input']>;
 };
@@ -7912,6 +10587,10 @@ export type TitleBlock = BaseBlock & {
   disabled?: Maybe<Scalars['Boolean']['output']>;
   lead?: Maybe<Scalars['String']['output']>;
   preTitle?: Maybe<Scalars['String']['output']>;
+  /** Whether the block should display. */
+  shouldDisplay: Scalars['Boolean']['output'];
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: Maybe<BlockTiming>;
   title?: Maybe<Scalars['String']['output']>;
   type: BlockType;
 };
@@ -7922,6 +10601,8 @@ export type TitleBlockInput = {
   disabled?: InputMaybe<Scalars['Boolean']['input']>;
   lead?: InputMaybe<Scalars['String']['input']>;
   preTitle?: InputMaybe<Scalars['String']['input']>;
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: InputMaybe<BlockTimingInput>;
   title?: InputMaybe<Scalars['String']['input']>;
 };
 
@@ -7975,6 +10656,10 @@ export type TwitterTweetBlock = BaseBlock & {
   blockStyle?: Maybe<Scalars['String']['output']>;
   blockStyleName?: Maybe<Scalars['String']['output']>;
   disabled?: Maybe<Scalars['Boolean']['output']>;
+  /** Whether the block should display. */
+  shouldDisplay: Scalars['Boolean']['output'];
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: Maybe<BlockTiming>;
   tweetID?: Maybe<Scalars['String']['output']>;
   type: BlockType;
   userID?: Maybe<Scalars['String']['output']>;
@@ -7984,8 +10669,24 @@ export type TwitterTweetBlockInput = {
   blockStyle?: InputMaybe<Scalars['String']['input']>;
   blockStyleName?: InputMaybe<Scalars['String']['input']>;
   disabled?: InputMaybe<Scalars['Boolean']['input']>;
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: InputMaybe<BlockTimingInput>;
   tweetID?: InputMaybe<Scalars['String']['input']>;
   userID?: InputMaybe<Scalars['String']['input']>;
+};
+
+export type UmamiAnalytics = {
+  __typename?: 'UmamiAnalytics';
+  enabled: Scalars['Boolean']['output'];
+  /** Search params removed from the url and referrer before they are sent to Umami. */
+  excludedSearchParams: Array<Scalars['String']['output']>;
+  key?: Maybe<Scalars['String']['output']>;
+};
+
+export type UmamiAnalyticsInput = {
+  enabled: Scalars['Boolean']['input'];
+  excludedSearchParams?: InputMaybe<Array<Scalars['String']['input']>>;
+  key?: InputMaybe<Scalars['String']['input']>;
 };
 
 export type UnknownBlock = {
@@ -7993,6 +10694,10 @@ export type UnknownBlock = {
   blockStyle?: Maybe<Scalars['String']['output']>;
   blockStyleName?: Maybe<Scalars['String']['output']>;
   disabled?: Maybe<Scalars['Boolean']['output']>;
+  /** Whether the block should display. */
+  shouldDisplay: Scalars['Boolean']['output'];
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: Maybe<BlockTiming>;
   type: BlockType;
 };
 
@@ -8028,6 +10733,14 @@ export type UpdateCrowdfundingInput = {
   goals?: InputMaybe<Array<CreateCrowdfundingGoalInput>>;
   id: Scalars['String']['input'];
   memberPlans?: InputMaybe<Array<CreateCrowdfundingMemberPlan>>;
+  name?: InputMaybe<Scalars['String']['input']>;
+};
+
+export type UpdateSavedAudienceFilterInput = {
+  /** Replaces the saved filter by this one. */
+  audience?: InputMaybe<MailAudienceInput>;
+  /** An empty text removes the description. */
+  description?: InputMaybe<Scalars['String']['input']>;
   name?: InputMaybe<Scalars['String']['input']>;
 };
 
@@ -8102,6 +10815,31 @@ export type UserCreatedAction = BaseAction & HasUserLc & {
   userId: Scalars['String']['output'];
 };
 
+export type UserDeliveryPreferenceModel = {
+  __typename?: 'UserDeliveryPreferenceModel';
+  /** Whether the postal address is complete enough for letters; letters cannot be chosen otherwise. */
+  canReceiveLetters: Scalars['Boolean']['output'];
+  changedAt?: Maybe<Scalars['DateTime']['output']>;
+  changedBy?: Maybe<MailLogRecipient>;
+  /** Set when an API key made the change on behalf of `changedBy`. */
+  changedByApiToken?: Maybe<ActingApiToken>;
+  /** How automated subscription mails reach this user. */
+  channel: MailChannel;
+  /** How the email address fares: a placeholder or dead address is not reached by email, though email may still be chosen. */
+  emailSegment: MailEmailSegment;
+  origin?: Maybe<DeliveryPreferenceOrigin>;
+  reason?: Maybe<Scalars['String']['output']>;
+};
+
+export type UserEmailQualityModel = {
+  __typename?: 'UserEmailQualityModel';
+  level: EmailQualityLevel;
+  /** The deciding evidence, e.g. hardBounce or login. */
+  reason: Scalars['String']['output'];
+  /** When the level was first reached. */
+  since: Scalars['DateTime']['output'];
+};
+
 export enum UserEvent {
   AccountCreation = 'ACCOUNT_CREATION',
   EmailChange = 'EMAIL_CHANGE',
@@ -8111,6 +10849,8 @@ export enum UserEvent {
 }
 
 export type UserFilter = {
+  /** Any of these email segments; the same segments as the mail-send audience. */
+  emailSegments?: InputMaybe<Array<MailEmailSegment>>;
   name?: InputMaybe<Scalars['String']['input']>;
   text?: InputMaybe<Scalars['String']['input']>;
   userRole?: InputMaybe<Array<Scalars['String']['input']>>;
@@ -8139,9 +10879,12 @@ export enum UserRoleSort {
 
 export enum UserSort {
   CreatedAt = 'CreatedAt',
+  EmailQuality = 'EmailQuality',
+  EmailQualitySince = 'EmailQualitySince',
   FirstName = 'FirstName',
   ModifiedAt = 'ModifiedAt',
   Name = 'Name',
+  PrintIssuesOwed = 'PrintIssuesOwed',
   SubscriptionCount = 'SubscriptionCount'
 }
 
@@ -8166,11 +10909,54 @@ export type VersionInformation = {
   version: Scalars['String']['output'];
 };
 
+export type Video = {
+  __typename?: 'Video';
+  createdAt: Scalars['DateTime']['output'];
+  description?: Maybe<Scalars['String']['output']>;
+  /** Length in seconds, as the browser reported it on upload. */
+  duration?: Maybe<Scalars['Float']['output']>;
+  extension: Scalars['String']['output'];
+  fileSize: Scalars['Int']['output'];
+  filename?: Maybe<Scalars['String']['output']>;
+  hasPoster: Scalars['Boolean']['output'];
+  height?: Maybe<Scalars['Int']['output']>;
+  id: Scalars['String']['output'];
+  license?: Maybe<Scalars['String']['output']>;
+  link?: Maybe<Scalars['String']['output']>;
+  mimeType: Scalars['String']['output'];
+  modifiedAt: Scalars['DateTime']['output'];
+  posterUrl?: Maybe<Scalars['String']['output']>;
+  source?: Maybe<Scalars['String']['output']>;
+  title?: Maybe<Scalars['String']['output']>;
+  url: Scalars['String']['output'];
+  width?: Maybe<Scalars['Int']['output']>;
+};
+
+export type VideoFilter = {
+  title?: InputMaybe<Scalars['String']['input']>;
+};
+
+export enum VideoSort {
+  CreatedAt = 'CreatedAt',
+  ModifiedAt = 'ModifiedAt'
+}
+
+export type VideoStorageUsage = {
+  __typename?: 'VideoStorageUsage';
+  limitBytes: Scalars['Float']['output'];
+  usedBytes: Scalars['Float']['output'];
+  videoCount: Scalars['Int']['output'];
+};
+
 export type VimeoVideoBlock = BaseBlock & {
   __typename?: 'VimeoVideoBlock';
   blockStyle?: Maybe<Scalars['String']['output']>;
   blockStyleName?: Maybe<Scalars['String']['output']>;
   disabled?: Maybe<Scalars['Boolean']['output']>;
+  /** Whether the block should display. */
+  shouldDisplay: Scalars['Boolean']['output'];
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: Maybe<BlockTiming>;
   type: BlockType;
   videoID?: Maybe<Scalars['String']['output']>;
 };
@@ -8179,6 +10965,8 @@ export type VimeoVideoBlockInput = {
   blockStyle?: InputMaybe<Scalars['String']['input']>;
   blockStyleName?: InputMaybe<Scalars['String']['input']>;
   disabled?: InputMaybe<Scalars['Boolean']['input']>;
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: InputMaybe<BlockTimingInput>;
   videoID?: InputMaybe<Scalars['String']['input']>;
 };
 
@@ -8197,6 +10985,7 @@ export type WebsiteAnalytics = {
   googleTagManager: KeyEnabled;
   piwik: KeyEnabled;
   plausible: KeyEnabled;
+  umami: UmamiAnalytics;
 };
 
 export type WebsiteAnalyticsInput = {
@@ -8204,15 +10993,14 @@ export type WebsiteAnalyticsInput = {
   googleTagManager: KeyEnabledInput;
   piwik: KeyEnabledInput;
   plausible: KeyEnabledInput;
+  umami: UmamiAnalyticsInput;
 };
 
-export type WebsiteMail = {
-  __typename?: 'WebsiteMail';
-  mailchimp?: Maybe<KeyEnabled>;
-};
-
-export type WebsiteMailInput = {
-  mailchimp: KeyEnabledInput;
+/** A single-use grant the website redeems through createSessionWithJWT within a minute. */
+export type WebsiteImpersonation = {
+  __typename?: 'WebsiteImpersonation';
+  token: Scalars['String']['output'];
+  url: Scalars['String']['output'];
 };
 
 export type WebsiteRemoteFont = {
@@ -8233,8 +11021,27 @@ export type WebsiteSettings = {
   ads: WebsiteAds;
   analytics: WebsiteAnalytics;
   fonts: Array<WebsiteRemoteFont>;
-  mail: WebsiteMail;
   theme: Scalars['JSONObject']['output'];
+};
+
+/** A day of the week, used to time blocks. */
+export enum Weekday {
+  Friday = 'Friday',
+  Monday = 'Monday',
+  Saturday = 'Saturday',
+  Sunday = 'Sunday',
+  Thursday = 'Thursday',
+  Tuesday = 'Tuesday',
+  Wednesday = 'Wednesday'
+}
+
+/** Where the editor sends a We.Publish admin to sign in with auth.wepublish.cloud. */
+export type WepublishLoginClient = {
+  __typename?: 'WepublishLoginClient';
+  authorizationUrl: Scalars['String']['output'];
+  clientId: Scalars['String']['output'];
+  redirectUri: Scalars['String']['output'];
+  scope: Scalars['String']['output'];
 };
 
 export type YouTubeVideoBlock = BaseBlock & {
@@ -8242,6 +11049,10 @@ export type YouTubeVideoBlock = BaseBlock & {
   blockStyle?: Maybe<Scalars['String']['output']>;
   blockStyleName?: Maybe<Scalars['String']['output']>;
   disabled?: Maybe<Scalars['Boolean']['output']>;
+  /** Whether the block should display. */
+  shouldDisplay: Scalars['Boolean']['output'];
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: Maybe<BlockTiming>;
   type: BlockType;
   videoID?: Maybe<Scalars['String']['output']>;
 };
@@ -8250,252 +11061,7 @@ export type YouTubeVideoBlockInput = {
   blockStyle?: InputMaybe<Scalars['String']['input']>;
   blockStyleName?: InputMaybe<Scalars['String']['input']>;
   disabled?: InputMaybe<Scalars['Boolean']['input']>;
+  /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
+  timing?: InputMaybe<BlockTimingInput>;
   videoID?: InputMaybe<Scalars['String']['input']>;
 };
-
-export interface PossibleTypesResultData {
-  possibleTypes: {
-    [key: string]: string[]
-  }
-}
-const result: PossibleTypesResultData = {
-  "possibleTypes": {
-    "Action": [
-      "ArticleCreatedAction",
-      "AuthorCreatedAction",
-      "CommentCreatedAction",
-      "EventCreatedAction",
-      "PageCreatedAction",
-      "PollStartedAction",
-      "SubscriptionCreatedAction",
-      "UserCreatedAction"
-    ],
-    "BaseAction": [
-      "ArticleCreatedAction",
-      "AuthorCreatedAction",
-      "CommentCreatedAction",
-      "EventCreatedAction",
-      "PageCreatedAction",
-      "PollStartedAction",
-      "SubscriptionCreatedAction",
-      "UserCreatedAction"
-    ],
-    "BaseBlock": [
-      "BildwurfAdBlock",
-      "BlockTemplateBlock",
-      "BreakBlock",
-      "CommentBlock",
-      "CrowdfundingBlock",
-      "EventBlock",
-      "FacebookPostBlock",
-      "FacebookVideoBlock",
-      "FlexBlock",
-      "HTMLBlock",
-      "IFrameBlock",
-      "ImageBlock",
-      "ImageGalleryBlock",
-      "InstagramPostBlock",
-      "ListicleBlock",
-      "MailchimpFormBlock",
-      "PolisConversationBlock",
-      "PollBlock",
-      "QuoteBlock",
-      "RichTextBlock",
-      "SoundCloudTrackBlock",
-      "StreamableVideoBlock",
-      "SubscribeBlock",
-      "TeaserGridBlock",
-      "TeaserGridFlexBlock",
-      "TeaserListBlock",
-      "TeaserSlotsAutofillConfig",
-      "TeaserSlotsBlock",
-      "TikTokVideoBlock",
-      "TitleBlock",
-      "TwitterTweetBlock",
-      "VimeoVideoBlock",
-      "YouTubeVideoBlock"
-    ],
-    "BaseCrowdfundingGoal": [
-      "CrowdfundingGoal",
-      "CrowdfundingGoalWithProgress"
-    ],
-    "BaseNavigationLink": [
-      "ArticleNavigationLink",
-      "ExternalNavigationLink",
-      "PageNavigationLink"
-    ],
-    "BaseTeaser": [
-      "ArticleTeaser",
-      "CustomTeaser",
-      "EventTeaser",
-      "PageTeaser"
-    ],
-    "BaseToken": [
-      "Token",
-      "TokenWithSecret"
-    ],
-    "BaseUser": [
-      "SensitiveDataUser",
-      "User"
-    ],
-    "BlockContent": [
-      "BildwurfAdBlock",
-      "BlockTemplateBlock",
-      "BreakBlock",
-      "CommentBlock",
-      "CrowdfundingBlock",
-      "EventBlock",
-      "FacebookPostBlock",
-      "FacebookVideoBlock",
-      "FlexBlock",
-      "HTMLBlock",
-      "IFrameBlock",
-      "ImageBlock",
-      "ImageGalleryBlock",
-      "InstagramPostBlock",
-      "ListicleBlock",
-      "MailchimpFormBlock",
-      "PolisConversationBlock",
-      "PollBlock",
-      "QuoteBlock",
-      "RichTextBlock",
-      "SoundCloudTrackBlock",
-      "StreamableVideoBlock",
-      "SubscribeBlock",
-      "TeaserGridBlock",
-      "TeaserGridFlexBlock",
-      "TeaserListBlock",
-      "TeaserSlotsBlock",
-      "TikTokVideoBlock",
-      "TitleBlock",
-      "TwitterTweetBlock",
-      "UnknownBlock",
-      "VimeoVideoBlock",
-      "YouTubeVideoBlock"
-    ],
-    "HasArticle": [
-      "ArticleNavigationLink"
-    ],
-    "HasArticleLc": [
-      "ArticleCreatedAction"
-    ],
-    "HasAuthor": [
-      "AuthorCreatedAction"
-    ],
-    "HasBlockContent": [
-      "ArticleRevision",
-      "BlockTemplate",
-      "PageRevision"
-    ],
-    "HasComment": [
-      "CommentCreatedAction"
-    ],
-    "HasEventLc": [
-      "EventCreatedAction"
-    ],
-    "HasImage": [
-      "ArticleTeaser",
-      "Author",
-      "BreakBlock",
-      "CustomTeaser",
-      "EventTeaser",
-      "Goodie",
-      "ImageBlock",
-      "ImageGalleryImage",
-      "ListicleItem",
-      "MailchimpFormInterestOption",
-      "MemberPlan",
-      "PageTeaser",
-      "QuoteBlock"
-    ],
-    "HasImageLc": [
-      "PaymentMethod"
-    ],
-    "HasMemberPlan": [
-      "PublicSubscription"
-    ],
-    "HasMemberPlanLc": [
-      "DiscountCode"
-    ],
-    "HasOneBlockContent": [
-      "BlockWithAlignment"
-    ],
-    "HasOptionalArticle": [
-      "ArticleTeaser"
-    ],
-    "HasOptionalCrowdfunding": [
-      "CrowdfundingBlock"
-    ],
-    "HasOptionalEvent": [
-      "EventTeaser"
-    ],
-    "HasOptionalPage": [
-      "PageTeaser"
-    ],
-    "HasOptionalPaywall": [
-      "Article"
-    ],
-    "HasOptionalPeerLc": [
-      "Article",
-      "Author",
-      "Image",
-      "PeerArticle"
-    ],
-    "HasOptionalPoll": [
-      "PollBlock"
-    ],
-    "HasOptionalSubscription": [
-      "Invoice"
-    ],
-    "HasOptionalUser": [
-      "Comment"
-    ],
-    "HasOptionalUserLc": [
-      "ArticleRevision",
-      "PageRevision"
-    ],
-    "HasPage": [
-      "PageNavigationLink"
-    ],
-    "HasPageLc": [
-      "PageCreatedAction"
-    ],
-    "HasPaymentMethod": [
-      "Payment",
-      "PublicSubscription"
-    ],
-    "HasPoll": [
-      "PollStartedAction"
-    ],
-    "HasSubscriptionLc": [
-      "SubscriptionCreatedAction"
-    ],
-    "HasUser": [
-      "PublicSubscription"
-    ],
-    "HasUserLc": [
-      "UserCreatedAction"
-    ],
-    "SettingProvider": [
-      "SettingAIProvider",
-      "SettingAnalyticsProvider",
-      "SettingChallengeProvider",
-      "SettingMailProvider",
-      "SettingPaymentProvider",
-      "SettingSyncProvider",
-      "SettingTrackingPixelProvider"
-    ],
-    "SubscribeBlockLayoutConfig": [
-      "SubscribeBlockLayoutNoneConfig",
-      "SubscribeBlockLayoutPickerConfig",
-      "SubscribeBlockLayoutSliderConfig"
-    ],
-    "Teaser": [
-      "ArticleTeaser",
-      "CustomTeaser",
-      "EventTeaser",
-      "PageTeaser"
-    ]
-  }
-};
-export default result;

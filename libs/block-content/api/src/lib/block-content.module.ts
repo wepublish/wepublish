@@ -15,13 +15,16 @@ import {
   TeaserListBlockResolver,
 } from './teaser/teaser-list.resolver';
 import { BaseBlockResolver } from './base-block.resolver';
-import { SlotTeasersLoader } from './teaser/slot-teasers-loader';
+import { BlockTimingResolver } from './timing/block-timing.resolver';
+import { BlockTreeLoader } from './block-tree/block-tree-loader';
 import { TagModule } from '@wepublish/tag/api';
 import { SubscribeBlockResolver } from './subscribe/subscribe-block.resolver';
 import { MemberPlanModule } from '@wepublish/member-plan/api';
 import { SettingModule } from '@wepublish/settings/api';
 import { MailchimpSubscribeResolver } from './mailchimp-form/mailchimp-subscribe.resolver';
 import { MailchimpSubscribeService } from './mailchimp-form/mailchimp-subscribe.service';
+import { GiftCodeOffersBlockResolver } from './gift-code/gift-code-offers-block.resolver';
+import { GiftCodeOfferDataloader } from '../../../../gift-code/api/src/lib/gift-code-offer.dataloader';
 
 @Module({
   imports: [
@@ -40,15 +43,18 @@ import { MailchimpSubscribeService } from './mailchimp-form/mailchimp-subscribe.
   ],
   providers: [
     BaseBlockResolver,
+    BlockTimingResolver,
     EventBlockResolver,
     CommentBlockResolver,
     TeaserListBlockResolver,
     TeaserListBlockFilterResolver,
-    SlotTeasersLoader,
+    BlockTreeLoader,
     SubscribeBlockResolver,
     MailchimpSubscribeResolver,
     MailchimpSubscribeService,
+    GiftCodeOffersBlockResolver,
+    GiftCodeOfferDataloader,
   ],
-  exports: [SlotTeasersLoader],
+  exports: [BlockTreeLoader],
 })
 export class BlockContentModule {}

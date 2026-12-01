@@ -10,6 +10,9 @@ import {
   PaymentWebhookMiddleware,
 } from './payment.webhook';
 import { InvoicePaidNotifier } from './invoice-paid.listener';
+import { PaymentAuthorizationNotifier } from './payment-authorization.notifier';
+import { BexioContactSyncService } from './payment-provider/bexio/bexio-contact-sync.service';
+import { SellableRegistry } from './sellable/sellable-registry.service';
 
 @Module({
   imports: [PrismaModule, PaymentMethodModule],
@@ -18,9 +21,19 @@ import { InvoicePaidNotifier } from './invoice-paid.listener';
     PaymentDataloader,
     PaymentsResolver,
     InvoicePaidNotifier,
+    PaymentAuthorizationNotifier,
+    BexioContactSyncService,
+    SellableRegistry,
   ],
   controllers: [PaymentWebhookController],
-  exports: [PaymentsService, PaymentDataloader, InvoicePaidNotifier],
+  exports: [
+    PaymentsService,
+    PaymentDataloader,
+    InvoicePaidNotifier,
+    PaymentAuthorizationNotifier,
+    BexioContactSyncService,
+    SellableRegistry,
+  ],
 })
 export class PaymentsModule {
   configure(consumer: MiddlewareConsumer) {

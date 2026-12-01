@@ -2,6 +2,7 @@ import { useApolloClient, useMutation, useQuery } from '@apollo/client/react';
 import styled from '@emotion/styled';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
+  Alert,
   Autocomplete,
   Box,
   Button,
@@ -11,9 +12,7 @@ import {
   Checkbox,
   Divider,
   Drawer,
-  FormControl,
   FormControlLabel,
-  FormLabel,
   Grid,
   Switch,
   TextField,
@@ -34,6 +33,8 @@ import {
 } from '@wepublish/editor/api';
 import {
   SendMailToUserPanel,
+  UserDeliveryChannelControls,
+  UserDeliveryChannelNotes,
   UserMailLogPanel,
 } from '@wepublish/membership/editor';
 import {
@@ -58,18 +59,20 @@ import {
   ListValue,
   SingleViewTitle,
   skipMailFor,
-  toggleRequiredLabel,
   useActionMailQuestion,
   useAuthorisation,
+  useFeature,
   UserSubscriptionsList,
 } from '@wepublish/ui/editor';
 import { userCountryNames } from '@wepublish/user';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { MdLockReset } from 'react-icons/md';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { z } from 'zod';
+
+import { ImpersonateUserPanel } from './impersonateUserPanel';
 
 const PropertyRow = styled.div`
   display: grid;
@@ -149,6 +152,7 @@ const EMPTY_USER = {
 
 function UserEditView() {
   const { t } = useTranslation();
+  const userRolesLabelId = useId();
   const location = useLocation();
   const params = useParams();
   const navigate = useNavigate();
@@ -209,7 +213,13 @@ function UserEditView() {
       streetAddress2Number: z.string().nullish(),
       zipCode: z.string().nullish(),
       city: z.string().nullish(),
-      country: z.enum(userCountryNames as [string, ...string[]]).nullish(),
+      // the address is optional, so is its country: '' is the empty default
+      country: z
+        .union([
+          z.literal(''),
+          z.enum(userCountryNames as [string, ...string[]]),
+        ])
+        .nullish(),
     }),
     image: z.custom<FullImageFragment>().optional(),
     properties: z.array(z.custom<ListValue<UserProperty>>()),
@@ -277,14 +287,18 @@ function UserEditView() {
     {}
   );
 
+  const managed = Boolean(user?.managedByWepublishLogin);
   const isDisabled =
     isLoading ||
     isUserRoleLoading ||
     isCreating ||
     isUpdating ||
-    loadError !== undefined;
+    loadError !== undefined ||
+    managed;
   const canResetPassword = useAuthorisation(CanResetUserPassword.id);
   const canResetTotp = useAuthorisation(CanResetUserTotp.id);
+  // The mail panel also lists printed letters once the medium has them.
+  const paperLetters = useFeature('paper-letters');
 
   const [resetUserTotp, { loading: isResettingTotp }] = useMutation(
     ResetUserTotpDocument
@@ -455,7 +469,10 @@ function UserEditView() {
 
   return (
     <>
-      <form onSubmit={handleSubmit(createOrUpdateUser)}>
+      <form
+        noValidate
+        onSubmit={handleSubmit(createOrUpdateUser)}
+      >
         <SingleViewTitle
           loading={false}
           title={titleView()}
@@ -464,7 +481,17 @@ function UserEditView() {
           saveAndCloseBtnTitle={t('saveAndClose')}
           closePath={closePath}
           setCloseFn={setCloseAfterSave}
+          disabled={managed}
         />
+
+        {managed && (
+          <Alert
+            severity="info"
+            sx={{ mb: 2 }}
+          >
+            {t('userCreateOrEditView.managedByWepublishLogin')}
+          </Alert>
+        )}
 
         <UserFormGrid>
           <PageColumns data-testid="user-columns">
@@ -484,7 +511,7 @@ function UserEditView() {
                           setImageSelectionOpen(false);
                         }}
                         image={userImage}
-                        disabled={false}
+                        disabled={managed}
                         openChooseModalOpen={() => setImageSelectionOpen(true)}
                         removeImage={() => setValue('image', undefined)}
                         maxHeight={200}
@@ -516,9 +543,8 @@ function UserEditView() {
                         render={({ field, fieldState: { error } }) => (
                           <TextField
                             {...field}
-                            label={toggleRequiredLabel(
-                              t('userCreateOrEditView.name')
-                            )}
+                            label={t('userCreateOrEditView.name')}
+                            required
                             disabled={isDisabled}
                             error={Boolean(error)}
                             helperText={error?.message}
@@ -535,12 +561,24 @@ function UserEditView() {
                         render={({ field, fieldState: { error } }) => (
                           <TextField
                             {...field}
-                            label={toggleRequiredLabel(
-                              t('userCreateOrEditView.email')
-                            )}
+                            label={t('userCreateOrEditView.email')}
+                            required
                             disabled={isDisabled}
                             error={Boolean(error)}
-                            helperText={error?.message}
+                            helperText={
+                              error?.message ??
+                              // derived from bounces, logins and clicks; read-only
+                              (user?.emailQuality &&
+                                t('userCreateOrEditView.emailQuality', {
+                                  level: t(
+                                    `mailSend.emailSegments.${user.emailQuality.level}`
+                                  ),
+                                  reason: user.emailQuality.reason,
+                                  since: new Date(
+                                    user.emailQuality.since
+                                  ).toLocaleDateString(),
+                                }))
+                            }
                             fullWidth
                           />
                         )}
@@ -756,86 +794,26 @@ function UserEditView() {
                     </Grid>
 
                     <Grid size={{ xs: 12 }}>
-                      <FormControl fullWidth>
-                        <FormLabel>
-                          {t('userCreateOrEditView.country')}
-                        </FormLabel>
-
-                        <Controller
-                          control={control}
-                          name="address.country"
-                          render={({ field, fieldState: { error } }) => (
-                            <Autocomplete
-                              options={userCountryNames}
-                              value={field.value ?? null}
-                              disabled={isDisabled}
-                              onChange={(_event, country) =>
-                                field.onChange(country ?? '')
-                              }
-                              renderInput={params => (
-                                <TextField
-                                  {...params}
-                                  error={Boolean(error)}
-                                  helperText={error?.message}
-                                />
-                              )}
-                            />
-                          )}
-                        />
-                      </FormControl>
-                    </Grid>
-                  </Grid>
-                </CardContent>
-              </Card>
-            </PanelStack>
-
-            <PanelStack>
-              <Card>
-                <CardHeader title={t('userCreateOrEditView.passwordHeader')} />
-
-                <CardContent>
-                  <Grid
-                    container
-                    spacing={2}
-                  >
-                    <Grid size={{ xs: 12 }}>
-                      <Box sx={{ marginBottom: 3 }}>
-                        <Controller
-                          control={control}
-                          name="active"
-                          render={({ field }) => (
-                            <FormControlLabel
-                              control={
-                                <Checkbox
-                                  {...field}
-                                  checked={field.value}
-                                  disabled={isDisabled}
-                                />
-                              }
-                              label={
-                                <>
-                                  {t('userCreateOrEditView.active')}{' '}
-                                  <InfoTooltip
-                                    text={t('userCreateOrEditView.activeInfo')}
-                                  />
-                                </>
-                              }
-                            />
-                          )}
-                        />
-                      </Box>
-                    </Grid>
-
-                    <Grid size={{ xs: 12 }}>
                       <Controller
                         control={control}
-                        name="password"
-                        render={({ field }) => (
-                          <EditUserPassword
-                            user={user}
-                            password={field.value ?? ''}
-                            setPassword={field.onChange}
-                            isDisabled={isDisabled || !canResetPassword}
+                        name="address.country"
+                        render={({ field, fieldState: { error } }) => (
+                          <Autocomplete
+                            options={userCountryNames}
+                            value={field.value ?? null}
+                            disabled={isDisabled}
+                            onChange={(_event, country) =>
+                              field.onChange(country ?? '')
+                            }
+                            renderInput={params => (
+                              <TextField
+                                {...params}
+                                inputRef={field.ref}
+                                label={t('userCreateOrEditView.country')}
+                                error={Boolean(error)}
+                                helperText={error?.message}
+                              />
+                            )}
                           />
                         )}
                       />
@@ -843,6 +821,68 @@ function UserEditView() {
                   </Grid>
                 </CardContent>
               </Card>
+            </PanelStack>
+
+            <PanelStack>
+              {!managed && (
+                <Card>
+                  <CardHeader
+                    title={t('userCreateOrEditView.passwordHeader')}
+                  />
+
+                  <CardContent>
+                    <Grid
+                      container
+                      spacing={2}
+                    >
+                      <Grid size={{ xs: 12 }}>
+                        <Box sx={{ marginBottom: 3 }}>
+                          <Controller
+                            control={control}
+                            name="active"
+                            render={({ field }) => (
+                              <FormControlLabel
+                                control={
+                                  <Checkbox
+                                    {...field}
+                                    checked={field.value}
+                                    disabled={isDisabled}
+                                  />
+                                }
+                                label={
+                                  <>
+                                    {t('userCreateOrEditView.active')}{' '}
+                                    <InfoTooltip
+                                      text={t(
+                                        'userCreateOrEditView.activeInfo'
+                                      )}
+                                    />
+                                  </>
+                                }
+                              />
+                            )}
+                          />
+                        </Box>
+                      </Grid>
+
+                      <Grid size={{ xs: 12 }}>
+                        <Controller
+                          control={control}
+                          name="password"
+                          render={({ field }) => (
+                            <EditUserPassword
+                              user={user}
+                              password={field.value ?? ''}
+                              setPassword={field.onChange}
+                              isDisabled={isDisabled || !canResetPassword}
+                            />
+                          )}
+                        />
+                      </Grid>
+                    </Grid>
+                  </CardContent>
+                </Card>
+              )}
 
               <Card>
                 <CardHeader
@@ -870,6 +910,7 @@ function UserEditView() {
                             <ListInput
                               value={field.value}
                               onChange={field.onChange}
+                              disabled={managed}
                               defaultValue={{
                                 key: '',
                                 value: '',
@@ -881,6 +922,7 @@ function UserEditView() {
                                   <TextField
                                     placeholder={t('articleEditor.panels.key')}
                                     value={value.key}
+                                    disabled={managed}
                                     onChange={event =>
                                       onChange({
                                         ...value,
@@ -894,6 +936,7 @@ function UserEditView() {
                                       'articleEditor.panels.value'
                                     )}
                                     value={value.value}
+                                    disabled={managed}
                                     onChange={event =>
                                       onChange({
                                         ...value,
@@ -906,6 +949,7 @@ function UserEditView() {
                                     control={
                                       <Switch
                                         checked={value.public}
+                                        disabled={managed}
                                         onChange={(_event, isPublic) =>
                                           onChange({
                                             ...value,
@@ -927,56 +971,71 @@ function UserEditView() {
                 </CardContent>
               </Card>
               {/* roles */}
-              <Card>
-                <CardHeader
-                  title={
-                    <>
-                      {t('userCreateOrEditView.userRoles')}{' '}
-                      <InfoTooltip
-                        text={t('userCreateOrEditView.userRolesInfo')}
-                      />
-                    </>
-                  }
-                />
-
-                <CardContent>
-                  <Grid
-                    container
-                    spacing={2}
-                  >
-                    <Grid size={{ xs: 12 }}>
-                      <Box sx={{ marginBottom: 3 }}>
-                        <Controller
-                          control={control}
-                          name="roles"
-                          render={({ field }) => (
-                            <Autocomplete
-                              multiple
-                              disableCloseOnSelect
-                              options={userRoles.map(userRole => userRole.id)}
-                              getOptionLabel={id =>
-                                userRoles.find(userRole => userRole.id === id)
-                                  ?.name ?? id
-                              }
-                              value={(field.value ?? []).map(role => role.id)}
-                              onChange={(_event, value) =>
-                                field.onChange(
-                                  userRoles.filter(userRole =>
-                                    value.includes(userRole.id)
-                                  )
-                                )
-                              }
-                              renderInput={params => <TextField {...params} />}
-                            />
-                          )}
+              {!managed && (
+                <Card>
+                  <CardHeader
+                    title={
+                      <>
+                        <span id={userRolesLabelId}>
+                          {t('userCreateOrEditView.userRoles')}
+                        </span>{' '}
+                        <InfoTooltip
+                          text={t('userCreateOrEditView.userRolesInfo')}
                         />
-                      </Box>
+                      </>
+                    }
+                  />
+
+                  <CardContent>
+                    <Grid
+                      container
+                      spacing={2}
+                    >
+                      <Grid size={{ xs: 12 }}>
+                        <Box sx={{ marginBottom: 3 }}>
+                          <Controller
+                            control={control}
+                            name="roles"
+                            render={({ field }) => (
+                              <Autocomplete
+                                multiple
+                                disableCloseOnSelect
+                                options={userRoles.map(userRole => userRole.id)}
+                                getOptionLabel={id =>
+                                  userRoles.find(userRole => userRole.id === id)
+                                    ?.name ?? id
+                                }
+                                value={(field.value ?? []).map(role => role.id)}
+                                onChange={(_event, value) =>
+                                  field.onChange(
+                                    userRoles.filter(userRole =>
+                                      value.includes(userRole.id)
+                                    )
+                                  )
+                                }
+                                renderInput={params => (
+                                  <TextField
+                                    {...params}
+                                    slotProps={{
+                                      ...params.slotProps,
+                                      htmlInput: {
+                                        ...params.slotProps.htmlInput,
+                                        'aria-labelledby': userRolesLabelId,
+                                      },
+                                    }}
+                                  />
+                                )}
+                              />
+                            )}
+                          />
+                        </Box>
+                      </Grid>
                     </Grid>
-                  </Grid>
-                </CardContent>
-              </Card>
+                  </CardContent>
+                </Card>
+              )}
               {/* two-factor authentication */}
-              {user && canResetTotp && (
+              {user && canResetTotp && !managed && (
                 <Card>
                   <CardHeader title={t('userCreateOrEditView.totpHeader')} />
 
@@ -1082,6 +1141,7 @@ function UserEditView() {
                   </CardContent>
                 </Card>
               )}
+              {user && <ImpersonateUserPanel user={user} />}
             </PanelStack>
           </PageColumns>
 
@@ -1105,7 +1165,30 @@ function UserEditView() {
 
               {isEditRoute && userId && (
                 <Card>
-                  <CardHeader title={t('userMail.title')} />
+                  {/* With letters, the log below holds them too, and the
+                      person's delivery channel belongs beside the title. */}
+                  <CardHeader
+                    title={
+                      <Box
+                        component="span"
+                        sx={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          flexWrap: 'wrap',
+                          columnGap: 3,
+                          rowGap: 1,
+                        }}
+                      >
+                        {t(
+                          paperLetters ?
+                            'userMail.titleWithLetters'
+                          : 'userMail.title'
+                        )}
+                        <UserDeliveryChannelControls userId={userId} />
+                      </Box>
+                    }
+                  />
+                  <UserDeliveryChannelNotes userId={userId} />
 
                   <CardContent>
                     <SendMailToUserPanel userId={userId} />

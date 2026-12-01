@@ -14,18 +14,15 @@
       "theMember": "the member"
     },
     "lastSavedAt": "Last saved {{date, ccc PP pp}}",
-    "autosave": {
-      "label": "Autosave",
-      "description": "Save the draft every 30 seconds while you work"
-    },
     "preview": {
       "backToEditor": "Editor",
       "mobile": "Mobile",
       "desktop": "Desktop",
       "tablet": "Tablet",
-      "copyUrl": "Copy preview URL",
-      "urlCopied": "Preview URL copied to clipboard",
-      "urlCopyFailed": "Preview URL could not be copied",
+      "copyUrl": "Copy preview link",
+      "urlCopied": "Link copied. It opens this preview in the editor.",
+      "urlCopyFailed": "Preview link could not be copied",
+      "openInNewTab": "Open preview in a new tab",
       "loading": "Loading preview …"
     },
     "previewHandshake": {
@@ -100,7 +97,9 @@
       "validationFailedGeneric": "Cannot save. Please fix the highlighted errors.",
       "saveValidationFailed": "Saving failed",
       "publishValidationFailed": "Publishing failed",
+      "title": "Edit Article",
       "overview": {
+        "loadingTemplate": "Loading template…",
         "articlePending": "Article Pending",
         "articlePublished": "Article Published",
         "back": "Back",
@@ -126,6 +125,7 @@
         "warningLabel": "Warning"
       },
       "panels": {
+        "createTemplate": "Create template from article",
         "firstPublishedAtDate": "First published on {{firstPublishedAtDate, dd.MM.yyyy HH:mm}}",
         "notPublishedYet": "Article not yet published",
         "addSlug": "Please add a slug",
@@ -153,7 +153,6 @@
         "displayOptionsHint": "Leave a field empty to use the original text.",
         "dontChangeSlug": "Please don't change the slug once the article is published.",
         "draft": "Draft",
-        "chooseFile": "Choose file",
         "dropImage": "Drop Image Here",
         "editTeaser": "Edit Teaser",
         "enterAuthors": "Please add an author",
@@ -232,6 +231,7 @@
         "text": "Text",
         "default": "Default",
         "tracking": "Tracking",
+        "hasErrors": "has errors",
         "paywall": "Paywall",
         "likeCountInfo": "Number of likes readers have given this article on the website. You can correct the number here if needed.",
         "slugInfo": "The last part of the article's web address, e.g. …/a/my-article. Use lowercase letters, numbers and hyphens only.",
@@ -242,12 +242,20 @@
         "hiddenInfo": "Hidden articles do not appear in automatic article lists on the website (e.g. latest articles or tag pages), but remain reachable via their direct link.",
         "contentUrlInfo": "The web address readers are taken to when they click on the teaser.",
         "teaserPropertiesInfo": "Additional key-value pairs your website can use for special display options. Only needed if the people who develop your website asked you to set them. Public properties are visible via the public API.",
-        "enterSocialMediaImage": "Please add an image for social media"
-      }
+        "enterSocialMediaImage": "Please add an image for social media",
+        "chooseFile": "Choose file"
+      },
+      "unsavedChanges": "unsaved changes",
+      "unpublishedChanges": "changes not yet published"
     },
     "articles": {
+      "createModal": {
+        "title": "New Article",
+        "blank": "Blank article",
+        "search": "Search templates",
+        "noResults": "No templates found"
+      },
       "overview": {
-        "slug": "Slug",
         "articles": "Articles",
         "authors": "Authors",
         "draft": "Draft",
@@ -260,7 +268,8 @@
         "states": "States",
         "title": "Title",
         "untitled": "Untitled",
-        "updated": "Modified"
+        "updated": "Modified",
+        "slug": "Slug"
       },
       "panels": {
         "cancel": "Cancel",
@@ -351,7 +360,8 @@
           "style": "Style",
           "role": "Role",
           "styleInfo": "Optional style name for the button, e.g. «outline». Only has an effect if your website supports it.",
-          "roleInfo": "«Primary» highlights the button. «Cancel» closes the banner instead of opening the link. «Other» shows a normal button."
+          "roleInfo": "«Primary» highlights the button. «Cancel» closes the banner instead of opening the link. «Other» shows a normal button.",
+          "group": "Action {{number}}"
         },
         "content": "Content",
         "mustNotBeNegative": "Value must not be negative",
@@ -447,6 +457,7 @@
           "invalidURL": "Invalid URL or iframe code",
           "socialMediaList": "Facebook Post/Video, Instagram Post, Twitter Tweet, Vimeo Video, YouTube Video, TikTok Video, Polis Conversation formatted like:"
         },
+        "tweetBy": "Tweet by @{{user}}",
         "streamableVideo": "Streamable video"
       },
       "event": {
@@ -514,6 +525,11 @@
         "discountCodesHeading": "Discount codes",
         "showGoodies": "Show goodie selection",
         "showDiscountCodes": "Show discount code input",
+        "giftCodeRedemptionHeading": "Gift codes",
+        "showGiftCodeRedemption": "Show gift code redemption link",
+        "giftCodeRedemptionPage": "Redemption page",
+        "giftCodeRedemptionLinkText": "Link text",
+        "giftCodeRedemptionLinkTextHelp": "Leave empty to use the default text.",
         "goodieMinValue": {
           "label": "Minimum amount for a goodie",
           "hint": "Readers who pay less do not get to choose a goodie. Leave empty for no minimum."
@@ -571,12 +587,12 @@
       "imageGallery": {
         "label": "Gallery",
         "overview": {
-          "removeImage": "Remove image",
           "caption": "Caption",
           "new": "(New)",
           "previousImage": "Previous image",
           "nextImage": "Next image",
-          "addImage": "Add image"
+          "addImage": "Add image",
+          "removeImage": "Remove image"
         },
         "panels": {
           "caption": "Caption",
@@ -645,6 +661,20 @@
         "leadText": "Lead Text",
         "title": "Title",
         "preTitle": "Pre-title"
+      },
+      "redeemGiftCode": {
+        "label": "Redeem gift code"
+      },
+      "giftCodeOffers": {
+        "label": "Sell gift codes",
+        "selectOffers": "Gift offers on sale",
+        "selectOffersHint": "Only active offers are shown to readers, in this order.",
+        "displayHeading": "Display",
+        "askRecipientName": "Ask for the recipient’s name",
+        "defaultOfferTitle": "Selected by default — this offer is preselected when the page loads.",
+        "orderHeading": "Gift offer order",
+        "orderHelp": "Drag the offers into the order in which they appear on the website and choose which offer is preselected.",
+        "showDiscountCodes": "Show discount code input (only for offers that allow discount codes)"
       },
       "mailchimpForm": {
         "label": "Newsletter form",
@@ -820,6 +850,8 @@
       "panels": {
         "approve": "Approve",
         "approveComment": "Approve Comment",
+        "inReplyTo": "In reply to {{name}}",
+        "earlierRevisions": "Earlier versions ({{count}})",
         "cancel": "Cancel",
         "createdAt": "Created At",
         "createdAtDate": "{{createdAtDate, ccc PP p}}",
@@ -848,6 +880,7 @@
         "areYouSure": "Are you sure?",
         "areYouSureBody": "The rating \"{{ answer }}\" will be deleted permanently and cannot be undone.",
         "areYouSureConfirmation": "Delete rating",
+        "type": "Type",
         "loading": "Loading",
         "newAnswer": "Add rating",
         "placeholder": "Name of rating",
@@ -869,8 +902,6 @@
     },
     "confirm": "Confirm",
     "consents": {
-      "deleteTitle": "Delete consent?",
-      "deleteBody": "Do you want to delete «{{name}}» permanently? The choices users made for it go with it.",
       "consent": "Consent",
       "create": "Create new consent",
       "defaultValue": "Default value",
@@ -885,7 +916,9 @@
       "rejected": "Rejected",
       "slugInfo": "Technical identifier your website or apps use to find this consent, e.g. «newsletter». Use lowercase letters, numbers and hyphens only.",
       "defaultValueInfo": "Whether the consent is pre-selected for users who have not decided yet, e.g. as a pre-ticked checkbox in a form.",
-      "checkedByDefault": "Checked by default"
+      "checkedByDefault": "Checked by default",
+      "deleteTitle": "Delete consent?",
+      "deleteBody": "Do you want to delete «{{name}}» permanently? The choices users made for it go with it."
     },
     "create": "Create",
     "createAndClose": "Create & Close",
@@ -925,6 +958,7 @@
       "dragToMove": "Drag to move",
       "moveUp": "Move up",
       "moveDown": "Move down",
+      "cardMoved": "{{card}} moved to position {{position}} of {{total}}",
       "resetLayout": "Restore default",
       "configureDone": "Done",
       "activity": "Latest Activity",
@@ -939,6 +973,8 @@
       "newUser": "New <0>user</0> added",
       "dashboard": "Dashboard",
       "notifications": "Notifications",
+      "moreNotifications_one": "+{{count}} more notification",
+      "moreNotifications_other": "+{{count}} more notifications",
       "showAllNotifications": "Show all",
       "greeting": "Hello, {{name}}!",
       "noData": "No current subscriber data",
@@ -954,14 +990,15 @@
       "networkContentInfo": "The latest articles from other media in the We.Publish network. You can take them over into your editor (import) and publish them on your website."
     },
     "dateTimePicker": {
-      "yesterday": "Yesterday",
-      "done": "OK",
       "hour": "{{hour}}:00",
       "nextMonday": "Next Monday",
       "nextSaturday": "Next Saturday",
       "now": "Now",
       "today": "Today",
-      "tomorrow": "Tomorrow"
+      "tomorrow": "Tomorrow",
+      "clear": "Clear date",
+      "yesterday": "Yesterday",
+      "done": "OK"
     },
     "deactivated": "Deactivated",
     "delete": "Delete",
@@ -977,6 +1014,9 @@
       "ignoreDeactivatedSubscriptions": "No emails will be sent to deactivated subscriptions!"
     },
     "edit": "Edit",
+    "editorHeader": {
+      "moreActions": "More actions"
+    },
     "errors": {
       "uniqueEmail": "This email address is already in use.",
       "uniqueField": "This value is already taken ({{field}}).",
@@ -985,22 +1025,165 @@
       "network": "No connection to the server. Please check your internet connection and try again.",
       "unexpected": "Something went wrong. Please try again – if the problem persists, contact support."
     },
+    "form": {
+      "loading": "Loading …",
+      "loadError": {
+        "title": "The data could not be loaded",
+        "retry": "Try again"
+      },
+      "errorSummary": {
+        "title": "Please fix these entries before saving"
+      },
+      "field": {
+        "moreInfo": "More information"
+      },
+      "select": {
+        "empty": "None"
+      },
+      "password": {
+        "show": "Show password",
+        "hide": "Hide password"
+      },
+      "array": {
+        "add": "Add entry",
+        "remove": "Remove entry {{position}}",
+        "reorder": "Reorder",
+        "dragHandle": "Drag to reorder entry {{position}}",
+        "roleDescription": "sortable entry",
+        "dragInstructions": "To pick up an entry, press Space or Enter. Move it with the arrow keys, then press Space or Enter again to drop it, or Escape to cancel.",
+        "dragStart": "Picked up entry {{position}}.",
+        "dragOver": "Entry {{position}} is over position {{target}}.",
+        "dragEnd": "Entry {{position}} dropped at position {{target}}.",
+        "dragCancel": "Moving cancelled. Entry {{position}} is back in its place.",
+        "empty": "No entries yet",
+        "actions": "Actions"
+      },
+      "union": {
+        "type": "Type"
+      },
+      "autocomplete": {
+        "noOptions": "No options",
+        "clear": "Clear",
+        "open": "Open list",
+        "close": "Close list",
+        "loading": "Loading …"
+      },
+      "date": {
+        "today": "Today",
+        "tomorrow": "Tomorrow",
+        "now": "Now"
+      },
+      "color": {
+        "pick": "Pick color",
+        "invalid": "Please enter a hex color such as #1a2b3c"
+      },
+      "secret": {
+        "show": "Show value",
+        "hide": "Hide value"
+      },
+      "view": {
+        "readOnly": "Read only",
+        "discard": "Discard changes",
+        "discardChanges": {
+          "title": "Discard unsaved changes?",
+          "body": "Your changes have not been saved and will be lost.",
+          "keep": "Keep editing",
+          "discard": "Discard"
+        },
+        "sectionErrors_one": "{{count}} error",
+        "sectionErrors_other": "{{count}} errors"
+      },
+      "value": {
+        "on": "On",
+        "off": "Off",
+        "empty": "(empty)",
+        "changed": "changed"
+      },
+      "units": {
+        "seconds": "seconds",
+        "seconds_one": "second",
+        "minutes": "minutes",
+        "minutes_one": "minute",
+        "days": "days",
+        "days_one": "day",
+        "milliseconds": "milliseconds",
+        "milliseconds_one": "millisecond"
+      },
+      "errors": {
+        "required": "This field is required",
+        "invalid": "This value is not valid",
+        "invalid_value": "Please choose one of the available options",
+        "not_multiple_of": "Please enter a multiple of {{divisor}}",
+        "unexpected": "The form could not be checked. Please try again.",
+        "server": "Saving failed. Please try again.",
+        "invalid_type": {
+          "string": "Please enter a text",
+          "number": "Please enter a number",
+          "int": "Please enter a whole number",
+          "boolean": "Please choose yes or no",
+          "date": "Please enter a valid date",
+          "array": "Please enter a list of values",
+          "object": "These details are incomplete"
+        },
+        "invalid_format": {
+          "default": "The format is not valid",
+          "email": "Please enter a valid email address",
+          "url": "Please enter a valid URL",
+          "regex": "The format is not valid",
+          "uuid": "Please enter a valid UUID"
+        },
+        "too_small": {
+          "string": {
+            "min": "Please enter at least {{minimum}} characters",
+            "exact": "Please enter exactly {{minimum}} characters"
+          },
+          "array": {
+            "min": "Please add at least {{minimum}} entries",
+            "exact": "Please add exactly {{minimum}} entries"
+          },
+          "number": {
+            "inclusive": "Please enter {{minimum}} or more",
+            "exclusive": "Please enter more than {{minimum}}"
+          },
+          "date": {
+            "inclusive": "Please choose {{minimum, P}} or later",
+            "exclusive": "Please choose a date after {{minimum, P}}"
+          }
+        },
+        "too_big": {
+          "string": {
+            "max": "Please enter at most {{maximum}} characters",
+            "exact": "Please enter exactly {{maximum}} characters"
+          },
+          "array": {
+            "max": "Please add at most {{maximum}} entries",
+            "exact": "Please add exactly {{maximum}} entries"
+          },
+          "number": {
+            "inclusive": "Please enter {{maximum}} or less",
+            "exclusive": "Please enter less than {{maximum}}"
+          },
+          "date": {
+            "inclusive": "Please choose {{maximum, P}} or earlier",
+            "exclusive": "Please choose a date before {{maximum, P}}"
+          }
+        }
+      }
+    },
     "errorMessages": {
       "invalidEmailErrorMessage": "Please enter a valid email address",
       "invalidRange": "Value out of range. Please input a number between {{min}} and {{max}}.",
       "invalidUrlErrorMessage": "Please enter a valid URL",
       "minimalAmountPerMonth": "The minimum amount per month is {{amount}} {{currency}}.",
-      "amountTooLowErrorMessage": "The amount is below the minimum of this subscription plan",
       "noAmountErrorMessage": "Default amount will be set to 5.00 if empty",
       "noCallToActionImageErrorMessage": "Please enter a call to action image",
       "noEmailErrorMessage": "Please enter an email address",
       "noImageErrorMessage": "Please enter an image",
       "noMemberPlanErrorMessage": "Please enter a subscription plan",
       "noNameErrorMessage": "Please enter a name",
-      "noQuestionErrorMessage": "Please enter a question",
       "noPasswordErrorMessage": "Please enter a password",
       "noPaymentMethodErrorMessage": "Please enter a payment method",
-      "noPaymentPeriodicityErrorMessage": "Please enter a payment periodicity",
+      "noPaymentPeriodicityErrorMessage": "Please enter a payment interval",
       "noPaymentProviderErrorMessage": "Please enter a payment provider",
       "noTokenErrorMessage": "Please enter a token",
       "noUrlErrorMessage": "Please enter a URL",
@@ -1009,6 +1192,8 @@
       "passwordCompromisedErrorMessage": "This password has appeared in a data breach. Please choose a different password.",
       "required": "This field is required",
       "invalidCountry": "Please select a valid country",
+      "amountTooLowErrorMessage": "The amount is below the minimum of this subscription plan",
+      "noQuestionErrorMessage": "Please enter a question",
       "invalidForm": "Please check the highlighted fields"
     },
     "event": {
@@ -1027,6 +1212,7 @@
         "cancelled": "Canceled",
         "description": "Description",
         "endsAt": "Ends at",
+        "endsBeforeStart": "The end must not be before the start",
         "externalSource": "External source (for imported events)",
         "image": "Image",
         "location": "Location",
@@ -1057,7 +1243,6 @@
     },
     "filterableList": {
       "filter": {
-        "label": "Filters",
         "dates": "Dates",
         "description": "Filter by description",
         "isDraft": "Draft",
@@ -1074,6 +1259,7 @@
         "title": "Filter by title",
         "includeHiddenArticles": "Include hidden",
         "includeHiddenPages": "Include hidden",
+        "label": "Filters",
         "states": "States"
       }
     },
@@ -1123,7 +1309,126 @@
         "updatedAt": "{{updatedAt, ccc PP p}}",
         "upload": "Upload",
         "uploadDocument": "Upload Document",
-        "uploadFailed": "Upload failed. Please try again."
+        "uploadFailed": "Upload failed. Please try again.",
+        "openOriginal": "Open original",
+        "replaceFile": "Choose a different file"
+      }
+    },
+    "videos": {
+      "overview": {
+        "description": "Description",
+        "videoLibrary": "Video Library",
+        "copyLink": "Copy Link",
+        "edit": "Edit",
+        "fileSize": "File Size",
+        "filename": "Filename",
+        "noDescription": "No Description",
+        "openLink": "Open",
+        "preview": "Preview",
+        "storageFull": "Storage limit reached",
+        "storageUsage": "{{used}} / {{limit}} used ({{count}} files)",
+        "storageWarning": "Storage almost full",
+        "title": "Title",
+        "unlimited": "Unlimited",
+        "untitled": "Untitled",
+        "uploadVideo": "Upload Video",
+        "storageUsageInfo": "Total size of all uploaded videos. Once the limit is reached, you can only upload new videos after deleting old ones."
+      },
+      "panels": {
+        "cancel": "Cancel",
+        "close": "Close",
+        "confirm": "Confirm",
+        "created": "Created",
+        "createdAt": "{{createdAt, ccc PP p}}",
+        "deleteVideo": "Delete video?",
+        "description": "Description",
+        "videoUpdated": "Video Updated",
+        "dropVideo": "Drop file here or click to select",
+        "editVideo": "Edit Video",
+        "fileSize": "File size",
+        "fileTooLarge": "File is too large. Maximum size is {{maxSize}} MB.",
+        "filename": "Filename",
+        "information": "Information",
+        "maxFileSize": "Maximum file size: {{maxSize}} MB",
+        "invalidVideo": "Unsupported file type. Supported: MP4, WebM, OGG, MOV, M4V, MPEG",
+        "linkCopied": "Link copied to clipboard",
+        "notFound": "Video not found!",
+        "publicLink": "Public Link",
+        "title": "Title",
+        "untitled": "Untitled",
+        "updated": "Updated",
+        "updatedAt": "{{updatedAt, ccc PP p}}",
+        "upload": "Upload",
+        "uploadVideo": "Upload Video",
+        "uploadFailed": "Upload failed. Please try again.",
+        "attribution": "Attribution",
+        "source": "Source",
+        "link": "Link",
+        "license": "License",
+        "urlPlaceholder": "https://",
+        "sourceLink": "Link to the original source of the file.",
+        "openOriginal": "Open original",
+        "bitrate": "Bitrate",
+        "dimensions": "Dimensions",
+        "dimensionsValue": "{{width}} × {{height}}",
+        "replaceFile": "Choose a different file"
+      }
+    },
+    "audio": {
+      "overview": {
+        "description": "Description",
+        "audioLibrary": "Audio Library",
+        "copyLink": "Copy Link",
+        "edit": "Edit",
+        "fileSize": "File Size",
+        "filename": "Filename",
+        "noDescription": "No Description",
+        "openLink": "Open",
+        "storageFull": "Storage limit reached",
+        "storageUsage": "{{used}} / {{limit}} used ({{count}} files)",
+        "storageWarning": "Storage almost full",
+        "title": "Title",
+        "unlimited": "Unlimited",
+        "untitled": "Untitled",
+        "uploadAudio": "Upload Audio",
+        "storageUsageInfo": "Total size of all uploaded audio files. Once the limit is reached, you can only upload new audio after deleting old files."
+      },
+      "panels": {
+        "cancel": "Cancel",
+        "close": "Close",
+        "confirm": "Confirm",
+        "created": "Created",
+        "createdAt": "{{createdAt, ccc PP p}}",
+        "deleteAudio": "Delete audio file?",
+        "description": "Description",
+        "audioUpdated": "Audio Updated",
+        "dropAudio": "Drop file here or click to select",
+        "editAudio": "Edit Audio",
+        "fileSize": "File size",
+        "fileTooLarge": "File is too large. Maximum size is {{maxSize}} MB.",
+        "filename": "Filename",
+        "information": "Information",
+        "maxFileSize": "Maximum file size: {{maxSize}} MB",
+        "invalidAudio": "Unsupported file type. Supported: MP3, OGG, WAV, WebM, AAC, M4A, FLAC",
+        "linkCopied": "Link copied to clipboard",
+        "notFound": "Audio file not found!",
+        "publicLink": "Public Link",
+        "title": "Title",
+        "untitled": "Untitled",
+        "updated": "Updated",
+        "updatedAt": "{{updatedAt, ccc PP p}}",
+        "upload": "Upload",
+        "uploadAudio": "Upload Audio",
+        "uploadFailed": "Upload failed. Please try again.",
+        "attribution": "Attribution",
+        "source": "Source",
+        "link": "Link",
+        "license": "License",
+        "urlPlaceholder": "https://",
+        "sourceLink": "Link to the original source of the file.",
+        "openOriginal": "Open original",
+        "bitrate": "Bitrate",
+        "replaceFile": "Choose a different file"
       }
     },
     "images": {
@@ -1160,7 +1465,6 @@
         "link": "Link",
         "linkUrl": "Target URL",
         "notFound": "Image not found!",
-        "openOriginal": "Open original",
         "resizedImage": "The image size is automatically reduced to about {{sizeMB}} MB when uploading.",
         "source": "Source",
         "sourceLink": "Link to original source of the image.",
@@ -1174,9 +1478,11 @@
         "uploadImage": "Upload Image",
         "urlPlaceholder": "https://www.link.com",
         "focalPoint": "Focal point",
+        "focalPointPosition": "{{x}} % from the left, {{y}} % from the top",
         "focalPointInfo": "Drag the point onto the most important part of the image. When the image is cropped, e.g. in teasers, this area stays visible.",
         "descriptionInfo": "Describe what can be seen in the image. The text is used as alternative text for people using screen readers and for search engines.",
-        "linkUrlInfo": "Web address that opens when readers click on the image. Leave empty if the image should not be a link."
+        "linkUrlInfo": "Web address that opens when readers click on the image. Leave empty if the image should not be a link.",
+        "openOriginal": "Open original"
       }
     },
     "importableEvent": {
@@ -1205,7 +1511,27 @@
         "description": "Description",
         "goodie": "Goodie",
         "status": "Status",
-        "idCopied": "Invoice ID copied"
+        "idCopied": "Invoice ID copied",
+        "paidAt": "Paid on",
+        "paidVia": "Paid via",
+        "paymentState": "Payment status",
+        "manuallyPaidBy": "Marked paid by",
+        "canceledAt": "Canceled on",
+        "scheduledDeactivationAt": "Deactivation if unpaid",
+        "createdAt": "Created on",
+        "modifiedAt": "Last modified",
+        "mail": "Invoice email",
+        "positions": "Items"
+      },
+      "paymentState": {
+        "created": "Created",
+        "submitted": "Submitted",
+        "requiresUserAction": "Action required",
+        "processing": "Processing",
+        "paid": "Paid",
+        "canceled": "Canceled",
+        "declined": "Declined",
+        "chargeback": "Chargeback"
       }
     },
     "linkPageBreakEditPanel": {
@@ -1222,7 +1548,31 @@
       },
       "title": "Settings"
     },
+    "impersonation": {
+      "title": "Sign in as this person",
+      "info": "For We.Publish support only. The session lasts an hour, and everything you do in it is recorded in the audit log.",
+      "editor": "In the editor",
+      "website": "On the website",
+      "dialogTitle": "Sign in as {{email}}",
+      "reason": "Reason",
+      "reasonHelp": "For example the ticket number. It is stored with the session.",
+      "cancel": "Cancel",
+      "confirm": "Sign in",
+      "failed": "Signing in as this person did not work.",
+      "popupBlocked": "The browser blocked the website window. Please allow pop-ups for the editor.",
+      "active": "You are signed in as {{email}} (We.Publish support: {{supporter}}).",
+      "end": "End"
+    },
     "login": {
+      "wepublish": {
+        "backToLogin": "Back to login",
+        "button": "Sign-in for We.Publish staff",
+        "failed": "Signing in with We.Publish did not work. Please try again.",
+        "forbidden": "Your We.Publish account has no access to this editor.",
+        "only": "This account signs in with We.Publish. Please use “Sign-in for We.Publish staff” below.",
+        "pending": "Signing in with We.Publish …",
+        "unavailable": "The We.Publish login cannot be started here right now."
+      },
       "email": "Email",
       "login": "Login",
       "next": "Next",
@@ -1243,11 +1593,6 @@
         "setupError": "Failed to generate 2FA setup. Please try again.",
         "setupSuccess": "Two-factor authentication has been enabled successfully."
       },
-      "impersonate": {
-        "pending": "Signing in as the user …",
-        "failed": "Sign-in failed. The link has expired or was already used.",
-        "notAGrant": "This link is not a valid impersonation link."
-      },
       "jwt": "Signing in …"
     },
     "resetPassword": {
@@ -1255,7 +1600,8 @@
       "submit": "Send reset link",
       "sent": "If an account exists with this email, a password reset link has been sent. Please check your inbox.",
       "notConfigured": "Password reset is not configured. Please contact your administrator.",
-      "backToLogin": "Back to login"
+      "backToLogin": "Back to login",
+      "title": "Reset password"
     },
     "setNewPassword": {
       "description": "Enter your new password.",
@@ -1270,14 +1616,63 @@
     },
     "name": "Name",
     "mailTemplates": {
-      "availableTemplates": "Available templates",
+      "list": {
+        "attachments": "Attachments",
+        "attachmentsFilter": {
+          "with": "With attachments",
+          "without": "Without attachments"
+        },
+        "search": "Search",
+        "channels": "Delivery channels",
+        "letterLayout": "Stationery",
+        "letterLayoutDefault": "Default",
+        "letterAppendix": "Additional pages",
+        "letterAppendixNone": "None",
+        "memberPlans": "Member plans",
+        "memberPlansHint": "Member plans whose communication flow sends this template. The default flow and flows for all member plans belong to no member plan and are not listed here.",
+        "noMatch": "No template matches the filters.",
+        "statuses": {
+          "ok": "In use",
+          "unused": "Not in use"
+        }
+      },
+      "availableTemplates": "Message templates",
       "cancel": "Cancel",
       "content": "Content",
       "create": "Create template",
       "description": "Description",
       "edit": {
-        "createHeader": "Create mail template",
-        "editHeader": "Edit mail template",
+        "versions": "Versions per delivery channel",
+        "addVersion": {
+          "mail": "Add email version",
+          "letter": "Add letter version"
+        },
+        "removeVersion": "Remove this version",
+        "letterText": {
+          "label": "Text",
+          "same": "Same as email",
+          "own": "Own text",
+          "sameNote": "This letter uses the subject and text of the email. Edit them on the \"Email\" tab.",
+          "confirm": {
+            "title": "Discard the letter's own text?",
+            "text": "The letter will use the subject and text of the email again. Its own text will be lost.",
+            "confirm": "Discard"
+          }
+        },
+        "removeVersionConfirm": {
+          "title": {
+            "mail": "Remove the email version?",
+            "letter": "Remove the letter version?"
+          },
+          "text": {
+            "mail": "The email template of this template will be deleted.",
+            "letter": "The letter template of this template will be deleted."
+          },
+          "confirm": "Remove"
+        },
+        "letterNotForPurpose": "This purpose has no letter version: the message carries a login link and goes out by email at once.",
+        "createHeader": "Create message template",
+        "editHeader": "Edit message template",
         "saveAndClose": "Save & close",
         "nameRequired": "Name is required.",
         "testSent": "Test mail sent.",
@@ -1288,23 +1683,42 @@
         "sampleDataFallback": "Sample data (none selected)",
         "testRecipient": "Test recipient",
         "testRecipientPlaceholder": "Your account email",
-        "preview": "Preview",
+        "preview": "Email preview",
         "sendTest": "Send test",
+        "previewLetter": "Letter preview",
+        "letterAppendix": "Additional pages (PDF)",
+        "letterAppendixNone": "None",
+        "letterAppendixHelp": "The pages are added at the end of the letter. Choose from the PDF files uploaded under \"Documents\".",
+        "attachments": "Attachments (Word)",
+        "attachmentsHelp": "Word documents (.docx) from \"Documents\", at most 5 and 15 MB together. They are filled in with the same placeholders as the mail (in the text and in link addresses, not in field codes), attached as PDF and sent in this order with every mail from this template, automated subscription mails included. System mails (login, password) cannot have attachments. A letter prints them after its pages (A4). If an attachment cannot be created, the mail is not sent. A personal document is converted for each recipient one by one, and PDF attachments make mails more likely to land in spam: keep them few and small. Needs Gotenberg as the PDF renderer.",
+        "attachmentsNone": "None",
+        "attachmentsNoDocuments": "No Word documents (.docx) under \"Documents\"",
+        "letterPreviewTitle": "Letter preview",
         "selectMailType": "Please choose a purpose first.",
         "selectMailTypePlaceholder": "Choose a purpose …",
         "testRecipientHint": "Test mails are always sent to your own account.",
         "generateTextFromHtml": "Generate from HTML",
-        "textContentReadonlyHint": "Automatically generated from the content. Edit the visual or HTML tab to change it.",
         "background": "Background",
         "contentWidth": "Width (px)",
         "purposeHint": "The purpose defines in which situation this template is sent. It determines which data — and therefore which placeholders — are available: only an invoice template knows the invoice amount, for example.",
         "descriptionHelp": "Internal only: helps you and your team find the template in the list. It does not appear in the email.",
         "sampleSubscriptionHelp": "Pick an existing subscription to fill the preview and the test mail with its real data. Without a choice, made-up sample data is used. The test mail still only goes to you.",
-        "bodyModeHelp": "Visual: edit the content like in a word processor. HTML: edit the source code directly — for advanced users. Plain text: the text-only version for email programs without HTML; it is generated automatically.",
+        "textContentGenerated": "Generated automatically from the HTML / visual content",
+        "bodyModeHints": {
+          "visual": "Edit the content like in a word processor.",
+          "html": "Edit the source code directly — for advanced users.",
+          "text": "The text-only version for email programs without HTML. It is generated automatically from the content; edit the visual or HTML tab to change it."
+        },
         "backgroundHelp": "Color of the area around the email's content.",
-        "contentWidthHelp": "Maximum width of the content in pixels. 600 px is a proven value that looks good in most email programs. On narrow screens the content shrinks automatically."
+        "contentWidthHelp": "Maximum width of the content in pixels. 600 px is a proven value that looks good in most email programs. On narrow screens the content shrinks automatically.",
+        "bodyMode": "Editor mode",
+        "letterLayout": "Stationery",
+        "letterLayoutDefault": "Default ({{name}})",
+        "letterLayoutNone": "Default (none yet)",
+        "letterLayoutHelp": "Header and footer"
       },
       "editor": {
+        "bandCutOff": "Nothing below this line is printed",
         "undo": "Undo",
         "redo": "Redo",
         "bold": "Bold",
@@ -1324,6 +1738,8 @@
         "desktop": "Desktop",
         "tablet": "Tablet",
         "mobile": "Mobile",
+        "attachments": "Attachments",
+        "close": "Close",
         "linkTitle": "Link",
         "linkUrl": "URL",
         "linkText": "Link text",
@@ -1351,13 +1767,14 @@
         "appendJwtDone": "Login token already included — the recipient is logged in on click.",
         "frameTitle": "Mail content editor",
         "imageAltHelp": "Describes the image in a few words. Shown when the image does not load and read aloud by screen readers.",
-        "imageWidthHelp": "Leave empty to use the original size. The image is never wider than the email."
+        "imageWidthHelp": "Leave empty to use the original size. The image is never wider than the email.",
+        "toolbar": "Formatting"
       },
       "goToPlaceholders": "Available placeholders",
       "htmlContent": "HTML content",
       "name": "Name",
       "placeholders": "Placeholders",
-      "placeholdersHint": "Click to insert into the selected field",
+      "placeholdersHint": "Clicking a placeholder inserts it into the template.",
       "placeholderSelectType": "Choose a purpose above to see its placeholders.",
       "mailTypes": {
         "account": "Account & login",
@@ -1366,18 +1783,22 @@
         "renewal": "Renewal",
         "invoiceCreation": "Invoice",
         "custom": "Free mail (subscriber)",
-        "customNoSubscription": "Free mail (no subscription)"
+        "customNoSubscription": "Free mail (no subscription)",
+        "giftCodePurchase": "Gift code bought",
+        "giftCodeRedemption": "Gift code redeemed"
       },
-      "placeholderAlways": "Always available — every mail",
+      "placeholderAlways": "Always available",
       "placeholderContextLabel": "Additional fields for this purpose",
       "placeholderContexts": {
-        "account": "Account & login (creation, login link, password reset)",
+        "account": "Account & login",
         "emailChange": "Email change",
-        "subscription": "Subscription (new, confirmed, deactivation)",
-        "renewal": "Renewal — automated (success / failed)",
+        "subscription": "Subscription",
+        "renewal": "Automated renewal",
         "invoiceCreation": "Invoice created",
         "custom": "Free mail to a subscriber",
-        "customNoSubscription": "Free mail to a non-subscriber"
+        "customNoSubscription": "Free mail to a non-subscriber",
+        "giftCodePurchase": "Gift code bought",
+        "giftCodeRedemption": "Gift code redeemed"
       },
       "rawHtml": "HTML",
       "save": "Save",
@@ -1393,11 +1814,16 @@
       "textContent": "Plain text content (fallback)",
       "wysiwyg": "Visual",
       "delete": "Delete",
-      "deleteConfirm": "Delete this mail template?",
+      "deleteConfirm": "Delete this message template?",
       "importFromProvider": "Import from provider",
       "importConfirm": "Import & overwrite",
       "importWarning": "This imports every template from the mail provider. Unknown ones are created, already imported ones have their HTML and subject overwritten. Local changes to them will be lost.",
       "importDone": "Imported {{count}} template(s) from the provider.",
+      "placeholderGroups": {
+        "user": "User",
+        "person": "Person",
+        "general": "General"
+      },
       "placeholderNames": {
         "user_fullName": "Full name",
         "user_firstName": "First name",
@@ -1416,8 +1842,8 @@
         "optional_subscription_periodAmount": "Amount per period",
         "optional_subscription_periodMonths": "Months per period",
         "optional_subscription_currency": "Currency",
-        "optional_subscription_paymentPeriodicity": "Payment periodicity (code)",
-        "optional_subscription_paymentPeriodicity_display": "Payment periodicity",
+        "optional_subscription_paymentPeriodicity": "Payment interval (code)",
+        "optional_subscription_paymentPeriodicity_display": "Payment interval",
         "optional_subscription_autoRenew": "Auto renewal",
         "optional_subscription_startsAt": "Starts at",
         "optional_subscription_paidUntil": "Paid until",
@@ -1442,7 +1868,16 @@
         "optional_invoice_items_0_name": "Invoice item 1 — name",
         "optional_invoice_items_0_amount": "Invoice item 1 — amount (Rappen)",
         "optional_invoices_0_id": "Latest invoice — ID",
-        "optional_invoices_0_description": "Latest invoice — description"
+        "optional_invoices_0_description": "Latest invoice — description",
+        "optional_giftCode_code": "Gift code",
+        "optional_giftCode_recipientName": "Recipient name",
+        "optional_giftCode_offer_name": "Gift offer",
+        "optional_giftCode_memberPlan_name": "Membership plan name",
+        "optional_giftCode_periodicity": "Payment periodicity (raw)",
+        "optional_giftCode_redemptionWindowMonths": "Redemption window (months)",
+        "optional_giftCode_issuedAt": "Issued at",
+        "optional_giftCode_expiresAt": "Redeemable until",
+        "optional_giftCode_redeemedAt": "Redeemed at"
       },
       "dateFormat": {
         "iso": "ISO",
@@ -1467,9 +1902,11 @@
         "renewal": "Additionally includes plan/payment-method names and invoice data.",
         "invoiceCreation": "Note: subscription fields here use the prefix optional_subscriptionToCreateInvoice_*.",
         "custom": "Invoices come as an array: optional_invoices_0_* (newest first).",
-        "customNoSubscription": "Only recipient fields are available — this mail goes to people without a subscription."
+        "customNoSubscription": "Only recipient fields are available — this mail goes to people without a subscription.",
+        "giftCodePurchase": "Goes to the buyer once the gift code is paid. The invoice is the gift code’s.",
+        "giftCodeRedemption": "Goes to the reader who redeemed the gift code. Subscription and invoice are the ones the code paid."
       },
-      "searchPlaceholders": "Search…",
+      "searchPlaceholders": "Filter placeholders…",
       "noPlaceholders": "No matching placeholders.",
       "placeholderExample": "Example",
       "purposeDescriptions": {
@@ -1478,8 +1915,10 @@
         "subscription": "Covers the subscription itself: newly started, confirmed or deactivated. Additionally available: subscription data such as amount and term.",
         "renewal": "Automatic renewal — successful or failed. Additionally available: plan and payment method names plus the invoice data.",
         "invoiceCreation": "As soon as a new invoice has been created. Additionally available: the invoice and its subscription.",
-        "custom": "A mail you send freely to subscribers, e.g. a newsletter via “Send email”. Additionally available: the subscription and the latest invoices.",
-        "customNoSubscription": "A mail you send freely to people without a subscription, e.g. an invitation or win-back. Only the recipient fields are available — subscription placeholders stay empty."
+        "custom": "A mail you send freely to subscribers, e.g. a newsletter via “Manual messages”. Additionally available: the subscription and the latest invoices.",
+        "customNoSubscription": "A mail you send freely to people without a subscription, e.g. an invitation or win-back. Only the recipient fields are available — subscription placeholders stay empty.",
+        "giftCodePurchase": "Sent to the buyer once a gift code is paid; choose it on the gift code offer. Additionally available: the code, the offer and the invoice.",
+        "giftCodeRedemption": "Sent to the reader who redeemed a gift code; choose it on the gift code offer. Additionally available: the code and the subscription it paid."
       },
       "placeholderDescriptions": {
         "user_fullName": "First and last name together (e.g. for the salutation).",
@@ -1525,12 +1964,37 @@
         "optional_invoice_items_0_name": "Name of the first invoice item (array, index 0).",
         "optional_invoice_items_0_amount": "Amount of the first invoice item in Rappen.",
         "optional_invoices_0_id": "ID of the latest invoice (array, index 0).",
-        "optional_invoices_0_description": "Description of the latest invoice."
+        "optional_invoices_0_description": "Description of the latest invoice.",
+        "optional_giftCode_code": "The code that redeems the gift.",
+        "optional_giftCode_recipientName": "Name of the person the gift is for, as entered when buying. Can be empty.",
+        "optional_giftCode_offer_name": "Name of the gift offer.",
+        "optional_giftCode_memberPlan_name": "Membership plan the code pays for.",
+        "optional_giftCode_periodicity": "Duration the code pays for (raw value): yearly, biannual, quarterly, monthly, biennial.",
+        "optional_giftCode_redemptionWindowMonths": "Months in which the code can be redeemed. Empty when unlimited.",
+        "optional_giftCode_issuedAt": "Issued, i.e. paid, at. Choose a format.",
+        "optional_giftCode_expiresAt": "Redeemable until. Empty when unlimited. Choose a format.",
+        "optional_giftCode_redeemedAt": "Redeemed at. Choose a format."
       },
-      "statusHelp": "A check mark means an automatic email uses this template. «Unused» means no automatic email uses it — you can still send it by hand via «Send email».",
-      "placeholdersInfo": "Placeholders are replaced automatically with each recipient's data when the email is sent, e.g. their first name. This makes every email personal."
+      "statusHelp": "A check mark means an automatic email uses this template. «Unused» means no automatic email uses it — you can still send it by hand via «Manual messages».",
+      "placeholdersInfo": "Placeholders are replaced automatically with the matching data when the message is sent, e.g. the recipient's first name.",
+      "searchPlaceholdersLabel": "Filter placeholders",
+      "empty": "No message templates yet."
     },
     "mailTemplateSelect": {
+      "chooser": {
+        "title": "Choose a template: {{event}}",
+        "select": "Choose this template",
+        "selectCurrent": "Choose this template (already chosen)",
+        "none": "Send no message",
+        "create": "Create new template",
+        "columns": {
+          "template": "Template",
+          "purpose": "Purpose"
+        }
+      },
+      "channels": "Delivery channels",
+      "noLetterVersion": "This template has no letter version. Add one in the template so people on the letter channel get this message printed; until then they get the email.",
+      "sendAsLetterHint": "The email always goes out. With letter ticked, people on the letter channel get this message printed instead of by email.",
       "noMailSentSelectNow": "Do not send an email"
     },
     "memberPlanEdit": {
@@ -1546,7 +2010,7 @@
       "createMemberPlanHeader": "Create Subscription Plan",
       "description": "Description",
       "shortDescription": "Short description",
-      "editPaymentSetting": "Edit payment methods & periodicities",
+      "editPaymentSetting": "Edit payment methods & terms",
       "forceAutoRenewal": "Force Auto Renewal",
       "loadingTitle": "Loading",
       "name": "Name",
@@ -1580,7 +2044,7 @@
       "editFlowShort": "Edit flow",
       "name": "Name",
       "paymentMethods": "Possible Payment Methods",
-      "paymentPeriodicities": "Payment Periodicities",
+      "paymentPeriodicities": "Payment intervals",
       "paymentPeriodicity": {
         "biannual": "Biannual",
         "monthly": "Monthly",
@@ -1593,7 +2057,185 @@
       "title": "Subscription Plans",
       "paymentProviderStatusInfo": "✅ means every payment method of this plan is connected to a payment provider. ❌ means at least one payment method has no provider, so readers cannot pay with it."
     },
+    "deliveryMode": {
+      "viaApiKey": "via API key «{{key}}»",
+      "panelTitle": "Delivery channel",
+      "channel": {
+        "mail": "Email",
+        "letter": "Letter"
+      },
+      "origin": {
+        "manual": "By hand",
+        "suggestion": "From a suggestion"
+      },
+      "reason": {
+        "emailQuality_dead": "Email address unreachable",
+        "placeholderEmail": "Placeholder address",
+        "bulk": "By user group",
+        "emailQuality_active": "Email address active again",
+        "kept": "Kept"
+      },
+      "noAddress": "No complete postal address – letter not possible.",
+      "switchToLetter": "Switch to letter",
+      "switchToMail": "Switch to email",
+      "suggestionsTitle": "Delivery channel for automated messages",
+      "suggestionsIntro": "The delivery channel decides whether a user gets their automated messages by email or by letter. Switching happens by hand, based on a suggestion, or through user group filters. Suggestions are computed daily from automatic feedback on email deliverability, but only take effect after manual confirmation.",
+      "kind": {
+        "toLetter": "Switch to letter ({{count}})",
+        "toMail": "Switch to email ({{count}})"
+      },
+      "recompute": "Recompute suggestions",
+      "recomputed": "Recomputed: {{toLetter}} to letter, {{toMail}} to email, {{removed}} settled.",
+      "confirm": "Apply",
+      "confirmAll": "Apply all {{count}}",
+      "confirmAllTitle": "Apply all suggestions",
+      "confirmAllText": {
+        "toLetter": "{{count}} people will get their automated messages by letter from now on.",
+        "toMail": "{{count}} people will get their automated messages by email again."
+      },
+      "confirmAllYes": "Yes, apply all",
+      "confirmedAll": "{{confirmed}} applied, {{skipped}} no longer applied.",
+      "table": {
+        "user": "Person",
+        "emailQuality": "Email status",
+        "reason": "Reason",
+        "since": "Suggested since"
+      },
+      "audience": {
+        "open": "Switch the audience’s delivery channel",
+        "title": "Switch the audience’s delivery channel",
+        "intro": "Everyone in the chosen audience will get their automated messages this way from now on:",
+        "previewLetter": "{{userCount}} people; {{withoutAddressCount}} of them without a complete postal address stay on email.",
+        "previewMail": "{{userCount}} people.",
+        "apply": "Switch",
+        "done": {
+          "letter": "{{changed}} switched to letter, {{skippedWithoutAddress}} without a complete postal address stay on email.",
+          "mail": "{{changed}} switched to email."
+        }
+      },
+      "bulk": {
+        "title": "Switch an audience",
+        "intro": "Narrow the audience like for manual messages and switch the delivery channel for everyone in it.",
+        "people": "{{count}} people in this audience",
+        "history": {
+          "title": "Switches by user group",
+          "empty": "No switch by user group yet.",
+          "when": "When",
+          "who": "By",
+          "channel": "Delivery channel",
+          "people": "People",
+          "changed": "Switched",
+          "skipped": "Skipped",
+          "filter": "User group",
+          "unknownUser": "Unknown"
+        }
+      }
+    },
+    "deliveryChannel": {
+      "tabs": {
+        "suggestions": "Suggested changes ({{count}})",
+        "assign": "Switch a user group",
+        "history": "History of user group switches",
+        "overview": "Overview"
+      },
+      "overview": {
+        "people": "{{count}} people",
+        "showPeople": "Show people",
+        "openSuggestions": "{{count}} open",
+        "review": "Review suggestions",
+        "peopleOn": "People on {{channel}}",
+        "search": "Search name or email address",
+        "lastChange": "Last change",
+        "noDecision": "None (default)",
+        "empty": "Nobody on this channel.",
+        "suggestionsHeading": "Suggested changes",
+        "activeFor": "Active for {{count}} automated message types",
+        "channelHeadingDefault": "Delivery channel (default)",
+        "channelHeadingAlternative": "Delivery channel (alternative)"
+      },
+      "suggestions": {
+        "cardTitle": "{{move}} · {{count}} suggestions",
+        "empty": "No open suggestions for a switch to {{channel}}.",
+        "keep": "Keep",
+        "keepTitle": "Keep the delivery channel?",
+        "keepText": "{{name}} stays on {{channel}}. This counts as a decision by hand: the nightly run never suggests this person again, in either direction.",
+        "keepYes": "Yes, keep",
+        "readOnly": "Only people who may manage delivery channels can apply or keep suggestions.",
+        "emailStatus": {
+          "dead": "Unreachable since {{date}}",
+          "active": "Active since {{date}}",
+          "unresponsive": "Unresponsive since {{date}}",
+          "unknown": "Unknown since {{date}}"
+        },
+        "recomputedDaily": "(recomputed automatically every day)",
+        "filter": {
+          "reason": "Reason",
+          "emailSince": "Email status since",
+          "created": "Suggested since"
+        },
+        "reasonFilter": {
+          "placeholderEmail": "Placeholder address",
+          "hardBounce": "Hard bounce",
+          "invalid": "Invalid address",
+          "blocked": "Blocked by the mail provider",
+          "spamComplaint": "Spam complaint",
+          "unsubscribed": "Unsubscribed at the mail provider",
+          "clicked": "Clicked a link",
+          "verified": "Address verified",
+          "login": "Logged in",
+          "emailVerified": "Email address confirmed",
+          "noInteraction": "No reaction",
+          "noEvidence": "No evidence",
+          "none": "No email status"
+        },
+        "confirmAllFiltered": "Apply all {{count}} filtered",
+        "confirmAllFilteredText": "Only the suggestions that match the filter are applied.",
+        "emptyFiltered": "No suggestions match the filter."
+      },
+      "assign": {
+        "steps": {
+          "audience": {
+            "title": "User group",
+            "description": "Who is switched"
+          },
+          "channel": {
+            "title": "Delivery channel",
+            "description": "To which"
+          },
+          "review": {
+            "title": "Review & switch",
+            "description": "Last look"
+          }
+        },
+        "people": "{{count}} people",
+        "noAddress": "{{count}} people without a complete postal address cannot be switched to letter and stay on email.",
+        "summary": {
+          "letter": "{{changed}} will be switched to letter, {{skipped}} without a complete postal address stay on email.",
+          "mail": "{{changed}} will be switched to email."
+        },
+        "confirmTitle": "Switch the user group to {{channel}}?",
+        "showHistory": "Show in history",
+        "again": "New switch",
+        "unreachableEmail": "{{count}} people with an unreachable email address (placeholder or dead) are switched anyway – email will not reach them.",
+        "filterTitle": "Filter the user group"
+      },
+      "history": {
+        "allChannels": "All"
+      },
+      "user": {
+        "switched": "Delivery channel switched to {{channel}}.",
+        "suggestion": "Suggestion: {{move}}",
+        "channelLabel": "Delivery channel for automated messages:",
+        "emailUnreachable": "Email address unreachable ({{segment}}) – email will not reach this person."
+      },
+      "flows": {
+        "letterHint": "Messages with «Letter» ticked reach people on the letter channel in print; everyone else gets email.",
+        "manage": "Manage delivery channels"
+      }
+    },
     "navbar": {
+      "printIssues": "Print issues",
+      "deliverySuggestions": "Delivery channel",
       "articles": "Articles",
       "authors": "Authors",
       "banners": "Banners",
@@ -1604,6 +2246,7 @@
         "crowdfundings": "Crowdfundings",
         "blockTemplates": "Block Templates"
       },
+      "articleTemplates": "Article Templates",
       "commentRating": "Rating System",
       "comments": "Comments",
       "commentTags": "Tags",
@@ -1615,10 +2258,13 @@
       "events": "Events",
       "eventTags": "Tags",
       "documentLibrary": "Documents",
+      "videoLibrary": "Videos",
       "imageLibrary": "Images",
       "importableEvents": "Importable Events",
       "media": "Files",
       "menu": "Menu",
+      "mainNavigation": "Main navigation",
+      "skipToContent": "Skip to main content",
       "colorMode": {
         "title": "Appearance",
         "light": "Light",
@@ -1626,10 +2272,11 @@
         "system": "Match system"
       },
       "logout": "Logout",
-      "mailTemplates": "Email Templates",
+      "mailTemplates": "Message templates",
       "memberPlans": "Subscription Plans",
       "navigations": "Navigations",
       "pages": "Pages",
+      "pageTemplates": "Page Templates",
       "paymentMethods": "Payment Methods",
       "peerArticles": "Peerable Articles",
       "networkContent": "We.Publish Network",
@@ -1637,8 +2284,9 @@
       "peers": "Peers",
       "settings": "Settings",
       "subscriptionPlans": "Subscription Plans",
+      "gifts": "Gifts",
       "subscriptions": "Subscriptions",
-      "subscriptionSettings": "Automatic emails",
+      "subscriptionSettings": "Automated messages",
       "tokens": "Tokens",
       "apiTokens": "API Keys",
       "userConsents": "User Consents",
@@ -1649,11 +2297,159 @@
       "audienceDashboard": "Dashboard",
       "integrations": "Integrations",
       "apps": "Apps",
-      "mailSend": "Send email",
-      "mailLog": "Sent emails",
+      "mailSend": "Manual messages",
+      "mailLog": "Sent messages",
       "communication": "Communication",
       "auditLog": "Audit log",
-      "language": "Language"
+      "letterLayouts": "Stationery",
+      "language": "Language",
+      "audioLibrary": "Audio"
+    },
+    "pageTitles": {
+      "printIssues": "Print issues",
+      "printIssueCreate": "New print issue",
+      "printIssueEdit": "Edit print issue",
+      "login": "Log in",
+      "resetPassword": "Reset password",
+      "setPassword": "Set new password",
+      "dashboard": "Dashboard",
+      "notifications": "Notifications",
+      "auditLog": "Audit log",
+      "apps": "Apps",
+      "externalApp": "App",
+      "articles": "Articles",
+      "articleCreate": "New article",
+      "articleEdit": "Edit article",
+      "peerArticles": "Peerable articles",
+      "articleTags": "Article tags",
+      "articleTagCreate": "New article tag",
+      "articleTagEdit": "Edit article tag",
+      "paywalls": "Paywalls",
+      "paywallCreate": "New paywall",
+      "paywallEdit": "Edit paywall",
+      "pages": "Pages",
+      "pageCreate": "New page",
+      "pageEdit": "Edit page",
+      "pageTags": "Page tags",
+      "pageTagCreate": "New page tag",
+      "pageTagEdit": "Edit page tag",
+      "blockStyles": "Block styling",
+      "blockTemplates": "Block templates",
+      "blockTemplateCreate": "New block template",
+      "blockTemplateEdit": "Edit block template",
+      "articleTemplates": "Article templates",
+      "articleTemplateCreate": "New article template",
+      "articleTemplateEdit": "Edit article template",
+      "pageTemplates": "Page templates",
+      "pageTemplateCreate": "New page template",
+      "pageTemplateEdit": "Edit page template",
+      "crowdfundings": "Crowdfundings",
+      "crowdfundingCreate": "New crowdfunding",
+      "crowdfundingEdit": "Edit crowdfunding",
+      "polls": "Polls",
+      "pollEdit": "Edit poll",
+      "pollVotes": "Poll votes",
+      "comments": "Comments",
+      "commentEdit": "Edit comment",
+      "commentTags": "Comment tags",
+      "commentTagCreate": "New comment tag",
+      "commentTagEdit": "Edit comment tag",
+      "commentRating": "Rating system",
+      "events": "Events",
+      "eventCreate": "New event",
+      "eventEdit": "Edit event",
+      "eventTags": "Event tags",
+      "eventTagCreate": "New event tag",
+      "eventTagEdit": "Edit event tag",
+      "importableEvents": "Importable events",
+      "images": "Images",
+      "imageUpload": "Upload images",
+      "imageEdit": "Edit image",
+      "documents": "Documents",
+      "documentUpload": "Upload documents",
+      "documentEdit": "Edit document",
+      "videos": "Videos",
+      "videoUpload": "Upload videos",
+      "videoEdit": "Edit video",
+      "audio": "Audio",
+      "audioUpload": "Upload audio",
+      "audioEdit": "Edit audio",
+      "navigations": "Navigations",
+      "navigationCreate": "New navigation",
+      "navigationEdit": "Edit navigation",
+      "newsletter": "Newsletter",
+      "newsletterEdit": "Edit newsletter",
+      "newsletterPreview": "Newsletter preview",
+      "banners": "Banners",
+      "bannerCreate": "New banner",
+      "bannerEdit": "Edit banner",
+      "authors": "Authors",
+      "authorCreate": "New author",
+      "authorEdit": "Edit author",
+      "authorTags": "Author tags",
+      "authorTagCreate": "New author tag",
+      "authorTagEdit": "Edit author tag",
+      "users": "Users",
+      "userCreate": "New user",
+      "userEdit": "Edit user",
+      "userRoles": "User roles",
+      "userRoleCreate": "New user role",
+      "userRoleEdit": "Edit user role",
+      "audience": "Audience",
+      "subscriptions": "Subscriptions",
+      "subscriptionCreate": "New subscription",
+      "subscriptionEdit": "Edit subscription",
+      "memberPlans": "Subscription plans",
+      "memberPlanCreate": "New subscription plan",
+      "memberPlanEdit": "Edit subscription plan",
+      "paymentMethods": "Payment methods",
+      "paymentMethodCreate": "New payment method",
+      "paymentMethodEdit": "Edit payment method",
+      "discountCodes": "Discount codes",
+      "discountCodeCreate": "New discount code",
+      "discountCodeEdit": "Edit discount code",
+      "discountCodeUsage": "Discount code usage",
+      "goodies": "Goodies",
+      "goodieCreate": "New goodie",
+      "goodieEdit": "Edit goodie",
+      "giftCodes": "Gift codes",
+      "giftCodeOffers": "Gift offers",
+      "giftCodeOfferCreate": "New gift offer",
+      "giftCodeOfferEdit": "Edit gift offer",
+      "consents": "Consents",
+      "consentCreate": "New consent",
+      "consentEdit": "Edit consent",
+      "userConsents": "User consents",
+      "userConsentCreate": "New user consent",
+      "userConsentEdit": "Edit user consent",
+      "automaticEmails": "Automated messages",
+      "communicationFlow": "Edit flow",
+      "mailTemplates": "Message templates",
+      "mailTemplateCreate": "New message template",
+      "mailTemplateEdit": "Edit message template",
+      "letterLayouts": "Stationery",
+      "letterLayoutCreate": "New stationery",
+      "letterLayoutEdit": "Edit stationery",
+      "systemMails": "Account & login emails",
+      "mailSend": "Send email",
+      "deliveryChannel": "Delivery channel",
+      "mailLog": "Sent emails",
+      "networkContent": "We.Publish Network",
+      "peers": "Peers",
+      "peerCreate": "New peer",
+      "peerEdit": "Edit peer",
+      "peerProfile": "Peering profile",
+      "apiTokens": "API keys",
+      "apiTokenGenerate": "New API key",
+      "tokens": "Tokens",
+      "tokenGenerate": "New token",
+      "integrations": "Integrations",
+      "integrationEdit": "Edit integration",
+      "settings": "Settings",
+      "websiteSettings": "Website settings",
+      "seo": "SEO checklist",
+      "logout": "Logout",
+      "printIssueList": "Print list"
     },
     "navigation": {
       "overview": {
@@ -1678,6 +2474,7 @@
         "linkTypeArticle": "Article",
         "linkTypePage": "Page",
         "linkTypeExternal": "External link",
+        "linkType": "Link type",
         "keyInfo": "Technical name your website uses to find this navigation, e.g. «main» or «footer». Only change it together with the people who develop your website."
       }
     },
@@ -1700,6 +2497,7 @@
       "validationFailedGeneric": "Cannot save. Please fix the highlighted errors.",
       "saveValidationFailed": "Saving failed",
       "publishValidationFailed": "Publishing failed",
+      "title": "Edit Page",
       "overview": {
         "createComment": "Create Comment",
         "duplicate": "Duplicate",
@@ -1718,7 +2516,8 @@
         "publishedAt": "{{publicationDate, ccc PP p}}",
         "publishedAtIfPending": "{{publishedAtIfPending, ccc PP p}}",
         "unpublish": "Unpublish",
-        "unpublished": "Unpublished"
+        "unpublished": "Unpublished",
+        "loadingTemplate": "Loading template…"
       },
       "panels": {
         "chooseBlock": "Choose Block",
@@ -1766,8 +2565,11 @@
         "hideHeaderInfo": "Hides the website's header on this page, e.g. for landing pages.",
         "hideFooter": "Hide footer",
         "hideFooterInfo": "Hides the website's footer on this page, e.g. for landing pages.",
-        "enterSocialMediaImage": "Please add an image for social media"
-      }
+        "enterSocialMediaImage": "Please add an image for social media",
+        "createTemplate": "Create template from page"
+      },
+      "unsavedChanges": "unsaved changes",
+      "unpublishedChanges": "changes not yet published"
     },
     "pages": {
       "overview": {
@@ -1799,6 +2601,12 @@
         "untitled": "Untitled",
         "updatedAt": "Updated At",
         "updatedAtDate": "{{updatedAtDate, ccc PP pp}}"
+      },
+      "createModal": {
+        "title": "New Page",
+        "blank": "Blank page",
+        "search": "Search templates",
+        "noResults": "No templates found"
       }
     },
     "paymentMethodList": {
@@ -1912,7 +2720,61 @@
       "startTime": "Started at: {{date, ccc PP p}}",
       "successTime": "Success at: {{date, ccc PP p}}",
       "title": "Periodic Job Logs",
-      "tries": "Runs: {{tries}}"
+      "tries": "Runs: {{tries}}",
+      "counts": {
+        "readers_one": "{{count}} reader",
+        "readers_other": "{{count}} readers",
+        "pushed_one": "{{count}} sent",
+        "pushed_other": "{{count}} sent",
+        "failed_one": "{{count}} failed",
+        "failed_other": "{{count}} failed",
+        "created_one": "{{count}} created",
+        "created_other": "{{count}} created",
+        "synced_one": "{{count}} audience synced",
+        "synced_other": "{{count}} audiences synced",
+        "checked_one": "{{count}} checked",
+        "checked_other": "{{count}} checked",
+        "updated_one": "{{count}} updated",
+        "updated_other": "{{count}} updated",
+        "listed_one": "{{count}} listed",
+        "listed_other": "{{count}} listed",
+        "recorded_one": "{{count}} new",
+        "recorded_other": "{{count}} new",
+        "recomputed_one": "{{count}} re-evaluated",
+        "recomputed_other": "{{count}} re-evaluated",
+        "toLetter_one": "{{count}} to letter",
+        "toLetter_other": "{{count}} to letter",
+        "toMail_one": "{{count}} to email",
+        "toMail_other": "{{count}} to email",
+        "removed_one": "{{count}} removed",
+        "removed_other": "{{count}} removed"
+      },
+      "stepProblems": "Done, but not every step went smoothly.",
+      "stepStatus": {
+        "ok": "OK",
+        "warning": "partly failed",
+        "error": "failed",
+        "skipped": "not in use"
+      },
+      "steps": {
+        "customMails": "Subscription mails",
+        "invoiceStates": "State of open invoices",
+        "invoiceCreation": "Create invoices",
+        "invoiceLetters": "Invoices still to deliver",
+        "paymentMethodChanges": "Payment method changes",
+        "charging": "Charge invoices",
+        "deactivationUnpaid": "End subscriptions with unpaid invoices",
+        "deactivationNotRenewed": "End expired subscriptions",
+        "bexioContactSync": "Contacts to bexio",
+        "mailchimpSync": "Mailchimp sync",
+        "mailLogSync": "Mail delivery states",
+        "letterLogSync": "Letter delivery states",
+        "suppressionSync": "Suppressed addresses",
+        "emailQuality": "Email quality",
+        "deliverySuggestions": "Delivery channel suggestions",
+        "sellableReconciliation": "Sold gift codes reconciliation"
+      },
+      "stepsLabel": "Tonight's steps"
     },
     "permissions": {
       "contactAdmin": "Please contact your administrator to add any of the following permissions: {{permissions}}",
@@ -1927,7 +2789,9 @@
       "insertYourNewAnswer": "Enter a new answer",
       "urlCopied": "Voting link copied to the clipboard.",
       "urlCopyingFailed": "Voting link could not be copied.",
-      "votes": "votes"
+      "votes": "votes",
+      "answerLabel": "Answer {{number}}",
+      "deleteAnswer": "Delete answer \"{{answer}}\""
     },
     "pollEditView": {
       "addAndSaveNewAnswer": "Add Answer",
@@ -1955,7 +2819,9 @@
       "emptySource": "Please enter the source name.",
       "newSourcePlaceholder": "Enter a new external vote source (e.g. Facebook)",
       "sourceHeaderCell": "Source",
-      "noPollAvailable": "No poll available."
+      "noPollAvailable": "No poll available.",
+      "deleteSource": "Delete source \"{{source}}\"",
+      "votesFor": "Votes for \"{{answer}}\" from {{source}}"
     },
     "pollList": {
       "closedAt": "Closed at",
@@ -1979,7 +2845,9 @@
       "fingerprint": "Fingerprint",
       "deleteItems": "Delete items",
       "userIdInfo": "Only filled in if the person was logged in when voting. Empty for anonymous votes.",
-      "fingerprintInfo": "An anonymous code derived from the voter's internet connection and browser. Many votes with the same fingerprint probably come from the same device; you can select and delete them."
+      "fingerprintInfo": "An anonymous code derived from the voter's internet connection and browser. Many votes with the same fingerprint probably come from the same device; you can select and delete them.",
+      "selectAll": "Select all votes",
+      "selectVote": "Select vote from {{date}}"
     },
     "pollStateIndication": {
       "closed": "Poll closed",
@@ -1996,7 +2864,33 @@
     "richtext": {
       "menuBar": {
         "paragraph": "Paragraph",
-        "heading": "Heading {{level}}"
+        "heading": "Heading {{level}}",
+        "label": "Formatting",
+        "textStyle": "Text style",
+        "formatting": "Text formatting",
+        "undo": "Undo",
+        "redo": "Redo",
+        "bold": "Bold",
+        "italic": "Italic",
+        "underline": "Underline",
+        "strike": "Strikethrough",
+        "subscript": "Subscript",
+        "superscript": "Superscript",
+        "textColor": "Text color",
+        "backgroundColor": "Background color",
+        "lists": "Lists",
+        "bulletList": "Bulleted list",
+        "orderedList": "Numbered list",
+        "alignment": "Alignment",
+        "alignLeft": "Align left",
+        "alignCenter": "Align center",
+        "alignRight": "Align right",
+        "link": "Link",
+        "editLink": "Edit link",
+        "table": "Insert table",
+        "codeBlock": "Code block",
+        "blockquote": "Quote",
+        "invisibleCharacters": "Show invisible characters"
       },
       "link": {
         "title": "Link text with",
@@ -2014,6 +2908,22 @@
         "variantButtonMain": "Button (main)",
         "variantButtonSecondary": "Button (secondary)"
       },
+      "table": {
+        "label": "Table",
+        "addColumnBefore": "Insert column left",
+        "addColumnAfter": "Insert column right",
+        "deleteColumn": "Delete column",
+        "addRowBefore": "Insert row above",
+        "addRowAfter": "Insert row below",
+        "deleteRow": "Delete row",
+        "mergeCells": "Merge cells",
+        "splitCell": "Split cell",
+        "headerCell": "Header cell",
+        "columns": "Columns",
+        "rows": "Rows",
+        "cells": "Cells"
+      },
+      "dragHandle": "Drag to move",
       "colorPicker": {
         "clear": "Clear color"
       },
@@ -2031,6 +2941,27 @@
     "save": "Save",
     "saveAndClose": "Save & Close",
     "settingList": {
+      "printIssues": "Print issues",
+      "printIssuesPerYear": "Issues per year (print)",
+      "printIssueNumbering": "Issue numbering",
+      "printIssueNumberingChoice": {
+        "perYear": "Per year: numbers start at 1 every year (6.26)",
+        "continuous": "Continuous: numbers run on across years (#117)"
+      },
+      "printIssueLabelFormat": "How an issue is written",
+      "printIssueLabelFormatPreview": "Preview",
+      "printIssueLabelFormatError": {
+        "unknownPlaceholder": "Unknown placeholder: use {range}, {number}, {yy} and {yyyy}.",
+        "noNumber": "The template needs the number: {range} or {number}.",
+        "noYear": "With numbers per year, the template needs the year: {yy} or {yyyy}.",
+        "tooLong": "40 characters at most."
+      },
+      "printIssueCounting": "How printed issues are counted",
+      "printIssueCountingChoice": {
+        "perPeriod": "Per period: every issue while it runs, missing ones follow after the end",
+        "perCopy": "Per copy: stops once the period received its number, even while the subscription runs; missing ones follow"
+      },
+      "issues": "issues",
       "activeSubscriptionsApiPublic": "Make the active subscriptions API accessible by the public",
       "allowCommentEditing": "Allow comment editing",
       "allowGuestCommentRating": "Allow guest ratings on comments",
@@ -2066,6 +2997,15 @@
       "newArticlePaywall": "Freshly created articles will require a subscription by default",
       "subscriptionPlans": "Subscription Plans",
       "subscriptionUpgradeModel": "On upgrade, bill the full price difference (instead of the pro-rated remaining credit)",
+      "feeds": "Feeds",
+      "feedPaywalledContent": "Paywalled articles in RSS, Atom and JSON feeds",
+      "feedPaywalledContentChoice": {
+        "lead": "Lead only",
+        "visible": "The part shown before the paywall",
+        "full": "The whole text"
+      },
+      "subscriptionExtendWindowDays": "Renewal window (days before the end)",
+      "paymentMethodChangeExpiryDays": "Payment method change waiting time (days)",
       "warnings": {
         "askOperators": "Warning: changing one or more of the settings may break the page or have other unpredictable consequences. If you are unsure, please try talking to the operators first. If you are sure, feel free to continue.",
         "guestCommenting": "Allow guest visitors (not logged in) to write and publish comments on articles.",
@@ -2076,12 +3016,26 @@
         "newArticlePeering": "Will not affect already created articles",
         "newArticlePaywall": "Will not affect already created articles",
         "subscriptionUpgradeModel": "When enabled, an upgrade always charges the difference between the new and current plan price, regardless of how much time is left in the current period. When disabled, only the unused (pro-rated) remainder of the current period is credited.",
-        "sessionTtlDays": "How long a login stays valid before signing in again is required. Applies from the next login; sessions already open keep their lifetime."
+        "feedPaywalledContent": "Free articles always appear in the feeds with their whole text. This setting applies to articles behind an active paywall. Feeds are read by the Swiss media database (SMD) and feed readers, among others; changes show within ten minutes.",
+        "sessionTtlDays": "How long a login stays valid before signing in again is required. Applies from the next login; sessions already open keep their lifetime.",
+        "emailQualityUnresponsiveAfterDays": "An email address counts as “unresponsive” when this many days passed without a login or a click in a mail, although mails were delivered. Re-evaluated nightly and via “Refresh statuses”.",
+        "emailQualityMinMailsForUnresponsive": "This many mails must have been delivered to the address before it can count as “unresponsive”.",
+        "emailQualityEvidenceWarnAfterDays": "After this many days without a delivery report from the mail service (webhook, poll, newsletter audience), the communication tool and the delivery channel page warn that the email status rests on logins alone."
       },
       "sessionTtlDays": "Session lifetime",
+      "emailQuality": "Email quality",
+      "emailQualityUnresponsiveAfterDays": "“Unresponsive” after … days",
+      "emailQualityMinMailsForUnresponsive": "… delivered mails",
+      "emailQualityEvidenceWarnAfterDays": "Warn without delivery reports after … days",
       "info": {
+        "printIssuesPerYear": "How many printed issues a yearly subscription is worth. Readers whose paid period ends stay in the print exports until they received that many. 0 switches the rule off until the import has brought in the earlier issues of the year. Whether a running period may get more is up to the counting below.",
+        "printIssueNumbering": "Per year, numbering starts again every year, so an issue is called e.g. 6.26. Continuous numbers run on across years (e.g. #117); an issue’s year follows from its ship day.",
+        "printIssueLabelFormat": "How an issue is written in the list, in file names and in bexio. Placeholders: {range} = the number, «3/4» for a double issue; {number} = the first number only; {yy} = two-digit year; {yyyy} = four-digit year. Single-copy orders in bexio must name the issue this way (e.g. «Einzelheft #117»).",
+        "printIssueCounting": "Per period, a subscription gets every issue published during its paid period, even more than promised. Per copy, every delivered copy counts: once the running period has its number, the subscription gets no further issue until its next period (skipped as «Quota received»). Either way, missing copies follow after the period ends. Applies to bexio subscriptions too, and only while «Issues per year» is above 0.",
         "allowCommentEditing": "Readers can still change the text of their own comments after posting them.",
         "commentCharLimit": "Maximum number of characters a comment may contain. Longer comments cannot be submitted.",
+        "subscriptionExtendWindowDays": "How many days before a subscription ends readers see \"Renew now\" in their profile. 30 = as before; 365 = any time, as long as no invoice is open.",
+        "paymentMethodChangeExpiryDays": "How many days a started payment method change waits for the open invoice to be paid or for the payment provider to confirm it. After that it expires and the subscription keeps its current payment method.",
         "newSubscriptionsApiPublic": "Makes the new subscriptions of a chosen period available via the public API without login, e.g. for live figures on your website. The data is anonymised. Leave it off if you don't need it.",
         "activeSubscriptionsApiPublic": "Makes all currently active subscriptions available via the public API without login, e.g. for live figures on your website. The data is anonymised. Leave it off if you don't need it.",
         "renewingSubscriptionsApiPublic": "Makes the subscriptions that renew in a chosen period available via the public API without login, e.g. for live figures on your website. The data is anonymised. Leave it off if you don't need it.",
@@ -2090,15 +3044,81 @@
         "revenueApiPublic": "Makes the revenue from paid invoices of a chosen period available via the public API without login, e.g. for live figures on your website. The data is anonymised. Leave it off if you don't need it.",
         "loginMinutes": "How long login links sent by e-mail stay valid, in minutes (60 = 1 hour, 1440 = 1 day, 10080 = 1 week). After that, a new link must be requested.",
         "passwordToken": "How long the e-mail link for resetting a password stays valid, in minutes (60 = 1 hour, 1440 = 1 day).",
-        "peerToken": "How long to wait for partner media (peers) when loading their articles, in milliseconds (1000 = 1 second). After that, the request is cancelled."
-      }
+        "peerToken": "How long to wait for partner media (peers) when loading their articles, in milliseconds (1000 = 1 second). After that, the request is cancelled.",
+        "printExportDefaults": "What a new print issue starts from. Adjustable per issue; every delivery keeps the options it was computed with.",
+        "printBexioKinds": "How the print list recognises orders in bexio. «Period»: the keyword starts the description of the contact link (e.g. «NW Geschenkabo»), the period is in the invoice title (year «2027» or «15.03.2026–14.03.2027»); every linked person receives one copy. «Issue»: the keyword starts an invoice position, followed by the issue (e.g. «Einzelheft 6.26»); the position's quantity counts."
+      },
+      "printExportDefaults": "Print list: default options",
+      "printBexioKinds": "bexio delivery types"
     },
     "automaticMails": {
-      "title": "Automatic emails",
-      "intro": "Here you decide which email template goes out automatically for which event. Pick a template per event – or leave it on “Do not send an email” if nothing should go out. The ⓘ icon explains every event.",
+      "title": "Automated messages",
       "example": "Example: {{example}}"
     },
     "subscriptionFlow": {
+      "overview": {
+        "back": "All flows & automated messages",
+        "title": "Messages for subscription flows",
+        "intro": "A flow decides which message goes out automatically for which subscription event. The default flow applies to all subscriptions. A member plan can have flows of its own for some of its subscriptions, and a flow can be for some subscriptions of all member plans: such a flow replaces the default flow for the affected subscriptions completely. If several flows are defined, they are applied in this order: 1. flows for a specific member plan → 2. flows for all member plans → 3. the default flow. In the table of flows, this is the direction “from the bottom up”. As soon as a flow matches a subscription, that flow is applied and the matching stops. Flows “further up” in the list are therefore never applied to that subscription.",
+        "flow": "Flow for member plan",
+        "defaultFlow": "All → default flow",
+        "appliesTo": "Applies to",
+        "defaultApplies": "All subscriptions without a flow of their own",
+        "subscriptions": "Affected subscriptions",
+        "events": "Messages",
+        "eventsValue": "{{sending}} of {{total}} events",
+        "letterEvents": "Of these by letter",
+        "memberPlan": "Member plan",
+        "createIntro": "Choose the member plan – or “All member plans” – and the subscriptions the new flow applies to. Which messages it sends is set on its page afterwards.",
+        "deleteTitle": "Delete the flow of “{{memberPlan}}”?",
+        "renewal": {
+          "true": "with automatic renewal",
+          "false": "without automatic renewal"
+        },
+        "noMemberPlan": "No member plan",
+        "allMemberPlans": "All member plans",
+        "subscriptionsSum": "Affected subscriptions ({{sum}})",
+        "subscriptionsHint": "Running subscriptions, and ended ones while their flow still sends them a message. Switching a flow on or off can therefore change the sum: an ended subscription may move from a flow with later messages to one without.",
+        "active": "Active",
+        "switchOff": "Switch flow off",
+        "switchOn": "Switch flow on",
+        "deactivateTitle": "Switch flow off?",
+        "activateTitle": "Switch flow on?",
+        "deactivateQuestion": "The {{count}} subscriptions handled by this flow will then be handled by other flows.",
+        "activateQuestion": "This flow will then take over {{count}} subscriptions from other flows.",
+        "tabs": {
+          "flows": "Subscription flows ({{count}})",
+          "account": "Account & login"
+        },
+        "group": {
+          "default": "Default",
+          "allMemberPlans": "For all member plans",
+          "memberPlan": "Member plan “{{memberPlan}}”"
+        },
+        "any": {
+          "paymentMethods": "any payment method",
+          "periodicities": "any term",
+          "renewal": "with or without auto renewal"
+        },
+        "warnings": {
+          "noMemberPlan": "The member plan of this flow was deleted. As long as this flow exists, no automated message is sent – delete it.",
+          "matchesNothing": "Applies to no subscription: a payment method, term or renewal is missing.",
+          "notOffered": "No longer offered by the member plan: {{values}}. This flow only applies to already existing subscriptions."
+        }
+      },
+      "earliestDay": {
+        "anyTerm": "{{days}} days before the subscription ends at the earliest: this flow applies to subscriptions of any term, including the shortest. Narrow it to longer terms so it can start earlier.",
+        "byConditions": "{{days}} days before the subscription ends at the earliest: this flow applies to subscriptions with the term “{{periodicity}}”. An even earlier invoice date would exceed the length of the subscription term.",
+        "defaultFlow": "{{days}} days before the subscription ends at the earliest: the default flow applies to every subscription without a flow of its own, including those with the shortest term. A flow for longer terms only can start earlier."
+      },
+      "flow": "Flow",
+      "planFlowDescription": "This flow completely replaces the default flow for the subscriptions of its member plan that match the filter criteria defined below.",
+      "allPlansFlowDescription": "This flow completely replaces the default flow for the subscriptions of all member plans that match the filter criteria defined below. Where a member plan has a flow of its own for such subscriptions, that one comes first.",
+      "inactiveNotice": "This flow is switched off. Its subscriptions get the messages of the next matching flow.",
+      "openConditionsHint": "An empty field does not narrow: the flow then applies to any value. At least one field must be filled in.",
+      "planFlowDescriptionFor": "This flow completely replaces the default flow for the subscriptions of the member plan “{{memberPlan}}” that match the filter criteria defined below.",
+      "noFallback": "Events without a template send nothing – the default flow does not step in.",
+      "notFound": "This flow does not exist (any more).",
       "subscribe": "Subscription started",
       "renewal_success": "Renewal successful",
       "renewal_failed": "Renewal failed",
@@ -2109,15 +3129,21 @@
       "custom": "Custom event",
       "settings": "Subscription flow settings",
       "edit": "Edit subscription flow",
-      "settingsDescription": "These settings apply to this subscription plan only and override the automatic emails.",
       "addNew": "Create new flow",
       "dayWithNumber": "day {{day}}",
       "days": "days",
       "savedChange": "Change successfully saved",
       "add": "Add",
       "paymentMethod": "Payment method",
-      "periodicity": "Periodicity",
+      "periodicity": "Term",
       "autoRenewal": "Auto renewal?",
+      "legacy": "Legacy subscriptions",
+      "legacyHint": "Legacy: imported and not paid for here yet. A flow for legacy subscriptions only needs every mail set up itself; the default flow does not fill in missing ones.",
+      "legacyFilter": {
+        "all": "All subscriptions",
+        "only": "Legacy subscriptions only",
+        "none": "Without legacy subscriptions"
+      },
       "booleanFilter": {
         "true": "Yes",
         "false": "No"
@@ -2126,7 +3152,7 @@
       "deletePermanently": "Delete permanently",
       "dropHere": "Drop here",
       "filters": "Filters",
-      "filtersDescription": "Defines which subscriptions this flow applies to: subscription plan, payment method, periodicity and auto renewal.",
+      "filtersDescription": "Defines which subscriptions this flow applies to: subscription plan, payment method, term and auto renewal.",
       "filtersExample": "Yearly subscriptions paid by credit card only.",
       "subscriptionEvents": "Subscription events",
       "subscriptionEventsDescription": "Emails that go out immediately when something happens to a subscription. They are not tied to a date.",
@@ -2139,8 +3165,7 @@
       "addMail": "Add email",
       "deleteMail": "Remove email",
       "defaultFlow": "Default flow",
-      "defaultFlowDescription": "Applies to every subscription no other flow matches. Changes here also apply under «Automatic emails».",
-      "flowNumber": "Flow {{number}}",
+      "defaultFlowDescription": "Applies to every subscription no other flow matches.",
       "newFlow": "New flow",
       "newDayTitle": "New day in the timeline",
       "newDayHint": "Negative number = before the subscription ends, positive number = after.",
@@ -2173,7 +3198,8 @@
           "description": "Goes out when a subscription is canceled – either by the person on the website or by you in the editor. Cancellation because of an unpaid invoice is handled by the timeline.",
           "example": "“Sorry to see you go – your subscription runs until 31 December.”"
         }
-      }
+      },
+      "moveMail": "Move «{{title}}»"
     },
     "subscriptionList": {
       "filter": {
@@ -2208,11 +3234,16 @@
       }
     },
     "systemMails": {
-      "title": "Account & login",
+      "title": "Messages for account & login events",
       "sectionDescription": "Emails around the user account. They are triggered by something the person does – no matter whether they have a subscription.",
       "sectionExample": "Someone registers → the welcome email goes out right away.",
-      "sendTest": "Send test to me",
+      "sendTest": "Send test email to me",
       "testSent": "Test email sent to you",
+      "columns": {
+        "event": "Event type",
+        "userAction": "User action",
+        "template": "Message template"
+      },
       "events": {
         "account_creation": "Registration",
         "login_link": "Login link",
@@ -2222,27 +3253,27 @@
       },
       "eventInfo": {
         "account_creation": {
-          "short": "A new account was created.",
+          "userAction": "Signs up, or gets an account when buying a subscription",
           "description": "Goes out as soon as a person registers or gets an account while buying a subscription.",
           "example": "“Welcome – your account is ready.”"
         },
         "login_link": {
-          "short": "Log in without a password.",
+          "userAction": "Requests a login link",
           "description": "Goes out when a person wants to log in via a link instead of typing a password. The email has to contain the login link.",
           "example": "“Log in with a single click.”"
         },
         "password_reset": {
-          "short": "Password forgotten.",
-          "description": "Goes out when a person clicks “Forgot password”. The email has to contain the link for setting a new password.",
+          "userAction": "An admin or author clicks “Forgot password” on the editor login",
+          "description": "Goes out when someone clicks “Forgot password” on the editor login – it exists only there, not on the website. So it concerns admins, authors and other editor users. The email must contain the link for setting a new password.",
           "example": "“Set a new password here.”"
         },
         "email_change": {
-          "short": "Confirm the new address.",
+          "userAction": "Changes their email address",
           "description": "Goes to the new address when someone changes their email address. The change only takes effect after the confirmation.",
           "example": "“Please confirm your new email address.”"
         },
         "test_mail": {
-          "short": "For your own tests only.",
+          "userAction": "None – for your own tests only",
           "description": "Never sent to readers automatically. Use this template to try out the mail delivery yourself.",
           "example": "“Test mail – if you can read this, sending works.”"
         }
@@ -2293,8 +3324,6 @@
     },
     "untitled": "Untitled",
     "userConsents": {
-      "deleteTitle": "Delete user consent?",
-      "deleteBody": "Do you want to delete the consent «{{name}}» of {{user}} permanently?",
       "consentName": "Consent name",
       "consentSlug": "Consent slug",
       "create": "Create new user consent",
@@ -2303,10 +3332,11 @@
       "titleEdit": "Edit User Consent",
       "user": "User",
       "value": "Value",
-      "uniqueConstraint": "A user consent with slug '{{slug}}' already exists. Please choose a different slug."
+      "uniqueConstraint": "A user consent with slug '{{slug}}' already exists. Please choose a different slug.",
+      "deleteTitle": "Delete user consent?",
+      "deleteBody": "Do you want to delete the consent «{{name}}» of {{user}} permanently?"
     },
     "userCreateOrEditView": {
-      "addressTitle": "Address",
       "active": "Active",
       "cancel": "Cancel",
       "city": "City",
@@ -2314,6 +3344,7 @@
       "confirm": "Confirm",
       "country": "Country",
       "createNewUser": "Create new user",
+      "emailQuality": "Email status: {{level}} – {{reason}}, since {{since}}",
       "deleteUser": "Delete User?",
       "email": "Email",
       "errorCreatingUser": "User could not be created. Unexpected error: {{error}}",
@@ -2331,6 +3362,7 @@
       "totpExemptInfo": "This user is exempt from the two-factor authentication requirement.",
       "totpExemptLabel": "Exempt from 2FA requirement",
       "totpExemptWarning": "⚠️ SECURITY WARNING ⚠️\n\nYou are about to DISABLE the two-factor authentication requirement for this user!\n\nThis significantly reduces the security of this account. The user will be able to log in to the editor with only a password, without any second factor.\n\nThis should only be used in exceptional circumstances.\n\nAre you sure you want to proceed?",
+      "managedByWepublishLogin": "This account belongs to We.Publish staff and is managed by the We.Publish login. It cannot be changed, deactivated or deleted here.",
       "properties": "Properties",
       "resetPassword": "Reset Password",
       "resetPasswordFor": "Reset the password for {{userName}}",
@@ -2355,13 +3387,25 @@
       "activeInfo": "Inactive users can no longer log in, neither on the website nor in the editor.",
       "flairInfo": "Short description of the person's role, e.g. \"Editor-in-chief\". It is shown next to their name in comments on the website.",
       "propertiesInfo": "Additional data as key and value, e.g. from imports. Public properties can also be read by the website, private ones only in the editor.",
-      "userRolesInfo": "Roles define the permissions of this person, e.g. what they may see and do in the editor."
+      "userRolesInfo": "Roles define the permissions of this person, e.g. what they may see and do in the editor.",
+      "addressTitle": "Address"
     },
     "userList": {
       "overview": {
         "amountOfSubscriptions": "{{amount}} subscriptions",
         "createdAt": "Created",
         "createdAtDate": "{{createdAtDate, ccc PP p}}",
+        "emailQuality": "Email status",
+        "emailQualitySince": "Email status since",
+        "emailQualitySinceDate": "{{emailQualitySinceDate, PP}}",
+        "emailSegments": {
+          "active": "Active",
+          "unknown": "Unknown",
+          "unresponsive": "Unresponsive",
+          "dead": "Undeliverable",
+          "placeholder": "Placeholder",
+          "deadHint": "Bounce, invalid address, spam complaint or unsubscribed at the mail provider"
+        },
         "firstName": "First Name",
         "subscriptionStatus": {
           "Active": "Active",
@@ -2371,6 +3415,8 @@
           "Expired": "Expired"
         },
         "subscriptionWithStatus": "{{name}} – {{status}}",
+        "subscriptionWithStatusAndIssues": "{{name}} – {{status}} ({{received}} / {{entitled}} issues)",
+        "printIssuesOwed": "Issues owed",
         "modifiedAt": "Last modified",
         "modifiedAtDate": "{{modifiedAtDate, ccc PP p}}",
         "name": "Name",
@@ -2379,6 +3425,7 @@
         "oneSubscription": "1 subscription",
         "resetPassword": "Reset Password",
         "resetTotp": "Reset 2FA",
+        "managedByWepublishLogin": "We.Publish account",
         "resetTotpTitle": "Reset Two-Factor Authentication",
         "resetTotpConfirmation": "Are you sure you want to reset the two-factor authentication for {{name}}? They will need to set up 2FA again on their next login.",
         "totpResetSuccess": "Two-factor authentication has been reset successfully.",
@@ -2411,6 +3458,14 @@
       }
     },
     "userSubscriptionEdit": {
+      "paymentMethodChange": {
+        "pending": "The reader is switching to {{paymentMethod}}: {{waitingFor}}. Until then the current payment method stays. The change expires on {{expiresAt, PP}}.",
+        "waitingFor": {
+          "invoicePayment": "waiting for the open invoice to be paid",
+          "authorization": "waiting for the payment provider to confirm it",
+          "immediate": "applied straight away"
+        }
+      },
       "autoRenew": "Auto Renew",
       "autoRenewDescription": "Renew the subscription automatically",
       "createTitle": "Create Subscription",
@@ -2438,6 +3493,10 @@
           "activated": "Deactivate subscription"
         },
         "willBeDeactivated": "The subscription will be deactivated on {{date, ccc PP p}}"
+      },
+      "imported": {
+        "legacy": "Legacy subscription: imported on {{date, PP}} and not paid for here yet.",
+        "paidHere": "Imported on {{date, PP}}; has since been paid for here."
       },
       "revertUpgrade": {
         "title": "Undo upgrade",
@@ -2468,9 +3527,17 @@
       "startsAt": "Subscription Start",
       "uniqueSubscription": "Unique Subscription",
       "uniqueSubscriptionHelpText": "A user can only purchase one subscription per unique subscription plan. Manual renewal by the user is not possible. Automatic renewal is possible.",
-      "paidUntilInfo": "Set automatically as soon as an invoice is paid. The subscription is paid up to this date."
+      "paidUntilInfo": "Set automatically as soon as an invoice is paid. The subscription is paid up to this date.",
+      "firstPrintIssueFrom": "First printed issue from",
+      "firstPrintIssueFromInfo": "«Abo-Start»: the first printed issue is the first one shipped on or after this day. Set when subscribing on the website (current issue: its ship day; upcoming: the day after). Empty: every issue from the subscription start."
     },
     "userSubscriptionList": {
+      "printIssuesReceived": "{{received}} / {{entitled}} issues",
+      "printIssue": "{{label}} · {{date}} · {{batch}}, handed over {{deliveredAt}}",
+      "printList": "Print list",
+      "printSupplement": "Supplement {{number}}",
+      "printIssueCountsAs": "counts {{count}}×",
+      "printIssues": "Print issues received",
       "periodRange": "Period",
       "table": {
         "active": "Active",
@@ -2515,7 +3582,7 @@
       "noAutoRenew": "Subscription expires, no automatic renewal",
       "noDeactivation": "No deactivation.",
       "paidUntil": "Paid until {{date}}",
-      "paymentPeriodicity": "Payment periodicity: {{paymentPeriodicity}}",
+      "paymentPeriodicity": "Payment interval: {{paymentPeriodicity}}",
       "periodAmount": "Amount: {{amount}} {{currency}}",
       "periodCreatedAt": "Created at {{date}}",
       "periodEndsAt": "until {{date}}",
@@ -2538,6 +3605,62 @@
       "blockTypesPlaceholder": "Available for block types",
       "noStyle": "No style"
     },
+    "articleTemplates": {
+      "list": {
+        "action": "Action",
+        "copy": "Copy",
+        "title": "Article Templates",
+        "newTemplate": "New Article Template",
+        "name": "Name",
+        "noName": "No name",
+        "info": "Article templates define the content and metadata a new article starts with. Changing a template does not affect articles that have already been created from it."
+      },
+      "edit": {
+        "loadingTemplate": "Loading template…",
+        "loadingArticle": "Loading article…",
+        "copyName": "{{name}} (Copy)",
+        "name": "Name",
+        "backToList": "Back to list",
+        "metadata": "Metadata",
+        "saved": "Saved",
+        "created": "Created",
+        "new": "New",
+        "editing": "Editing",
+        "empty": "This template has no blocks yet. Add the first one with +."
+      },
+      "delete": {
+        "title": "Delete article template?",
+        "body": "Do you really want to delete the article template \"{{name}}\"? Articles created from it are not affected."
+      }
+    },
+    "pageTemplates": {
+      "list": {
+        "action": "Action",
+        "copy": "Copy",
+        "title": "Page Templates",
+        "newTemplate": "New Page Template",
+        "name": "Name",
+        "noName": "No name",
+        "info": "Page templates define the content and metadata a new page starts with. Changing a template does not affect pages that have already been created from it."
+      },
+      "edit": {
+        "loadingTemplate": "Loading template…",
+        "loadingPage": "Loading page…",
+        "copyName": "{{name}} (Copy)",
+        "name": "Name",
+        "backToList": "Back to list",
+        "metadata": "Metadata",
+        "saved": "Saved",
+        "created": "Created",
+        "new": "New",
+        "editing": "Editing",
+        "empty": "This template has no blocks yet. Add the first one with +."
+      },
+      "delete": {
+        "title": "Delete page template?",
+        "body": "Do you really want to delete the page template \"{{name}}\"? Pages created from it are not affected."
+      }
+    },
     "blockTemplates": {
       "list": {
         "title": "Block Templates",
@@ -2558,11 +3681,14 @@
         "editing": "Editing",
         "saveConfirmMessage": "Saving updates this template's content right away in every article and page that uses it, including published ones.",
         "saveConfirmTitle": "Save template?",
-        "created": "Created"
+        "created": "Created",
+        "empty": "This template has no blocks yet. Add the first one with +."
       }
     },
     "yes": "Yes",
     "memberplanForm": {
+      "printIssuesPerPeriod": "Printed issues per period",
+      "printIssuesPerPeriodHelpText": "How many printed issues a subscription paid «{{periodicity}}» is guaranteed to receive. Empty: computed pro rata from the value configured under <i>Settings > Settings > Print issues > «Issues per year (print)»</i>. 0: subscriptions with this payment interval receive no printed issues.",
       "trialSubscription": "Advanced settings",
       "configureTrialBtn": "Configure for trial subscriptions",
       "extendableToggle": "Extendable",
@@ -2609,18 +3735,21 @@
       "periodicityPricingCustomHelp": "Off: the prices are derived from the monthly price. On: you set your own prices for this payment interval, e.g. for a yearly discount."
     },
     "subscriptionEditView": {
-      "detailsTitle": "Plan and payment",
-      "renewalTitle": "Term and renewal",
       "trialSubscriptionConfigured": "This subscription is configured as a trial subscription.",
       "nonExtendableNotCompatibleWithAutoRenew": "An automatically renewing subscription must be renewable. Change one of these parameters.",
       "configureAsTrialSubscription": "Configure as a trial subscription",
       "subscriptionTrialNotPossible": "The subscription cannot be configured as a trial subscription. To do so, change the settings of the subscription plan.",
       "extendableWasChanged": "The “Extendable” option has been adjusted according to the subscription plan.",
       "extendModalTitle": "Extend your subscription early?",
-      "extendModalBody": "The subscription will be extended early for the next possible period. An invoice will be issued."
+      "extendModalBody": "The subscription will be extended early for the next possible period. An invoice will be issued.",
+      "detailsTitle": "Plan and payment",
+      "renewalTitle": "Term and renewal"
     },
     "subscriptionListFilter": {
-      "extendable": "Extendable"
+      "extendable": "Extendable",
+      "legacy": "Legacy subscription",
+      "legacyHint": "Imported and not paid for here yet",
+      "legacyAll": "All"
     },
     "resources": {
       "teaserType": {
@@ -2705,12 +3834,6 @@
       }
     },
     "audienceFilter": {
-      "resolution": "Resolution",
-      "range": "Range",
-      "rangeCustom": "Custom",
-      "view": "View",
-      "dateRange": "From – to",
-      "subscriptionPlans": "Subscription plans",
       "copyPermalink": "Copy permalink",
       "permalinkCopied": "Permalink with a fixed date range copied to the clipboard",
       "permalinkCopyFailed": "Could not copy the permalink",
@@ -2733,6 +3856,12 @@
       "rangeNextMonth": "Next Month",
       "rangeNextQuarter": "Next Quarter",
       "rangeNextYear": "Next Year",
+      "resolution": "Resolution",
+      "range": "Range",
+      "rangeCustom": "Custom",
+      "view": "View",
+      "dateRange": "From – to",
+      "subscriptionPlans": "Subscription plans",
       "rangeFrom": "From",
       "rangeTo": "To"
     },
@@ -2741,6 +3870,7 @@
         "noActivityDay": "No subscription activity on this day",
         "noActivityMonth": "No subscription activity in this month",
         "flowsTitle": "Gains and losses",
+        "keyboardHint": "Use the arrow keys to step through the dates. The table view of the audience dashboard lists the same figures.",
         "net": "Net",
         "since": "since {{date}}",
         "flowsInfo": "Each bar shows how many subscriptions were added (above the line) or lost (below the line) per day or month. Hover over a bar to see the details and the net change."
@@ -2750,9 +3880,9 @@
           "totalActiveSubscriptionCount": "Subscriptions that were active and paid on the reporting date, or that will be paid and potentially still be active in the future.",
           "overdueSubscriptionCount": "Renewed subscriptions for which payment is due and outstanding. Subscriptions created for the first time that have not been paid for are not included.",
           "renewedSubscriptionCount": "Subscriptions that have been renewed and paid for another period.",
-          "createdSubscriptionCount": "Completely new and paid subscriptions with only one period so far.",
-          "deactivatedSubscriptionCount": "Subscriptions that have been deactivated/canceled and not renewed.",
-          "replacedSubscriptionCount": "Subscriptions that have been replaced by another (e.g. trial subscriptions).",
+          "createdSubscriptionCount": "Completely new and paid subscriptions with only one period so far. Subscriptions that replace another one (upgrades) are not included.",
+          "deactivatedSubscriptionCount": "Subscriptions that have been deactivated/canceled and not renewed. Subscriptions replaced by an upgrade are not included.",
+          "replacedSubscriptionCount": "Subscriptions that have been replaced by another, e.g. through an upgrade. The replaced subscription does not count as deactivated, the new one not as new.",
           "predictedSubscriptionRenewalCount": "Number of subscriptions that are ready to be renewed at the end of their term.\n First-time subscriptions vs. \n Subscriptions with a history of renewal (subsequent renewals)\n Renewals are shown from the start of the selected period (or the current date, if the period starts in the past) \n Renewals are represented by the number of currently paid and active subscriptions set to auto-renew.",
           "endingSubscriptionCount": "Subscriptions that will expire at the end of their term, excluding those set to auto-renew."
         },
@@ -2808,8 +3938,8 @@
       "showUsers": "Show details",
       "byDate": "By",
       "totalNewSubscriptionsInfo": "Sum of replaced, new, and renewed subscriptions. Only the active columns are summed.",
-      "renewalRateInfo": "Share of subscriptions that were renewed at the end of their term. Replaced, renewed, and deactivated subscriptions are included. Renewed unpaid subscriptions reduce the renewal rate until they are paid.",
-      "cancellationRateInfo": "Share of subscriptions that were not renewed but canceled at the end of their term. Replaced, renewed, and deactivated subscriptions are included. Renewed unpaid subscriptions increase the cancellation rate until they are paid.",
+      "renewalRateInfo": "Share of subscriptions that were renewed at the end of their term, counted on the day of the decision. Renewed, replaced, and deactivated subscriptions are included; an upgrade counts once as a renewal. Renewed unpaid subscriptions reduce the renewal rate until they are paid.",
+      "cancellationRateInfo": "Share of subscriptions that were not renewed but canceled at the end of their term, counted on the day of the decision. Renewed, replaced, and deactivated subscriptions are included; an upgrade counts once as a renewal. Renewed unpaid subscriptions increase the cancellation rate until they are paid.",
       "predictedSubscriptionRenewalCountPerDay": {
         "highProbabilityInfo": "Paid subscriptions with automatic renewal that have already been renewed at least once and are due for renewal again at the end of their term.",
         "lowProbabilityInfo": "Paid subscriptions with automatic renewal that are due for renewal for the first time at the end of their first term."
@@ -2926,7 +4056,9 @@
         "memberPlans": "Subscription plans",
         "activeInfo": "Only active goodies are offered to readers when they take out a subscription.",
         "stockInfo": "Total number of pieces you can give away. Once all of them are taken, the goodie is no longer offered. Leave empty for an unlimited number.",
-        "memberPlansInfo": "The goodie is only offered with these subscription plans."
+        "memberPlansInfo": "The goodie is only offered with these subscription plans.",
+        "paymentPeriodicities": "Payment periodicities",
+        "paymentPeriodicitiesInfo": "The goodie is only offered with these payment periodicities, e.g. only with a 2-year subscription. Leave empty to offer it with every periodicity of the subscription plan."
       },
       "overview": {
         "title": "Goodies",
@@ -2942,6 +4074,159 @@
         "areYouSureBody": "The goodie \"{{ goodie }}\" will be deleted permanently and cannot be undone.",
         "areYouSureConfirmation": "Delete goodie",
         "availableStockInfo": "How many pieces can still be given away: the stock minus the goodies already chosen by subscribers. ∞ means unlimited."
+      }
+    },
+    "giftCodeOffer": {
+      "navbar": "Gift offers",
+      "form": {
+        "createTitle": "Create gift offer",
+        "editTitle": "Edit gift offer \"{{ offer }}\"",
+        "name": "Name",
+        "description": "Description",
+        "image": "Image",
+        "active": "Active",
+        "memberPlan": "Subscription plan",
+        "periodicity": "Duration",
+        "periodicityHelp": "Only durations the subscription plan has a price for can be chosen.",
+        "price": "Price",
+        "priceHelp": "What the buyer pays for the gift",
+        "priceSameAsPlan": "Same price as subscribing",
+        "priceBelowPlan": "Cheaper than subscribing (plan price {{ price }})",
+        "priceAbovePlan": "More expensive than subscribing (plan price {{ price }})",
+        "priceInvalid": "Enter a price above 0",
+        "redemptionWindowMonths": "Redeemable for (months)",
+        "redemptionWindowMonthsHelp": "Counted from the payment. Leave empty to let the code be redeemed at any time.",
+        "redemptionWindowMonthsInvalid": "Enter a whole number of at least 1",
+        "paymentMethods": "Payment methods",
+        "paymentMethodsHelp": "Buyers can pay for the gift with these methods. Not every payment provider supports single purchases.",
+        "paymentMethodsRequired": "Choose at least one payment method",
+        "allowDiscountCodes": "Allow discount codes",
+        "allowDiscountCodesHelp": "Buyers can enter a discount code for this member plan when buying the gift.",
+        "autoRenew": "Renew automatically",
+        "autoRenewHelp": "The subscription started with a code renews automatically once the gift period ends.",
+        "autoRenewNotExtendable": "This member plan cannot be extended, so it cannot renew automatically.",
+        "renewalPaymentMethod": "Payment method for the renewal",
+        "renewalPaymentMethodHelp": "The member plan's payment methods for this duration.",
+        "renewalPaymentMethodRequired": "Choose the payment method for the renewal",
+        "sections": {
+          "details": "Offer",
+          "sale": "Sale",
+          "mails": "Emails",
+          "mailsDescription": "Without a template, no mail is sent. Documents attached to the template are filled in like the mail itself."
+        },
+        "purchaseMailTemplate": "Mail when bought",
+        "purchaseMailTemplateHelp": "Sent to the buyer once the payment is confirmed, with the code.",
+        "redemptionMailTemplate": "Mail when redeemed",
+        "redemptionMailTemplateHelp": "Sent to the reader who redeemed the code."
+      },
+      "overview": {
+        "title": "Gift offers",
+        "createOffer": "New gift offer",
+        "active": "Active",
+        "name": "Name",
+        "memberPlan": "Subscription plan",
+        "periodicity": "Duration",
+        "price": "Price",
+        "redemptionWindow": "Redeemable for",
+        "months_one": "{{ count }} month",
+        "months_other": "{{ count }} months",
+        "unlimited": "Unlimited",
+        "allowDiscountCodes": "Discount codes",
+        "autoRenew": "Renews automatically",
+        "paymentMethods": "Payment methods",
+        "modifiedAt": "Last edited",
+        "modifiedAtDate": "{{modifiedAt, ccc PP p}}",
+        "areYouSure": "Delete gift offer?",
+        "areYouSureBody": "The gift offer \"{{ offer }}\" will be deleted permanently. Offers that already have codes cannot be deleted; set them inactive instead.",
+        "areYouSureConfirmation": "Delete gift offer"
+      }
+    },
+    "giftCode": {
+      "navbar": "Gift codes",
+      "list": {
+        "title": "Gift codes",
+        "code": "Code",
+        "noCodeYet": "Not issued yet",
+        "status": "Status",
+        "unpaid": "Unpaid",
+        "paid": "Paid",
+        "buyer": "Buyer",
+        "redeemedBy": "Redeemed by",
+        "paidInvoice": "Paid invoice",
+        "paidInvoiceLink": "Invoice of {{date, PP}}",
+        "source": "Source",
+        "createdBy": "Creator",
+        "recipientName": "Recipient name",
+        "offer": "Offer",
+        "amount": "Amount",
+        "createdAt": "Created",
+        "issuedAt": "Issued",
+        "expiresAt": "Expires",
+        "redeemedAt": "Redeemed",
+        "canceledAt": "Canceled",
+        "date": "{{date, PP}}"
+      },
+      "filters": {
+        "search": "Code, recipient or buyer email",
+        "status": "Status",
+        "payment": "Payment",
+        "allPayments": "All",
+        "paid": "Paid",
+        "unpaid": "Unpaid",
+        "offer": "Offer",
+        "memberPlan": "Subscription plan",
+        "source": "Source",
+        "allSources": "All",
+        "createdAt": "Created between"
+      },
+      "status": {
+        "ordered": "Ordered",
+        "issued": "Issued",
+        "redeemed": "Redeemed",
+        "expired": "Expired",
+        "canceled": "Canceled"
+      },
+      "source": {
+        "purchase": "Purchase",
+        "admin": "Created by an admin"
+      },
+      "create": {
+        "open": "Create codes",
+        "title": "Create gift codes",
+        "body": "The codes are issued right away, without an invoice or payment, e.g. to hand out at events.",
+        "offer": "Offer",
+        "offerRequired": "Choose an offer",
+        "inactiveOffer": "inactive",
+        "count": "Number of codes",
+        "countHelp": "1 to 500 codes",
+        "countInvalid": "Enter a whole number from 1 to 500",
+        "recipientName": "Recipient name (optional)",
+        "recipientNameHelp": "Stored on every code. Leave empty for codes without a name.",
+        "recipientNameTooLong": "At most {{maximum}} characters",
+        "submit": "Create codes",
+        "createdTitle_one": "{{count}} gift code created",
+        "createdTitle_other": "{{count}} gift codes created",
+        "createdBody": "The codes are issued. You can also find them in the list.",
+        "copy": "Copy codes",
+        "copied": "Codes copied to the clipboard",
+        "close": "Done"
+      },
+      "cancellationReason": {
+        "manual": "Canceled by an editor",
+        "invoiceCanceled": "Not paid in time",
+        "chargeback": "Payment reversed"
+      },
+      "actions": {
+        "cancel": "Cancel gift code",
+        "markAsPaid": "Mark as paid"
+      },
+      "dialogs": {
+        "cancelTitle": "Cancel gift code?",
+        "cancelBody": "The gift code for {{ giftCode }} can no longer be redeemed. Handle refunds with the payment provider.",
+        "cancelConfirm": "Cancel gift code",
+        "markAsPaidTitle": "Mark as paid?",
+        "markAsPaidBody": "The invoice for {{ giftCode }} is marked as paid. If the code has not been issued yet, it is issued now. Only do this once the money has arrived.",
+        "markAsPaidConfirm": "Mark as paid"
       }
     },
     "paymentMethodEditPanel": {
@@ -2968,6 +4253,8 @@
       "trackingPixel": "Tracking Pixel",
       "analytics": "Hot & Trending Provider",
       "mailProvider": "Mail Provider",
+      "letterProvider": "Letter Provider",
+      "pdfRenderer": "PDF Renderer",
       "back": "Back to Integrations",
       "unknown": "Unknown Integration",
       "notFound": "Integration not found",
@@ -3014,6 +4301,7 @@
         "bexioInvoiceMailBodyNewMembership": "Invoice Mail Body (New Membership)",
         "bexioInvoiceMailBodyRenewalMembership": "Invoice Mail Body (Renewal Membership)",
         "bexioMarkInvoiceAsOpen": "Mark Invoice as Open",
+        "bexioContactSync": "Sync contacts to Bexio nightly",
         "bexioInvoiceTitleNewMembership": "Invoice Title (New Membership)",
         "bexioInvoiceTitleRenewalMembership": "Invoice Title (Renewal Membership)",
         "typeInfo": "The payment service this integration is connected to. It is set when the integration is created and cannot be changed.",
@@ -3034,9 +4322,43 @@
         "bexioInvoiceTitleInfo": "The title printed on the invoice. You can use different titles for new subscriptions and renewals.",
         "bexioInvoiceMailSubjectInfo": "The subject of the email Bexio sends with the invoice. Placeholders such as :user.firstName: or :memberPlan.name: are replaced automatically.",
         "bexioInvoiceMailBodyInfo": "The text of the email Bexio sends with the invoice; the PDF is attached. Placeholders such as :user.firstName: or :memberPlan.name: are replaced automatically. Bexio requires the placeholder [Network Link] in the text.",
-        "bexioMarkInvoiceAsOpenInfo": "When enabled, Bexio sets the invoice to «open» after sending it, instead of leaving it as a draft."
+        "bexioMarkInvoiceAsOpenInfo": "When enabled, Bexio sets the invoice to «open» after sending it, instead of leaving it as a draft.",
+        "bexioInvoiceMailByWePublish": "We.Publish sends the Bexio invoices",
+        "bexioInvoiceMailByWePublishInfo": "When enabled, Bexio no longer sends renewal invoices itself but only issues them. We.Publish attaches the Bexio pdf to the «invoice created» mail of the subscription flow, or prints it after the letter. Adjust that template if it mentions a separate mail from Bexio. Bexio shows no email history for these invoices. Use together with «Mark Invoice as Open», otherwise the pdf is a draft. Invoices from the checkout are still sent by Bexio.",
+        "bexioContactSyncInfo": "When enabled, We.Publish pushes the name, company, email and address of changed readers to their Bexio contact every night and creates missing contacts for subscriptions paid through Bexio. Groups, phone and everything else on the contact stay as they are in Bexio.",
+        "bexioTestMailbox": "Test mailbox (test instances only)",
+        "bexioTestMailboxInfo": "Bexio companies in their trial only send invoice mails to their own sender address. Invoice mails to an address on this mailbox's domain go to this mailbox instead, e.g. bexio@<id>.resend.app for readers nw-00001@<id>.resend.app. Not available on production.",
+        "bexioContactSyncNeverRan": "Has not run yet.",
+        "bexioContactSyncLastRun": "Last run: {{date}}, without errors.",
+        "bexioContactSyncLastRunFailed": "Last run: {{date}}. Error: {{error}}"
       },
       "placeholderSecret": "Unchanged (Hidden)",
+      "secretNotSet": "Not set",
+      "secretStored": "Stored (hidden) – leave empty to keep it",
+      "pdfRendererSettings": {
+        "type": "Type",
+        "cloudflareAccountId": "Cloudflare Account ID",
+        "cloudflareApiToken": "Cloudflare API Token",
+        "gotenbergUrl": "Gotenberg URL",
+        "gotenbergUsername": "Gotenberg Username",
+        "gotenbergPassword": "Gotenberg Password",
+        "timeoutMs": "Timeout (ms)"
+      },
+      "letterSettings": {
+        "type": "Type",
+        "environment": "Environment",
+        "clientId": "Client ID",
+        "clientSecret": "Client Secret",
+        "organisationId": "Organisation ID",
+        "webhookSigningKey": "Webhook Signing Key",
+        "autoSend": "Send letters automatically",
+        "autoSendInfo": "On: the print vendor prints and posts every letter as soon as it is handed over. If it holds a letter back because of a problem, We.Publish replaces the letter itself the following night, unless someone has dealt with it by then. Off: every letter waits at the print vendor until someone releases it there; a letter that is held back stays there until someone deals with it.",
+        "placeholderEmailContains": "Placeholder email contains",
+        "defaultAddressPosition": "Address window (automated letters)",
+        "defaultDeliveryProduct": "Delivery (automated letters)",
+        "defaultPrintMode": "Print (automated letters)",
+        "defaultPrintSpectrum": "Colour (automated letters)"
+      },
       "mailSettings": {
         "type": "Type",
         "fromAddress": "From Address",
@@ -3052,17 +4374,26 @@
         "smtpUser": "SMTP Username",
         "smtpPassword": "SMTP Password",
         "webhookEndpointSecret": "Webhook Endpoint Secret",
-        "typeInfo": "The service that sends the emails. MAILCHIMP stands for Mailchimp Transactional (Mandrill). SLACK and LOG don't deliver anything to readers – they are only meant for testing.",
+        "typeInfo": "The service that sends the emails. MAILCHIMP stands for Mailchimp Transactional (Mandrill), BREVO for Brevo (formerly Sendinblue). SLACK and LOG don't deliver anything to readers – they are only meant for testing.",
         "fromAddressInfo": "The sender address readers see, e.g. abo@example.ch. Its domain must be verified with the mail service, otherwise emails may end up in spam.",
         "replyToAddressInfo": "Where replies go when someone answers one of your emails. If empty, replies go to the sender address.",
-        "apiKeyInfo": "The API key from your account with the mail service (Mailchimp Transactional/Mandrill or Mailgun). Without it, no emails can be sent.",
-        "webhookEndpointSecretInfo": "Lets We.Publish check that delivery reports (e.g. bounces) really come from the mail service. Copy the webhook signing key from Mandrill or Mailgun. Without it, the delivery status is not updated.",
+        "apiKeyInfo": "The API key from your account with the mail service (Mailchimp Transactional/Mandrill, Mailgun or Brevo). Without it, no emails can be sent.",
+        "webhookEndpointSecretInfo": "Lets We.Publish check that delivery reports (e.g. bounces) really come from the mail service. Copy the webhook signing key from Mandrill or Mailgun. For Brevo, choose a random password and append it as ?key=… to the webhook URL you enter in Brevo. Without it, the delivery status is not updated.",
         "mailgunBaseDomainInfo": "The address of the Mailgun API without https://: api.mailgun.net, or api.eu.mailgun.net if your account is hosted in the EU.",
         "mailgunMailDomainInfo": "The sending domain you set up in Mailgun, e.g. mg.example.ch.",
         "slackWebhookUrlInfo": "The address of a Slack incoming webhook. Instead of being delivered, every email is posted to that Slack channel – useful for testing.",
         "smtpHostInfo": "The address of the outgoing mail server, e.g. smtp.example.ch. Your email provider tells you which one to use.",
         "smtpPortInfo": "Usually 587 or 465 – see your email provider's instructions.",
-        "smtpSecureInfo": "Enable it for port 465. For port 587, leave it off – the connection is then encrypted via STARTTLS."
+        "smtpSecureInfo": "Enable it for port 465. For port 587, leave it off – the connection is then encrypted via STARTTLS.",
+        "evidence": {
+          "title": "Delivery reports",
+          "info": "Shows whether the mail service reaches We.Publish. If both stay empty, the email status of your users rests on logins and newsletter clicks alone.",
+          "lastWebhookAt": "Last report by webhook",
+          "lastPollAt": "Last poll",
+          "lastPollError": "Error on the last poll",
+          "never": "never",
+          "notReporting": "This service reports no delivery states."
+        }
       },
       "trackingPixelSettings": {
         "type": "Type",
@@ -3082,6 +4413,7 @@
         "analytics": "Analytics",
         "invalidFile": "Google Analytics credentials file is invalid",
         "credentialsReadyToBeSaved": "Credentials are ready to be saved!",
+        "credentialsStored": "Credentials stored – drag and drop a new file here to replace them",
         "dropCredentialsFile": "Drop the credential file here!",
         "dragCredentialsFileHere": "Drag and drop the Google Analytics credential file here",
         "articlePrefix": "We.Publish article URL prefix (usually /a/)",
@@ -3090,10 +4422,35 @@
         "articlePrefixInfo": "The part of the address that comes before an article's slug on your website. Only page views of addresses starting with it count as article reads.",
         "propertyInfo": "The numeric ID of your Google Analytics 4 property (not the G-… measurement ID). You find it in Google Analytics under «Admin» → «Property details».",
         "credentialsInfo": "The JSON key file of a Google Cloud service account with read access to your Analytics property. Drag the file into the box below; it is only stored when you save.",
-        "readFileError": "The file could not be read."
+        "readFileError": "The file could not be read.",
+        "hotAndTrending": "Use for Hot & Trending",
+        "hotAndTrendingInfo": "Hot & Trending reads its page views from this provider. Only one provider can be used at a time, choosing this one turns it off for the others.",
+        "apiKey": "API key",
+        "plausibleApiKeyInfo": "A Stats API key from your Plausible account settings («API Keys»). On Plausible Cloud the Stats API needs a Business plan.",
+        "umamiApiKeyInfo": "An API key from Umami Cloud («Settings» → «API keys»), or the token of a user with access to the website for a self-hosted Umami.",
+        "plausibleSiteId": "Site domain",
+        "plausibleSiteIdInfo": "The domain of the site as you added it to Plausible, e.g. example.com.",
+        "umamiWebsiteId": "Website ID",
+        "umamiWebsiteIdInfo": "The ID of the website in Umami. You find it under «Settings» → «Websites» → «Edit».",
+        "plausibleUrl": "Plausible URL",
+        "plausibleUrlInfo": "Only needed for a self-hosted Plausible, e.g. https://plausible.example.com. Leave it empty to use plausible.io.",
+        "umamiUrl": "Umami API URL",
+        "umamiUrlInfo": "Only needed for a self-hosted Umami, e.g. https://umami.example.com/api. Leave it empty to use Umami Cloud."
       },
       "mailchimpSync": "Mailchimp Sync",
       "mailchimpSyncSettings": {
+        "audienceWebhook": {
+          "title": "Reports from the audience",
+          "info": "Mailchimp tells We.Publish right away when a contact was cleaned (bounces, abuse) or unsubscribed. Without the webhook this arrives with the nightly sync only. We.Publish registers the webhook at Mailchimp itself; the API has to be reachable from Mailchimp for that.",
+          "registeredAt": "Registered at Mailchimp on {{date}}",
+          "notRegistered": "Not registered at Mailchimp yet.",
+          "lastReceived": "Last report",
+          "never": "none yet",
+          "register": "Register webhook at Mailchimp",
+          "renew": "Renew registration",
+          "registered": "The webhook is registered at Mailchimp.",
+          "failed": "Mailchimp refused the registration: {{error}}"
+        },
         "enabled": "Enabled",
         "apiKey": "Mailchimp API Key",
         "listId": "Mailchimp List/Audience ID",
@@ -3103,10 +4460,12 @@
         "mergeFieldExpression": "Expression (e.g. user.firstName)",
         "addMergeField": "Add Merge Field",
         "interestGroupMappings": "Interest Group Mappings",
-        "interestGroupHelp": "Determines whether a contact is assigned to a Mailchimp interest group based on their subscription. For groups that should always be active, use the default interest groups below instead.\n\nAvailable expressions:\n• slug:equals:value – active on exact subscription slug match\n• slug:contains:value – active if the subscription slug contains \"value\"\n• slug:contains_any:v1,v2 – active if any of the values is contained",
+        "interestGroupHelp": "Determines whether a contact is assigned to a Mailchimp interest group based on their subscription. For groups that should always be active, use the default interest groups below instead.\n\nAvailable expressions:\n• slug:equals:value – active on exact subscription slug match\n• slug:contains:value – active if the subscription slug contains \"value\"\n• slug:contains_any:v1,v2 – active if any of the values is contained\n\nAuto-add sets the group when a new matching subscription starts; auto-remove clears it once all matching subscriptions have ended. Untick either to manage that direction by hand in Mailchimp.",
         "interestGroupId": "Interest Group ID",
         "interestGroupExpression": "Expression (e.g. always)",
         "addInterestGroup": "Add Interest Group",
+        "interestGroupAutoAdd": "Auto-add",
+        "interestGroupAutoRemove": "Auto-remove",
         "defaultInterestGroups": "Default Interest Groups",
         "op_contains": "Slug contains",
         "op_equals": "Slug equals",
@@ -3198,7 +4557,7 @@
       "paymentProviderInfo": "Services that process the payments for subscriptions, e.g. Payrexx, Stripe, Mollie or invoices via Bexio.",
       "trackingPixelInfo": "Adds the ProLitteris counting pixel to your articles so that their reads count towards your copyright royalties.",
       "mailProviderInfo": "The service We.Publish uses to send emails, such as login links, payment reminders or subscription confirmations.",
-      "analyticsInfo": "Reads the page views from Google Analytics to find out which articles are currently read the most (Hot & Trending).",
+      "analyticsInfo": "Reads the page views from Google Analytics, Plausible or Umami to find out which articles are currently read the most (Hot & Trending).",
       "mailchimpSyncInfo": "Transfers all active user accounts and their subscription data to a Mailchimp audience every night, so you can target newsletters by subscription.",
       "lastLoadedInfo": "When We.Publish last loaded this configuration, e.g. to process a payment. This shows you whether the integration is in use.",
       "setUp": "Set up",
@@ -3239,16 +4598,18 @@
           "pro": "<url>Piwik PRO</url> is a privacy-focused analytics platform and an alternative to Google Analytics.",
           "proLocator": "You can find it in the Menu > Administration > Site > ID of your administration panel",
           "proInvalid": "Must be a valid Piwik ID (e.g., xxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx)"
-        }
-      },
-      "mail": {
-        "title": "Mail",
-        "mailchimp": {
-          "title": "Mailchimp",
-          "enable": "Enable Mailchimp",
-          "mailchimp": "<url>Mailchimp</url> is an email marketing platform that lets you manage newsletters and subscriber lists. This gives the website access to your newsletters and lets it display them.",
-          "apiKeyLocator": "You can find it in the <url>API keys section</url> of your Mailchimp account. Make sure that it is a Mailchimp key and not a Mandrill key.",
-          "apiKeyInvalid": "Must be a valid Mailchimp API-Key (e.g., XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX-us1)"
+        },
+        "umami": {
+          "title": "Umami",
+          "enable": "Enable Umami",
+          "um": "<url>Umami</url> is a privacy-focused, open source alternative to Google Analytics.",
+          "umLocator": "You can find it in the <url>website settings</url> of your Umami dashboard",
+          "umInvalid": "Must be a valid website ID (e.g., xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx)",
+          "advanced": "Advanced",
+          "excludedSearchParams": "Excluded URL parameters",
+          "excludedSearchParamsHelp": "These URL parameters are removed from the page URL and the referrer before they are sent to Umami, e.g. personal data a newsletter adds to its links (mail, firstName). All other parameters, like the utm parameters, are kept. Upper and lower case do not matter.",
+          "excludedSearchParam": "Parameter name",
+          "addExcludedSearchParam": "Add parameter"
         }
       },
       "ads": {
@@ -3315,8 +4676,7 @@
           "text": "Text",
           "textPrimary": "The text color of the website",
           "default": "Default",
-          "paper": "Paper",
-          "pickColor": "Pick color"
+          "paper": "Paper"
         },
         "typography": {
           "fontFamily": "Font Family",
@@ -3326,6 +4686,7 @@
           "letterSpacing": "Letter Spacing",
           "textTransform": "Text Transform",
           "textTransformDefault": "Default",
+          "unitFor": "Unit for {{label}}",
           "textTransformCapitalize": "Capitalize",
           "textTransformUppercase": "Uppercase",
           "textTransformLowercase": "Lowercase",
@@ -3361,12 +4722,52 @@
           "fontWeightBold": "Bold",
           "fontWeightExtraBold": "Extra Bold",
           "fontWeightBlack": "Black",
-          "fontFamilyInfo": "Choose from the fonts added under «Fonts». «Default» uses the website's standard font.",
+          "fontFamilyInfo": "Choose from the fonts added under «Fonts». «Default» uses the font from «Base for all styles».",
+          "baseFontFamilyInfo": "Choose from the fonts added under «Fonts». «Default» uses the browser's standard font.",
           "fontSizeInfo": "The size of the text. rem refers to the website's base size (1rem is usually 16px), px is a fixed pixel size.",
           "lineHeightInfo": "The space between the lines of a paragraph. 1.5em means one and a half times the font size.",
           "letterSpacingInfo": "The space between the individual letters. 0 is the font's normal spacing; small values such as 0.02em are usually enough.",
           "textTransformInfo": "Changes the letter case automatically – e.g. «Uppercase» shows the whole text in capital letters, no matter how it was typed.",
-          "overrideInfo": "Turn it on to set a value just for this text style. When it is off, the general value at the top of this tab applies."
+          "overrideInfo": "Turn it on to set a value just for this text style. When it is off, the value from «Base for all styles» applies, or the built-in default if that is not set either.",
+          "screenSizes": "Screen sizes",
+          "baseline": "Baseline",
+          "belowWidth": "Below {{width}}px",
+          "fromWidth": "{{width}}px and up",
+          "addScreenSize": "Add screen size",
+          "screenSizeRemoved": "{{name}} removed",
+          "removeScreenSizeHint": "Press Delete to remove this screen size",
+          "undo": "Undo",
+          "screenSizeInfo": "These values apply to screens {{width}}px wide and larger. Anything switched off is taken from the next smaller screen size.",
+          "inheritedFromBaseline": "Inherited: {{value}} from «Baseline»",
+          "inheritedFromWidth": "Inherited: {{value}} from «{{name}}» ({{width}}px and up)",
+          "inheritedFromGeneral": "Inherited: {{value}} from «Base for all styles»",
+          "inheritedNone": "Nothing to inherit – the built-in default applies",
+          "inheritedFromTheme": "Inherited: {{value}}, the built-in default of this style",
+          "inheritedFromBrowser": "Inherited: {{value}}, the browser's standard value",
+          "replacesFromBaseline": "Replaces {{value}} from «Baseline»",
+          "replacesFromWidth": "Replaces {{value}} from «{{name}}» ({{width}}px and up)",
+          "replacesFromGeneral": "Replaces {{value}} from «Base for all styles»",
+          "replacesFromTheme": "Replaces {{value}}, the built-in default of this style",
+          "replacesFromBrowser": "Replaces {{value}}, the browser's standard value",
+          "replacesNone": "Replaces the built-in default",
+          "fieldAtWidth": "{{label}} at {{name}} ({{width}}px and up)",
+          "unitOf": "Unit of {{label}}",
+          "hasErrors": "(has errors)",
+          "notSet": "Default",
+          "base": "Base for all styles",
+          "baseInfo": "Every style below inherits these values unless it sets its own.",
+          "screenSizeOverrides": "Custom values for screen sizes: {{names}}",
+          "screenSizeName": "{{name}} ({{width}}px and up)",
+          "preview": "Preview",
+          "previewScreenSize": "Screen size of the preview",
+          "groups": {
+            "headings": "Headings",
+            "text": "Text",
+            "teasers": "Teasers",
+            "article": "Article",
+            "banner": "Banner",
+            "blocks": "Blocks"
+          }
         },
         "tabs": "Theme tabs",
         "paletteTab": "Palette",
@@ -3523,8 +4924,8 @@
       "blockNumber": "Block {{number}}"
     },
     "columnConfigurator": {
-      "dragToReorder": "Drag to reorder",
       "title": "Columns",
+      "dragToReorder": "Drag to reorder",
       "reset": "Reset columns"
     },
     "mailSend": {
@@ -3534,11 +4935,11 @@
           "description": "Audience and filters"
         },
         "content": {
-          "title": "Mail content",
-          "description": "Template and preview"
+          "title": "Delivery channel & content",
+          "description": "Email or letter, template"
         },
         "send": {
-          "title": "Send email",
+          "title": "Send",
           "description": "Review and send"
         }
       },
@@ -3548,8 +4949,8 @@
       "summary": {
         "title": "Summary"
       },
-      "title": "Send email",
-      "template": "Mail template",
+      "title": "Manual messages",
+      "template": "Mailing template",
       "selectTemplate": "Select template",
       "audience": {
         "title": "Audience"
@@ -3561,9 +4962,15 @@
         "noActiveSubscription": "Without active subscription",
         "endedSubscription": "Win-back — subscription deactivated recently",
         "allUsersHint": "Everyone registered, with or without a subscription.",
-        "hasSubscriptionHint": "People with a subscription. Subscription placeholders are available.",
-        "noActiveSubscriptionHint": "People without an active subscription. Subscription placeholders stay empty.",
-        "endedSubscriptionHint": "People whose subscription was deactivated recently and who have not subscribed again since. The deactivated subscription is attached to the email, so its placeholders are available."
+        "hasSubscriptionHint": "People with a subscription.",
+        "noActiveSubscriptionHint": "People without an active subscription.",
+        "endedSubscriptionHint": "People whose subscription was deactivated recently and who have not subscribed again since.",
+        "placeholderNote": {
+          "allUsers": "Subscription placeholders stay empty.",
+          "hasSubscription": "Subscription placeholders are available.",
+          "noActiveSubscription": "Subscription placeholders stay empty.",
+          "endedSubscription": "The deactivated subscription is attached, so its placeholders are available."
+        }
       },
       "memberPlans": "Subscription plans",
       "memberPlansAll": "All subscription plans",
@@ -3581,7 +4988,6 @@
       "yes": "Yes",
       "no": "No",
       "counting": "Counting recipients …",
-      "recipientsCount": "{{count}} recipients",
       "send": "Send",
       "templateNeedsSubscription": "This template needs a subscription-based audience so its subscription placeholders can be filled.",
       "confirmTitle": "Send email",
@@ -3606,7 +5012,8 @@
         "cancelled": "Canceled"
       },
       "missingPlaceholders": "Heads up: these placeholders won't be filled for these recipients: {{placeholders}}",
-      "createTemplate": "New template",
+      "attachments_one": "Every mail carries {{count}} attachment as PDF: {{names}}",
+      "attachments_other": "Every mail carries {{count}} attachments as PDF: {{names}}",
       "editTemplate": "Edit template",
       "showRecipients": "Show recipients",
       "recipientList": {
@@ -3614,14 +5021,37 @@
         "loading": "Loading recipients …",
         "email": "Email",
         "name": "Name",
-        "memberPlan": "Subscription plan"
+        "memberPlan": "Subscription plan",
+        "address": "Address",
+        "withAddress": "Address present",
+        "withoutAddress": "No valid address – will be skipped",
+        "emailSegment": "Email status"
       },
       "endedWithinDays": "Deactivated within the last … days",
       "endedWithinDaysHint": "Only subscriptions deactivated in this window.",
+      "emailSegments": {
+        "label": "Email status",
+        "placeholder": "Placeholder address",
+        "dead": "Dead (bounce, invalid, complaint, unsubscribed)",
+        "unresponsive": "Unresponsive",
+        "unknown": "Unknown",
+        "active": "Active",
+        "hint": "Several statuses mean any of them. “Unresponsive”: mails were delivered but there has been no login or click for a long time (setting “Email quality”). Reachable by letter: placeholder + dead.",
+        "hintWithoutPlaceholder": "Several statuses mean any of them. “Unresponsive”: mails were delivered but there has been no login or click for a long time (setting “Email quality”).",
+        "overview": "People in this audience by email status (regardless of the selection)",
+        "refresh": "Refresh statuses",
+        "refreshing": "Refreshing statuses …",
+        "refreshed": "{{updated}} delivery states fetched from the provider ({{checked}} checked), {{recomputed}} people re-evaluated."
+      },
+      "emailEvidence": {
+        "noProviderReports": "The mail service ({{provider}}) reports no delivery states. The email status rests on logins, confirmed addresses and newsletter clicks alone.",
+        "never": "No delivery report has ever arrived from the mail service. The email status rests on logins alone. Check the webhook secret in the integrations and the nightly poll.",
+        "stale": "No delivery report from the mail service for {{days}} days (last one {{lastAt}}). Check the webhook and the nightly poll.",
+        "pollError": "The last poll of the mail service failed: {{error}}"
+      },
       "endedWindow": {
         "label": "When the subscription was deactivated",
-        "relative": "Last … days",
-        "period": "Fixed period",
+        "window": "Deactivated",
         "days": "days",
         "periodPlaceholder": "Pick from – to",
         "periodHint": "Only subscriptions deactivated between these two dates.",
@@ -3634,7 +5064,8 @@
         "firstRecipient": "First recipient",
         "hint": "How the mail looks for this person — with their real data.",
         "loading": "Loading preview …",
-        "noRecipients": "No recipients — adjust the audience first."
+        "noRecipients": "No recipients — adjust the audience first.",
+        "letterTitle": "Letter preview"
       },
       "recipientsCountPerPerson": "{{count}} mails to {{people}} people",
       "endsAtHint": "Cancellation date, otherwise the paid-until date.",
@@ -3644,19 +5075,174 @@
       "isCanceledHint": "Also includes cancellations that only take effect later.",
       "hasReplacedSubscription": "Replaced another subscription (e.g. upgrade)",
       "hasReplacedSubscriptionHint": "Also includes downgrades and plan switches; manual or imported changes are not detected.",
+      "isLegacy": "Legacy subscription",
+      "isLegacyHint": "Imported from the previous system and not paid for here yet. The first payment registered here ends it.",
       "startsAt": "Subscription start",
       "endsAt": "Subscription end",
       "from": "From",
       "to": "Until",
+      "lettersCount": "{{count}} letters to {{people}} people",
+      "confirmTextLetter": "Send this letter to {{count}} recipients?",
+      "channel": {
+        "label": "Delivery channel",
+        "mail": "Email",
+        "letter": "Letter",
+        "withoutAddress": "{{count}} of the recipients have no usable postal address and will be skipped.",
+        "templateDropped": {
+          "mail": "“{{template}}” has no email version and was therefore deselected. Choose a template for email.",
+          "letter": "“{{template}}” has no letter version and was therefore deselected. Choose a template for letter."
+        }
+      },
+      "print": {
+        "addressPosition": {
+          "label": "Address window",
+          "left": "Left",
+          "right": "Right"
+        },
+        "deliveryProduct": {
+          "label": "Delivery",
+          "cheap": "Cheap (B-Post)",
+          "fast": "Fast (A-Post)",
+          "premium": "Premium",
+          "registered": "Registered",
+          "bulk": "Bulk"
+        },
+        "printMode": {
+          "label": "Print",
+          "simplex": "Single sided",
+          "duplex": "Double sided"
+        },
+        "printSpectrum": {
+          "label": "Colour",
+          "grayscale": "Grayscale",
+          "color": "Colour"
+        }
+      },
       "stateHelp": "Active: confirmed, not deactivated and paid. Pending: taken out but not confirmed yet, e.g. because the first payment is still missing. Deactivated: the subscription has ended or its end is already scheduled.",
-      "autoRenewHelp": "Yes: the subscription renews itself at the end of the period and is charged again. No: it runs out unless the person renews it themselves."
+      "autoRenewHelp": "Yes: the subscription renews itself at the end of the period and is charged again. No: it runs out unless the person renews it themselves.",
+      "savedFilters": {
+        "title": "Saved filters",
+        "intro": "Visible to the whole team. Available in manual messages and in the assignment of the delivery channel.",
+        "save": "Save current filter",
+        "empty": "No filter saved yet.",
+        "name": "Name",
+        "description": "Description",
+        "load": "Load",
+        "overwrite": "Overwrite with current filter",
+        "edit": "Edit name and description",
+        "delete": "Delete",
+        "saveTitle": "Save filter",
+        "editTitle": "Edit saved filter",
+        "confirmSave": "Save",
+        "nameRequired": "Please enter a name.",
+        "nameTaken": "This name exists already.",
+        "overwriteTitle": "Overwrite filter?",
+        "overwriteQuestion": "“{{name}}” is replaced by the current filter.",
+        "overwriteConfirm": "Overwrite",
+        "deleteTitle": "Delete filter?",
+        "deleteQuestion": "“{{name}}” is deleted. Sends that were already started are not affected.",
+        "deleteConfirm": "Delete",
+        "loaded": "“{{name}}” loaded.",
+        "droppedIntro": "No longer available and left out:",
+        "dropped": {
+          "memberPlans": "Member plans: {{count}}",
+          "paymentMethods": "Payment methods: {{count}}",
+          "templates": "Templates: {{count}}"
+        },
+        "saved": "Filter saved",
+        "updated": "Filter updated",
+        "deleted": "Filter deleted"
+      },
+      "dateWindow": {
+        "mode": "{{label}}: fixed or rolling dates",
+        "fixed": "Fixed dates",
+        "rolling": "Rolling",
+        "days": "Number of days",
+        "quick": "{{days}} days",
+        "kinds": {
+          "lastDays": "in the last",
+          "olderThanDays": "more than",
+          "nextDays": "in the next"
+        },
+        "unit": {
+          "lastDays": "days",
+          "olderThanDays": "days ago",
+          "nextDays": "days"
+        }
+      },
+      "mailHistory": {
+        "label": "Messages received",
+        "hint": "Only people who did (or did not) get a given template — on one channel only, if you like.",
+        "add": "Add condition",
+        "remove": "Remove condition",
+        "received": "was sent",
+        "notReceived": "was not sent",
+        "template": "Choose template …",
+        "state": "Status",
+        "anyState": "Any",
+        "channel": "Delivery channel",
+        "anyChannel": "Any",
+        "sentBetween": "Sent between",
+        "minCount": "At least",
+        "times": "times",
+        "onSubscription": "Only messages about this very subscription",
+        "onlyOpenInvoice": "Only messages about an invoice that is still open",
+        "triggerHint": "The subscription and invoice of a message have only been recorded recently. Older messages never meet this condition.",
+        "match": {
+          "all": "All conditions must hold",
+          "any": "One condition is enough"
+        },
+        "states": {
+          "submitted": "Submitted",
+          "accepted": "Accepted",
+          "delivered": "Delivered",
+          "deferred": "Deferred",
+          "bounced": "Bounced",
+          "rejected": "Rejected",
+          "dispatched": "Dispatched",
+          "undeliverable": "Undeliverable",
+          "canceled": "Canceled",
+          "actionRequired": "Action required"
+        }
+      },
+      "audienceSummary": {
+        "base": "Base",
+        "memberPlans": "Member plans",
+        "state": "Subscription status",
+        "segments": "Email status",
+        "mailHistory": "Messages",
+        "received": "received",
+        "notReceived": "not received",
+        "minCount": "at least {{count}} times",
+        "rolling": {
+          "lastDays": "in the last {{days}} days",
+          "olderThanDays": "more than {{days}} days ago",
+          "nextDays": "in the next {{days}} days"
+        },
+        "onSubscription": "about this subscription",
+        "onlyOpenInvoice": "invoice still open",
+        "between": "{{from}} – {{to}}",
+        "from": "from {{from}}",
+        "to": "until {{to}}",
+        "matchAny": "one condition is enough",
+        "matchAll": "all conditions",
+        "more": "{{count}} more filters"
+      },
+      "deliveryChannelHandOff": "Switch this user group’s delivery channel for good …",
+      "templateFor": {
+        "mail": "Manual message by email",
+        "letter": "Manual message by letter"
+      }
     },
     "mailLog": {
-      "title": "Sent emails",
+      "title": "Sent messages",
       "empty": "No emails found.",
       "sentDate": "Date",
       "template": "Template",
       "subject": "Subject",
+      "trigger": "About",
+      "triggerSubscription": "Subscription",
+      "triggerInvoice": "Invoice",
       "state": "State",
       "type": "Triggered by",
       "recipient": "Recipient",
@@ -3667,23 +5253,24 @@
         "job": "Send job",
         "jobAll": "All send jobs",
         "all": "All",
-        "title": "Filter",
-        "reset": "Reset filters",
         "typeHint": "What triggered this send.",
-        "jobHelp": "A send job groups all emails sent with one click via «Send email». Pick one to see only its emails."
+        "channel": "Delivery",
+        "jobHelp": "A send job groups all emails sent with one click via «Manual messages». Pick one to see only its emails."
       },
       "types": {
         "subscriptionFlow": "Subscription mailing",
         "userFlow": "Event mail",
         "systemMail": "System mail",
-        "manual": "Manual"
+        "manual": "Manual",
+        "giftCode": "Gift code"
       },
       "error": "Error",
       "typeDescriptions": {
-        "manual": "Sent by hand via “Send email” or “Send test”. Example: a newsletter to all subscribers.",
-        "subscriptionFlow": "Time-based, from “Automatic emails”, scheduled off the subscription date. Examples: reminder 14 days before it ends, dunning after an unpaid invoice.",
+        "manual": "Sent by hand via “Manual messages” or “Send test”. Example: a newsletter to all subscribers.",
+        "subscriptionFlow": "Time-based, from “Automated messages”, scheduled off the subscription date. Examples: reminder 14 days before it ends, dunning after an unpaid invoice.",
         "userFlow": "Triggered immediately by a concrete action or event. Examples: login link requested, email address changed, renewal payment failed.",
-        "systemMail": "Account mails, configured under “Automatic emails” in the “Account & login” section. Examples: welcome mail after registration, password reset."
+        "systemMail": "Account mails, configured under “Automated messages” in the “Account & login” section. Examples: welcome mail after registration, password reset.",
+        "giftCode": "Sent when a gift code is bought or redeemed, with the templates chosen on the gift code offer."
       },
       "errorHelp": {
         "causeTitle": "What happened?",
@@ -3722,8 +5309,20 @@
           "fix": "Set up a provider under Settings › Integrations › Mail (SMTP, Mailgun, Mailchimp or Slack)."
         },
         "templateMissing": {
-          "cause": "The mail template used here no longer exists.",
-          "fix": "Pick an existing template under “Mail templates” or create it again, then start the send once more."
+          "cause": "The mailing template used here no longer exists.",
+          "fix": "Pick an existing template under “Message templates” or create it again, then start the send once more."
+        },
+        "mailboxGone": {
+          "cause": "The recipient's mail server refused the message because the mailbox or the domain does not exist. The address is therefore rated unreachable.",
+          "fix": "1. Check the person's email address for typos and correct it.\n2. If no valid address is known, switch the person to letters: they are suggested under the delivery channel for automated messages, provided a postal address is on file."
+        },
+        "mailboxFull": {
+          "cause": "The recipient's mailbox is full. The message did not arrive; the address is still rated reachable.",
+          "fix": "1. Send the message again later.\n2. If the mailbox stays full, reach the person another way."
+        },
+        "bounce": {
+          "cause": "The recipient's mail server did not accept the message. Its answer is shown below.",
+          "fix": "1. Read the original message: it names the reason, e.g. a temporary failure, a blocked mailbox or suspected spam.\n2. For a temporary failure, send the message again later.\n3. If the address keeps bouncing, check it with the person."
         },
         "generic": {
           "cause": "The mail server rejected the send with the message below.",
@@ -3737,13 +5336,16 @@
       "sync": {
         "action": "Refresh states",
         "hint": "Asks the mail provider for the current delivery state of every mail that is still open.",
-        "done": "Checked {{checked}} open mail(s) at the provider, updated {{updated}}."
+        "done": "Checked {{checked}} open mail(s) at the provider, updated {{updated}}.",
+        "hintWithLetters": "Asks the mail provider and the letter provider for the current delivery state of every mail and letter that is still open.",
+        "doneWithLetters": "Checked {{checked}} open mail(s), updated {{updated}}. Checked {{lettersChecked}} open letter(s), updated {{lettersUpdated}}."
       },
       "stateHelp": {
         "nextTitle": "What you can do",
         "legendTitle": "What the states mean",
         "legendIntro": "The state shows how far a mail got on its way to the recipient. It is reported by the mail provider, not by We.Publish itself.",
         "legendFooter": "State updates normally arrive from the mail provider by webhook. With no webhook configured — or on a local installation the provider cannot reach — the state stays at “submitted”. “Refresh states” then fetches it from the provider directly.\nSMTP and Slack report no delivery states at all, so those mails stay at “submitted”.",
+        "legendFooterLetters": "The same goes for letters: their state arrives from the letter provider by webhook; otherwise “Refresh states” and the nightly run fetch it there directly. A letter handed to the post (“dispatched”) is asked about for another 30 days, because returned post is reported late.",
         "submitted": {
           "name": "submitted",
           "meaning": "We.Publish handed the mail to the mail provider and the provider accepted it. It is queued there. This state says nothing yet about the recipient's mailbox.",
@@ -3773,17 +5375,43 @@
           "name": "rejected",
           "meaning": "The mail was never sent. Either We.Publish could not hand it over (missing or wrong provider configuration), or the provider refused it up front: unverified sending domain (“unsigned”), address on the provider's suppression list after an earlier hard bounce or spam complaint, unsubscribed recipient, or the account's sending limit was reached.",
           "next": "The “Error” column names the reason — hover it for cause and remedy. Fix the cause and send again: nothing is retried automatically."
+        },
+        "dispatched": {
+          "name": "Dispatched",
+          "meaning": "The print vendor has printed the letter and handed it to the post.",
+          "next": "Nothing to do. The state changes to delivered once the post reports the delivery."
+        },
+        "undeliverable": {
+          "name": "Undeliverable",
+          "meaning": "The post could not deliver the letter and returned it.",
+          "next": "Check the address on the recipient and send the letter again."
+        },
+        "canceled": {
+          "name": "Canceled",
+          "meaning": "The letter was withdrawn before it was printed.",
+          "next": "Nothing to do. Nothing was printed and nothing was charged."
+        },
+        "actionRequired": {
+          "name": "Action required",
+          "meaning": "The print vendor took the letter but does not print it: it holds the letter until someone deals with it there, for example because its check of the pdf failed. The letter is at the print vendor; the column «Error» gives the reason.",
+          "next": "Open the letter at the print vendor and fix, release or delete it there. The state here follows on its own. Do not send it again: that creates a duplicate at the print vendor. Where letters are sent automatically, We.Publish replaces an invoice letter itself the following night, unless someone has dealt with it by then."
         }
+      },
+      "channel": "Delivery",
+      "channels": {
+        "mail": "Email",
+        "letter": "Letter"
       }
     },
     "userMail": {
-      "title": "Emails",
       "sendTitle": "Send email",
-      "logTitle": "Sent emails",
+      "logTitle": "Sent messages",
       "customOnlyHint": "Only custom templates can be sent to a single user.",
       "selectTemplate": "Select template",
       "send": "Send",
-      "sent": "Email sent"
+      "sent": "Email sent",
+      "title": "Emails",
+      "titleWithLetters": "Messages"
     },
     "mailJobs": {
       "created": "Started",
@@ -3824,6 +5452,14 @@
         "failed": "Failed",
         "sending": "Delivering",
         "interrupted": "Interrupted"
+      },
+      "outcome": {
+        "title": "Result",
+        "hint": "Delivery states and clicks come from the mail provider – bounces often hours or days later. “Address dead” counts the recipients whose address is considered dead by now. “Refresh statuses” pulls what the provider has not reported yet.",
+        "delivered": "Delivered",
+        "bounced": "Bounced / rejected",
+        "dead": "Address dead",
+        "clicked": "Clicked"
       },
       "recipientState": {
         "pending": "Pending",
@@ -4082,6 +5718,7 @@
         "failed": "Failed",
         "filterBySession": "Filter by this session",
         "tokenActor": "API token: {{name}}",
+        "tokenActorOnBehalf": "API key: {{name}} · {{user}}",
         "impersonatedActor": "{{impersonator}} as {{actor}}",
         "unknownActor": "Unknown",
         "notSupported": "This installation does not keep an audit log. Entries will appear once the migration has been applied.",
@@ -4115,20 +5752,75 @@
       "message": "Changes you made may not be saved."
     },
     "action": "Actions",
+    "moreInfo": "More information",
     "blockList": {
       "addBlock": "Add block",
       "hideBlock": "Hide block on the website",
       "showBlock": "Show block on the website again",
+      "timeBlock": "Schedule when this block shows",
       "deleteBlock": "Delete block",
       "moveBlockUp": "Move block up",
       "moveBlockDown": "Move block down",
+      "movedTo": "Block moved to position {{position}} of {{count}}",
+      "deleted": "Block deleted",
       "styleHelp": "Changes how this block looks on the website. Leave it empty to use the default look. Styles are managed under «Block Styling»."
+    },
+    "blockTiming": {
+      "title": "Schedule this block",
+      "offAir": "Hidden on the website right now, because it is outside its schedule.",
+      "dateRange": "Dates",
+      "dateRangeEmpty": "Any date",
+      "dateRangeHelp": "The block shows from the start of the first day to the end of the last.",
+      "weekdays": "Days",
+      "weekdaysHelp": "Pick none to show the block every day.",
+      "timeOfDay": "Time of day",
+      "timeOfDayFrom": "From",
+      "timeOfDayTo": "until",
+      "timeOfDayHelp": "Times are in the site's time zone. An end before the start runs past midnight, e.g. 22:00 until 02:00.",
+      "sameTimes": "Start and end are the same, so the block never shows. Change one of them or pick «All day».",
+      "clearTimeOfDay": "All day",
+      "clear": "Remove schedule",
+      "done": "Done",
+      "summary": {
+        "always": "Always shows. Add dates, days or a time of day to limit when.",
+        "never": "Never shows, because its start and end time are the same.",
+        "shows": "Shows {{conditions}}.",
+        "between": "from {{from}} to {{to}}",
+        "since": "from {{from}}",
+        "until": "until {{to}}",
+        "days": "on {{days}}",
+        "hours": "between {{from}} and {{to}}"
+      }
+    },
+    "weekday": {
+      "Monday": "Monday",
+      "Tuesday": "Tuesday",
+      "Wednesday": "Wednesday",
+      "Thursday": "Thursday",
+      "Friday": "Friday",
+      "Saturday": "Saturday",
+      "Sunday": "Sunday"
+    },
+    "weekdayRecurring": {
+      "Monday": "Mondays",
+      "Tuesday": "Tuesdays",
+      "Wednesday": "Wednesdays",
+      "Thursday": "Thursdays",
+      "Friday": "Fridays",
+      "Saturday": "Saturdays",
+      "Sunday": "Sundays"
+    },
+    "weekdayShort": {
+      "Monday": "Mon",
+      "Tuesday": "Tue",
+      "Wednesday": "Wed",
+      "Thursday": "Thu",
+      "Friday": "Fri",
+      "Saturday": "Sat",
+      "Sunday": "Sun"
     },
     "placeholderInput": {
       "add": "Add"
-    },
-    "colorPicker": {
-      "pickColor": "Pick color"
     },
     "flexTile": {
       "moreActions": "More actions"
@@ -4136,6 +5828,328 @@
     "listInput": {
       "dragToReorder": "Drag to change the order",
       "add": "Add entry"
+    },
+    "letterLayouts": {
+      "title": "Stationery",
+      "intro": "Header and footer for printed letters. Message templates print on the default stationery unless they choose their own.",
+      "create": "Create stationery",
+      "createHeader": "Create stationery",
+      "editHeader": "Edit stationery",
+      "back": "Back to overview",
+      "name": "Name",
+      "nameRequired": "Please enter a name.",
+      "isDefault": "Default stationery",
+      "isDefaultHelp": "Templates without stationery of their own print on the default. There can only be one.",
+      "default": "Default",
+      "header": "Header",
+      "footer": "Footer",
+      "headerHeight": "Header height (mm)",
+      "footerHeight": "Footer height (mm)",
+      "headerHeightHint": "At most 40 mm, so the header stays clear of the franking zone. It repeats on every page; 0 mm leaves it out.",
+      "footerHeightHint": "At most 40 mm. The letter text keeps this much space from the bottom edge, and never less than 20 mm. The footer repeats on every page; 0 mm leaves it out.",
+      "htmlHint": "Edit visually or as HTML, both with placeholders such as {{user_firstName}}. Anything below the red line is not printed. In HTML, use mm for sizes and give images a fixed width and height.",
+      "insertImage": "Insert image",
+      "preview": "Preview",
+      "previewTitle": "Sample letter on this stationery",
+      "saved": "Stationery saved",
+      "deleteTitle": "Delete stationery",
+      "deleteQuestion": "Delete “{{name}}”? Templates printing on it have to choose another first.",
+      "deleteConfirm": "Delete",
+      "noLayouts": "No stationery yet. Create one so letters get a header and footer."
+    },
+    "printIssues": {
+      "viaApiKey": "via API key «{{key}}»",
+      "title": "Print issues",
+      "intro": "Each printed issue with its print lists: who receives a copy is decided as of the ship day – from we.publish and bexio. Every print list delivered to the printshop counts toward the issues each reader paid for.",
+      "create": "New issue",
+      "noIssues": "No issues yet.",
+      "saved": "Issue saved",
+      "duplicated": "Issue duplicated – please adjust the ship day.",
+      "closed": "Issue closed",
+      "reopened": "Issue unlocked",
+      "exported": "Print list created – a draft until it is marked as delivered.",
+      "exportedReplaced": "Print list updated",
+      "exportedSupplement": "Supplement created – a draft until it is marked as delivered.",
+      "delivered": "Print list marked as delivered",
+      "deliveryDeleted": "Print list deleted",
+      "deliveryTakenBack": "Delivery taken back – the print list is a draft again",
+      "issueDateRequired": "Please enter the ship day.",
+      "drawer": {
+        "createTitle": "New issue",
+        "editTitle": "Issue {{label}}",
+        "labelPreview": "Written as"
+      },
+      "fields": {
+        "issue": "Issue",
+        "number": "Number",
+        "numberTo": "to number",
+        "numberToInvalid": "Greater than the number",
+        "year": "Year",
+        "countsAs": "Counts as",
+        "countsAsOption_one": "1 issue",
+        "countsAsOption_other": "{{count}} issues",
+        "countsAsHelp": "How many issues the double issue counts as towards the number of printed issues a subscription guarantees. Readers owed only one more copy still receive it.",
+        "issueDate": "Ship day",
+        "issueDateHelp": "The day the issue reaches the readers. The print list checks who receives a copy on that day – not on the day of the export.",
+        "status": "Status",
+        "deliveries": "Print lists",
+        "copies": "Copies",
+        "closedAt": "Closed",
+        "title": "Topic",
+        "note": "Note",
+        "image": "Image"
+      },
+      "status": {
+        "open": "Open",
+        "exported": "Exported",
+        "closed": "Closed",
+        "historic": "Historic"
+      },
+      "deliveriesCell": "{{count}} · {{delivered}} delivered",
+      "listCell": {
+        "lists": "1 print list",
+        "listsWithSupplements_one": "1 print list, 1 supplement",
+        "listsWithSupplements_other": "1 print list, {{count}} supplements",
+        "delivered_one": "{{delivered}} of 1 list delivered to the printshop",
+        "delivered_other": "{{delivered}} of {{count}} lists delivered to the printshop",
+        "deliveredNone": "No list delivered to the printshop yet",
+        "draftHint": "{{name}} is still a draft and counts toward the readers’ quotas only once it is marked as delivered."
+      },
+      "closedLine": "{{date}} · {{name}}",
+      "actions": {
+        "list": "Manage print lists",
+        "duplicate": "Duplicate issue",
+        "close": "Close issue",
+        "reopen": "Unlock issue",
+        "historic": "Historic issue, always closed",
+        "delete": "Delete issue"
+      },
+      "lockReason": {
+        "close": "Close the issue: every print list is delivered to the printshop. No more supplements are expected afterwards; unlocking is possible at any time.",
+        "draft": "Cannot close yet: {{name}} is a draft. The issue can be closed once every print list is marked as delivered.",
+        "noLists": "Cannot close yet: the issue has no print list.",
+        "reopen": "Unlock the issue to create supplements.",
+        "historic": "Historic issue, closed for good. The issue was created outside the system and has no print lists."
+      },
+      "deleteReason": {
+        "delivered": "Cannot delete: at least one print list was already delivered to the printshop and counts toward the number of printed issues readers with a subscription are entitled to. Take back the delivery first in the issue's print lists – possible as long as no later issue has a print list.",
+        "draft": "Delete the issue – its print list is still a draft and is deleted with it.",
+        "empty": "Delete the issue – it has no print list yet.",
+        "historic": "Delete the historic issue. It then no longer counts toward the number of printed issues readers with a subscription are entitled to."
+      },
+      "deleteTitle": "Delete issue",
+      "deleteQuestion": "Delete issue {{label}}? Draft print lists are deleted with it.",
+      "deleteConfirm": "Delete",
+      "closeTitle": "Close issue?",
+      "closeQuestion": "Close issue {{label}}? No further supplements are expected. «Unlock» undoes this at any time.",
+      "closeConfirm": "Close",
+      "listView": {
+        "title": "Print lists of issue {{label}}",
+        "section": "Manage print lists",
+        "shipDay": "Ship day {{date}}",
+        "back": "Back to the print issues"
+      },
+      "historicNoExport": "A historic issue comes from the import and has no print list: it counts as delivered for everyone who had a paid subscription at the time. Number, date and note can be corrected in the issue list.",
+      "closedInfo": "Issue closed – to create a supplement, unlock the issue first.",
+      "options": {
+        "title": "Export options for the print list",
+        "intro": "Which member plans receive this print list, plus further export options. «Compute» stores the options on the issue and computes the list as of the ship day.",
+        "reset": "Reset to defaults",
+        "unsaved": "The options changed – compute again before exporting."
+      },
+      "run": {
+        "title": "Check and export"
+      },
+      "compute": "Compute",
+      "recompute": "Compute again",
+      "computing": "Computing – bexio is read as well, this takes a moment …",
+      "computedLine": "Computed on {{date}} at {{time}} by {{name}}",
+      "count": {
+        "addresses_one": "{{count}} address",
+        "addresses_other": "{{count}} addresses",
+        "copies_one": "{{count}} copy",
+        "copies_other": "{{count}} copies",
+        "grace_one": "{{count}} copy owed",
+        "grace_other": "{{count}} copies owed",
+        "gifts_one": "{{count}} gift copy",
+        "gifts_other": "{{count}} gift copies"
+      },
+      "showList_one": "Show list ({{count}} address)",
+      "showList_other": "Show list ({{count}} addresses)",
+      "runListTitle": "List of issue {{label}}",
+      "export": "Export print list",
+      "exportSupplement": "Export supplement",
+      "exportTitle": {
+        "export": "Export print list?",
+        "replace": "Update print list?",
+        "supplement": "Export supplement?"
+      },
+      "exportQuestion": {
+        "export": "Save {{addresses}} ({{copies}}, of which {{grace}} and {{gifts}}) as the print list of issue {{label}}. It stays a draft until it is marked as delivered to the printshop.",
+        "replace": "Updates the print list of {{date}}: its addresses are discarded, {{addresses}} ({{copies}}) take their place. It stays a draft until it is marked as delivered.",
+        "supplement": "Save {{addresses}} ({{copies}}) as «supplement {{batch}}» of issue {{label}} – only addresses in no earlier print list of this issue are exported."
+      },
+      "exportConfirm": {
+        "export": "Export",
+        "replace": "Update print list",
+        "supplement": "Export supplement"
+      },
+      "supplementEmpty": "Nobody new – there is nothing to supplement.",
+      "runConflict": "The list was computed again in the meantime, is older than 24 hours or no longer matches the print lists. Please compute and check it again.",
+      "earlierDrafts_one": "Issue {{labels}} still has a draft print list. Until it is marked as delivered, its copies count toward no quota – copies still owed may come out too high here.",
+      "earlierDrafts_other": "Issues {{labels}} still have draft print lists. Until they are marked as delivered, their copies count toward no quota – copies still owed may come out too high here.",
+      "steps": {
+        "options": "Options",
+        "check": "Check",
+        "export": "Export"
+      },
+      "flow": {
+        "create": "Create print list",
+        "editFirst": "Edit print list",
+        "editSupplement": "Edit last supplement",
+        "supplement": "Create supplement",
+        "cancel": "Cancel",
+        "discard": "Discard"
+      },
+      "deliveries": {
+        "name": "List name",
+        "empty": "No print list yet.",
+        "export": "Print list",
+        "supplement": "Supplement {{batch}}",
+        "exportedAt": "Created on · by",
+        "options": "Export options",
+        "addresses": "Addresses",
+        "copies": "Copies",
+        "status": "Status",
+        "draft": "Draft",
+        "deliveredLine": "Delivered on {{date}} · {{name}}",
+        "csv": "CSV",
+        "csvTooltip": "Download {{name}} as CSV",
+        "edit": "Edit",
+        "editTooltip": "Edit {{name}}",
+        "deliver": "Mark as delivered",
+        "deliverTooltip": "Mark {{name}} as delivered once it was handed to the printshop. Changes to the complete list remain possible at any time as supplements.",
+        "deliverTitle": "Mark print list as delivered?",
+        "deliverQuestion": "Mark {{name}} of issue {{label}} as «delivered to the printshop»? It is locked from then on, and its copies count toward the calculation of the remaining issues readers are entitled to. As long as no later issue has a print list, the delivery can be taken back.",
+        "deliverConfirm": "Mark as delivered",
+        "undeliver": "Take back the delivery",
+        "undeliverTooltip": "Make {{name}} a draft again – to correct it, deliver it anew or delete it.",
+        "undeliverTitle": "Take back the delivery?",
+        "undeliverQuestion": "Make {{name}} of issue {{label}} a draft again? Its copies then no longer count toward the issues readers are entitled to until it is marked as delivered again. Date and name of the delivery are lost.",
+        "undeliverConfirm": "Take back",
+        "undeliverClosed": "The issue is closed – unlock it first.",
+        "undeliverLater": "Not possible: issue {{label}} already has a print list computed with this delivery. Delete or take back that one first.",
+        "delete": "Delete",
+        "deleteTitle": "Delete print list?",
+        "deleteQuestion": "Delete {{name}}? Its addresses are discarded.",
+        "deleteConfirm": "Delete",
+        "fullList": "Download the complete list",
+        "fullListHint": "Print list & all supplements merged"
+      },
+      "summary": {
+        "none": "–",
+        "headline": "{{rows}}, {{copies}} – as of {{date}}",
+        "withGifts": "incl. gift copies",
+        "graceWarning": "More than 5 % of the rows are copies still owed – are all historic issues recorded and is «issues per year» right?",
+        "sources": "Sources",
+        "wepublish": "we.publish",
+        "totalSubscriptions": "Subscriptions checked",
+        "byPlan": "Plans",
+        "byKind": "bexio delivery types",
+        "byCountry": "Countries",
+        "hints": {
+          "title": "Notes",
+          "unpaid": "open",
+          "openWithoutInvoice": "open without invoice",
+          "grace": "Copy owed",
+          "gifts": "Gift copy",
+          "kuendigungen": "Cancelled as of",
+          "missingAddress": "No address",
+          "placeholderEmail": "Placeholder e-mail",
+          "duplicates": "Duplicate",
+          "alreadyExported": "Already in a print list"
+        },
+        "skipped": {
+          "title": "Skipped",
+          "donation": "Donations",
+          "excludedPlan": "Plan not selected",
+          "future": "Starts after the ship day",
+          "unpaidDeactivation": "Deactivated unpaid",
+          "replaced": "Replaced",
+          "deactivated": "Deactivated",
+          "lapsed": "Lapsed",
+          "exhausted": "Quota received",
+          "noPrintIssues": "No printed issues (0 on the plan)",
+          "beforeFirstIssue": "Subscription starts later (chosen first issue)"
+        },
+        "bexio": {
+          "title": "bexio",
+          "notConfigured": "bexio is not read: no bexio payment provider with an API key is set up under Integrations. Institutions, gifts, bookshops and single issues are missing.",
+          "notIncluded": "bexio was not read for this list: the option is switched off.",
+          "invoicesInWindow": "Invoices in the window",
+          "canceled": "Cancelled",
+          "skippedProvider": "Created by the payment provider",
+          "skippedImported": "Imported legacy invoices",
+          "otherPeriod": "Other year / other issue",
+          "detailFetched": "Positions read",
+          "ungeprueft": "Unchecked",
+          "contactMissing": "Contact missing",
+          "skippedOpen": "Unpaid, left out",
+          "noValidPeriod": "Without a valid period or issue",
+          "excludedKind": "Delivery type not selected",
+          "quantityMismatch": "Quantity ≠ links",
+          "exhausted": "Quota received (running period)"
+        }
+      },
+      "rowsTable": {
+        "name": "Name / company",
+        "place": "Place",
+        "copies": "Copies",
+        "plan": "Plan",
+        "status": "Payment status",
+        "hint": "Note",
+        "empty": "No addresses."
+      }
+    },
+    "printExportOptions": {
+      "memberPlans": "Plans",
+      "memberPlansHelp": "Only subscriptions of these plans go into the list. Empty: every plan.",
+      "allPlans": "all plans",
+      "plansCount_one": "{{count}} plan",
+      "plansCount_other": "{{count}} plans",
+      "includeBexio": "Include bexio",
+      "includeBexioHelp": "Institutions, gift subscriptions, bookshops and single issues from bexio – read with the key of the bexio payment provider under Integrations.",
+      "bexioNotConfigured": "No bexio payment provider with an API key is set up under Integrations; bexio cannot be read.",
+      "bexioKinds": "bexio delivery types",
+      "bexioNoKinds": "No bexio delivery types configured – add them under Settings › Print issues. Until then nothing is listed from bexio.",
+      "bexioShort": "bexio",
+      "bexioKindsCount_one": "bexio: {{count}} delivery type",
+      "bexioKindsCount_other": "bexio: {{count}} delivery types",
+      "includeOpen": "Export ordered but unpaid copies",
+      "includeOpenHelp": "Renewing subscriptions whose invoice is not paid yet receive a copy. With this option off, they receive only copies already paid for.",
+      "openShort": "open",
+      "includeUpcoming": "Export gift copies",
+      "includeUpcomingHelp": "Subscriptions that start after the ship day receive this issue as a gift. It does not count toward the paid issues.",
+      "upcomingShort": "gift"
+    },
+    "printBexioKinds": {
+      "kind": "bexio delivery type {{label}}",
+      "label": "Label",
+      "word": "Keyword in bexio",
+      "refersTo": "Refers to",
+      "refersToPeriod": "Period",
+      "refersToIssue": "Issue",
+      "add": "Add bexio delivery type",
+      "delete": "Delete bexio delivery type {{label}}",
+      "empty": "No bexio delivery types yet. Without a bexio delivery type nothing is listed from bexio."
+    },
+    "autosave": {
+      "label": "Autosave",
+      "description": "Save the draft every 30 seconds while you work"
+    },
+    "colorPicker": {
+      "pickColor": "Pick color",
+      "pickColorFor": "Pick color: {{label}}"
     },
     "errorBoundary": {
       "title": "Something went wrong on this page",
@@ -4157,12 +6171,22 @@
         "cancel": "Cancel"
       },
       "table": {
-        "empty": "Nothing to show"
+        "empty": "Nothing to show",
+        "label": "Table",
+        "loading": "Loading",
+        "resizeColumn": "Resize column {{column}}"
       },
       "pagination": {
         "total": "{{count}} entries",
         "pageSize": "Entries per page",
-        "perPage": "{{count}} / page"
+        "perPage": "{{count}} / page",
+        "label": "Pagination",
+        "page": "Go to page {{page}}",
+        "currentPage": "Page {{page}}",
+        "first": "Go to first page",
+        "last": "Go to last page",
+        "next": "Go to next page",
+        "previous": "Go to previous page"
       }
     },
     "dateRange": {
@@ -4185,6 +6209,8 @@
       "title": "Command palette",
       "placeholder": "Where do you want to go?",
       "empty": "Nothing matches",
+      "resultCount_one": "{{count}} result",
+      "resultCount_other": "{{count}} results",
       "groups": {
         "favourite": "Favourites",
         "navigate": "Go to",
@@ -4201,9 +6227,11 @@
       },
       "create": {
         "article": "Create article",
+        "articleTemplate": "Create article template",
         "articleTag": "Create article tag",
         "paywall": "Create paywall",
         "page": "Create page",
+        "pageTemplate": "Create page template",
         "pageTag": "Create page tag",
         "crowdfunding": "Create crowdfunding",
         "blockTemplate": "Create block template",
@@ -4212,6 +6240,8 @@
         "eventTag": "Create event tag",
         "image": "Upload image",
         "document": "Upload document",
+        "video": "Upload video",
+        "audio": "Upload audio",
         "navigation": "Create navigation",
         "banner": "Create banner",
         "author": "Create author",
@@ -4220,7 +6250,8 @@
         "subscription": "Create subscription",
         "consent": "Create consent",
         "userConsent": "Create user consent",
-        "mailTemplate": "Create email template",
+        "mailTemplate": "Create message template",
+        "letterLayout": "Create stationery",
         "memberPlan": "Create subscription plan",
         "paymentMethod": "Create payment method",
         "discountCode": "Create discount code",
@@ -4228,7 +6259,8 @@
         "peer": "Create peer",
         "userRole": "Create user role",
         "token": "Generate token",
-        "apiToken": "Generate API key"
+        "apiToken": "Generate API key",
+        "giftCodeOffer": "Create gift offer"
       },
       "trigger": "Search or jump to…",
       "keys": {
@@ -4248,6 +6280,15 @@
         "lastUsed": "Last used",
         "never": "Never used",
         "status": "Status",
+        "blocked": "Blocked",
+        "blockedReason": {
+          "CreatorMissing": "The person who created this key no longer exists. The key no longer works; create a new one.",
+          "CreatorInactive": "The person who created this key is deactivated. The key does not work until they are active again.",
+          "CreatorMayNotCreateApiTokens": "The person who created this key may no longer create API keys. The key does not work until they may again."
+        },
+        "missingScopes_one": "{{count}} permission missing",
+        "missingScopes_other": "{{count}} permissions missing",
+        "missingScopesHelp": "The person who created this key no longer holds these permissions. Calls that need them are refused: {{scopes}}",
         "active": "Active",
         "revoked": "Revoked",
         "revoke": "Revoke",
@@ -4373,7 +6414,8 @@
         "nothingToCompare": "The Mailchimp audience has no contact fields and no interest groups of its own — there is nothing a condition could refer to.",
         "pickGroup": "Choose group …",
         "stored": "Stored in the document",
-        "value": "Value"
+        "value": "Value",
+        "operator": "Comparison"
       },
       "editor": {
         "back": "Back to overview",
@@ -4427,7 +6469,8 @@
         "mergeTagTitle": "Insert Mailchimp merge tag",
         "noTag": "No merge tag found.",
         "remove": "Remove",
-        "searchTag": "Search merge tags …"
+        "searchTag": "Search merge tags …",
+        "linkUrl": "Link URL"
       },
       "report": {
         "clipped": "Gmail clips this issue and hides its end — imprint, unsubscribe link and address — behind «Message clipped».",

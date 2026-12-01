@@ -7,6 +7,7 @@ import {
   Query,
 } from '@nestjs/graphql';
 import { add } from 'date-fns';
+import { isLegacySubscription } from './legacy-subscription';
 import {
   CancelPublicSubscriptionInput,
   CreatePublicSubscriptionInput,
@@ -25,7 +26,11 @@ import { URLAdapter } from '@wepublish/nest-modules';
 import { MemberPlan, MemberPlanDataloader } from '@wepublish/member-plan/api';
 import { PaymentMethod, PaymentMethodDataloader } from '@wepublish/payment/api';
 import { SubscriptionDeactivationDataloader } from './subscription-deactivation.dataloader';
-import { CurrentUser, UserSession } from '@wepublish/authentication/api';
+import {
+  AuthSession,
+  CurrentUser,
+  userSessionOf,
+} from '@wepublish/authentication/api';
 import { Subscription as PSubscription } from '@prisma/client';
 import {
   hasPermission,
@@ -45,6 +50,13 @@ import { SubscriptionService } from './subscription.service';
 import { SubscriptionDataloader } from './subscription.dataloader';
 import { NotFoundException } from '@nestjs/common';
 import { SubscriptionPeriodDataloader } from './subscription-periods.dataloader';
+import { SettingDataloaderService, SettingName } from '@wepublish/settings/api';
+import { PendingPaymentMethodChangeDataloader } from '../payment-method-change/pending-payment-method-change.dataloader';
+import { SubscriptionPaymentMethodChange } from '../payment-method-change/payment-method-change.model';
+import { PaymentMethodChangeService } from '../payment-method-change/payment-method-change.service';
+
+/** Used when the SUBSCRIPTION_EXTEND_WINDOW_DAYS setting has no value. */
+const DEFAULT_EXTEND_WINDOW_DAYS = 30;
 
 @Resolver(() => PublicSubscription)
 export class PublicSubscriptionResolver {
@@ -56,7 +68,10 @@ export class PublicSubscriptionResolver {
     private paymentMethodDataloader: PaymentMethodDataloader,
     private deactivationDataloader: SubscriptionDeactivationDataloader,
     private periodDataloader: SubscriptionPeriodDataloader,
-    private memberPlanDataloader: MemberPlanDataloader
+    private memberPlanDataloader: MemberPlanDataloader,
+    private settingDataloader: SettingDataloaderService,
+    private pendingPaymentMethodChangeDataloader: PendingPaymentMethodChangeDataloader,
+    private paymentMethodChanges: PaymentMethodChangeService
   ) {}
 
   @Permissions(CanGetSubscription)
@@ -178,7 +193,7 @@ export class PublicSubscriptionResolver {
   @ResolveField(() => [Property])
   async properties(
     @Parent() { properties }: Subscription,
-    @CurrentUser() user: UserSession | undefined
+    @CurrentUser() user: AuthSession | undefined
   ) {
     return (properties as unknown as Property[])?.filter(
       prop =>
@@ -186,42 +201,76 @@ export class PublicSubscriptionResolver {
     );
   }
 
+  @ResolveField(() => Boolean)
+  legacy(@Parent() subscription: Subscription) {
+    return isLegacySubscription(subscription);
+  }
+
   @ResolveField(() => String)
   async url(@Parent() subscription: Subscription) {
     return this.urlAdapter.getSubscriptionURL(subscription);
   }
 
+  @ResolveField(() => SubscriptionPaymentMethodChange, {
+    nullable: true,
+    description: `A payment method change that is waiting for the reader to pay or authorize. Until it completes, the subscription keeps its payment method.`,
+  })
+  async pendingPaymentMethodChange(@Parent() subscription: Subscription) {
+    return this.pendingPaymentMethodChangeDataloader.load(subscription.id);
+  }
+
+  @ResolveField(() => Boolean, {
+    description: `Whether the reader can authorize the subscription's payment method anew, e.g. with a new card: only for payment methods renewals are charged with automatically.`,
+  })
+  async canRenewPaymentMethod(@Parent() subscription: Subscription) {
+    return this.paymentMethodChanges.canRenew(subscription.paymentMethodID);
+  }
+
   @ResolveField(() => Boolean)
   async canExtend(@Parent() subscription: Subscription) {
-    const [deactivation, paymentMethod, unpaidAndUncanceledInvoice] =
-      await Promise.all([
-        this.deactivationDataloader.load(subscription.id),
-        this.paymentMethodDataloader.load(subscription.paymentMethodID),
-        this.prisma.invoice.findFirst({
-          where: {
-            subscription: {
-              userID: subscription.userID,
-            },
-            paidAt: null,
-            canceledAt: null,
+    const [
+      deactivation,
+      paymentMethod,
+      unpaidAndUncanceledInvoice,
+      windowSetting,
+      pendingPaymentMethodChange,
+    ] = await Promise.all([
+      this.deactivationDataloader.load(subscription.id),
+      this.paymentMethodDataloader.load(subscription.paymentMethodID),
+      this.prisma.invoice.findFirst({
+        where: {
+          subscription: {
+            userID: subscription.userID,
           },
-        }),
-      ]);
+          paidAt: null,
+          canceledAt: null,
+        },
+      }),
+      this.settingDataloader.load(SettingName.SUBSCRIPTION_EXTEND_WINDOW_DAYS),
+      this.pendingPaymentMethodChangeDataloader.load(subscription.id),
+    ]);
+
+    const windowDays =
+      typeof windowSetting?.value === 'number' ?
+        windowSetting.value
+      : DEFAULT_EXTEND_WINDOW_DAYS;
 
     /**
      * Can only extend when:
      *   Subscription is extendable
      *   Subscription is not deactivated
-     *   Subscription is about to run out (less than 1 month)
+     *   Subscription is about to run out (within SUBSCRIPTION_EXTEND_WINDOW_DAYS)
      *   All invoices have been paid (or cancelled)
+     *   The payment method is not being changed
      *   Not using a deprecated payment method
      */
     return !!(
       subscription.paidUntil &&
       subscription.extendable &&
       !deactivation &&
-      +add(new Date(), { months: 1 }) > +subscription.paidUntil &&
+      +add(new Date(), { days: windowDays }) > +subscription.paidUntil &&
       !unpaidAndUncanceledInvoice &&
+      !pendingPaymentMethodChange &&
       // @TODO: Remove when all 'payrexx subscriptions' subscriptions have been migrated
       paymentMethod?.slug !== 'payrexx-subscription'
     );
@@ -269,13 +318,13 @@ export class PublicSubscriptionResolver {
   @ResolveField(() => String, { nullable: true })
   async externalReward(
     @Parent() parent: PSubscription,
-    @CurrentUser() user: UserSession | undefined
+    @CurrentUser() user: AuthSession | undefined
   ) {
     const canManage = hasPermission(
       [CanGetSubscription, CanGetSubscriptions],
       permissionsOf(user)
     );
-    const isOwn = parent.userID === user?.user.id;
+    const isOwn = parent.userID === userSessionOf(user)?.user.id;
 
     const [memberPlan, isActive] = await Promise.all([
       this.memberPlanDataloader.load(parent.memberPlanID),

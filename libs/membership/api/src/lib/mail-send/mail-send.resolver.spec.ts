@@ -1,28 +1,61 @@
-import { PrismaClient } from '@prisma/client';
-import { UserSession } from '@wepublish/authentication/api';
+import { MailChannel, PrismaClient } from '@prisma/client';
+import { AuthSessionType, UserSession } from '@wepublish/authentication/api';
+import { LetterLogSyncService } from '@wepublish/letter/api';
 import { MailSendResolver } from './mail-send.resolver';
 import { MailSendJobService } from './mail-send-job.service';
 import { MailSendRecipientService } from './mail-send-recipient.service';
 import { MailLogSyncService } from './mail-log-sync.service';
-import { MailRecipientBase } from './mail-send.model';
+import { EmailQualityService } from '../email-quality/email-quality.service';
+import { EmailEvidenceService } from './email-evidence.service';
+import { SuppressionSyncService } from './suppression-sync.service';
+import { MailEmailSegment, MailRecipientBase } from './mail-send.model';
 import type { Mock } from 'vitest';
 
-const session = { user: { id: 'editor-1' } } as UserSession;
+const session = {
+  type: AuthSessionType.User,
+  user: { id: 'editor-1' },
+} as UserSession;
 
 const makeResolver = (
   prisma: any,
   jobService: any = {},
   recipientService: any = {},
-  mailLogSyncService: any = {}
+  mailLogSyncService: any = {},
+  emailQualityService: any = {},
+  emailEvidenceService: any = {},
+  suppressionSyncService: any = {
+    syncSuppressions: async () => ({ listed: 0, recorded: 0 }),
+  },
+  letterLogSyncService: any = {}
 ) =>
   new MailSendResolver(
     prisma as PrismaClient,
     jobService as MailSendJobService,
     recipientService as MailSendRecipientService,
-    mailLogSyncService as MailLogSyncService
+    mailLogSyncService as MailLogSyncService,
+    emailQualityService as EmailQualityService,
+    emailEvidenceService as EmailEvidenceService,
+    suppressionSyncService as SuppressionSyncService,
+    letterLogSyncService as LetterLogSyncService
   );
 
 describe('MailSendResolver', () => {
+  it('emailEvidence hands out the evidence summary', async () => {
+    const summary = { providerType: null, sources: [] };
+    const resolver = makeResolver(
+      {},
+      {},
+      {},
+      {},
+      {},
+      {
+        summary: vi.fn(async () => summary),
+      }
+    );
+
+    await expect(resolver.emailEvidence()).resolves.toBe(summary);
+  });
+
   // The GraphQL types for these relations are trimmed (`MailLogTemplate` exposes
   // only id+name, `MailLogRecipient` only id/email/name/firstName), so
   // `include: true` fetched whole rows — every template body, and the user's
@@ -82,9 +115,18 @@ describe('MailSendResolver', () => {
 
   it('mailSendRecipientPreview returns both counts and template-eligibility', async () => {
     // Twelve mails, ten people: two of them match through a second subscription.
+    const segments = [
+      { segment: MailEmailSegment.placeholder, userCount: 4 },
+      { segment: MailEmailSegment.dead, userCount: 1 },
+      { segment: MailEmailSegment.unresponsive, userCount: 0 },
+      { segment: MailEmailSegment.unknown, userCount: 3 },
+      { segment: MailEmailSegment.active, userCount: 2 },
+    ];
     const recipientService = {
       count: vi.fn(async () => 12),
       countUsers: vi.fn(async () => 10),
+      countWithoutAddress: vi.fn(async () => 3),
+      countUsersBySegment: vi.fn(async () => segments),
       allowsSubscriptionTemplates: vi.fn(() => true),
     };
 
@@ -97,7 +139,90 @@ describe('MailSendResolver', () => {
     expect(preview).toEqual({
       count: 12,
       userCount: 10,
+      withoutAddressCount: 3,
       allowsSubscriptionTemplates: true,
+      segments,
+    });
+  });
+
+  it('mailSendPreview hands over the attachments the mail carries', async () => {
+    const attachments = [{ filename: 'Vertrag.pdf', pdf: 'JVBERi0=' }];
+    const jobService = {
+      previewForAudience: vi.fn(async () => ({
+        subject: 'Ihr Vertrag',
+        html: '<p>Hallo</p>',
+        attachments,
+        recipient: null,
+      })),
+    };
+    const recipientService = { placeholderPatterns: vi.fn(async () => []) };
+
+    const preview = await makeResolver(
+      {},
+      jobService,
+      recipientService
+    ).mailSendPreview({
+      mailTemplateId: 'tpl-1',
+      audience: { base: MailRecipientBase.allUsers },
+    });
+
+    expect(preview.attachments).toEqual(attachments);
+  });
+
+  it('mailSendRecipients lists through the preview order', async () => {
+    // The preview puts the people a letter would skip first; the plain page
+    // is the send order and must stay untouched.
+    const recipientService = {
+      count: vi.fn(async () => 1),
+      resolvePage: vi.fn(),
+      placeholderPatterns: vi.fn(async () => ['@placeholder.neuewege.ch']),
+      resolvePreviewPage: vi.fn(async () => [
+        {
+          user: {
+            id: 'u1',
+            email: 'a@b.ch',
+            name: 'A',
+            address: null,
+            emailQuality: { level: 'dead' },
+          },
+        },
+        {
+          user: {
+            id: 'u2',
+            email: 'nw-2@placeholder.neuewege.ch',
+            name: 'B',
+            address: null,
+            emailQuality: null,
+          },
+        },
+      ]),
+    };
+
+    const result = await makeResolver(
+      {},
+      {},
+      recipientService
+    ).mailSendRecipients(
+      { base: MailRecipientBase.allUsers },
+      0,
+      50,
+      MailChannel.letter
+    );
+
+    expect(recipientService.resolvePreviewPage).toHaveBeenCalledWith(
+      { base: MailRecipientBase.allUsers },
+      0,
+      51,
+      MailChannel.letter
+    );
+    expect(recipientService.resolvePage).not.toHaveBeenCalled();
+    expect(result.nodes[0]).toMatchObject({
+      userId: 'u1',
+      hasAddress: false,
+      emailSegment: MailEmailSegment.dead,
+    });
+    expect(result.nodes[1]).toMatchObject({
+      emailSegment: MailEmailSegment.placeholder,
     });
   });
 
@@ -179,6 +304,223 @@ describe('MailSendResolver', () => {
       expect(result.pageInfo.hasNextPage).toBe(true);
       expect(result.pageInfo.hasPreviousPage).toBe(false);
     });
+
+    it("names the provider's reason as the error of a mail that did not get through", async () => {
+      const mailData = JSON.stringify({
+        msg: { bounce_description: 'bad_mailbox', diag: '554 User unknown' },
+      });
+      const prisma = {
+        mailLog: {
+          count: vi.fn(async () => 5),
+          findMany: vi.fn(async () => [
+            { id: 'l1', state: 'bounced', mailData, error: null },
+            { id: 'l2', state: 'deferred', mailData, error: null },
+            // The payload of a mail that arrived is no reason for anything.
+            { id: 'l3', state: 'delivered', mailData, error: null },
+            // An error written down when sending says more than the payload.
+            { id: 'l4', state: 'bounced', mailData, error: 'Sending failed' },
+            { id: 'l5', state: 'rejected', mailData, error: 'invalid-sender' },
+          ]),
+        },
+      };
+
+      const result = await makeResolver(prisma).mailLogs(undefined, 0, 10);
+
+      expect(result.nodes.map(node => node.error)).toEqual([
+        'bad_mailbox: 554 User unknown',
+        'bad_mailbox: 554 User unknown',
+        null,
+        'Sending failed',
+        'invalid-sender',
+      ]);
+    });
+
+    it('filters by the subscription or invoice a mail is about', async () => {
+      const prisma = {
+        mailLog: {
+          count: vi.fn(async () => 0),
+          findMany: vi.fn(async () => []),
+        },
+      };
+
+      await makeResolver(prisma).mailLogs(
+        { subscriptionId: 'sub-1', invoiceId: 'inv-1' } as any,
+        0,
+        20
+      );
+
+      expect(
+        (prisma.mailLog.findMany as Mock).mock.calls[0][0].where
+      ).toMatchObject({ subscriptionId: 'sub-1', invoiceId: 'inv-1' });
+    });
+
+    // A bulk send writes many mails within the same millisecond; ordered by
+    // sentDate alone, offset pages over such ties repeat or skip rows.
+    it('orders by a unique key after sentDate so pages do not overlap', async () => {
+      const prisma = {
+        mailLog: {
+          count: vi.fn(async () => 0),
+          findMany: vi.fn(async () => []),
+        },
+      };
+
+      await makeResolver(prisma).mailLogs(undefined, 50, 50);
+
+      expect(
+        (prisma.mailLog.findMany as Mock).mock.calls[0][0].orderBy
+      ).toEqual([{ sentDate: 'desc' }, { id: 'desc' }]);
+    });
+  });
+
+  // The feedback loop of a campaign: states a provider reported late, then
+  // the levels. Manual, because the media decide when to look.
+  describe('syncMailLogStates', () => {
+    const makeSyncResolver = (mailLogSyncService: any, letterLogSync: any) =>
+      makeResolver(
+        {},
+        {},
+        {},
+        mailLogSyncService,
+        {},
+        {},
+        undefined,
+        letterLogSync
+      );
+
+    it('asks the mail provider and the letter provider', async () => {
+      const mailLogSyncService = {
+        syncOpenStates: vi.fn(async () => ({ checked: 5, updated: 2 })),
+      };
+      const letterLogSyncService = {
+        syncOpenStates: vi.fn(async () => ({ checked: 9, updated: 4 })),
+      };
+
+      await expect(
+        makeSyncResolver(
+          mailLogSyncService,
+          letterLogSyncService
+        ).syncMailLogStates(50)
+      ).resolves.toEqual({
+        checked: 5,
+        updated: 2,
+        lettersChecked: 9,
+        lettersUpdated: 4,
+      });
+
+      expect(mailLogSyncService.syncOpenStates).toHaveBeenCalledWith(50);
+      expect(letterLogSyncService.syncOpenStates).toHaveBeenCalledWith(50);
+    });
+
+    it('leaves the limit to each sync when none is given', async () => {
+      const mailLogSyncService = {
+        syncOpenStates: vi.fn(async () => ({ checked: 0, updated: 0 })),
+      };
+      const letterLogSyncService = {
+        syncOpenStates: vi.fn(async () => ({
+          checked: 0,
+          updated: 0,
+          skipped: true,
+        })),
+      };
+
+      await expect(
+        makeSyncResolver(
+          mailLogSyncService,
+          letterLogSyncService
+        ).syncMailLogStates()
+      ).resolves.toEqual({
+        checked: 0,
+        updated: 0,
+        lettersChecked: 0,
+        lettersUpdated: 0,
+      });
+
+      expect(mailLogSyncService.syncOpenStates).toHaveBeenCalledWith(undefined);
+      expect(letterLogSyncService.syncOpenStates).toHaveBeenCalledWith(
+        undefined
+      );
+    });
+
+    // What the mail provider answered is already written; the letters must
+    // not be left out because of it.
+    it('still asks about the letters when the mail provider fails, and fails', async () => {
+      const letterLogSyncService = {
+        syncOpenStates: vi.fn(async () => ({ checked: 9, updated: 4 })),
+      };
+
+      await expect(
+        makeSyncResolver(
+          {
+            syncOpenStates: async () => {
+              throw new Error('mail provider down');
+            },
+          },
+          letterLogSyncService
+        ).syncMailLogStates()
+      ).rejects.toThrow('mail provider down');
+
+      expect(letterLogSyncService.syncOpenStates).toHaveBeenCalled();
+    });
+  });
+
+  it('refreshEmailQuality polls the provider and then re-evaluates', async () => {
+    const order: string[] = [];
+    const mailLogSyncService = {
+      syncOpenStates: vi.fn(async () => {
+        order.push('sync');
+
+        return { checked: 5, updated: 2 };
+      }),
+    };
+    const emailQualityService = {
+      recomputeAll: vi.fn(async () => {
+        order.push('recompute');
+
+        return { recomputed: 7 };
+      }),
+    };
+    const suppressionSyncService = {
+      syncSuppressions: vi.fn(async () => {
+        order.push('suppressions');
+
+        return { listed: 0, recorded: 0 };
+      }),
+    };
+
+    await expect(
+      makeResolver(
+        {},
+        {},
+        {},
+        mailLogSyncService,
+        emailQualityService,
+        {},
+        suppressionSyncService
+      ).refreshEmailQuality()
+    ).resolves.toEqual({ checked: 5, updated: 2, recomputed: 7 });
+
+    expect(order).toEqual(['sync', 'suppressions', 'recompute']);
+  });
+
+  it('refreshEmailQuality still re-evaluates when the suppression lists cannot be read', async () => {
+    const emailQualityService = {
+      recomputeAll: vi.fn(async () => ({ recomputed: 1 })),
+    };
+
+    await expect(
+      makeResolver(
+        {},
+        {},
+        {},
+        { syncOpenStates: async () => ({ checked: 0, updated: 0 }) },
+        emailQualityService,
+        {},
+        {
+          syncSuppressions: vi.fn().mockRejectedValue(new Error('Invalid_Key')),
+        }
+      ).refreshEmailQuality()
+    ).resolves.toEqual({ checked: 0, updated: 0, recomputed: 1 });
+    expect(emailQualityService.recomputeAll).toHaveBeenCalled();
   });
 
   describe('mailSendJobs', () => {

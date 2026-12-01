@@ -1,6 +1,17 @@
-import { PrismaClient } from '@prisma/client';
-import { MailSendRecipientService } from './mail-send-recipient.service';
-import { MailRecipientBase, MailSubscriptionState } from './mail-send.model';
+import { EmailQualityLevel, MailChannel, PrismaClient } from '@prisma/client';
+import {
+  emailSegmentOf,
+  MailSendRecipientService,
+} from './mail-send-recipient.service';
+import {
+  MailEmailFilter,
+  MailEmailSegment,
+  MailHistoryMatch,
+  MailHistoryScope,
+  MailRollingKind,
+  MailRecipientBase,
+  MailSubscriptionState,
+} from './mail-send.model';
 import { matches } from './where-matcher';
 import type { Mock } from 'vitest';
 
@@ -333,6 +344,218 @@ describe('MailSendRecipientService', () => {
       expect(recipients).toHaveLength(1);
     });
   });
+
+  describe('letters (one per person)', () => {
+    it('counts people instead of subscriptions', async () => {
+      const prisma = {
+        user: { count: vi.fn(async () => 11) },
+        subscription: { count: vi.fn(async () => 13) },
+      };
+      const service = makeService(prisma);
+
+      expect(
+        await service.count(
+          { base: MailRecipientBase.hasSubscription },
+          MailChannel.letter
+        )
+      ).toBe(11);
+      expect(prisma.subscription.count).not.toHaveBeenCalled();
+
+      expect(
+        await service.count(
+          { base: MailRecipientBase.hasSubscription },
+          MailChannel.mail
+        )
+      ).toBe(13);
+    });
+
+    it('resolves one recipient per user, bound to the first matching subscription', async () => {
+      const prisma = {
+        user: {
+          findMany: vi.fn(async () => [
+            { id: 'u1', subscriptions: [{ id: 's1' }] },
+            { id: 'u2', subscriptions: [{ id: 's3' }] },
+          ]),
+        },
+        subscription: { findMany: vi.fn() },
+      };
+
+      const recipients = await makeService(prisma).resolvePage(
+        { base: MailRecipientBase.hasSubscription, memberPlanIDs: ['p1'] },
+        0,
+        100,
+        MailChannel.letter
+      );
+
+      expect(prisma.subscription.findMany).not.toHaveBeenCalled();
+      expect(recipients.map(({ user }) => user.id)).toEqual(['u1', 'u2']);
+      expect(recipients[0].subscription?.id).toBe('s1');
+      expect((recipients[0].user as any).subscriptions).toBeUndefined();
+
+      const args = (prisma.user.findMany as Mock).mock.calls[0][0];
+      expect(args.where.subscriptions.some).toEqual({
+        AND: [{ memberPlanID: { in: ['p1'] } }],
+      });
+      expect(args.include.subscriptions.take).toBe(1);
+      expect(args.include.subscriptions.where).toEqual(
+        args.where.subscriptions.some
+      );
+    });
+
+    it('binds no subscription for the user-based audiences', async () => {
+      const prisma = {
+        user: { findMany: vi.fn(async () => [{ id: 'u1' }]) },
+      };
+
+      const recipients = await makeService(prisma).resolvePage(
+        { base: MailRecipientBase.allUsers },
+        0,
+        100,
+        MailChannel.letter
+      );
+
+      expect(recipients[0].subscription).toBeUndefined();
+      const args = (prisma.user.findMany as Mock).mock.calls[0][0];
+      expect(args.include.subscriptions).toBeUndefined();
+    });
+
+    it('counts people without an address, not subscriptions', async () => {
+      const prisma = {
+        user: { count: vi.fn(async () => 2) },
+        subscription: { count: vi.fn() },
+      };
+
+      expect(
+        await makeService(prisma).countWithoutAddress(
+          { base: MailRecipientBase.endedSubscription },
+          MailChannel.letter
+        )
+      ).toBe(2);
+      expect(prisma.subscription.count).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('resolvePreviewPage (missing addresses first)', () => {
+    it('pages through the people without an address before the rest', async () => {
+      const prisma = {
+        user: {
+          count: vi.fn(async () => 3),
+          findMany: vi.fn(async (args: any) =>
+            args.skip === 2 ? [{ id: 'missing-3' }] : [{ id: 'ok-1' }]
+          ),
+        },
+      };
+
+      const recipients = await makeService(prisma).resolvePreviewPage(
+        { base: MailRecipientBase.allUsers },
+        2,
+        3,
+        MailChannel.letter
+      );
+
+      expect(recipients.map(({ user }) => user.id)).toEqual([
+        'missing-3',
+        'ok-1',
+      ]);
+
+      const calls = (prisma.user.findMany as Mock).mock.calls.map(
+        ([args]) => args
+      );
+      expect(calls).toHaveLength(2);
+      expect(calls[0]).toMatchObject({ skip: 2, take: 3 });
+      expect(calls[1]).toMatchObject({ skip: 0, take: 2 });
+    });
+
+    it('skips the missing ones entirely once the page is past them', async () => {
+      const prisma = {
+        user: {
+          count: vi.fn(async () => 3),
+          findMany: vi.fn(async () => [{ id: 'ok-3' }]),
+        },
+      };
+
+      await makeService(prisma).resolvePreviewPage(
+        { base: MailRecipientBase.allUsers },
+        5,
+        10,
+        MailChannel.letter
+      );
+
+      const calls = (prisma.user.findMany as Mock).mock.calls;
+      expect(calls).toHaveLength(1);
+      expect(calls[0][0]).toMatchObject({ skip: 2, take: 10 });
+    });
+
+    it('puts every user on exactly one side of the split', async () => {
+      const prisma = {
+        user: {
+          count: vi.fn(async () => 1),
+          findMany: vi.fn(async () => []),
+        },
+      };
+
+      await makeService(prisma).resolvePreviewPage(
+        { base: MailRecipientBase.allUsers },
+        0,
+        10,
+        MailChannel.letter
+      );
+
+      const [[missing], [present]] = (prisma.user.findMany as Mock).mock.calls;
+      const full = {
+        streetAddress: 'Hauptstrasse 1',
+        streetAddress2: null,
+        zipCode: '8000',
+        city: 'Zürich',
+        country: 'CH',
+      };
+      const users = {
+        full: { address: full },
+        street2Only: {
+          address: { ...full, streetAddress: '', streetAddress2: 'Postfach' },
+        },
+        noAddress: { address: null },
+        noZip: { address: { ...full, zipCode: null } },
+        emptyCity: { address: { ...full, city: '' } },
+        noStreet: { address: { ...full, streetAddress: null } },
+      };
+
+      for (const [name, user] of Object.entries(users)) {
+        const isMissing = matches(user, missing.where);
+        expect([name, isMissing, matches(user, present.where)]).toEqual([
+          name,
+          isMissing,
+          !isMissing,
+        ]);
+      }
+
+      expect(matches(users.full, missing.where)).toBe(false);
+      expect(matches(users.street2Only, missing.where)).toBe(false);
+      expect(matches(users.noAddress, missing.where)).toBe(true);
+      expect(matches(users.noZip, missing.where)).toBe(true);
+      expect(matches(users.emptyCity, missing.where)).toBe(true);
+      expect(matches(users.noStreet, missing.where)).toBe(true);
+    });
+
+    it('keeps the plain order for a mail', async () => {
+      const prisma = {
+        user: {
+          count: vi.fn(),
+          findMany: vi.fn(async () => [{ id: 'u1' }]),
+        },
+      };
+
+      await makeService(prisma).resolvePreviewPage(
+        { base: MailRecipientBase.allUsers },
+        0,
+        10,
+        MailChannel.mail
+      );
+
+      expect(prisma.user.count).not.toHaveBeenCalled();
+      expect(prisma.user.findMany).toHaveBeenCalledTimes(1);
+    });
+  });
 });
 
 /**
@@ -580,6 +803,31 @@ describe('audience filtering (semantics)', () => {
       expect(await included(chf, audience)).toBe(true);
       expect(await included(eur, audience)).toBe(false);
     });
+    it('splits on legacy: imported and not paid for here yet', async () => {
+      const ended = { deactivation: { date: days(-30) } };
+      const legacy = subscription({
+        ...ended,
+        importedAt: days(-60),
+        legacyEndedAt: null,
+      });
+      const paidHere = subscription({
+        ...ended,
+        importedAt: days(-60),
+        legacyEndedAt: days(-40),
+      });
+      const native = subscription({
+        ...ended,
+        importedAt: null,
+        legacyEndedAt: null,
+      });
+
+      expect(await included(legacy, { isLegacy: true })).toBe(true);
+      expect(await included(paidHere, { isLegacy: true })).toBe(false);
+      expect(await included(native, { isLegacy: true })).toBe(false);
+      expect(await included(legacy, { isLegacy: false })).toBe(false);
+      expect(await included(paidHere, { isLegacy: false })).toBe(true);
+      expect(await included(native, { isLegacy: false })).toBe(true);
+    });
   });
 
   describe('hasSubscription', () => {
@@ -591,6 +839,32 @@ describe('audience filtering (semantics)', () => {
           ...audience,
         })
       );
+
+    it('keeps subscriptions that started in a rolling range', async () => {
+      const audience = {
+        startsAtRolling: { kind: MailRollingKind.lastDays, days: 30 },
+      };
+
+      expect(
+        await included(subscription({ startsAt: days(-10) }), audience)
+      ).toBe(true);
+      expect(
+        await included(subscription({ startsAt: days(-60) }), audience)
+      ).toBe(false);
+    });
+
+    it('keeps subscriptions that end in a rolling range', async () => {
+      const audience = {
+        endsAtRolling: { kind: MailRollingKind.nextDays, days: 30 },
+      };
+
+      expect(
+        await included(subscription({ paidUntil: days(20) }), audience)
+      ).toBe(true);
+      expect(
+        await included(subscription({ paidUntil: days(60) }), audience)
+      ).toBe(false);
+    });
 
     it('takes every subscription when nothing is narrowed', async () => {
       expect(await included(subscription({ confirmed: false }))).toBe(true);
@@ -829,6 +1103,25 @@ describe('audience filtering (semantics)', () => {
       ).toBe(true);
     });
 
+    it('legacy splits on imported and not paid for here yet', async () => {
+      const legacy = subscription({
+        importedAt: days(-60),
+        legacyEndedAt: null,
+      });
+      const paidHere = subscription({
+        importedAt: days(-60),
+        legacyEndedAt: days(-40),
+      });
+      const native = subscription({ importedAt: null, legacyEndedAt: null });
+
+      expect(await included(legacy, { isLegacy: true })).toBe(true);
+      expect(await included(paidHere, { isLegacy: true })).toBe(false);
+      expect(await included(native, { isLegacy: true })).toBe(false);
+      expect(await included(legacy, { isLegacy: false })).toBe(false);
+      expect(await included(paidHere, { isLegacy: false })).toBe(true);
+      expect(await included(native, { isLegacy: false })).toBe(true);
+    });
+
     it('has replaced subscription splits on replacesSubscriptionID', async () => {
       expect(
         await included(subscription({ replacesSubscriptionID: 'sub-old' }), {
@@ -884,5 +1177,902 @@ describe('audience filtering (semantics)', () => {
         })
       ).toBe(false);
     });
+  });
+
+  describe('email filter', () => {
+    const usersWhereFor = async (
+      emailFilter: MailEmailFilter,
+      patterns: (string | null)[],
+      base = MailRecipientBase.allUsers
+    ) => {
+      const prisma = {
+        user: { count: vi.fn(async () => 0) },
+        subscription: { count: vi.fn(async () => 0) },
+        settingLetterProvider: {
+          findMany: vi.fn(async () =>
+            patterns.map(placeholderEmailContains => ({
+              placeholderEmailContains,
+            }))
+          ),
+        },
+      };
+
+      await makeService(prisma).count({ base, emailFilter });
+
+      return base === MailRecipientBase.allUsers ?
+          (prisma.user.count as Mock).mock.calls[0][0].where
+        : (prisma.subscription.count as Mock).mock.calls[0][0].where;
+    };
+
+    const placeholder = { email: 'test1234@Placeholder.neuewege.ch' };
+    const real = { email: 'jane@example.com' };
+
+    it('does not look up the settings when every address is allowed', async () => {
+      const prisma = {
+        user: { count: vi.fn(async () => 5) },
+        settingLetterProvider: { findMany: vi.fn() },
+      };
+
+      await makeService(prisma).count({
+        base: MailRecipientBase.allUsers,
+        emailFilter: MailEmailFilter.all,
+      });
+
+      expect(prisma.settingLetterProvider.findMany).not.toHaveBeenCalled();
+      expect(prisma.user.count).toHaveBeenCalledWith();
+    });
+
+    it('keeps only placeholder addresses, case-insensitively', async () => {
+      const where = await usersWhereFor(MailEmailFilter.placeholder, [
+        '@placeholder.neuewege.ch',
+      ]);
+
+      expect(matches(placeholder, where)).toBe(true);
+      expect(matches(real, where)).toBe(false);
+    });
+
+    it('matches the pattern anywhere in the address', async () => {
+      const where = await usersWhereFor(MailEmailFilter.placeholder, [
+        'placeholder',
+      ]);
+
+      expect(matches({ email: 'placeholder-42@neuewege.ch' }, where)).toBe(
+        true
+      );
+      expect(matches({ email: 'a@placeholder.neuewege.ch' }, where)).toBe(true);
+      expect(matches(real, where)).toBe(false);
+    });
+
+    it('keeps only real addresses', async () => {
+      const where = await usersWhereFor(MailEmailFilter.real, [
+        '@placeholder.neuewege.ch',
+      ]);
+
+      expect(matches(placeholder, where)).toBe(false);
+      expect(matches(real, where)).toBe(true);
+    });
+
+    it('excludes an address matching any of several patterns from real', async () => {
+      const where = await usersWhereFor(MailEmailFilter.real, [
+        '@other.ch',
+        '@placeholder.neuewege.ch',
+      ]);
+
+      expect(matches(placeholder, where)).toBe(false);
+      expect(matches({ email: 'a@OTHER.ch' }, where)).toBe(false);
+      expect(matches(real, where)).toBe(true);
+    });
+
+    it('treats every address as real without a configured pattern', async () => {
+      const placeholderWhere = await usersWhereFor(
+        MailEmailFilter.placeholder,
+        [null, '  ']
+      );
+      const realWhere = await usersWhereFor(MailEmailFilter.real, [null]);
+
+      expect(matches(placeholder, placeholderWhere)).toBe(false);
+      expect(matches(placeholder, realWhere)).toBe(true);
+    });
+
+    it('filters subscription audiences on the owner', async () => {
+      const where = await usersWhereFor(
+        MailEmailFilter.placeholder,
+        ['@placeholder.neuewege.ch'],
+        MailRecipientBase.hasSubscription
+      );
+
+      expect(matches({ user: placeholder }, where)).toBe(true);
+      expect(matches({ user: real }, where)).toBe(false);
+    });
+  });
+
+  describe('email segments', () => {
+    const PATTERN = '@placeholder.neuewege.ch';
+    const segmentWhereFor = async (
+      emailSegments: MailEmailSegment[],
+      {
+        patterns = [PATTERN] as (string | null)[],
+        base = MailRecipientBase.allUsers,
+        emailFilter = undefined as MailEmailFilter | undefined,
+      } = {}
+    ) => {
+      const prisma = {
+        user: { count: vi.fn(async () => 0) },
+        subscription: { count: vi.fn(async () => 0) },
+        settingLetterProvider: {
+          findMany: vi.fn(async () =>
+            patterns.map(placeholderEmailContains => ({
+              placeholderEmailContains,
+            }))
+          ),
+        },
+      };
+
+      await makeService(prisma).count({ base, emailSegments, emailFilter });
+
+      return base === MailRecipientBase.allUsers ?
+          (prisma.user.count as Mock).mock.calls[0][0].where
+        : (prisma.subscription.count as Mock).mock.calls[0][0].where;
+    };
+
+    const level = (level: EmailQualityLevel) => ({ level });
+    const placeholder = {
+      email: 'nw-1@Placeholder.neuewege.ch',
+      emailQuality: null,
+    };
+    // a generated address that once bounced: still a placeholder
+    const placeholderDead = {
+      email: 'nw-2@placeholder.neuewege.ch',
+      emailQuality: level(EmailQualityLevel.dead),
+    };
+    const dead = {
+      email: 'jane@example.com',
+      emailQuality: level(EmailQualityLevel.dead),
+    };
+    const unresponsive = {
+      email: 'jo@example.com',
+      emailQuality: level(EmailQualityLevel.unresponsive),
+    };
+    const active = {
+      email: 'al@example.com',
+      emailQuality: level(EmailQualityLevel.active),
+    };
+    const neverEvaluated = { email: 'bob@example.com', emailQuality: null };
+    const unknown = {
+      email: 'kim@example.com',
+      emailQuality: level(EmailQualityLevel.unknown),
+    };
+
+    it('does not restrict without segments', async () => {
+      const prisma = {
+        user: { count: vi.fn(async () => 5) },
+        settingLetterProvider: { findMany: vi.fn() },
+      };
+
+      await makeService(prisma).count({
+        base: MailRecipientBase.allUsers,
+        emailSegments: [],
+      });
+
+      expect(prisma.settingLetterProvider.findMany).not.toHaveBeenCalled();
+      expect(prisma.user.count).toHaveBeenCalledWith();
+    });
+
+    it('keeps generated addresses for the placeholder segment, whatever their level', async () => {
+      const where = await segmentWhereFor([MailEmailSegment.placeholder]);
+
+      expect(matches(placeholder, where)).toBe(true);
+      expect(matches(placeholderDead, where)).toBe(true);
+      expect(matches(dead, where)).toBe(false);
+      expect(matches(neverEvaluated, where)).toBe(false);
+    });
+
+    it('keeps the stored level for a level segment, but never a generated address', async () => {
+      const where = await segmentWhereFor([MailEmailSegment.dead]);
+
+      expect(matches(dead, where)).toBe(true);
+      expect(matches(placeholderDead, where)).toBe(false);
+      expect(matches(unresponsive, where)).toBe(false);
+      expect(matches(neverEvaluated, where)).toBe(false);
+    });
+
+    it('counts people never evaluated as unknown', async () => {
+      const where = await segmentWhereFor([MailEmailSegment.unknown]);
+
+      expect(matches(neverEvaluated, where)).toBe(true);
+      expect(matches(unknown, where)).toBe(true);
+      expect(matches(placeholder, where)).toBe(false);
+      expect(matches(active, where)).toBe(false);
+    });
+
+    // The analog campaign: everyone who certainly cannot be reached by mail.
+    it('takes anyone in one of several segments', async () => {
+      const where = await segmentWhereFor([
+        MailEmailSegment.placeholder,
+        MailEmailSegment.dead,
+      ]);
+
+      expect(matches(placeholder, where)).toBe(true);
+      expect(matches(dead, where)).toBe(true);
+      expect(matches(unresponsive, where)).toBe(false);
+      expect(matches(neverEvaluated, where)).toBe(false);
+    });
+
+    it('narrows the email filter further instead of replacing it', async () => {
+      const where = await segmentWhereFor([MailEmailSegment.dead], {
+        emailFilter: MailEmailFilter.placeholder,
+      });
+
+      expect(matches(dead, where)).toBe(false);
+      expect(matches(placeholderDead, where)).toBe(false);
+    });
+
+    it('filters subscription audiences on the owner', async () => {
+      const where = await segmentWhereFor([MailEmailSegment.unresponsive], {
+        base: MailRecipientBase.hasSubscription,
+      });
+
+      expect(matches({ user: unresponsive }, where)).toBe(true);
+      expect(matches({ user: active }, where)).toBe(false);
+    });
+
+    // Prisma's nested `not` filter has no `mode`; putting it there is a
+    // runtime validation error, not a type error, so the shape is pinned here.
+    it('spells the real-address clause in a shape Prisma accepts', async () => {
+      const where = await segmentWhereFor([MailEmailSegment.dead]);
+      const clauses = JSON.stringify(where);
+
+      expect(clauses).toContain(
+        JSON.stringify({ mode: 'insensitive', not: { contains: PATTERN } })
+      );
+      expect(clauses).not.toMatch(/"not":\{[^}]*"mode"/);
+    });
+
+    it('has no placeholders without a configured pattern, and plain levels', async () => {
+      const placeholderWhere = await segmentWhereFor(
+        [MailEmailSegment.placeholder],
+        { patterns: [null] }
+      );
+      const deadWhere = await segmentWhereFor([MailEmailSegment.dead], {
+        patterns: [null],
+      });
+
+      expect(matches(placeholder, placeholderWhere)).toBe(false);
+      expect(matches(dead, deadWhere)).toBe(true);
+      expect(matches(placeholderDead, deadWhere)).toBe(true);
+    });
+
+    it('offers no placeholder segment without a configured pattern', async () => {
+      const service = makeService({});
+      vi.spyOn(service, 'placeholderPatterns').mockResolvedValue([]);
+      vi.spyOn(service, 'countUsers').mockResolvedValue(1);
+
+      const segments = await service.countUsersBySegment({
+        base: MailRecipientBase.allUsers,
+      });
+
+      expect(segments.map(({ segment }) => segment)).not.toContain(
+        MailEmailSegment.placeholder
+      );
+      expect(segments).toHaveLength(Object.values(MailEmailSegment).length - 1);
+    });
+
+    it('counts the people of every segment, whatever segments are picked', async () => {
+      const service = makeService({});
+      vi.spyOn(service, 'placeholderPatterns').mockResolvedValue([PATTERN]);
+      const countUsers = vi
+        .spyOn(service, 'countUsers')
+        .mockImplementation(async ({ emailSegments }) =>
+          emailSegments?.[0] === MailEmailSegment.dead ? 7 : 1
+        );
+
+      await expect(
+        service.countUsersBySegment({
+          base: MailRecipientBase.hasSubscription,
+          emailSegments: [MailEmailSegment.placeholder],
+        })
+      ).resolves.toEqual([
+        { segment: MailEmailSegment.placeholder, userCount: 1 },
+        { segment: MailEmailSegment.dead, userCount: 7 },
+        { segment: MailEmailSegment.unresponsive, userCount: 1 },
+        { segment: MailEmailSegment.unknown, userCount: 1 },
+        { segment: MailEmailSegment.active, userCount: 1 },
+      ]);
+      expect(countUsers).toHaveBeenCalledWith({
+        base: MailRecipientBase.hasSubscription,
+        emailSegments: [MailEmailSegment.dead],
+      });
+    });
+
+    it('loads the trimmed patterns once for the recipient rows', async () => {
+      const prisma = {
+        settingLetterProvider: {
+          findMany: vi.fn(async () => [
+            { placeholderEmailContains: ` ${PATTERN} ` },
+            { placeholderEmailContains: null },
+          ]),
+        },
+      };
+
+      await expect(makeService(prisma).placeholderPatterns()).resolves.toEqual([
+        PATTERN,
+      ]);
+    });
+  });
+
+  describe('emailSegmentOf', () => {
+    const patterns = ['@placeholder.neuewege.ch'];
+
+    it('is the stored level for a real address', () => {
+      expect(
+        emailSegmentOf(
+          { email: 'jane@example.com', emailQuality: { level: 'dead' } },
+          patterns
+        )
+      ).toBe(MailEmailSegment.dead);
+    });
+
+    it('is unknown for a real address never evaluated', () => {
+      expect(
+        emailSegmentOf(
+          { email: 'jane@example.com', emailQuality: null },
+          patterns
+        )
+      ).toBe(MailEmailSegment.unknown);
+    });
+
+    it('is placeholder for a generated address, whatever its level', () => {
+      expect(
+        emailSegmentOf(
+          {
+            email: 'NW-1@Placeholder.neuewege.ch',
+            emailQuality: { level: 'active' },
+          },
+          patterns
+        )
+      ).toBe(MailEmailSegment.placeholder);
+    });
+  });
+});
+
+describe('audience filtering by mail history', () => {
+  const days = (offset: number) =>
+    new Date(Date.now() + offset * 24 * 60 * 60 * 1000);
+
+  const userWhereFor = async (audience: any) => {
+    const prisma = { user: { count: vi.fn(async () => 0) } };
+    await makeService(prisma).count(audience);
+
+    return (prisma.user.count as Mock).mock.calls[0][0]?.where;
+  };
+
+  const subscriptionWhereFor = async (audience: any) => {
+    const prisma = { subscription: { count: vi.fn(async () => 0) } };
+    await makeService(prisma).count(audience);
+
+    return (prisma.subscription.count as Mock).mock.calls[0][0].where;
+  };
+
+  const invoiceMail = (overrides: Record<string, any> = {}) => ({
+    mailTemplateId: 'invoice',
+    state: 'delivered',
+    channel: 'mail',
+    sentDate: days(-3),
+    ...overrides,
+  });
+
+  const person = (mailSent: any[]) => ({ mailSent });
+
+  const condition = (overrides: Record<string, any> = {}) => ({
+    mailTemplateId: 'invoice',
+    ...overrides,
+  });
+
+  const included = async (row: any, mailHistory: any) =>
+    matches(
+      row,
+      await userWhereFor({ base: MailRecipientBase.allUsers, mailHistory })
+    );
+
+  it('keeps the people who were sent the template', async () => {
+    const history = { conditions: [condition()] };
+
+    expect(await included(person([invoiceMail()]), history)).toBe(true);
+    expect(
+      await included(
+        person([invoiceMail({ mailTemplateId: 'other' })]),
+        history
+      )
+    ).toBe(false);
+    expect(await included(person([]), history)).toBe(false);
+  });
+
+  it('keeps the people who were not sent it, including people without any mail', async () => {
+    // The point of `none` over `NOT`: a person with no log at all must stay.
+    const history = { conditions: [condition({ negate: true })] };
+
+    expect(await included(person([]), history)).toBe(true);
+    expect(
+      await included(
+        person([invoiceMail({ mailTemplateId: 'other' })]),
+        history
+      )
+    ).toBe(true);
+    expect(await included(person([invoiceMail()]), history)).toBe(false);
+  });
+
+  it('narrows to the given delivery states, any state when none are given', async () => {
+    const bounced = { conditions: [condition({ states: ['bounced'] })] };
+
+    expect(await included(person([invoiceMail()]), bounced)).toBe(false);
+    expect(
+      await included(person([invoiceMail({ state: 'bounced' })]), bounced)
+    ).toBe(true);
+    expect(
+      await included(person([invoiceMail()]), {
+        conditions: [condition({ states: [] })],
+      })
+    ).toBe(true);
+  });
+
+  it('narrows to the given channel', async () => {
+    const printed = { conditions: [condition({ channel: 'letter' })] };
+
+    expect(await included(person([invoiceMail()]), printed)).toBe(false);
+    expect(
+      await included(person([invoiceMail({ channel: 'letter' })]), printed)
+    ).toBe(true);
+  });
+
+  it('bounds the send date on either side, inclusively, from iso strings too', async () => {
+    const lastWeek = {
+      conditions: [
+        condition({
+          from: days(-7).toISOString(),
+          to: days(-1).toISOString(),
+        }),
+      ],
+    };
+
+    expect(await included(person([invoiceMail()]), lastWeek)).toBe(true);
+    expect(
+      await included(person([invoiceMail({ sentDate: days(-10) })]), lastWeek)
+    ).toBe(false);
+    expect(
+      await included(person([invoiceMail({ sentDate: days(-10) })]), {
+        conditions: [condition({ to: days(-1) })],
+      })
+    ).toBe(true);
+  });
+
+  it('requires every condition by default and one of them with any', async () => {
+    const both = [condition(), condition({ mailTemplateId: 'reminder' })];
+    const onlyInvoice = person([invoiceMail()]);
+
+    expect(await included(onlyInvoice, { conditions: both })).toBe(false);
+    expect(
+      await included(onlyInvoice, {
+        match: MailHistoryMatch.all,
+        conditions: both,
+      })
+    ).toBe(false);
+    expect(
+      await included(onlyInvoice, {
+        match: MailHistoryMatch.any,
+        conditions: both,
+      })
+    ).toBe(true);
+  });
+
+  it('lets any mix a sent and a not-sent condition', async () => {
+    const history = {
+      match: MailHistoryMatch.any,
+      conditions: [
+        condition({ mailTemplateId: 'reminder' }),
+        condition({ mailTemplateId: 'invoice', negate: true }),
+      ],
+    };
+
+    // Never got the invoice: in. Got the invoice but also the reminder: in.
+    expect(await included(person([]), history)).toBe(true);
+    expect(
+      await included(
+        person([invoiceMail(), invoiceMail({ mailTemplateId: 'reminder' })]),
+        history
+      )
+    ).toBe(true);
+    // Got only the invoice: out.
+    expect(await included(person([invoiceMail()]), history)).toBe(false);
+  });
+
+  it('adds nothing for an empty list of conditions', async () => {
+    const prisma = { user: { count: vi.fn(async () => 0) } };
+
+    await makeService(prisma).count({
+      base: MailRecipientBase.allUsers,
+      mailHistory: { conditions: [] },
+    });
+
+    expect((prisma.user.count as Mock).mock.calls[0][0]).toBeUndefined();
+  });
+
+  it('combines with the email segments', async () => {
+    // Segments load the placeholder patterns from both of their sources.
+    const prisma = {
+      user: { count: vi.fn(async () => 0) },
+      setting: { findUnique: vi.fn(async () => null) },
+      settingLetterProvider: { findMany: vi.fn(async () => []) },
+    };
+
+    await makeService(prisma).count({
+      base: MailRecipientBase.allUsers,
+      emailSegments: [MailEmailSegment.dead],
+      mailHistory: { conditions: [condition()] },
+    });
+
+    const where = (prisma.user.count as Mock).mock.calls[0][0].where;
+
+    expect(JSON.stringify(where)).toContain('"mailSent"');
+    expect(JSON.stringify(where)).toContain('"emailQuality"');
+  });
+
+  it('applies to the owner for the subscription audiences', async () => {
+    const where = await subscriptionWhereFor({
+      base: MailRecipientBase.hasSubscription,
+      mailHistory: { conditions: [condition()] },
+    });
+    const owner = (mailSent: any[]) => ({
+      confirmed: true,
+      deactivation: null,
+      paidUntil: days(20),
+      user: { mailSent },
+    });
+
+    expect(matches(owner([invoiceMail()]), where)).toBe(true);
+    expect(matches(owner([]), where)).toBe(false);
+  });
+
+  describe('sent in a rolling range', () => {
+    const rolling = (kind: MailRollingKind, days_: number) => ({
+      conditions: [condition({ rolling: { kind, days: days_ } })],
+    });
+    const sent = (offset: number) =>
+      person([invoiceMail({ sentDate: days(offset) })]);
+
+    it('keeps mails of the last x days', async () => {
+      const history = rolling(MailRollingKind.lastDays, 7);
+
+      expect(await included(sent(-3), history)).toBe(true);
+      expect(await included(sent(-20), history)).toBe(false);
+    });
+
+    it('keeps mails older than x days', async () => {
+      const history = rolling(MailRollingKind.olderThanDays, 14);
+
+      expect(await included(sent(-20), history)).toBe(true);
+      expect(await included(sent(-3), history)).toBe(false);
+    });
+
+    it('takes the place of fixed dates given along with it', async () => {
+      const history = {
+        conditions: [
+          condition({
+            from: days(-100),
+            to: days(-90),
+            rolling: { kind: MailRollingKind.lastDays, days: 7 },
+          }),
+        ],
+      };
+
+      expect(await included(sent(-3), history)).toBe(true);
+      expect(await included(sent(-95), history)).toBe(false);
+    });
+  });
+
+  describe('sent at least x times', () => {
+    /** Prisma with a mail log that reports these ids as having enough mails. */
+    const counting = (ids: string[], by = 'recipientID') => ({
+      user: { count: vi.fn(async () => 0) },
+      subscription: { count: vi.fn(async () => 0) },
+      mailLog: {
+        groupBy: vi.fn(async () => ids.map(id => ({ [by]: id }))),
+      },
+    });
+    const twice = (overrides: Record<string, any> = {}) => ({
+      conditions: [condition({ minCount: 2, ...overrides })],
+    });
+    const userWhere = async (prisma: any, mailHistory: any) => {
+      await makeService(prisma).count({
+        base: MailRecipientBase.allUsers,
+        mailHistory,
+      });
+
+      return (prisma.user.count as Mock).mock.calls[0][0].where;
+    };
+
+    it('asks the mail log who got the template that often', async () => {
+      const prisma = counting(['u1']);
+
+      await userWhere(prisma, twice({ states: ['delivered'] }));
+
+      expect(prisma.mailLog.groupBy).toHaveBeenCalledWith({
+        by: ['recipientID'],
+        where: { mailTemplateId: 'invoice', state: { in: ['delivered'] } },
+        having: { id: { _count: { gte: 2 } } },
+      });
+    });
+
+    it('keeps exactly those people', async () => {
+      const where = await userWhere(counting(['u1']), twice());
+
+      expect(matches({ id: 'u1' }, where)).toBe(true);
+      expect(matches({ id: 'u2' }, where)).toBe(false);
+    });
+
+    it('keeps everybody else when negated', async () => {
+      const where = await userWhere(counting(['u1']), twice({ negate: true }));
+
+      expect(matches({ id: 'u1' }, where)).toBe(false);
+      expect(matches({ id: 'u2' }, where)).toBe(true);
+    });
+
+    it('keeps nobody when nobody got it that often', async () => {
+      const where = await userWhere(counting([]), twice());
+
+      expect(matches({ id: 'u1' }, where)).toBe(false);
+    });
+
+    it('keeps everybody when negated and nobody got it that often', async () => {
+      const where = await userWhere(counting([]), twice({ negate: true }));
+
+      expect(matches({ id: 'u1' }, where)).toBe(true);
+    });
+
+    // Prisma 7 drops `{}` inside an `OR`, which would leave "any" with only
+    // the other conditions instead of everybody.
+    it('keeps everybody with "any" when negated and nobody got it that often', async () => {
+      const where = await userWhere(counting([]), {
+        match: MailHistoryMatch.any,
+        conditions: [
+          condition({ minCount: 2, negate: true }),
+          condition({ mailTemplateId: 'welcome' }),
+        ],
+      });
+
+      expect(matches({ id: 'u1', mailSent: [] }, where)).toBe(true);
+    });
+
+    it('keeps every subscription with "any" when negated and no subscription got it that often', async () => {
+      const prisma = counting([], 'subscriptionId');
+
+      await makeService(prisma).count({
+        base: MailRecipientBase.hasSubscription,
+        mailHistory: {
+          match: MailHistoryMatch.any,
+          conditions: [
+            condition({
+              minCount: 2,
+              negate: true,
+              scope: MailHistoryScope.subscription,
+            }),
+            condition({
+              mailTemplateId: 'welcome',
+              scope: MailHistoryScope.subscription,
+            }),
+          ],
+        },
+      });
+
+      const where = (prisma.subscription.count as Mock).mock.calls[0][0].where;
+
+      expect(matches({ id: 'sub-1', mailLogs: [] }, where)).toBe(true);
+    });
+
+    it('does not count for "at least once"', async () => {
+      const prisma = counting(['u1']);
+
+      const where = await userWhere(prisma, {
+        conditions: [condition({ minCount: 1 })],
+      });
+
+      expect(prisma.mailLog.groupBy).not.toHaveBeenCalled();
+      expect(matches(person([invoiceMail()]), where)).toBe(true);
+    });
+
+    it('counts per subscription for a condition bound to the subscription', async () => {
+      const prisma = counting(['sub-1'], 'subscriptionId');
+
+      await makeService(prisma).count({
+        base: MailRecipientBase.hasSubscription,
+        mailHistory: twice({ scope: MailHistoryScope.subscription }),
+      });
+
+      expect(prisma.mailLog.groupBy).toHaveBeenCalledWith({
+        by: ['subscriptionId'],
+        where: { mailTemplateId: 'invoice', subscriptionId: { not: null } },
+        having: { id: { _count: { gte: 2 } } },
+      });
+
+      const where = (prisma.subscription.count as Mock).mock.calls[0][0].where;
+
+      expect(matches({ id: 'sub-1' }, where)).toBe(true);
+      expect(matches({ id: 'sub-2' }, where)).toBe(false);
+    });
+
+    it('counts once for an audience resolved page by page', async () => {
+      const prisma = counting(['u1']);
+      const service = makeService(prisma);
+      const audience = {
+        base: MailRecipientBase.allUsers,
+        mailHistory: twice(),
+      };
+
+      await service.count(audience);
+      await service.count(audience);
+
+      expect(prisma.mailLog.groupBy).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('mails about a still-open invoice', () => {
+    const open = { paidAt: null, canceledAt: null };
+    const history = { conditions: [condition({ onlyOpenInvoice: true })] };
+
+    it('keeps the person whose reminded invoice is still open', async () => {
+      expect(
+        await included(person([invoiceMail({ invoice: open })]), history)
+      ).toBe(true);
+    });
+
+    it('drops the person who has paid the reminded invoice', async () => {
+      expect(
+        await included(
+          person([invoiceMail({ invoice: { ...open, paidAt: days(-1) } })]),
+          history
+        )
+      ).toBe(false);
+    });
+
+    it('drops the person whose reminded invoice was cancelled', async () => {
+      expect(
+        await included(
+          person([invoiceMail({ invoice: { ...open, canceledAt: days(-1) } })]),
+          history
+        )
+      ).toBe(false);
+    });
+
+    it('drops a mail that names no invoice, as every mail sent before the invoice was recorded', async () => {
+      expect(
+        await included(person([invoiceMail({ invoice: null })]), history)
+      ).toBe(false);
+    });
+  });
+
+  describe('bound to the subscription', () => {
+    const subscriptionRow = (
+      mailLogs: any[],
+      ownerMails: any[] = mailLogs
+    ) => ({
+      confirmed: true,
+      deactivation: null,
+      paidUntil: days(20),
+      mailLogs,
+      user: { mailSent: ownerMails },
+    });
+    const scoped = (overrides: Record<string, any> = {}) =>
+      condition({ scope: MailHistoryScope.subscription, ...overrides });
+    const whereFor = (
+      mailHistory: any,
+      base = MailRecipientBase.hasSubscription
+    ) => subscriptionWhereFor({ base, mailHistory });
+
+    it('keeps the subscription the mail was about', async () => {
+      const where = await whereFor({ conditions: [scoped()] });
+
+      expect(matches(subscriptionRow([invoiceMail()]), where)).toBe(true);
+    });
+
+    it('drops another subscription of a person who got the mail for a different one', async () => {
+      const where = await whereFor({ conditions: [scoped()] });
+
+      // The owner got the reminder, but about their other subscription.
+      expect(matches(subscriptionRow([], [invoiceMail()]), where)).toBe(false);
+    });
+
+    it('keeps subscriptions nobody was reminded about when negated', async () => {
+      const where = await whereFor({ conditions: [scoped({ negate: true })] });
+
+      expect(matches(subscriptionRow([], [invoiceMail()]), where)).toBe(true);
+      expect(matches(subscriptionRow([invoiceMail()]), where)).toBe(false);
+    });
+
+    it('combines with a condition on the person', async () => {
+      const where = await whereFor({
+        conditions: [scoped(), condition({ mailTemplateId: 'welcome' })],
+      });
+      const welcome = invoiceMail({ mailTemplateId: 'welcome' });
+
+      expect(
+        matches(
+          subscriptionRow([invoiceMail()], [invoiceMail(), welcome]),
+          where
+        )
+      ).toBe(true);
+      // Reminded about this subscription, but never welcomed.
+      expect(matches(subscriptionRow([invoiceMail()]), where)).toBe(false);
+    });
+
+    it('lets one of a person and a subscription condition suffice with "any"', async () => {
+      const where = await whereFor({
+        match: MailHistoryMatch.any,
+        conditions: [scoped(), condition({ mailTemplateId: 'welcome' })],
+      });
+      const welcome = invoiceMail({ mailTemplateId: 'welcome' });
+
+      expect(matches(subscriptionRow([invoiceMail()]), where)).toBe(true);
+      expect(matches(subscriptionRow([], [welcome]), where)).toBe(true);
+      expect(matches(subscriptionRow([], []), where)).toBe(false);
+    });
+
+    it('applies to the ended subscription of a win-back audience', async () => {
+      const where = await whereFor(
+        { conditions: [scoped()] },
+        MailRecipientBase.endedSubscription
+      );
+      const ended = (mailLogs: any[]) => ({
+        confirmed: true,
+        deactivation: { date: days(-5) },
+        paidUntil: days(-5),
+        mailLogs,
+        user: { mailSent: [invoiceMail()], subscriptions: [] },
+      });
+
+      expect(matches(ended([invoiceMail()]), where)).toBe(true);
+      expect(matches(ended([]), where)).toBe(false);
+    });
+
+    it('falls back to the person for an audience without subscriptions', async () => {
+      const where = await userWhereFor({
+        base: MailRecipientBase.allUsers,
+        mailHistory: { conditions: [scoped()] },
+      });
+
+      expect(matches(person([invoiceMail()]), where)).toBe(true);
+      expect(matches(person([]), where)).toBe(false);
+    });
+
+    it('reaches the person once for a letter send', async () => {
+      const prisma = { user: { count: vi.fn(async () => 0) } };
+
+      await makeService(prisma).count(
+        {
+          base: MailRecipientBase.hasSubscription,
+          mailHistory: { conditions: [scoped()] },
+        },
+        MailChannel.letter
+      );
+
+      const where = (prisma.user.count as Mock).mock.calls[0][0].where;
+      const owner = (mailLogs: any[]) => ({
+        mailSent: [invoiceMail()],
+        subscriptions: [subscriptionRow(mailLogs)],
+      });
+
+      expect(matches(owner([invoiceMail()]), where)).toBe(true);
+      expect(matches(owner([]), where)).toBe(false);
+    });
+  });
+
+  it('applies to the people without an active subscription too', async () => {
+    const where = await userWhereFor({
+      base: MailRecipientBase.noActiveSubscription,
+      mailHistory: { conditions: [condition({ negate: true })] },
+    });
+
+    expect(matches({ subscriptions: [], mailSent: [] }, where)).toBe(true);
+    expect(
+      matches({ subscriptions: [], mailSent: [invoiceMail()] }, where)
+    ).toBe(false);
   });
 });

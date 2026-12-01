@@ -285,9 +285,11 @@ model Image {
   paymentMethods PaymentMethod[]
 
   banners               Banner[]
-  peerProfileLogo       PeerProfile[] @relation("logo")
-  peerProfileSquareLogo PeerProfile[] @relation("squareLogo")
+  peerProfileLogo       PeerProfile[]   @relation("logo")
+  peerProfileSquareLogo PeerProfile[]   @relation("squareLogo")
   goodies               Goodie[]
+  printIssues           PrintIssue[]
+  giftCodeOffers        GiftCodeOffer[]
 
   @@index([createdAt])
   @@index([modifiedAt])
@@ -307,6 +309,10 @@ model Document {
   fileSize    Int
   extension   String
 
+  mailTemplates           MailTemplate[]
+  mailTemplateVariants    MailTemplateVariant[]
+  mailTemplateAttachments MailTemplateAttachment[]
+
   @@index([createdAt])
   @@index([modifiedAt])
   @@index([title])
@@ -319,7 +325,7 @@ model ApiToken {
   modifiedAt DateTime @updatedAt @db.Timestamptz(3)
 
   name      String
-  tokenHash String   @unique
+  tokenHash String
   prefix    String
   scopes    String[]
 
@@ -332,9 +338,68 @@ model ApiToken {
 
   externalApps ExternalApps[]
 
+  // What this key did on behalf of its creator; the user is on the same row.
+  paidInvoices                 Invoice[]                @relation("InvoicePaidByApiToken")
+  deliveryPreferenceChanges    UserDeliveryPreference[] @relation("DeliveryPreferenceChangedByApiToken")
+  deliveryModeBulkChanges      DeliveryModeBulkChange[] @relation("DeliveryModeBulkChangedByApiToken")
+  closedPrintIssues            PrintIssue[]             @relation("PrintIssueClosedByApiToken")
+  pendingPrintIssueRuns        PrintIssue[]             @relation("PrintIssuePendingRunByApiToken")
+  createdPrintIssueDeliveries  PrintIssueDelivery[]     @relation("PrintIssueDeliveryCreatedByApiToken")
+  deliveredPrintIssueDeliveries PrintIssueDelivery[]    @relation("PrintIssueDeliveryDeliveredByApiToken")
+
   @@index([createdAt])
   @@index([createdById])
+  @@index([prefix])
   @@map("api-tokens.tokens")
+}
+
+model Video {
+  id          String   @id
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  modifiedAt  DateTime @updatedAt @db.Timestamptz(3)
+  filename    String?
+  title       String?
+  description String?
+  mimeType    String
+  fileSize    Int
+  extension   String
+
+  width       Int?
+  height      Int?
+  duration    Float?
+  hasPoster   Boolean  @default(false)
+
+  source      String?
+  link        String?
+  license     String?
+
+  @@index([createdAt])
+  @@index([modifiedAt])
+  @@index([title])
+  @@map("videos")
+}
+
+model Audio {
+  id          String   @id
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  modifiedAt  DateTime @updatedAt @db.Timestamptz(3)
+  filename    String?
+  title       String?
+  description String?
+  mimeType    String
+  fileSize    Int
+  extension   String
+
+  duration    Float?
+
+  source      String?
+  link        String?
+  license     String?
+
+  @@index([createdAt])
+  @@index([modifiedAt])
+  @@index([title])
+  @@map("audios")
 }
 
 enum CommentItemType {
@@ -514,6 +579,10 @@ model InvoiceItem {
   goodie   Goodie? @relation(fields: [goodieId], references: [id], onDelete: SetNull)
   goodieId String?
 
+  fulfilledAt DateTime? @db.Timestamptz(3)
+  revokedAt   DateTime? @db.Timestamptz(3)
+  giftCode    GiftCode?
+
   @@index([invoiceId])
   @@map("invoices.items")
 }
@@ -531,6 +600,9 @@ model Invoice {
   scheduledDeactivationAt   DateTime      @db.Timestamptz(3)
   items                     InvoiceItem[]
   manuallySetAsPaidByUserId String?
+  /// Set when an API key marked it as paid, on behalf of that user.
+  manuallySetAsPaidByApiTokenId String?
+  manuallySetAsPaidByApiToken   ApiToken? @relation("InvoicePaidByApiToken", fields: [manuallySetAsPaidByApiTokenId], references: [id], onDelete: SetNull)
   currency                  Currency
   // When the RENEWAL_SUCCESS mail for this invoice went out. Claimed
   // atomically so the webhook, the nightly job and the admin path can never
@@ -545,10 +617,20 @@ model Invoice {
   subscription   Subscription? @relation(fields: [subscriptionID], references: [id], onDelete: SetNull)
 
   subscriptionPeriods SubscriptionPeriod[]
+  mailLogs            MailLog[]
+
+  userID String?
+  user   User?   @relation("InvoiceBuyer", fields: [userID], references: [id], onDelete: SetNull)
+
+  sellableKind SellableKind?
+
+  redeemedGiftCode GiftCode?
 
   @@index([mail])
   @@index([subscriptionID])
   @@index([dueAt])
+  @@index([userID])
+  @@index([sellableKind])
   @@map("invoices")
 }
 
@@ -559,6 +641,22 @@ enum MailLogState {
   deferred  @map("deferred")
   bounced   @map("bounced")
   rejected  @map("rejected")
+
+  // Letter-only outcomes. A letter is handed to a print vendor, so it passes
+  // through states a mail has no equivalent for.
+  dispatched    @map("dispatched")
+  undeliverable @map("undeliverable")
+  canceled      @map("canceled")
+
+  // The print vendor took the letter and holds it until someone looks at it
+  // there, e.g. because its check of the pdf failed. Not a refusal: the
+  // letter exists at the vendor and must not be handed over a second time.
+  actionRequired @map("actionRequired")
+}
+
+enum MailChannel {
+  mail   @map("mail")
+  letter @map("letter")
 }
 
 enum MailLogType {
@@ -566,6 +664,7 @@ enum MailLogType {
   userFlow         @map("userFlow")
   systemMail       @map("systemMail")
   manual           @map("manual")
+  giftCode         @map("giftCode")
 }
 
 model MailLog {
@@ -592,18 +691,47 @@ model MailLog {
   // reach us by webhook. Null for providers that return no id.
   mailProviderMessageID String?
 
+  // Address the mail went to, so evidence about an address can be told apart
+  // from the user's current one after an email change. Null on old rows.
+  recipientEmail String?
+
   // Origin of the mail. Nullable so pre-existing rows keep working; new sends
   // always set it.
   type MailLogType?
+
+  // How this went out. Everything below is set for letters only and stays null
+  // for mail.
+  channel MailChannel @default(mail)
+
+  // Id the print vendor assigned to the letter, and what it reported back about
+  // the physical piece.
+  providerLetterID String? @unique
+  trackingNumber   String?
+  pageCount        Int?
+
+  // What was printed on the envelope. The recipient's address may change after
+  // the letter is on its way, so the record keeps its own copy.
+  addressSnapshot Json?
 
   // Set only for mails produced by a manual bulk send job.
   mailSendJob   MailSendJob? @relation(fields: [mailSendJobId], references: [id], onDelete: SetNull)
   mailSendJobId String?
 
+  // What the mail was about: the subscription and, for invoice mails, the
+  // invoice. Null for mails with no such trigger (login link, password reset)
+  // and on rows written before the columns existed.
+  subscription   Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+  subscriptionId String?
+  invoice        Invoice?      @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  invoiceId      String?
+
   @@index([mailIdentifier])
   @@index([recipientID, sentDate(sort: Desc)])
   @@index([mailSendJobId])
+  @@index([subscriptionId])
+  @@index([invoiceId])
   @@index([mailProviderMessageID])
+  @@index([channel])
   @@map("mail.log")
 }
 
@@ -634,6 +762,16 @@ model MailSendJob {
 
   status   MailSendJobState @default(queued)
   audience MailSendAudience
+
+  // Mail or letter, decided once per send. Any template can go out either way —
+  // the words are the template's, the medium is the job's.
+  channel MailChannel @default(mail)
+
+  // How a letter job is printed and posted. Ignored for mail.
+  addressPosition LetterAddressPosition @default(left)
+  deliveryProduct LetterDeliveryProduct @default(cheap)
+  printMode       LetterPrintMode       @default(simplex)
+  printSpectrum   LetterPrintSpectrum   @default(grayscale)
 
   // Frozen audit snapshot of the resolved filter criteria. Opaque record, not
   // queried per-element; the concrete recipients are MailSendJobRecipient rows.
@@ -748,6 +886,8 @@ model MemberPlanPeriodicityPrice {
   amountMin    Int?
   amountTarget Int?
   amountMax    Int?
+  /// Printed issues one paid period of this periodicity is worth (print export); null = the medium's «issues per year» pro rata.
+  printIssues  Int?
 
   memberPlan   MemberPlan @relation(fields: [memberPlanId], references: [id], onDelete: Cascade)
   memberPlanId String
@@ -764,6 +904,16 @@ enum Currency {
 enum ProductType {
   Subscription @map("Subscription")
   Donation     @map("Donation")
+}
+
+enum SellableKind {
+  giftCode @map("gift-code")
+}
+
+enum GiftCodeCancellationReason {
+  manual          @map("manual")
+  chargeback      @map("chargeback")
+  invoiceCanceled @map("invoice-canceled")
 }
 
 model MemberPlan {
@@ -805,10 +955,12 @@ model MemberPlan {
   subscription      Subscription[]
   subscriptionFlows SubscriptionFlow[]
 
-  crowdfundings Crowdfunding[]
-  paywalls      PaywallMemberplan[]
-  discountCodes DiscountCode[]
-  goodies       Goodie[]
+  crowdfundings  Crowdfunding[]
+  paywalls       PaywallMemberplan[]
+  discountCodes  DiscountCode[]
+  goodies        Goodie[]
+  giftCodeOffer  GiftCodeOffer?
+  giftCodes      GiftCode[]
 
   @@index([name])
   @@map("member.plans")
@@ -973,10 +1125,15 @@ model PaymentMethod {
   image   Image?  @relation(fields: [imageId], references: [id])
   imageId String?
 
-  Subscription      Subscription[]
-  Payment           Payment[]
-  subscriptionFlows SubscriptionFlow[]
-  migrateFromPlans  MemberPlan[]       @relation("PaymentMethodMigration")
+  Subscription             Subscription[]
+  Payment                  Payment[]
+  subscriptionFlows        SubscriptionFlow[]
+  migrateFromPlans         MemberPlan[]                      @relation("PaymentMethodMigration")
+  paymentMethodChangesFrom SubscriptionPaymentMethodChange[] @relation("PaymentMethodChangeFrom")
+  paymentMethodChangesTo   SubscriptionPaymentMethodChange[] @relation("PaymentMethodChangeTo")
+  giftCodeOffers           GiftCodeOffer[]
+  giftCodeOfferRenewals    GiftCodeOffer[]                   @relation("GiftCodeOfferRenewalPaymentMethod")
+  giftCodeRenewals         GiftCode[]                        @relation("GiftCodeRenewalPaymentMethod")
 
   @@map("payment.methods")
 }
@@ -1005,6 +1162,8 @@ model Payment {
 
   paymentMethodID String
   paymentMethod   PaymentMethod @relation(fields: [paymentMethodID], references: [id])
+
+  paymentMethodChanges SubscriptionPaymentMethodChange[]
 
   @@index([intentID])
   @@map("payments")
@@ -1072,6 +1231,7 @@ model Session {
   impersonatedBy      String?
   impersonationReason String?
   impersonatedAt      DateTime? @db.Timestamptz(3)
+  canImpersonate      Boolean   @default(false)
 
   userID String
   user   User   @relation(fields: [userID], references: [id], onDelete: Cascade)
@@ -1111,6 +1271,8 @@ model SubscriptionPeriod {
   subscription   Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
   subscriptionId String?
 
+  printDeliveries PrintIssueRecipient[]
+
   @@index([subscriptionId])
   @@index([invoiceID])
   @@map("subscriptions.periods")
@@ -1146,6 +1308,10 @@ model Subscription {
   monthlyAmount      Float
   autoRenew          Boolean
   startsAt           DateTime                  @db.Timestamptz(3)
+  /// The first printed issue is the first one shipped on or after this Zurich
+  /// day («Abo-Start»): the ship day of the issue the reader chose, or the day
+  /// after it for the next one. Null: no choice, every issue from startsAt.
+  firstPrintIssueFrom DateTime?                @db.Date
   paidUntil          DateTime?                 @db.Timestamptz(3)
   periods            SubscriptionPeriod[]
   properties         Json                      @default("[]")
@@ -1153,6 +1319,10 @@ model Subscription {
   extendable         Boolean                   @default(true)
   currency           Currency
   confirmed          Boolean                   @default(true)
+  /// When importSubscription brought it in from another system; null when it was created here.
+  importedAt         DateTime?                 @db.Timestamptz(3)
+  /// When the first payment was registered here. Legacy = importedAt set and this null.
+  legacyEndedAt      DateTime?                 @db.Timestamptz(3)
 
   paymentMethodID String
   paymentMethod   PaymentMethod @relation(fields: [paymentMethodID], references: [id])
@@ -1169,11 +1339,74 @@ model Subscription {
 
   invoices Invoice[]
 
+  mailLogs           MailLog[]
   mailSendJobEntries MailSendJobRecipient[]
+
+  paymentMethodChanges SubscriptionPaymentMethodChange[]
+  redeemedGiftCodes    GiftCode[]
+
+  printDeliveries PrintIssueRecipient[]
 
   @@index([userID])
   @@index([memberPlanID, createdAt, id])
   @@map("subscriptions")
+}
+
+enum PaymentMethodChangeKind {
+  /// The open invoice is paid with the new payment method.
+  invoicePayment @map("invoicePayment")
+  /// The reader authorizes the new payment method without being charged.
+  authorization  @map("authorization")
+  /// The new payment method needs no authorization (e.g. invoice).
+  immediate      @map("immediate")
+}
+
+enum PaymentMethodChangeState {
+  pending   @map("pending")
+  completed @map("completed")
+  failed    @map("failed")
+  expired   @map("expired")
+  canceled  @map("canceled")
+}
+
+/// A reader's request to move a subscription to another payment method. The
+/// subscription keeps its current payment method until the change completes.
+model SubscriptionPaymentMethodChange {
+  id         String   @id @default(dbgenerated("uuidv7()"))
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  modifiedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  kind  PaymentMethodChangeKind
+  state PaymentMethodChangeState @default(pending)
+
+  subscriptionID String
+  subscription   Subscription @relation(fields: [subscriptionID], references: [id], onDelete: Cascade)
+
+  fromPaymentMethodID String
+  fromPaymentMethod   PaymentMethod @relation("PaymentMethodChangeFrom", fields: [fromPaymentMethodID], references: [id])
+
+  paymentMethodID String
+  paymentMethod   PaymentMethod @relation("PaymentMethodChangeTo", fields: [paymentMethodID], references: [id])
+
+  /// The payment of the open invoice (kind invoicePayment).
+  paymentID String?
+  payment   Payment? @relation(fields: [paymentID], references: [id], onDelete: SetNull)
+
+  /// The provider's authorization (kind authorization), never captured.
+  intentID     String?
+  intentSecret String?
+  intentData   String?
+  /// Amount held for the authorization, in cents.
+  amount       Int      @default(0)
+  currency     Currency
+
+  expiresAt   DateTime  @db.Timestamptz(3)
+  completedAt DateTime? @db.Timestamptz(3)
+
+  @@index([subscriptionID, state])
+  @@index([intentID])
+  @@index([paymentID])
+  @@map("subscriptions.payment-method-changes")
 }
 
 model UserAddress {
@@ -1202,6 +1435,9 @@ model PaymentProviderCustomer {
 
   paymentProviderID String
   customerID        String
+  // When the reader's data was last pushed to the provider's contact. Null:
+  // never pushed by the nightly contact sync.
+  syncedAt          DateTime? @db.Timestamptz(3)
 
   User   User?   @relation(fields: [userId], references: [id], onDelete: Cascade)
   userId String?
@@ -1229,6 +1465,7 @@ model User {
   totpSecret      String?
   totpEnabled     Boolean   @default(false)
   totpExempt      Boolean   @default(false)
+  wepublishLoginSubject String? @unique
   userImageID     String?
   userImage       Image?    @relation(fields: [userImageID], references: [id])
   note            String?
@@ -1245,6 +1482,11 @@ model User {
   mailSent                  MailLog[]
   mailSendJobs              MailSendJob[]
   mailSendJobEntries        MailSendJobRecipient[]
+  printIssuesClosed         PrintIssue[]             @relation("PrintIssueClosedBy")
+  printIssueRunsComputed    PrintIssue[]             @relation("PrintIssuePendingRunBy")
+  printDeliveriesCreated    PrintIssueDelivery[]     @relation("PrintIssueDeliveryCreatedBy")
+  printDeliveriesDelivered  PrintIssueDelivery[]     @relation("PrintIssueDeliveryDeliveredBy")
+  printDeliveries           PrintIssueRecipient[]
   consents                  UserConsent[]
   articleRevisions          ArticleRevision[]
   pageRevisions             PageRevision[]
@@ -1252,8 +1494,19 @@ model User {
   changelogConfirmations    ChangelogEntry[]
   notificationReads         NotificationRead[]
   notificationConfirmations NotificationConfirmation[]
+  emailQuality              UserEmailQuality?
+  emailQualityEvents        EmailQualityEvent[]
+  deliveryPreference        UserDeliveryPreference?
+  deliverySuggestion        DeliverySuggestion?
+  deliveryPreferenceChanges UserDeliveryPreference[] @relation("DeliveryPreferenceChangedBy")
+  deliveryModeBulkChanges   DeliveryModeBulkChange[] @relation("DeliveryModeBulkChangedBy")
+  savedAudienceFilters      SavedAudienceFilter[]    @relation("SavedAudienceFilterCreatedBy")
   seoChecklistItems         SeoChecklistItem[]
   apiTokens                 ApiToken[]
+  invoices                  Invoice[]                  @relation("InvoiceBuyer")
+  boughtGiftCodes           GiftCode[]                 @relation("GiftCodeBuyer")
+  redeemedGiftCodes         GiftCode[]                 @relation("GiftCodeRedeemer")
+  createdGiftCodes          GiftCode[]                 @relation("GiftCodeCreator")
 
   @@index([createdAt])
   @@map("users")
@@ -1523,10 +1776,16 @@ model SubscriptionFlow {
 
   memberPlan   MemberPlan? @relation(fields: [memberPlanId], references: [id])
   memberPlanId String?
+  /// A flow for the matching subscriptions of every member plan. Comes after a plan's own flows and before the default flow. Has no memberPlan.
+  allMemberPlans Boolean @default(false)
+  /// An inactive flow is skipped: its subscriptions fall to the next flow. The default flow is always active.
+  active Boolean @default(true)
 
   paymentMethods PaymentMethod[]
   periodicities  PaymentPeriodicity[]
   autoRenewal    Boolean[]
+  /// Whom the flow is for: legacy subscriptions (true), all the others (false), or both.
+  legacy         Boolean[]            @default([true, false])
 
   intervals SubscriptionInterval[]
 
@@ -1541,6 +1800,8 @@ model SubscriptionInterval {
   daysAwayFromEnding Int?              @db.SmallInt
   mailTemplate       MailTemplate?     @relation(fields: [mailTemplateId], references: [id])
   mailTemplateId     String?
+  /// Users in letter mode get this event printed; everyone else still gets the mail.
+  sendAsLetter       Boolean           @default(false)
 
   subscriptionFlow   SubscriptionFlow @relation(fields: [subscriptionFlowId], references: [id], onDelete: Cascade)
   subscriptionFlowId String
@@ -1558,6 +1819,11 @@ enum MailTemplateContext {
   custom
   // Free mail to someone without a subscription: recipient fields only.
   customNoSubscription
+  // Sent to the buyer once a gift code is paid: the code and the invoice.
+  giftCodePurchase
+  // Sent to the reader who redeemed a gift code: the code and the
+  // subscription it paid.
+  giftCodeRedemption
 }
 
 model MailTemplate {
@@ -1567,6 +1833,13 @@ model MailTemplate {
 
   name        String
   description String?
+
+  // What is sent lives on the variants, one per channel. The content columns
+  // below (subject, htmlContent, textContent, letterAppendixId, letterLayoutId)
+  // are the pre-variant copy: no code reads or writes them any more, and a
+  // follow-up migration drops them.
+  variants MailTemplateVariant[]
+
   subject     String  @default("")
   htmlContent String  @default("")
   textContent String?
@@ -1579,6 +1852,15 @@ model MailTemplate {
   // installs migrating from the remote-template model. Not used for sending.
   externalMailTemplateId String? @unique
 
+  // Uploaded pdf printed after the letter pages (e.g. a static QR-bill).
+  letterAppendixId String?
+  letterAppendix   Document? @relation(fields: [letterAppendixId], references: [id], onDelete: SetNull)
+
+  // Word documents filled in with the same placeholders, converted to pdf and
+  // attached to every mail sent from this template, or printed after the
+  // letter pages.
+  attachments MailTemplateAttachment[]
+
   subscriptionIntervals SubscriptionInterval[]
 
   userFlowMails UserFlowMail[]
@@ -1587,7 +1869,92 @@ model MailTemplate {
 
   mailSendJobs MailSendJob[]
 
+  giftCodeOfferPurchaseMails   GiftCodeOffer[] @relation("GiftCodeOfferPurchaseMail")
+  giftCodeOfferRedemptionMails GiftCodeOffer[] @relation("GiftCodeOfferRedemptionMail")
+
+  // Stationery a letter printed from this template is set on. Null means the
+  // default layout; the medium is still the send job's choice.
+  letterLayout   LetterLayout? @relation(fields: [letterLayoutId], references: [id])
+  letterLayoutId String?
+
   @@map("mail_templates")
+}
+
+/// What a template says on one channel. A template is the group flows, logs
+/// and send jobs point at; a mail and a letter of the same template are two
+/// variants with their own words, because paper carries no links and an email
+/// no address window.
+model MailTemplateVariant {
+  id         String   @id @default(dbgenerated("uuidv7()"))
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  modifiedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  template   MailTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  templateId String
+
+  channel MailChannel
+
+  // The email's subject line; for a letter the title its log entry carries.
+  subject     String  @default("")
+  htmlContent String  @default("")
+  // Plain-text alternative of an email. Unused for a letter.
+  textContent String?
+
+  // Letter only: the letter says what the email says. Subject and body are
+  // then read from the mail variant; layout and appendix stay the letter's.
+  sameAsMail Boolean @default(false)
+
+  // Letter only. Stationery the letter is set on; null means the default.
+  letterLayout   LetterLayout? @relation(fields: [letterLayoutId], references: [id])
+  letterLayoutId String?
+
+  // Letter only. Uploaded pdf printed after the letter pages (e.g. a static QR-bill).
+  letterAppendix   Document? @relation(fields: [letterAppendixId], references: [id], onDelete: SetNull)
+  letterAppendixId String?
+
+  @@unique([templateId, channel])
+  @@map("mail_templates.variants")
+}
+
+// One Word document attached to a mail template, at its place in the list.
+// A document still attached cannot be deleted: a mail would otherwise lose
+// it without anyone noticing.
+model MailTemplateAttachment {
+  mailTemplateId String
+  mailTemplate   MailTemplate @relation(fields: [mailTemplateId], references: [id], onDelete: Cascade)
+  documentId     String
+  document       Document     @relation(fields: [documentId], references: [id], onDelete: Restrict)
+  position       Int
+
+  @@id([mailTemplateId, documentId])
+  @@index([documentId])
+  @@map("mail_template_attachments")
+}
+
+// Stationery for printed letters: a header and a footer repeated on every
+// page of the pdf. Independent of the template, which only carries the words,
+// so the same words can still go out as a mail without any of this.
+model LetterLayout {
+  id         String   @id @default(dbgenerated("uuidv7()"))
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  modifiedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  name String @unique
+
+  headerHtml String @default("")
+  footerHtml String @default("")
+
+  // Height of the band reserved for each, in millimetres from the sheet edge.
+  headerHeightMm Int @default(30)
+  footerHeightMm Int @default(20)
+
+  // The layout templates without one of their own are printed with.
+  isDefault Boolean @default(false)
+
+  mailTemplates MailTemplate[]
+  mailTemplateVariants MailTemplateVariant[]
+
+  @@map("letter_layouts")
 }
 
 model PeriodicJob {
@@ -1602,7 +1969,36 @@ model PeriodicJob {
   tries                Int       @default(0)
   error                String?
 
+  steps PeriodicJobStep[]
+
   @@map("periodic_jobs")
+}
+
+/// What one step of a night did: the job's own steps and the syncs after it.
+model PeriodicJobStep {
+  id        String   @id @default(dbgenerated("uuidv7()"))
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  periodicJobId String
+  periodicJob   PeriodicJob @relation(fields: [periodicJobId], references: [id], onDelete: Cascade)
+
+  key        String
+  status     PeriodicJobStepStatus
+  /// Counts by name, e.g. {"readers": 1821, "failed": 7}; shown, never queried.
+  counts     Json?
+  error      String?
+  startedAt  DateTime              @db.Timestamptz(3)
+  finishedAt DateTime              @db.Timestamptz(3)
+
+  @@index([periodicJobId])
+  @@map("periodic_job_steps")
+}
+
+enum PeriodicJobStepStatus {
+  ok
+  warning
+  error
+  skipped
 }
 
 enum BlockType {
@@ -1622,6 +2018,8 @@ enum BlockType {
   HTML           @map("html")
   Subscribe      @map("subscribe")
   MailchimpForm  @map("mailchimpForm")
+  RedeemGiftCode @map("redeemGiftCode")
+  GiftCodeOffers @map("giftCodeOffers")
   Crowdfunding   @map("crowdfunding")
   Poll           @map("poll")
   Comment        @map("comment")
@@ -1649,7 +2047,34 @@ model BlockTemplate {
   name   String @unique
   blocks Json
 
+  articleTemplate ArticleTemplate?
+  pageTemplate    PageTemplate?
+
   @@map("block_templates")
+}
+
+model ArticleTemplate {
+  id         String   @id @default(dbgenerated("uuidv7()"))
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  modifiedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  blockTemplateId String        @unique
+  blockTemplate   BlockTemplate @relation(fields: [blockTemplateId], references: [id], onDelete: Cascade)
+  metadata        Json
+
+  @@map("article_templates")
+}
+
+model PageTemplate {
+  id         String   @id @default(dbgenerated("uuidv7()"))
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  modifiedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  blockTemplateId String        @unique
+  blockTemplate   BlockTemplate @relation(fields: [blockTemplateId], references: [id], onDelete: Cascade)
+  metadata        Json
+
+  @@map("page_templates")
 }
 
 enum NewsletterCampaignStatus {
@@ -1830,6 +2255,7 @@ model PaywallBypass {
 enum MailProviderType {
   MAILGUN   @map("mailgun")
   MAILCHIMP @map("mailchimp")
+  BREVO     @map("brevo")
   SLACK     @map("slack")
   SMTP      @map("smtp")
   LOG       @map("log")
@@ -1857,7 +2283,96 @@ model SettingMailProvider {
   smtp_secure           Boolean?
   smtp_user             String?
 
+  // When the provider last reached us and when we last asked it, so an admin
+  // can tell whether the email status rests on provider evidence at all.
+  lastWebhookAt DateTime? @db.Timestamptz(3)
+  lastPollAt    DateTime? @db.Timestamptz(3)
+  lastPollError String?
+
   @@map("settings.mailprovider")
+}
+
+enum LetterProviderType {
+  pingen
+}
+
+enum LetterProviderEnvironment {
+  production
+  staging
+}
+
+model SettingLetterProvider {
+  id           String   @id
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  modifiedAt   DateTime @updatedAt @db.Timestamptz(3)
+  lastLoadedAt DateTime @default(now()) @db.Timestamptz(3)
+
+  type        LetterProviderType
+  environment LetterProviderEnvironment @default(staging)
+  name        String?
+
+  clientId          String?
+  clientSecret      String?
+  organisationId    String?
+  webhookSigningKey String?
+
+  autoSend                 Boolean @default(false)
+  placeholderEmailContains String?
+
+  /// How letters nobody chose print options for are printed (automated sends).
+  defaultAddressPosition LetterAddressPosition?
+  defaultDeliveryProduct LetterDeliveryProduct?
+  defaultPrintMode       LetterPrintMode?
+  defaultPrintSpectrum   LetterPrintSpectrum?
+
+  @@map("settings.letterprovider")
+}
+
+enum PdfRendererType {
+  cloudflare
+  gotenberg
+}
+
+model SettingPdfRenderer {
+  id           String   @id
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  modifiedAt   DateTime @updatedAt @db.Timestamptz(3)
+  lastLoadedAt DateTime @default(now()) @db.Timestamptz(3)
+
+  type PdfRendererType
+  name String?
+
+  cloudflare_accountId String?
+  cloudflare_apiToken  String?
+  gotenberg_url        String?
+  gotenberg_username   String?
+  gotenberg_password   String?
+  timeoutMs            Int?
+
+  @@map("settings.pdfrenderer")
+}
+
+enum LetterAddressPosition {
+  left
+  right
+}
+
+enum LetterDeliveryProduct {
+  fast
+  cheap
+  bulk
+  premium
+  registered
+}
+
+enum LetterPrintMode {
+  simplex
+  duplex
+}
+
+enum LetterPrintSpectrum {
+  color
+  grayscale
 }
 
 model SettingTrackingPixel {
@@ -2060,6 +2575,16 @@ model SettingPaymentProvider {
   bexio_invoiceMailSubjectRenewalMembership String?
   bexio_invoiceMailBodyRenewalMembership    String?
   bexio_markInvoiceAsOpen                   Boolean?
+  bexio_testMailbox                         String?
+  // We.Publish delivers the renewal invoice pdf to every reader (attached to
+  // the invoice-creation mail, or printed after the letter); bexio only
+  // issues it and sends nothing. Off or null: bexio emails it as before.
+  bexio_invoiceMailByWePublish              Boolean?
+  // Nightly push of reader data (name, email, address) to bexio contacts;
+  // when it last ran and what went wrong, for the integration form.
+  bexio_contactSync                         Boolean?
+  bexio_contactSyncAt                       DateTime? @db.Timestamptz(3)
+  bexio_contactSyncError                    String?
 
   mollie_apiBaseUrl String?
   mollie_methods    MolliePaymentMethod[]
@@ -2131,7 +2656,9 @@ model ExternalApps {
 }
 
 enum AnalyticsProviderType {
-  GOOGLE @map("google")
+  GOOGLE    @map("google")
+  PLAUSIBLE @map("plausible")
+  UMAMI     @map("umami")
 }
 
 model SettingAnalyticsProvider {
@@ -2145,6 +2672,9 @@ model SettingAnalyticsProvider {
   credentials   String?
   property      String?
   articlePrefix String?
+  url           String?
+
+  hotAndTrending Boolean @default(false)
 
   @@map("settings.analyticsProvider")
 }
@@ -2170,6 +2700,15 @@ model SettingSyncProvider {
   mailchimp_interestGroupMappings   Json    @default("[]")
   mailchimp_defaultInterestGroupIds Json    @default("[]")
   mailchimp_extensions              Json    @default("{}")
+
+  // Audience webhook (cleaned, unsubscribe, upemail), registered at Mailchimp
+  // by the api itself. The secret is in the webhook URL, since Mailchimp
+  // signs nothing; encrypted like the api key.
+  mailchimp_webhookSecret       String?
+  mailchimp_webhookId           String?
+  mailchimp_webhookRegisteredAt DateTime? @db.Timestamptz(3)
+  // When the audience webhook last delivered a verified call.
+  lastWebhookAt DateTime? @db.Timestamptz(3)
 
   // Last sync execution info
   lastSyncAt    DateTime? @db.Timestamptz(3)
@@ -2216,13 +2755,13 @@ model WebsiteSettings {
   analyticsPiwikEnabled Boolean @default(false)
   analyticsPiwikId      String?
 
+  analyticsUmamiEnabled              Boolean  @default(false)
+  analyticsUmamiId                   String?
+  analyticsUmamiExcludedSearchParams String[] @default([])
+
   // Ads
   adsSparkLoopEnabled Boolean @default(false)
   adsSparkLoopId      String?
-
-  // Mails
-  mailMailchimpEnabled Boolean @default(false)
-  mailMailchimpKey     String?
 
   // Theme
   theme Json @default("{}")
@@ -2260,6 +2799,9 @@ model Goodie {
   description Json?
   stock       Int?
   active      Boolean @default(true)
+
+  /// Empty = offered with every payment periodicity of the member plan
+  paymentPeriodicities PaymentPeriodicity[] @default([])
 
   imageID String?
   image   Image?  @relation(fields: [imageID], references: [id], onDelete: SetNull)
@@ -2416,4 +2958,436 @@ model AuditLog {
   @@index([sessionId])
   @@index([entity, recordId])
   @@map("audit_logs")
+}
+
+// Ordered best -> worst. Placeholder addresses are not a level: they are
+// recognised by pattern at query time (see placeholderEmailPatterns).
+enum EmailQualityLevel {
+  active       @map("active")
+  unknown      @map("unknown")
+  unresponsive @map("unresponsive")
+  dead         @map("dead")
+}
+
+// verified / invalid are reserved for an address verification service; nothing
+// records verified yet.
+// unsubscribed: the mail provider refuses the address from now on (Mandrill's
+// rejects list, Mailgun's unsubscribes), so it is as dead as a bounce.
+// optedOut: the person left a newsletter audience; the inbox still works.
+enum EmailQualityEventType {
+  hardBounce    @map("hardBounce")
+  invalid       @map("invalid")
+  blocked       @map("blocked")
+  spamComplaint @map("spamComplaint")
+  unsubscribed  @map("unsubscribed")
+  optedOut      @map("optedOut")
+  clicked       @map("clicked")
+  verified      @map("verified")
+}
+
+enum EmailQualityEventSource {
+  send         @map("send")
+  webhook      @map("webhook")
+  poll         @map("poll")
+  verification @map("verification")
+}
+
+/// Append-only evidence about how usable an email address is. Logins and
+/// confirmed email changes are not stored here: the evaluator reads them from
+/// User.lastLogin and User.emailVerifiedAt.
+model EmailQualityEvent {
+  id         String   @id @default(dbgenerated("uuidv7()"))
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  occurredAt DateTime @db.Timestamptz(3)
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  /// Lowercased address the evidence is about. After an email change the old
+  /// events no longer apply.
+  email  String
+  type   EmailQualityEventType
+  source EmailQualityEventSource
+  /// Reject reason or bounce diagnosis. Never raw payloads.
+  detail String?
+
+  mailLogId String?
+  /// Provider's own id of the event, for evidence without a mail log such as
+  /// newsletter campaign bounces. Prefixed with the provider type.
+  providerEventId String?
+
+  @@unique([mailLogId, type])
+  @@unique([providerEventId])
+  @@index([userId, email, occurredAt])
+  @@map("email_quality_events")
+}
+
+/// Level derived from the events. Users without a row count as unknown.
+model UserEmailQuality {
+  userId String @id
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  /// Address the level was computed for.
+  email  String
+  level  EmailQualityLevel
+  reason String
+  since  DateTime          @db.Timestamptz(3)
+
+  lastEvaluatedAt DateTime @db.Timestamptz(3)
+  modifiedAt      DateTime @updatedAt @db.Timestamptz(3)
+
+  @@index([level])
+  @@map("user_email_quality")
+}
+
+enum DeliveryPreferenceOrigin {
+  /// Set by an admin; final until an admin changes it.
+  manual
+  /// Set by confirming a suggestion; may be suggested back.
+  suggestion
+}
+
+/// How automated subscription mails reach this user. No row means mail.
+model UserDeliveryPreference {
+  userId String @id
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  modifiedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  channel MailChannel
+  origin  DeliveryPreferenceOrigin
+  /// Why, e.g. `emailQuality:dead`, `placeholderEmail` or `bulk`.
+  reason  String?
+
+  changedByUserId String?
+  changedBy       User?    @relation("DeliveryPreferenceChangedBy", fields: [changedByUserId], references: [id], onDelete: SetNull)
+  /// Set when an API key made the change, on behalf of that user.
+  changedByApiTokenId String?
+  changedByApiToken   ApiToken? @relation("DeliveryPreferenceChangedByApiToken", fields: [changedByApiTokenId], references: [id], onDelete: SetNull)
+  changedAt       DateTime @db.Timestamptz(3)
+
+  @@index([channel, origin])
+  @@map("user_delivery_preferences")
+}
+
+/// One bulk switch of an audience's delivery mode, kept for the record: the
+/// per-user preference only remembers its last change, not which filter
+/// produced it.
+model DeliveryModeBulkChange {
+  id        String   @id @default(dbgenerated("uuidv7()"))
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  channel MailChannel
+  /// The MailAudienceInput as applied, like MailSendJob.recipientFilter.
+  audience Json
+
+  userCount             Int
+  changed               Int
+  skippedWithoutAddress Int
+
+  changedByUserId String?
+  changedBy       User?   @relation("DeliveryModeBulkChangedBy", fields: [changedByUserId], references: [id], onDelete: SetNull)
+  /// Set when an API key made the change, on behalf of that user.
+  changedByApiTokenId String?
+  changedByApiToken   ApiToken? @relation("DeliveryModeBulkChangedByApiToken", fields: [changedByApiTokenId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt(sort: Desc)])
+  @@map("user_delivery_bulk_changes")
+}
+
+/// A recipient filter kept under a name, to be loaded again in the manual
+/// messages and in the manual channel assignment. Shared by everyone who may
+/// use either tool.
+model SavedAudienceFilter {
+  id         String   @id @default(dbgenerated("uuidv7()"))
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  modifiedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  name        String  @unique
+  description String?
+  /// The MailAudienceInput as the editor built it, rolling dates included.
+  /// Opaque: read back whole, never queried by element.
+  audience Json
+
+  createdByUserId String?
+  createdBy       User?   @relation("SavedAudienceFilterCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
+
+  @@map("mail.audience_filters")
+}
+
+enum DeliverySuggestionKind {
+  toLetter
+  toMail
+}
+
+/// Open suggestions to change a user's delivery mode, rebuilt nightly as a set.
+model DeliverySuggestion {
+  id         String   @id @default(dbgenerated("uuidv7()"))
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  modifiedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  kind   DeliverySuggestionKind
+  reason String
+
+  @@index([kind])
+  @@map("user_delivery_suggestions")
+}
+
+enum PrintIssueStatus {
+  /// lists can be computed, exported and handed over
+  open     @map("open")
+  /// no more Nachlieferungen expected; reversible
+  closed   @map("closed")
+  /// Shipped before the export tracked issues: number and date only. Counts as
+  /// delivered for every paid period that covered its issueDate.
+  historic @map("historic")
+}
+
+enum PrintIssueRecipientSource {
+  wepublish @map("wepublish")
+  bexio     @map("bexio")
+}
+
+enum PrintIssueRecipientReason {
+  /// paid beyond the issue date («bezahlt bis …», «Kündigung per …»)
+  paid        @map("paid")
+  /// renews and the dunning process has not ended it («offen»)
+  openInvoice @map("openInvoice")
+  /// period over, copies of that period still owed («Restexemplar n/m»)
+  grace       @map("grace")
+  /// subscription starts after the issue date; not charged to any period
+  gift        @map("gift")
+  /// bexio invoice (institutions, gifts, bookshops, single issues)
+  external    @map("external")
+}
+
+/// One printed issue of the magazine. The export for it is evaluated as of
+/// `issueDate`, the day the issue reaches the readers.
+model PrintIssue {
+  id         String   @id @default(dbgenerated("uuidv7()"))
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  modifiedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  /// «1.27» = number 1 of 2027
+  number   Int
+  /// the last number of a double issue: «3/4.26» = number 3, numberTo 4
+  numberTo Int?
+  year     Int
+  /// how many issues it counts as against a reader's period: the numbers it
+  /// covers, or fewer when the medium decides so for this issue
+  countsAs Int     @default(1)
+  /// the issue's topic, e.g. «Wem gehört die Stadt?»
+  title    String?
+
+  /// Ship day (Zurich calendar day); entitlement is evaluated as of this day.
+  issueDate DateTime @db.Date
+
+  status PrintIssueStatus @default(open)
+  note   String?
+
+  /// e.g. the cover; cleared when the image is deleted
+  imageId String?
+  image   Image?  @relation(fields: [imageId], references: [id], onDelete: SetNull)
+
+  /// What a list is computed from: { memberPlanIds: string[] | null,
+  /// includeBexio, includeOpen, includeUpcoming }. Starts from the medium's
+  /// defaults (setting printExportDefaults); each delivery keeps its own copy.
+  options Json
+
+  closedAt       DateTime? @db.Timestamptz(3)
+  closedBy       User?     @relation("PrintIssueClosedBy", fields: [closedByUserId], references: [id], onDelete: SetNull)
+  closedByUserId String?
+  /// Set when an API key closed it, on behalf of that user.
+  closedByApiTokenId String?
+  closedByApiToken   ApiToken? @relation("PrintIssueClosedByApiToken", fields: [closedByApiTokenId], references: [id], onDelete: SetNull)
+
+  /// The computed list waiting to be checked and exported: exporting writes
+  /// exactly these rows, never a new computation. Cleared when exported.
+  pendingRun         Json?
+  pendingRunAt       DateTime? @db.Timestamptz(3)
+  pendingRunBy       User?     @relation("PrintIssuePendingRunBy", fields: [pendingRunByUserId], references: [id], onDelete: SetNull)
+  pendingRunByUserId String?
+  pendingRunByApiTokenId String?
+  pendingRunByApiToken   ApiToken? @relation("PrintIssuePendingRunByApiToken", fields: [pendingRunByApiTokenId], references: [id], onDelete: SetNull)
+
+  deliveries PrintIssueDelivery[]
+  recipients PrintIssueRecipient[]
+
+  @@unique([year, number])
+  @@index([issueDate])
+  @@map("print.issues")
+}
+
+/// One list handed to the printshop: the export (batch 0) or a Nachlieferung.
+/// Until it is «übergeben» it can be computed again and replaced or deleted;
+/// from then on it is immutable and its copies count for the readers' quota.
+model PrintIssueDelivery {
+  id        String   @id @default(dbgenerated("uuidv7()"))
+  /// when the list was exported
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  issue   PrintIssue @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  issueId String
+
+  /// 0 = the export, n = the n-th Nachlieferung
+  batch Int
+
+  createdBy       User?   @relation("PrintIssueDeliveryCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  createdByUserId String?
+  /// Set when an API key exported the list, on behalf of that user.
+  createdByApiTokenId String?
+  createdByApiToken   ApiToken? @relation("PrintIssueDeliveryCreatedByApiToken", fields: [createdByApiTokenId], references: [id], onDelete: SetNull)
+
+  /// the options this list was computed with
+  options   Json
+  rowCount  Int
+  copyCount Int
+  summary   Json
+  filename  String
+
+  /// «übergeben»: the file went to the printshop. Never undone.
+  deliveredAt       DateTime? @db.Timestamptz(3)
+  deliveredBy       User?     @relation("PrintIssueDeliveryDeliveredBy", fields: [deliveredByUserId], references: [id], onDelete: SetNull)
+  deliveredByUserId String?
+  deliveredByApiTokenId String?
+  deliveredByApiToken   ApiToken? @relation("PrintIssueDeliveryDeliveredByApiToken", fields: [deliveredByApiTokenId], references: [id], onDelete: SetNull)
+
+  recipients PrintIssueRecipient[]
+
+  @@unique([issueId, batch])
+  @@map("print.issue_deliveries")
+}
+
+/// One exported address of one issue, frozen: `snapshot` is the CSV row as
+/// written. The links say which paid period the copy was charged to.
+model PrintIssueRecipient {
+  id        String   @id @default(dbgenerated("uuidv7()"))
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  issue   PrintIssue @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  issueId String
+
+  delivery   PrintIssueDelivery @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
+  deliveryId String
+
+  /// 0 = the export, n = the n-th Nachlieferung
+  batch    Int @default(0)
+  position Int
+
+  source PrintIssueRecipientSource
+  reason PrintIssueRecipientReason
+  copies Int                       @default(1)
+
+  user           User?               @relation(fields: [userId], references: [id], onDelete: SetNull)
+  userId         String?
+  subscription   Subscription?       @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+  subscriptionId String?
+  period         SubscriptionPeriod? @relation(fields: [periodId], references: [id], onDelete: SetNull)
+  periodId       String?
+
+  bexioInvoiceId Int?
+  /// the recipient: a contact linked to the payer, or the orderer of single copies
+  bexioContactId Int?
+  /// the bexio period the copy belongs to (subscriptions over a period), for copies still owed later
+  bexioPeriodFrom DateTime? @db.Date
+  bexioPeriodTo   DateTime? @db.Date
+
+  snapshot Json
+
+  @@unique([issueId, batch, position])
+  @@unique([issueId, subscriptionId])
+  @@unique([issueId, bexioInvoiceId, bexioContactId])
+  @@index([deliveryId])
+  @@index([subscriptionId])
+  @@index([periodId])
+  @@map("print.issue_recipients")
+}
+
+model GiftCodeOffer {
+  id                     String             @id @default(dbgenerated("uuidv7()"))
+  createdAt              DateTime           @default(now()) @db.Timestamptz(3)
+  modifiedAt             DateTime           @updatedAt @db.Timestamptz(3)
+  name                   String
+  description            Json?
+  active                 Boolean            @default(true)
+  imageID                String?
+  image                  Image?             @relation(fields: [imageID], references: [id], onDelete: SetNull)
+  memberPlanId           String             @unique
+  memberPlan             MemberPlan         @relation(fields: [memberPlanId], references: [id], onDelete: Cascade)
+  periodicity            PaymentPeriodicity
+  redemptionWindowMonths Int?
+  price                  Int
+  allowDiscountCodes     Boolean            @default(false)
+  autoRenew              Boolean            @default(false)
+  renewalPaymentMethodId String?
+  renewalPaymentMethod   PaymentMethod?     @relation("GiftCodeOfferRenewalPaymentMethod", fields: [renewalPaymentMethodId], references: [id], onDelete: SetNull)
+  paymentMethods         PaymentMethod[]
+  giftCodes              GiftCode[]
+
+  // Sent to the buyer once the code is issued, and to the reader who redeems
+  // it. No template, no mail.
+  purchaseMailTemplateId   String?
+  purchaseMailTemplate     MailTemplate? @relation("GiftCodeOfferPurchaseMail", fields: [purchaseMailTemplateId], references: [id], onDelete: Restrict)
+  redemptionMailTemplateId String?
+  redemptionMailTemplate   MailTemplate? @relation("GiftCodeOfferRedemptionMail", fields: [redemptionMailTemplateId], references: [id], onDelete: Restrict)
+
+  @@map("gift-codes.offers")
+}
+
+model GiftCode {
+  id         String   @id @default(dbgenerated("uuidv7()"))
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  modifiedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  code String @unique
+
+  offerId String
+  offer   GiftCodeOffer @relation(fields: [offerId], references: [id], onDelete: Restrict)
+
+  memberPlanId String
+  memberPlan   MemberPlan @relation(fields: [memberPlanId], references: [id], onDelete: Restrict)
+
+  periodicity            PaymentPeriodicity
+  redemptionWindowMonths Int?
+
+  autoRenew              Boolean        @default(false)
+  renewalPaymentMethodId String?
+  renewalPaymentMethod   PaymentMethod? @relation("GiftCodeRenewalPaymentMethod", fields: [renewalPaymentMethodId], references: [id], onDelete: SetNull)
+
+  invoiceItemId String?      @unique
+  invoiceItem   InvoiceItem? @relation(fields: [invoiceItemId], references: [id], onDelete: Restrict)
+
+  buyerId String?
+  buyer   User?   @relation("GiftCodeBuyer", fields: [buyerId], references: [id], onDelete: SetNull)
+
+  createdByUserId String?
+  createdBy       User?   @relation("GiftCodeCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+
+  recipientName String?
+
+  issuedAt  DateTime? @db.Timestamptz(3)
+  expiresAt DateTime? @db.Timestamptz(3)
+
+  canceledAt         DateTime?                   @db.Timestamptz(3)
+  cancellationReason GiftCodeCancellationReason?
+  canceledByUserId   String?
+
+  redeemedAt             DateTime?     @db.Timestamptz(3)
+  redeemedByUserId       String?
+  redeemedBy             User?         @relation("GiftCodeRedeemer", fields: [redeemedByUserId], references: [id], onDelete: SetNull)
+  redeemedSubscriptionId String?
+  redeemedSubscription   Subscription? @relation(fields: [redeemedSubscriptionId], references: [id], onDelete: SetNull)
+  redeemedInvoiceId      String?       @unique
+  redeemedInvoice        Invoice?      @relation(fields: [redeemedInvoiceId], references: [id], onDelete: SetNull)
+
+  @@index([buyerId])
+  @@index([offerId])
+  @@index([memberPlanId])
+  @@index([issuedAt])
+  @@index([redeemedSubscriptionId])
+  @@map("gift-codes")
 }

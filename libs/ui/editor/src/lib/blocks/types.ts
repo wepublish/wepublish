@@ -1,6 +1,7 @@
 import {
   ArticleWithoutBlocksFragment,
   BlockContentInput,
+  BlockTimingInput,
   BlockWithAlignment,
   CommentBlockCommentFragment,
   EditorBlockType,
@@ -63,6 +64,8 @@ type FullTeaserFragmentWithTypename =
 export interface BaseBlockValue {
   blockStyle?: string | null;
   disabled?: boolean | null;
+  timing?: BlockTimingInput | null;
+  shouldDisplay?: boolean | null;
 }
 
 export interface RichTextBlockValue extends BaseBlockValue {
@@ -114,6 +117,21 @@ export interface SubscribeBlockValue extends BaseBlockValue {
   goodieMinValue?: number | null;
   goodieMinValueAppliesToUpgrade: boolean;
   hideRepeatGoodieOnUpgrade: boolean;
+  showGiftCodeRedemption?: boolean;
+  giftCodeRedemptionPageId?: string | null;
+  giftCodeRedemptionLinkText?: string | null;
+}
+
+export interface RedeemGiftCodeBlockValue extends BaseBlockValue {
+  fields: SubscribeBlockField[];
+}
+
+export interface GiftCodeOffersBlockValue extends BaseBlockValue {
+  fields: SubscribeBlockField[];
+  giftCodeOfferIds: string[];
+  defaultGiftCodeOfferId?: string | null;
+  showDiscountCodes: boolean;
+  askRecipientName: boolean;
 }
 
 export interface MailchimpFormInterestOptionValue {
@@ -368,10 +386,7 @@ export interface CustomTeaserLink extends BaseTeaser {
 }
 
 export type TeaserLink =
-  | ArticleTeaserLink
-  | PageTeaserLink
-  | CustomTeaserLink
-  | EventTeaserLink;
+  ArticleTeaserLink | PageTeaserLink | CustomTeaserLink | EventTeaserLink;
 
 export interface BaseTeaser {
   image?: FullImageFragment | null;
@@ -514,6 +529,14 @@ export type SubscribeBlockListValue = BlockListValue<
   EditorBlockType.Subscribe,
   SubscribeBlockValue
 >;
+export type RedeemGiftCodeBlockListValue = BlockListValue<
+  EditorBlockType.RedeemGiftCode,
+  RedeemGiftCodeBlockValue
+>;
+export type GiftCodeOffersBlockListValue = BlockListValue<
+  EditorBlockType.GiftCodeOffers,
+  GiftCodeOffersBlockValue
+>;
 export type MailchimpFormBlockListValue = BlockListValue<
   EditorBlockType.MailchimpForm,
   MailchimpFormBlockValue
@@ -553,6 +576,8 @@ export type BlockValue =
   | TeaserSlotsBlockListValue
   | HTMLBlockListValue
   | SubscribeBlockListValue
+  | RedeemGiftCodeBlockListValue
+  | GiftCodeOffersBlockListValue
   | MailchimpFormBlockListValue
   | PollBlockListValue
   | CrowdfundingBlockListValue
@@ -565,6 +590,18 @@ export type BlockValue =
 export function mapBlockValueToBlockInput(
   block: BlockValue
 ): BlockContentInput {
+  const input = mapBlockValueToContentInput(block);
+  const [kind, value] = Object.entries(input)[0] as [
+    keyof BlockContentInput,
+    object,
+  ];
+
+  return {
+    [kind]: { ...value, timing: block.value.timing ?? null },
+  } as BlockContentInput;
+}
+
+function mapBlockValueToContentInput(block: BlockValue): BlockContentInput {
   switch (block.type) {
     case EditorBlockType.Comment:
       return {
@@ -633,6 +670,33 @@ export function mapBlockValueToBlockInput(
           goodieMinValueAppliesToUpgrade:
             block.value.goodieMinValueAppliesToUpgrade,
           hideRepeatGoodieOnUpgrade: block.value.hideRepeatGoodieOnUpgrade,
+          showGiftCodeRedemption: block.value.showGiftCodeRedemption ?? false,
+          giftCodeRedemptionPageId:
+            block.value.giftCodeRedemptionPageId ?? null,
+          giftCodeRedemptionLinkText:
+            block.value.giftCodeRedemptionLinkText || null,
+        },
+      };
+
+    case EditorBlockType.RedeemGiftCode:
+      return {
+        redeemGiftCode: {
+          blockStyle: block.value.blockStyle,
+          disabled: block.value.disabled,
+          fields: block.value.fields,
+        },
+      };
+
+    case EditorBlockType.GiftCodeOffers:
+      return {
+        giftCodeOffers: {
+          blockStyle: block.value.blockStyle,
+          disabled: block.value.disabled,
+          fields: block.value.fields,
+          giftCodeOfferIds: block.value.giftCodeOfferIds,
+          defaultGiftCodeOfferId: block.value.defaultGiftCodeOfferId,
+          showDiscountCodes: block.value.showDiscountCodes,
+          askRecipientName: block.value.askRecipientName,
         },
       };
 
@@ -1066,6 +1130,25 @@ export function mapTeaserToTeaserInput(
 export function blockForQueryBlock(
   block: FullBlockFragment | null
 ): BlockValue {
+  const mapped = mapQueryBlockToBlockValue(block);
+  const base = block as {
+    timing?: BlockTimingInput | null;
+    shouldDisplay?: boolean | null;
+  } | null;
+
+  return {
+    ...mapped,
+    value: {
+      ...mapped.value,
+      timing: base?.timing ?? null,
+      shouldDisplay: base?.shouldDisplay ?? true,
+    },
+  } as BlockValue;
+}
+
+function mapQueryBlockToBlockValue(
+  block: FullBlockFragment | null
+): BlockValue {
   const key: string = nanoid();
 
   switch (block?.__typename) {
@@ -1333,6 +1416,35 @@ export function blockForQueryBlock(
           memberPlanIds: block.memberPlanIds ?? [],
           periodicityDisplay: block.periodicityDisplay,
           memberPlanRenderSettings: block.memberPlanRenderSettings,
+          showGiftCodeRedemption: block.showGiftCodeRedemption ?? false,
+          giftCodeRedemptionPageId: block.giftCodeRedemptionPageId ?? null,
+          giftCodeRedemptionLinkText: block.giftCodeRedemptionLinkText ?? null,
+        },
+      };
+
+    case 'RedeemGiftCodeBlock':
+      return {
+        key,
+        type: EditorBlockType.RedeemGiftCode,
+        value: {
+          disabled: block.disabled,
+          blockStyle: block.blockStyle,
+          fields: block.fields ?? [],
+        },
+      };
+
+    case 'GiftCodeOffersBlock':
+      return {
+        key,
+        type: EditorBlockType.GiftCodeOffers,
+        value: {
+          disabled: block.disabled,
+          blockStyle: block.blockStyle,
+          fields: block.fields ?? [],
+          giftCodeOfferIds: block.giftCodeOfferIds ?? [],
+          defaultGiftCodeOfferId: block.defaultGiftCodeOfferId ?? null,
+          showDiscountCodes: block.showDiscountCodes ?? false,
+          askRecipientName: block.askRecipientName ?? true,
         },
       };
 
@@ -1406,9 +1518,7 @@ export function blockForQueryBlock(
           teaserType: block.teaserType ?? TeaserType.Article,
           teasers: block.teasers.map((rawTeaser, index) => {
             const teaser = rawTeaser as
-              | FullTeaserFragmentWithTypename
-              | null
-              | undefined;
+              FullTeaserFragmentWithTypename | null | undefined;
 
             return [
               `${index}`,

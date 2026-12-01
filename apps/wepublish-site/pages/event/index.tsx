@@ -1,187 +1,63 @@
 import { useQuery } from '@apollo/client/react';
-import styled from '@emotion/styled';
-import { Checkbox, FormControlLabel, FormGroup } from '@mui/material';
-import { DateTimePicker, LocalizationProvider } from '@mui/x-date-pickers';
-import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
-import { EventListContainer } from '@wepublish/event/website';
+import {
+  eventOverviewVariables,
+  WepEventOverview,
+} from '@wepublish/tenant/wepublish-site';
 import { getApiUrl } from '@wepublish/utils/website';
 import {
+  addClientCacheToProps,
   EventListDocument,
-  EventListQueryVariables,
-  EventSort,
+  getApiClient,
   NavigationListDocument,
   PeerProfileDocument,
-  SortOrder,
-  addClientCacheToProps,
-  getApiClient,
 } from '@wepublish/website/api';
-import { useWebsiteBuilder } from '@wepublish/website/builder';
 import { GetStaticProps } from 'next';
-import Head from 'next/head';
-import { useRouter } from 'next/router';
-import { useMemo } from 'react';
-import { z } from 'zod';
 
-const Filter = styled('div')`
-  display: grid;
-  grid-template-columns: repeat(auto-fit, 250px);
-  align-items: center;
-  gap: ${({ theme }) => theme.spacing(2)};
-  margin-bottom: ${({ theme }) => theme.spacing(3)};
-`;
+import { usePageParam } from '../../src/use-page-param';
 
-const pageSchema = z.object({
-  page: z.coerce.number().gte(1).optional(),
-  upcomingOnly: z
-    .string()
-    .toLowerCase()
-    .transform(string => JSON.parse(string))
-    .pipe(z.boolean())
-    .optional()
-    .default('true'),
-  from: z.coerce.date().optional(),
-  to: z.coerce.date().optional(),
-});
-
-const take = 25;
-
+// The coming events and one page of the past ones, as the API pages them
 export default function EventList() {
-  const { query, replace } = useRouter();
-  const { page, upcomingOnly, from, to } = pageSchema.parse(query);
+  const { page, setPage } = usePageParam();
+  const variables = eventOverviewVariables(new Date(), page);
 
-  const {
-    elements: { Pagination },
-  } = useWebsiteBuilder();
-
-  const variables = useMemo(
-    () =>
-      ({
-        take,
-        skip: ((page ?? 1) - 1) * take,
-        filter: {
-          from: from?.toISOString(),
-          to: to?.toISOString(),
-          upcomingOnly,
-        },
-        sort: EventSort.StartsAt,
-        order: SortOrder.Ascending,
-      }) satisfies Partial<EventListQueryVariables>,
-    [from, page, to, upcomingOnly]
-  );
-
-  const { data } = useQuery(EventListDocument, {
-    fetchPolicy: 'cache-only',
-    variables,
+  const upcoming = useQuery(EventListDocument, {
+    fetchPolicy: 'cache-first',
+    variables: variables.upcoming,
   });
-
-  const pageCount = useMemo(() => {
-    if (data?.events?.totalCount && data?.events?.totalCount > take) {
-      return Math.ceil(data.events.totalCount / take);
-    }
-
-    return 1;
-  }, [data?.events?.totalCount]);
-
-  const canonicalUrl = '/event';
+  const past = useQuery(EventListDocument, {
+    fetchPolicy: 'cache-first',
+    variables: variables.past,
+  });
+  // Keeps the shown page while the next one loads
+  const pastEvents = past.data ?? past.previousData;
 
   return (
-    <LocalizationProvider dateAdapter={AdapterDateFns}>
-      <Filter>
-        <DateTimePicker
-          label="Von"
-          value={from ?? null}
-          onChange={value => {
-            replace(
-              {
-                query: { ...query, from: value?.toISOString() },
-              },
-              undefined,
-              { shallow: true, scroll: true }
-            );
-          }}
-        />
-
-        <DateTimePicker
-          label="Bis"
-          value={to ?? null}
-          onChange={value => {
-            replace(
-              {
-                query: { ...query, to: value?.toISOString() },
-              },
-              undefined,
-              { shallow: true, scroll: true }
-            );
-          }}
-        />
-
-        <FormGroup>
-          <FormControlLabel
-            control={
-              <Checkbox
-                checked={upcomingOnly ?? false}
-                onChange={(_, checked) => {
-                  replace(
-                    {
-                      query: { ...query, upcomingOnly: checked },
-                    },
-                    undefined,
-                    { shallow: true, scroll: true }
-                  );
-                }}
-              />
-            }
-            label="Nur bevorstehende"
-          />
-        </FormGroup>
-      </Filter>
-
-      <EventListContainer variables={variables} />
-
-      {pageCount > 1 && (
-        <>
-          <Head>
-            <link
-              rel="canonical"
-              key="canonical"
-              href={canonicalUrl}
-            />
-          </Head>
-
-          <Pagination
-            page={page ?? 1}
-            count={pageCount}
-            onChange={(_, value) =>
-              replace(
-                {
-                  query: { ...query, page: value },
-                },
-                undefined,
-                { shallow: true, scroll: true }
-              )
-            }
-          />
-        </>
-      )}
-    </LocalizationProvider>
+    <WepEventOverview
+      upcoming={upcoming.data?.events.nodes ?? []}
+      past={pastEvents?.events.nodes ?? []}
+      pastCount={pastEvents?.events.totalCount ?? 0}
+      page={page}
+      onPageChange={setPage}
+    />
   );
 }
 
-export const getStaticProps: GetStaticProps = async () => {
+export const getStaticProps = (async () => {
   if (!getApiUrl()) {
     return { props: {}, revalidate: 1 };
   }
 
   const client = getApiClient(getApiUrl(), []);
+  const variables = eventOverviewVariables(new Date(), 1);
+
   await Promise.all([
     client.query({
       query: EventListDocument,
-      variables: {
-        take,
-        skip: 0,
-        sort: EventSort.StartsAt,
-        order: SortOrder.Ascending,
-      },
+      variables: variables.upcoming,
+    }),
+    client.query({
+      query: EventListDocument,
+      variables: variables.past,
     }),
     client.query({
       query: NavigationListDocument,
@@ -191,10 +67,8 @@ export const getStaticProps: GetStaticProps = async () => {
     }),
   ]);
 
-  const props = addClientCacheToProps(client, {});
-
   return {
-    props,
-    revalidate: 60, // every 60 seconds
+    props: addClientCacheToProps(client, {}),
+    revalidate: 60,
   };
-};
+}) satisfies GetStaticProps;

@@ -4,10 +4,15 @@ fragment FullMailLog on MailLogModel {
   sentDate
   state
   type
+  channel
+  providerLetterID
+  address
   subject
   error
   mailProviderID
   mailSendJobId
+  subscriptionId
+  invoiceId
   recipient {
     id
     email
@@ -24,6 +29,8 @@ mutation SyncMailLogStates($limit: Int) {
   syncMailLogStates(limit: $limit) {
     checked
     updated
+    lettersChecked
+    lettersUpdated
   }
 }
 

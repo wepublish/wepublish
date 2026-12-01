@@ -29,8 +29,8 @@ API URLs follow from the deploy workflows' conventions
 `review` needs `E2E_REVIEW_SLOT` (the N of the PR label `review_<N>_<app>`;
 a slot hosts one app at a time). `BASE_URL`, `E2E_EDITOR_URL` and
 `E2E_API_URL` override any of the three. `E2E_APP` defaults to
-`website-example`; only Next.js tenant apps are accepted (not
-`wepublish-site`).
+`website-example`; only tenant apps (Next.js or TanStack Start) are accepted
+(not `wepublish-site`).
 
 ```sh
 pnpm run e2e tsri                                         # tsri website, local
@@ -70,11 +70,16 @@ development.
 | `E2E_ALLOW_MUTATION` not `false`                              | `@mutating`             | on by default outside production; `false` opts out          |
 | `E2E_ENV` is not `production`                                 | `@mutating`, `@payment` | production is never written to; it has no simulated payment |
 | `MAILPIT_URL`                                                 | `@mail`                 | set (and mailpit started) by local runs                     |
+| `E2E_IMAP_USER` + `E2E_IMAP_PASSWORD`                         | `@mail`                 | a real mailbox, Ethereal on review; Mailpit wins if both set |
+| `E2E_RESEND_API_KEY` + `E2E_RESEND_DOMAIN`                    | `@inbound-mail`         | mail from outside servers (bexio) on the Resend domain      |
+| `E2E_BEXIO_API_TOKEN` and not `production`                    | `@bexio`                | the bexio **test** company the target's provider writes to  |
+| `E2E_PINGEN_CLIENT_ID` + `_CLIENT_SECRET` + `_ORGANISATION_ID`, not `production` | `@letter` | a Pingen account; the letter provider is set to its staging environment |
 | `E2E_MAILCHIMP_API_KEY` + `_LIST_ID` + `_INTEREST_ID`        | `@mailchimp`            | a real test audience (no fake); never production            |
+| `E2E_LOAD_READERS` (`<mail>/<letter>`), not `production` or `staging` | `@load` | the renewal load test; see below                            |
 
 Every scenario carries a domain tag (`@auth`, `@paywall`, …) and the
 capability tags it needs. The `capabilities` fixture compares them with the
-target and calls `test.skip(…, 'needs MAILPIT_URL')` when one is missing.
+target and calls `test.skip(…, 'needs MAILPIT_URL, …')` when one is missing.
 The skip happens per test, after the run has migrated, seeded and started the
 local stack. A local `--grep` that only matches skipped scenarios still takes
 the full cold start (~1 min) and then reports `skipped`, not `passed`. Read the
@@ -91,8 +96,33 @@ skip reason in the report (`pnpm run e2e:report`).
 - **Named entities:** Gherkin calls things by a quoted alias
   (`a paywalled article "Paid story"`); the step stores the entity under that
   alias and later steps look it up with `data.get('article', alias)`.
-- **`inbox`** (`support/mailpit.ts`) polls mailpit for a mail to an address
-  and extracts links from it.
+- **`inbox`** (`support/inbox.ts`) polls for a mail to an address: Mailpit
+  (`support/mailpit.ts`) when `MAILPIT_URL` is set, otherwise an IMAP mailbox
+  (`support/imap-inbox.ts`, Ethereal on review). `extractLink` pulls a link
+  out of it. **`inboundInbox`** (`support/resend-inbox.ts`) is the same for
+  mail from outside servers, e.g. bexio's own invoice mails; using it skips
+  the scenario once `E2E_RESEND_DAILY_BUDGET` (90) mails arrived today.
+- **`bexio`** (`support/bexio.ts`) reads the bexio test company: the invoice
+  the provider created for a we.publish invoice (`api_reference`), and its
+  status. Invoices a scenario records in `ctx.bexioInvoices` are canceled
+  afterwards; the contacts bexio got stay. `pdf(id)` downloads the invoice
+  pdf the way the provider does for We.Publish's own delivery. Unit specs of
+  this support code: `pnpm nx test e2e`.
+- **Mail attachments:** `Mail.attachments` (filename, type, bytes) from
+  Mailpit and IMAP; the Resend inbox does not read them.
+- **Letters** have no fake: `@letter` scenarios point the tenant's letter
+  provider at Pingen's **staging** environment with `autoSend` off (nothing
+  is printed) and keep it so, as the secret cannot be read back. The check is
+  the reader's mail log (`mailLogs`, channel `letter`): a `providerLetterID`
+  and the address. The renewal journey (`bexio-renewal.feature`) also
+  switches the bexio provider to `bexio_invoiceMailByWePublish` and the
+  plan's invoice-creation interval to `sendAsLetter`, restoring both
+  afterwards (`@mode:serial`), and needs the features
+  `editor-renewal-provider-invoice`, `paper-letters` and `paper-letter-flow`
+  on the target (it skips with the missing ones named). Its second scenario
+  switches the setting off, so bexio emails the renewal invoice itself, and
+  reads that mail in the Resend inbox like the checkout journey
+  (`@inbound-mail`, one mail of the daily budget).
 - **`checkout`** (`support/simulated-payment.ts`) drives the SIMULATED payment
   provider's checkout page (Pay / Decline / Cancel). It is the only payment
   fake: Stripe and Payrexx are never mocked over HTTP. `@payment` scenarios
@@ -151,8 +181,10 @@ started (nor migrated) for a URL you override (`BASE_URL`, `E2E_EDITOR_URL`,
 - The tenant is a production build (`nx build --skip-nx-cache
   --experimentalBuildMode=compile` into `dist/apps/<tenant>`, overwriting what
   is there), started like the Docker image from `.next/standalone`: `next dev`
-  compiles each route on its first request, which outlasts test timeouts.
-- `--dev` (`E2E_DEV=true`) serves it with `next dev` instead, for hot reload
+  compiles each route on its first request, which outlasts test timeouts. A
+  TanStack Start tenant (`vite.config.mts`) is built with `nx build` and runs
+  its nitro `.output/server/index.mjs`, again like its image.
+- `--dev` (`E2E_DEV=true`) serves it with `next dev` (TanStack: `vite dev`) instead, for hot reload
   while writing tests; the test timeout goes up to 2 min to cover first-request
   compiles. Ignored when `CI` is set. A Next.js app runs one dev server at a
   time, so stop your own `nx serve <tenant>` first, and don't commit the
@@ -165,13 +197,104 @@ started (nor migrated) for a URL you override (`BASE_URL`, `E2E_EDITOR_URL`,
 
 - Create an API token (`wep_…`) in the editor under API tokens
   (`/api-tokens`) and pass it as
-  `E2E_API_TOKEN`; in CI it is the `E2E_API_TOKEN` secret.
-- `@mail` journeys skip: there is no mailpit to read from.
+  `E2E_API_TOKEN`; in CI it is the `E2E_API_TOKEN` secret. Tokens from the
+  "Tokens" page are peering tokens and fail with "Forbidden resource". The
+  factories need these scopes: create, get and delete users' subscriptions
+  (`CAN_CREATE_SUBSCRIPTION`, `CAN_GET_SUBSCRIPTIONS`,
+  `CAN_DELETE_SUBSCRIPTION`), `CAN_CREATE_USER`, `CAN_DELETE_USER`,
+  `CAN_GET_INVOICES`, `CAN_GET_PAYMENT_METHODS`, `CAN_GET_SYSTEM_MAILS`,
+  `CAN_UPDATE_SYSTEM_MAILS`, `CAN_CREATE_ARTICLE`, `CAN_PUBLISH_ARTICLE`,
+  `CAN_DELETE_ARTICLE`, `CAN_CREATE_PAYWALL`, `CAN_DELETE_PAYWALL`,
+  `CAN_CREATE_PAGE`, `CAN_PUBLISH_PAGE`,
+  `CAN_UPDATE_CHALLENGE_PROVIDER_SETTINGS`. The API-key journeys
+  (`api-keys.feature`) also need `CAN_CREATE_USER_ROLE`,
+  `CAN_DELETE_USER_ROLE`, `CAN_CREATE_INVOICE`, `CAN_GET_INVOICE` and
+  `CAN_GET_AUDIT_LOGS`: they give a test editor a role of their own, have
+  them create a key, then take the role's permissions, the account's active
+  flag and finally the account away. The key acts for the person who created
+  it, so the `E2E_API_TOKEN` key also stops working if its own creator is
+  deleted, deactivated or loses `CAN_CREATE_API_TOKEN`.
+  The bexio renewal journey also
+  needs `CAN_CREATE_INVOICE` (`markInvoiceAsPaid`),
+  `CAN_GET_PAYMENT_PROVIDER_SETTINGS`, `CAN_UPDATE_PAYMENT_PROVIDER_SETTINGS`,
+  `CAN_GET_LETTER_PROVIDER_SETTINGS`, `CAN_UPDATE_LETTER_PROVIDER_SETTINGS`,
+  `CAN_RELOAD_PROVIDERS`, `CAN_GET_SUBSCRIPTION_FLOWS`,
+  `CAN_UPDATE_SUBSCRIPTION_FLOW`, `CAN_MANAGE_USER-DELIVERY-MODE` and
+  `CAN_GET_MAIL-LOGS` (the address goes through `updateUser`, covered by
+  `CAN_CREATE_USER`).
+- `@mail` journeys read the mailbox the review's mail provider sends to,
+  over IMAP (`support/imap-inbox.ts`): `E2E_IMAP_USER` and
+  `E2E_IMAP_PASSWORD` (secrets of the same names in CI), optional
+  `E2E_IMAP_HOST` (default `imap.ethereal.email`) and `E2E_IMAP_PORT` (993).
+  On review the API sends through an Ethereal SMTP account, which keeps every
+  relayed mail, whatever the recipient, in that account's INBOX. Without the
+  credentials `@mail` journeys skip.
+- The mailbox is shared: a scenario only takes mails received after it
+  started (30 s slack) and deletes each mail it read. Ethereal allows 100 MB
+  per account and expires mails after hours to days;
+  `E2E_IMAP_PURGE_OLDER_THAN_DAYS` deletes older mails once per worker (off by
+  default, since others may use the account). `E2E_KEEP_MAILS=true` (workflow input
+  `keep_mails`) leaves the mails a scenario read in the mailbox, to look at
+  them afterwards (e.g. the bexio pdf attached to a renewal mail).
+- `@bexio` journeys check what the bexio provider did in the bexio test
+  company through bexio's API (`E2E_BEXIO_API_TOKEN`, the test company's
+  token as in the review seed). During its trial bexio only emails its own
+  sender address, so the review's bexio provider has a test mailbox (the
+  sender, `E2E_BEXIO_TEST_MAILBOX`) that receives every invoice mail to the
+  Resend domain; a bexio reader therefore needs a Resend address, and the mail
+  check finds its mail by the subject's `(Ref <subscription id>)`.
+- `@inbound-mail` journeys read mail that outside servers send, e.g. bexio's
+  own invoice mails: Ethereal takes none, so the reader gets an address on the
+  Resend receiving domain (`E2E_RESEND_DOMAIN`, `<id>.resend.app`, any local
+  part arrives) and `E2E_RESEND_API_KEY` (a full-access key) reads it; both
+  are CI secrets. Received mails cannot be deleted, so a scenario only takes
+  mails received after it started. **Budget:** the free plan takes 100 mails
+  a day, and bexio emails every invoice it creates, the review's nightly
+  renewals of seeded Resend readers included: one mail per bexio checkout.
+  The review's own mails to a Resend reader still land in Ethereal (`inbox`).
+- `@load` is the renewal load test (`renewal-load.feature`, Neue Wege on
+  review). It creates synthetic readers by mail and by letter, e.g.
+  `E2E_LOAD_READERS=1200/300` (workflow input `load_readers`), all with a
+  bexio subscription due for its renewal invoice today. It then starts the
+  nightly run with `runPeriodicJobNow` and reads `apiProcessStats` every 10 s.
+  Both are refused outside review, development and local. The key needs
+  `CAN_RETRY_PERIODIC_JOB`, `CAN_GET_PERIODIC_JOB_LOG`,
+  `CAN_GET_MAIL_PROVIDER_SETTINGS` and `CAN_UPDATE_MAIL_PROVIDER_SETTINGS`.
+  - **Fails when:**
+    - the API pod restarts (new hostname or smaller uptime);
+    - rss passes `E2E_LOAD_MAX_RSS_MIB` (default 800; the pod's limit is
+      1024 MiB);
+    - the run fails;
+    - a reader's mail or letter is missing from the mail log, or was
+      refused.
+  - **Report:** the memory curve goes into the job summary
+    (`test-results/load-memory.md`).
+  - **Mails are only logged:** Ethereal refuses after about 200 mails
+    (`429 Rate limited`), and the run stops on that. So the test switches the
+    mail provider to `LOG` for the run. Mails are still composed with
+    bexio's pdf, just not sent. It puts the SMTP provider back afterwards, the
+    password from `E2E_IMAP_PASSWORD` (Ethereal's SMTP and IMAP logins are
+    the same). It refuses a provider it could not put back.
+    `bexio-renewal.feature` checks the pdf in a real mail.
+  - **Duration:** the 40/10 trial on review01 took about 4.6 s a reader, so
+    1500 take close to two hours. The run may take 3 h, the job 4 h. Retries
+    are off for the scenario. Try `40/10` first.
+  - **Dropped requests:** Cloudflare and the review ingress now and then
+    drop one of many requests in a row (`ECONNRESET`, HTTP 502–504 and
+    520–524), up to 5 attempts. Creating, reading and deleting readers try again
+    (`retryTransient`) without doing a write twice. A retry gets a new
+    address, and an existing subscription is taken instead of a second one.
+    Readers already created are deleted even when the step fails halfway.
+  - **Left behind:**
+    - the invoices, in the database and in the bexio test company;
+    - the letters, in Pingen staging.
+
+    `E2E_KEEP_LOAD_DATA=true` also keeps the readers.
 - `@payment` needs the `simulated` payment method on the plan used (it only
   exists on non-production instances).
 - The database is a copy of production — cleanup matters. Search the editor
   for `e2e+` users or `e2e-` slugs if a run was aborted.
 
 In GitHub: Actions → **E2E tests** → `app`, `environment` (+ `review_slot`),
-`project` (all / website / editor), optional `grep`, `allow_mutation` (on by default; ignored for production) and
-URL overrides.
+`project` (all / website / editor), optional `grep`, `allow_mutation` (on by default; ignored for production),
+`keep_mails`, `load_readers` (with `grep` `@load`) and URL overrides.

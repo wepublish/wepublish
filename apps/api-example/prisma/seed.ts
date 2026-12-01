@@ -5,6 +5,8 @@ import {
   CommentState,
   Prisma,
   MailProviderType,
+  LetterProviderType,
+  PdfRendererType,
   PaymentProviderType,
   PayrexxPM,
   PayrexxPSP,
@@ -978,6 +980,24 @@ async function seedMemberPlans(prisma: PrismaClient) {
   await Promise.all([testAbo1, testAbo2, testAbo3]);
 }
 
+const DEMO_GIFT_CODE_OFFER_ID = 'demo-gift-code-offer';
+
+async function seedGiftCodeOffers(prisma: PrismaClient) {
+  await prisma.giftCodeOffer.upsert({
+    where: { id: DEMO_GIFT_CODE_OFFER_ID },
+    update: {},
+    create: {
+      id: DEMO_GIFT_CODE_OFFER_ID,
+      name: 'Test-Abo CHF verschenken',
+      memberPlan: { connect: { slug: MEMBER_PLAN_SLUGS.chfYearly } },
+      periodicity: 'yearly',
+      redemptionWindowMonths: 12,
+      price: 12000,
+      paymentMethods: { connect: [{ id: 'simulated' }] },
+    },
+  });
+}
+
 // All test subscriptions are positioned relative to the moment of seeding, so
 // re-running the seed always produces a current data set instead of dates that
 // silently expired since the last run.
@@ -1021,9 +1041,19 @@ interface SeedSubscriber {
   email: string;
   firstName: string;
   name: string;
+  /** Postal address; most subscribers have one, a few are left without. */
+  address?: SeedAddress;
   /** Why this row exists — printed after seeding as a quick test overview. */
   purpose: string;
   subscriptions: SeedSubscription[];
+}
+
+interface SeedAddress {
+  streetAddress: string;
+  streetAddressNumber: string;
+  zipCode: string;
+  city: string;
+  country: string;
 }
 
 const MONTHS_PER_PERIOD: Record<PaymentPeriodicity, number> = {
@@ -1046,6 +1076,13 @@ const SEED_SUBSCRIBERS: SeedSubscriber[] = [
     email: 'abo.aktiv.chf@wepublish.ch',
     firstName: 'Anna',
     name: 'Aktiv',
+    address: {
+      streetAddress: 'Bahnhofstrasse',
+      streetAddressNumber: '12',
+      zipCode: '8001',
+      city: 'Zürich',
+      country: 'CH',
+    },
     purpose: 'Active yearly CHF subscription, auto-renewing, invoice paid',
     subscriptions: [
       {
@@ -1065,6 +1102,13 @@ const SEED_SUBSCRIBERS: SeedSubscriber[] = [
     email: 'abo.aktiv.eur@wepublish.ch',
     firstName: 'Bruno',
     name: 'Monatlich',
+    address: {
+      streetAddress: 'Hauptstraße',
+      streetAddressNumber: '5',
+      zipCode: '10115',
+      city: 'Berlin',
+      country: 'DE',
+    },
     purpose: 'Active monthly EUR subscription, auto-renewing, invoice paid',
     subscriptions: [
       {
@@ -1084,6 +1128,13 @@ const SEED_SUBSCRIBERS: SeedSubscriber[] = [
     email: 'abo.mehrfach@wepublish.ch',
     firstName: 'Clara',
     name: 'Mehrfach',
+    address: {
+      streetAddress: 'Marktgasse',
+      streetAddressNumber: '27',
+      zipCode: '3011',
+      city: 'Bern',
+      country: 'CH',
+    },
     purpose:
       'Three subscriptions at once: two active across plans and currencies, one deactivated',
     subscriptions: [
@@ -1130,6 +1181,13 @@ const SEED_SUBSCRIBERS: SeedSubscriber[] = [
     email: 'abo.gekuendigt@wepublish.ch',
     firstName: 'Daniel',
     name: 'Gekündigt',
+    address: {
+      streetAddress: 'Rue du Rhône',
+      streetAddressNumber: '48',
+      zipCode: '1204',
+      city: 'Genève',
+      country: 'CH',
+    },
     purpose: 'Deactivated by the user — no active subscription left',
     subscriptions: [
       {
@@ -1153,6 +1211,13 @@ const SEED_SUBSCRIBERS: SeedSubscriber[] = [
     email: 'abo.chargeback@wepublish.ch',
     firstName: 'Elena',
     name: 'Rückbuchung',
+    address: {
+      streetAddress: 'Mariahilfer Straße',
+      streetAddressNumber: '101',
+      zipCode: '1060',
+      city: 'Wien',
+      country: 'AT',
+    },
     purpose: 'Deactivated after a chargeback',
     subscriptions: [
       {
@@ -1176,6 +1241,13 @@ const SEED_SUBSCRIBERS: SeedSubscriber[] = [
     email: 'abo.offene.rechnung@wepublish.ch',
     firstName: 'Fabio',
     name: 'Unbezahlt',
+    address: {
+      streetAddress: 'Via Nassa',
+      streetAddressNumber: '3',
+      zipCode: '6900',
+      city: 'Lugano',
+      country: 'CH',
+    },
     purpose:
       'Still active but the renewal invoice is open and overdue — deactivation is scheduled',
     subscriptions: [
@@ -1196,6 +1268,13 @@ const SEED_SUBSCRIBERS: SeedSubscriber[] = [
     email: 'abo.ausgelaufen@wepublish.ch',
     firstName: 'Lena',
     name: 'Ausgelaufen',
+    address: {
+      streetAddress: 'Steinenvorstadt',
+      streetAddressNumber: '9',
+      zipCode: '4051',
+      city: 'Basel',
+      country: 'CH',
+    },
     purpose:
       'Ran out without auto-renewal; the periodic job deactivated it at paidUntil. A win-back target.',
     subscriptions: [
@@ -1222,6 +1301,13 @@ const SEED_SUBSCRIBERS: SeedSubscriber[] = [
     email: 'abo.laeuft.ab@wepublish.ch',
     firstName: 'Gina',
     name: 'Ablauf',
+    address: {
+      streetAddress: 'Pilatusstrasse',
+      streetAddressNumber: '22',
+      zipCode: '6003',
+      city: 'Luzern',
+      country: 'CH',
+    },
     purpose:
       'Active without auto-renewal, ends in 10 days — target for renewal reminders',
     subscriptions: [
@@ -1262,6 +1348,13 @@ const SEED_SUBSCRIBERS: SeedSubscriber[] = [
     email: 'abo.lebenslang@wepublish.ch',
     firstName: 'Igor',
     name: 'Lebenslang',
+    address: {
+      streetAddress: 'Multergasse',
+      streetAddressNumber: '14',
+      zipCode: '9000',
+      city: 'St. Gallen',
+      country: 'CH',
+    },
     purpose: 'Lifetime subscription without a paid-until date',
     subscriptions: [
       {
@@ -1282,6 +1375,13 @@ const SEED_SUBSCRIBERS: SeedSubscriber[] = [
     email: 'abo.quartal@wepublish.ch',
     firstName: 'Jana',
     name: 'Quartal',
+    address: {
+      streetAddress: 'Rathausgasse',
+      streetAddressNumber: '7',
+      zipCode: '5000',
+      city: 'Aarau',
+      country: 'CH',
+    },
     purpose: 'Quarterly billing period, auto-renewing',
     subscriptions: [
       {
@@ -1364,6 +1464,17 @@ export async function seedSubscribers(prisma: PrismaClient) {
         totpExempt: true,
       },
     });
+
+    // Upsert so a re-seed also brings the address of existing users in line.
+    if (subscriber.address) {
+      await prisma.userAddress.upsert({
+        where: { userId: user.id },
+        update: subscriber.address,
+        create: { ...subscriber.address, userId: user.id },
+      });
+    } else {
+      await prisma.userAddress.deleteMany({ where: { userId: user.id } });
+    }
 
     for (const seed of subscriber.subscriptions) {
       const memberPlanID = planIdBySlug.get(seed.planSlug);
@@ -1701,15 +1812,63 @@ Du erhältst diese Nachricht an {{user_email}}.`,
 ];
 
 async function seedMailTemplates(prisma: PrismaClient) {
-  for (const { id, ...content } of SEED_MAIL_TEMPLATES) {
+  for (const {
+    id,
+    subject,
+    htmlContent,
+    textContent,
+    ...content
+  } of SEED_MAIL_TEMPLATES) {
+    // The seeded templates are emails; a letter version is written in the
+    // editor where a medium prints.
     await prisma.mailTemplate.upsert({
       where: { id },
       update: {},
-      create: { id, ...content },
+      create: {
+        id,
+        ...content,
+        variants: {
+          create: { channel: 'mail', subject, htmlContent, textContent },
+        },
+      },
     });
 
     console.log(`  ${content.name} — ${content.description}`);
   }
+}
+
+/**
+ * Stationery every letter prints on until a template picks its own. Plain
+ * text in both bands, so it reads fine on any renderer without a logo asset.
+ */
+async function seedLetterLayouts(prisma: PrismaClient) {
+  const id = 'seed-letter-layout-default';
+
+  await prisma.letterLayout.upsert({
+    where: { id },
+    update: {},
+    create: {
+      id,
+      name: 'Standard-Briefpapier',
+      isDefault: true,
+      headerHeightMm: 30,
+      footerHeightMm: 20,
+      headerHtml: `<table style="width: 100%; border-collapse: collapse; margin-top: 10mm; font-size: 9pt; color: #444">
+  <tr>
+    <td style="vertical-align: top"><span style="font-size: 16pt; font-weight: bold; color: #000">We.Publish</span></td>
+    <td style="vertical-align: top; text-align: right">We.Publish Medien AG<br>Musterstrasse 1<br>8000 Zürich</td>
+  </tr>
+</table>`,
+      footerHtml: `<table style="width: 100%; border-collapse: collapse; border-top: 0.3mm solid #999; font-size: 8pt; color: #444">
+  <tr>
+    <td style="vertical-align: top; padding-top: 2mm">We.Publish Medien AG · Musterstrasse 1 · 8000 Zürich<br>kontakt@example.com · +41 44 000 00 00</td>
+    <td style="vertical-align: top; padding-top: 2mm; text-align: right">IBAN CH00 0000 0000 0000 0000 0<br>UID CHE-000.000.000</td>
+  </tr>
+</table>`,
+    },
+  });
+
+  console.log('  Standard-Briefpapier (default)');
 }
 
 async function seedSettings(prisma: PrismaClient) {
@@ -1727,6 +1886,27 @@ async function seedSettings(prisma: PrismaClient) {
           name: 'SMTP',
           type: MailProviderType.SMTP,
           fromAddress: 'dev@wepublish.ch',
+        },
+      })
+    : Promise.resolve(null);
+
+  const letterProvider =
+    (await prisma.settingLetterProvider.count()) === 0 ?
+      prisma.settingLetterProvider.create({
+        data: { id: 'pingen', name: 'Pingen', type: LetterProviderType.pingen },
+      })
+    : Promise.resolve(null);
+
+  // The url falls back to the GOTENBERG_URL env var (the gotenberg service in
+  // docker-compose), so this works without configuring it in the editor.
+  // Switch the type to cloudflare in the editor to render there instead.
+  const pdfRenderer =
+    (await prisma.settingPdfRenderer.count()) === 0 ?
+      prisma.settingPdfRenderer.create({
+        data: {
+          id: 'gotenberg',
+          name: 'Gotenberg',
+          type: PdfRendererType.gotenberg,
         },
       })
     : Promise.resolve(null);
@@ -1912,6 +2092,8 @@ async function seedSettings(prisma: PrismaClient) {
 
   await Promise.all([
     mailprovider,
+    letterProvider,
+    pdfRenderer,
     payrexx,
     payrexxSubscription,
     stripe,
@@ -1945,6 +2127,7 @@ export async function runExampleSeed(prisma: PrismaClient): Promise<void> {
     // re-seed brings an existing database back to a current test data set.
     await seedPaymentMethods(prisma);
     await seedMemberPlans(prisma);
+    await seedGiftCodeOffers(prisma);
     console.log('Refreshing test subscribers');
     await seedSubscribers(prisma);
     console.log('Refreshing demo notifications');
@@ -1952,6 +2135,8 @@ export async function runExampleSeed(prisma: PrismaClient): Promise<void> {
     await seedChangelogEntries(prisma);
     console.log('Seeding mail templates');
     await seedMailTemplates(prisma);
+    console.log('Seeding letter layouts');
+    await seedLetterLayouts(prisma);
 
     return;
   }
@@ -2045,6 +2230,7 @@ export async function runExampleSeed(prisma: PrismaClient): Promise<void> {
 
   console.log('Seeding Member Plans');
   await seedMemberPlans(prisma);
+  await seedGiftCodeOffers(prisma);
 
   console.log('Seeding test subscribers');
   await seedSubscribers(prisma);
@@ -2054,4 +2240,6 @@ export async function runExampleSeed(prisma: PrismaClient): Promise<void> {
   await seedChangelogEntries(prisma);
   console.log('Seeding mail templates');
   await seedMailTemplates(prisma);
+  console.log('Seeding letter layouts');
+  await seedLetterLayouts(prisma);
 }

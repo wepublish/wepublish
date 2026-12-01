@@ -32,6 +32,12 @@ export const SubscribeBlock = ({
   goodieMinValueAppliesToUpgrade,
   hideRepeatGoodieOnUpgrade,
   periodicityDisplay,
+  hiddenAreas,
+  onInvalid,
+  showGiftCodeRedemption,
+  giftCodeRedemptionPage,
+  giftCodeRedemptionLinkText,
+  subscribeExtras,
 }: BuilderSubscribeBlockProps) => {
   const {
     register: [register],
@@ -132,6 +138,13 @@ export const SubscribeBlock = ({
           showDiscountCodes={showDiscountCodes}
           goodieMinValue={goodieMinValue}
           periodicityDisplay={periodicityDisplay}
+          hiddenAreas={hiddenAreas}
+          onInvalid={onInvalid}
+          giftCodeRedemptionUrl={
+            showGiftCodeRedemption ? giftCodeRedemptionPage?.url : null
+          }
+          giftCodeRedemptionText={giftCodeRedemptionLinkText}
+          subscribeExtras={subscribeExtras}
           defaults={{
             email: mail as string | undefined,
             firstName: firstName as string | undefined,

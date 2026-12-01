@@ -23,6 +23,7 @@ fragment FullGoodie on Goodie {
   name
   description
   stock
+  paymentPeriodicities
   image {
     ...FullImage
   }
@@ -46,6 +47,7 @@ fragment FullMemberPlan on MemberPlan {
     amountMin
     amountTarget
     amountMax
+    printIssues
   }
   defaultPaymentPeriodicity
   currency
@@ -124,7 +126,26 @@ fragment FullSubscription on PublicSubscription {
 
   canExtend
   canRevertUpgrade
+  canRenewPaymentMethod
   isActive
+
+  pendingPaymentMethodChange {
+    ...FullSubscriptionPaymentMethodChange
+  }
+}
+
+fragment FullSubscriptionPaymentMethodChange on SubscriptionPaymentMethodChange {
+  id
+  createdAt
+  kind
+  state
+  amount
+  currency
+  expiresAt
+  completedAt
+  paymentMethod {
+    ...FullPaymentMethod
+  }
 }
 
 fragment FullInvoiceItem on InvoiceItem {
@@ -185,6 +206,7 @@ mutation Subscribe(
   $deactivateSubscriptionId: String
   $discountCode: String
   $goodieId: String
+  $firstPrintIssue: FirstPrintIssueInput
 ) {
   createUserSubscription(
     memberPlanID: $memberPlanId
@@ -200,6 +222,7 @@ mutation Subscribe(
     deactivateSubscriptionId: $deactivateSubscriptionId
     discountCode: $discountCode
     goodieId: $goodieId
+    firstPrintIssue: $firstPrintIssue
   ) {
     ...FullPayment
   }
@@ -217,6 +240,7 @@ mutation Resubscribe(
   $subscriptionProperties: [PropertyInput!]
   $discountCode: String
   $goodieId: String
+  $firstPrintIssue: FirstPrintIssueInput
 ) {
   createUserSubscriptionWithConfirmation(
     userId: $userId
@@ -230,6 +254,7 @@ mutation Resubscribe(
     subscriptionProperties: $subscriptionProperties
     discountCode: $discountCode
     goodieId: $goodieId
+    firstPrintIssue: $firstPrintIssue
   )
 }
 
@@ -320,6 +345,38 @@ mutation ExtendSubscription(
     failureURL: $failureURL
   ) {
     ...FullPayment
+  }
+}
+
+mutation ChangeSubscriptionPaymentMethod(
+  $subscriptionId: String!
+  $paymentMethodId: String!
+  $successURL: String
+  $failureURL: String
+) {
+  changeSubscriptionPaymentMethod(
+    subscriptionId: $subscriptionId
+    paymentMethodId: $paymentMethodId
+    successURL: $successURL
+    failureURL: $failureURL
+  ) {
+    change {
+      ...FullSubscriptionPaymentMethodChange
+    }
+    intentSecret
+    paymentProviderID
+  }
+}
+
+mutation CheckSubscriptionPaymentMethodChange($id: String!) {
+  checkSubscriptionPaymentMethodChange(id: $id) {
+    ...FullSubscriptionPaymentMethodChange
+  }
+}
+
+mutation CancelSubscriptionPaymentMethodChange($id: String!) {
+  cancelSubscriptionPaymentMethodChange(id: $id) {
+    ...FullSubscriptionPaymentMethodChange
   }
 }
 
@@ -445,5 +502,23 @@ query DiscountCodeList(
     }
 
     totalCount
+  }
+}
+
+# «Abo-Start»: the issues a new subscriber chooses the first one from
+query PrintIssueStart {
+  printIssueStart {
+    current {
+      id
+      label
+      title
+      issueDate
+    }
+    upcoming {
+      id
+      label
+      title
+      issueDate
+    }
   }
 }

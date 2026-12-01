@@ -25,9 +25,14 @@ pnpm nx affected -t lint test --base=origin/master
 pnpm nx build <project>                    # e.g. membership-api
 
 # 2b. Apps — not covered by lint, test, or any build target
-pnpm tsc -p ./apps/<app> --noEmit          # single app
+pnpm tsc -p ./apps/<app> --noEmit          # single tenant app
+pnpm nx run editor:typecheck               # editor + every libs/*/editor it imports
 pnpm nx affected -t typecheck --exclude=editor   # apps, as CI runs it (cached)
 ```
+
+For `editor`, `media` and `api-example`, `tsc -p ./apps/<app>` checks nothing
+(see gotchas): use their `typecheck`/`build` target or `-p apps/<app>/tsconfig.app.json`.
+An editor lib's types are only checked there — its Vitest run strips them.
 
 `nx build <project>` runs `tsc` across the whole library rather than only the
 files a spec happens to import, so it is what catches a type error in a file no
@@ -78,11 +83,12 @@ which runs only what `nx affected` picks against the merge base from
 `nrwl/nx-set-shas`. `shadow` (also the default when unset) still runs
 everything, logs what `nx affected` would have picked, and warns if a failing
 project was outside that set. `.nxignore` hides `image/api`,
-`block-content/api`, `testing` and `storybook` from Nx, so `nx affected` never
+`block-content/api`, `testing` and `mocks/website` from Nx, so `nx affected` never
 selects their dependents; the always-on `api-example` build is what catches
 breakage in the API ones. Their own tests run outside Nx: shard 1 of
-`test.yml` calls Vitest on `libs/image/api` and `libs/block-content/api` on
-every PR and every `master` push, and `codecov-upload.sh` falls back to the
+`test.yml` calls Vitest on `libs/image/api`, `libs/block-content/api`
+and `libs/mocks/website` on every PR and every `master` push, and
+`codecov-upload.sh` falls back to the
 `name` in `project.json` for their Codecov flags. Even in
 `affected` mode the script runs the full set when the base doesn't resolve, or
 when the diff touches non-Markdown files but affects no project besides the

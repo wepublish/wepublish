@@ -2,8 +2,9 @@ import {
   CheckIntentProps,
   CreatePaymentIntentProps,
   IntentState,
+  PaymentProviderProps,
 } from './payment-provider';
-import express from 'express';
+import type { NodeRequest } from '@nestjs/platform-node';
 import {
   calculateAndFormatAmount,
   mapMollieEventToPaymentStatus,
@@ -13,7 +14,10 @@ import bodyParser from 'body-parser';
 import { PaymentState, SubscriptionDeactivationReason } from '@prisma/client';
 import { PaymentMethod } from '@mollie/api-client';
 import { PrismaClient } from '@prisma/client';
-import { KvTtlCacheService } from '@wepublish/kv-ttl-cache/api';
+import {
+  createNamespacedCacheTesting,
+  type NamespacedCacheTesting,
+} from '@wepublish/kv-ttl-cache/api/testing';
 import { mapMolliePaymentMethods } from '../payment.methode.mapper';
 import type { Mock } from 'vitest';
 const mollieApiPaymentGet = {
@@ -54,6 +58,8 @@ const defaultCreatePaymentIntentProps: CreatePaymentIntentProps = {
     manuallySetAsPaidByUserId: null,
     renewalSuccessMailSentAt: null,
     suppressRenewalSuccessMail: false,
+    userID: null,
+    sellableKind: null,
     currency: 'EUR',
     subscriptionID: '1',
   },
@@ -90,46 +96,58 @@ vi.mock('@mollie/api-client', async () => {
   };
 });
 
+const harnesses: NamespacedCacheTesting[] = [];
+
+const cacheWith = async (
+  config: object
+): Promise<Pick<PaymentProviderProps, 'kv' | 'resets'>> => {
+  const testing = await createNamespacedCacheTesting();
+  harnesses.push(testing);
+  await testing.cache.setNs('settings:paymentprovider', 'mollie', config, 60);
+
+  return { kv: testing.cache, resets: testing.resets };
+};
+
+afterEach(async () => {
+  await Promise.all(harnesses.splice(0).map(testing => testing.close()));
+});
+
 describe('MolliePaymentProvider', () => {
   let mollieOffSession: MolliePaymentProvider;
   let mollieOnSession: MolliePaymentProvider;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     const mockPrisma = {} as PrismaClient;
-    const mockKvOffSession = {
-      getOrLoadNs: vi.fn().mockResolvedValue({
-        name: 'Mollie',
-        offSessionPayments: true,
-        webhookEndpointSecret: 'secret',
-        mollie_apiBaseUrl: 'https://api.wepublish.works',
-        apiKey: 'secret',
-        mollie_methods: ['PAYPAL'],
-      }),
-    } as unknown as KvTtlCacheService;
+    const offSessionCache = await cacheWith({
+      name: 'Mollie',
+      offSessionPayments: true,
+      webhookEndpointSecret: 'secret',
+      mollie_apiBaseUrl: 'https://api.wepublish.works',
+      apiKey: 'secret',
+      mollie_methods: ['PAYPAL'],
+    });
 
-    const mockKvOnSession = {
-      getOrLoadNs: vi.fn().mockResolvedValue({
-        name: 'Mollie',
-        offSessionPayments: false,
-        webhookEndpointSecret: 'secret',
-        mollie_apiBaseUrl: 'https://api.wepublish.works',
-        apiKey: 'secret',
-        mollie_methods: ['PAYPAL'],
-      }),
-    } as unknown as KvTtlCacheService;
+    const onSessionCache = await cacheWith({
+      name: 'Mollie',
+      offSessionPayments: false,
+      webhookEndpointSecret: 'secret',
+      mollie_apiBaseUrl: 'https://api.wepublish.works',
+      apiKey: 'secret',
+      mollie_methods: ['PAYPAL'],
+    });
 
     mollieOffSession = new MolliePaymentProvider({
       id: 'mollie',
       incomingRequestHandler: bodyParser.urlencoded({ extended: true }),
       prisma: mockPrisma,
-      kv: mockKvOffSession,
+      ...offSessionCache,
     });
 
     mollieOnSession = new MolliePaymentProvider({
       id: 'mollie',
       incomingRequestHandler: bodyParser.urlencoded({ extended: true }),
       prisma: mockPrisma,
-      kv: mockKvOnSession,
+      ...onSessionCache,
     });
   });
 
@@ -138,7 +156,7 @@ describe('MolliePaymentProvider', () => {
       const response = await mollieOffSession.webhookForPaymentIntent({
         req: {
           body: {},
-        } as unknown as express.Request,
+        } as unknown as NodeRequest,
       });
       expect(response.status).toEqual(403);
     });
@@ -148,7 +166,7 @@ describe('MolliePaymentProvider', () => {
         req: {
           query: { key: 'secret' },
           body: {},
-        } as unknown as express.Request,
+        } as unknown as NodeRequest,
       });
       expect(response.status).toEqual(200);
       expect(response.paymentStates).toEqual([]);
@@ -161,7 +179,7 @@ describe('MolliePaymentProvider', () => {
         req: {
           query: { key: 'secret' },
           body: { id: transaction.id }, // Pass the transaction id as form data
-        } as unknown as express.Request,
+        } as unknown as NodeRequest,
       });
       expect(response.status).toEqual(200);
       expect(response.paymentStates).toEqual([
@@ -185,7 +203,7 @@ describe('MolliePaymentProvider', () => {
         req: {
           query: { key: 'secret' },
           body: { id: transaction.id }, // Pass the transaction id as form data
-        } as unknown as express.Request,
+        } as unknown as NodeRequest,
       });
       expect(response.status).toEqual(200);
       expect(response.paymentStates).toEqual([
@@ -341,6 +359,75 @@ describe('MolliePaymentProvider', () => {
         intentSecret: 'https://mooked.mollie.com/url',
         state: 'processing',
       });
+    });
+  });
+
+  describe('createGatewayIntent without saving the customer', () => {
+    const mockClient = () => ({
+      customers: { create: vi.fn().mockResolvedValue({ id: 'cst_1' }) },
+      payments: {
+        create: vi.fn().mockResolvedValue({
+          ...mollieApiPaymentCreate,
+          getCheckoutUrl: mollieApiPaymentCreate.getCheckoutUrl,
+        }),
+      },
+    });
+
+    it('creates a one-off payment without a customer for a one-time purchase in off-session mode', async () => {
+      const client = mockClient();
+      vi.spyOn(mollieOffSession, 'getMollieGateway').mockResolvedValue(
+        client as any
+      );
+
+      await mollieOffSession.createIntent({
+        ...defaultCreatePaymentIntentProps,
+        saveCustomer: false,
+        customerID: undefined,
+      });
+
+      expect(client.customers.create).not.toHaveBeenCalled();
+      expect(client.payments.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          customerId: undefined,
+          sequenceType: 'oneoff',
+        })
+      );
+    });
+
+    it('still sets up a mandate when the customer is saved in off-session mode', async () => {
+      const client = mockClient();
+      vi.spyOn(mollieOffSession, 'getMollieGateway').mockResolvedValue(
+        client as any
+      );
+
+      await mollieOffSession.createGatewayIntent(
+        defaultCreatePaymentIntentProps
+      );
+
+      expect(client.customers.create).toHaveBeenCalled();
+      expect(client.payments.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          customerId: 'cst_1',
+          sequenceType: 'first',
+        })
+      );
+    });
+
+    it('still sets up a mandate for the gateway fallback of a stored customer', async () => {
+      const client = mockClient();
+      vi.spyOn(mollieOffSession, 'getMollieGateway').mockResolvedValue(
+        client as any
+      );
+
+      await mollieOffSession.createGatewayIntent({
+        ...defaultCreatePaymentIntentProps,
+        saveCustomer: false,
+        customerID: 'cst_old',
+      });
+
+      expect(client.payments.create).toHaveBeenCalledWith(
+        expect.objectContaining({ sequenceType: 'first' })
+      );
     });
   });
 
@@ -561,9 +648,7 @@ describe('MolliePaymentProvider', () => {
         id: 'mollie',
         incomingRequestHandler: bodyParser.urlencoded({ extended: true }),
         prisma: prismaMock as unknown as PrismaClient,
-        kv: {
-          getOrLoadNs: vi.fn().mockResolvedValue({ offSessionPayments: true }),
-        } as unknown as KvTtlCacheService,
+        ...(await cacheWith({ offSessionPayments: true })),
       });
 
       await provider.updatePaymentWithIntentState({
@@ -593,9 +678,7 @@ describe('MolliePaymentProvider', () => {
         id: 'mollie',
         incomingRequestHandler: bodyParser.urlencoded({ extended: true }),
         prisma: prismaMock as unknown as PrismaClient,
-        kv: {
-          getOrLoadNs: vi.fn().mockResolvedValue({ offSessionPayments: true }),
-        } as unknown as KvTtlCacheService,
+        ...(await cacheWith({ offSessionPayments: true })),
       });
 
       await provider.updatePaymentWithIntentState({
@@ -630,7 +713,7 @@ describe('MolliePaymentProvider', () => {
         req: {
           query: { key: 'secret' },
           body: { id: 'tr_1' },
-        } as unknown as express.Request,
+        } as unknown as NodeRequest,
       });
 
       expect(response.paymentStates?.[0]?.state).toEqual(
@@ -694,14 +777,18 @@ describe('MolliePaymentProvider', () => {
       };
     };
 
+    let cache: Pick<PaymentProviderProps, 'kv' | 'resets'>;
+
+    beforeEach(async () => {
+      cache = await cacheWith({ offSessionPayments: true });
+    });
+
     const buildProvider = (prismaMock: unknown) =>
       new MolliePaymentProvider({
         id: 'mollie',
         incomingRequestHandler: bodyParser.urlencoded({ extended: true }),
         prisma: prismaMock as PrismaClient,
-        kv: {
-          getOrLoadNs: vi.fn().mockResolvedValue({ offSessionPayments: true }),
-        } as unknown as KvTtlCacheService,
+        ...cache,
       });
 
     it('reverses the invoice and rolls the paid period back on a chargeback', async () => {

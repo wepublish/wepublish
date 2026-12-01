@@ -10,6 +10,11 @@ import {
   ClickTrackingExtensionConfig,
 } from './extensions/click-tracking.extension';
 import { describeError } from '@wepublish/utils/api';
+import { MailchimpAudienceEvidenceService } from './mailchimp-audience-evidence';
+import {
+  CAMPAIGN_CLICK_LOOKBACK_DAYS,
+  MailchimpCampaignClicksService,
+} from './mailchimp-campaign-clicks';
 import { describeMailchimpError } from '@wepublish/mail/api';
 
 interface SubscriptionLite {
@@ -64,6 +69,10 @@ interface MergeFieldMapping {
 interface InterestGroupMapping {
   groupId: string;
   expression: string;
+  /** Flip the group to true for a new matching subscription. Missing means off. */
+  autoAdd?: boolean;
+  /** Flip the group to false once matching subscriptions ended. Missing means off. */
+  autoRemove?: boolean;
 }
 
 export interface DryRunChange {
@@ -94,6 +103,14 @@ export interface SyncProgress {
   errorMessage: string | null;
 }
 
+/** What one night's Mailchimp sync did, for the job log. */
+export interface MailchimpSyncRunResult {
+  /** Audiences synced. */
+  synced: number;
+  failed: number;
+  firstError?: string;
+}
+
 @Injectable()
 export class MailchimpSyncService {
   private logger = new Logger('MailchimpSyncService');
@@ -102,15 +119,18 @@ export class MailchimpSyncService {
   constructor(
     private prisma: PrismaClient,
     private syncProviderSettingsService: SyncProviderSettingsService,
-    private clickTrackingExtension: ClickTrackingExtension
+    private clickTrackingExtension: ClickTrackingExtension,
+    private audienceEvidence: MailchimpAudienceEvidenceService,
+    private campaignClicks: MailchimpCampaignClicksService
   ) {}
 
   /**
    * Execute sync for all enabled configurations.
    */
-  async executeAllSync(): Promise<void> {
+  async executeAllSync(): Promise<MailchimpSyncRunResult> {
     const configs =
       await this.syncProviderSettingsService.getEnabledSyncConfigs();
+    const result: MailchimpSyncRunResult = { synced: 0, failed: 0 };
 
     for (const config of configs) {
       try {
@@ -119,11 +139,14 @@ export class MailchimpSyncService {
         );
         await this.executeSyncForConfig(config);
         await this.syncProviderSettingsService.updateSyncResult(config.id);
+        result.synced++;
         this.logger.log(
           `Mailchimp sync for "${config.name || config.id}" completed successfully.`
         );
       } catch (error) {
         const errorMessage = describeError(error);
+        result.failed++;
+        result.firstError ??= errorMessage;
         this.logger.error(
           `Mailchimp sync failed for "${config.name || config.id}": ${errorMessage}`
         );
@@ -133,6 +156,8 @@ export class MailchimpSyncService {
         );
       }
     }
+
+    return result;
   }
 
   /**
@@ -265,6 +290,14 @@ export class MailchimpSyncService {
       mailchimpContactMap = new Map(
         mailchimpContacts.map(m => [m.email_address?.toLowerCase(), m])
       );
+
+      // The audience is in hand anyway: what it says about cleaned and
+      // unsubscribed members is the only place newsletter bounces surface,
+      // and the campaign reports the only place newsletter clicks do.
+      // Evidence is bookkeeping and must not stop the sync.
+      if (!dryRun) {
+        await this.recordEvidence(config, mailchimpContacts);
+      }
     }
 
     // Normalise merge field keys in all fetched contacts: any key that
@@ -655,6 +688,34 @@ export class MailchimpSyncService {
     });
   }
 
+  /** What the audience and its recent campaigns say about the addresses. */
+  private async recordEvidence(
+    config: SettingSyncProvider,
+    members: any[]
+  ): Promise<void> {
+    const listId = config.mailchimp_listId as string;
+    const name = config.name || config.id;
+
+    try {
+      await this.audienceEvidence.record(listId, members);
+    } catch (error) {
+      this.logger.error(
+        `Audience evidence failed for "${name}": ${describeError(error)}`
+      );
+    }
+
+    try {
+      await this.campaignClicks.record(
+        listId,
+        subDays(new Date(), CAMPAIGN_CLICK_LOOKBACK_DAYS)
+      );
+    } catch (error) {
+      this.logger.error(
+        `Campaign clicks failed for "${name}": ${describeError(error)}`
+      );
+    }
+  }
+
   private async getMailchimpContacts(listId: string): Promise<any[]> {
     const allMembers: any[] = [];
     let offset = 0;
@@ -668,10 +729,13 @@ export class MailchimpSyncService {
           offset,
           count: batchSize,
           fields: [
+            'members.id',
             'members.email_address',
             'members.merge_fields',
             'members.interests',
             'members.status',
+            'members.unsubscribe_reason',
+            'members.last_changed',
             'total_items',
           ],
         });
@@ -966,8 +1030,11 @@ export class MailchimpSyncService {
     const hasActive = activeSubs.length > 0;
 
     if (hasActive) {
-      const newestActive = activeSubs[0];
+      const newestActive = activeSubs.reduce((newest, sub) =>
+        sub.startsAt > newest.startsAt ? sub : newest
+      );
       if (
+        mapping.autoAdd &&
         !currentValue &&
         now.getTime() - newestActive.startsAt.getTime() <=
           NEW_SUBSCRIPTION_WINDOW_MS &&
@@ -978,7 +1045,11 @@ export class MailchimpSyncService {
       return currentValue;
     }
 
-    if (currentValue && this.isDefinitivelyEnded(matchingSubs, now)) {
+    if (
+      mapping.autoRemove &&
+      currentValue &&
+      this.isDefinitivelyEnded(matchingSubs, now)
+    ) {
       return false;
     }
 

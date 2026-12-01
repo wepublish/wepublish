@@ -1,6 +1,7 @@
 import {
   Action,
   LookupActionInput,
+  TemplateAction,
 } from './subscription-event-dictionary.type';
 import { startOfDay, subDays } from 'date-fns';
 import {
@@ -13,6 +14,7 @@ import {
   SubscriptionInterval,
 } from '@prisma/client';
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { isLegacySubscription } from '../subscription/legacy-subscription';
 
 /**
  * This class loads all subscription flows and allows filtering by member plan,
@@ -84,7 +86,7 @@ export class SubscriptionEventDictionary {
 
   /**
    * Try to get the MailTemplates for a specific filter of [memberPlan,
-   * paymentMethod, periodicity, autoRenewal]. You additionally need to pass
+   * paymentMethod, periodicity, autoRenewal, legacy]. You additionally need to pass
    * either `daysAwayFromEnding` or `events` to filter further. If any
    * filter leads to an empty result set, the templates of the default flow are
    * returned.
@@ -107,13 +109,28 @@ export class SubscriptionEventDictionary {
       throw new Error('Default flow is missing!');
     }
 
-    const filteredFlows = this.allFlows.filter(
+    // A flow for all plans takes any value of a condition it leaves open.
+    const takes = <T>(open: boolean, values: T[], value: T) =>
+      (open && !values.length) || values.includes(value);
+
+    const matching = this.allFlows.filter(
       flow =>
-        flow.memberPlanId === query.memberplanId &&
-        flow.paymentMethods.map(pm => pm.id).includes(query.paymentMethodId) &&
-        flow.periodicities.includes(query.periodicity) &&
-        flow.autoRenewal.includes(query.autorenwal)
+        !flow.default &&
+        takes(
+          flow.allMemberPlans,
+          flow.paymentMethods.map(pm => pm.id),
+          query.paymentMethodId
+        ) &&
+        takes(flow.allMemberPlans, flow.periodicities, query.periodicity) &&
+        takes(flow.allMemberPlans, flow.autoRenewal, query.autorenwal) &&
+        takes(flow.allMemberPlans, flow.legacy, query.legacy)
     );
+    // A flow of the subscription's own plan comes before one for all plans.
+    const ofPlan = matching.filter(
+      flow => !flow.allMemberPlans && flow.memberPlanId === query.memberplanId
+    );
+    const filteredFlows =
+      ofPlan.length ? ofPlan : matching.filter(flow => flow.allMemberPlans);
 
     if (filteredFlows.length === 0) {
       return this.getActionByDay(
@@ -146,16 +163,21 @@ export class SubscriptionEventDictionary {
           },
         },
       })
-    ).map(flow => {
-      return {
-        ...flow,
-        actions: flow.intervals.map(int => ({
-          type: int.event,
-          daysAwayFromEnding: int.daysAwayFromEnding,
-          mailTemplateId: int.mailTemplate ? int.mailTemplate.id : null,
-        })),
-      };
-    });
+    )
+      // A switched-off flow passes its subscriptions to the next one; the
+      // default flow is never off.
+      .filter(flow => flow.default || flow.active !== false)
+      .map(flow => {
+        return {
+          ...flow,
+          actions: flow.intervals.map(int => ({
+            type: int.event,
+            daysAwayFromEnding: int.daysAwayFromEnding,
+            mailTemplateId: int.mailTemplate ? int.mailTemplate.id : null,
+            sendAsLetter: int.sendAsLetter,
+          })),
+        };
+      });
 
     const defaultFlows = this.allFlows.filter(flow => flow.default);
 
@@ -170,7 +192,10 @@ export class SubscriptionEventDictionary {
     }
 
     const nonDefaultFlows = this.allFlows.filter(flow => !flow.default);
-    if (nonDefaultFlows.filter(flow => !flow.memberPlanId).length) {
+    if (
+      nonDefaultFlows.filter(flow => !flow.memberPlanId && !flow.allMemberPlans)
+        .length
+    ) {
       throw new Error(
         'Subscription Flow with no memberplan found that is not default! This is a data integrity error!'
       );
@@ -217,58 +242,82 @@ export class SubscriptionEventDictionary {
     subsciption: Subscription,
     subscriptionEvent: SubscriptionEvent
   ): Promise<string | undefined> {
-    let flow = await this.prismaService.subscriptionFlow.findFirst({
-      where: {
-        default: false,
-        memberPlan: {
-          id: subsciption.memberPlanID,
+    return (
+      await this.getSubscriptionTemplateAction(subsciption, subscriptionEvent)
+    )?.mailTemplateId;
+  }
+
+  /**
+   * The template a subscription's flow uses for an event, and whether users
+   * in letter mode get it printed. Undefined when the flow has no template.
+   */
+  public async getSubscriptionTemplateAction(
+    subsciption: Subscription,
+    subscriptionEvent: SubscriptionEvent
+  ): Promise<TemplateAction | undefined> {
+    const include = {
+      intervals: {
+        where: {
+          event: subscriptionEvent,
         },
-        autoRenewal: {
-          has: subsciption.autoRenew,
-        },
-        periodicities: {
-          has: subsciption.paymentPeriodicity,
-        },
-        paymentMethods: {
-          some: {
-            id: subsciption.paymentMethodID,
-          },
-        },
-      },
-      include: {
-        intervals: {
-          where: {
-            event: subscriptionEvent,
-          },
-          include: {
-            mailTemplate: true,
-          },
+        include: {
+          mailTemplate: true,
         },
       },
-    });
-    if (!flow) {
-      flow = await this.prismaService.subscriptionFlow.findFirst({
+    };
+    const autoRenewal = { has: subsciption.autoRenew };
+    const periodicities = { has: subsciption.paymentPeriodicity };
+    const paymentMethods = { some: { id: subsciption.paymentMethodID } };
+    const legacy = { has: isLegacySubscription(subsciption) };
+
+    // The same order as getActionsForSubscriptions: a flow of the plan, then
+    // one for all plans, then the default flow.
+    const flow =
+      (await this.prismaService.subscriptionFlow.findFirst({
+        where: {
+          default: false,
+          active: true,
+          allMemberPlans: false,
+          memberPlan: {
+            id: subsciption.memberPlanID,
+          },
+          autoRenewal,
+          periodicities,
+          paymentMethods,
+          legacy,
+        },
+        include,
+      })) ??
+      // A flow for all plans takes any value of a condition it leaves open.
+      (await this.prismaService.subscriptionFlow.findFirst({
+        where: {
+          default: false,
+          active: true,
+          allMemberPlans: true,
+          AND: [
+            { OR: [{ autoRenewal: { isEmpty: true } }, { autoRenewal }] },
+            { OR: [{ periodicities: { isEmpty: true } }, { periodicities }] },
+            { OR: [{ paymentMethods: { none: {} } }, { paymentMethods }] },
+            { OR: [{ legacy: { isEmpty: true } }, { legacy }] },
+          ],
+        },
+        include,
+      })) ??
+      (await this.prismaService.subscriptionFlow.findFirst({
         where: {
           default: true,
         },
-        include: {
-          intervals: {
-            where: {
-              event: subscriptionEvent,
-            },
-            include: {
-              mailTemplate: true,
-            },
-          },
-        },
-      });
+        include,
+      }));
+    const interval = flow?.intervals[0];
+
+    if (!interval?.mailTemplate) {
+      return undefined;
     }
-    if (flow && flow.intervals[0]) {
-      if (!flow.intervals[0].mailTemplate) {
-        return undefined;
-      }
-      return flow.intervals[0].mailTemplate.id;
-    }
-    return undefined;
+
+    return {
+      mailTemplateId: interval.mailTemplate.id,
+      sendAsLetter: interval.sendAsLetter,
+    };
   }
 }

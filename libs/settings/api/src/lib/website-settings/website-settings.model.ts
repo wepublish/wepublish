@@ -25,6 +25,21 @@ export class KeyEnabledInput extends OmitType(
 ) {}
 
 @ObjectType()
+export class UmamiAnalytics extends KeyEnabled {
+  @Field(() => [String], {
+    description:
+      'Search params removed from the url and referrer before they are sent to Umami.',
+  })
+  excludedSearchParams!: string[];
+}
+
+@InputType()
+export class UmamiAnalyticsInput extends KeyEnabledInput {
+  @Field(() => [String], { nullable: true })
+  excludedSearchParams?: string[];
+}
+
+@ObjectType()
 export class WebsiteAnalytics {
   @Field(() => KeyEnabled)
   googleAnalytics!: KeyEnabled;
@@ -34,6 +49,8 @@ export class WebsiteAnalytics {
   plausible!: KeyEnabled;
   @Field(() => KeyEnabled)
   piwik!: KeyEnabled;
+  @Field(() => UmamiAnalytics)
+  umami!: UmamiAnalytics;
 }
 
 @InputType()
@@ -46,18 +63,8 @@ export class WebsiteAnalyticsInput {
   plausible!: KeyEnabledInput;
   @Field(() => KeyEnabledInput)
   piwik!: KeyEnabledInput;
-}
-
-@ObjectType()
-export class WebsiteMail {
-  @Field(() => KeyEnabled, { nullable: true })
-  mailchimp?: KeyEnabled;
-}
-
-@InputType()
-export class WebsiteMailInput {
-  @Field(() => KeyEnabledInput)
-  mailchimp!: KeyEnabledInput;
+  @Field(() => UmamiAnalyticsInput)
+  umami!: UmamiAnalyticsInput;
 }
 
 @ObjectType()
@@ -122,9 +129,6 @@ export class WebsiteSettings {
   @Field(() => WebsiteAnalytics)
   analytics!: WebsiteAnalytics;
 
-  @Field(() => WebsiteMail)
-  mail!: WebsiteMail;
-
   @Field(() => WebsiteAds)
   ads!: WebsiteAds;
 
@@ -139,8 +143,6 @@ export class WebsiteSettings {
 export class UpdateWebsiteSettingsInput {
   @Field(() => WebsiteAnalyticsInput, { nullable: true })
   analytics?: WebsiteAnalyticsInput;
-  @Field(() => WebsiteMailInput, { nullable: true })
-  mail?: WebsiteMailInput;
   @Field(() => WebsiteAdsInput, { nullable: true })
   ads?: WebsiteAdsInput;
   @Field(() => GraphQLJSONObject, { nullable: true })

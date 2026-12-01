@@ -20,14 +20,20 @@ import payrexxLogo from './assets/payrexx.webp';
 import stripeLogo from './assets/stripe.svg';
 import { FieldDefinition } from './genericIntegrationForm';
 import { GenericIntegrationList } from './genericIntegrationList';
+import { secretPlaceholder } from './secretPlaceholder';
+import { bexioContactSyncField } from './bexioContactSyncField';
 
-// Mirrors the API's `isSimulatedPaymentAllowed`, which also refuses to create
-// the simulated provider on production; this only keeps it out of the picker.
+// Mirrors the API's `isTestEnvironment`.
+const isTestEnvironment = (appEnvironment?: string) =>
+  !!appEnvironment && appEnvironment !== 'production';
+
+// The API also refuses to create the simulated provider on production; this
+// only keeps it out of the picker.
 export const creatablePaymentProviderTypes = (appEnvironment?: string) =>
   Object.values(PaymentProviderType).filter(
     type =>
       type !== PaymentProviderType.Simulated ||
-      (!!appEnvironment && appEnvironment !== 'production')
+      isTestEnvironment(appEnvironment)
   );
 
 const paymentSettingsSchema = z.object({
@@ -69,11 +75,30 @@ const paymentSettingsSchema = z.object({
     .nullish()
     .or(z.literal('')),
   bexio_markInvoiceAsOpen: z.boolean().nullish(),
+  bexio_invoiceMailByWePublish: z.boolean().nullish(),
+  bexio_contactSync: z.boolean().nullish(),
+  bexio_testMailbox: z.string().nullish().or(z.literal('')),
   bexio_invoiceTitleNewMembership: z.string().nullish().or(z.literal('')),
   bexio_invoiceTitleRenewalMembership: z.string().nullish().or(z.literal('')),
 });
 
 type IntegrationFormValues = z.infer<typeof paymentSettingsSchema>;
+
+// The API ignores and refuses the test mailbox on production.
+export const bexioTestMailboxFields = (
+  appEnvironment: string | undefined,
+  t: (key: string) => string
+): FieldDefinition<IntegrationFormValues>[] =>
+  isTestEnvironment(appEnvironment) ?
+    [
+      {
+        type: 'text',
+        name: 'bexio_testMailbox',
+        label: t('integrations.paymentSettings.bexioTestMailbox'),
+        info: t('integrations.paymentSettings.bexioTestMailboxInfo'),
+      },
+    ]
+  : [];
 
 export function PaymentIntegrationForm() {
   const { t } = useTranslation();
@@ -139,7 +164,7 @@ export function PaymentIntegrationForm() {
             info: t('integrations.paymentSettings.apiKeyInfo'),
             type: 'password',
             autoComplete: 'one-time-code',
-            placeholder: t('integrations.placeholderSecret'),
+            placeholder: secretPlaceholder(setting.isApiKeySet, t),
           },
           {
             name: 'webhookEndpointSecret',
@@ -147,7 +172,10 @@ export function PaymentIntegrationForm() {
             info: t('integrations.paymentSettings.webhookEndpointSecretInfo'),
             type: 'password',
             autoComplete: 'one-time-code',
-            placeholder: t('integrations.placeholderSecret'),
+            placeholder: secretPlaceholder(
+              setting.isWebhookEndpointSecretSet,
+              t
+            ),
           },
         ];
 
@@ -264,7 +292,19 @@ export function PaymentIntegrationForm() {
                 'integrations.paymentSettings.bexioMarkInvoiceAsOpenInfo'
               ),
               type: 'checkbox',
-            }
+            },
+            {
+              name: 'bexio_invoiceMailByWePublish',
+              label: t(
+                'integrations.paymentSettings.bexioInvoiceMailByWePublish'
+              ),
+              info: t(
+                'integrations.paymentSettings.bexioInvoiceMailByWePublishInfo'
+              ),
+              type: 'checkbox',
+            },
+            bexioContactSyncField(setting, t),
+            ...bexioTestMailboxFields(getSettings().appEnvironment, t)
           );
         }
 

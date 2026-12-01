@@ -1,21 +1,49 @@
-import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  Logger,
+} from '@nestjs/common';
+import { FeaturesService } from '@wepublish/features/api';
+import {
+  MailChannel,
   MailSendAudience,
   MailSendJob,
   MailSendJobRecipient,
   MailSendJobRecipientState,
   MailSendJobState,
   MailTemplate,
+  MailTemplateVariant,
   Prisma,
   PrismaClient,
 } from '@prisma/client';
 import { v7 as uuidv7 } from 'uuid';
-import { composeMail, MailContext, mailLogType } from '@wepublish/mail/api';
+import {
+  attachmentIdsOf,
+  composeMail,
+  findTemplateVariant,
+  MAIL_TEMPLATE_ATTACHMENT_IDS,
+  MailAttachmentError,
+  MailContext,
+  mailLogType,
+} from '@wepublish/mail/api';
+import {
+  canReceiveLetters,
+  DocumentAttachmentRenderer,
+  LetterContext,
+  printSettings,
+  toLetterAddress,
+} from '@wepublish/letter/api';
 import {
   assembleMailData,
   MailTemplateContextId,
 } from '../mail-template/mail-template-data';
-import { MailAudienceInput, MailRecipientBase } from './mail-send.model';
+import {
+  LetterPrintInput,
+  MailAudienceInput,
+  MailRecipientBase,
+} from './mail-send.model';
+import { freezeRollingDates } from './rolling-dates';
 import {
   MailRecipient,
   MailSendRecipientService,
@@ -29,8 +57,22 @@ const BATCH_SIZE = 100;
 /** How many queued recipients are loaded per send round. */
 const SEND_BATCH_SIZE = 25;
 
-/** Write progress to the job row after this many recipients. */
+/** Write progress to the job row after this many recipients… */
 const PROGRESS_EVERY = 10;
+
+/**
+ * …or once this much time has passed, whichever comes first: mails whose
+ * attachments are converted one by one can take a minute each, and the
+ * heartbeat must stay well inside {@link STALLED_AFTER_MS}.
+ */
+const PROGRESS_INTERVAL_MS = 60 * 1000;
+
+/**
+ * A job stops after this many mails in a row whose attachments could not be
+ * rendered. They are the same documents for every mail, so the rest would
+ * fail alike; the job can be continued once the cause is fixed.
+ */
+const ATTACHMENT_FAILURES_BEFORE_STOP = 3;
 
 /**
  * A `running` job that has not reported progress for this long is considered
@@ -66,8 +108,24 @@ export class MailSendJobService {
   constructor(
     private prisma: PrismaClient,
     private mailContext: MailContext,
-    private recipientService: MailSendRecipientService
+    private letterContext: LetterContext,
+    private recipientService: MailSendRecipientService,
+    private features: FeaturesService,
+    private attachments: DocumentAttachmentRenderer
   ) {}
+
+  /**
+   * Letters ship dark. The channel is an argument, so `@Feature` on the
+   * resolver cannot see it; refuse here instead, for sends and previews alike.
+   */
+  private async assertChannelAllowed(channel?: MailChannel | null) {
+    if (
+      channel === MailChannel.letter &&
+      !(await this.features.isEnabled('paper-letters'))
+    ) {
+      throw new ForbiddenException('Letters are not enabled for this medium.');
+    }
+  }
 
   /**
    * Manually send a template to a single user. Runs inline (one mail), but is
@@ -80,8 +138,12 @@ export class MailSendJobService {
     currentUserId: string
   ): Promise<MailSendJob> {
     const template = await this.loadTemplate(templateId);
+    await this.loadVariant(template.id, MailChannel.mail);
 
-    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      include: { address: true },
+    });
 
     if (!user) {
       throw new BadRequestException('User not found.');
@@ -108,7 +170,7 @@ export class MailSendJobService {
     const [entry] = job.recipients;
 
     if (await this.claimRecipient(entry.id)) {
-      await this.deliver(job.id, template, entry, { user });
+      await this.deliver(job, template, entry, { user });
     }
 
     return this.finish(job.id);
@@ -120,21 +182,38 @@ export class MailSendJobService {
    * as a safety net.
    */
   async createJob(
-    input: { mailTemplateId: string; audience: MailAudienceInput },
+    input: {
+      mailTemplateId: string;
+      audience: MailAudienceInput;
+      channel?: MailChannel | null;
+      print?: LetterPrintInput | null;
+    },
     currentUserId: string
   ): Promise<MailSendJob> {
-    const template = await this.loadTemplate(input.mailTemplateId);
+    await this.assertChannelAllowed(input.channel);
 
-    const totalCount = await this.recipientService.count(input.audience);
+    const template = await this.loadTemplate(input.mailTemplateId);
+    await this.loadVariant(template.id, input.channel ?? MailChannel.mail);
+
+    // Rolling dates are fixed here: the count, the queue and the record of
+    // the send then all mean the same people, however long the queue takes.
+    const audience = freezeRollingDates(input.audience, new Date());
+
+    const totalCount = await this.recipientService.count(
+      audience,
+      input.channel
+    );
 
     const job = await this.prisma.mailSendJob.create({
       data: {
         mailTemplateId: template.id,
         createdByUserId: currentUserId,
-        audience: this.audienceFor(input.audience),
+        audience: this.audienceFor(audience),
+        channel: input.channel ?? MailChannel.mail,
+        ...printSettings(input.print),
         status: MailSendJobState.queued,
         totalCount,
-        recipientFilter: input.audience as unknown as Prisma.InputJsonValue,
+        recipientFilter: audience as unknown as Prisma.InputJsonValue,
       },
     });
 
@@ -347,7 +426,7 @@ export class MailSendJobService {
 
     try {
       await this.buildQueue(job);
-      await this.sendQueue(jobId, template);
+      await this.sendQueue(job, template);
     } catch (error) {
       // Whatever went wrong here is about the job, not about one recipient:
       // leave the remaining recipients pending so it can be continued.
@@ -389,7 +468,8 @@ export class MailSendJobService {
       const recipients = await this.recipientService.resolvePage(
         audience,
         position,
-        BATCH_SIZE
+        BATCH_SIZE,
+        job.channel
       );
 
       if (recipients.length === 0) {
@@ -425,10 +505,13 @@ export class MailSendJobService {
 
   /** Work through the pending recipients until none are left or the job stops. */
   private async sendQueue(
-    jobId: string,
+    job: MailSendJob,
     template: MailTemplate
   ): Promise<void> {
+    const jobId = job.id;
     let processed = 0;
+    let progressAt = Date.now();
+    let attachmentFailuresInARow = 0;
 
     for (;;) {
       if (!(await this.isRunning(jobId))) {
@@ -469,10 +552,26 @@ export class MailSendJobService {
           continue;
         }
 
-        await this.deliver(jobId, template, entry, recipient);
+        const failure = await this.deliver(job, template, entry, recipient);
 
-        if (++processed % PROGRESS_EVERY === 0) {
+        if (!(failure instanceof MailAttachmentError)) {
+          attachmentFailuresInARow = 0;
+        } else if (
+          ++attachmentFailuresInARow >= ATTACHMENT_FAILURES_BEFORE_STOP
+        ) {
+          // Caught by processJob, which fails the job and leaves the rest of
+          // the queue pending.
+          throw new Error(
+            `Stopped after ${attachmentFailuresInARow} mails in a row whose attachments could not be rendered: ${failure.message} Continue the job, retrying the failed mails, once that is fixed.`
+          );
+        }
+
+        if (
+          ++processed % PROGRESS_EVERY === 0 ||
+          Date.now() - progressAt >= PROGRESS_INTERVAL_MS
+        ) {
           await this.writeProgress(jobId);
+          progressAt = Date.now();
         }
       }
 
@@ -481,35 +580,66 @@ export class MailSendJobService {
   }
 
   /**
-   * Send one queued mail and record the outcome on its queue row. Never throws:
-   * a recipient that cannot be reached must not stop the rest of the job.
+   * Send one queued message and record the outcome on its queue row. Never
+   * throws: a recipient that cannot be reached must not stop the rest of the
+   * job. Returns why the message failed, if it did. Which medium is used is
+   * the job's decision — everything else about a send is the same either way.
    */
   private async deliver(
-    jobId: string,
+    job: Pick<
+      MailSendJob,
+      | 'id'
+      | 'channel'
+      | 'addressPosition'
+      | 'deliveryProduct'
+      | 'printMode'
+      | 'printSpectrum'
+    >,
     template: MailTemplate,
     entry: Pick<MailSendJobRecipient, 'id'>,
     recipient: MailRecipient
-  ): Promise<void> {
+  ): Promise<Error | null> {
     const mailLogId = uuidv7();
+    const isLetter = job.channel === MailChannel.letter;
 
     try {
       const optionalData = await this.buildOptionalData(template, recipient);
 
-      await this.mailContext.sendMail({
-        mailTemplateId: template.id,
-        recipient: recipient.user,
-        optionalData,
-        mailType: mailLogType.Manual,
-        mailSendJobId: jobId,
-        mailLogId,
-        isRetry: false,
-      });
+      if (isLetter) {
+        await this.letterContext.sendLetter({
+          mailTemplateId: template.id,
+          recipient: recipient.user,
+          data: { user: recipient.user, optional: optionalData },
+          print: {
+            addressPosition: job.addressPosition,
+            deliveryProduct: job.deliveryProduct,
+            printMode: job.printMode,
+            printSpectrum: job.printSpectrum,
+          },
+          mailSendJobId: job.id,
+          mailLogId,
+          log: this.triggerOf(recipient, optionalData),
+        });
+      } else {
+        await this.mailContext.sendMail({
+          mailTemplateId: template.id,
+          recipient: recipient.user,
+          optionalData,
+          mailType: mailLogType.Manual,
+          mailSendJobId: job.id,
+          mailLogId,
+          isRetry: false,
+          ...this.triggerOf(recipient, optionalData),
+        });
+      }
 
       await this.markRecipient(entry.id, MailSendJobRecipientState.sent, {
         mailLogId,
         sentAt: new Date(),
         error: null,
       });
+
+      return null;
     } catch (error) {
       const message = (error as Error).message;
 
@@ -519,8 +649,12 @@ export class MailSendJobService {
       });
 
       this.logger.warn(
-        `Job ${jobId}: failed to mail ${recipient.user.email}: ${message}`
+        `Job ${job.id}: failed to ${isLetter ? 'post to' : 'mail'} ${
+          recipient.user.email
+        }: ${message}`
       );
+
+      return error as Error;
     }
   }
 
@@ -646,42 +780,96 @@ export class MailSendJobService {
     mailTemplateId: string;
     audience: MailAudienceInput;
     recipientId?: string | null;
+    channel?: MailChannel | null;
+    print?: LetterPrintInput | null;
   }): Promise<{
     subject: string;
     html: string;
     text?: string;
+    pdf?: string;
+    /** Mail only; a letter prints them inside its pdf. */
+    attachments: { filename: string; pdf: string }[];
     recipient: MailRecipient | null;
   }> {
+    await this.assertChannelAllowed(input.channel);
+
     const template = await this.loadTemplate(input.mailTemplateId);
+    const variant = await this.loadVariant(
+      template.id,
+      input.channel ?? MailChannel.mail
+    );
     const recipient = await this.findPreviewRecipient(
       input.audience,
-      input.recipientId
+      input.recipientId,
+      input.channel
     );
 
     if (!recipient) {
-      return { subject: '', html: '', recipient: null };
+      return { subject: '', html: '', attachments: [], recipient: null };
     }
 
     const optionalData = await this.buildOptionalData(template, recipient);
-    const jwt = await this.mailContext.jwtGenerator(recipient.user.id);
+
+    if (input.channel === MailChannel.letter) {
+      if (!canReceiveLetters(recipient.user)) {
+        throw new BadRequestException(
+          `${recipient.user.email} has no usable postal address.`
+        );
+      }
+
+      const print = printSettings(input.print);
+      const pdf = await this.letterContext.renderLetter({
+        template: {
+          htmlContent: variant.htmlContent,
+          letterAppendixId: variant.letterAppendixId,
+          attachmentIds: attachmentIdsOf(template),
+        },
+        layout: await this.letterContext.resolveLayout(variant.letterLayoutId),
+        addressPosition: print.addressPosition,
+        printMode: print.printMode,
+        data: { user: recipient.user, optional: optionalData },
+        recipient: toLetterAddress(recipient.user),
+      });
+
+      return {
+        subject: variant.subject,
+        html: '',
+        pdf: pdf.toString('base64'),
+        attachments: [],
+        recipient,
+      };
+    }
+
+    const data = {
+      user: recipient.user,
+      optional: optionalData,
+      jwt: await this.mailContext.jwtGenerator(recipient.user.id),
+      currentDate: new Date(),
+    };
     const composed = composeMail(
       {
-        subject: template.subject,
-        htmlContent: template.htmlContent,
-        textContent: template.textContent,
+        subject: variant.subject,
+        htmlContent: variant.htmlContent,
+        textContent: variant.textContent,
       },
-      {
-        user: recipient.user,
-        optional: optionalData,
-        jwt,
-        currentDate: new Date(),
-      }
+      data
     );
+    // Not caught: a document that cannot be rendered fails the send for this
+    // recipient too, so the preview says why before anything goes out.
+    const attachmentIds = attachmentIdsOf(template);
+    const attachments =
+      attachmentIds.length ?
+        await this.attachments.render(attachmentIds, data)
+      : [];
 
     return {
       subject: composed.subject,
       html: composed.messageHtml,
       text: composed.message,
+      attachments: attachments.map(({ filename, content }) => ({
+        filename,
+        pdf: content.toString('base64'),
+      })),
       recipient,
     };
   }
@@ -693,7 +881,8 @@ export class MailSendJobService {
    */
   private async findPreviewRecipient(
     audience: MailAudienceInput,
-    recipientId?: string | null
+    recipientId?: string | null,
+    channel?: MailChannel | null
   ): Promise<MailRecipient | null> {
     let skip = 0;
 
@@ -701,7 +890,8 @@ export class MailSendJobService {
       const page = await this.recipientService.resolvePage(
         audience,
         skip,
-        BATCH_SIZE
+        BATCH_SIZE,
+        channel
       );
 
       if (!page.length) {
@@ -730,6 +920,25 @@ export class MailSendJobService {
    * latest invoice) as `optional` data. Custom templates and user-only
    * recipients get an empty payload.
    */
+  /**
+   * What the mail log says a manual send is about: the recipient's
+   * subscription, and the invoice whose data the template was given. A
+   * template context that shows no invoice names none.
+   */
+  private triggerOf(
+    recipient: MailRecipient,
+    optionalData: Record<string, unknown>
+  ): { subscriptionId: string | null; invoiceId: string | null } {
+    const invoice = (optionalData['invoice'] ??
+      (optionalData['invoices'] as unknown[] | undefined)?.[0]) as
+      { id?: string } | null | undefined;
+
+    return {
+      subscriptionId: recipient.subscription?.id ?? null,
+      invoiceId: invoice?.id ?? null,
+    };
+  }
+
   private async buildOptionalData(
     template: MailTemplate,
     recipient: MailRecipient
@@ -758,11 +967,41 @@ export class MailSendJobService {
    */
   async missingPlaceholders(
     templateId: string,
-    withSubscriptionData: boolean
+    withSubscriptionData: boolean,
+    channel: MailChannel = MailChannel.mail
   ): Promise<string[]> {
     const template = await this.loadTemplate(templateId);
+    const variant = await this.loadVariant(template.id, channel);
 
-    return findMissingPlaceholders(template, withSubscriptionData);
+    return findMissingPlaceholders(
+      { ...variant, context: template.context },
+      withSubscriptionData,
+      await this.attachmentPlaceholders(attachmentIdsOf(template))
+    );
+  }
+
+  /**
+   * Only a warning: an attachment that cannot be read now fails the send
+   * itself, with its own message, so the check of the template goes on.
+   */
+  private async attachmentPlaceholders(
+    documentIds: string[]
+  ): Promise<string[]> {
+    if (!documentIds.length) {
+      return [];
+    }
+
+    try {
+      return await this.attachments.placeholders(documentIds);
+    } catch (error) {
+      this.logger.warn(
+        `Could not read the placeholders of attachments ${documentIds.join(
+          ', '
+        )}: ${(error as Error).message}`
+      );
+
+      return [];
+    }
   }
 
   private audienceFor(audience: MailAudienceInput): MailSendAudience {
@@ -775,9 +1014,12 @@ export class MailSendJobService {
     return (template.context ?? 'custom') as MailTemplateContextId;
   }
 
-  private async loadTemplate(id: string): Promise<MailTemplate> {
+  private async loadTemplate(
+    id: string
+  ): Promise<MailTemplate & { attachments?: { documentId: string }[] }> {
     const template = await this.prisma.mailTemplate.findUnique({
       where: { id },
+      include: MAIL_TEMPLATE_ATTACHMENT_IDS,
     });
 
     if (!template) {
@@ -785,5 +1027,26 @@ export class MailSendJobService {
     }
 
     return template;
+  }
+
+  /**
+   * What the template says on the channel of a send. A template is written
+   * per channel, so one without that version cannot go out on it.
+   */
+  private async loadVariant(
+    templateId: string,
+    channel: MailChannel
+  ): Promise<MailTemplateVariant> {
+    const variant = await findTemplateVariant(this.prisma, templateId, channel);
+
+    if (!variant) {
+      throw new BadRequestException(
+        channel === MailChannel.letter ?
+          'This template has no letter version.'
+        : 'This template has no email version.'
+      );
+    }
+
+    return variant;
   }
 }

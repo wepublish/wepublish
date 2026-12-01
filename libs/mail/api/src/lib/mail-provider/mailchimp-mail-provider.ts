@@ -3,7 +3,7 @@ import crypto from 'crypto';
 import mailchimp from '@mailchimp/mailchimp_transactional';
 import { AxiosError } from 'axios';
 
-import { MailLogState } from '@prisma/client';
+import { EmailQualityEventType, MailLogState } from '@prisma/client';
 import {
   MailLogStatus,
   MailProviderError,
@@ -11,13 +11,27 @@ import {
   MailProviderRecipientError,
   MailProviderTemplate,
   MailProviderTemplateContent,
+  MailQualitySignal,
+  MailWebhookSignatureError,
   SendMailProps,
   SendMailResult,
   WebhookForSendMailProps,
 } from './mail-provider.interface';
 import { BaseMailProvider, MailProviderProps } from './base-mail-provider';
+import { qualityTypeForRejectReason } from '../email-quality-recorder';
 
 type MessageMetadata = NonNullable<mailchimp.MessagesMessage['metadata']>;
+
+/** Mandrill's timestamps come as `YYYY-MM-DD HH:MM:SS` in UTC, without a zone. */
+const mandrillDate = (value: string | null | undefined): Date | undefined => {
+  if (!value) {
+    return undefined;
+  }
+
+  const date = new Date(`${value.replace(' ', 'T')}Z`);
+
+  return Number.isNaN(date.getTime()) ? undefined : date;
+};
 
 /** The typings demand a `website` key that Mandrill neither needs nor reads. */
 const mailLogMetadata = (mailLogID: string): MessageMetadata =>
@@ -58,7 +72,16 @@ interface VerifyWebhookSignatureProps {
   signature: string;
   url: string;
   params: Record<string, any>;
+  /** Defaults to the webhook key configured on the integration. */
+  key?: string;
 }
+
+/**
+ * While a webhook is being created, Mandrill checks its URL with an empty batch
+ * signed with this fixed key, as the webhook's own key does not exist yet:
+ * https://mailchimp.com/developer/transactional/guides/track-respond-activity-webhooks/
+ */
+const MANDRILL_URL_CHECK_KEY = 'test-webhook';
 
 /**
  * Map the state `messages/info` reports onto our own. Mandrill's `sent` means
@@ -105,6 +128,91 @@ function mapMandrillEventToMailLogState(event: string): MailLogState | null {
   }
 }
 
+/**
+ * Soft bounces whose description says the mailbox will never take mail.
+ * Mandrill goes by the SMTP code, so a refusal like «554 5.7.1 … User
+ * unknown» arrives as a soft bounce although nobody lives at the address.
+ */
+const DEAD_SOFT_BOUNCE_DESCRIPTIONS = new Set([
+  'bad_mailbox',
+  'invalid_domain',
+]);
+
+const saysMailboxIsGone = (description: string | undefined | null) =>
+  DEAD_SOFT_BOUNCE_DESCRIPTIONS.has(description?.trim().toLowerCase() ?? '');
+
+/**
+ * What a webhook event says about the recipient's address, besides the
+ * delivery state. A soft bounce is temporary unless its description names a
+ * missing mailbox; opens prove nothing.
+ */
+function mapMandrillEventToQualityType(
+  event: string,
+  bounceDescription?: string | null
+): EmailQualityEventType | null {
+  switch (event) {
+    case 'hard_bounce':
+      return EmailQualityEventType.hardBounce;
+    case 'soft_bounce':
+      return saysMailboxIsGone(bounceDescription) ?
+          EmailQualityEventType.hardBounce
+        : null;
+    case 'reject':
+      return EmailQualityEventType.blocked;
+    case 'spam':
+      return EmailQualityEventType.spamComplaint;
+    case 'unsub':
+      return EmailQualityEventType.unsubscribed;
+    case 'click':
+      return EmailQualityEventType.clicked;
+    default:
+      return null;
+  }
+}
+
+type MandrillMessageInfo = {
+  email?: string;
+  state?: string;
+  bounce_description?: string;
+  diag?: string;
+};
+
+/**
+ * What a polled message tells about the recipient's address. Polled opens and
+ * clicks carry no time, so a click cannot be told from a link scanner and
+ * neither is reported.
+ */
+function mapMandrillInfoToQualitySignals(
+  info: MandrillMessageInfo
+): MailQualitySignal[] {
+  const signal = (
+    type: EmailQualityEventType,
+    detail?: string | null
+  ): MailQualitySignal[] => [
+    { type, email: info.email, detail: detail ?? null },
+  ];
+
+  switch (info.state) {
+    case 'bounced':
+      return signal(
+        EmailQualityEventType.hardBounce,
+        info.bounce_description || info.diag
+      );
+    case 'soft-bounced':
+      return saysMailboxIsGone(info.bounce_description) ?
+          signal(EmailQualityEventType.hardBounce, info.bounce_description)
+        : [];
+    case 'invalid':
+      return signal(EmailQualityEventType.invalid);
+    case 'spam':
+      return signal(EmailQualityEventType.spamComplaint);
+    case 'unsub':
+      return signal(EmailQualityEventType.unsubscribed);
+    default:
+      return [];
+  }
+}
+
 export class MailchimpMailProvider extends BaseMailProvider {
   constructor(props: MailProviderProps) {
     super(props);
@@ -122,8 +230,9 @@ export class MailchimpMailProvider extends BaseMailProvider {
     signature,
     url,
     params,
+    key,
   }: VerifyWebhookSignatureProps): Promise<boolean> {
-    const config = await this.getConfig();
+    const secret = key ?? (await this.getConfig())?.webhookEndpointSecret;
     const keys = Object.keys(params).sort();
 
     const longString = keys.reduce((sig, key) => {
@@ -131,7 +240,7 @@ export class MailchimpMailProvider extends BaseMailProvider {
     }, url || '');
 
     const generatedSignature = crypto
-      .createHmac('sha1', config?.webhookEndpointSecret ?? '')
+      .createHmac('sha1', secret ?? '')
       .update(longString)
       .digest('base64');
 
@@ -149,14 +258,25 @@ export class MailchimpMailProvider extends BaseMailProvider {
       throw new Error('Webhook Header is missing signature');
     }
 
-    if (
-      !(await this.verifyWebhookSignature({
-        signature: req.headers['x-mandrill-signature'],
-        url: `https://${req.headers.host}${req.originalUrl}`,
-        params: req.body,
-      }))
-    ) {
-      throw new Error('Webhook signature failed');
+    const signed = {
+      signature: req.headers['x-mandrill-signature'],
+      url: `https://${req.headers.host}${req.originalUrl}`,
+      params: req.body,
+    };
+
+    if (!(await this.verifyWebhookSignature(signed))) {
+      // An empty batch carries nothing to forge, so the URL check may pass.
+      if (
+        req.body?.mandrill_events === '[]' &&
+        (await this.verifyWebhookSignature({
+          ...signed,
+          key: MANDRILL_URL_CHECK_KEY,
+        }))
+      ) {
+        return [];
+      }
+
+      throw new MailWebhookSignatureError('Webhook signature failed');
     }
 
     const mandrillEvents = JSON.parse(req.body.mandrill_events);
@@ -164,15 +284,42 @@ export class MailchimpMailProvider extends BaseMailProvider {
 
     for (const mandrillEvent of mandrillEvents) {
       const state = mapMandrillEventToMailLogState(mandrillEvent.event);
+      const qualityType = mapMandrillEventToQualityType(
+        mandrillEvent.event,
+        mandrillEvent.msg?.bounce_description
+      );
       const mailLogID = mandrillEvent?.msg?.metadata?.mail_log_id;
 
-      if (state !== null && mailLogID !== undefined) {
-        mailLogStatuses.push({
-          state,
-          mailLogID,
-          mailData: JSON.stringify(mandrillEvent),
-        });
+      if ((state === null && qualityType === null) || mailLogID === undefined) {
+        continue;
       }
+
+      mailLogStatuses.push({
+        state,
+        mailLogID,
+        mailData: JSON.stringify(mandrillEvent),
+        qualitySignals:
+          qualityType ?
+            [
+              {
+                type: qualityType,
+                email: mandrillEvent.msg?.email,
+                detail:
+                  mandrillEvent.msg?.bounce_description ||
+                  mandrillEvent.msg?.diag ||
+                  null,
+                occurredAt:
+                  typeof mandrillEvent.ts === 'number' ?
+                    new Date(mandrillEvent.ts * 1000)
+                  : undefined,
+                providerEventId:
+                  mandrillEvent.msg?._id ?
+                    `mailchimp:${mandrillEvent.msg._id}:${mandrillEvent.event}`
+                  : undefined,
+              },
+            ]
+          : [],
+      });
     }
 
     return mailLogStatuses;
@@ -197,6 +344,15 @@ export class MailchimpMailProvider extends BaseMailProvider {
         // Carried back by the webhook, which maps the delivery events of this
         // message onto its mail log entry.
         metadata: mailLogMetadata(props.mailLogID),
+        ...(props.attachments?.length ?
+          {
+            attachments: props.attachments.map(attachment => ({
+              type: attachment.contentType,
+              name: attachment.filename,
+              content: attachment.content.toString('base64'),
+            })),
+          }
+        : {}),
       },
     });
 
@@ -239,10 +395,53 @@ export class MailchimpMailProvider extends BaseMailProvider {
         providerMessageID,
         state,
         mailData: JSON.stringify(response),
+        qualitySignals: mapMandrillInfoToQualitySignals(
+          response as MandrillMessageInfo
+        ),
       });
     }
 
     return states;
+  }
+
+  /**
+   * Mandrill's rejection denylist: every address that hard-bounced, complained,
+   * unsubscribed or was blocked by hand, for any mail sent through the account.
+   * Expired entries still say what happened at `created_at`. Soft bounces and
+   * account-level reasons say nothing about the address and are skipped. The
+   * endpoint answers up to 1000 entries.
+   */
+  override async listSuppressions(): Promise<MailQualitySignal[]> {
+    const mailchimpClient = await this.getMailchimpClient();
+    const response = await mailchimpClient.rejects.list({
+      include_expired: true,
+    });
+
+    if (this.responseIsError(response)) {
+      throw new MailProviderError(
+        (response.response?.data as Error | undefined)?.message ??
+          'Failed to list the rejection denylist'
+      );
+    }
+
+    return response.flatMap(entry => {
+      const type = qualityTypeForRejectReason(entry.reason);
+      const email = entry.email?.trim().toLowerCase();
+
+      if (!type || !email) {
+        return [];
+      }
+
+      return [
+        {
+          type,
+          email,
+          detail: entry.detail || null,
+          occurredAt: mandrillDate(entry.created_at),
+          providerEventId: `mailchimp-reject:${email}:${entry.created_at}`,
+        },
+      ];
+    });
   }
 
   /**
@@ -277,7 +476,12 @@ export class MailchimpMailProvider extends BaseMailProvider {
         RECIPIENT_REJECT_REASONS.has(rejected.reject_reason));
 
     throw blameRecipient ?
-        new MailProviderRecipientError(message)
+        new MailProviderRecipientError(
+          message,
+          rejected.status === 'invalid' ?
+            'invalid'
+          : (rejected.reject_reason ?? undefined)
+        )
       : new MailProviderError(message);
   }
 

@@ -1,84 +1,17 @@
 import { allowedCommands } from '@wepublish/ui/editor';
 import type { i18n as I18n, TFunction } from 'i18next';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import ts from 'typescript';
 
-import de from '../locales/de.json';
-import en from '../locales/en.json';
-import fr from '../locales/fr.json';
+import { catalogs, lookup, routerPaths } from '../testing/routerPaths';
 import { allCommands, editorCommands } from './commands';
 
-type Catalog = { [key: string]: string | Catalog };
-
-const catalogs = {
-  en: en.translation as Catalog,
-  de: de.translation as Catalog,
-  fr: fr.translation as Catalog,
-};
-
-const lookup = (catalog: Catalog, key: string) =>
-  key
-    .split('.')
-    .reduce<
-      string | Catalog | undefined
-    >((value, part) => (value && typeof value !== 'string' ? value[part] : undefined), catalog);
-
-const pathOf = (tag: ts.JsxOpeningLikeElement) => {
-  if (tag.tagName.getText() !== 'Route') {
-    return undefined;
-  }
-
-  const attribute = tag.attributes.properties.find(
-    property =>
-      ts.isJsxAttribute(property) && property.name.getText() === 'path'
-  );
-
-  return (
-      attribute &&
-        ts.isJsxAttribute(attribute) &&
-        attribute.initializer &&
-        ts.isStringLiteral(attribute.initializer)
-    ) ?
-      attribute.initializer.text
-    : undefined;
-};
-
-/** Every route path in app.tsx, a nested route joined to its parents. */
-const routerPaths = () => {
-  const file = ts.createSourceFile(
-    'app.tsx',
-    readFileSync(join(__dirname, '../app.tsx'), 'utf8'),
-    ts.ScriptTarget.Latest,
-    true,
-    ts.ScriptKind.TSX
-  );
-  const paths: string[] = [];
-
-  const visit = (node: ts.Node, parent: string) => {
-    const tag =
-      ts.isJsxElement(node) ? node.openingElement
-      : ts.isJsxSelfClosingElement(node) ? node
-      : undefined;
-    const path = tag && pathOf(tag);
-    const full =
-      path === undefined ? parent : (
-        `${parent.replace(/\/$/, '')}/${path.replace(/^\//, '')}`
-      );
-
-    if (path !== undefined) {
-      paths.push(full);
-    }
-
-    ts.forEachChild(node, child => visit(child, full));
-  };
-
-  visit(file, '');
-
-  return paths;
-};
-
-const NOT_A_DESTINATION = [/^\/login/, /^\/$/, /:/, /^\/systemmails$/];
+// Redirects to a route that is reachable itself.
+const NOT_A_DESTINATION = [
+  /^\/login/,
+  /^\/$/,
+  /:/,
+  /^\/systemmails$/,
+  /^\/deliverysuggestions$/,
+];
 
 const commandPaths = () => {
   const paths: string[] = [];
@@ -132,8 +65,81 @@ describe('editor command registry', () => {
     expect(ids(['newsletter-editor'])).toContain('newsletter');
   });
 
+  it('hides the video and audio libraries while their feature is off', () => {
+    const t = ((key: string) => key) as TFunction;
+    const i18n = { getFixedT: () => t } as unknown as I18n;
+    const ids = (features: string[]) =>
+      allowedCommands(
+        editorCommands(t, i18n),
+        undefined,
+        new Set(features)
+      ).map(({ id }) => id);
+    const media = ['videos', 'uploadVideo', 'audio', 'uploadAudio'];
+
+    media.forEach(id => expect(ids([])).not.toContain(id));
+    expect(ids(['video-audio-uploads'])).toEqual(expect.arrayContaining(media));
+  });
+
+  it('hides gift codes while their feature is off, as the sidebar does', () => {
+    const t = ((key: string) => key) as TFunction;
+    const i18n = { getFixedT: () => t } as unknown as I18n;
+    const ids = (features: string[]) =>
+      allowedCommands(
+        editorCommands(t, i18n),
+        undefined,
+        new Set(features)
+      ).map(({ id }) => id);
+    const giftCommands = ['giftCodeOffers', 'giftCodes', 'createGiftCodeOffer'];
+
+    expect(ids([]).filter(id => giftCommands.includes(id))).toEqual([]);
+    expect(ids(['gift-codes'])).toEqual(expect.arrayContaining(giftCommands));
+  });
+
+  it('files gifts under their own section, below /gift-codes', () => {
+    const giftNavigation = allCommands.filter(({ id }) =>
+      ['giftCodeOffers', 'giftCodes'].includes(id)
+    );
+    const giftPaths = (
+      allCommands.filter(({ id }) =>
+        ['giftCodeOffers', 'giftCodes', 'createGiftCodeOffer'].includes(id)
+      ) as typeof allCommands
+    ).map(({ perform }) => {
+      let path = '';
+      perform({ navigate: to => (path = to), close: () => undefined });
+      return path;
+    });
+
+    expect(giftNavigation.map(({ sectionKey }) => sectionKey)).toEqual([
+      'navbar.gifts',
+      'navbar.gifts',
+    ]);
+    expect(giftPaths).toEqual([
+      '/gift-codes/offers',
+      '/gift-codes',
+      '/gift-codes/offers/create',
+    ]);
+  });
+
   it('leaves a command that acts rather than navigates out of the routes', () => {
     expect(commandPaths().length).toBeLessThanOrEqual(allCommands.length);
+  });
+
+  it.each([
+    ['letterLayouts', 'paper-letters'],
+    ['createLetterLayout', 'paper-letters'],
+    ['deliverySuggestions', 'paper-letter-flow'],
+  ])('offers %s only where %s is switched on', (id, feature) => {
+    expect(allCommands.find(command => command.id === id)?.feature).toBe(
+      feature
+    );
+  });
+
+  it('lists the delivery channel right after the automated messages it delivers', () => {
+    const ids = allCommands.map(({ id }) => id);
+
+    expect(ids.indexOf('deliverySuggestions')).toBe(
+      ids.indexOf('subscriptionSettings') + 1
+    );
   });
 
   it('marks the three favourites, and nothing else', () => {

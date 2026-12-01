@@ -2,7 +2,6 @@ import styled from '@emotion/styled';
 import {
   Button,
   Chip,
-  ChipProps,
   IconButton,
   Table,
   TableBody,
@@ -24,6 +23,13 @@ import {
   CanGetSubscription,
   CanGetSubscriptions,
 } from '@wepublish/permissions';
+import {
+  compareSubscriptions,
+  getSubscriptionState,
+  InvoiceStatusIcon,
+  SUBSCRIPTION_STATE_CHIP,
+  SubscriptionState,
+} from '@wepublish/ui';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -41,7 +47,6 @@ import {
 import { Link as RouterLink } from 'react-router-dom';
 
 import { enqueueSnackbar } from '../../snackbar/snackbar';
-import { InvoiceStatusIcon } from '../invoiceStatusIcon';
 import {
   createCheckedPermissionComponent,
   useAuthorisation,
@@ -133,6 +138,13 @@ const SubscriptionName = styled('span')`
   font-weight: 600;
 `;
 
+const PrintIssueList = styled('ul')`
+  margin: 0;
+  padding-left: ${({ theme }) => theme.spacing(6.5)};
+  list-style: none;
+  color: ${({ theme }) => theme.vars.palette.text.secondary};
+`;
+
 const formatDate = (date: string | Date) =>
   new Date(date).toLocaleDateString('de-CH', {
     timeZone: 'europe/zurich',
@@ -140,41 +152,16 @@ const formatDate = (date: string | Date) =>
 
 type SubscriptionStatus = {
   label: string;
-  color: 'red' | 'blue' | 'green' | 'orange' | 'yellow';
-};
-
-const STATUS_CHIP: Record<
-  SubscriptionStatus['color'],
-  { color: ChipProps['color']; variant: ChipProps['variant'] }
-> = {
-  red: { color: 'error', variant: 'filled' },
-  blue: { color: 'info', variant: 'filled' },
-  green: { color: 'success', variant: 'filled' },
-  orange: { color: 'warning', variant: 'filled' },
-  yellow: { color: 'warning', variant: 'outlined' },
+  state: SubscriptionState;
 };
 
 export function getSubscriptionStatus(
   subscription: UserSubscriptionFragment,
   now = new Date()
 ): SubscriptionStatus {
-  if (subscription.deactivation) {
-    return { label: 'userSubscriptionList.table.deactivated', color: 'red' };
-  }
+  const state = getSubscriptionState(subscription, now);
 
-  if (new Date(subscription.startsAt) > now) {
-    return { label: 'userSubscriptionList.table.planned', color: 'blue' };
-  }
-
-  if (!subscription.paidUntil) {
-    return { label: 'userSubscriptionList.table.unpaid', color: 'yellow' };
-  }
-
-  if (new Date(subscription.paidUntil) < now) {
-    return { label: 'userSubscriptionList.table.expired', color: 'orange' };
-  }
-
-  return { label: 'userSubscriptionList.table.active', color: 'green' };
+  return { label: `userSubscriptionList.table.${state}`, state };
 }
 
 type SubscriptionPeriod = UserSubscriptionFragment['periods'][0];
@@ -271,19 +258,10 @@ function UserSubscriptionsList({
   }
 
   const rows = useMemo<Row[]>(() => {
-    const isActive = (subscription: UserSubscriptionFragment) =>
-      getSubscriptionStatus(subscription).label ===
-      'userSubscriptionList.table.active';
-    const paidUntilTime = (subscription: UserSubscriptionFragment) =>
-      subscription.paidUntil ? new Date(subscription.paidUntil).getTime() : 0;
+    const now = new Date();
 
     return [...(subscriptions ?? [])]
-      .sort(
-        (a, b) =>
-          Number(isActive(b)) - Number(isActive(a)) ||
-          paidUntilTime(b) - paidUntilTime(a) ||
-          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-      )
+      .sort((a, b) => compareSubscriptions(a, b, now))
       .map(subscription => ({
         subscription,
         periods: [...subscription.periods].sort(
@@ -300,6 +278,21 @@ function UserSubscriptionsList({
       keys.includes(id) ? keys.filter(key => key !== id) : [...keys, id]
     );
 
+  const printIssueLine = (
+    issue: NonNullable<
+      UserSubscriptionFragment['printIssueProgress']
+    >['issues'][number]
+  ) =>
+    t('userSubscriptionList.printIssue', {
+      label: issue.label,
+      date: formatDate(issue.issueDate),
+      batch:
+        issue.batch === 0 ?
+          t('userSubscriptionList.printList')
+        : t('userSubscriptionList.printSupplement', { number: issue.batch }),
+      deliveredAt: formatDate(issue.deliveredAt),
+    });
+
   const copyInvoiceId = (invoiceID: string) => {
     navigator.clipboard.writeText(invoiceID);
     enqueueSnackbar(t('invoice.table.idCopied'), {
@@ -310,7 +303,12 @@ function UserSubscriptionsList({
 
   return (
     <>
-      <TableContainer sx={{ overflowX: 'auto' }}>
+      <TableContainer
+        sx={{ overflowX: 'auto' }}
+        role="region"
+        tabIndex={0}
+        aria-label={t('userList.overview.subscriptions')}
+      >
         <Table size="small">
           <TableHead>
             <TableRow>
@@ -337,17 +335,29 @@ function UserSubscriptionsList({
           </TableHead>
 
           <TableBody>
+            {!rows.length && (
+              <TableRow>
+                <TableCell colSpan={11}>
+                  {t('userList.overview.noSubscriptions')}
+                </TableCell>
+              </TableRow>
+            )}
+
             {rows.map(({ subscription, periods }) => {
               const status = getSubscriptionStatus(subscription);
               const isExpandable = periods.length > 0;
               const isExpanded = expanded.includes(subscription.id);
+              const progress =
+                subscription.printIssueProgress?.relevant ?
+                  subscription.printIssueProgress
+                : null;
 
               const statusChip = (
                 <Chip
                   size="small"
                   label={t(status.label)}
-                  color={STATUS_CHIP[status.color].color}
-                  variant={STATUS_CHIP[status.color].variant}
+                  color={SUBSCRIPTION_STATE_CHIP[status.state].color}
+                  variant={SUBSCRIPTION_STATE_CHIP[status.state].variant}
                 />
               );
 
@@ -459,11 +469,17 @@ function UserSubscriptionsList({
                     </ConfirmedIcon>
                   </TableCell>
 
-                  <TableCell />
+                  <TableCell>
+                    {progress &&
+                      t('userSubscriptionList.printIssuesReceived', {
+                        received: progress.received,
+                        entitled: progress.entitled ?? '∞',
+                      })}
+                  </TableCell>
                 </SubscriptionRow>,
 
                 ...(isExpanded ?
-                  periods.map(period => {
+                  periods.flatMap(period => {
                     const invoiceStatus =
                       period.isPaid ?
                         {
@@ -475,7 +491,10 @@ function UserSubscriptionsList({
                           title: t('userSubscriptionList.invoiceUnpaid'),
                         };
 
-                    return (
+                    const issues =
+                      progress?.periodId === period.id ? progress.issues : [];
+
+                    return [
                       <PeriodTableRow key={period.id}>
                         <TableCell colSpan={2}>
                           <PeriodRange>
@@ -515,8 +534,38 @@ function UserSubscriptionsList({
                             </IdButton>
                           </SingleLineTooltip>
                         </TableCell>
-                      </PeriodTableRow>
-                    );
+                      </PeriodTableRow>,
+                      ...(issues.length ?
+                        [
+                          <PeriodTableRow key={`${period.id}-print-issues`}>
+                            <TableCell colSpan={11}>
+                              <PrintIssueList
+                                aria-label={t(
+                                  'userSubscriptionList.printIssues'
+                                )}
+                              >
+                                {issues.map(issue => (
+                                  <li key={`${issue.label}-${issue.batch}`}>
+                                    {printIssueLine(issue)}
+                                    {issue.countsAs > 1 && (
+                                      <>
+                                        {' · '}
+                                        <span>
+                                          {t(
+                                            'userSubscriptionList.printIssueCountsAs',
+                                            { count: issue.countsAs }
+                                          )}
+                                        </span>
+                                      </>
+                                    )}
+                                  </li>
+                                ))}
+                              </PrintIssueList>
+                            </TableCell>
+                          </PeriodTableRow>,
+                        ]
+                      : []),
+                    ];
                   })
                 : []),
               ];

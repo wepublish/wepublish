@@ -1,4 +1,7 @@
-import { createKvMock } from '@wepublish/kv-ttl-cache/api';
+import {
+  createNamespacedCacheTesting,
+  type NamespacedCacheTesting,
+} from '@wepublish/kv-ttl-cache/api/testing';
 import {
   extractLinks,
   LOG_MAIL_BODY_MAX_LENGTH,
@@ -6,18 +9,27 @@ import {
   readableBody,
 } from './log-mail-provider';
 
+const harnesses: NamespacedCacheTesting[] = [];
+
+afterEach(async () => {
+  await Promise.all(harnesses.splice(0).map(testing => testing.close()));
+});
+
 const makeProvider = async () => {
-  const kv = createKvMock();
+  const testing = await createNamespacedCacheTesting();
+  const kv = testing.cache;
+  harnesses.push(testing);
 
   await kv.setNs(
     'settings:mailprovider',
     'log',
-    JSON.stringify({
+    {
       id: 'log',
       type: 'log',
       name: 'Log',
       fromAddress: 'dev@wepublish.ch',
-    })
+    },
+    60
   );
 
   return new LogMailProvider({ id: 'log', kv, prisma: {} as never });
@@ -50,6 +62,30 @@ describe('LogMailProvider', () => {
       subject: 'Your login link',
       body: 'Open https://example.com/articles/1',
       links: ['https://example.com/articles/1'],
+    });
+  });
+
+  it('names the attachments and their sizes, but not their content', async () => {
+    const provider = await makeProvider();
+    const info = vi
+      .spyOn(provider['log'], 'info')
+      .mockImplementation(() => undefined);
+
+    await provider.sendMail({
+      ...sendProps,
+      attachments: [
+        {
+          filename: 'Vertrag.pdf',
+          contentType: 'application/pdf',
+          content: Buffer.from('%PDF-1.7'),
+        },
+      ],
+    });
+
+    expect(info.mock.calls[0][0]).toMatchObject({
+      attachments: [
+        { filename: 'Vertrag.pdf', contentType: 'application/pdf', bytes: 8 },
+      ],
     });
   });
 

@@ -1,3 +1,4 @@
+import type { WebPage, WithContext } from 'schema-dts';
 import { toPlaintext } from '@wepublish/richtext';
 import { stripQueryAndHash } from '@wepublish/utils';
 import { FullTagFragment } from '@wepublish/website/api';
@@ -22,22 +23,23 @@ export const getTagSEO = (tag: FullTagFragment) => {
     url,
     image: undefined,
     schema: {
-      '@context': 'http://schema.org',
+      '@context': 'https://schema.org',
       '@type': 'WebPage',
       description,
-      name: title,
-      headline: title,
+      name: title ?? undefined,
+      headline: title ?? undefined,
       identifier: tag.id,
       url,
-    },
+    } satisfies WithContext<WebPage>,
   };
 };
 
-export const TagSEO = ({ tag }: BuilderTagSEOProps) => {
+export const TagSEO = ({ tag, title: customTitle }: BuilderTagSEOProps) => {
   const { meta, Head } = useWebsiteBuilder();
   const seo = useMemo(() => getTagSEO(tag), [tag]);
 
-  const title = `${seo.title ? `${seo.title} —` : ``} ${meta.siteTitle}`;
+  const title =
+    customTitle ?? `${seo.title ? `${seo.title} —` : ``} ${meta.siteTitle}`;
 
   return (
     <Head>

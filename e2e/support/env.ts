@@ -1,3 +1,9 @@
+import { BexioConfig } from './bexio';
+// Type only: factories → api-client → env would otherwise be a cycle.
+import type { PingenTestAccount } from './factories';
+import { ImapConfig, mailBackend } from './inbox';
+import { parseLoadReaders } from './load';
+import { ResendConfig } from './resend-inbox';
 import { resolveTarget } from './targets';
 
 /**
@@ -18,6 +24,67 @@ export const env = {
   /** On outside production (which is never written to); `false` opts out. */
   allowMutation: process.env.E2E_ALLOW_MUTATION !== 'false',
   mailpitUrl: process.env.MAILPIT_URL?.replace(/\/+$/, '') || undefined,
+  /** A real mailbox the target's mail provider delivers to (Ethereal on review). */
+  imap:
+    process.env.E2E_IMAP_USER && process.env.E2E_IMAP_PASSWORD ?
+      ({
+        host: process.env.E2E_IMAP_HOST || 'imap.ethereal.email',
+        port: Number(process.env.E2E_IMAP_PORT || 993),
+        user: process.env.E2E_IMAP_USER,
+        password: process.env.E2E_IMAP_PASSWORD,
+      } satisfies ImapConfig)
+    : undefined,
+  /** Deletes older mails from the shared IMAP mailbox once per worker; off by default. */
+  imapPurgeOlderThanDays:
+    Number(process.env.E2E_IMAP_PURGE_OLDER_THAN_DAYS) || undefined,
+  /** Leaves the mails a scenario read in the IMAP mailbox instead of deleting them. */
+  keepMails: process.env.E2E_KEEP_MAILS === 'true',
+  /** Resend receiving domain: mail from outside servers (bexio's invoice mails). */
+  resend:
+    process.env.E2E_RESEND_API_KEY && process.env.E2E_RESEND_DOMAIN ?
+      {
+        apiKey: process.env.E2E_RESEND_API_KEY,
+        domain: process.env.E2E_RESEND_DOMAIN,
+      } satisfies ResendConfig & { domain: string }
+    : undefined,
+  /**
+   * @inbound-mail scenarios skip once this many mails arrived today: the
+   * free plan takes 100 a day, and bexio mails the seeded readers too.
+   */
+  resendDailyBudget: Number(process.env.E2E_RESEND_DAILY_BUDGET) || 90,
+  /** The bexio *test* company the target's bexio provider writes to. */
+  bexio:
+    process.env.E2E_BEXIO_API_TOKEN ?
+      ({
+        token: process.env.E2E_BEXIO_API_TOKEN,
+        testMailbox: process.env.E2E_BEXIO_TEST_MAILBOX || undefined,
+      } satisfies BexioConfig)
+    : undefined,
+  /**
+   * A Pingen account, used in Pingen's staging environment only: letters are
+   * created there but never printed. There is no fake letter provider.
+   */
+  pingen:
+    (
+      process.env.E2E_PINGEN_CLIENT_ID &&
+      process.env.E2E_PINGEN_CLIENT_SECRET &&
+      process.env.E2E_PINGEN_ORGANISATION_ID
+    ) ?
+      ({
+        clientId: process.env.E2E_PINGEN_CLIENT_ID,
+        clientSecret: process.env.E2E_PINGEN_CLIENT_SECRET,
+        organisationId: process.env.E2E_PINGEN_ORGANISATION_ID,
+      } satisfies PingenTestAccount)
+    : undefined,
+  /**
+   * The renewal load test (`@load`): how many synthetic readers get their
+   * renewal by mail and by letter, `<mail>/<letter>`, e.g. `1200/300`.
+   */
+  loadReaders: parseLoadReaders(process.env.E2E_LOAD_READERS),
+  /** `@load` fails above this resident memory of the API process (its pod's limit is 1024 MiB). */
+  loadMaxRssMib: Number(process.env.E2E_LOAD_MAX_RSS_MIB) || 800,
+  /** Leaves the load test's readers behind instead of deleting them. */
+  keepLoadData: process.env.E2E_KEEP_LOAD_DATA === 'true',
   /** A real Mailchimp test audience and one of its interests: there is no fake. */
   mailchimp:
     (
@@ -47,7 +114,29 @@ const requirements: Record<string, () => string | undefined> = {
     isProduction ? 'no simulated payments in production'
     : !env.apiUrl ? 'needs E2E_API_URL'
     : undefined,
-  '@mail': () => (!env.mailpitUrl ? 'needs MAILPIT_URL' : undefined),
+  '@mail': () =>
+    !mailBackend(env) ?
+      'needs MAILPIT_URL, or E2E_IMAP_USER and E2E_IMAP_PASSWORD'
+    : undefined,
+  '@inbound-mail': () =>
+    !env.resend ? 'needs E2E_RESEND_API_KEY and E2E_RESEND_DOMAIN' : undefined,
+  // Real invoices in a bexio company: only ever the test company.
+  '@bexio': () =>
+    isProduction ? 'never touches the production bexio company'
+    : !env.bexio ? 'needs E2E_BEXIO_API_TOKEN (the bexio test company)'
+    : undefined,
+  // Points the tenant's letter provider at Pingen's staging environment.
+  '@letter': () =>
+    isProduction ? 'never sends letters from production'
+    : !env.pingen ?
+      'needs E2E_PINGEN_CLIENT_ID, E2E_PINGEN_CLIENT_SECRET and E2E_PINGEN_ORGANISATION_ID (Pingen staging)'
+    : undefined,
+  // Starts the nightly run on demand; the API refuses outside review/local.
+  '@load': () =>
+    isProduction || target.environment === 'staging' ?
+      'never runs a load test on production or staging'
+    : !env.loadReaders ? 'needs E2E_LOAD_READERS, e.g. 1200/300 (readers by mail/by letter)'
+    : undefined,
   // Points the tenant's one sync provider at the test audience.
   '@mailchimp': () =>
     isProduction ? "never reconfigures production's Mailchimp"

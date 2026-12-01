@@ -1,17 +1,24 @@
 import { Int, Parent, ResolveField, Resolver } from '@nestjs/graphql';
+import { isManagedByWepublishLogin } from './managed-by-wepublish-login';
 import {
   PaymentProviderCustomer,
   SensitiveDataUser,
   UserAddress,
+  UserEmailQualityModel,
   UserSubscriptionOverview,
 } from './user.model';
 import { PrismaClient } from '@prisma/client';
-import { CurrentUser, UserSession } from '@wepublish/authentication/api';
+import {
+  AuthSession,
+  CurrentUser,
+  userSessionOf,
+} from '@wepublish/authentication/api';
 import { UserRoleDataloader } from './user-role.dataloader';
 import { UserRole } from './user-role.model';
 import { User as PUser } from '@prisma/client';
 import { UserSubscriptionCountDataloader } from './user-subscription-count.dataloader';
 import { UserSubscriptionOverviewDataloader } from './user-subscription-overview.dataloader';
+import { UserEmailQualityDataloader } from './user-email-quality.dataloader';
 
 @Resolver(() => SensitiveDataUser)
 export class SensitiveDataUserResolver {
@@ -19,7 +26,8 @@ export class SensitiveDataUserResolver {
     private prisma: PrismaClient,
     private userRoleDataloader: UserRoleDataloader,
     private subscriptionCountDataloader: UserSubscriptionCountDataloader,
-    private subscriptionOverviewDataloader: UserSubscriptionOverviewDataloader
+    private subscriptionOverviewDataloader: UserSubscriptionOverviewDataloader,
+    private emailQualityDataloader: UserEmailQualityDataloader
   ) {}
 
   @ResolveField(() => UserAddress, { nullable: true })
@@ -48,9 +56,11 @@ export class SensitiveDataUserResolver {
 
   @ResolveField(() => [String])
   public async permissions(
-    @CurrentUser() user: UserSession | undefined,
+    @CurrentUser() session: AuthSession | undefined,
     @Parent() { id }: SensitiveDataUser
   ) {
+    const user = userSessionOf(session);
+
     if (user?.user.id === id) {
       return user.roles.flatMap(r => r.permissionIDs);
     }
@@ -73,5 +83,18 @@ export class SensitiveDataUserResolver {
   @ResolveField(() => [UserSubscriptionOverview])
   public async subscriptionOverview(@Parent() { id }: SensitiveDataUser) {
     return await this.subscriptionOverviewDataloader.load(id);
+  }
+
+  @ResolveField(() => UserEmailQualityModel, { nullable: true })
+  public async emailQuality(@Parent() { id }: SensitiveDataUser) {
+    return await this.emailQualityDataloader.load(id);
+  }
+
+  @ResolveField(() => Boolean, {
+    description:
+      'Whether the account signs in with the We.Publish login. We.Publish manages it, so it cannot be changed or deleted.',
+  })
+  public managedByWepublishLogin(@Parent() user: PUser) {
+    return isManagedByWepublishLogin(user);
   }
 }

@@ -1,6 +1,5 @@
 import nx from '@nx/eslint-plugin';
 import stylistic from '@stylistic/eslint-plugin';
-import eslintPluginStorybook from 'eslint-plugin-storybook';
 import eslintPluginUnusedImports from 'eslint-plugin-unused-imports';
 import globals from 'globals';
 
@@ -28,8 +27,21 @@ export const reactCompilerRules = level => ({
   'react-hooks/incompatible-library': level === 'off' ? 'off' : 'warn',
 });
 
+export const restrictedImportPaths = [
+  {
+    name: '@mui/material',
+    importNames: ['styled'],
+    message: "Please import 'styled' from '@emotion/styled' instead.",
+  },
+  {
+    name: '@wepublish/user/api',
+    importNames: ['SensitiveDataUser'],
+    message:
+      "Please only import 'SensitiveDataUser' when the sensitive data absolutely is required. Otherwise use `User` instead.",
+  },
+];
+
 export default [
-  ...eslintPluginStorybook.configs['flat/recommended'],
   ...nx.configs['flat/base'],
   {
     plugins: {
@@ -58,11 +70,22 @@ export default [
           // Nx 21+ also checks CommonJS require() calls; this pre-existing
           // import in the apps' next.config.js files was not checked before
           // the upgrade.
-          allow: ['../../libs/utils/website/src/lib/next.config'],
+          allow: [
+            '../../libs/utils/website/src/next/next.config',
+            '../../../vitest.shared.ts',
+          ],
           depConstraints: [
             {
               sourceTag: '*',
               onlyDependOnLibsWithTags: ['*'],
+            },
+            {
+              sourceTag: 'scope:runtime-shared',
+              notDependOnLibsWithTags: ['scope:api-only'],
+            },
+            {
+              sourceTag: 'scope:website',
+              bannedExternalImports: ['next', 'next/*'],
             },
           ],
         },
@@ -70,19 +93,7 @@ export default [
       'no-restricted-imports': [
         'error',
         {
-          paths: [
-            {
-              name: '@mui/material',
-              importNames: ['styled'],
-              message: "Please import 'styled' from '@emotion/styled' instead.",
-            },
-            {
-              name: '@wepublish/user/api',
-              importNames: ['SensitiveDataUser'],
-              message:
-                "Please only import 'SensitiveDataUser' when the sensitive data absolutely is required. Otherwise use `User` instead.",
-            },
-          ],
+          paths: restrictedImportPaths,
         },
       ],
     },
@@ -141,7 +152,6 @@ export default [
       'libs/editor/api/src/lib/gql/**',
       'libs/website/api/src/lib/gql/**',
       'libs/peering/api/src/lib/remote/graphql.ts',
-      'libs/testing/src/graphql/graphql-public.ts',
     ],
   },
 ];

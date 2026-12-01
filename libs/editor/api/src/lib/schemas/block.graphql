@@ -1,4 +1,22 @@
+fragment FullBlockTiming on BlockTiming {
+  from
+  to
+  weekdays
+  timeOfDay {
+    from
+    to
+  }
+}
+
 fragment BlockWithoutTeaser on BlockContent {
+  ... on BaseBlock {
+    shouldDisplay
+
+    timing {
+      ...FullBlockTiming
+    }
+  }
+
   __typename
 
   ... on TitleBlock {
@@ -295,7 +313,30 @@ fragment BlockWithoutTeaser on BlockContent {
     goodieMinValue
     goodieMinValueAppliesToUpgrade
     hideRepeatGoodieOnUpgrade
+    showGiftCodeRedemption
+    giftCodeRedemptionPageId
+    giftCodeRedemptionLinkText
     type
+  }
+
+  ... on RedeemGiftCodeBlock {
+    disabled
+    blockStyle
+    blockStyleName
+    type
+    fields
+  }
+
+  ... on GiftCodeOffersBlock {
+    disabled
+    blockStyle
+    blockStyleName
+    type
+    fields
+    giftCodeOfferIds
+    defaultGiftCodeOfferId
+    showDiscountCodes
+    askRecipientName
   }
 
   ... on MailchimpFormBlock {
@@ -431,6 +472,14 @@ fragment FullTeaser on Teaser {
 }
 
 fragment FullBlock on BlockContent {
+  ... on BaseBlock {
+    shouldDisplay
+
+    timing {
+      ...FullBlockTiming
+    }
+  }
+
   ...BlockWithoutTeaser
 
   ... on TeaserGridFlexBlock {

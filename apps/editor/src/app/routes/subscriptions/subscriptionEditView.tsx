@@ -51,7 +51,6 @@ import {
   CanGetSubscriptions,
 } from '@wepublish/permissions';
 import {
-  ALL_PAYMENT_PERIODICITIES,
   createCheckedPermissionComponent,
   CurrencyInput,
   DatePicker,
@@ -69,10 +68,11 @@ import {
   toggleRequiredLabel,
   useActionMailQuestion,
   useAuthorisation,
+  useFeature,
   UserSearch,
   UserSubscriptionDeactivatePanel,
 } from '@wepublish/ui/editor';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import {
@@ -87,6 +87,10 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { z } from 'zod';
 
 import { ReactivateSubscriptionModal } from './reactivateSubscriptionModal';
+import {
+  periodicityForPlan,
+  selectablePeriodicities,
+} from './subscription-periodicity';
 
 const Button = styled(RButton)`
   margin-top: 8px;
@@ -131,6 +135,25 @@ export interface SubscriptionEditViewProps {
   onSave?(subscription: FullSubscriptionFragment): void;
 }
 
+/** «2026-11-14T00:00:00.000Z» (a database day) → that calendar day, local midnight. */
+const localDayOf = (value: string | null | undefined): Date | null => {
+  if (!value) {
+    return null;
+  }
+
+  const [year, month, day] = value.slice(0, 10).split('-').map(Number);
+
+  return new Date(year!, month! - 1, day!);
+};
+
+/** A picked calendar day → «2026-11-14T00:00:00.000Z», how the API stores days. */
+const dbDayOf = (date: Date | null | undefined): string | null =>
+  date ?
+    `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(
+      date.getDate()
+    ).padStart(2, '0')}T00:00:00.000Z`
+  : null;
+
 const EMPTY_SUBSCRIPTION = {
   user: null as FullUserFragment | null,
   memberPlan: undefined as FullMemberPlanFragment | undefined,
@@ -139,6 +162,7 @@ const EMPTY_SUBSCRIPTION = {
   monthlyAmount: 500,
   autoRenew: false,
   startsAt: new Date(),
+  firstPrintIssueFrom: null as Date | null,
   paidUntil: null as Date | null,
   properties: [] as PropertyInput[],
   deactivation: null as DeactivationFragment | null,
@@ -170,6 +194,9 @@ const periodMinAmountOf = (
 
 function SubscriptionEditView({ onClose, onSave }: SubscriptionEditViewProps) {
   const { t } = useTranslation();
+  const printExport = useFeature('print-export');
+  const formId = useId();
+  const labelId = (field: string) => `${formId}-${field}-label`;
   const navigate = useNavigate();
   const params = useParams();
   const location = useLocation();
@@ -201,6 +228,7 @@ function SubscriptionEditView({ onClose, onSave }: SubscriptionEditViewProps) {
       monthlyAmount: z.number(),
       autoRenew: z.boolean(),
       startsAt: z.date(),
+      firstPrintIssueFrom: z.date().nullish(),
       paidUntil: z.date().nullish(),
       properties: z.array(z.custom<PropertyInput>()),
       deactivation: z.custom<DeactivationFragment>().nullish(),
@@ -253,6 +281,14 @@ function SubscriptionEditView({ onClose, onSave }: SubscriptionEditViewProps) {
     });
 
   const [canRevertUpgrade, setCanRevertUpgrade] = useState(false);
+  const [pendingPaymentMethodChange, setPendingPaymentMethodChange] =
+    useState<FullSubscriptionFragment['pendingPaymentMethodChange']>(null);
+
+  const showImported = useFeature('legacy-subscriptions');
+  const [imported, setImported] = useState<{
+    importedAt: string;
+    legacy: boolean;
+  } | null>(null);
 
   const loadSubscription = useCallback(async () => {
     try {
@@ -264,6 +300,17 @@ function SubscriptionEditView({ onClose, onSave }: SubscriptionEditViewProps) {
         const subscription = data?.subscription;
 
         setCanRevertUpgrade(!!subscription?.canRevertUpgrade);
+        setPendingPaymentMethodChange(
+          subscription?.pendingPaymentMethodChange ?? null
+        );
+        setImported(
+          subscription?.importedAt ?
+            {
+              importedAt: subscription.importedAt,
+              legacy: subscription.legacy,
+            }
+          : null
+        );
 
         if (subscription) {
           return {
@@ -274,6 +321,7 @@ function SubscriptionEditView({ onClose, onSave }: SubscriptionEditViewProps) {
             monthlyAmount: subscription.monthlyAmount,
             autoRenew: subscription.autoRenew,
             startsAt: new Date(subscription.startsAt),
+            firstPrintIssueFrom: localDayOf(subscription.firstPrintIssueFrom),
             paidUntil:
               subscription.paidUntil ? new Date(subscription.paidUntil) : null,
             paymentMethod: subscription.paymentMethod,
@@ -502,6 +550,8 @@ function SubscriptionEditView({ onClose, onSave }: SubscriptionEditViewProps) {
           variables: {
             id,
             ...inputBase,
+            // a calendar day, stored like a print issue's ship day
+            firstPrintIssueFrom: dbDayOf(subscription.firstPrintIssueFrom),
             userID: user?.id,
             paymentMethodID: paymentMethod.id,
             memberPlanID: memberPlan.id,
@@ -714,7 +764,10 @@ function SubscriptionEditView({ onClose, onSave }: SubscriptionEditViewProps) {
 
   return (
     <TableWrapper>
-      <form onSubmit={handleSubmit(handleSave)}>
+      <form
+        noValidate
+        onSubmit={handleSubmit(handleSave)}
+      >
         <SingleViewTitle
           loading={isCreating || isUpdating}
           disabled={isDisabled || isDeactivated}
@@ -786,6 +839,29 @@ function SubscriptionEditView({ onClose, onSave }: SubscriptionEditViewProps) {
             </Alert>
           )}
 
+          {showImported && imported && (
+            <Alert severity="info">
+              {t(
+                imported.legacy ?
+                  'userSubscriptionEdit.imported.legacy'
+                : 'userSubscriptionEdit.imported.paidHere',
+                { date: new Date(imported.importedAt) }
+              )}
+            </Alert>
+          )}
+
+          {pendingPaymentMethodChange && (
+            <Alert severity="info">
+              {t('userSubscriptionEdit.paymentMethodChange.pending', {
+                paymentMethod: pendingPaymentMethodChange.paymentMethod.name,
+                waitingFor: t(
+                  `userSubscriptionEdit.paymentMethodChange.waitingFor.${pendingPaymentMethodChange.kind}`
+                ),
+                expiresAt: new Date(pendingPaymentMethodChange.expiresAt),
+              })}
+            </Alert>
+          )}
+
           <Columns>
             <Card>
               <CardHeader title={t('subscriptionEditView.detailsTitle')} />
@@ -794,7 +870,7 @@ function SubscriptionEditView({ onClose, onSave }: SubscriptionEditViewProps) {
                 <FormFields>
                   <TwoUp>
                     <div>
-                      <FormLabel>
+                      <FormLabel id={labelId('user')}>
                         {user?.id ?
                           <Link
                             to={`/users/edit/${user.id}`}
@@ -819,6 +895,7 @@ function SubscriptionEditView({ onClose, onSave }: SubscriptionEditViewProps) {
                         render={({ field, fieldState: { error } }) => (
                           <>
                             <UserSearch
+                              aria-labelledby={labelId('user')}
                               name={field.name}
                               user={field.value}
                               disableClearable
@@ -836,21 +913,20 @@ function SubscriptionEditView({ onClose, onSave }: SubscriptionEditViewProps) {
                     </div>
 
                     <div>
-                      <FormLabel>
+                      <FormLabel
+                        id={labelId('memberPlan')}
+                        required
+                      >
                         {memberPlan?.id ?
                           <Link
                             to={`/memberplans/edit/${memberPlan?.id}`}
                             target="_blank"
                           >
-                            {toggleRequiredLabel(
-                              t('userSubscriptionEdit.selectMemberPlan')
-                            )}
+                            {t('userSubscriptionEdit.selectMemberPlan')}
                             <ExternalLinkIcon />
                           </Link>
-                        : <Typography>
-                            {toggleRequiredLabel(
-                              t('userSubscriptionEdit.selectMemberPlan')
-                            )}
+                        : <Typography component="span">
+                            {t('userSubscriptionEdit.selectMemberPlan')}
                           </Typography>
                         }
                       </FormLabel>
@@ -871,17 +947,26 @@ function SubscriptionEditView({ onClose, onSave }: SubscriptionEditViewProps) {
                                 return;
                               }
 
+                              // The plan decides the periodicity: a new
+                              // subscription takes its default, an existing
+                              // one keeps its own while the plan offers it.
+                              const planPeriodicity = periodicityForPlan(
+                                chosen,
+                                paymentPeriodicity,
+                                { isNew: !id }
+                              );
                               const planPeriodMin =
                                 chosen.periodicityPricing?.find(
-                                  price =>
-                                    price.periodicity === paymentPeriodicity
+                                  price => price.periodicity === planPeriodicity
                                 )?.amountMin;
 
                               field.onChange(chosen);
+                              setValue('paymentPeriodicity', planPeriodicity);
                               setValue(
                                 'monthlyAmount',
                                 planPeriodMin != null ?
-                                  planPeriodMin / periodicityMonths
+                                  planPeriodMin /
+                                    PAYMENT_PERIODICITY_MONTHS[planPeriodicity]
                                 : getMonthlyEquivalentRange(
                                     chosen.periodicityPricing
                                   ).amountPerMonthMin
@@ -901,6 +986,10 @@ function SubscriptionEditView({ onClose, onSave }: SubscriptionEditViewProps) {
                             error={Boolean(error)}
                             helperText={error?.message}
                             fullWidth
+                            required
+                            slotProps={{
+                              select: { labelId: labelId('memberPlan') },
+                            }}
                           >
                             {memberPlans.map(mp => (
                               <MenuItem
@@ -932,10 +1021,11 @@ function SubscriptionEditView({ onClose, onSave }: SubscriptionEditViewProps) {
 
                   <TwoUp>
                     <div>
-                      <FormLabel>
-                        {toggleRequiredLabel(
-                          t('memberPlanList.paymentPeriodicities')
-                        )}
+                      <FormLabel
+                        id={labelId('paymentPeriodicity')}
+                        required
+                      >
+                        {t('memberPlanList.paymentPeriodicities')}
                       </FormLabel>
 
                       <Controller
@@ -954,8 +1044,17 @@ function SubscriptionEditView({ onClose, onSave }: SubscriptionEditViewProps) {
                             error={Boolean(error)}
                             helperText={error?.message}
                             fullWidth
+                            required
+                            slotProps={{
+                              select: {
+                                labelId: labelId('paymentPeriodicity'),
+                              },
+                            }}
                           >
-                            {ALL_PAYMENT_PERIODICITIES.map(pp => (
+                            {selectablePeriodicities(
+                              memberPlan,
+                              paymentPeriodicity
+                            ).map(pp => (
                               <MenuItem
                                 key={pp}
                                 value={pp}
@@ -969,7 +1068,7 @@ function SubscriptionEditView({ onClose, onSave }: SubscriptionEditViewProps) {
                     </div>
 
                     <div>
-                      <FormLabel>
+                      <FormLabel id={labelId('monthlyAmount')}>
                         {toggleRequiredLabel(
                           t('userSubscriptionEdit.periodAmount')
                         )}
@@ -981,6 +1080,7 @@ function SubscriptionEditView({ onClose, onSave }: SubscriptionEditViewProps) {
                         render={({ field, fieldState: { error } }) => (
                           <>
                             <CurrencyInput
+                              aria-labelledby={labelId('monthlyAmount')}
                               name={field.name}
                               currency={currency}
                               centAmount={periodAmount}
@@ -1017,10 +1117,11 @@ function SubscriptionEditView({ onClose, onSave }: SubscriptionEditViewProps) {
                   </TwoUp>
 
                   <div>
-                    <FormLabel>
-                      {toggleRequiredLabel(
-                        t('userSubscriptionEdit.paymentMethod')
-                      )}
+                    <FormLabel
+                      id={labelId('paymentMethod')}
+                      required
+                    >
+                      {t('userSubscriptionEdit.paymentMethod')}
                     </FormLabel>
 
                     <Controller
@@ -1045,6 +1146,10 @@ function SubscriptionEditView({ onClose, onSave }: SubscriptionEditViewProps) {
                           error={Boolean(error)}
                           helperText={error?.message}
                           fullWidth
+                          required
+                          slotProps={{
+                            select: { labelId: labelId('paymentMethod') },
+                          }}
                         >
                           {paymentMethods.map(pm => (
                             <MenuItem
@@ -1069,7 +1174,7 @@ function SubscriptionEditView({ onClose, onSave }: SubscriptionEditViewProps) {
                 <FormFields>
                   <TwoUp>
                     <div>
-                      <FormLabel>
+                      <FormLabel id={labelId('startsAt')}>
                         {t('userSubscriptionEdit.startsAt')}
                       </FormLabel>
 
@@ -1078,6 +1183,7 @@ function SubscriptionEditView({ onClose, onSave }: SubscriptionEditViewProps) {
                         name="startsAt"
                         render={({ field, fieldState: { error } }) => (
                           <DatePicker
+                            aria-labelledby={labelId('startsAt')}
                             value={field.value ?? null}
                             disabled={
                               isDisabled ||
@@ -1095,13 +1201,16 @@ function SubscriptionEditView({ onClose, onSave }: SubscriptionEditViewProps) {
 
                     <div>
                       <FormLabel>
-                        {t('userSubscriptionEdit.paidUntil')}{' '}
+                        <span id={labelId('paidUntil')}>
+                          {t('userSubscriptionEdit.paidUntil')}
+                        </span>{' '}
                         <InfoTooltip
                           text={t('userSubscriptionEdit.paidUntilInfo')}
                         />
                       </FormLabel>
 
                       <DatePicker
+                        aria-labelledby={labelId('paidUntil')}
                         value={paidUntil ?? null}
                         disabled
                         onChange={() => undefined}
@@ -1109,6 +1218,35 @@ function SubscriptionEditView({ onClose, onSave }: SubscriptionEditViewProps) {
                       />
                     </div>
                   </TwoUp>
+
+                  {printExport && (
+                    <div>
+                      <FormLabel>
+                        <span id={labelId('firstPrintIssueFrom')}>
+                          {t('userSubscriptionEdit.firstPrintIssueFrom')}
+                        </span>{' '}
+                        <InfoTooltip
+                          text={t(
+                            'userSubscriptionEdit.firstPrintIssueFromInfo'
+                          )}
+                        />
+                      </FormLabel>
+
+                      <Controller
+                        control={control}
+                        name="firstPrintIssueFrom"
+                        render={({ field }) => (
+                          <DatePicker
+                            aria-labelledby={labelId('firstPrintIssueFrom')}
+                            value={field.value ?? null}
+                            disabled={isDisabled || isDeactivated}
+                            onChange={value => field.onChange(value ?? null)}
+                            fullWidth
+                          />
+                        )}
+                      />
+                    </div>
+                  )}
 
                   {isTrialMemberPlan && isTrialSubscription && (
                     <Alert

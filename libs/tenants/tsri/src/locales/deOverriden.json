@@ -1,0 +1,46 @@
+{
+  "teaser": {
+    "author": {
+      "text": "<TeaserAuthorTextWrapper>Von </TeaserAuthorTextWrapper><TeaserAuthorWrapper>{authors}</TeaserAuthorWrapper>"
+    }
+  },
+  "event": {
+    "filter": {
+      "today": "Heute",
+      "tomorrow": "Morgen",
+      "next7": "Nächste 7 Tage",
+      "next30": "Nächste 30 Tage",
+      "upcoming": "Alle bevorstehenden",
+      "reset": "Filter zurücksetzen"
+    },
+    "empty": {
+      "today": "Heute gibt es keine Veranstaltungen zum Anzeigen.",
+      "tomorrow": "Morgen gibt es keine Veranstaltungen zum Anzeigen.",
+      "next7": "In den nächsten 7 Tagen gibt es keine Veranstaltungen zum Anzeigen.",
+      "next30": "In den nächsten 30 Tagen gibt es keine Veranstaltungen zum Anzeigen.",
+      "upcoming": "Es gibt keine bevorstehenden Veranstaltungen zum Anzeigen.",
+      "all": "Es gibt keine Veranstaltungen zum Anzeigen.",
+      "custom": "Im gewählten Zeitraum gibt es keine Veranstaltungen zum Anzeigen."
+    }
+  },
+  "tsri": {
+    "membership": {
+      "perMonth": "/ Monat",
+      "billedPeriodically": "{price}/{unit}, {timeline} abgerechnet",
+      "billedMonthly": "monatlich abgerechnet",
+      "select": "Auswählen",
+      "selected": "Ausgewählt",
+      "selectedPlan": "Deine Mitgliedschaft",
+      "customAmount": "+ eigenen Betrag festlegen",
+      "summary": "Deine Wahl: {memberPlan} für {price}/{unit} — jederzeit änderbar",
+      "transactionFee": "Ich übernehme die 2% Bearbeitungsgebühr, damit der ganze Betrag bei Tsüri ankommt",
+      "submit": "Weiter",
+      "benefits": {
+        "label": "Deine Vorteile",
+        "cancellable": "Jederzeit kündbar",
+        "securePayment": "Sichere Zahlung",
+        "instantAccess": "Sofort freigeschaltet"
+      }
+    }
+  }
+}

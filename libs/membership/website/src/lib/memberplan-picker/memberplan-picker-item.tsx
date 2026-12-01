@@ -110,6 +110,8 @@ export const MemberPlanItem = forwardRef<
       name,
       slug,
       shortDescription,
+      description,
+      image,
       periodicityPricing,
       paymentPeriodicity,
       showPeriodicity,
@@ -227,6 +229,11 @@ export const MemberPlanItem = forwardRef<
                 ),
                 offerPeriodicity: cheapestOffer.periodicity,
                 offerExactAmount: cheapestOfferFixed,
+                minPrice: formatCurrency(
+                  cheapestOffer.amountMin / 100,
+                  currency,
+                  locale
+                ),
               })}
             </MemberPlanItemPrice>
 
