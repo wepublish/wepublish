@@ -2,7 +2,6 @@ import { ApolloClient } from '@apollo/client';
 import { useApolloClient, useMutation } from '@apollo/client/react';
 import { useNavigate } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
-import { GiftCodePurchasedAlert } from '@wepublish/membership/website';
 import {
   ConfirmEmailChangeDocument,
   FeaturesDocument,
@@ -129,8 +128,6 @@ function ProfilePageComponent({ className, ...props }: ProfilePageProps) {
       )}
 
       {confirmError && <Alert severity="error">{confirmError.message}</Alert>}
-
-      <GiftCodePurchasedAlert />
 
       <ProfileSubscriptions className={className} />
 

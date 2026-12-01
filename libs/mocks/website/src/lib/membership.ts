@@ -291,6 +291,8 @@ export const mockGiftCodeOffer = ({
     currency: Currency.Chf,
   },
   paymentMethods,
+  issueBeforePayment: false,
+  redeemBeforePayment: false,
   successPage: null,
   failPage: null,
   ...definedOnly(overrides),

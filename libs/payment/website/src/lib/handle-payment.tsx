@@ -244,11 +244,14 @@ export const usePurchaseGiftCode = (
     async (
       offer:
         Pick<FullGiftCodeOfferFragment, 'successPage' | 'failPage'> | undefined,
+      info: string,
       ...callbackParams: Parameters<typeof result>
     ) => {
-      const successUrl = relativeToAbsolute(
-        offer?.successPage?.url ?? '/profile?giftCode=purchased'
+      const success = new URL(
+        relativeToAbsolute(offer?.successPage?.url ?? '/profile')
       );
+      success.searchParams.set('info', info);
+      const successUrl = success.toString();
       const failUrl = relativeToAbsolute(offer?.failPage?.url ?? '/profile');
 
       setRedirectPages({

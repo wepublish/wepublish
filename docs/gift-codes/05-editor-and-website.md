@@ -270,10 +270,12 @@ the optional `giftCodeRedemptionUrl` and `giftCodeRedemptionText`.
   `libs/payment/website/src/lib/handle-payment.tsx` and mounts `PaymentForm`,
   so Stripe, Payrexx, Mollie and immediately paid (CHF 0) purchases redirect
   like subscribing. Success goes to the selected offer's `successPage`, or
-  else `/profile?giftCode=purchased`, where `GiftCodePurchasedAlert` (on
-  both profile pages) thanks the buyer and says the voucher follows by e-mail
-  once paid. Failure goes to the offer's `failPage`, or else `/profile`, with
-  `?error=`. The editor sets both pages in the offer's "Redirects" section.
+  else `/profile`, with `?info=` set to a thank-you that says whether the
+  code is redeemable now, visible now or follows the payment
+  (`giftCode.purchase.ordered.*`). `withErrorSnackbar`, which the tenant
+  apps wrap themselves in, shows `?info=` as an info toast and `?error=` as an
+  error toast. Failure goes to the offer's `failPage`, or else `/profile`,
+  with `?error=`.
 - The register-then-act schema handling is shared by both forms in
   `gift-code-register-schema.ts`.
 
@@ -318,6 +320,6 @@ The buyer's codes are not on the profile yet. What that step can use:
   once a code is issued, and `[]` while the feature is off. Calling
   `checkInvoiceStatus(invoiceId)` for unpaid codes (`ordered`, or `issued`
   with `paid` false) picks up a payment whose webhook has not arrived yet.
-- Purchases without a success page come back to `/profile?giftCode=purchased` with `invoiceId`,
+- Purchases come back with `?info=` and the API's `invoiceId`,
   `amount`, `currency` and `sellableKind=giftCode` added
   ([03-payments.md](03-payments.md#paymentsservice-paymentsservicets)).

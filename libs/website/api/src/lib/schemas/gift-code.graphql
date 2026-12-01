@@ -17,6 +17,8 @@ fragment FullGiftCodeOffer on GiftCodeOffer {
   paymentMethods {
     ...FullPaymentMethod
   }
+  issueBeforePayment
+  redeemBeforePayment
   successPage {
     url
   }

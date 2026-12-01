@@ -50,10 +50,18 @@ const monthly = mockGiftCodeOffer({
 
 const redirectUrl = (path: string) => `${window.location.origin}${path}`;
 
+const withInfo = (path: string, key: string) =>
+  `${redirectUrl(path)}?${new URLSearchParams({ info: t(key) })}`;
+
+const afterPayment = withInfo(
+  '/profile',
+  'giftCode.purchase.ordered.afterPayment'
+);
+
 const purchase = (variables: Record<string, unknown>) =>
   mockOperation(PurchaseGiftCodeDocument, {
     variables: {
-      successURL: redirectUrl('/profile?giftCode=purchased'),
+      successURL: afterPayment,
       failureURL: redirectUrl('/profile'),
       ...variables,
     },
@@ -134,11 +142,7 @@ describe('GiftCodePurchaseContainer', () => {
     );
     await user.click(buyButton(120));
 
-    await waitFor(() =>
-      expect(window.location.href).toBe(
-        redirectUrl('/profile?giftCode=purchased')
-      )
-    );
+    await waitFor(() => expect(window.location.href).toBe(afterPayment));
   });
 
   it('asks for the recipient only when the block wants it', async () => {
@@ -161,11 +165,7 @@ describe('GiftCodePurchaseContainer', () => {
 
     await user.click(buyButton(120));
 
-    await waitFor(() =>
-      expect(window.location.href).toBe(
-        redirectUrl('/profile?giftCode=purchased')
-      )
-    );
+    await waitFor(() => expect(window.location.href).toBe(afterPayment));
   });
 
   it("sends the buyer to the offer's own pages after paying", async () => {
@@ -182,7 +182,10 @@ describe('GiftCodePurchaseContainer', () => {
           recipientName: null,
           discountCode: null,
           paymentMethodId: card.id,
-          successURL: redirectUrl('/danke'),
+          successURL: withInfo(
+            '/danke',
+            'giftCode.purchase.ordered.afterPayment'
+          ),
           failureURL: redirectUrl('/schade'),
         }),
       ],
@@ -192,9 +195,43 @@ describe('GiftCodePurchaseContainer', () => {
     await user.click(buyButton(120));
 
     await waitFor(() =>
-      expect(window.location.href).toBe(redirectUrl('/danke'))
+      expect(window.location.href).toBe(
+        withInfo('/danke', 'giftCode.purchase.ordered.afterPayment')
+      )
     );
   });
+
+  it.each([
+    [{ issueBeforePayment: true }, 'giftCode.purchase.ordered.visible'],
+    [
+      { issueBeforePayment: true, redeemBeforePayment: true },
+      'giftCode.purchase.ordered.redeemable',
+    ],
+  ])(
+    'tells the buyer what they can do with the code (%o)',
+    async (flags, key) => {
+      const user = userEvent.setup();
+      const early = mockGiftCodeOffer({ ...yearly, ...flags });
+      renderContainer(
+        [
+          purchase({
+            offerId: early.id,
+            recipientName: null,
+            discountCode: null,
+            paymentMethodId: card.id,
+            successURL: withInfo('/profile', key),
+          }),
+        ],
+        { offers: [early] }
+      );
+
+      await user.click(buyButton(120));
+
+      await waitFor(() =>
+        expect(window.location.href).toBe(withInfo('/profile', key))
+      );
+    }
+  );
 
   it('lets the buyer leave the recipient name empty', async () => {
     const user = userEvent.setup();
@@ -209,11 +246,7 @@ describe('GiftCodePurchaseContainer', () => {
 
     await user.click(buyButton(120));
 
-    await waitFor(() =>
-      expect(window.location.href).toBe(
-        redirectUrl('/profile?giftCode=purchased')
-      )
-    );
+    await waitFor(() => expect(window.location.href).toBe(afterPayment));
   });
 
   it('keeps the buy button enabled for a logged-in buyer while a challenge loads', () => {
@@ -257,11 +290,7 @@ describe('GiftCodePurchaseContainer', () => {
     );
     await user.click(buyButton(15));
 
-    await waitFor(() =>
-      expect(window.location.href).toBe(
-        redirectUrl('/profile?giftCode=purchased')
-      )
-    );
+    await waitFor(() => expect(window.location.href).toBe(afterPayment));
   });
 
   it('hides the discount code when the block does not show it', async () => {
@@ -335,11 +364,7 @@ describe('GiftCodePurchaseContainer', () => {
     await user.click(buyButton(120));
 
     await waitFor(() => expect(setToken).toHaveBeenCalledTimes(1));
-    await waitFor(() =>
-      expect(window.location.href).toBe(
-        redirectUrl('/profile?giftCode=purchased')
-      )
-    );
+    await waitFor(() => expect(window.location.href).toBe(afterPayment));
   });
 
   it('redirects to the fail page with the message when buying fails', async () => {
@@ -352,7 +377,7 @@ describe('GiftCodePurchaseContainer', () => {
             recipientName: null,
             discountCode: null,
             paymentMethodId: card.id,
-            successURL: redirectUrl('/profile?giftCode=purchased'),
+            successURL: afterPayment,
             failureURL: redirectUrl('/profile'),
           },
           errors: [{ message: 'Card declined' }],

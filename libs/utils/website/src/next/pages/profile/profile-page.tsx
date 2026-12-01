@@ -1,5 +1,4 @@
 import { useMutation } from '@apollo/client/react';
-import { GiftCodePurchasedAlert } from '@wepublish/membership/website';
 import { useApolloClient } from '@apollo/client/react';
 import { PersonalDataFormContainer } from '@wepublish/user/website';
 import {
@@ -71,8 +70,6 @@ function ProfilePage({ className, ...props }: ProfilePageProps) {
       )}
 
       {confirmError && <Alert severity="error">{confirmError.message}</Alert>}
-
-      <GiftCodePurchasedAlert />
 
       <ProfileSubscriptions className={className} />
 

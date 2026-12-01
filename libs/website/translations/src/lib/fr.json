@@ -553,7 +553,11 @@
       "submit": "Acheter le cadeau pour {amount}",
       "yourDetails": "Vos coordonnées",
       "yourDetailsHint": "Nous créons votre compte avec ces informations. Le bon cadeau sera envoyé à cette adresse e-mail.",
-      "success": "Merci pour votre cadeau ! Dès réception du paiement, nous vous enverrons le bon cadeau par e-mail."
+      "ordered": {
+        "afterPayment": "Merci pour votre cadeau ! Dès réception du paiement, vous trouverez le code cadeau dans votre profil.",
+        "visible": "Merci pour votre cadeau ! Vous trouverez le code cadeau dans votre profil. Il pourra être utilisé dès réception du paiement.",
+        "redeemable": "Merci pour votre cadeau ! Vous trouverez le code cadeau dans votre profil, il peut être utilisé tout de suite."
+      }
     }
   }
 }
