@@ -9,7 +9,9 @@ import { BuilderBlockStyleProps } from '@wepublish/website/builder';
  * three on wider screens, in line with those grids; on phones the next cover
  * peeks in on the right.
  */
-export const ZwoelfTeaserSlider = (props: BuilderBlockStyleProps['TeaserSlider']) => {
+export const ZwoelfTeaserSlider = (
+  props: BuilderBlockStyleProps['TeaserSlider']
+) => {
   const theme = useTheme();
 
   return (

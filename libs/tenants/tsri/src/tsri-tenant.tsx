@@ -116,7 +116,15 @@ export const tsriTenant: WebsiteTenantConfig = {
       ImageSlider: TsriImageSlider,
     },
     date: { format: dateFormatter },
-    meta: { siteTitle: 'Tsri' },
+    meta: {
+      siteTitle: 'Tsri',
+      // No signup page here: new readers register on the membership page.
+      pages: {
+        login: '/login',
+        signup: '/mitmachen',
+        membership: '/mitmachen',
+      },
+    },
   },
   blockStyles: uniq([
     ...Object.values(TsriLayoutType),

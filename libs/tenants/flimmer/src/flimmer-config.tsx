@@ -37,7 +37,15 @@ export const flimmerConfig: WebsiteTenantConfig = {
       Title: FlimmerTitle,
     },
     date: { format: dateFormatter },
-    meta: { siteTitle: 'Flimmer' },
+    meta: {
+      siteTitle: 'Flimmer',
+      // No signup page here: new readers register on the membership page.
+      pages: {
+        login: '/login',
+        signup: '/mitmachen',
+        membership: '/mitmachen',
+      },
+    },
   },
   translations: {
     lng: 'de',

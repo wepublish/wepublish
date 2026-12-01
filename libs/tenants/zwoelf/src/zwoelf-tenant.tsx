@@ -35,7 +35,15 @@ export const zwoelfTenant: WebsiteTenantConfig = {
     GoodiePicker: ZwoelfGoodiePicker,
     SubscribeSummary: ZwoelfSubscribeSummary,
     date: { format: dateFormatter },
-    meta: { siteTitle: 'Zwölf' },
+    meta: {
+      siteTitle: 'Zwölf',
+      // No signup page here: new readers register on the membership page.
+      pages: {
+        login: '/login',
+        signup: '/mitmachen',
+        membership: '/mitmachen',
+      },
+    },
   },
   translations: {
     lng: 'de',

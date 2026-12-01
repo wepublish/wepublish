@@ -139,6 +139,7 @@ import { BuilderBlockStyleProps } from './block-styles.interface';
 import { BuilderContentWrapperProps } from './content-wrapper.interface';
 import { BuilderTeaserProps } from './teaser.interface';
 import { BuilderPaywallProps } from './paywall.interface';
+import { BuilderEngagementPromptProps } from './engagement-prompt.interface';
 import { BuilderShareProps } from './share.interface';
 import { BuilderTagProps, BuilderTagSEOProps } from './tag.interface';
 import { BuilderTextToIconProps } from './text-to-icon.interface';
@@ -204,6 +205,7 @@ export type WebsiteBuilderProps = {
   Upgrade: ComponentType<BuilderUpgradeProps>;
   ContentWrapper: ComponentType<BuilderContentWrapperProps>;
   Paywall: ComponentType<BuilderPaywallProps>;
+  EngagementPrompt: ComponentType<BuilderEngagementPromptProps>;
   TextToIcon: ComponentType<BuilderTextToIconProps>;
   Share: ComponentType<BuilderShareProps>;
 
@@ -292,6 +294,8 @@ export type WebsiteBuilderProps = {
   meta: {
     siteTitle: string;
     locale: string;
+    /** Where actions that log in, sign up or ask for a membership lead; they differ between media. */
+    pages: { login: string; signup: string; membership: string };
   };
 
   thirdParty: Partial<{
@@ -356,6 +360,7 @@ const WebsiteBuilderContext = createContext<WebsiteBuilderProps>({
   UserForm: NoComponent,
   ContentWrapper: NoComponent,
   Paywall: NoComponent,
+  EngagementPrompt: NoComponent,
   TextToIcon: NoComponent,
   Share: NoComponent,
 
@@ -451,6 +456,7 @@ const WebsiteBuilderContext = createContext<WebsiteBuilderProps>({
   meta: {
     siteTitle: 'Newsroom Name',
     locale: 'de-CH',
+    pages: { login: '/login', signup: '/signup', membership: '/mitmachen' },
   },
 
   thirdParty: {},
