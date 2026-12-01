@@ -28,6 +28,7 @@ import {
   SubscribeButton,
   SubscribeCancelable,
   SubscribeContinuation,
+  SubscribeMemberPlansHeading,
   SubscribeNarrowSection,
   SubscribePayment,
   subscribeSchema,
@@ -90,6 +91,8 @@ export const Upgrade = ({
   termsOfServiceUrl,
   transactionFee = amount => roundUpTo5Cents((amount * 0.02) / 100) * 100,
   transactionFeeText,
+  giftCodeRedemptionUrl,
+  giftCodeRedemptionText,
 }: BuilderUpgradeProps) => {
   const {
     meta: { locale, siteTitle },
@@ -365,9 +368,21 @@ export const Upgrade = ({
         </UpgradeInformation>
 
         <SubscribeSection area="memberPlans">
-          {availableMemberplans.length > 1 && (
-            <H5 component="h2">{t('subscribe.chooseSubscription')}</H5>
-          )}
+          {giftCodeRedemptionUrl ?
+            <SubscribeMemberPlansHeading>
+              {availableMemberplans.length > 1 && (
+                <H5 component="h2">{t('subscribe.chooseSubscription')}</H5>
+              )}
+
+              <Link href={giftCodeRedemptionUrl}>
+                {giftCodeRedemptionText ||
+                  t('subscribe.giftCodeRedemption.link')}
+              </Link>
+            </SubscribeMemberPlansHeading>
+          : availableMemberplans.length > 1 && (
+              <H5 component="h2">{t('subscribe.chooseSubscription')}</H5>
+            )
+          }
 
           <Controller
             name={'memberPlanId'}

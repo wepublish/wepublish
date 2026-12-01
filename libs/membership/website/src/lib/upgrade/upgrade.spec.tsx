@@ -422,4 +422,23 @@ describe('Upgrade', () => {
       )
     );
   });
+
+  it('links to the gift code redemption like subscribing does', () => {
+    renderUpgrade({
+      giftCodeRedemptionUrl: '/geschenk-einloesen',
+      giftCodeRedemptionText: 'Geschenk erhalten? Hier einlösen.',
+    });
+
+    expect(
+      screen.getByRole('link', { name: 'Geschenk erhalten? Hier einlösen.' })
+    ).toHaveAttribute('href', '/geschenk-einloesen');
+  });
+
+  it('falls back to the default link text', () => {
+    renderUpgrade({ giftCodeRedemptionUrl: '/geschenk-einloesen' });
+
+    expect(
+      screen.getByRole('link', { name: t('subscribe.giftCodeRedemption.link') })
+    ).toHaveAttribute('href', '/geschenk-einloesen');
+  });
 });

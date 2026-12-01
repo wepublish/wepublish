@@ -431,4 +431,6 @@ export type BuilderUpgradeProps = {
   termsOfServiceUrl?: string;
   transactionFee?: (monthlyAmount: number) => number;
   transactionFeeText?: string;
+  giftCodeRedemptionUrl?: string | null;
+  giftCodeRedemptionText?: string | null;
 };
