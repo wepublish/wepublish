@@ -24,9 +24,18 @@ When gift codes are switched on for your medium:
   the voucher goes to this e-mail address.
 - The buy and redeem buttons no longer stay greyed out for readers who are
   logged in.
-- The gift code voucher mail goes out once the payment has arrived and only
-  when the offer has a **Mail when bought** template. Please check that your
-  gift offers have one.
+- **Before payment:** two new settings in each gift offer. **Send the code
+  before payment** mails the voucher right after the order instead of once
+  the payment has arrived. **Redeemable before payment** also lets the code
+  be redeemed straight away; if the order then stays unpaid, the subscription
+  keeps running and the invoice stays open instead of being canceled.
+- **Open gift invoices** now show on the buyer's profile and in the editor on
+  the user's page, which lists all of a person's invoices. In
+  **Gifts → Gift codes**, the payment status links to them.
+- The **Subscribe** block's link to the gift code redemption now also shows
+  when a reader upgrades a subscription.
+- The gift code voucher mail only goes out when the offer has a **Mail when
+  bought** template. Please check that your gift offers have one.
 
 On every website:
 

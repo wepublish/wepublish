@@ -23,9 +23,19 @@ Lorsque les codes cadeaux sont activés pour votre média :
   compte et que le bon cadeau est envoyé à cette adresse e-mail.
 - Les boutons d’achat et d’utilisation ne restent plus grisés pour les lecteurs
   connectés.
-- L’e-mail avec le bon cadeau part dès réception du paiement, et seulement si
-  l’offre a un modèle **E-mail après l’achat**. Vérifiez que vos offres cadeaux en
-  ont un.
+- **Avant le paiement :** deux nouveaux réglages dans chaque offre cadeau.
+  **Envoyer le code avant le paiement** envoie le bon cadeau dès la commande
+  au lieu d’attendre le paiement. **Utilisable avant le paiement** permet en
+  plus d’utiliser le code tout de suite ; si la commande reste impayée,
+  l’abonnement continue et la facture reste ouverte au lieu d’être annulée.
+- **Les factures cadeaux ouvertes** apparaissent désormais dans le profil des
+  acheteurs et, dans l’éditeur, sur la page de la personne, qui liste toutes
+  ses factures. Sous **Cadeaux → Codes cadeaux**, le statut du paiement y
+  mène.
+- Le lien pour utiliser un code cadeau du bloc **S’abonner** apparaît
+  désormais aussi lorsqu’un lecteur passe à un abonnement supérieur.
+- L’e-mail avec le bon cadeau ne part que si l’offre a un modèle **E-mail après
+  l’achat**. Vérifiez que vos offres cadeaux en ont un.
 
 Sur tous les sites :
 

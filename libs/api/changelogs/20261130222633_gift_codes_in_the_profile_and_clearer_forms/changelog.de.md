@@ -23,9 +23,20 @@ Wenn Geschenkcodes für dein Medium eingeschaltet sind:
   erstellt wird und der Gutschein an diese E-Mail-Adresse geht.
 - Die Buttons zum Kaufen und Einlösen bleiben bei eingeloggten Leser:innen
   nicht mehr ausgegraut.
-- Die E-Mail mit dem Gutschein geht raus, sobald die Zahlung eingegangen ist,
-  und nur, wenn im Angebot eine Vorlage für **E-Mail nach dem Kauf** gewählt ist.
-  Prüfe bitte, ob deine Geschenkangebote eine haben.
+- **Vor der Zahlung:** Zwei neue Einstellungen in jedem Geschenkangebot.
+  **Code vor der Zahlung verschicken** schickt den Gutschein direkt nach der
+  Bestellung statt erst nach Zahlungseingang. **Vor der Zahlung einlösbar**
+  lässt den Code zusätzlich sofort einlösen; bleibt die Bestellung danach
+  unbezahlt, läuft das Abo weiter und die Rechnung bleibt offen, statt
+  storniert zu werden.
+- **Offene Geschenk-Rechnungen** erscheinen jetzt im Profil der Käufer:innen
+  und im Editor auf der Seite der Person, die alle ihre Rechnungen auflistet.
+  Unter **Geschenke → Geschenkcodes** führt der Zahlungsstatus dorthin.
+- Der Link zum Einlösen eines Geschenkcodes aus dem Block **Abonnieren** erscheint
+  jetzt auch, wenn Leser:innen ein Abo upgraden.
+- Die E-Mail mit dem Gutschein geht nur raus, wenn im Angebot eine Vorlage für
+  **E-Mail nach dem Kauf** gewählt ist. Prüfe bitte, ob deine Geschenkangebote
+  eine haben.
 
 Auf allen Websites:
 
