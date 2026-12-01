@@ -59,6 +59,7 @@ const setup = () => {
     pay: vi.fn().mockResolvedValue({ id: 'payment-2' }),
     cancel: vi.fn().mockResolvedValue(giftCode({ canceledAt: issuedAt })),
     createByAdmin: vi.fn().mockResolvedValue([giftCode()]),
+    cancelMine: vi.fn().mockResolvedValue(giftCode({ canceledAt: issuedAt })),
     purchasePaymentMethod: vi
       .fn()
       .mockResolvedValue({ id: 'pm-bexio', slug: 'bexio-invoice' }),
@@ -100,6 +101,7 @@ describe('GiftCodeResolver', () => {
     'giftCode',
     'purchaseGiftCode',
     'payGiftCode',
+    'cancelMyGiftCode',
     'cancelGiftCode',
     'createGiftCodes',
   ] as const)('requires the gift-codes feature for %s', method => {
@@ -122,13 +124,23 @@ describe('GiftCodeResolver', () => {
     expect(metadataOf(PERMISSIONS_METADATA_KEY, method)).toEqual([permission]);
   });
 
-  it.each(['myGiftCodes', 'purchaseGiftCode', 'payGiftCode'] as const)(
-    'requires a login for %s',
-    method => {
-      expect(metadataOf(AUTHENTICATED_METADATA_KEY, method)).toBe(true);
-      expect(metadataOf(PERMISSIONS_METADATA_KEY, method)).toBeUndefined();
-    }
-  );
+  it.each([
+    'myGiftCodes',
+    'purchaseGiftCode',
+    'payGiftCode',
+    'cancelMyGiftCode',
+  ] as const)('requires a login for %s', method => {
+    expect(metadataOf(AUTHENTICATED_METADATA_KEY, method)).toBe(true);
+    expect(metadataOf(PERMISSIONS_METADATA_KEY, method)).toBeUndefined();
+  });
+
+  it('lets the session user cancel their own unpaid gift code', async () => {
+    const { resolver, service } = setup();
+
+    await resolver.cancelMyGiftCode('gc-1', session('buyer-1') as never);
+
+    expect(service.cancelMine).toHaveBeenCalledWith('buyer-1', 'gc-1');
+  });
 
   it('passes the paid filter on to the service', async () => {
     const { resolver, service } = setup();

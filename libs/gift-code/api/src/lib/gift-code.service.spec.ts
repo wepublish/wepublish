@@ -1277,4 +1277,55 @@ describe('GiftCodeService', () => {
       });
     });
   });
+
+  describe('cancelMine', () => {
+    it('cancels the unpaid order of the buyer and lets the code follow it', async () => {
+      const { service, prisma, notifier } = setup();
+      prisma.giftCode.findFirst.mockResolvedValue(ownedCode());
+
+      await service.cancelMine('user-1', 'gc-1');
+
+      expect(prisma.giftCode.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: 'gc-1', buyerId: 'user-1' } })
+      );
+      expect(prisma.invoice.updateMany).toHaveBeenCalledWith({
+        where: { id: openInvoice.id, paidAt: null, canceledAt: null },
+        data: { canceledAt: NOW },
+      });
+      expect(notifier.notify).toHaveBeenCalledWith(openInvoice.id);
+    });
+
+    it("refuses another buyer's code", async () => {
+      const { service, prisma } = setup();
+      prisma.giftCode.findFirst.mockResolvedValue(null);
+
+      await expect(service.cancelMine('user-2', 'gc-1')).rejects.toThrow(
+        NotFoundException
+      );
+    });
+
+    it.each([
+      ['a redeemed code', ownedCode({ issuedAt: NOW, redeemedAt: NOW })],
+      ['a canceled code', ownedCode({ canceledAt: NOW })],
+      [
+        'a paid order',
+        ownedCode({
+          invoiceItem: {
+            id: 'item-1',
+            invoices: { ...openInvoice, paidAt: NOW },
+          },
+        }),
+      ],
+      ['a code created by an admin', ownedCode({ invoiceItem: null })],
+    ])('refuses %s', async (_, found) => {
+      const { service, prisma, notifier } = setup();
+      prisma.giftCode.findFirst.mockResolvedValue(found);
+
+      await expect(service.cancelMine('user-1', 'gc-1')).rejects.toThrow(
+        'Gift code cannot be canceled'
+      );
+      expect(prisma.invoice.updateMany).not.toHaveBeenCalled();
+      expect(notifier.notify).not.toHaveBeenCalled();
+    });
+  });
 });

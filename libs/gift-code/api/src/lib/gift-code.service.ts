@@ -243,6 +243,40 @@ export class GiftCodeService {
     });
   }
 
+  async cancelMine(userId: string, id: string) {
+    const giftCode = await this.prisma.giftCode.findFirst({
+      where: { id, buyerId: userId },
+      include: { invoiceItem: { include: { invoices: true } } },
+    });
+
+    if (!giftCode) {
+      throw new NotFoundException(`Gift code ${id} was not found.`);
+    }
+
+    const invoice = giftCode.invoiceItem?.invoices;
+
+    if (
+      giftCode.canceledAt ||
+      giftCode.redeemedAt ||
+      !invoice ||
+      invoice.paidAt ||
+      invoice.canceledAt
+    ) {
+      throw new BadRequestException('Gift code cannot be canceled');
+    }
+
+    const { count } = await this.prisma.invoice.updateMany({
+      where: { id: invoice.id, paidAt: null, canceledAt: null },
+      data: { canceledAt: new Date() },
+    });
+
+    if (count) {
+      await this.invoicePaidNotifier.notify(invoice.id);
+    }
+
+    return this.prisma.giftCode.findUniqueOrThrow({ where: { id } });
+  }
+
   async purchasePaymentMethod(invoiceId: string) {
     const payment = await this.prisma.payment.findFirst({
       where: { invoiceID: invoiceId },

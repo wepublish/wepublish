@@ -132,6 +132,19 @@ export class GiftCodeResolver {
   }
 
   @Feature('gift-codes')
+  @Authenticated()
+  @Mutation(() => GiftCode, {
+    description:
+      'Cancels an unpaid gift code the current user bought, together with its order.',
+  })
+  public cancelMyGiftCode(
+    @Args('id') id: string,
+    @CurrentUser() session: AuthSession
+  ) {
+    return this.giftCodeService.cancelMine(sessionUser(session).id, id);
+  }
+
+  @Feature('gift-codes')
   @Permissions(CanUpdateGiftCodes)
   @Mutation(() => GiftCode, {
     description:
