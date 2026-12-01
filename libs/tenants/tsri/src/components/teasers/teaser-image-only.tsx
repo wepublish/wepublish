@@ -11,8 +11,8 @@ import {
 } from '@wepublish/website/builder';
 import { allPass } from 'ramda';
 
-import { TsriTeaserType } from './tsri-base-teaser';
 import { TeaserImage, TeaserWrapper } from './tsri-teaser';
+import { TsriTeaserType } from './tsri-teaser-type';
 
 export const isTeaserImageOnly = allPass([
   ({ blockStyle }: BuilderTeaserProps) =>

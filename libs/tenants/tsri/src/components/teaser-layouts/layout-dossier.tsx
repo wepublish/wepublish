@@ -6,8 +6,8 @@ import { allPass } from 'ramda';
 import { ComponentProps } from 'react';
 
 import { StyledTeaserMoreAbout } from '../teasers/teaser-more-about';
-import { TsriTeaserType } from '../teasers/tsri-base-teaser';
 import { TeaserContentWrapper, TeaserLead } from '../teasers/tsri-teaser';
+import { TsriTeaserType } from '../teasers/tsri-teaser-type';
 import { TsriLayoutType } from './tsri-layout';
 import { TeaserSlots } from './tsri-layout';
 

@@ -5,7 +5,6 @@ import { BuilderTeaserProps } from '@wepublish/website/builder';
 import { allPass } from 'ramda';
 
 import { teaserHeroTheme } from '../../theme';
-import { TsriTeaserType } from './tsri-base-teaser';
 import {
   TeaserContentWrapper,
   TeaserImageWrapper,
@@ -14,6 +13,7 @@ import {
   TeaserTitle,
   TsriTeaser,
 } from './tsri-teaser';
+import { TsriTeaserType } from './tsri-teaser-type';
 
 export const isTeaserHeroTeaser = allPass([
   ({ blockStyle }: BuilderTeaserProps) =>

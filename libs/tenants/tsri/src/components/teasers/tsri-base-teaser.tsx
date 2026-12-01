@@ -44,27 +44,7 @@ import {
   TeaserTwoRowAuthor,
 } from './teaser-two-row-author';
 
-export enum TsriTeaserType {
-  CompactNews = 'T_CompactNews',
-  DailyBriefing = 'SB_DailyBriefing',
-  FullsizeImage = 'T_FullsizeImage',
-  MoreAbout = 'T_MoreAbout',
-  TopicMeta = 'T_TopicMeta',
-  NoImage = 'T_NoImage',
-  NoImageAltColor = 'T_NoImageAltColor',
-  TwoColAuthor = 'T_TwoColAuthor',
-  TwoCol = 'T_TwoCol',
-  TwoColNoMeta = 'T_TwoColNoMeta',
-  TwoColAltColor = 'T_TwoColAltColor',
-  TwoRowAuthor = 'T_TwoRowAuthor',
-  TwoRow = 'T_TwoRow',
-  HeroTeaser = 'T_HeroTeaser',
-  ImageOnly = 'T_ImageOnly',
-  Default = 'TsriTeaser',
-  Events = 'SB_Events',
-  ShopProducts = 'SB_ShopProducts',
-  TsriLove = 'SB_TsriLove',
-}
+export { TsriTeaserType } from './tsri-teaser-type';
 
 export const TsriBaseTeaser = cond([
   [isTeaserCompactNews, props => <TeaserCompactNews {...props} />],
