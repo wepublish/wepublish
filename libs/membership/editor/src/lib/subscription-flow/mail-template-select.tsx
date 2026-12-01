@@ -14,12 +14,17 @@ import {
 } from './subscription-flow-list';
 import { useTranslation } from 'react-i18next';
 import { InfoTooltip, useAuthorisation } from '@wepublish/ui/editor';
-import { Checkbox, FormControlLabel, Stack } from '@mui/material';
+import { Alert, Checkbox, FormControlLabel, Stack } from '@mui/material';
 import { purposeOfEvent } from '../mail-template/event-purpose';
 import { MailTemplateField } from '../mail-template/mail-template-field';
 import { useDeliveryChannels } from '../delivery-mode/channels';
 import { usePaperLetterFlow } from '../delivery-mode/use-paper-letter-flow';
 import { CanUpdateSubscriptionFlow } from '@wepublish/permissions';
+import {
+  PaymentMethodsContext,
+  renewalFailedCoverage,
+} from './renewal-failed-coverage';
+import { RenewalFailedRepeat } from './renewal-failed-repeat';
 
 // Every flow keeps these events; the API refuses to delete them.
 const REQUIRED_EVENTS: SubscriptionEvent[] = [
@@ -57,6 +62,27 @@ export function MailTemplateSelect({
 
   const selectedId = subscriptionInterval?.object.mailTemplate?.id;
   const selected = mailTemplates.find(({ id }) => id === selectedId);
+
+  const isRenewalFailed = event === SubscriptionEvent.RenewalFailed;
+  const allPaymentMethods = useContext(PaymentMethodsContext);
+  const coverage =
+    isRenewalFailed ?
+      renewalFailedCoverage(
+        { paymentMethods: subscriptionFlow.paymentMethods ?? [] },
+        allPaymentMethods
+      )
+    : undefined;
+  // A letter is only repeated where it is sent at all.
+  const repeatedChannels = channels
+    .filter(
+      ({ channel, isDefault }) =>
+        isDefault ||
+        (paperLetterFlow &&
+          channel === MailChannel.Letter &&
+          !!selected?.channels.includes(channel) &&
+          !!subscriptionInterval?.object.sendAsLetter)
+    )
+    .map(({ channel }) => channel);
   const createOrUpdateInterval = (value: string) => {
     if (subscriptionInterval) {
       return client.updateSubscriptionInterval({
@@ -107,7 +133,7 @@ export function MailTemplateSelect({
       variables: { id: subscriptionInterval.object.id, sendAsLetter },
     });
 
-  return (
+  const template = (
     <Stack
       direction="row"
       spacing={1}
@@ -178,6 +204,47 @@ export function MailTemplateSelect({
           />
         </Stack>
       )}
+    </Stack>
+  );
+
+  if (!isRenewalFailed) {
+    return template;
+  }
+
+  return (
+    <Stack spacing={1}>
+      {template}
+      {subscriptionInterval && selectedId && (
+        <RenewalFailedRepeat
+          interval={subscriptionInterval.object}
+          channels={repeatedChannels}
+          disabled={!canUpdateSubscriptionFlow}
+        />
+      )}
+      {/* The message follows a charge that failed, and only a payment
+          provider with automatic charging tries one. */}
+      {coverage && coverage.charging.length === 0 && (
+        // A standing fact about the flow, not something that just happened.
+        <Alert
+          severity="warning"
+          role="status"
+        >
+          {t('mailTemplateSelect.autoCharge.none')}
+        </Alert>
+      )}
+      {coverage &&
+        coverage.charging.length > 0 &&
+        coverage.notCharging.length > 0 && (
+          <Alert
+            severity="info"
+            role="status"
+          >
+            {t('mailTemplateSelect.autoCharge.some', {
+              charging: coverage.charging.join(', '),
+              notCharging: coverage.notCharging.join(', '),
+            })}
+          </Alert>
+        )}
     </Stack>
   );
 }
