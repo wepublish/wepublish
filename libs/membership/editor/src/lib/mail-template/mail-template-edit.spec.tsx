@@ -970,6 +970,29 @@ describe('MailTemplateEdit previews', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
+  it('lists the attachments in the email preview', async () => {
+    clientQuery.mockResolvedValue({
+      data: {
+        mailTemplatePreview: {
+          subject: 'Hallo',
+          html: '<p>Hallo</p>',
+          attachments: [{ filename: 'Vertrag.pdf', pdf: btoa('%PDF') }],
+        },
+      },
+    });
+    renderPage('/mailtemplates/edit/tpl-1');
+    await waitFor(() => expect(subjectField()).toHaveValue('Subject mail'));
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'mailTemplates.edit.preview' })
+    );
+    const dialog = await screen.findByRole('dialog');
+
+    expect(
+      within(dialog).getByRole('button', { name: 'Vertrag.pdf' })
+    ).toBeTruthy();
+  });
+
   it('closes the letter preview from the top of the dialog', async () => {
     renderPage('/mailtemplates/edit/tpl-1');
     await waitFor(() => expect(subjectField()).toHaveValue('Subject mail'));
