@@ -151,6 +151,7 @@ describe('NewsletterCampaignService', () => {
     expect(created()).toEqual({
       title: 'Ausgabe 2',
       document: {
+        kit: 'eenews',
         preheader: '',
         blocks: [
           expect.objectContaining({ type: 'heading', text: 'Ausgabe 2' }),
@@ -212,6 +213,80 @@ describe('NewsletterCampaignService', () => {
     expect(prisma.newsletterCampaign.update).toHaveBeenCalledWith({
       where: { id: 'campaign-1' },
       data: { title: 'Ausgabe 1', document: expect.anything() },
+    });
+  });
+
+  describe('kits', () => {
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    it('starts a new issue in the kit named after the medium', async () => {
+      vi.stubEnv('APP_NAME', 'bajour');
+
+      await service.create('Ausgabe 2');
+
+      expect(created().document.kit).toBe('bajour');
+    });
+
+    it('reads the medium name the way the editor does, whatever its case', async () => {
+      vi.stubEnv('APP_NAME', ' Bajour ');
+
+      await service.create('Ausgabe 2');
+
+      expect(created().document.kit).toBe('bajour');
+    });
+
+    it('starts a new issue in eenews where no medium is named', async () => {
+      vi.stubEnv('APP_NAME', '');
+
+      await service.create('Ausgabe 2');
+
+      expect(created().document.kit).toBe('eenews');
+    });
+
+    it('starts a new issue in eenews for a medium without a kit of its own', async () => {
+      vi.stubEnv('APP_NAME', 'tsri');
+
+      await service.create('Ausgabe 2');
+
+      expect(created().document.kit).toBe('eenews');
+    });
+
+    it('puts a document handed in from outside into the medium’s kit', async () => {
+      vi.stubEnv('APP_NAME', 'bajour');
+
+      await service.create('Ausgabe 2', document);
+
+      expect(created().document.kit).toBe('bajour');
+    });
+
+    it('keeps the kit of the issue it duplicates', async () => {
+      vi.stubEnv('APP_NAME', 'bajour');
+
+      await service.duplicate('campaign-1');
+
+      expect(created().document.kit).toBe('eenews');
+    });
+
+    it('keeps the stored kit through an edit, whatever the medium is set up with', async () => {
+      vi.stubEnv('APP_NAME', 'eenews');
+      prisma.newsletterCampaign.findUnique.mockResolvedValue({
+        ...row,
+        document: { ...document, kit: 'bajour' },
+      });
+
+      await service.update('campaign-1', undefined, document);
+
+      expect(
+        prisma.newsletterCampaign.update.mock.calls[0][0].data.document.kit
+      ).toBe('bajour');
+      await expect(
+        service.update('campaign-1', undefined, {
+          preheader: '',
+          blocks: [{ type: 'rubric', name: 'Solar' }],
+        })
+      ).rejects.toThrow('gibt es in der Vorlage «bajour» nicht');
     });
   });
 

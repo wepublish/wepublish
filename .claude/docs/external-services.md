@@ -137,7 +137,10 @@ The periodic job expires pending changes after
   The E2E suite reads that account over IMAP (`e2e/README.md`, Review instances)
 - Mailchimp — the newsletter editor (`libs/newsletter`, behind the
   `newsletter-editor` feature, `WEP_FEATURES=newsletter-editor` locally) pushes
-  drafts, never sends, through the Marketing API key and list of the sync-provider integration
+  drafts, never sends, through the Marketing API key and list of the sync-provider integration.
+  Each medium's look and block set is a kit (`kits/` in `libs/newsletter/email`);
+  every document stores its `kit`; a new issue takes the kit named like the
+  medium (`APP_NAME`), eenews otherwise
 - Brevo (`brevo-mail-provider.ts`, plain `fetch` against api.brevo.com; mail
   log id in the `X-Mailin-custom` header; the webhook URL in Brevo carries
   `?key=<webhookEndpointSecret>` since Brevo signs nothing; blocked contacts
