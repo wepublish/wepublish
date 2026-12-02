@@ -1,11 +1,5 @@
 # We.Publish Development Guide
 
-## Prerequisites
-
-- Node.js 22
-- Docker & Docker Compose
-- pnpm (`corepack enable pnpm`; the version is pinned by `packageManager` in package.json)
-
 ## Local Setup
 
 ```bash
@@ -33,90 +27,11 @@ and a `migration` service used by the full-stack `pnpm run try` path.
 This table is the canonical one. For *when* to start these services and in what
 order, see [dev-environment.md](../.claude/docs/dev-environment.md).
 
-## Watch Individual Services
-
-```bash
-pnpm run watch:api-example    # Only the API
-pnpm run watch:editor         # Only the editor
-pnpm run watch:website-example # Only the website
-pnpm run watch:media          # Only the media server
-```
-
-## Database
-
-```bash
-pnpm run migrate                               # Apply migrations + seed
-pnpm prisma migrate dev --name <name>          # Create a new migration
-pnpm prisma generate                           # Regenerate Prisma client
-pnpm prisma studio                             # Open Prisma Studio (DB browser)
-```
-
-The Prisma schema is at `libs/api/prisma/schema.prisma`.
-
-## GraphQL Code Generation
-
-```bash
-pnpm run generate-api         # Regenerate TypeScript types + typed documents from GraphQL schema
-```
-
-Configuration: `codegen.yml`
-
-## Testing
-
-```bash
-pnpm run test                 # All tests
-pnpm run test-backend         # Backend tests (parallel, excludes website)
-pnpm run test-website         # Website tests (parallel=3)
-pnpm run test-u               # All tests with snapshot update
-nx test <project-name>       # Test a specific library/app
-```
-
-Everything is Vitest; website specs render through
-`@wepublish/mocks/website`. Read [testing.md](../.claude/docs/testing.md)
-before writing a test. For which of
-these to run before claiming a change is done, see
-[verification.md](../.claude/docs/verification.md).
-
-## Linting & Formatting
-
-```bash
-pnpm run lint                 # ESLint across all projects
-```
-
-**Do not run Prettier manually.** A Husky `pre-commit` hook runs
-`pretty-quick --staged`. The `pnpm run prettier` script exists for tooling, but
-invoking it by hand reformats the whole repo and buries your change in an
-unrelated diff.
-
-## Building
-
-```bash
-pnpm run build                # Build all projects
-nx build <project-name>      # Build a specific project
-```
-
 ## Docker (Full Stack)
 
 ```bash
 pnpm run try                  # Start full stack via docker-compose (database, api, editor, media, storage)
 ```
-
-## Nx Commands
-
-```bash
-nx graph                     # Visualize dependency graph
-nx affected --target=test    # Run tests only for affected projects
-nx run <project>:<target>    # Run a specific target
-```
-
-## Creating a New Library
-
-```bash
-nx g @nx/nest:library <name> --directory=libs/<domain>/api
-nx g @nx/react:library <name> --directory=libs/<domain>/website
-```
-
-Follow existing module patterns: create module, service, resolver, and model files. Register in the app module at `apps/api-example/src/nestapp/app.module.ts`.
 
 ## Environment Variables
 
