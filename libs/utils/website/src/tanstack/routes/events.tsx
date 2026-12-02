@@ -39,16 +39,15 @@ export const eventListRoute = ({
   ),
 });
 
-/** `pages/event/[id].tsx` */
-export const eventRoute = () => ({
+const eventRoute = <Params extends { id: string } | { slug: string }>() => ({
   loader: async ({
     context,
-    params: { id },
+    params,
   }: {
     context: ApolloRouterContext;
-    params: { id: string };
+    params: Params;
   }) => {
-    const { apollo, notFound } = await loadEvent({ data: { id } });
+    const { apollo, notFound } = await loadEvent({ data: params });
 
     mergeApolloCache(context.apolloClient, apollo);
 
@@ -56,9 +55,26 @@ export const eventRoute = () => ({
       await bailOutNotFound(context);
     }
   },
-  component: EventById,
   notFoundComponent: FourOhFourPage,
 });
+
+/** `pages/event/[slug].tsx` */
+export const eventBySlugRoute = () => ({
+  ...eventRoute<{ slug: string }>(),
+  component: EventBySlug,
+});
+
+/** `pages/event/id/[id].tsx` */
+export const eventByIdRoute = () => ({
+  ...eventRoute<{ id: string }>(),
+  component: EventById,
+});
+
+function EventBySlug() {
+  const { slug } = useRouteParams<{ slug: string }>();
+
+  return <EventContainer slug={slug} />;
+}
 
 function EventById() {
   const { id } = useRouteParams<{ id: string }>();

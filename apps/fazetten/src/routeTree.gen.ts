@@ -31,12 +31,13 @@ import { Route as ApiSitemapRouteImport } from './routes/api/sitemap'
 import { Route as AuthorIndexRouteImport } from './routes/author/index'
 import { Route as AuthorSlugRouteImport } from './routes/author/$slug'
 import { Route as EventIndexRouteImport } from './routes/event/index'
-import { Route as EventIdRouteImport } from './routes/event/$id'
+import { Route as EventSlugRouteImport } from './routes/event/$slug'
 import { Route as IdIdRouteImport } from './routes/id/$id'
 import { Route as ProfileIndexRouteImport } from './routes/profile/index'
 import { Route as SitemapChunkRouteImport } from './routes/sitemap/$chunk'
 import { Route as AIdIdRouteImport } from './routes/a/id/$id'
 import { Route as ATagTagRouteImport } from './routes/a/tag/$tag'
+import { Route as EventIdIdRouteImport } from './routes/event/id/$id'
 import { Route as ProfileSubscriptionIdRouteImport } from './routes/profile/subscription/$id'
 import { Route as ProfileSubscriptionDeactivatedRouteImport } from './routes/profile/subscription/deactivated'
 
@@ -150,9 +151,9 @@ const EventIndexRoute = EventIndexRouteImport.update({
   path: '/event/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const EventIdRoute = EventIdRouteImport.update({
-  id: '/event/$id',
-  path: '/event/$id',
+const EventSlugRoute = EventSlugRouteImport.update({
+  id: '/event/$slug',
+  path: '/event/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const IdIdRoute = IdIdRouteImport.update({
@@ -178,6 +179,11 @@ const AIdIdRoute = AIdIdRouteImport.update({
 const ATagTagRoute = ATagTagRouteImport.update({
   id: '/a/tag/$tag',
   path: '/a/tag/$tag',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EventIdIdRoute = EventIdIdRouteImport.update({
+  id: '/event/id/$id',
+  path: '/event/id/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ProfileSubscriptionIdRoute = ProfileSubscriptionIdRouteImport.update({
@@ -212,7 +218,7 @@ export interface FileRoutesByFullPath {
   '/api/rss-feed': typeof ApiRssFeedRoute
   '/api/sitemap': typeof ApiSitemapRoute
   '/author/$slug': typeof AuthorSlugRoute
-  '/event/$id': typeof EventIdRoute
+  '/event/$slug': typeof EventSlugRoute
   '/id/$id': typeof IdIdRoute
   '/sitemap/$chunk': typeof SitemapChunkRoute
   '/a/': typeof AIndexRoute
@@ -221,6 +227,7 @@ export interface FileRoutesByFullPath {
   '/profile/': typeof ProfileIndexRoute
   '/a/id/$id': typeof AIdIdRoute
   '/a/tag/$tag': typeof ATagTagRoute
+  '/event/id/$id': typeof EventIdIdRoute
   '/profile/subscription/$id': typeof ProfileSubscriptionIdRoute
   '/profile/subscription/deactivated': typeof ProfileSubscriptionDeactivatedRoute
 }
@@ -244,7 +251,7 @@ export interface FileRoutesByTo {
   '/api/rss-feed': typeof ApiRssFeedRoute
   '/api/sitemap': typeof ApiSitemapRoute
   '/author/$slug': typeof AuthorSlugRoute
-  '/event/$id': typeof EventIdRoute
+  '/event/$slug': typeof EventSlugRoute
   '/id/$id': typeof IdIdRoute
   '/sitemap/$chunk': typeof SitemapChunkRoute
   '/a': typeof AIndexRoute
@@ -253,6 +260,7 @@ export interface FileRoutesByTo {
   '/profile': typeof ProfileIndexRoute
   '/a/id/$id': typeof AIdIdRoute
   '/a/tag/$tag': typeof ATagTagRoute
+  '/event/id/$id': typeof EventIdIdRoute
   '/profile/subscription/$id': typeof ProfileSubscriptionIdRoute
   '/profile/subscription/deactivated': typeof ProfileSubscriptionDeactivatedRoute
 }
@@ -277,7 +285,7 @@ export interface FileRoutesById {
   '/api/rss-feed': typeof ApiRssFeedRoute
   '/api/sitemap': typeof ApiSitemapRoute
   '/author/$slug': typeof AuthorSlugRoute
-  '/event/$id': typeof EventIdRoute
+  '/event/$slug': typeof EventSlugRoute
   '/id/$id': typeof IdIdRoute
   '/sitemap/$chunk': typeof SitemapChunkRoute
   '/a/': typeof AIndexRoute
@@ -286,6 +294,7 @@ export interface FileRoutesById {
   '/profile/': typeof ProfileIndexRoute
   '/a/id/$id': typeof AIdIdRoute
   '/a/tag/$tag': typeof ATagTagRoute
+  '/event/id/$id': typeof EventIdIdRoute
   '/profile/subscription/$id': typeof ProfileSubscriptionIdRoute
   '/profile/subscription/deactivated': typeof ProfileSubscriptionDeactivatedRoute
 }
@@ -311,7 +320,7 @@ export interface FileRouteTypes {
     | '/api/rss-feed'
     | '/api/sitemap'
     | '/author/$slug'
-    | '/event/$id'
+    | '/event/$slug'
     | '/id/$id'
     | '/sitemap/$chunk'
     | '/a/'
@@ -320,6 +329,7 @@ export interface FileRouteTypes {
     | '/profile/'
     | '/a/id/$id'
     | '/a/tag/$tag'
+    | '/event/id/$id'
     | '/profile/subscription/$id'
     | '/profile/subscription/deactivated'
   fileRoutesByTo: FileRoutesByTo
@@ -343,7 +353,7 @@ export interface FileRouteTypes {
     | '/api/rss-feed'
     | '/api/sitemap'
     | '/author/$slug'
-    | '/event/$id'
+    | '/event/$slug'
     | '/id/$id'
     | '/sitemap/$chunk'
     | '/a'
@@ -352,6 +362,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/a/id/$id'
     | '/a/tag/$tag'
+    | '/event/id/$id'
     | '/profile/subscription/$id'
     | '/profile/subscription/deactivated'
   id:
@@ -375,7 +386,7 @@ export interface FileRouteTypes {
     | '/api/rss-feed'
     | '/api/sitemap'
     | '/author/$slug'
-    | '/event/$id'
+    | '/event/$slug'
     | '/id/$id'
     | '/sitemap/$chunk'
     | '/a/'
@@ -384,6 +395,7 @@ export interface FileRouteTypes {
     | '/profile/'
     | '/a/id/$id'
     | '/a/tag/$tag'
+    | '/event/id/$id'
     | '/profile/subscription/$id'
     | '/profile/subscription/deactivated'
   fileRoutesById: FileRoutesById
@@ -408,7 +420,7 @@ export interface RootRouteChildren {
   ApiRssFeedRoute: typeof ApiRssFeedRoute
   ApiSitemapRoute: typeof ApiSitemapRoute
   AuthorSlugRoute: typeof AuthorSlugRoute
-  EventIdRoute: typeof EventIdRoute
+  EventSlugRoute: typeof EventSlugRoute
   IdIdRoute: typeof IdIdRoute
   SitemapChunkRoute: typeof SitemapChunkRoute
   AIndexRoute: typeof AIndexRoute
@@ -417,6 +429,7 @@ export interface RootRouteChildren {
   ProfileIndexRoute: typeof ProfileIndexRoute
   AIdIdRoute: typeof AIdIdRoute
   ATagTagRoute: typeof ATagTagRoute
+  EventIdIdRoute: typeof EventIdIdRoute
   ProfileSubscriptionIdRoute: typeof ProfileSubscriptionIdRoute
   ProfileSubscriptionDeactivatedRoute: typeof ProfileSubscriptionDeactivatedRoute
 }
@@ -577,11 +590,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EventIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/event/$id': {
-      id: '/event/$id'
-      path: '/event/$id'
-      fullPath: '/event/$id'
-      preLoaderRoute: typeof EventIdRouteImport
+    '/event/$slug': {
+      id: '/event/$slug'
+      path: '/event/$slug'
+      fullPath: '/event/$slug'
+      preLoaderRoute: typeof EventSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/id/$id': {
@@ -617,6 +630,13 @@ declare module '@tanstack/react-router' {
       path: '/a/tag/$tag'
       fullPath: '/a/tag/$tag'
       preLoaderRoute: typeof ATagTagRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/event/id/$id': {
+      id: '/event/id/$id'
+      path: '/event/id/$id'
+      fullPath: '/event/id/$id'
+      preLoaderRoute: typeof EventIdIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/profile/subscription/$id': {
@@ -656,7 +676,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiRssFeedRoute: ApiRssFeedRoute,
   ApiSitemapRoute: ApiSitemapRoute,
   AuthorSlugRoute: AuthorSlugRoute,
-  EventIdRoute: EventIdRoute,
+  EventSlugRoute: EventSlugRoute,
   IdIdRoute: IdIdRoute,
   SitemapChunkRoute: SitemapChunkRoute,
   AIndexRoute: AIndexRoute,
@@ -665,6 +685,7 @@ const rootRouteChildren: RootRouteChildren = {
   ProfileIndexRoute: ProfileIndexRoute,
   AIdIdRoute: AIdIdRoute,
   ATagTagRoute: ATagTagRoute,
+  EventIdIdRoute: EventIdIdRoute,
   ProfileSubscriptionIdRoute: ProfileSubscriptionIdRoute,
   ProfileSubscriptionDeactivatedRoute: ProfileSubscriptionDeactivatedRoute,
 }

@@ -97,7 +97,7 @@ export const loadEventList = createServerFn({ method: 'GET' })
 
 /** Server-side half of the single-event loader. See `runContentQueries`. */
 export const loadEvent = createServerFn({ method: 'GET' })
-  .validator((data: { id: string }) => data)
+  .validator((data: { id: string } | { slug: string }) => data)
   .handler(async ({ data }) => {
     let notFound = false;
 
