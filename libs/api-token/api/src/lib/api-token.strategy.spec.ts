@@ -65,13 +65,15 @@ describe('apiTokenSession', () => {
 
   it('carries the organisation the key is bound to', () => {
     expect(
-      apiTokenSession({ ...apiToken, organizationId: 'org-a' }, 'wep_secret')
-        .organizationId
+      apiTokenSession(
+        { ...resolved, apiToken: { ...apiToken, organizationId: 'org-a' } },
+        'wep_secret'
+      ).organizationId
     ).toBe('org-a');
   });
 
   it('carries no organisation for a platform key', () => {
-    expect(apiTokenSession(apiToken, 'wep_secret').organizationId).toBeNull();
+    expect(apiTokenSession(resolved, 'wep_secret').organizationId).toBeNull();
   });
 });
 

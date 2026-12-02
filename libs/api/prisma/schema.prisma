@@ -339,17 +339,17 @@ model ApiToken {
   createdBy   User?   @relation(fields: [createdById], references: [id], onDelete: SetNull)
 
   externalApps ExternalApps[]
-  organizationId String?
-  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   // What this key did on behalf of its creator; the user is on the same row.
-  paidInvoices                 Invoice[]                @relation("InvoicePaidByApiToken")
-  deliveryPreferenceChanges    UserDeliveryPreference[] @relation("DeliveryPreferenceChangedByApiToken")
-  deliveryModeBulkChanges      DeliveryModeBulkChange[] @relation("DeliveryModeBulkChangedByApiToken")
-  closedPrintIssues            PrintIssue[]             @relation("PrintIssueClosedByApiToken")
-  pendingPrintIssueRuns        PrintIssue[]             @relation("PrintIssuePendingRunByApiToken")
-  createdPrintIssueDeliveries  PrintIssueDelivery[]     @relation("PrintIssueDeliveryCreatedByApiToken")
-  deliveredPrintIssueDeliveries PrintIssueDelivery[]    @relation("PrintIssueDeliveryDeliveredByApiToken")
+  paidInvoices                  Invoice[]                @relation("InvoicePaidByApiToken")
+  deliveryPreferenceChanges     UserDeliveryPreference[] @relation("DeliveryPreferenceChangedByApiToken")
+  deliveryModeBulkChanges       DeliveryModeBulkChange[] @relation("DeliveryModeBulkChangedByApiToken")
+  closedPrintIssues             PrintIssue[]             @relation("PrintIssueClosedByApiToken")
+  pendingPrintIssueRuns         PrintIssue[]             @relation("PrintIssuePendingRunByApiToken")
+  createdPrintIssueDeliveries   PrintIssueDelivery[]     @relation("PrintIssueDeliveryCreatedByApiToken")
+  deliveredPrintIssueDeliveries PrintIssueDelivery[]     @relation("PrintIssueDeliveryDeliveredByApiToken")
+  organizationId                String?
+  organization                  Organization?            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@index([createdAt])
   @@index([createdById])
@@ -369,14 +369,14 @@ model Video {
   fileSize    Int
   extension   String
 
-  width       Int?
-  height      Int?
-  duration    Float?
-  hasPoster   Boolean  @default(false)
+  width     Int?
+  height    Int?
+  duration  Float?
+  hasPoster Boolean @default(false)
 
-  source      String?
-  link        String?
-  license     String?
+  source  String?
+  link    String?
+  license String?
 
   @@index([createdAt])
   @@index([modifiedAt])
@@ -395,11 +395,11 @@ model Audio {
   fileSize    Int
   extension   String
 
-  duration    Float?
+  duration Float?
 
-  source      String?
-  link        String?
-  license     String?
+  source  String?
+  link    String?
+  license String?
 
   @@index([createdAt])
   @@index([modifiedAt])
@@ -597,26 +597,26 @@ model Invoice {
   createdAt  DateTime @default(now()) @db.Timestamptz(3)
   modifiedAt DateTime @updatedAt @db.Timestamptz(3)
 
-  mail                      String
-  dueAt                     DateTime      @db.Timestamptz(3)
-  description               String?
-  paidAt                    DateTime?     @db.Timestamptz(3)
-  canceledAt                DateTime?     @db.Timestamptz(3)
-  scheduledDeactivationAt   DateTime      @db.Timestamptz(3)
-  items                     InvoiceItem[]
-  manuallySetAsPaidByUserId String?
+  mail                          String
+  dueAt                         DateTime      @db.Timestamptz(3)
+  description                   String?
+  paidAt                        DateTime?     @db.Timestamptz(3)
+  canceledAt                    DateTime?     @db.Timestamptz(3)
+  scheduledDeactivationAt       DateTime      @db.Timestamptz(3)
+  items                         InvoiceItem[]
+  manuallySetAsPaidByUserId     String?
   /// Set when an API key marked it as paid, on behalf of that user.
   manuallySetAsPaidByApiTokenId String?
-  manuallySetAsPaidByApiToken   ApiToken? @relation("InvoicePaidByApiToken", fields: [manuallySetAsPaidByApiTokenId], references: [id], onDelete: SetNull)
-  currency                  Currency
+  manuallySetAsPaidByApiToken   ApiToken?     @relation("InvoicePaidByApiToken", fields: [manuallySetAsPaidByApiTokenId], references: [id], onDelete: SetNull)
+  currency                      Currency
   // When the RENEWAL_SUCCESS mail for this invoice went out. Claimed
   // atomically so the webhook, the nightly job and the admin path can never
   // send it twice.
-  renewalSuccessMailSentAt   DateTime? @db.Timestamptz(3)
+  renewalSuccessMailSentAt      DateTime?     @db.Timestamptz(3)
 
   // Set when an admin marked the invoice as paid and explicitly asked for no
   // mail. Blocks every later path from sending one.
-  suppressRenewalSuccessMail Boolean   @default(false)
+  suppressRenewalSuccessMail Boolean @default(false)
 
   subscriptionID String?
   subscription   Subscription? @relation(fields: [subscriptionID], references: [id], onDelete: SetNull)
@@ -927,7 +927,7 @@ model MemberPlan {
   modifiedAt DateTime @updatedAt @db.Timestamptz(3)
 
   name                           String
-  slug                           String                   @unique
+  slug                           String                       @unique
   tags                           String[]
   shortDescription               Json?
   slateShortDescription          Json?
@@ -938,11 +938,11 @@ model MemberPlan {
   periodicityPricing             MemberPlanPeriodicityPrice[]
   defaultPaymentPeriodicity      PaymentPeriodicity?
   availablePaymentMethods        AvailablePaymentMethod[]
-  migrateToTargetPaymentMethod   PaymentMethod?           @relation("PaymentMethodMigration", fields: [migrateToTargetPaymentMethodID], references: [id])
+  migrateToTargetPaymentMethod   PaymentMethod?               @relation("PaymentMethodMigration", fields: [migrateToTargetPaymentMethodID], references: [id])
   migrateToTargetPaymentMethodID String?
-  extendable                     Boolean                  @default(true)
+  extendable                     Boolean                      @default(true)
   maxCount                       Int?
-  productType                    ProductType              @default(Subscription)
+  productType                    ProductType                  @default(Subscription)
   externalReward                 String?
 
   imageID String?
@@ -960,12 +960,12 @@ model MemberPlan {
   subscription      Subscription[]
   subscriptionFlows SubscriptionFlow[]
 
-  crowdfundings  Crowdfunding[]
-  paywalls       PaywallMemberplan[]
-  discountCodes  DiscountCode[]
-  goodies        Goodie[]
-  giftCodeOffer  GiftCodeOffer?
-  giftCodes      GiftCode[]
+  crowdfundings Crowdfunding[]
+  paywalls      PaywallMemberplan[]
+  discountCodes DiscountCode[]
+  goodies       Goodie[]
+  giftCodeOffer GiftCodeOffer?
+  giftCodes     GiftCode[]
 
   @@index([name])
   @@map("member.plans")
@@ -1051,8 +1051,8 @@ model Page {
   modifiedAt  DateTime  @updatedAt @db.Timestamptz(3)
   publishedAt DateTime? @db.Timestamptz(3)
 
-  slug   String?
-  hidden Boolean @default(false)
+  slug       String?
+  hidden     Boolean @default(false)
   hideHeader Boolean @default(false)
   hideFooter Boolean @default(false)
 
@@ -1252,8 +1252,8 @@ model ImpersonationGrant {
   id        String   @id @default(dbgenerated("uuidv7()"))
   createdAt DateTime @default(now()) @db.Timestamptz(3)
 
-  jti       String    @unique
-  expiresAt DateTime  @db.Timestamptz(3)
+  jti        String    @unique
+  expiresAt  DateTime  @db.Timestamptz(3)
   redeemedAt DateTime? @db.Timestamptz(3)
 
   @@index([expiresAt])
@@ -1306,28 +1306,28 @@ model SubscriptionDeactivation {
 }
 
 model Subscription {
-  id                 String                    @id @default(dbgenerated("uuidv7()"))
-  createdAt          DateTime                  @default(now()) @db.Timestamptz(3)
-  modifiedAt         DateTime                  @updatedAt @db.Timestamptz(3)
-  paymentPeriodicity PaymentPeriodicity
-  monthlyAmount      Float
-  autoRenew          Boolean
-  startsAt           DateTime                  @db.Timestamptz(3)
+  id                  String                    @id @default(dbgenerated("uuidv7()"))
+  createdAt           DateTime                  @default(now()) @db.Timestamptz(3)
+  modifiedAt          DateTime                  @updatedAt @db.Timestamptz(3)
+  paymentPeriodicity  PaymentPeriodicity
+  monthlyAmount       Float
+  autoRenew           Boolean
+  startsAt            DateTime                  @db.Timestamptz(3)
   /// The first printed issue is the first one shipped on or after this Zurich
   /// day («Abo-Start»): the ship day of the issue the reader chose, or the day
   /// after it for the next one. Null: no choice, every issue from startsAt.
-  firstPrintIssueFrom DateTime?                @db.Date
-  paidUntil          DateTime?                 @db.Timestamptz(3)
-  periods            SubscriptionPeriod[]
-  properties         Json                      @default("[]")
-  deactivation       SubscriptionDeactivation?
-  extendable         Boolean                   @default(true)
-  currency           Currency
-  confirmed          Boolean                   @default(true)
+  firstPrintIssueFrom DateTime?                 @db.Date
+  paidUntil           DateTime?                 @db.Timestamptz(3)
+  periods             SubscriptionPeriod[]
+  properties          Json                      @default("[]")
+  deactivation        SubscriptionDeactivation?
+  extendable          Boolean                   @default(true)
+  currency            Currency
+  confirmed           Boolean                   @default(true)
   /// When importSubscription brought it in from another system; null when it was created here.
-  importedAt         DateTime?                 @db.Timestamptz(3)
+  importedAt          DateTime?                 @db.Timestamptz(3)
   /// When the first payment was registered here. Legacy = importedAt set and this null.
-  legacyEndedAt      DateTime?                 @db.Timestamptz(3)
+  legacyEndedAt       DateTime?                 @db.Timestamptz(3)
 
   paymentMethodID String
   paymentMethod   PaymentMethod @relation(fields: [paymentMethodID], references: [id])
@@ -1452,28 +1452,28 @@ model PaymentProviderCustomer {
 }
 
 model User {
-  id              String    @id @default(dbgenerated("uuidv7()"))
-  createdAt       DateTime  @default(now()) @db.Timestamptz(3)
-  modifiedAt      DateTime  @updatedAt @db.Timestamptz(3)
-  birthday        DateTime? @db.Date
-  email           String    @unique
-  emailVerifiedAt DateTime? @db.Timestamptz(3)
-  pendingEmail    String?
-  pendingEmailAt  DateTime? @db.Timestamptz(3)
-  name            String
-  firstName       String?
-  flair           String?
-  password        String
-  active          Boolean
-  lastLogin       DateTime? @db.Timestamptz(3)
-  roleIDs         String[]
-  totpSecret      String?
-  totpEnabled     Boolean   @default(false)
-  totpExempt      Boolean   @default(false)
-  wepublishLoginSubject String? @unique
-  userImageID     String?
-  userImage       Image?    @relation(fields: [userImageID], references: [id])
-  note            String?
+  id                    String    @id @default(dbgenerated("uuidv7()"))
+  createdAt             DateTime  @default(now()) @db.Timestamptz(3)
+  modifiedAt            DateTime  @updatedAt @db.Timestamptz(3)
+  birthday              DateTime? @db.Date
+  email                 String    @unique
+  emailVerifiedAt       DateTime? @db.Timestamptz(3)
+  pendingEmail          String?
+  pendingEmailAt        DateTime? @db.Timestamptz(3)
+  name                  String
+  firstName             String?
+  flair                 String?
+  password              String
+  active                Boolean
+  lastLogin             DateTime? @db.Timestamptz(3)
+  roleIDs               String[]
+  totpSecret            String?
+  totpEnabled           Boolean   @default(false)
+  totpExempt            Boolean   @default(false)
+  wepublishLoginSubject String?   @unique
+  userImageID           String?
+  userImage             Image?    @relation(fields: [userImageID], references: [id])
+  note                  String?
 
   address                  UserAddress?
   properties               Json                      @default("[]")
@@ -1487,10 +1487,10 @@ model User {
   mailSent                  MailLog[]
   mailSendJobs              MailSendJob[]
   mailSendJobEntries        MailSendJobRecipient[]
-  printIssuesClosed         PrintIssue[]             @relation("PrintIssueClosedBy")
-  printIssueRunsComputed    PrintIssue[]             @relation("PrintIssuePendingRunBy")
-  printDeliveriesCreated    PrintIssueDelivery[]     @relation("PrintIssueDeliveryCreatedBy")
-  printDeliveriesDelivered  PrintIssueDelivery[]     @relation("PrintIssueDeliveryDeliveredBy")
+  printIssuesClosed         PrintIssue[]               @relation("PrintIssueClosedBy")
+  printIssueRunsComputed    PrintIssue[]               @relation("PrintIssuePendingRunBy")
+  printDeliveriesCreated    PrintIssueDelivery[]       @relation("PrintIssueDeliveryCreatedBy")
+  printDeliveriesDelivered  PrintIssueDelivery[]       @relation("PrintIssueDeliveryDeliveredBy")
   printDeliveries           PrintIssueRecipient[]
   consents                  UserConsent[]
   articleRevisions          ArticleRevision[]
@@ -1503,19 +1503,19 @@ model User {
   emailQualityEvents        EmailQualityEvent[]
   deliveryPreference        UserDeliveryPreference?
   deliverySuggestion        DeliverySuggestion?
-  deliveryPreferenceChanges UserDeliveryPreference[] @relation("DeliveryPreferenceChangedBy")
-  deliveryModeBulkChanges   DeliveryModeBulkChange[] @relation("DeliveryModeBulkChangedBy")
-  savedAudienceFilters      SavedAudienceFilter[]    @relation("SavedAudienceFilterCreatedBy")
+  deliveryPreferenceChanges UserDeliveryPreference[]   @relation("DeliveryPreferenceChangedBy")
+  deliveryModeBulkChanges   DeliveryModeBulkChange[]   @relation("DeliveryModeBulkChangedBy")
+  savedAudienceFilters      SavedAudienceFilter[]      @relation("SavedAudienceFilterCreatedBy")
   seoChecklistItems         SeoChecklistItem[]
   apiTokens                 ApiToken[]
-  invoices                  Invoice[]                  @relation("InvoiceBuyer")
-  boughtGiftCodes           GiftCode[]                 @relation("GiftCodeBuyer")
-  redeemedGiftCodes         GiftCode[]                 @relation("GiftCodeRedeemer")
-  createdGiftCodes          GiftCode[]                 @relation("GiftCodeCreator")
   organizationMemberships   OrganizationMember[]
   ownedEvents               Event[]                    @relation("eventOwner")
   reviewRequestedEvents     Event[]                    @relation("eventReviewRequestedBy")
   eventRevisions            EventRevision[]
+  invoices                  Invoice[]                  @relation("InvoiceBuyer")
+  boughtGiftCodes           GiftCode[]                 @relation("GiftCodeBuyer")
+  redeemedGiftCodes         GiftCode[]                 @relation("GiftCodeRedeemer")
+  createdGiftCodes          GiftCode[]                 @relation("GiftCodeCreator")
 
   @@index([createdAt])
   @@map("users")
@@ -1739,12 +1739,12 @@ model SubscriptionFlow {
 
   default Boolean @default(false)
 
-  memberPlan   MemberPlan? @relation(fields: [memberPlanId], references: [id])
-  memberPlanId String?
+  memberPlan     MemberPlan? @relation(fields: [memberPlanId], references: [id])
+  memberPlanId   String?
   /// A flow for the matching subscriptions of every member plan. Comes after a plan's own flows and before the default flow. Has no memberPlan.
-  allMemberPlans Boolean @default(false)
+  allMemberPlans Boolean     @default(false)
   /// An inactive flow is skipped: its subscriptions fall to the next flow. The default flow is always active.
-  active Boolean @default(true)
+  active         Boolean     @default(true)
 
   paymentMethods PaymentMethod[]
   periodicities  PaymentPeriodicity[]
@@ -1916,7 +1916,7 @@ model LetterLayout {
   // The layout templates without one of their own are printed with.
   isDefault Boolean @default(false)
 
-  mailTemplates MailTemplate[]
+  mailTemplates        MailTemplate[]
   mailTemplateVariants MailTemplateVariant[]
 
   @@map("letter_layouts")
@@ -2520,11 +2520,11 @@ model SettingPaymentProvider {
 
   stripe_methods StripePaymentMethod[]
 
-  payrexx_instancename String?
-  payrexx_psp          PayrexxPSP[]
-  payrexx_pm           PayrexxPM[]
-  payrexx_vatrate      Decimal?     @db.Decimal(5, 4)
-  simulated_declineRenewals Boolean  @default(false)
+  payrexx_instancename      String?
+  payrexx_psp               PayrexxPSP[]
+  payrexx_pm                PayrexxPM[]
+  payrexx_vatrate           Decimal?     @db.Decimal(5, 4)
+  simulated_declineRenewals Boolean      @default(false)
 
   bexio_userId                              Int?
   bexio_countryId                           Int?
@@ -2673,7 +2673,7 @@ model SettingSyncProvider {
   mailchimp_webhookId           String?
   mailchimp_webhookRegisteredAt DateTime? @db.Timestamptz(3)
   // When the audience webhook last delivered a verified call.
-  lastWebhookAt DateTime? @db.Timestamptz(3)
+  lastWebhookAt                 DateTime? @db.Timestamptz(3)
 
   // Last sync execution info
   lastSyncAt    DateTime? @db.Timestamptz(3)
@@ -2976,7 +2976,7 @@ model EmailQualityEvent {
   /// Reject reason or bounce diagnosis. Never raw payloads.
   detail String?
 
-  mailLogId String?
+  mailLogId       String?
   /// Provider's own id of the event, for evidence without a mail log such as
   /// newsletter campaign bounces. Prefixed with the provider type.
   providerEventId String?
@@ -3025,12 +3025,12 @@ model UserDeliveryPreference {
   /// Why, e.g. `emailQuality:dead`, `placeholderEmail` or `bulk`.
   reason  String?
 
-  changedByUserId String?
-  changedBy       User?    @relation("DeliveryPreferenceChangedBy", fields: [changedByUserId], references: [id], onDelete: SetNull)
+  changedByUserId     String?
+  changedBy           User?     @relation("DeliveryPreferenceChangedBy", fields: [changedByUserId], references: [id], onDelete: SetNull)
   /// Set when an API key made the change, on behalf of that user.
   changedByApiTokenId String?
   changedByApiToken   ApiToken? @relation("DeliveryPreferenceChangedByApiToken", fields: [changedByApiTokenId], references: [id], onDelete: SetNull)
-  changedAt       DateTime @db.Timestamptz(3)
+  changedAt           DateTime  @db.Timestamptz(3)
 
   @@index([channel, origin])
   @@map("user_delivery_preferences")
@@ -3043,7 +3043,7 @@ model DeliveryModeBulkChange {
   id        String   @id @default(dbgenerated("uuidv7()"))
   createdAt DateTime @default(now()) @db.Timestamptz(3)
 
-  channel MailChannel
+  channel  MailChannel
   /// The MailAudienceInput as applied, like MailSendJob.recipientFilter.
   audience Json
 
@@ -3051,8 +3051,8 @@ model DeliveryModeBulkChange {
   changed               Int
   skippedWithoutAddress Int
 
-  changedByUserId String?
-  changedBy       User?   @relation("DeliveryModeBulkChangedBy", fields: [changedByUserId], references: [id], onDelete: SetNull)
+  changedByUserId     String?
+  changedBy           User?     @relation("DeliveryModeBulkChangedBy", fields: [changedByUserId], references: [id], onDelete: SetNull)
   /// Set when an API key made the change, on behalf of that user.
   changedByApiTokenId String?
   changedByApiToken   ApiToken? @relation("DeliveryModeBulkChangedByApiToken", fields: [changedByApiTokenId], references: [id], onDelete: SetNull)
@@ -3065,7 +3065,6 @@ model DeliveryModeBulkChange {
 /// messages and in the manual channel assignment. Shared by everyone who may
 /// use either tool.
 model SavedAudienceFilter {
-model Region {
   id         String   @id @default(dbgenerated("uuidv7()"))
   createdAt  DateTime @default(now()) @db.Timestamptz(3)
   modifiedAt DateTime @updatedAt @db.Timestamptz(3)
@@ -3074,7 +3073,7 @@ model Region {
   description String?
   /// The MailAudienceInput as the editor built it, rolling dates included.
   /// Opaque: read back whole, never queried by element.
-  audience Json
+  audience    Json
 
   createdByUserId String?
   createdBy       User?   @relation("SavedAudienceFilterCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
@@ -3089,18 +3088,6 @@ enum DeliverySuggestionKind {
 
 /// Open suggestions to change a user's delivery mode, rebuilt nightly as a set.
 model DeliverySuggestion {
-  name     String
-  slug     String? @unique
-  enabled  Boolean @default(true)
-  legacyId BigInt? @unique
-
-  organizations Organization[]
-  places        Place[]
-
-  @@map("events.regions")
-}
-
-model Organization {
   id         String   @id @default(dbgenerated("uuidv7()"))
   createdAt  DateTime @default(now()) @db.Timestamptz(3)
   modifiedAt DateTime @updatedAt @db.Timestamptz(3)
@@ -3176,19 +3163,19 @@ model PrintIssue {
   /// defaults (setting printExportDefaults); each delivery keeps its own copy.
   options Json
 
-  closedAt       DateTime? @db.Timestamptz(3)
-  closedBy       User?     @relation("PrintIssueClosedBy", fields: [closedByUserId], references: [id], onDelete: SetNull)
-  closedByUserId String?
+  closedAt           DateTime? @db.Timestamptz(3)
+  closedBy           User?     @relation("PrintIssueClosedBy", fields: [closedByUserId], references: [id], onDelete: SetNull)
+  closedByUserId     String?
   /// Set when an API key closed it, on behalf of that user.
   closedByApiTokenId String?
   closedByApiToken   ApiToken? @relation("PrintIssueClosedByApiToken", fields: [closedByApiTokenId], references: [id], onDelete: SetNull)
 
   /// The computed list waiting to be checked and exported: exporting writes
   /// exactly these rows, never a new computation. Cleared when exported.
-  pendingRun         Json?
-  pendingRunAt       DateTime? @db.Timestamptz(3)
-  pendingRunBy       User?     @relation("PrintIssuePendingRunBy", fields: [pendingRunByUserId], references: [id], onDelete: SetNull)
-  pendingRunByUserId String?
+  pendingRun             Json?
+  pendingRunAt           DateTime? @db.Timestamptz(3)
+  pendingRunBy           User?     @relation("PrintIssuePendingRunBy", fields: [pendingRunByUserId], references: [id], onDelete: SetNull)
+  pendingRunByUserId     String?
   pendingRunByApiTokenId String?
   pendingRunByApiToken   ApiToken? @relation("PrintIssuePendingRunByApiToken", fields: [pendingRunByApiTokenId], references: [id], onDelete: SetNull)
 
@@ -3214,8 +3201,8 @@ model PrintIssueDelivery {
   /// 0 = the export, n = the n-th Nachlieferung
   batch Int
 
-  createdBy       User?   @relation("PrintIssueDeliveryCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
-  createdByUserId String?
+  createdBy           User?     @relation("PrintIssueDeliveryCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  createdByUserId     String?
   /// Set when an API key exported the list, on behalf of that user.
   createdByApiTokenId String?
   createdByApiToken   ApiToken? @relation("PrintIssueDeliveryCreatedByApiToken", fields: [createdByApiTokenId], references: [id], onDelete: SetNull)
@@ -3228,9 +3215,9 @@ model PrintIssueDelivery {
   filename  String
 
   /// «übergeben»: the file went to the printshop. Never undone.
-  deliveredAt       DateTime? @db.Timestamptz(3)
-  deliveredBy       User?     @relation("PrintIssueDeliveryDeliveredBy", fields: [deliveredByUserId], references: [id], onDelete: SetNull)
-  deliveredByUserId String?
+  deliveredAt           DateTime? @db.Timestamptz(3)
+  deliveredBy           User?     @relation("PrintIssueDeliveryDeliveredBy", fields: [deliveredByUserId], references: [id], onDelete: SetNull)
+  deliveredByUserId     String?
   deliveredByApiTokenId String?
   deliveredByApiToken   ApiToken? @relation("PrintIssueDeliveryDeliveredByApiToken", fields: [deliveredByApiTokenId], references: [id], onDelete: SetNull)
 
@@ -3267,9 +3254,9 @@ model PrintIssueRecipient {
   period         SubscriptionPeriod? @relation(fields: [periodId], references: [id], onDelete: SetNull)
   periodId       String?
 
-  bexioInvoiceId Int?
+  bexioInvoiceId  Int?
   /// the recipient: a contact linked to the payer, or the orderer of single copies
-  bexioContactId Int?
+  bexioContactId  Int?
   /// the bexio period the copy belongs to (subscriptions over a period), for copies still owed later
   bexioPeriodFrom DateTime? @db.Date
   bexioPeriodTo   DateTime? @db.Date
@@ -3368,6 +3355,29 @@ model GiftCode {
   @@index([issuedAt])
   @@index([redeemedSubscriptionId])
   @@map("gift-codes")
+}
+
+model Region {
+  id         String   @id @default(dbgenerated("uuidv7()"))
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  modifiedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  name     String
+  slug     String? @unique
+  enabled  Boolean @default(true)
+  legacyId BigInt? @unique
+
+  organizations Organization[]
+  places        Place[]
+
+  @@map("events.regions")
+}
+
+model Organization {
+  id         String   @id @default(dbgenerated("uuidv7()"))
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  modifiedAt DateTime @updatedAt @db.Timestamptz(3)
+
   name               String
   slug               String? @unique
   subTitle           String?
@@ -3573,7 +3583,7 @@ model Event {
   audience   Audience? @relation(fields: [audienceId], references: [id], onDelete: SetNull)
 
   ticketingUrl String?
-  showInPrint  Boolean          @default(false)
+  showInPrint  Boolean           @default(false)
   specialRate  EventSpecialRate?
 
   seoTitle               String?

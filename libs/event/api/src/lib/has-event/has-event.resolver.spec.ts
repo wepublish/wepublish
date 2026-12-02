@@ -96,6 +96,7 @@ describe('HasOptionalEvent resolvers', () => {
         type: AuthSessionType.ApiToken,
         permissions: [CanGetEvent.id],
         organizationId: 'org-b',
+        createdBy: { id: 'key-creator', email: 'key-creator@example.test' },
       },
     ],
   ])(

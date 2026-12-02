@@ -66,10 +66,13 @@ export const NoEvents = styled('p')`
 `;
 
 const endOf = ({ startsAt, endsAt }: FullEventFragment) =>
-  new Date(endsAt ?? startsAt);
+  new Date(endsAt ?? startsAt ?? 0);
+
+const startOf = ({ startsAt }: FullEventFragment) =>
+  new Date(startsAt ?? 0).getTime();
 
 const byStart = (a: FullEventFragment, b: FullEventFragment) =>
-  new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime();
+  startOf(a) - startOf(b);
 
 const PastEventEntry = ({ event }: { event: FullEventFragment }) => {
   const { date } = useWebsiteBuilder();
@@ -79,10 +82,11 @@ const PastEventEntry = ({ event }: { event: FullEventFragment }) => {
       href={event.url}
       title={event.name}
       details={[
-        date.formatRange(
-          new Date(event.startsAt),
-          event.endsAt ? new Date(event.endsAt) : null
-        ),
+        event.startsAt &&
+          date.formatRange(
+            new Date(event.startsAt),
+            event.endsAt ? new Date(event.endsAt) : null
+          ),
         event.location,
       ]}
     />

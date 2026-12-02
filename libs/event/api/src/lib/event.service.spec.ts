@@ -11,7 +11,6 @@ import {
   EventStatus,
   PrismaClient,
   TagType,
-  User,
 } from '@prisma/client';
 import {
   ApiTokenSession,
@@ -287,7 +286,7 @@ describe('EventService.createEvent', () => {
     expect(data.revisions.create.userId).toBe('member');
   });
 
-  it('gives an event created by an api key whose creator was deleted no owner', async () => {
+  it('makes the creator of an api key the owner of the event it creates', async () => {
     const { service, prisma } = await setup();
 
     await service.createEvent(
@@ -296,7 +295,9 @@ describe('EventService.createEvent', () => {
       organizationKey('org-a')
     );
 
-    expect(prisma.event.create.mock.calls[0][0].data.ownerId).toBeNull();
+    expect(prisma.event.create.mock.calls[0][0].data.ownerId).toBe(
+      'key-creator'
+    );
   });
 
   it('files the event of a bound api key under its organisation', async () => {
@@ -1898,13 +1899,15 @@ describe('EventService.duplicateEvent', () => {
     expect(prisma.event.create.mock.calls[0][0].data.ownerId).toBe('member');
   });
 
-  it('gives a copy made by an api key whose creator was deleted no owner', async () => {
+  it('makes the creator of an api key the owner of the copy it makes', async () => {
     const { service, prisma } = await setup();
     source(prisma);
 
     await service.duplicateEvent('event-1', organizationKey('org-a'));
 
-    expect(prisma.event.create.mock.calls[0][0].data.ownerId).toBeNull();
+    expect(prisma.event.create.mock.calls[0][0].data.ownerId).toBe(
+      'key-creator'
+    );
   });
 
   it("refuses the venue's organisation an event without organisation, as D57 says", async () => {
@@ -2063,16 +2066,16 @@ describe('EventService.requestEventReview', () => {
     });
   });
 
-  it('records no requester for an api key', async () => {
+  it('records the creator of an api key as the requester', async () => {
     const { service, prisma } = await setup();
     existing(prisma);
     prisma.eventRevision.findFirst.mockResolvedValue(draftRevision);
 
     await service.requestEventReview('event-1', organizationKey('org-a'));
 
-    expect(
-      prisma.event.update.mock.calls[0][0].data.reviewRequestedById
-    ).toBeNull();
+    expect(prisma.event.update.mock.calls[0][0].data.reviewRequestedById).toBe(
+      'key-creator'
+    );
   });
 
   it('keeps the first request, so the queue keeps its age', async () => {

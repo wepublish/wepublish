@@ -707,7 +707,7 @@ run only through `pnpm vitest run --config libs/block-content/api/vitest.config.
 
 ### ⚠️ The event search expression is written twice and must stay identical
 
-The trigram index in migration `20261023140000_replace_events_with_agenda`
+The trigram index in migration `20261202140000_replace_events_with_agenda`
 and the query in
 [event-search.ts](../../libs/event/api/src/lib/event-search.ts)
 (`EVENT_SEARCH_EXPRESSION`) both spell

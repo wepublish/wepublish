@@ -1,12 +1,16 @@
+import { firstParagraphToPlaintext } from '@wepublish/richtext';
 import { FullEventFragment } from '@wepublish/website/api';
 import { addDays, format } from 'date-fns';
 
 import { inSwissTime, isMidnight } from '../../date-format';
 
-type CalendarEvent = Pick<
+export type CalendarEvent = Pick<
   FullEventFragment,
-  'id' | 'name' | 'lead' | 'location' | 'url' | 'startsAt' | 'endsAt'
->;
+  'id' | 'name' | 'description' | 'location' | 'url' | 'endsAt'
+> & { startsAt: string };
+
+const summaryOf = ({ description }: CalendarEvent) =>
+  firstParagraphToPlaintext(description?.content ?? []);
 
 /** 2026-06-16 15:40 UTC → "20260616T154000Z" */
 const utc = (date: Date) =>
@@ -40,6 +44,10 @@ const timesOf = ({ startsAt, endsAt }: CalendarEvent) => {
  * ("/event/…") gets the address of the site, without it there is none.
  */
 const linkOf = ({ url }: CalendarEvent, origin?: string) => {
+  if (!url) {
+    return undefined;
+  }
+
   if (/^https?:\/\//.test(url)) {
     return url;
   }
@@ -52,9 +60,11 @@ export const googleCalendarUrl = (event: CalendarEvent, origin?: string) => {
   const { start, end } = timesOf(event);
   const params = new URLSearchParams({
     action: 'TEMPLATE',
-    text: event.name,
+    text: event.name ?? '',
     dates: `${start}/${end}`,
-    details: [event.lead, linkOf(event, origin)].filter(Boolean).join('\n\n'),
+    details: [summaryOf(event), linkOf(event, origin)]
+      .filter(Boolean)
+      .join('\n\n'),
   });
 
   if (event.location) {
@@ -80,6 +90,7 @@ export const calendarFile = (
   const { allDay, start, end } = timesOf(event);
   const time = allDay ? ';VALUE=DATE' : '';
   const link = linkOf(event, origin);
+  const summary = summaryOf(event);
 
   return [
     'BEGIN:VCALENDAR',
@@ -90,9 +101,9 @@ export const calendarFile = (
     `DTSTAMP:${utc(now)}`,
     `DTSTART${time}:${start}`,
     `DTEND${time}:${end}`,
-    `SUMMARY:${escape(event.name)}`,
+    `SUMMARY:${escape(event.name ?? '')}`,
     event.location && `LOCATION:${escape(event.location)}`,
-    event.lead && `DESCRIPTION:${escape(event.lead)}`,
+    summary && `DESCRIPTION:${escape(summary)}`,
     link && `URL:${link}`,
     'END:VEVENT',
     'END:VCALENDAR',
@@ -109,7 +120,7 @@ export const downloadCalendarFile = (event: CalendarEvent) => {
   const link = document.createElement('a');
 
   link.href = URL.createObjectURL(file);
-  link.download = `${event.name.replace(/[^\p{L}\p{N}]+/gu, '-')}.ics`;
+  link.download = `${(event.name ?? event.id).replace(/[^\p{L}\p{N}]+/gu, '-')}.ics`;
   link.click();
   URL.revokeObjectURL(link.href);
 };

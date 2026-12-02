@@ -16,6 +16,7 @@ describe('public content namespaces', () => {
       'content:images',
       'content:paywalls',
       'content:polls',
+      'content:events',
       'graphql:comments',
     ]);
   });

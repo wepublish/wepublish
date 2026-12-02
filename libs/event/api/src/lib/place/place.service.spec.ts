@@ -6,7 +6,7 @@ import {
 import { Test } from '@nestjs/testing';
 import { Place, PrismaClient } from '@prisma/client';
 import { AuthSession, AuthSessionType } from '@wepublish/authentication/api';
-import { PublicContentCacheInvalidator } from '@wepublish/kv-ttl-cache/api';
+import { PublicContentCacheInvalidator } from '@wepublish/public-content-cache/api';
 import {
   CanGetOtherOrganizations,
   CanUpdateOtherOrganizationEvents,

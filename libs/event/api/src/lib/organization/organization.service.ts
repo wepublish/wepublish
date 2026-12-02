@@ -18,7 +18,7 @@ import {
   organizationContactsSchema,
   organizationTagIdsSchema,
 } from '@wepublish/event/schedule';
-import { PublicContentCacheInvalidator } from '@wepublish/kv-ttl-cache/api';
+import { PublicContentCacheInvalidator } from '@wepublish/public-content-cache/api';
 import {
   getMaxTake,
   graphQLSortOrderToPrisma,

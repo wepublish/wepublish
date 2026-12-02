@@ -28,6 +28,7 @@ describe('API_SHARED_NAMESPACES', () => {
       'content:images',
       'content:paywalls',
       'content:polls',
+      'content:events',
       'graphql:comments',
       'settings',
       'website-settings',

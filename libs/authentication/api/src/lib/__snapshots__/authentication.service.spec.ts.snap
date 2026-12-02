@@ -42,6 +42,7 @@ exports[`AuthenticationService > should return a user session 1`] = `
   "expiresAt": undefined,
   "id": undefined,
   "impersonatedBy": undefined,
+  "organizationIds": [],
   "roles": [],
   "token": "1234",
   "type": "user",
@@ -58,10 +59,16 @@ exports[`AuthenticationService > should return a user session 2`] = `
       "user": {
         "include": {
           "address": true,
+          "organizationMemberships": {
+            "select": {
+              "organizationId": true,
+            },
+          },
           "paymentProviderCustomers": true,
         },
       },
     },
+    "relationLoadStrategy": "join",
     "where": {
       "token": "1234",
     },
@@ -88,10 +95,16 @@ exports[`AuthenticationService > should return null if user can't be found 1`] =
       "user": {
         "include": {
           "address": true,
+          "organizationMemberships": {
+            "select": {
+              "organizationId": true,
+            },
+          },
           "paymentProviderCustomers": true,
         },
       },
     },
+    "relationLoadStrategy": "join",
     "where": {
       "token": "1234",
     },

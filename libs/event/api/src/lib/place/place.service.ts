@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { Place, Prisma, PrismaClient } from '@prisma/client';
 import { AuthSession } from '@wepublish/authentication/api';
-import { PublicContentCacheInvalidator } from '@wepublish/kv-ttl-cache/api';
+import { PublicContentCacheInvalidator } from '@wepublish/public-content-cache/api';
 import {
   getMaxTake,
   graphQLSortOrderToPrisma,

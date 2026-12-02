@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { GraphqlResponseCacheModule } from '@wepublish/kv-ttl-cache/api';
+import { PublicContentInvalidatorModule } from '@wepublish/public-content-cache/api';
 import { PrismaModule } from '@wepublish/nest-modules';
 import { OrganizationModule } from '../organization/organization.module';
 import { EventTaxonomyModule } from '../taxonomy/event-taxonomy.module';
@@ -10,7 +10,7 @@ import { PlaceService } from './place.service';
 @Module({
   imports: [
     PrismaModule,
-    GraphqlResponseCacheModule,
+    PublicContentInvalidatorModule,
     OrganizationModule,
     EventTaxonomyModule,
   ],

@@ -10,7 +10,6 @@ import {
   ArticleFilter,
   DateFilterComparison,
   FullAuthorFragment,
-  InputMaybe,
   MailEmailSegment,
   PageFilter,
   PeerArticleFilter,

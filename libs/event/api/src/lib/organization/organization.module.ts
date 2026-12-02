@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { SessionCacheModule } from '@wepublish/authentication/api';
-import { GraphqlResponseCacheModule } from '@wepublish/kv-ttl-cache/api';
+import { PublicContentInvalidatorModule } from '@wepublish/public-content-cache/api';
 import { PrismaModule } from '@wepublish/nest-modules';
 import { UserModule } from '@wepublish/user/api';
 import { EventTaxonomyModule } from '../taxonomy/event-taxonomy.module';
@@ -23,7 +23,7 @@ import { SensitiveDataOrganizationResolver } from './sensitive-data-organization
   imports: [
     PrismaModule,
     SessionCacheModule,
-    GraphqlResponseCacheModule,
+    PublicContentInvalidatorModule,
     UserModule,
     EventTaxonomyModule,
   ],

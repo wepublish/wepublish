@@ -334,8 +334,8 @@ describe('ListInput', () => {
       fireEvent.keyDown(handle, { key: ' ', code: 'Space' });
     });
 
-    expect(baseElement.querySelector('[role="status"]')?.textContent).toContain(
-      'Picked up draggable item'
+    expect(baseElement.querySelector('[role="status"]')?.textContent).toMatch(
+      /listInput\.announcements\.(start|over)/
     );
   });
 });

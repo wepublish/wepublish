@@ -15,12 +15,12 @@ import {
 import { formatISO, formatISODuration, intervalToDuration } from 'date-fns';
 import { useMemo } from 'react';
 
-const schemaEventStatus: Record<EventStatus, string> = {
+const schemaEventStatus = {
   [EventStatus.Confirmed]: 'https://schema.org/EventScheduled',
   [EventStatus.Cancelled]: 'https://schema.org/EventCancelled',
   [EventStatus.Postponed]: 'https://schema.org/EventPostponed',
   [EventStatus.SoldOut]: 'https://schema.org/EventScheduled',
-};
+} as const satisfies Record<EventStatus, string>;
 
 export const getEventSEO = (event: FullEventFragment) => {
   const description = firstParagraphToPlaintext(
@@ -45,7 +45,10 @@ export const getEventSEO = (event: FullEventFragment) => {
     : undefined;
   const offers =
     event.status === EventStatus.SoldOut ?
-      { '@type': 'Offer', availability: 'https://schema.org/SoldOut' }
+      ({
+        '@type': 'Offer',
+        availability: 'https://schema.org/SoldOut',
+      } as const)
     : undefined;
 
   return {

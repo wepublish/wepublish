@@ -705,7 +705,7 @@ describes, once, at publish. There is no scheduled job and no refreshing window.
 
 ## D16 — Accent-insensitive search gets a real index
 
-> **Built.** Migration `20261023140000_replace_events_with_agenda` creates `unaccent`, an `IMMUTABLE` wrapper `events_unaccent(text)` and the GIN index `event_revisions_search_trgm_idx` on the revision's name and `descriptionText`. The query uses the same text (`EVENT_SEARCH_EXPRESSION`, `libs/event/api/src/lib/event-search.ts:9`). `event-search.db.spec.ts` runs it against a real database, including the unaccented-finds-accented test. The searched text is `EventRevision.descriptionText` ([D51](#d51--the-revision-keeps-its-description-as-plain-text-for-search)), and `unaccent` in the `public` schema is a deployment prerequisite on every tenant database ([D65](#d65--one-migration-replaces-the-old-event-tables-in-place)).
+> **Built.** Migration `20261202140000_replace_events_with_agenda` creates `unaccent`, an `IMMUTABLE` wrapper `events_unaccent(text)` and the GIN index `event_revisions_search_trgm_idx` on the revision's name and `descriptionText`. The query uses the same text (`EVENT_SEARCH_EXPRESSION`, `libs/event/api/src/lib/event-search.ts:9`). `event-search.db.spec.ts` runs it against a real database, including the unaccented-finds-accented test. The searched text is `EventRevision.descriptionText` ([D51](#d51--the-revision-keeps-its-description-as-plain-text-for-search)), and `unaccent` in the `public` schema is a deployment prerequisite on every tenant database ([D65](#d65--one-migration-replaces-the-old-event-tables-in-place)).
 
 **Context.** BKa's event search is `unaccent()` + `ILIKE '%…%'` across the event name and
 description, with no index. Bernese venue and production names are full of accents, so a search
@@ -1654,7 +1654,7 @@ can only touch its own organisation's events.
   scopes allow". `Restrict` would make any organisation that ever had a key undeletable, because
   revoking only stamps `revokedAt`. The cost is that the key rows go with the organisation. The
   audit log keeps the key's name, since it stores `tokenName` and has no foreign key to the key.
-- The column arrives in its own migration, `20261023130000_add_api_token_organization`, because
+- The column arrives in its own migration, `20261202130000_add_api_token_organization`, because
   `ApiToken` is already on master.
 - **Editor.** The generate panel has an organisation picker. It lists the creator's own
   organisations, or all of them for a holder of `CanUpdateOtherOrganizations`. Once an organisation
@@ -1993,10 +1993,10 @@ refused at the point of entry.
 Confirms the migration split stated in [D36](#d36--an-api-key-can-belong-to-one-organisation).
 
 **Decision.** Karl, 2026-10-23: two migrations. `ApiToken.organizationId` stays in
-`20261023130000_add_api_token_organization` and is not folded into
-`20261023120000_add_event_organizations`.
+`20261202130000_add_api_token_organization` and is not folded into
+`20261202120000_add_event_organizations`.
 
-**Why.** `20261023120000` creates the events domain's organisation tables; `20261023130000` changes
+**Why.** `20261202120000` creates the events domain's organisation tables; `20261202130000` changes
 `ApiToken`, which is already on master. One migration per topic keeps each reviewable on its own.
 The order is fixed by the foreign key: the key's organisation can only be added once
 `Organization` exists.
@@ -2050,7 +2050,7 @@ no occurrences.
 - Drafts have occurrence rows. Every public read of occurrences must join `publicEventsWhere`, as
   `getAgenda` does through `createOccurrenceWhere` (`event-filter.ts`).
 - `content:events` is a shared cache namespace
-  (`libs/kv-ttl-cache/api/src/lib/kv-ttl-cache-shared-namespaces.ts:39`), so a save on one API
+  (`PUBLIC_CONTENT_SHARED_NAMESPACES`, `libs/public-content-cache/api/src/lib/public-content-namespaces.ts`), so a save on one API
   replica clears the cache on all of them.
 - Rows written straight to the database, such as the slice G import or a manual fix, invalidate
   nothing. The import has to invalidate `events` when it finishes.
@@ -2256,7 +2256,7 @@ description now lives in `EventRevision.blocks` JSON, which cannot be trigram-in
 - The GIN trigram index is built on
   `events_unaccent(coalesce("name", '') || ' ' || coalesce("descriptionText", ''))`, through an
   `IMMUTABLE` wrapper around `public.unaccent`
-  (`libs/api/prisma/migrations/20261023140000_replace_events_with_agenda/migration.sql:446-455`).
+  (`libs/api/prisma/migrations/20261202140000_replace_events_with_agenda/migration.sql:446-455`).
   The query uses the same text (`EVENT_SEARCH_EXPRESSION`,
   `libs/event/api/src/lib/event-search.ts:9`), and a spec pins the two together.
 - A search returns the matching event ids, which are ANDed into the list query as `id IN (…)`.
@@ -2681,10 +2681,10 @@ Updates [D9](#d9--the-events-table-prefix-uses-the-existing-dotted-map-conventio
 **Status.** Built in `181c71168`. Follows Karl's call to drop the old rows. The `unaccent`
 prerequisite needs checking against every tenant's database.
 
-**Decision.** `20261023140000_replace_events_with_agenda` drops the old `events.tagged-events` and
+**Decision.** `20261202140000_replace_events_with_agenda` drops the old `events.tagged-events` and
 `events` tables and the `EventStatus` type, creates `EventStatus` again with `confirmed`,
 `cancelled`, `postponed` and `soldOut`, and creates `events.tagged-events` again against the new
-`events.events` (`libs/api/prisma/migrations/20261023140000_replace_events_with_agenda/migration.sql:1-11,210-216,394-397`).
+`events.events` (`libs/api/prisma/migrations/20261202140000_replace_events_with_agenda/migration.sql:1-11,210-216,394-397`).
 It creates the event tables with `uuidv7()` ids, copies the three revision views and their partial
 indexes from the article migration, and adds `pg_trgm`, `unaccent` and the search index
 ([D51](#d51--the-revision-keeps-its-description-as-plain-text-for-search)).
@@ -2760,7 +2760,7 @@ events.
 
 ## D67 — Events keep BKa's special rate as a nullable enum
 
-**Status.** Built in slice F stage 1 (migration `20261024100000_add_event_special_rate`). Awaiting
+**Status.** Built in slice F stage 1 (migration `20261202150000_add_event_special_rate`). Awaiting
 Karl's confirmation.
 
 **Context.** Design 3's Pricing tab has BKa's special rate (`free_entry`, `free_price`), and the data
@@ -3544,10 +3544,12 @@ PHP proxy was to be the only key; D31 removed the proxy. BKa's tokens act as the
 (permissions.md, rows T3 and K3).
 
 **Decision.**
-- `resolveToken` loads `createdBy` without the password (`unselectPassword`), and
-  `ApiTokenSession.user` is that user, or null once the creator is deleted
-  (`api-token.service.ts`, `api-token.strategy.ts`). `actingUserOf(session)` in
-  `libs/authentication/api` returns the user of a user session or a key session.
+- Master shipped the same rule in #3391, which replaced our version at the 2026-12-02 rebase.
+  `ApiTokenSession.createdBy` is the creator. A key whose creator is deleted, inactive or may no
+  longer create keys is refused with a 401, and it holds only the scopes its creator still holds
+  (`api-token.service.ts`, `creatorCheck`). `actorUserIdOf(session)` in
+  `libs/authentication/api/src/lib/session-user.ts` returns the user of a user session or a key
+  session's creator.
 - **Permissions never come from the creator.** `permissionsOf` reads the key's scopes. The consent
   "admin" shortcut (`holdsAdminRole`) only counts user sessions, and `me.permissions` on the creator
   lists the key's scopes.
@@ -3674,8 +3676,8 @@ Unauthorized for a key, so refusing them takes nothing away. D94 also left open 
 for a key bound to an organisation whose creator owns events elsewhere.
 
 **Decision.**
-- **Refused for keys** with a ForbiddenException (`requireUserSession`, in
-  `libs/authentication/api`): `createApiToken`, `updatePassword`, `requestEmailChange`,
+- **Refused for keys** with a ForbiddenException (master's `requireUserSession` /
+  `requireSessionUser`, `libs/authentication/api/src/lib/session-user.ts`): `createApiToken`, `updatePassword`, `requestEmailChange`,
   `confirmEmailChange`, `generateTotpSetup`, `enableTotp`, `createJWTForWebsiteLogin` and
   `createExternalAppToken`. `revokeActiveSession` answers false for a key.
 - **`updateCurrentUser`** lets a key edit its creator's profile fields but refuses its `password`
@@ -3751,7 +3753,7 @@ Raised by the completeness critic, to be resolved in the design:
 
 - ~~**We.Publish has no concept of an organisation.**~~ Built: `Region`, `Organization` and
   `OrganizationMember` (`libs/api/prisma/schema.prisma:2418-2479`, migration
-  `20261023120000_add_event_organizations`), and membership on the session as
+  `20261202120000_add_event_organizations`), and membership on the session as
   `UserSession.organizationIds` (`libs/authentication/api/src/lib/auth-session.ts:22`, loaded in
   `authentication.service.ts:59-83`).
 - ~~**Per-record authorisation has no home.**~~ Built: one shared scope module,
@@ -3811,7 +3813,7 @@ Mechanical gaps, no decision needed, to fold into the build:
 - ~~`PublicContent` is a six-member union with no `'events'`.~~ Built: `'events'` is a
   `PublicContent` member and a shared namespace, versioned by drafts, and `agenda`, `event`,
   `events`, `place`, `places` and the three taxonomy queries are cacheable
-  (`graphql-response-cache.plugin.ts:29-30,81-114,129-133`, `kv-ttl-cache-shared-namespaces.ts:39`, both in `libs/kv-ttl-cache/api/src/lib/`).
+  (`graphql-response-cache.keys.ts` and `public-content-namespaces.ts`, both in `libs/public-content-cache/api/src/lib/`).
 - ~~`libs/api-token/api` now exists and differs from what design 2 describes.~~ Reconciled:
   design 2 §9 describes the built library, and there is no proxy ([D31](#d31--bkas-old-api-is-switched-off-at-cutover-there-is-no-interim-layer)).
 - ~~Scheduled publication produces an event with **zero occurrences**.~~ Closed by

@@ -214,7 +214,6 @@ describe('ListViewFilters labels', () => {
     ['lead', 'filterableList.filter.lead'],
     ['fingerprint', 'pollVoteList.fingerprint'],
     ['name', 'filterableList.filter.name'],
-    ['location', 'filterableList.filter.location'],
   ] as const)('gives the %s field a visible label', (field, label) => {
     const { container } = renderFilters({ fields: [field] });
 

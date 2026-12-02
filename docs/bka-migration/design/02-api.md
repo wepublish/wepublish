@@ -862,8 +862,8 @@ model ApiToken {
 ```
 
 As built (`libs/api/prisma/schema.prisma:316-339`). The base table is on master; `organizationId`
-arrives in its own migration, `20261023130000_add_api_token_organization`, kept separate from
-`20261023120000_add_event_organizations` ([D44](../decisions.md)).
+arrives in its own migration, `20261202130000_add_api_token_organization`, kept separate from
+`20261202120000_add_event_organizations` ([D44](../decisions.md)).
 
 `ApiTokenStrategy` builds an `ApiTokenSession`, `{ type: ApiToken, id, name, token, permissions,
 organizationId, user }`, where `permissions` are the key's scopes and `user` is its creator, who the

@@ -7,7 +7,7 @@ import {
 } from '@wepublish/editor/api';
 import { AuthContext } from '@wepublish/ui/editor';
 import { ReactNode } from 'react';
-import { MemoryRouter } from 'react-router-dom';
+import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 
 const theme = createTheme({ cssVariables: true });
 
@@ -46,7 +46,11 @@ export const renderWith = (
 ) => (
   <ThemeProvider theme={theme}>
     <AuthContext.Provider value={sessionWith(permissions)}>
-      <MemoryRouter initialEntries={[route]}>{ui}</MemoryRouter>
+      <RouterProvider
+        router={createMemoryRouter([{ path: '*', element: ui }], {
+          initialEntries: [route],
+        })}
+      />
     </AuthContext.Provider>
   </ThemeProvider>
 );

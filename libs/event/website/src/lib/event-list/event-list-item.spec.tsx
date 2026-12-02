@@ -5,7 +5,7 @@ import {
   mockRichTextParagraph,
   renderWithProviders,
 } from '@wepublish/mocks/website';
-import { FullEventFragment } from '@wepublish/website/api';
+import { EventStatus, FullEventFragment } from '@wepublish/website/api';
 import { EventListItem } from './event-list-item';
 
 const renderItem = (event: FullEventFragment) =>
@@ -17,11 +17,11 @@ const times = (container: HTMLElement) =>
   );
 
 describe('EventListItem', () => {
-  it('links the whole entry to the event and shows name, lead and image', () => {
+  it('links the whole entry to the event and shows name, description and image', () => {
     renderItem(
       mockEvent({
         name: 'Cool concert',
-        lead: 'An evening of jazz.',
+        description: mockRichTextParagraph('An evening of jazz.'),
         url: 'https://example.com/event/cool-concert',
         image: mockImage({ description: 'Band on stage' }),
       })
@@ -42,26 +42,30 @@ describe('EventListItem', () => {
     ).toBeInTheDocument();
   });
 
-  it('shows the description instead of the lead when there is no lead', () => {
-    renderItem(
-      mockEvent({
-        lead: null,
-        description: mockRichTextParagraph('Bring your friends.'),
-      })
+  it('shows no status badge for a confirmed event', () => {
+    const { container } = renderItem(
+      mockEvent({ status: EventStatus.Confirmed })
     );
 
-    expect(screen.getByText('Bring your friends.')).toBeInTheDocument();
+    expect(container.querySelector('[data-event-status]')).toBeNull();
   });
 
-  it('prefers the lead over the description', () => {
-    renderItem(
-      mockEvent({
-        lead: 'An evening of jazz.',
-        description: mockRichTextParagraph('Bring your friends.'),
-      })
+  it.each([
+    [EventStatus.Cancelled, 'Abgesagt'],
+    [EventStatus.Postponed, 'Verschoben'],
+    [EventStatus.SoldOut, 'Ausverkauft'],
+  ])('labels a %s event as %s', (status, label) => {
+    renderItem(mockEvent({ status }));
+
+    expect(screen.getByText(label)).toBeInTheDocument();
+  });
+
+  it('renders no date when the event has none', () => {
+    const { container } = renderItem(
+      mockEvent({ startsAt: null, endsAt: null })
     );
 
-    expect(screen.queryByText('Bring your friends.')).not.toBeInTheDocument();
+    expect(container.querySelector('time')).toBeNull();
   });
 
   it('shows when the event starts and ends', () => {

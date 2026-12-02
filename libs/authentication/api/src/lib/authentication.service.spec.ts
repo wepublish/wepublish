@@ -186,7 +186,7 @@ describe('AuthenticationService', () => {
       await service.getUserSession('secret-token');
 
       const [args] = sessionSpy.mock.calls[0] as any;
-      expect(args.include.user.select.organizationMemberships).toEqual({
+      expect(args.include.user.include.organizationMemberships).toEqual({
         select: { organizationId: true },
       });
       expect(args.relationLoadStrategy).toBe('join');

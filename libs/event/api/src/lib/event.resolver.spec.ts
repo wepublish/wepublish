@@ -11,7 +11,7 @@ import {
 } from '@prisma/client';
 import { AuthSession, AuthSessionType } from '@wepublish/authentication/api';
 import { ImageDataloaderService } from '@wepublish/image/api';
-import { SortOrder, NodeApolloDriver } from '@wepublish/utils/api';
+import { NodeApolloDriver } from '@wepublish/utils/api';
 import { URLAdapter } from '@wepublish/nest-modules';
 import {
   CanCreateEvent,
@@ -306,7 +306,7 @@ describe('EventResolver', () => {
     await app.listen(0, '127.0.0.1');
   });
 
-  afterEach(async () => {
+  afterAll(async () => {
     await app.close();
   });
 

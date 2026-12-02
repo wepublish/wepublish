@@ -39,7 +39,7 @@ That was the state before the port. The data model in this document is now built
 Agenda-Admin role (§11.2, §9, §13): `Region`, `Organization`, `OrganizationMember` and membership
 on the session (§8), then places, audiences, affiliations, contacts, events, revisions, dates,
 occurrences, images and rates (`libs/api/prisma/schema.prisma:2379-2780`, migration
-`20261023140000_replace_events_with_agenda`). Where the build differs from a sketch below, the
+`20261202140000_replace_events_with_agenda`). Where the build differs from a sketch below, the
 section says so.
 
 ---
@@ -434,7 +434,7 @@ As built: `libs/api/prisma/schema.prisma:2575-2700`, abridged above (the built m
 `createdAt`, `modifiedAt`, `placeId`, `ownerId`, `audienceId`, `publishedAt` and `lastDateAt`, and
 `reviewRequestedBy` is a `SetNull` relation to `User`). The views
 `events.events.revisions.published` / `.pending` / `.draft` and their partial indexes are copied
-from the article migration into `20261023140000_replace_events_with_agenda`. Prisma does not
+from the article migration into `20261202140000_replace_events_with_agenda`. Prisma does not
 manage them, so a later `prisma migrate diff` must be checked for attempts to drop them.
 
 `descriptionText` is written by `createEvent`, `updateEventContent` and `duplicateEvent` from
@@ -579,9 +579,9 @@ Nothing migrates into them; they start empty and the editor fills them in over t
 ## 8. Organisations, membership and ownership
 
 New to We.Publish, and the foundation for every permission decision. **Built**: the snippet matches
-`libs/api/prisma/schema.prisma:2395-2447` and migration `20261023120000_add_event_organizations`.
+`libs/api/prisma/schema.prisma:2395-2447` and migration `20261202120000_add_event_organizations`.
 The relations to places, events, contacts, tags and affiliations arrived with their models in
-`20261023140000_replace_events_with_agenda`.
+`20261202140000_replace_events_with_agenda`.
 
 ```prisma
 model Organization {

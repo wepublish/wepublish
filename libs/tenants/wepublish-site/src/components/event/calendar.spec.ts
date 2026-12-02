@@ -10,7 +10,15 @@ runInTimeZone('UTC');
 const talk = mockEvent({
   id: 'talk',
   name: 'KI, Medien; und Demokratie',
-  lead: 'Ein Austausch.',
+  description: {
+    type: 'doc',
+    content: [
+      {
+        type: 'paragraph',
+        content: [{ type: 'text', text: 'Ein Austausch.' }],
+      },
+    ],
+  },
   location: 'Schöngrün, Bern',
   url: 'https://wepublish.ch/event/talk',
   startsAt: new Date(Date.UTC(2026, 5, 16, 15, 40)).toISOString(),
@@ -21,7 +29,7 @@ const talk = mockEvent({
 const camp = mockEvent({
   id: 'camp',
   name: 'Media Makers Camp',
-  lead: null,
+  description: null,
   location: null,
   url: 'https://wepublish.ch/event/camp',
   startsAt: swissTime('2026-10-17T00:00').toISOString(),
@@ -29,7 +37,7 @@ const camp = mockEvent({
 });
 
 describe('googleCalendarUrl', () => {
-  it('opens Google Calendar with name, times, place and lead of the event', () => {
+  it('opens Google Calendar with name, times, place and first paragraph of the event', () => {
     const url = new URL(googleCalendarUrl(talk));
 
     expect(url.origin + url.pathname).toBe(

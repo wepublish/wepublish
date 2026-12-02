@@ -17,7 +17,6 @@ import { WepEvent } from './wep-event';
 const event = (overrides: Partial<FullEventFragment> = {}) =>
   mockEvent({
     name: 'Wie framet KI die Informationsbeschaffung?',
-    lead: 'Ein Austausch über KI-Übersichten.',
     location: 'Schöngrün, Bern',
     startsAt: swissTime('2026-06-16T17:40').toISOString(),
     endsAt: swissTime('2026-06-16T18:00').toISOString(),
@@ -73,16 +72,22 @@ describe('event page', () => {
     expect(screen.getByText('Event')).toBeInTheDocument();
   });
 
-  it('shows date, place and lead below the name', () => {
+  it('shows date and place below the name', () => {
     renderEvent();
 
     expect(
       screen.getByText('Dienstag, 16. Juni 2026, 17.40–18 Uhr')
     ).toBeInTheDocument();
     expect(screen.getByText('Schöngrün, Bern')).toBeInTheDocument();
+  });
+
+  it('offers no date and no calendar links for an event without dates', () => {
+    const { container } = renderEvent({ startsAt: null, endsAt: null });
+
+    expect(container.querySelector('time')).toBeNull();
     expect(
-      screen.getByText('Ein Austausch über KI-Übersichten.')
-    ).toBeInTheDocument();
+      screen.queryByText('Im Kalender speichern (.ics)')
+    ).not.toBeInTheDocument();
   });
 
   it('writes the date in the language of the page', () => {

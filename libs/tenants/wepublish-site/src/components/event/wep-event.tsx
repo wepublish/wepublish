@@ -38,12 +38,6 @@ export const EventFacts = styled('p')`
   margin: 0;
 `;
 
-export const EventLead = styled('p')`
-  ${({ theme }) => theme.typography.subtitle1 as CSSObject}
-  margin: 0;
-  color: ${({ theme }) => theme.palette.primary.dark};
-`;
-
 export const EventCalendarLinks = styled('div')`
   display: flex;
   flex-wrap: wrap;
@@ -74,7 +68,7 @@ export const EventDescription = styled('div')`
 `;
 
 /**
- * The page of an event: "Event" above its name, date, place and lead, links
+ * The page of an event: "Event" above its name, date and place, links
  * to save it in a calendar, below the image and the description.
  */
 export const WepEvent = ({ className, data }: BuilderEventProps) => {
@@ -94,6 +88,8 @@ export const WepEvent = ({ className, data }: BuilderEventProps) => {
     return null;
   }
 
+  const { startsAt } = event;
+
   return (
     <PageLayout
       as="article"
@@ -106,46 +102,48 @@ export const WepEvent = ({ className, data }: BuilderEventProps) => {
           __typename="TitleBlock"
           blockStyle={null}
           preTitle={t('eventPage.preTitle')}
-          title={event.name}
+          title={event.name ?? ''}
           lead={null}
         />
 
         <EventIntro>
           <EventFacts>
-            <time
-              dateTime={event.startsAt}
-              suppressHydrationWarning
-            >
-              {date.formatRange(
-                new Date(event.startsAt),
-                event.endsAt ? new Date(event.endsAt) : null
-              )}
-            </time>
+            {startsAt && (
+              <time
+                dateTime={startsAt}
+                suppressHydrationWarning
+              >
+                {date.formatRange(
+                  new Date(startsAt),
+                  event.endsAt ? new Date(event.endsAt) : null
+                )}
+              </time>
+            )}
             {event.location && <span>{event.location}</span>}
           </EventFacts>
 
-          {event.lead && <EventLead>{event.lead}</EventLead>}
+          {startsAt && (
+            <EventCalendarLinks>
+              <EventCalendarButton
+                variant="tertiary"
+                disableRipple
+                type="button"
+                onClick={() => downloadCalendarFile({ ...event, startsAt })}
+              >
+                {t('eventPage.saveCalendarFile')}
+              </EventCalendarButton>
 
-          <EventCalendarLinks>
-            <EventCalendarButton
-              variant="tertiary"
-              disableRipple
-              type="button"
-              onClick={() => downloadCalendarFile(event)}
-            >
-              {t('eventPage.saveCalendarFile')}
-            </EventCalendarButton>
-
-            <EventCalendarButton
-              variant="tertiary"
-              disableRipple
-              LinkComponent={Link}
-              href={googleCalendarUrl(event, origin)}
-              target="_blank"
-            >
-              {t('eventPage.addToGoogleCalendar')}
-            </EventCalendarButton>
-          </EventCalendarLinks>
+              <EventCalendarButton
+                variant="tertiary"
+                disableRipple
+                LinkComponent={Link}
+                href={googleCalendarUrl({ ...event, startsAt }, origin)}
+                target="_blank"
+              >
+                {t('eventPage.addToGoogleCalendar')}
+              </EventCalendarButton>
+            </EventCalendarLinks>
+          )}
         </EventIntro>
       </EventHeader>
 

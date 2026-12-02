@@ -1,14 +1,22 @@
 import { screen } from '@testing-library/react';
 import {
   mockEvent,
+  mockEventDetail,
   mockImage,
+  mockRichTextBlock,
   mockRichTextParagraph,
   renderWithProviders,
 } from '@wepublish/mocks/website';
-import { FullEventFragment } from '@wepublish/website/api';
+import {
+  EventStatus,
+  FullEventDetailFragment,
+  FullEventFragment,
+} from '@wepublish/website/api';
 import { Event } from './event';
 
-const renderEvent = (event: FullEventFragment | null) =>
+const renderEvent = (
+  event: FullEventFragment | FullEventDetailFragment | null
+) =>
   renderWithProviders(
     <Event
       data={event ? { __typename: 'Query', event } : undefined}
@@ -77,5 +85,48 @@ describe('Event', () => {
     const { container } = renderEvent(mockEvent({ image: null }));
 
     expect(container.querySelector('img')).toBeNull();
+  });
+
+  it('renders the blocks of the latest revision', () => {
+    renderEvent(
+      mockEventDetail({
+        latest: {
+          __typename: 'EventRevision',
+          id: 'revision-1',
+          blocks: [
+            mockRichTextBlock({
+              richText: mockRichTextParagraph('Text aus den Blöcken'),
+            }),
+          ],
+        },
+      })
+    );
+
+    expect(screen.getByText('Text aus den Blöcken')).toBeInTheDocument();
+  });
+
+  it('falls back to the description without a revision', () => {
+    renderEvent(
+      mockEventDetail({
+        latest: null,
+        description: mockRichTextParagraph('Bring your friends.'),
+      })
+    );
+
+    expect(screen.getByText('Bring your friends.')).toBeInTheDocument();
+  });
+
+  it('renders no date without dates', () => {
+    const { container } = renderEvent(
+      mockEvent({ startsAt: null, endsAt: null })
+    );
+
+    expect(container.querySelector('time')).toBeNull();
+  });
+
+  it('shows the status of a cancelled event', () => {
+    renderEvent(mockEvent({ status: EventStatus.Cancelled }));
+
+    expect(screen.getByText('Abgesagt')).toBeInTheDocument();
   });
 });

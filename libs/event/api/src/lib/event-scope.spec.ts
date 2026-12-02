@@ -1,4 +1,4 @@
-import { Prisma, User } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import {
   AuthSession,
   AuthSessionType,
@@ -135,8 +135,7 @@ describe('userIdOf', () => {
     expect(userIdOf(creatorKey('user-7', 'a'))).toBe('user-7');
   });
 
-  it('is nobody for a key whose creator was deleted, a peer, or no session', () => {
-    expect(userIdOf(apiKey())).toBeNull();
+  it('is nobody for a peer or no session', () => {
     expect(userIdOf(peer())).toBeNull();
     expect(userIdOf(undefined)).toBeNull();
   });
@@ -592,10 +591,13 @@ describe('editorEventsWhere', () => {
     ).toEqual({ organizationId: { in: ['a'] } });
   });
 
-  it('shows an api key and a peer without it nothing, as neither owns events', () => {
+  it('shows a platform api key the events of its creator', () => {
     expect(editorEventsWhere(apiKey())).toEqual({
-      organizationId: { in: [] },
+      OR: [{ organizationId: { in: [] } }, { ownerId: 'key-creator' }],
     });
+  });
+
+  it('shows a peer without it nothing, as it owns no events', () => {
     expect(editorEventsWhere(peer())).toEqual({
       organizationId: { in: [] },
     });

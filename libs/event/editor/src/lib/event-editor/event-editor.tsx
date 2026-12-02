@@ -234,7 +234,7 @@ function EventEditorForm({ id }: { id: string | undefined }) {
   const [withdrawEventReview] = useMutation(WithdrawEventReviewDocument);
   const [duplicateEvent] = useMutation(DuplicateEventDocument);
 
-  const unsavedChangesDialog = useUnsavedChangesDialog(isDirty);
+  useUnsavedChangesDialog(isDirty);
 
   const tabParam = searchParams.get('tab');
   const tab = isEventMetadataTab(tabParam) ? tabParam : null;
@@ -399,7 +399,12 @@ function EventEditorForm({ id }: { id: string | undefined }) {
   };
 
   const duplicate = async () => {
-    if (!id || !unsavedChangesDialog()) {
+    const discardChanges = isDirty;
+
+    if (
+      !id ||
+      (discardChanges && !window.confirm(t('unsavedChangesDialog.message')))
+    ) {
       return;
     }
 
@@ -409,7 +414,9 @@ function EventEditorForm({ id }: { id: string | undefined }) {
       const { data } = await duplicateEvent({ variables: { id } });
 
       if (data?.duplicateEvent) {
-        navigate(eventEditPath(data.duplicateEvent.id));
+        navigate(eventEditPath(data.duplicateEvent.id), {
+          replace: discardChanges,
+        });
       }
     } catch (error) {
       enqueueSnackbar(messageOf(error), {
@@ -447,11 +454,6 @@ function EventEditorForm({ id }: { id: string | undefined }) {
                 to="/events"
                 title={t('agenda.editor.back')}
                 aria-label={t('agenda.editor.back')}
-                onClick={clickEvent => {
-                  if (!unsavedChangesDialog()) {
-                    clickEvent.preventDefault();
-                  }
-                }}
               >
                 <MdKeyboardBackspace />
               </IconButton>

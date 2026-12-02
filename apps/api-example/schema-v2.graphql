@@ -611,16 +611,25 @@ interface BaseNavigationLink {
 interface BaseOrganization {
   about: String
   address: String
+  affiliations: [EventAffiliation!]!
   city: String
+
+  """At most 6."""
+  contacts: [OrganizationContact!]!
   enabled: Boolean!
   id: String!
   latitude: Float
   legalStatus: String
   longitude: Float
   name: String!
+  region: EventRegion
   regionId: String
   slug: Slug
   subTitle: String
+
+  """Event tags, at most 3."""
+  tags: [Tag!]!
+  viewerCan: OrganizationViewerPermissions!
   website: String
   zip: String
 }
@@ -1712,22 +1721,75 @@ type EmailQualityRefreshModel {
 }
 
 type Event {
+  audience: EventAudience
+  audienceId: String
   createdAt: DateTime!
+  dateFrom: DateTime
+  dateTo: DateTime
+  dates: [EventDate!]!
   description: RichText
+  draft: EventRevision
   endsAt: DateTime
-  externalSourceId: String
-  externalSourceName: String
+  firstDateAt: DateTime
   id: String!
   image: Image
-  imageId: String
-  lead: String
+  lastDateAt: DateTime
+  latest: EventRevision
+  legacyId: String
   location: String
   modifiedAt: DateTime!
-  name: String!
-  startsAt: DateTime!
+  name: String
+
+  """The earliest occurrence that has not ended."""
+  nextOccurrence: Occurrence
+  openingTime: String
+  organization: BaseOrganization
+  organizationId: String
+  owner: User
+  ownerId: String
+  pending: EventRevision
+  place: Place
+  placeId: String
+  published: EventRevision
+  publishedAt: DateTime
+  rates: [EventRate!]!
+  reviewRequestedAt: DateTime
+  reviewRequestedBy: User
+  reviewRequestedById: String
+  scheduleType: EventScheduleType!
+  seoDescription: String
+  seoTitle: String
+  showInPrint: Boolean!
+  slug: Slug
+  socialMediaDescription: String
+  socialMediaImage: Image
+  socialMediaImageID: String
+  socialMediaTitle: String
+  specialRate: EventSpecialRate
+  startsAt: DateTime
   status: EventStatus!
-  tags: [Tag!]
-  url: String!
+  tags: [Tag!]!
+  ticketingUrl: String
+
+  """How many occurrences have not ended, the next one included."""
+  upcomingOccurrenceCount: Int!
+  url: String
+
+  """What you may do with this event. Null outside its editor view."""
+  viewerCan: EventViewerPermissions
+  weekDays: [Int!]!
+}
+
+type EventAffiliation {
+  id: String!
+  name: String!
+  slug: Slug
+}
+
+type EventAudience {
+  id: String!
+  name: String!
+  slug: Slug
 }
 
 type EventBlock implements BaseBlock {
@@ -1769,6 +1831,13 @@ input EventBlockInput {
   timing: BlockTimingInput
 }
 
+input EventContentInput {
+  blocks: [BlockContentInput!]!
+  images: [EventImageInput!]
+  name: String!
+  printDescription: String
+}
+
 type EventCreatedAction implements BaseAction & HasEventLc {
   actionType: ActionType!
   date: DateTime!
@@ -1776,43 +1845,168 @@ type EventCreatedAction implements BaseAction & HasEventLc {
   eventId: String!
 }
 
-input EventFilter {
-  from: DateTime
-  location: String
-  name: String
-  tags: [String!]
-  to: DateTime
-  upcomingOnly: Boolean
+type EventDate {
+  dateFrom: DateTime!
+  dateTo: DateTime!
+  id: String!
+  openingTime: String
+  sortOrder: Int!
 }
 
-type EventFromSource {
-  createdAt: DateTime!
-  description: RichText
-  endsAt: DateTime
-  externalSourceId: String
-  externalSourceName: String
+input EventDateInput {
+  dateFrom: DateTime!
+  dateTo: DateTime!
+  openingTime: String
+}
+
+input EventFilter {
+  """Pro Infirmis pictogram ids; the venue needs at least one of them."""
+  accessibilityProInfirmis: [Int!]
+  audienceId: String
+
+  """Events with an unpublished draft. Editor mode only."""
+  draft: Boolean
+
+  """Events whose last date ends at or after this instant."""
+  endsAfter: DateTime
+
+  """Events whose last date ends before this instant."""
+  endsBefore: DateTime
+  eventStatus: [EventStatus!]
+  from: DateTime
+
+  """Matches the coordinates of the venue."""
+  geoBoundingBox: GeoBoundingBox
+  ids: [String!]
+  organizationIds: [String!]
+  partner: Boolean
+
+  """Events with a revision scheduled for publication. Editor mode only."""
+  pending: Boolean
+  placeIds: [String!]
+
+  """Events with a published revision."""
+  published: Boolean
+
+  """Matches the region of the venue."""
+  regionId: String
+
+  """Events whose draft waits for review. Editor mode only."""
+  reviewRequested: Boolean
+
+  """Matches name and description, ignoring accents and case."""
+  search: String
+  showInPrint: Boolean
+  tagIds: [String!]
+  to: DateTime
+
+  """Only events with an occurrence that has not ended yet."""
+  upcoming: Boolean
+  wheelchairAccessible: Boolean
+}
+
+type EventImage {
+  caption: String
+  image: Image
+  imageId: String!
+  isMain: Boolean!
+  sortOrder: Int!
+}
+
+input EventImageInput {
+  caption: String
+  imageId: String!
+  isMain: Boolean
+}
+
+input EventInput {
+  audienceId: String
+  dateFrom: DateTime
+  dateTo: DateTime
+  dates: [EventDateInput!]
+  openingTime: String
+  organizationId: String
+  ownerId: String
+  placeId: String
+  rates: [EventRateInput!]
+  scheduleType: EventScheduleType!
+  seoDescription: String
+  seoTitle: String
+  showInPrint: Boolean
+  slug: Slug
+  socialMediaDescription: String
+  socialMediaImageID: String
+  socialMediaTitle: String
+  specialRate: EventSpecialRate
+  status: EventStatus
+  tagIds: [String!]!
+  ticketingUrl: String
+  weekDays: [Int!]
+}
+
+type EventRate {
+  designation: String
   id: String!
-  imageUrl: String
-  lead: String
-  location: String
-  modifiedAt: DateTime!
+  price: String!
+  sortOrder: Int!
+}
+
+input EventRateInput {
+  designation: String
+  price: String!
+}
+
+type EventRegion {
+  """
+  A disabled region takes no new organisations or places. Listed only to holders of CAN_GET_OTHER_ORGANIZATIONS or CAN_UPDATE_OTHER_ORGANIZATIONS.
+  """
+  enabled: Boolean!
+  id: String!
   name: String!
-  startsAt: DateTime!
-  status: EventStatus!
+  slug: Slug
+}
+
+type EventRevision {
+  archivedAt: DateTime
+  blocks(
+    """
+    Omits blocks that should be hidden. Only users who can read events may pass `false`, everyone else gets the displayed blocks.
+    """
+    onlyDisplayed: Boolean! = true
+  ): [BlockContent!]!
+  createdAt: DateTime!
+  id: String!
+  images: [EventImage!]!
+  name: String!
+  printDescription: String
+  publishedAt: DateTime
+}
+
+enum EventScheduleType {
+  Continuous
+  Explicit
+  Weekly
 }
 
 enum EventSort {
   CreatedAt
   EndsAt
   ModifiedAt
+  PublishedAt
+  ReviewRequestedAt
   StartsAt
+}
+
+enum EventSpecialRate {
+  FreeEntry
+  FreePrice
 }
 
 enum EventStatus {
   Cancelled
+  Confirmed
   Postponed
-  Rescheduled
-  Scheduled
+  SoldOut
 }
 
 type EventTeaser implements BaseTeaser & HasImage & HasOptionalEvent {
@@ -1832,6 +2026,21 @@ input EventTeaserInput {
   lead: String
   preTitle: String
   title: String
+}
+
+"""
+What the caller may do with an event, by the same rules the mutations apply.
+"""
+type EventViewerPermissions {
+  clearOrganization: Boolean!
+  delete: Boolean!
+  duplicate: Boolean!
+  moveOrganization: Boolean!
+  publish: Boolean!
+  reassignOwner: Boolean!
+  requestReview: Boolean!
+  update: Boolean!
+  withdrawReview: Boolean!
 }
 
 type ExternalApp {
@@ -2038,6 +2247,16 @@ type FullPoll {
   infoText: RichText
   opensAt: DateTime!
   question: String
+}
+
+input GeoBoundingBox {
+  northEast: GeoPointInput!
+  southWest: GeoPointInput!
+}
+
+input GeoPointInput {
+  latitude: Float!
+  longitude: Float!
 }
 
 type GiftCode implements HasMemberPlanLc {
@@ -2607,21 +2826,6 @@ input ImportArticleOptions {
   importTags: Boolean
 }
 
-input ImportedEventFilter {
-  from: String
-  location: String
-  name: String
-  providers: [String]
-  to: String
-}
-
-enum ImportedEventSort {
-  CREATED_AT
-  ENDS_AT
-  MODIFIED_AT
-  STARTS_AT
-}
-
 type InstagramPostBlock implements BaseBlock {
   blockStyle: String
   blockStyleName: String
@@ -2721,6 +2925,11 @@ enum InvoiceSort {
   ModifiedAt
   PaidAt
 }
+
+"""
+The `JSON` scalar type represents JSON values as specified by [ECMA-404](http://www.ecma-international.org/publications/files/ECMA-ST/ECMA-404.pdf).
+"""
+scalar JSON
 
 """
 The `JSONObject` scalar type represents JSON objects as specified by [ECMA-404](http://www.ecma-international.org/publications/files/ECMA-ST/ECMA-404.pdf).
@@ -4259,8 +4468,8 @@ type Mutation {
   """Creates a new discountCode."""
   createDiscountCode(code: String!, discountPercent: Int!, memberPlanId: String!, validFrom: DateTime!, validTo: DateTime!): DiscountCode!
 
-  """Creates a new event."""
-  createEvent(description: RichText, endsAt: DateTime, imageId: String, lead: String, location: String, name: String!, startsAt: DateTime!, status: EventStatus! = Scheduled, tagIds: [String!]): Event!
+  """Creates an event with its facts and a first draft of its content."""
+  createEvent(content: EventContentInput!, input: EventInput!): Event!
 
   """Creates a new external app."""
   createExternalApp(input: CreateExternalAppInput!): ExternalApp!
@@ -4376,7 +4585,13 @@ type Mutation {
   createOrganization(
     about: String
     address: String
+
+    """Replaces the stored ones."""
+    affiliationIds: [String!]
     city: String
+
+    """At most 6, each with an email or a phone. Replaces the stored ones."""
+    contacts: [OrganizationContactInput!]
 
     """Needs CAN_UPDATE_OTHER_ORGANIZATIONS to change."""
     enabled: Boolean
@@ -4391,6 +4606,9 @@ type Mutation {
     regionId: String
     slug: Slug
     subTitle: String
+
+    """Event tags, at most 3. Replaces the stored ones."""
+    tagIds: [String!]
     website: String
     zip: String
   ): SensitiveDataOrganization!
@@ -4423,6 +4641,34 @@ type Mutation {
 
   """Creates a new peer."""
   createPeer(hostURL: String!, information: RichText, isDisabled: Boolean, name: String!, slug: String!, token: String!): Peer!
+
+  """
+  Creates a place for an organisation you are a member of, or for any or none with CAN_UPDATE_OTHER_ORGANIZATIONS.
+  """
+  createPlace(
+    about: String
+    address: String!
+    capacity: String
+    city: String!
+    enabled: Boolean
+    latitude: Float
+    longitude: Float
+    name: String!
+
+    """
+    An organisation you are a member of. Any organisation, or none, needs CAN_UPDATE_OTHER_ORGANIZATIONS.
+    """
+    organizationId: String
+    private: Boolean
+    proInfirmisIdSource: String
+    regionId: String
+    slug: Slug
+    website: String
+    wheelchairAccessible: Boolean
+    wheelchairAccessibleParking: Boolean
+    wheelchairAccessibleToilets: Boolean
+    zip: String!
+  ): Place!
 
   """Creates a new poll."""
   createPoll(closedAt: DateTime, infoText: RichText, opensAt: DateTime!, question: String): FullPoll!
@@ -4589,7 +4835,7 @@ type Mutation {
   """Deletes an existing document."""
   deleteDocument(id: String!): String!
 
-  """Deletes an existing event."""
+  """Deletes an event."""
   deleteEvent(id: String!): Event!
 
   """Deletes an external app."""
@@ -4657,6 +4903,11 @@ type Mutation {
 
   """Deletes an existing peer."""
   deletePeer(id: String!): String!
+
+  """
+  Deletes a place without upcoming events, of an organisation you are a member of, or any with CAN_UPDATE_OTHER_ORGANIZATIONS.
+  """
+  deletePlace(id: String!): Place!
 
   """Deletes an existing poll."""
   deletePoll(id: String!): FullPoll!
@@ -4739,6 +4990,11 @@ type Mutation {
   duplicateArticle(id: String!): Article!
 
   """
+  Copies an event you may file under its organisation into a new unpublished event that you own.
+  """
+  duplicateEvent(id: String!): Event!
+
+  """
   A new campaign with the given one's document. The Mailchimp draft is not copied.
   """
   duplicateNewsletterCampaign(id: String!): NewsletterCampaign!
@@ -4778,9 +5034,6 @@ type Mutation {
   Signs a We.Publish supporter in to the editor as the given user for an hour. Needs a We.Publish login with the impersonate-cms role.
   """
   impersonateUser(reason: String!, userId: String!): SessionWithToken!
-
-  "\n      Creates and event based on data from importable events list and an id and provider.\n      Also, uploads an image to WePublish Image library.\n    "
-  importEvent(id: String!, source: String!): String!
 
   """Import HTML/subject from the mail provider, overwriting local content"""
   importMailTemplatesFromProvider: Int!
@@ -4833,6 +5086,9 @@ type Mutation {
 
   """Publishes an article at the given time."""
   publishArticle(id: String!, publishedAt: DateTime!): Article!
+
+  """Publishes the draft of an event, at publishAt when given."""
+  publishEvent(id: String!, publishAt: DateTime): Event!
   publishNewsletterCampaign(id: String!): NewsletterPublishResult!
 
   """Publishes an page at the given time."""
@@ -4901,6 +5157,11 @@ type Mutation {
   Requests an email change. A confirmation link is sent to the current email address.
   """
   requestEmailChange(newEmail: String!): Boolean!
+
+  """
+  Asks the validators to review the draft of an event you may edit but not publish.
+  """
+  requestEventReview(id: String!): Event!
 
   """Resets the password of a user."""
   resetPassword(id: String!, password: String): SensitiveDataUser!
@@ -5013,6 +5274,9 @@ type Mutation {
   """Unpublishes all revisions of an article."""
   unpublishArticle(id: String!): Article!
 
+  """Unpublishes an event. Its latest revision stays as draft."""
+  unpublishEvent(id: String!): Event!
+
   """Unpublishes all revisions of an page."""
   unpublishPage(id: String!): Page!
 
@@ -5078,8 +5342,11 @@ type Mutation {
   """Updates an existing document."""
   updateDocument(description: String, id: String!, title: String): Document!
 
-  """Updates an existing event."""
-  updateEvent(description: RichText, endsAt: DateTime, id: String!, imageId: String, lead: String, location: String, name: String, startsAt: DateTime, status: EventStatus = Scheduled, tagIds: [String!]): Event!
+  """Updates the facts of an event. They take effect immediately."""
+  updateEvent(id: String!, input: UpdateEventInput!): Event!
+
+  """Writes the content of an event into a new draft revision."""
+  updateEventContent(id: String!, input: EventContentInput!): Event!
 
   """Updates an existing external app."""
   updateExternalApp(
@@ -5190,7 +5457,13 @@ type Mutation {
   updateOrganization(
     about: String
     address: String
+
+    """Replaces the stored ones."""
+    affiliationIds: [String!]
     city: String
+
+    """At most 6, each with an email or a phone. Replaces the stored ones."""
+    contacts: [OrganizationContactInput!]
 
     """Needs CAN_UPDATE_OTHER_ORGANIZATIONS to change."""
     enabled: Boolean
@@ -5206,6 +5479,9 @@ type Mutation {
     regionId: String
     slug: Slug
     subTitle: String
+
+    """Event tags, at most 3. Replaces the stored ones."""
+    tagIds: [String!]
     website: String
     zip: String
   ): SensitiveDataOrganization!
@@ -5238,6 +5514,35 @@ type Mutation {
 
   """Updates the peer profile of the current media."""
   updatePeerProfile(callToActionImageID: String!, callToActionImageURL: String, callToActionText: RichText, callToActionURL: String!, logoID: String!, name: String!, squareLogoId: String!, themeColor: Color!, themeFontColor: Color!): PeerProfile!
+
+  """
+  Updates a place of an organisation you are a member of, or any with CAN_UPDATE_OTHER_ORGANIZATIONS.
+  """
+  updatePlace(
+    about: String
+    address: String
+    capacity: String
+    city: String
+    enabled: Boolean
+    id: String!
+    latitude: Float
+    longitude: Float
+    name: String
+
+    """
+    An organisation you are a member of. Any organisation, or none, needs CAN_UPDATE_OTHER_ORGANIZATIONS.
+    """
+    organizationId: String
+    private: Boolean
+    proInfirmisIdSource: String
+    regionId: String
+    slug: Slug
+    website: String
+    wheelchairAccessible: Boolean
+    wheelchairAccessibleParking: Boolean
+    wheelchairAccessibleToilets: Boolean
+    zip: String
+  ): Place!
 
   """Updates an existing poll."""
   updatePoll(answers: [PollAnswerInput!]!, closedAt: DateTime, externalVoteSources: [PollExternalVoteSourceInput!]!, id: String!, infoText: RichText, opensAt: DateTime, question: String): FullPoll!
@@ -5388,6 +5693,9 @@ type Mutation {
   This mutation allows to vote on a poll (or update one's decision). Supports logged in and anonymous
   """
   voteOnPoll(answerId: String!): PollVote
+
+  """Withdraws the pending review request of an event you may edit."""
+  withdrawEventReview(id: String!): Event!
 }
 
 type Navigation {
@@ -5483,6 +5791,15 @@ enum NotificationSource {
   PERIODIC_JOB
 }
 
+type Occurrence {
+  dateFrom: DateTime!
+  dateTo: DateTime!
+  event: Event!
+  eventId: String!
+  id: String!
+  openingTime: String
+}
+
 enum OneChannelConnectionState {
   Connected
   Failing
@@ -5505,18 +5822,40 @@ type OneChannelStatus {
 type Organization implements BaseOrganization {
   about: String
   address: String
+  affiliations: [EventAffiliation!]!
   city: String
+
+  """At most 6."""
+  contacts: [OrganizationContact!]!
   enabled: Boolean!
   id: String!
   latitude: Float
   legalStatus: String
   longitude: Float
   name: String!
+  region: EventRegion
   regionId: String
   slug: Slug
   subTitle: String
+
+  """Event tags, at most 3."""
+  tags: [Tag!]!
+  viewerCan: OrganizationViewerPermissions!
   website: String
   zip: String
+}
+
+type OrganizationContact {
+  email: String
+  id: String!
+  label: String
+  phone: String
+}
+
+input OrganizationContactInput {
+  email: String
+  label: String
+  phone: String
 }
 
 input OrganizationFilter {
@@ -5552,6 +5891,20 @@ enum OrganizationSort {
   CreatedAt
   ModifiedAt
   Name
+}
+
+"""
+What the caller may do with an organisation, by the same rules the mutations apply.
+"""
+type OrganizationViewerPermissions {
+  delete: Boolean!
+
+  """Adding and removing members."""
+  manageMembers: Boolean!
+  update: Boolean!
+
+  """Changing partner and enabled."""
+  updatePrivileged: Boolean!
 }
 
 type OverriddenRating {
@@ -5839,12 +6192,6 @@ type PaginatedEvents {
   totalCount: Int!
 }
 
-type PaginatedEventsFromSources {
-  nodes: [EventFromSource!]!
-  pageInfo: PageInfo!
-  totalCount: Int!
-}
-
 type PaginatedGiftCodeOffers {
   nodes: [GiftCodeOffer!]!
   pageInfo: PageInfo!
@@ -5899,6 +6246,12 @@ type PaginatedMemberPlans {
   totalCount: Int!
 }
 
+type PaginatedOccurrences {
+  nodes: [Occurrence!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
 type PaginatedOrganizations {
   nodes: [BaseOrganization!]!
   pageInfo: PageInfo!
@@ -5925,6 +6278,12 @@ type PaginatedPages {
 
 type PaginatedPeerArticles {
   nodes: [PeerArticle!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type PaginatedPlaces {
+  nodes: [Place!]!
   pageInfo: PageInfo!
   totalCount: Int!
 }
@@ -6384,6 +6743,75 @@ type Permission {
 type Phrase {
   articles: PaginatedArticles!
   pages: PaginatedPages!
+}
+
+type Place {
+  about: String
+  address: String!
+  capacity: String
+  city: String!
+  createdAt: DateTime!
+  enabled: Boolean!
+  id: String!
+  latitude: Float
+  longitude: Float
+  modifiedAt: DateTime!
+  name: String!
+  organization: BaseOrganization
+  organizationId: String
+
+  """
+  A private place is offered in the event form only to members of its organisation. It stays publicly readable.
+  """
+  private: Boolean!
+  proInfirmisDetailUrl: String
+  proInfirmisIdSource: String
+  proInfirmisPictograms: JSON
+  region: EventRegion
+  regionId: String
+  slug: Slug
+  viewerCan: PlaceViewerPermissions!
+  website: String
+  wheelchairAccessible: Boolean!
+  wheelchairAccessibleParking: Boolean!
+  wheelchairAccessibleToilets: Boolean!
+  zip: String!
+}
+
+input PlaceFilter {
+  enabled: Boolean
+  geoBoundingBox: GeoBoundingBox
+
+  """Only the places of the organisations you are a member of."""
+  mine: Boolean
+  organizationId: String
+  regionId: String
+
+  """Matches the name."""
+  search: String
+
+  """
+  Only the places you may file an event at: enabled ones that are not private or belong to your organisation.
+  """
+  selectable: Boolean
+}
+
+enum PlaceSort {
+  CreatedAt
+  ModifiedAt
+  Name
+}
+
+"""
+What the caller may do with a place, by the same rules the mutations apply.
+"""
+type PlaceViewerPermissions {
+  """A place with upcoming events is still refused on delete."""
+  delete: Boolean!
+  update: Boolean!
+
+  """Whether you may also switch the place on and off."""
+  updatePrivileged: Boolean!
 }
 
 type PolisConversationBlock implements BaseBlock {
@@ -7061,6 +7489,11 @@ type Query {
   "\n      Returns all active subscribers.\n      Includes subscribers with a cancelled but not run out subscription.\n    "
   activeSubscribers: [DashboardSubscription!]!
 
+  """
+  Returns the agenda: one row per occurrence of a published event, ordered by its start. With the preview header and CAN_GET_EVENTS it lists the occurrences of the events you manage.
+  """
+  agenda(cursorId: String, filter: EventFilter, order: SortOrder = Ascending, skip: Int = 0, take: Int = 10): PaginatedOccurrences!
+
   """Returns a single AI provider setting by id."""
   aiSetting(id: String!): SettingAIProvider!
 
@@ -7319,13 +7752,25 @@ type Query {
   """
   emailEvidence: EmailEvidenceModel!
 
-  """Returns an event by id."""
-  event(id: String!): Event!
+  """
+  Returns a published event by id or slug. With the preview header and CAN_GET_EVENT it returns any event you may open in the editor.
+  """
+  event(id: String, slug: Slug): Event!
 
-  "\n      Returns a list of Importable Event Providers\n    "
-  eventProviders: [String!]!
+  """Returns the affiliations an organisation can have."""
+  eventAffiliations: [EventAffiliation!]!
 
-  """Returns a paginated list of events based on the filters given."""
+  """Returns the audiences an event can be for."""
+  eventAudiences: [EventAudience!]!
+
+  """
+  Returns the enabled regions, and the disabled ones too for CAN_GET_OTHER_ORGANIZATIONS or CAN_UPDATE_OTHER_ORGANIZATIONS.
+  """
+  eventRegions: [EventRegion!]!
+
+  """
+  Returns a paginated list of published events. With the preview header and CAN_GET_EVENTS it lists the events you manage.
+  """
   events(cursorId: String, filter: EventFilter, order: SortOrder = Ascending, skip: Int = 0, sort: EventSort = StartsAt, take: Int = 10): PaginatedEvents!
 
   "\n      Returns the expected revenue for the time period given.\n      Excludes cancelled or manually set as paid invoices.\n    "
@@ -7425,15 +7870,6 @@ type Query {
 
   """Returns a paginated list of images based on the filters given."""
   images(cursorId: String, filter: ImageFilter, order: SortOrder = Descending, skip: Int = 0, sort: ImageSort = ModifiedAt, take: Int = 10): PaginatedImages!
-
-  "\n      Returns a more detailed version of a single importable event, by id and source.\n    "
-  importedEvent(filter: SingleEventFilter!): EventFromSource!
-
-  "\n      Returns a list of imported events from external sources, transformed to match our model.\n    "
-  importedEvents(filter: ImportedEventFilter, order: Int, skip: Int, sort: ImportedEventSort, take: Int): PaginatedEventsFromSources!
-
-  "\n      Returns a list of external source ids of already imported events.\n    "
-  importedEventsIds: [String!]!
 
   """Returns a invoice by id."""
   invoice(id: String!): Invoice!
@@ -7670,6 +8106,14 @@ type Query {
   This query performs a fulltext search on titles and blocks of articles/phrases and returns all matching ones.
   """
   phrase(articleSort: ArticleSort! = PublishedAt, order: SortOrder! = Descending, pageSort: PageSort! = PublishedAt, query: String!, skip: Int! = 0, take: Int! = 10): Phrase!
+
+  """
+  Returns a place by id or slug. Disabled places are returned to members of their organisation and to whoever may read any organisation.
+  """
+  place(id: String, slug: Slug): Place!
+
+  """Returns a paginated list of places based on the filters given."""
+  places(cursorId: String, filter: PlaceFilter, order: SortOrder = Ascending, skip: Int = 0, sort: PlaceSort = Name, take: Int = 10): PaginatedPlaces!
   poll(id: String!): FullPoll!
 
   """Returns a paginated list of poll votes"""
@@ -8082,7 +8526,11 @@ Only resolved for members of the organization and for whoever may read or update
 type SensitiveDataOrganization implements BaseOrganization {
   about: String
   address: String
+  affiliations: [EventAffiliation!]!
   city: String
+
+  """At most 6."""
+  contacts: [OrganizationContact!]!
   createdAt: DateTime!
   createdByMigration: Boolean!
   enabled: Boolean!
@@ -8095,9 +8543,14 @@ type SensitiveDataOrganization implements BaseOrganization {
   name: String!
   partner: Boolean!
   postOfficeBox: String
+  region: EventRegion
   regionId: String
   slug: Slug
   subTitle: String
+
+  """Event tags, at most 3."""
+  tags: [Tag!]!
+  viewerCan: OrganizationViewerPermissions!
   website: String
   zip: String
 }
@@ -8549,11 +9002,6 @@ type SettingTrackingPixelProvider implements SettingProvider {
   prolitteris_usePublisherInternalKey: Boolean
   prolitteris_username: String
   type: TrackingPixelProviderType!
-}
-
-input SingleEventFilter {
-  id: String!
-  source: String!
 }
 
 scalar Slug
@@ -9392,6 +9840,31 @@ input UpdateCrowdfundingInput {
   id: String!
   memberPlans: [CreateCrowdfundingMemberPlan!]
   name: String
+}
+
+input UpdateEventInput {
+  audienceId: String
+  dateFrom: DateTime
+  dateTo: DateTime
+  dates: [EventDateInput!]
+  openingTime: String
+  organizationId: String
+  ownerId: String
+  placeId: String
+  rates: [EventRateInput!]
+  scheduleType: EventScheduleType
+  seoDescription: String
+  seoTitle: String
+  showInPrint: Boolean
+  slug: Slug
+  socialMediaDescription: String
+  socialMediaImageID: String
+  socialMediaTitle: String
+  specialRate: EventSpecialRate
+  status: EventStatus
+  tagIds: [String!]
+  ticketingUrl: String
+  weekDays: [Int!]
 }
 
 input UpdateSavedAudienceFilterInput {

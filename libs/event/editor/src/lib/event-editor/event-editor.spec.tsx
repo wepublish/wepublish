@@ -235,7 +235,7 @@ describe('EventEditor', () => {
     ).toBeTruthy();
   });
 
-  it('offers every block the article editor offers', async () => {
+  it('offers every block the article editor offers without a feature toggle', async () => {
     renderEditor();
     await nameField();
 
@@ -244,7 +244,7 @@ describe('EventEditor', () => {
     );
 
     expect(screen.getAllByRole('menuitem')).toHaveLength(
-      Object.keys(BlockMap).length
+      Object.values(BlockMap).filter(({ feature }) => !feature).length
     );
   });
 

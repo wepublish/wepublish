@@ -1,4 +1,6 @@
-import { ApolloDriver, ApolloDriverConfig } from '@nestjs/apollo';
+import { ApolloDriverConfig } from '@nestjs/apollo';
+import { NodeAdapter } from '@nestjs/platform-node';
+import { NodeApolloDriver } from '@wepublish/utils/api';
 import { INestApplication } from '@nestjs/common';
 import { GraphQLModule } from '@nestjs/graphql';
 import { Test } from '@nestjs/testing';
@@ -85,7 +87,7 @@ describe('OrganizationRelationsResolver', () => {
     const module = await Test.createTestingModule({
       imports: [
         GraphQLModule.forRoot<ApolloDriverConfig>({
-          driver: ApolloDriver,
+          driver: NodeApolloDriver,
           autoSchemaFile: true,
           path: '/',
           cache: 'bounded',
@@ -104,12 +106,12 @@ describe('OrganizationRelationsResolver', () => {
       ],
     }).compile();
 
-    app = module.createNestApplication();
+    app = module.createNestApplication(new NodeAdapter());
     app.use((req: any, _res: unknown, next: () => void) => {
       req.user = sessions[req.headers['x-session'] as string];
       next();
     });
-    await app.init();
+    await app.listen(0, '127.0.0.1');
   });
 
   afterAll(async () => {

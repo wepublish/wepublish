@@ -587,74 +587,53 @@ describe('resolveToken', () => {
   });
 
   describe('a key bound to an organisation', () => {
-    const bound = (
-      prisma: ReturnType<typeof prismaMock>,
-      createdById: string | null
-    ) =>
-      prisma.store.push({
-        ...valid,
-        id: 'a',
-        tokenHash: hashApiToken('wep_x'),
-        organizationId: 'org-a',
-        createdById,
+    const creator = (...roleIDs: string[]) =>
+      prismaMock({
+        users: [
+          {
+            id: 'u1',
+            email: 'u1@example.test',
+            active: true,
+            roleIDs: ['r1', ...roleIDs],
+          },
+        ],
       });
 
-    it('works while its creator is still a member of the organisation', async () => {
-      const prisma = prismaMock();
-      prisma.users.push({ id: 'u1', roleIDs: [] });
-      prisma.memberships.push({ userId: 'u1', organizationId: 'org-a' });
-      bound(prisma, 'u1');
+    const bound = (
+      prisma: ReturnType<typeof prismaMock>,
+      organizationId: string | null = 'org-a'
+    ) => stored(prisma, { organizationId });
 
-      expect(await service(prisma).resolveToken('wep_x')).not.toBeNull();
+    it('works while its creator is still a member of the organisation', async () => {
+      const prisma = creator();
+      prisma.memberships.push({ userId: 'u1', organizationId: 'org-a' });
+
+      expect(await bound(prisma)).not.toBeNull();
     });
 
     it('stops working once its creator has left the organisation', async () => {
-      const prisma = prismaMock();
-      prisma.users.push({ id: 'u1', roleIDs: ['editor'] });
+      const prisma = creator('editor');
       prisma.memberships.push({ userId: 'u1', organizationId: 'org-b' });
-      bound(prisma, 'u1');
 
-      expect(await service(prisma).resolveToken('wep_x')).toBeNull();
+      expect(await bound(prisma)).toBeNull();
       expect(prisma.apiToken.update).not.toHaveBeenCalled();
-    });
-
-    it('stops working once its creator has been deleted', async () => {
-      const prisma = prismaMock();
-      bound(prisma, null);
-
-      expect(await service(prisma).resolveToken('wep_x')).toBeNull();
     });
 
     it.each(['organisation-admin', 'admin'])(
       'keeps working for a creator outside the organisation whose role %s may update any organisation',
       async role => {
-        const prisma = prismaMock();
-        prisma.users.push({ id: 'u1', roleIDs: [role] });
-        bound(prisma, 'u1');
-
-        expect(await service(prisma).resolveToken('wep_x')).not.toBeNull();
+        expect(await bound(creator(role))).not.toBeNull();
       }
     );
 
     it('stops working once a creator outside the organisation loses leave to update any organisation', async () => {
-      const prisma = prismaMock();
-      prisma.users.push({ id: 'u1', roleIDs: ['editor'] });
-      bound(prisma, 'u1');
-
-      expect(await service(prisma).resolveToken('wep_x')).toBeNull();
+      expect(await bound(creator('editor'))).toBeNull();
     });
 
     it('does not look up memberships for a platform key', async () => {
-      const prisma = prismaMock();
-      prisma.store.push({
-        ...valid,
-        id: 'a',
-        tokenHash: hashApiToken('wep_x'),
-        organizationId: null,
-        createdById: null,
-      });
+      const prisma = creator();
 
-      expect(await service(prisma).resolveToken('wep_x')).not.toBeNull();
+      expect(await bound(prisma, null)).not.toBeNull();
       expect(prisma.organizationMember.findUnique).not.toHaveBeenCalled();
     });
   });

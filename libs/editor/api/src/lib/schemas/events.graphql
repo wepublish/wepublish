@@ -141,7 +141,7 @@ fragment EditorEventRevision on EventRevision {
   printDescription
   createdAt
   publishedAt
-  blocks {
+  blocks(onlyDisplayed: false) {
     ...FullBlock
   }
   images {

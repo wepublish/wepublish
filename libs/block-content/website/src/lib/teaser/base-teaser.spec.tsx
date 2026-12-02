@@ -370,13 +370,16 @@ describe('BaseTeaser', () => {
       );
     });
 
-    it('falls back to the event name, lead and image', () => {
+    it('falls back to the event name, description and image', () => {
       renderTeaser(
         mockEventTeaser({
           title: null,
           lead: null,
           image: null,
-          event: mockEvent({ lead: 'Event lead', image: contentImage }),
+          event: mockEvent({
+            description: mockRichTextParagraph('Event lead'),
+            image: contentImage,
+          }),
         })
       );
 
@@ -396,7 +399,6 @@ describe('BaseTeaser', () => {
         mockEventTeaser({
           lead: null,
           event: mockEvent({
-            lead: null,
             description: mockRichTextParagraph(description),
           }),
         })
@@ -411,7 +413,7 @@ describe('BaseTeaser', () => {
       renderTeaser(
         mockEventTeaser({
           lead: null,
-          event: mockEvent({ lead: null, description: null }),
+          event: mockEvent({ description: null }),
         })
       );
 

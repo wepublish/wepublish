@@ -196,7 +196,7 @@ describe('drafts read by externals', () => {
 
     await api.query(source);
     await new Promise(resolve => setTimeout(resolve, 2));
-    await new PublicContentCacheInvalidator(api.kv).invalidateDraft('events');
+    await api.invalidator.invalidateDraft('events');
     await api.query(source);
     await api.stop();
 

@@ -1,6 +1,7 @@
 import '@wepublish/block-content/api';
 import { Test } from '@nestjs/testing';
-import { SlotTeasersLoader } from '@wepublish/block-content/api';
+import { BlockTreeLoader } from '@wepublish/block-content/api';
+import { CanGetEvent } from '@wepublish/permissions';
 import { ImageDataloaderService } from '@wepublish/image/api';
 import { EventRevisionImagesDataloader } from './event-details.dataloader';
 import {
@@ -10,22 +11,23 @@ import {
 
 describe('EventRevisionResolver', () => {
   const setup = async () => {
-    const slotTeasersLoader = {
-      loadSlotTeasersIntoBlocks: vi.fn(async (blocks: unknown[]) => blocks),
+    const blockTreeLoader = {
+      loadBlocks: vi.fn(async (blocks: unknown[]) => blocks),
+      nextChange: vi.fn(async () => null),
     };
     const images = { load: vi.fn(async () => [{ imageId: 'img-1' }]) };
 
     const module = await Test.createTestingModule({
       providers: [
         EventRevisionResolver,
-        { provide: SlotTeasersLoader, useValue: slotTeasersLoader },
+        { provide: BlockTreeLoader, useValue: blockTreeLoader },
         { provide: EventRevisionImagesDataloader, useValue: images },
       ],
     }).compile();
 
     return {
       resolver: await module.resolve(EventRevisionResolver),
-      slotTeasersLoader,
+      blockTreeLoader,
       images,
     };
   };
@@ -36,26 +38,47 @@ describe('EventRevisionResolver', () => {
     expect(resolver).toBeInstanceOf(EventRevisionResolver);
   });
 
-  it('loads the blocks through the slot teaser loader', async () => {
-    const { resolver, slotTeasersLoader } = await setup();
+  const editor = {
+    type: 'user',
+    roles: [{ permissionIDs: [CanGetEvent.id] }],
+  } as any;
+
+  it('gives visitors only the blocks that are displayed now', async () => {
+    const { resolver, blockTreeLoader } = await setup();
     const blocks = [{ type: 'richText', richText: null }];
 
     await expect(
-      resolver.blocks({ id: 'rev-1', blocks } as any)
+      resolver.blocks({ id: 'rev-1', blocks } as any, false, {}, undefined)
     ).resolves.toEqual(blocks);
-    expect(slotTeasersLoader.loadSlotTeasersIntoBlocks).toHaveBeenCalledWith(
-      blocks
-    );
+    expect(blockTreeLoader.loadBlocks).toHaveBeenCalledWith(blocks, {
+      onlyDisplayed: true,
+    });
+  });
+
+  it('gives callers who can read events the hidden blocks too', async () => {
+    const { resolver, blockTreeLoader } = await setup();
+    const blocks = [{ type: 'richText', richText: null }];
+
+    await resolver.blocks({ id: 'rev-1', blocks } as any, false, {}, editor);
+
+    expect(blockTreeLoader.loadBlocks).toHaveBeenCalledWith(blocks, {
+      onlyDisplayed: false,
+    });
   });
 
   it('treats missing blocks as none', async () => {
-    const { resolver, slotTeasersLoader } = await setup();
+    const { resolver, blockTreeLoader } = await setup();
 
-    await resolver.blocks({ id: 'rev-1', blocks: null } as any);
-
-    expect(slotTeasersLoader.loadSlotTeasersIntoBlocks).toHaveBeenCalledWith(
-      []
+    await resolver.blocks(
+      { id: 'rev-1', blocks: null } as any,
+      true,
+      {},
+      editor
     );
+
+    expect(blockTreeLoader.loadBlocks).toHaveBeenCalledWith([], {
+      onlyDisplayed: true,
+    });
   });
 
   it('loads the images of the revision', async () => {

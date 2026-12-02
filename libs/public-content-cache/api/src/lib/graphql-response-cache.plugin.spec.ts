@@ -662,20 +662,14 @@ describe('PublicContentCacheInvalidator', () => {
   });
 
   it('clears the cached events', async () => {
-    const { kv, invalidator } = setup();
-    const before = await kv.getNamespaceVersion('content:events');
-    const answersBefore = await kv.getNamespaceVersion(
-      PUBLIC_CONTENT_NAMESPACE
-    );
+    const { cache, invalidator } = await setup();
+    const loader = vi.fn().mockResolvedValue({ id: 'e' });
 
+    await cache.getOrLoadNs('content:events', 'e', loader, 60);
     await invalidator.invalidate('events');
+    await cache.getOrLoadNs('content:events', 'e', loader, 60);
 
-    await expect(kv.getNamespaceVersion('content:events')).resolves.not.toBe(
-      before
-    );
-    await expect(
-      kv.getNamespaceVersion(PUBLIC_CONTENT_NAMESPACE)
-    ).resolves.not.toBe(answersBefore);
+    expect(loader).toHaveBeenCalledTimes(2);
   });
 
   it('retires anonymous answers again once other replicas caught up', async () => {

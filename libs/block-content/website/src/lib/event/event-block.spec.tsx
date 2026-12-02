@@ -53,7 +53,7 @@ describe('EventBlock', () => {
     renderWithProviders(
       <EventBlock
         {...mockEventBlock({
-          events: [mockEvent({ name: 'Concert', lead: null, description })],
+          events: [mockEvent({ name: 'Concert', description })],
         })}
       />
     );
@@ -64,7 +64,9 @@ describe('EventBlock', () => {
   });
 
   it('renders nothing when no event is left', () => {
-    const { container } = render(<storiesCmp.WithoutEvents />);
+    const { container } = renderWithProviders(
+      <EventBlock {...mockEventBlock({ events: [] })} />
+    );
 
     expect(container.querySelector('aside')).toBeNull();
   });
