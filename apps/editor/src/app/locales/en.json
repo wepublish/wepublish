@@ -1498,7 +1498,6 @@
       "paidAt": "Paid at",
       "panel": {
         "invoiceHistory": "Invoice history",
-        "missingSubscriptionId": "Unexpected error: subscriptionId is missing.",
         "noInvoices": "No invoices."
       },
       "payManually": "Pay manually",
@@ -4113,12 +4112,22 @@
           "details": "Offer",
           "sale": "Sale",
           "mails": "Emails",
-          "mailsDescription": "Without a template, no mail is sent. Documents attached to the template are filled in like the mail itself."
+          "mailsDescription": "Without a template, no mail is sent. Documents attached to the template are filled in like the mail itself.",
+          "redirects": "Redirects",
+          "redirectsDescription": "Without a page, buyers land on their profile."
         },
         "purchaseMailTemplate": "Mail when bought",
         "purchaseMailTemplateHelp": "Sent to the buyer once the payment is confirmed, with the code.",
         "redemptionMailTemplate": "Mail when redeemed",
-        "redemptionMailTemplateHelp": "Sent to the reader who redeemed the code."
+        "redemptionMailTemplateHelp": "Sent to the reader who redeemed the code.",
+        "successPage": "Redirect to page on payment success",
+        "failPage": "Redirect to page on payment error",
+        "issueBeforePayment": "Show the code before payment",
+        "issueBeforePaymentHelp": "Buyers see the code in their profile right after ordering, not only once the payment has arrived.",
+        "redeemBeforePayment": "Redeemable before payment",
+        "redeemBeforePaymentHelp": "The code can be redeemed before the order is paid. If it stays unpaid, the subscription still runs and the invoice stays open.",
+        "orderMailTemplate": "Mail when ordered",
+        "orderMailTemplateHelp": "Sent to the buyer with the code right after ordering, even before the payment."
       },
       "overview": {
         "title": "Gift offers",
@@ -4165,7 +4174,8 @@
         "expiresAt": "Expires",
         "redeemedAt": "Redeemed",
         "canceledAt": "Canceled",
-        "date": "{{date, PP}}"
+        "date": "{{date, PP}}",
+        "openInvoice": "Open the invoice at the buyer"
       },
       "filters": {
         "search": "Code, recipient or buyer email",

@@ -26,6 +26,8 @@ export const giftCodeOfferView = formView(giftCodeOfferSchema, {
         'redemptionWindowMonths',
         'paymentMethodIds',
         'allowDiscountCodes',
+        'issueBeforePayment',
+        'redeemBeforePayment',
         'autoRenew',
         'renewalPaymentMethodId',
       ],
@@ -34,7 +36,16 @@ export const giftCodeOfferView = formView(giftCodeOfferSchema, {
       title: 'giftCodeOffer.form.sections.mails',
       description: 'giftCodeOffer.form.sections.mailsDescription',
       component: GiftCodeOfferMailFields,
-      covers: ['purchaseMailTemplateId', 'redemptionMailTemplateId'],
+      covers: [
+        'orderMailTemplateId',
+        'purchaseMailTemplateId',
+        'redemptionMailTemplateId',
+      ],
+    },
+    {
+      title: 'giftCodeOffer.form.sections.redirects',
+      description: 'giftCodeOffer.form.sections.redirectsDescription',
+      fields: ['successPageId', 'failPageId'],
     },
   ],
 });

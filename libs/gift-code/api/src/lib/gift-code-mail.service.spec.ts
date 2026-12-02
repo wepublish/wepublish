@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { PaymentPeriodicity, PrismaClient } from '@prisma/client';
 import { MailContext, mailLogType } from '@wepublish/mail/api';
 import { GiftCodeMailService } from './gift-code-mail.service';
@@ -40,6 +41,7 @@ const giftCode = (overrides: Record<string, unknown> = {}) => ({
     price: 12000,
     purchaseMailTemplateId: 'tpl-bought',
     redemptionMailTemplateId: 'tpl-redeemed',
+    orderMailTemplateId: 'tpl-ordered',
   },
   memberPlan: { name: 'Jahres-Abo', slug: 'jahres-abo', currency: 'CHF' },
   buyer,
@@ -52,7 +54,10 @@ const giftCode = (overrides: Record<string, unknown> = {}) => ({
 
 const setup = (found: ReturnType<typeof giftCode> | null = giftCode()) => {
   const prisma = {
-    giftCode: { findUnique: vi.fn().mockResolvedValue(found) },
+    giftCode: {
+      findUnique: vi.fn().mockResolvedValue(found),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+    },
   };
   const mailContext = { sendMail: vi.fn().mockResolvedValue(undefined) };
   const service = new GiftCodeMailService(
@@ -93,6 +98,19 @@ describe('GiftCodeMailService', () => {
       });
     });
 
+    it('sends it once, however often the payment is reconciled', async () => {
+      const { service, prisma, mailContext } = setup();
+      prisma.giftCode.updateMany.mockResolvedValue({ count: 0 });
+
+      await service.sendPurchaseMail('gc-1');
+
+      expect(prisma.giftCode.updateMany).toHaveBeenCalledWith({
+        where: { id: 'gc-1', purchaseMailSentAt: null },
+        data: { purchaseMailSentAt: expect.any(Date) },
+      });
+      expect(mailContext.sendMail).not.toHaveBeenCalled();
+    });
+
     it('loads the invoice the buyer paid with its items', async () => {
       const { service, prisma } = setup();
 
@@ -123,6 +141,24 @@ describe('GiftCodeMailService', () => {
       expect(mailContext.sendMail).not.toHaveBeenCalled();
     });
 
+    it('warns when a bought code has no purchase template to send', async () => {
+      const warn = vi
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      const { service } = setup(
+        giftCode({
+          offer: { ...giftCode().offer, purchaseMailTemplateId: null },
+        })
+      );
+
+      await service.sendPurchaseMail('gc-1');
+
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining('has no purchase mail template')
+      );
+      warn.mockRestore();
+    });
+
     // Codes an admin created, or whose buyer was deleted, have nobody to
     // tell.
     it('sends nothing without a buyer', async () => {
@@ -150,6 +186,50 @@ describe('GiftCodeMailService', () => {
       mailContext.sendMail.mockRejectedValue(new Error('provider down'));
 
       await expect(service.sendPurchaseMail('gc-1')).resolves.toBeUndefined();
+    });
+  });
+
+  describe('sendOrderMail', () => {
+    it("sends the offer's order template to the buyer with the invoice", async () => {
+      const { service, mailContext } = setup();
+
+      await service.sendOrderMail('gc-1');
+
+      expect(mailContext.sendMail).toHaveBeenCalledWith({
+        mailTemplateId: 'tpl-ordered',
+        recipient: buyer,
+        mailType: mailLogType.GiftCode,
+        optionalData: {
+          giftCode: { ...expectedGiftCode, redeemedAt: null },
+          invoice,
+        },
+      });
+    });
+
+    it('includes the code even while the order is unpaid', async () => {
+      const { service, mailContext } = setup(
+        giftCode({ issuedAt: null, expiresAt: null })
+      );
+
+      await service.sendOrderMail('gc-1');
+
+      expect(mailContext.sendMail).toHaveBeenCalledWith(
+        expect.objectContaining({
+          optionalData: expect.objectContaining({
+            giftCode: expect.objectContaining({ code: 'ABCD-EFGH-JKMN' }),
+          }),
+        })
+      );
+    });
+
+    it('sends nothing when the offer has no order template', async () => {
+      const { service, mailContext } = setup(
+        giftCode({ offer: { ...giftCode().offer, orderMailTemplateId: null } })
+      );
+
+      await service.sendOrderMail('gc-1');
+
+      expect(mailContext.sendMail).not.toHaveBeenCalled();
     });
   });
 

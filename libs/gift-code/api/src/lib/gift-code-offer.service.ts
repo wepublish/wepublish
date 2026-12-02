@@ -402,13 +402,18 @@ export class GiftCodeOfferService {
   private async validateMailTemplates({
     purchaseMailTemplateId,
     redemptionMailTemplateId,
+    orderMailTemplateId,
   }: Pick<
     UpdateGiftCodeOfferInput,
-    'purchaseMailTemplateId' | 'redemptionMailTemplateId'
+    | 'purchaseMailTemplateId'
+    | 'redemptionMailTemplateId'
+    | 'orderMailTemplateId'
   >) {
-    const ids = [purchaseMailTemplateId, redemptionMailTemplateId].filter(
-      (id): id is string => Boolean(id)
-    );
+    const ids = [
+      purchaseMailTemplateId,
+      redemptionMailTemplateId,
+      orderMailTemplateId,
+    ].filter((id): id is string => Boolean(id));
 
     if (!ids.length) {
       return;

@@ -50,6 +50,7 @@ describe('MailTemplateService', () => {
       mailLog: number;
       giftCodeOfferPurchaseMails?: number;
       giftCodeOfferRedemptionMails?: number;
+      giftCodeOfferOrderMails?: number;
     }) => ({
       mailTemplate: {
         findUnique: vi.fn(async () => ({ id: 't1', _count: counts })),
@@ -91,22 +92,23 @@ describe('MailTemplateService', () => {
       ).rejects.toThrow(BadRequestException);
     });
 
-    it.each(['giftCodeOfferPurchaseMails', 'giftCodeOfferRedemptionMails'])(
-      'refuses when a gift code offer sends it (%s)',
-      async relation => {
-        const prisma = prismaWithCounts({
-          subscriptionIntervals: 0,
-          userFlowMails: 0,
-          mailLog: 0,
-          [relation]: 1,
-        });
+    it.each([
+      'giftCodeOfferPurchaseMails',
+      'giftCodeOfferRedemptionMails',
+      'giftCodeOfferOrderMails',
+    ])('refuses when a gift code offer sends it (%s)', async relation => {
+      const prisma = prismaWithCounts({
+        subscriptionIntervals: 0,
+        userFlowMails: 0,
+        mailLog: 0,
+        [relation]: 1,
+      });
 
-        await expect(
-          makeService(prisma).deleteMailTemplate('t1')
-        ).rejects.toThrow('gift code offer');
-        expect(prisma.mailTemplate.delete).not.toHaveBeenCalled();
-      }
-    );
+      await expect(
+        makeService(prisma).deleteMailTemplate('t1')
+      ).rejects.toThrow('gift code offer');
+      expect(prisma.mailTemplate.delete).not.toHaveBeenCalled();
+    });
 
     it('deletes when unused', async () => {
       const prisma = prismaWithCounts({

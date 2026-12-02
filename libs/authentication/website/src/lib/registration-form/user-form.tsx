@@ -190,80 +190,6 @@ export function UserForm<T extends BuilderUserFormFields>({
         />
       )}
 
-      {fieldsToDisplay.password && (
-        <UserPasswordWrapper>
-          <Controller
-            name={'password'}
-            control={control}
-            render={({ field, fieldState: { error } }) => (
-              <TextField
-                {...field}
-                value={field.value ?? ''}
-                autoComplete="new-password"
-                type={showPassword ? 'text' : 'password'}
-                fullWidth
-                label={t('user.form.password')}
-                error={!!error}
-                helperText={error?.message}
-                slotProps={{
-                  input: {
-                    endAdornment: (
-                      <InputAdornment position="end">
-                        <IconButton
-                          onClick={togglePassword}
-                          onMouseDown={event => event.preventDefault()}
-                          edge="end"
-                        >
-                          {showPassword ?
-                            <MdVisibilityOff />
-                          : <MdVisibility />}
-                        </IconButton>
-                      </InputAdornment>
-                    ),
-                  },
-                }}
-              />
-            )}
-          />
-
-          {fieldsToDisplay.passwordRepeated && (
-            <Controller
-              name={'passwordRepeated'}
-              control={control}
-              render={({ field, fieldState: { error } }) => (
-                <TextField
-                  {...field}
-                  value={field.value ?? ''}
-                  type={showPassword ? 'text' : 'password'}
-                  autoComplete="new-password"
-                  fullWidth
-                  label={t('user.form.passwordRepeated')}
-                  error={!!error}
-                  helperText={error?.message}
-                  slotProps={{
-                    input: {
-                      endAdornment: (
-                        <InputAdornment position="end">
-                          <IconButton
-                            onClick={togglePassword}
-                            onMouseDown={event => event.preventDefault()}
-                            edge="end"
-                          >
-                            {showPassword ?
-                              <MdVisibilityOff />
-                            : <MdVisibility />}
-                          </IconButton>
-                        </InputAdornment>
-                      ),
-                    },
-                  }}
-                />
-              )}
-            />
-          )}
-        </UserPasswordWrapper>
-      )}
-
       {fieldsToDisplay.address && (
         <UserAddressWrapper>
           <UserStreetWrapper>
@@ -347,6 +273,80 @@ export function UserForm<T extends BuilderUserFormFields>({
             )}
           />
         </UserAddressWrapper>
+      )}
+
+      {fieldsToDisplay.password && (
+        <UserPasswordWrapper>
+          <Controller
+            name={'password'}
+            control={control}
+            render={({ field, fieldState: { error } }) => (
+              <TextField
+                {...field}
+                value={field.value ?? ''}
+                autoComplete="new-password"
+                type={showPassword ? 'text' : 'password'}
+                fullWidth
+                label={t('user.form.password')}
+                error={!!error}
+                helperText={error?.message}
+                slotProps={{
+                  input: {
+                    endAdornment: (
+                      <InputAdornment position="end">
+                        <IconButton
+                          onClick={togglePassword}
+                          onMouseDown={event => event.preventDefault()}
+                          edge="end"
+                        >
+                          {showPassword ?
+                            <MdVisibilityOff />
+                          : <MdVisibility />}
+                        </IconButton>
+                      </InputAdornment>
+                    ),
+                  },
+                }}
+              />
+            )}
+          />
+
+          {fieldsToDisplay.passwordRepeated && (
+            <Controller
+              name={'passwordRepeated'}
+              control={control}
+              render={({ field, fieldState: { error } }) => (
+                <TextField
+                  {...field}
+                  value={field.value ?? ''}
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  fullWidth
+                  label={t('user.form.passwordRepeated')}
+                  error={!!error}
+                  helperText={error?.message}
+                  slotProps={{
+                    input: {
+                      endAdornment: (
+                        <InputAdornment position="end">
+                          <IconButton
+                            onClick={togglePassword}
+                            onMouseDown={event => event.preventDefault()}
+                            edge="end"
+                          >
+                            {showPassword ?
+                              <MdVisibilityOff />
+                            : <MdVisibility />}
+                          </IconButton>
+                        </InputAdornment>
+                      ),
+                    },
+                  }}
+                />
+              )}
+            />
+          )}
+        </UserPasswordWrapper>
       )}
     </UserFormWrapper>
   );

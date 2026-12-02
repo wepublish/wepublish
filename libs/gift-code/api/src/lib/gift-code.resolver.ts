@@ -16,7 +16,7 @@ import {
 } from '@wepublish/authentication/api';
 import { Feature, FeaturesService } from '@wepublish/features/api';
 import { Invoice } from '@wepublish/membership/api';
-import { Payment } from '@wepublish/payment/api';
+import { Payment, PaymentMethod } from '@wepublish/payment/api';
 import { CanGetGiftCodes, CanUpdateGiftCodes } from '@wepublish/permissions';
 import {
   hasPermission,
@@ -132,6 +132,19 @@ export class GiftCodeResolver {
   }
 
   @Feature('gift-codes')
+  @Authenticated()
+  @Mutation(() => GiftCode, {
+    description:
+      'Cancels an unpaid gift code the current user bought, together with its order.',
+  })
+  public cancelMyGiftCode(
+    @Args('id') id: string,
+    @CurrentUser() session: AuthSession
+  ) {
+    return this.giftCodeService.cancelMine(sessionUser(session).id, id);
+  }
+
+  @Feature('gift-codes')
   @Permissions(CanUpdateGiftCodes)
   @Mutation(() => GiftCode, {
     description:
@@ -160,7 +173,7 @@ export class GiftCodeResolver {
   @ResolveField(() => String, {
     nullable: true,
     description:
-      'Only visible to admins and to the buyer of an issued, uncanceled code whose purchase is paid.',
+      'Only visible to admins and to the buyer of an issued, uncanceled code whose purchase is paid, or whose offer issues codes before payment.',
   })
   public async code(
     @Parent() giftCode: PGiftCode,
@@ -175,6 +188,12 @@ export class GiftCodeResolver {
 
     if (!isBuyer || !giftCode.issuedAt || giftCode.canceledAt) {
       return null;
+    }
+
+    const offer = await this.offers.load(giftCode.offerId);
+
+    if (offer?.issueBeforePayment) {
+      return formatGiftCode(giftCode.code);
     }
 
     const purchase = await this.purchaseOf(giftCode);
@@ -286,6 +305,23 @@ export class GiftCodeResolver {
     const purchase = await this.purchaseOf(giftCode);
 
     return purchase?.invoiceId ?? null;
+  }
+
+  @ResolveField(() => PaymentMethod, {
+    nullable: true,
+    description:
+      'The payment method the purchase was last paid with. Null for codes created by an admin.',
+  })
+  public async paymentMethod(@Parent() giftCode: PGiftCode) {
+    if (!giftCode.invoiceItemId) {
+      return null;
+    }
+
+    const purchase = await this.purchaseOf(giftCode);
+
+    return purchase?.invoiceId ?
+        this.giftCodeService.purchasePaymentMethod(purchase.invoiceId)
+      : null;
   }
 
   @ResolveField(() => Boolean, {

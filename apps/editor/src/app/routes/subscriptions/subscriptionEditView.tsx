@@ -1347,7 +1347,6 @@ function SubscriptionEditView({ onClose, onSave }: SubscriptionEditViewProps) {
 
           {id && (
             <InvoiceListPanel
-              subscriptionId={id}
               invoices={invoices}
               disabled={!!deactivation}
               onInvoicePaid={async () => reset(await loadSubscription())}

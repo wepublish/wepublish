@@ -71,6 +71,54 @@ export class GiftCodeMailService {
       });
       const mailTemplateId = giftCode?.offer.purchaseMailTemplateId;
 
+      if (giftCode?.buyer && !mailTemplateId) {
+        this.logger.warn(
+          `Gift code ${giftCodeId} was bought, but its offer ${giftCode.offerId} has no purchase mail template`
+        );
+      }
+
+      if (!giftCode?.buyer || !mailTemplateId) {
+        return false;
+      }
+
+      const { count } = await this.prisma.giftCode.updateMany({
+        where: { id: giftCodeId, purchaseMailSentAt: null },
+        data: { purchaseMailSentAt: new Date() },
+      });
+
+      if (count === 0) {
+        return false;
+      }
+
+      await this.mailContext.sendMail({
+        mailTemplateId,
+        recipient: giftCode.buyer,
+        mailType: mailLogType.GiftCode,
+        optionalData: {
+          giftCode: giftCodeMailData(giftCode),
+          invoice: giftCode.invoiceItem?.invoices,
+        },
+      });
+
+      return true;
+    });
+  }
+
+  async sendOrderMail(giftCodeId: string): Promise<void> {
+    await this.send(giftCodeId, 'order', async () => {
+      const giftCode = await this.prisma.giftCode.findUnique({
+        where: { id: giftCodeId },
+        include: {
+          offer: true,
+          memberPlan: true,
+          buyer: true,
+          invoiceItem: {
+            include: { invoices: { include: { items: true } } },
+          },
+        },
+      });
+      const mailTemplateId = giftCode?.offer.orderMailTemplateId;
+
       if (!giftCode?.buyer || !mailTemplateId) {
         return false;
       }
@@ -126,7 +174,7 @@ export class GiftCodeMailService {
 
   private async send(
     giftCodeId: string,
-    mail: 'purchase' | 'redemption',
+    mail: 'purchase' | 'order' | 'redemption',
     run: () => Promise<boolean>
   ) {
     try {

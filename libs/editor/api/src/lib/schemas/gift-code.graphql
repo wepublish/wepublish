@@ -40,6 +40,11 @@ fragment FullGiftCodeOffer on GiftCodeOffer {
 
   purchaseMailTemplateId
   redemptionMailTemplateId
+  orderMailTemplateId
+  successPageId
+  failPageId
+  issueBeforePayment
+  redeemBeforePayment
 }
 
 query GiftCodeOfferList(
@@ -94,6 +99,11 @@ mutation CreateGiftCodeOffer(
   $renewalPaymentMethodId: String
   $purchaseMailTemplateId: String
   $redemptionMailTemplateId: String
+  $orderMailTemplateId: String
+  $successPageId: String
+  $failPageId: String
+  $issueBeforePayment: Boolean
+  $redeemBeforePayment: Boolean
 ) {
   createGiftCodeOffer(
     name: $name
@@ -110,6 +120,11 @@ mutation CreateGiftCodeOffer(
     renewalPaymentMethodId: $renewalPaymentMethodId
     purchaseMailTemplateId: $purchaseMailTemplateId
     redemptionMailTemplateId: $redemptionMailTemplateId
+    orderMailTemplateId: $orderMailTemplateId
+    successPageId: $successPageId
+    failPageId: $failPageId
+    issueBeforePayment: $issueBeforePayment
+    redeemBeforePayment: $redeemBeforePayment
   ) {
     ...FullGiftCodeOffer
   }
@@ -131,6 +146,11 @@ mutation UpdateGiftCodeOffer(
   $renewalPaymentMethodId: String
   $purchaseMailTemplateId: String
   $redemptionMailTemplateId: String
+  $orderMailTemplateId: String
+  $successPageId: String
+  $failPageId: String
+  $issueBeforePayment: Boolean
+  $redeemBeforePayment: Boolean
 ) {
   updateGiftCodeOffer(
     id: $id
@@ -148,6 +168,11 @@ mutation UpdateGiftCodeOffer(
     renewalPaymentMethodId: $renewalPaymentMethodId
     purchaseMailTemplateId: $purchaseMailTemplateId
     redemptionMailTemplateId: $redemptionMailTemplateId
+    orderMailTemplateId: $orderMailTemplateId
+    successPageId: $successPageId
+    failPageId: $failPageId
+    issueBeforePayment: $issueBeforePayment
+    redeemBeforePayment: $redeemBeforePayment
   ) {
     ...FullGiftCodeOffer
   }

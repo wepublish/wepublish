@@ -1,8 +1,10 @@
 import { CombinedGraphQLErrors } from '@apollo/client';
 import { useMutation } from '@apollo/client/react';
 import {
+  FullGiftCodeOfferFragment,
   FullMemberPlanFragment,
   FullPaymentFragment,
+  PayGiftCodeDocument,
   PayInvoiceDocument,
   PayInvoiceMutation,
   PayInvoiceMutationVariables,
@@ -240,9 +242,18 @@ export const usePurchaseGiftCode = (
   });
 
   const callback = useCallback(
-    async (...callbackParams: Parameters<typeof result>) => {
-      const successUrl = relativeToAbsolute('/profile');
-      const failUrl = relativeToAbsolute('/profile');
+    async (
+      offer:
+        Pick<FullGiftCodeOfferFragment, 'successPage' | 'failPage'> | undefined,
+      info: string,
+      ...callbackParams: Parameters<typeof result>
+    ) => {
+      const success = new URL(
+        relativeToAbsolute(offer?.successPage?.url ?? '/profile')
+      );
+      success.searchParams.set('info', info);
+      const successUrl = success.toString();
+      const failUrl = relativeToAbsolute(offer?.failPage?.url ?? '/profile');
 
       setRedirectPages({
         successUrl,
@@ -269,6 +280,46 @@ export const usePurchaseGiftCode = (
             setStripeClientSecret,
           });
         },
+        onError: error =>
+          (window.location.href = `${failUrl}?error=${encodeURIComponent(error.message)}`),
+      });
+    },
+    [result]
+  );
+
+  return [callback, redirectPages, stripeClientSecret] as const;
+};
+
+export const usePayGiftCode = () => {
+  const [stripeClientSecret, setStripeClientSecret] = useState<string>();
+  const [redirectPages, setRedirectPages] = useState<RedirectPages>();
+  const [result] = useMutation(PayGiftCodeDocument);
+
+  const callback = useCallback(
+    async (
+      info: string,
+      variables: { id: string; paymentMethodId: string }
+    ) => {
+      const success = new URL(relativeToAbsolute('/profile'));
+      success.searchParams.set('info', info);
+      const successUrl = success.toString();
+      const failUrl = relativeToAbsolute('/profile');
+
+      setRedirectPages({ successUrl, failUrl });
+
+      return result({
+        variables: {
+          ...variables,
+          successURL: successUrl,
+          failureURL: failUrl,
+        },
+        onCompleted: data =>
+          handlePayment({
+            intent: data.payGiftCode ?? undefined,
+            successUrl,
+            failUrl,
+            setStripeClientSecret,
+          }),
         onError: error =>
           (window.location.href = `${failUrl}?error=${encodeURIComponent(error.message)}`),
       });

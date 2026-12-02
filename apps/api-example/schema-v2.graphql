@@ -2027,7 +2027,7 @@ type GiftCode implements HasMemberPlanLc {
   cancellationReason: GiftCodeCancellationReason
 
   """
-  Only visible to admins and to the buyer of an issued, uncanceled code whose purchase is paid.
+  Only visible to admins and to the buyer of an issued, uncanceled code whose purchase is paid, or whose offer issues codes before payment.
   """
   code: String
   createdAt: DateTime!
@@ -2048,6 +2048,11 @@ type GiftCode implements HasMemberPlanLc {
   Whether the invoice of the purchase is paid. Null for codes created by an admin.
   """
   paid: Boolean
+
+  """
+  The payment method the purchase was last paid with. Null for codes created by an admin.
+  """
+  paymentMethod: PaymentMethod
   periodicity: PaymentPeriodicity!
   recipientName: String
   redeemedAt: DateTime
@@ -2095,13 +2100,25 @@ type GiftCodeOffer implements HasImage & HasMemberPlanLc {
   autoRenew: Boolean!
   createdAt: DateTime!
   description: RichText
+  failPage: Page
+
+  """Page the buyer lands on when the payment failed. None, the profile."""
+  failPageId: String
   id: String!
   image: Image
   imageID: String
+
+  """Whether codes are issued and mailed at the order instead of once paid."""
+  issueBeforePayment: Boolean!
   memberPlan: MemberPlan!
   memberPlanId: String!
   modifiedAt: DateTime!
   name: String!
+
+  """
+  Mail template sent to the buyer at the order, before any payment. None, no mail.
+  """
+  orderMailTemplateId: String
 
   """The payment methods configured on this offer."""
   paymentMethodIds: [String!]!
@@ -2120,6 +2137,9 @@ type GiftCodeOffer implements HasImage & HasMemberPlanLc {
   """
   purchaseMailTemplateId: String
 
+  """Whether codes can be redeemed before the purchase is paid."""
+  redeemBeforePayment: Boolean!
+
   """Mail template sent to the reader who redeemed a code. None, no mail."""
   redemptionMailTemplateId: String
   redemptionWindowMonths: Int
@@ -2127,6 +2147,10 @@ type GiftCodeOffer implements HasImage & HasMemberPlanLc {
   """The payment method of subscriptions that renew automatically."""
   renewalPaymentMethod: PaymentMethod
   renewalPaymentMethodId: String
+  successPage: Page
+
+  """Page the buyer lands on after paying. None, the profile."""
+  successPageId: String
 }
 
 input GiftCodeOfferFilter {
@@ -4099,6 +4123,11 @@ type Mutation {
   """
   cancelMailSendJob(id: String!): MailSendJobModel!
 
+  """
+  Cancels an unpaid gift code the current user bought, together with its order.
+  """
+  cancelMyGiftCode(id: String!): GiftCode!
+
   """Cancels a subscription."""
   cancelSubscription(
     id: String!
@@ -4243,9 +4272,18 @@ type Mutation {
     allowDiscountCodes: Boolean
     autoRenew: Boolean
     description: RichText
+
+    """Page the buyer lands on when the payment failed. None, the profile."""
+    failPageId: String
     imageID: String
+    issueBeforePayment: Boolean
     memberPlanId: String!
     name: String!
+
+    """
+    Mail template sent to the buyer at the order, before any payment. None, no mail.
+    """
+    orderMailTemplateId: String
     paymentMethodIds: [String!]!
     periodicity: PaymentPeriodicity!
 
@@ -4258,11 +4296,15 @@ type Mutation {
     Mail template sent to the buyer once the code is issued. None, no mail.
     """
     purchaseMailTemplateId: String
+    redeemBeforePayment: Boolean
 
     """Mail template sent to the reader who redeemed a code. None, no mail."""
     redemptionMailTemplateId: String
     redemptionWindowMonths: Int
     renewalPaymentMethodId: String
+
+    """Page the buyer lands on after paying. None, the profile."""
+    successPageId: String
   ): GiftCodeOffer!
 
   """
@@ -5035,10 +5077,19 @@ type Mutation {
     allowDiscountCodes: Boolean
     autoRenew: Boolean
     description: RichText
+
+    """Page the buyer lands on when the payment failed. None, the profile."""
+    failPageId: String
     id: String!
     imageID: String
+    issueBeforePayment: Boolean
     memberPlanId: String
     name: String
+
+    """
+    Mail template sent to the buyer at the order, before any payment. None, no mail.
+    """
+    orderMailTemplateId: String
     paymentMethodIds: [String!]
     periodicity: PaymentPeriodicity
 
@@ -5051,11 +5102,15 @@ type Mutation {
     Mail template sent to the buyer once the code is issued. None, no mail.
     """
     purchaseMailTemplateId: String
+    redeemBeforePayment: Boolean
 
     """Mail template sent to the reader who redeemed a code. None, no mail."""
     redemptionMailTemplateId: String
     redemptionWindowMonths: Int
     renewalPaymentMethodId: String
+
+    """Page the buyer lands on after paying. None, the profile."""
+    successPageId: String
   ): GiftCodeOffer!
 
   """Updates an existing goodie."""

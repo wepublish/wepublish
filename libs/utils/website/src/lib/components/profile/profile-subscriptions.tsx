@@ -1,7 +1,9 @@
-import { useQuery } from '@apollo/client/react';
+import { useApolloClient, useMutation, useQuery } from '@apollo/client/react';
 import styled from '@emotion/styled';
 import { css } from '@mui/material';
 import {
+  GiftCodeListItem,
+  GiftCodeRedeemDialog,
   InvoiceListContainer,
   InvoiceListItemWrapper,
   SubscriptionHistory,
@@ -10,10 +12,19 @@ import {
   SubscriptionListItemWrapper,
   isSubscriptionActive,
   isSubscriptionDeactivated,
+  isPastGiftCode,
   useHasUnpaidInvoices,
+  useMyGiftCodes,
+  useOpenGiftCodes,
 } from '@wepublish/membership/website';
 import {
+  CancelMyGiftCodeDocument,
+  FullInvoiceFragment,
+  FullMyGiftCodeFragment,
+  GiftCodeStatus,
+  InvoicesDocument,
   FullSubscriptionFragment,
+  MyGiftCodesDocument,
   ProductType,
   SubscriptionsDocument,
 } from '@wepublish/website/api';
@@ -23,7 +34,9 @@ import {
   Link,
   useWebsiteBuilder,
 } from '@wepublish/website/builder';
+import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { PaymentForm, usePayGiftCode } from '@wepublish/payment/website';
 import { useWebsiteFeature } from '../../use-website-feature';
 
 const SubscriptionsWrapper = styled('div')`
@@ -97,6 +110,11 @@ export function ProfileSubscriptions({ className }: { className?: string }) {
   } = useWebsiteBuilder();
   const { t } = useTranslation();
   const showHistory = useWebsiteFeature('profile-subscription-history');
+  const giftCodes = useWebsiteFeature('gift-codes');
+  const openGiftCodes = useOpenGiftCodes(!giftCodes);
+  const pastGiftCodes = useMyGiftCodes(isPastGiftCode, !giftCodes);
+  const [redeemOpen, setRedeemOpen] = useState(false);
+  const client = useApolloClient();
 
   const { data: subscriptonData } = useQuery(SubscriptionsDocument, {
     fetchPolicy: 'cache-only',
@@ -119,7 +137,60 @@ export function ProfileSubscriptions({ className }: { className?: string }) {
       subscription.memberPlan.productType === ProductType.Donation
   );
 
-  const hasUnpaidInvoices = useHasUnpaidInvoices();
+  const shownInvoice = useCallback(
+    (invoice: FullInvoiceFragment) => !!invoice.subscription || !giftCodes,
+    [giftCodes]
+  );
+  const hasUnpaidInvoices = useHasUnpaidInvoices({ filter: shownInvoice });
+  const [payGiftCode, giftCodeRedirectPages, giftCodeStripeClientSecret] =
+    usePayGiftCode();
+
+  const [cancelGiftCode] = useMutation(CancelMyGiftCodeDocument);
+
+  const cancelOf = ({ id, paid, status }: FullMyGiftCodeFragment) =>
+    paid === false && status !== GiftCodeStatus.Redeemed ?
+      async () => {
+        const { error } = await cancelGiftCode({ variables: { id } });
+
+        if (error) {
+          throw error;
+        }
+
+        await Promise.all([
+          client.query({
+            query: MyGiftCodesDocument,
+            fetchPolicy: 'network-only',
+          }),
+          client.query({
+            query: InvoicesDocument,
+            fetchPolicy: 'network-only',
+          }),
+        ]);
+      }
+    : undefined;
+
+  const payWith = ({
+    id,
+    offer: { paymentMethods },
+    paymentMethod,
+  }: FullMyGiftCodeFragment) => {
+    const method =
+      paymentMethods.find(({ id }) => id === paymentMethod?.id) ??
+      paymentMethods[0];
+
+    return method ?
+        async () => {
+          const { error } = await payGiftCode(
+            t('giftCode.profile.paymentThanks'),
+            { id, paymentMethodId: method.id }
+          );
+
+          if (error) {
+            throw error;
+          }
+        }
+      : undefined;
+  };
 
   if (showHistory) {
     return (
@@ -160,7 +231,9 @@ export function ProfileSubscriptions({ className }: { className?: string }) {
             filter={invoices =>
               invoices.filter(
                 invoice =>
-                  invoice.subscription && !invoice.canceledAt && !invoice.paidAt
+                  shownInvoice(invoice) &&
+                  !invoice.canceledAt &&
+                  !invoice.paidAt
               )
             }
           />
@@ -204,17 +277,76 @@ export function ProfileSubscriptions({ className }: { className?: string }) {
           </>
         )}
 
-        {hasActiveSubscriptions && (
+        {(hasActiveSubscriptions || giftCodes) && (
           <SubscriptionListItemWrapper>
             <SubscriptionListItemContent>
-              <Button
-                LinkComponent={Link}
-                href={'/mitmachen'}
-              >
-                {t('user.subscribeAnother')}
-              </Button>
+              {hasActiveSubscriptions && (
+                <Button
+                  LinkComponent={Link}
+                  href={'/mitmachen'}
+                >
+                  {t('user.subscribeAnother')}
+                </Button>
+              )}
+
+              {giftCodes && (
+                <Button
+                  variant="outlined"
+                  color="secondary"
+                  onClick={() => setRedeemOpen(true)}
+                >
+                  {t('giftCode.redeem.open')}
+                </Button>
+              )}
             </SubscriptionListItemContent>
           </SubscriptionListItemWrapper>
+        )}
+
+        {giftCodes && !!openGiftCodes.length && (
+          <>
+            <PaymentForm
+              stripeClientSecret={giftCodeStripeClientSecret}
+              redirectPages={giftCodeRedirectPages}
+            />
+
+            <H4 component={'h2'}>{t('giftCode.profile.title')}</H4>
+
+            {openGiftCodes.map(giftCode => (
+              <GiftCodeListItem
+                key={giftCode.id}
+                {...giftCode}
+                onPay={payWith(giftCode)}
+                onCancel={cancelOf(giftCode)}
+              />
+            ))}
+          </>
+        )}
+
+        {giftCodes && !!pastGiftCodes.length && (
+          <DeactivatedSubscriptions>
+            <Link href="/profile/gift-codes">
+              {t('giftCode.profile.showPast')}
+            </Link>
+          </DeactivatedSubscriptions>
+        )}
+
+        {giftCodes && (
+          <GiftCodeRedeemDialog
+            open={redeemOpen}
+            onClose={() => setRedeemOpen(false)}
+            onRedeemed={() =>
+              Promise.all([
+                client.query({
+                  query: SubscriptionsDocument,
+                  fetchPolicy: 'network-only',
+                }),
+                client.query({
+                  query: MyGiftCodesDocument,
+                  fetchPolicy: 'network-only',
+                }),
+              ])
+            }
+          />
         )}
 
         {hasDeactivatedSubscriptions && (

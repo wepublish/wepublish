@@ -24,6 +24,7 @@ import {
   FullImageFragment,
   FullUserFragment,
   FullUserRoleFragment,
+  InvoicesDocument,
   ResetUserTotpDocument,
   UpdateUserDocument,
   UserAddress,
@@ -55,6 +56,7 @@ import {
   generateID,
   ImageSelectPanel,
   InfoTooltip,
+  InvoiceListPanel,
   ListInput,
   ListValue,
   SingleViewTitle,
@@ -175,6 +177,17 @@ function UserEditView() {
       userId: userId!,
     },
   });
+
+  const { data: invoiceData, refetch: reloadInvoices } = useQuery(
+    InvoicesDocument,
+    {
+      skip: !userId,
+      variables: {
+        take: 100,
+        filter: { userID: userId },
+      },
+    }
+  );
 
   // getting user id from url param
   const [id] = useState<string | undefined>(isEditRoute ? userId : undefined);
@@ -1161,6 +1174,14 @@ function UserEditView() {
                     />
                   </CardContent>
                 </Card>
+              )}
+
+              {isEditRoute && userId && (
+                <InvoiceListPanel
+                  id="invoices"
+                  invoices={invoiceData?.invoices.nodes}
+                  onInvoicePaid={() => reloadInvoices()}
+                />
               )}
 
               {isEditRoute && userId && (

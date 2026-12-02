@@ -20,7 +20,10 @@ import {
 } from '@wepublish/website/api';
 import { t } from 'i18next';
 import type { MockLink } from '@apollo/client/testing';
+import { GiftCodeRedeem } from './gift-code-redeem';
 import { GiftCodeRedeemContainer } from './gift-code-redeem-container';
+
+type ChallengeResult = Parameters<typeof GiftCodeRedeem>[0]['challenge'];
 
 const subscription = mockSubscription({
   memberPlan: mockMemberPlan({ name: 'Jahresabo' }),
@@ -101,7 +104,23 @@ describe('GiftCodeRedeemContainer', () => {
     expect(screen.getByLabelText(t('giftCode.redeem.code'))).toBeInvalid();
   });
 
-  it('shows the error of a refused code and keeps the form', async () => {
+  it('keeps the redeem button enabled for a logged-in reader while a challenge loads', () => {
+    renderWithProviders(
+      <GiftCodeRedeem
+        fields={[]}
+        challenge={{ loading: true } as ChallengeResult}
+        onRedeem={vi.fn()}
+        onRedeemWithRegister={vi.fn()}
+      />,
+      { user: mockSensitiveDataUser() }
+    );
+
+    expect(
+      screen.getByRole('button', { name: t('giftCode.redeem.submit') })
+    ).toBeEnabled();
+  });
+
+  it('shows the translated error of a refused code and keeps the form', async () => {
     const user = userEvent.setup();
     renderContainer([
       mockOperation(RedeemGiftCodeDocument, {
@@ -114,7 +133,7 @@ describe('GiftCodeRedeemContainer', () => {
     await submit(user);
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'This gift code cannot be redeemed.'
+      t('apiErrors.giftCodeRejected')
     );
     expect(screen.getByLabelText(t('giftCode.redeem.code'))).toHaveValue(
       'WRONG'
