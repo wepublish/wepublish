@@ -625,6 +625,31 @@ describe('MailTemplatesResolver', () => {
     expect(result).toEqual({ pdf: 'cGRm' });
   });
 
+  it('attaches the documents chosen on the draft to the mail preview', async () => {
+    const attachments = [{ filename: 'Vertrag.pdf', pdf: 'cGRm' }];
+    mailTemplateServiceMock.preview.mockResolvedValueOnce({
+      subject: 's',
+      html: 'h',
+      text: undefined,
+      attachments,
+    } as any);
+
+    const result = await resolver.mailTemplatePreview(
+      { type: AuthSessionType.User, user: { id: 'editor-1' } } as any,
+      {
+        contextId: 'renewal',
+        subject: 's',
+        htmlContent: '<p>Hi</p>',
+        attachmentIds: ['contract'],
+      }
+    );
+
+    expect(mailTemplateServiceMock.preview).toHaveBeenCalledWith(
+      expect.objectContaining({ attachmentIds: ['contract'] })
+    );
+    expect(result.attachments).toEqual(attachments);
+  });
+
   it('prints the attachments chosen on the draft in the letter preview', async () => {
     await resolver.mailTemplateLetterPreview(
       { type: AuthSessionType.User, user: { id: 'editor-1' } } as any,

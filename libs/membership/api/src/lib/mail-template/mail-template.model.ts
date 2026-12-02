@@ -168,6 +168,19 @@ export class MailTemplateInput {
   attachmentIds?: string[] | null;
 }
 
+// Named for the send page, which had it first; the template preview shares it.
+@ObjectType()
+export class MailSendPreviewAttachment {
+  @Field({ description: 'The name the pdf is attached under.' })
+  filename!: string;
+
+  @Field({
+    description:
+      'The document filled in for the recipient, as pdf, base64 encoded, exactly as the mail carries it.',
+  })
+  pdf!: string;
+}
+
 @ObjectType()
 export class MailTemplatePreviewModel {
   @Field()
@@ -178,6 +191,11 @@ export class MailTemplatePreviewModel {
 
   @Field({ nullable: true })
   text?: string;
+
+  @Field(() => [MailSendPreviewAttachment], {
+    description: "The draft's attachments, in their order.",
+  })
+  attachments!: MailSendPreviewAttachment[];
 }
 
 @ObjectType()

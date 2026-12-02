@@ -139,16 +139,15 @@ export class MailTemplatesResolver {
     @CurrentUser() session: AuthSession,
     @Args('input') input: MailTemplatePreviewInput
   ): Promise<MailTemplatePreviewModel> {
-    const result = await this.mailTemplateService.preview({
+    return this.mailTemplateService.preview({
       contextId: input.contextId as MailTemplateContextId,
       subscriptionId: input.subscriptionId,
       currentUserId: actorOf(session).userId,
       subject: input.subject,
       html: input.htmlContent,
       text: input.textContent,
+      attachmentIds: input.attachmentIds,
     });
-
-    return { subject: result.subject, html: result.html, text: result.text };
   }
 
   // Asked by both the template editor and the send page, so either permission
