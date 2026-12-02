@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
   mockChallenge,
@@ -93,6 +93,28 @@ describe('GiftCodeRedeemContainer', () => {
     expect(
       screen.queryByLabelText(t('giftCode.redeem.code'))
     ).not.toBeInTheDocument();
+  });
+
+  it('shows a spinner on the button while redeeming', async () => {
+    const user = userEvent.setup();
+    renderContainer([
+      {
+        ...redeem(GiftCodeRedemptionAction.CreatedSubscription),
+        delay: Infinity,
+      },
+    ]);
+    const button = screen.getByRole('button', {
+      name: t('giftCode.redeem.submit'),
+    });
+
+    await user.type(
+      screen.getByLabelText(t('giftCode.redeem.code')),
+      'ABCD-EFGH-JKLM'
+    );
+    await user.click(button);
+
+    expect(await within(button).findByRole('progressbar')).toBeVisible();
+    expect(button).toBeDisabled();
   });
 
   it('does not send an empty code', async () => {

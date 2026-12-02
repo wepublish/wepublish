@@ -610,6 +610,7 @@ export const Upgrade = ({
           <SubscribeButton
             size={'large'}
             disabled={loading}
+            loading={loading}
             type="submit"
           >
             {upgradeText}

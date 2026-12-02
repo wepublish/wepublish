@@ -317,6 +317,7 @@ export const GiftCodePurchase = <
           type="submit"
           size="large"
           disabled={loading || (!hasUser && challenge.loading)}
+          loading={loading}
         >
           {t('giftCode.purchase.submit', {
             amount:

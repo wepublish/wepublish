@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
   mockAvailablePaymentMethod,
@@ -307,6 +307,17 @@ describe('Upgrade', () => {
         })
       )
     );
+  });
+
+  it('shows a spinner on the button while upgrading', async () => {
+    const { onUpgrade, user } = renderUpgrade();
+    const button = upgradeButton(91, plusPlan);
+
+    onUpgrade.mockReturnValue(new Promise(() => undefined));
+    await user.click(button);
+
+    expect(await within(button).findByRole('progressbar')).toBeVisible();
+    expect(button).toBeDisabled();
   });
 
   it('shows the error when the upgrade fails', async () => {

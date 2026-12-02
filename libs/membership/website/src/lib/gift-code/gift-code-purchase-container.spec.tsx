@@ -1,5 +1,5 @@
 import type { MockLink } from '@apollo/client/testing';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
   mockChallenge,
@@ -232,6 +232,30 @@ describe('GiftCodePurchaseContainer', () => {
       );
     }
   );
+
+  it('shows a spinner on the button while buying', async () => {
+    const user = userEvent.setup();
+    renderContainer(
+      [
+        {
+          ...purchase({
+            offerId: yearly.id,
+            recipientName: null,
+            discountCode: null,
+            paymentMethodId: card.id,
+          }),
+          delay: Infinity,
+        },
+      ],
+      { askRecipientName: false }
+    );
+    const button = buyButton(120);
+
+    await user.click(button);
+
+    expect(await within(button).findByRole('progressbar')).toBeVisible();
+    expect(button).toBeDisabled();
+  });
 
   it('lets the buyer leave the recipient name empty', async () => {
     const user = userEvent.setup();
