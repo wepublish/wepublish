@@ -1,7 +1,9 @@
 import { fireEvent, screen, within } from '@testing-library/react';
 import { EventScheduleType } from '@wepublish/editor/api';
 
-import { emptyEventForm, EventFormValues } from '../event-form-schema';
+import { type FormDefaultValues } from '@wepublish/form/editor';
+
+import { eventSchema } from '../event.schema';
 import {
   FORM_NOW,
   formValues,
@@ -10,14 +12,14 @@ import {
   renderInForm,
 } from '../test-helpers';
 import { EventScheduleField } from './event-schedule-field';
-import { ScheduleForm } from './schedule-form';
+import { emptyScheduleForm, ScheduleForm } from './schedule-form';
 
 vi.mock('react-i18next', async () =>
   (await import('../event-list/test-translate')).i18nMock()
 );
 
 const schedule = (overrides: Partial<ScheduleForm>): ScheduleForm => ({
-  ...emptyEventForm().schedule,
+  ...emptyScheduleForm(),
   ...overrides,
 });
 
@@ -59,8 +61,18 @@ const explicitSchedule = () =>
     ],
   });
 
-const renderField = (defaultValues: Partial<EventFormValues> = {}) =>
-  renderInForm(<EventScheduleField now={FORM_NOW} />, { defaultValues });
+const renderField = (
+  defaultValues: FormDefaultValues<typeof eventSchema> = {}
+) => renderInForm(<EventScheduleField now={FORM_NOW} />, { defaultValues });
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(FORM_NOW);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe('EventScheduleField', () => {
   it('is a fieldset with the legend “When does it happen?”', () => {
@@ -146,13 +158,13 @@ describe('EventScheduleField', () => {
     expect(formValues().schedule.weekly.weekDays).toEqual([4, 5]);
   });
 
-  it('says “Pick at least one day” at the toggles once the last day is unticked', () => {
+  it('says “Pick at least one day” at the toggles once the last day is unticked', async () => {
     renderField({ schedule: weeklySchedule([4]) });
 
     fireEvent.click(screen.getByRole('checkbox', { name: 'Thursday' }));
 
     expect(
-      screen.getByText('agenda.schedule.problems.MissingWeekDays')
+      await screen.findByText('agenda.schedule.problems.MissingWeekDays')
     ).toBeInTheDocument();
     expect(screen.getByTestId('schedule-count')).toHaveTextContent('');
   });
@@ -182,7 +194,7 @@ describe('EventScheduleField', () => {
 
     expect(
       await screen.findByText(
-        'agenda.schedule.problems.BeyondScheduleHorizon 23 October 2028'
+        /^agenda\.schedule\.problems\.BeyondScheduleHorizon .*Oct 23 2028/
       )
     ).toBeInTheDocument();
   });

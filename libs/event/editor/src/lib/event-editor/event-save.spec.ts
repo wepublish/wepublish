@@ -1,6 +1,6 @@
 import { EventStatus } from '@wepublish/editor/api';
 
-import { EventFormValues } from '../event-form-schema';
+import { EventFormValues } from '../event.schema';
 import { eventFormFromEvent } from './event-form-mapping';
 import { defaultsAfterSave, EventSaveMutations, saveEvent } from './event-save';
 import { testEvent } from './test-event';

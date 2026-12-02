@@ -10,6 +10,12 @@ import {
 import { FullImageFragment } from '@wepublish/editor/api';
 import { characterCount } from '@wepublish/event/schedule';
 import {
+  bindComponent,
+  editorForm,
+  useField,
+  useFieldErrors,
+} from '@wepublish/form/editor';
+import {
   DRAWER_WIDTHS,
   FieldProps,
   ImageSelectPanel,
@@ -18,18 +24,17 @@ import {
 } from '@wepublish/ui/editor';
 import nanoid from 'nanoid';
 import { useId, useState } from 'react';
-import { Controller, useFormContext, useFormState } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import {
   EVENT_IMAGE_ALT_TEXT_MAX_LENGTH,
   EVENT_IMAGE_CAPTION_MAX_LENGTH,
-  EventFormValues,
+  EventImageForm,
   EventImageRef,
-} from '../event-form-schema';
-import { translateFormError } from '../form-error';
+  eventSchema,
+} from '../event.schema';
 
-export type EventImageForm = EventFormValues['images'][number]['value'];
+const { Field } = editorForm.fieldsFor(eventSchema);
 
 export const eventImagesInput = (rows: ListValue<EventImageForm>[]) =>
   rows.map(({ value }) => ({
@@ -203,95 +208,102 @@ function ImageRow({
   );
 }
 
-export function EventImagesField() {
+function ImagesInput() {
   const { t } = useTranslation();
   const groupName = useId();
   const [choosing, setChoosing] = useState(false);
-  const { control } = useFormContext<EventFormValues>();
-  const { errors } = useFormState({ control, name: 'images' });
+  const { ref: _ref, ...field } = useField<
+    ListValue<EventImageForm>[] | null | undefined
+  >();
+  const errors = useFieldErrors('images');
+  const rows = field.value ?? [];
+
+  const update = (next: ListValue<EventImageForm>[]) =>
+    field.onChange(withOneMain(next));
+
+  const setMain = (imageId: string) =>
+    field.onChange(
+      rows.map(row => ({
+        ...row,
+        value: { ...row.value, isMain: row.value.image.id === imageId },
+      }))
+    );
+
+  const add = (image: FullImageFragment) => {
+    setChoosing(false);
+
+    if (rows.some(({ value }) => value.image.id === image.id)) {
+      return;
+    }
+
+    update([
+      ...rows,
+      {
+        id: nanoid(),
+        value: {
+          image: imageRefOf(image),
+          caption: '',
+          altText: image.description ?? '',
+          isMain: rows.length === 0,
+        },
+      },
+    ]);
+  };
 
   return (
-    <Controller
-      control={control}
-      name="images"
-      render={({ field }) => {
-        const rows = field.value;
-        const update = (next: ListValue<EventImageForm>[]) =>
-          field.onChange(withOneMain(next));
+    <div>
+      <FormLabel component="div">{field.label}</FormLabel>
 
-        const setMain = (imageId: string) =>
-          field.onChange(
-            rows.map(row => ({
-              ...row,
-              value: { ...row.value, isMain: row.value.image.id === imageId },
-            }))
+      <ListInput<EventImageForm>
+        value={rows}
+        onChange={update}
+        disabled={field.disabled}
+        addLabel={t('agenda.images.add')}
+        onAdd={() => setChoosing(true)}
+      >
+        {({ value, onChange }) => {
+          const index = rows.findIndex(row => row.value === value);
+
+          return (
+            <ImageRow
+              value={value}
+              onChange={onChange}
+              groupName={groupName}
+              captionError={
+                errors.find(
+                  ({ path }) => path === `images.${index}.value.caption`
+                )?.message
+              }
+              onMain={() => setMain(value.image.id)}
+            />
           );
+        }}
+      </ListInput>
 
-        const add = (image: FullImageFragment) => {
-          setChoosing(false);
+      <Drawer
+        anchor="right"
+        open={choosing}
+        onClose={() => setChoosing(false)}
+        slotProps={{
+          paper: { sx: { width: DRAWER_WIDTHS.sm, maxWidth: '100vw' } },
+        }}
+      >
+        <ImageSelectPanel
+          onClose={() => setChoosing(false)}
+          onSelect={add}
+        />
+      </Drawer>
+    </div>
+  );
+}
 
-          if (rows.some(({ value }) => value.image.id === image.id)) {
-            return;
-          }
+export const Images = bindComponent(ImagesInput);
 
-          update([
-            ...rows,
-            {
-              id: nanoid(),
-              value: {
-                image: imageRefOf(image),
-                caption: '',
-                altText: image.description ?? '',
-                isMain: rows.length === 0,
-              },
-            },
-          ]);
-        };
-
-        return (
-          <div>
-            <FormLabel component="div">{t('agenda.images.title')}</FormLabel>
-
-            <ListInput<EventImageForm>
-              value={rows}
-              onChange={update}
-              addLabel={t('agenda.images.add')}
-              onAdd={() => setChoosing(true)}
-            >
-              {({ value, onChange }) => {
-                const index = rows.findIndex(row => row.value === value);
-
-                return (
-                  <ImageRow
-                    value={value}
-                    onChange={onChange}
-                    groupName={groupName}
-                    captionError={translateFormError(
-                      t,
-                      errors.images?.[index]?.value?.caption?.message
-                    )}
-                    onMain={() => setMain(value.image.id)}
-                  />
-                );
-              }}
-            </ListInput>
-
-            <Drawer
-              anchor="right"
-              open={choosing}
-              onClose={() => setChoosing(false)}
-              slotProps={{
-                paper: { sx: { width: DRAWER_WIDTHS.sm, maxWidth: '100vw' } },
-              }}
-            >
-              <ImageSelectPanel
-                onClose={() => setChoosing(false)}
-                onSelect={add}
-              />
-            </Drawer>
-          </div>
-        );
-      }}
+export function EventImagesField() {
+  return (
+    <Field
+      name="images"
+      component={Images}
     />
   );
 }

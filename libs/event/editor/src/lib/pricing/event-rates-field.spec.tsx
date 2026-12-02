@@ -10,29 +10,27 @@ vi.mock('react-i18next', async () =>
 );
 
 describe('EventRatesField', () => {
-  it('adds a price row with labelled price and designation fields', () => {
+  it('adds a price row to a table with labelled price and designation fields', () => {
     renderInForm(<EventRatesField />);
 
     fireEvent.click(screen.getByRole('button', { name: 'agenda.rates.add' }));
     fireEvent.change(
-      screen.getByRole('textbox', { name: 'agenda.rates.price 1' }),
+      screen.getByRole('textbox', { name: 'agenda.rates.priceLabel' }),
       { target: { value: 'CHF 25' } }
     );
     fireEvent.change(
-      screen.getByRole('textbox', { name: 'agenda.rates.designation 1' }),
+      screen.getByRole('textbox', { name: 'agenda.rates.designationLabel' }),
       { target: { value: 'Reduced' } }
     );
 
-    expect(formValues().rates.map(({ value }) => value)).toEqual([
+    expect(formValues().rates).toEqual([
       { price: 'CHF 25', designation: 'Reduced' },
     ]);
   });
 
   it('shows a missing price at the row after submitting', async () => {
     renderInForm(<EventRatesField />, {
-      defaultValues: {
-        rates: [{ id: 'r', value: { price: '', designation: 'Reduced' } }],
-      },
+      defaultValues: { rates: [{ price: '', designation: 'Reduced' }] },
     });
 
     fireEvent.click(screen.getByRole('button', { name: 'submit' }));

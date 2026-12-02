@@ -11,7 +11,7 @@ import {
 import nanoid from 'nanoid';
 import { equals } from 'ramda';
 
-import { emptyEventForm, EventFormValues } from '../event-form-schema';
+import { EventFormValues } from '../event.schema';
 import { userDisplayName } from '../facts/event-owner-field';
 import { eventImagesInput, imageRefOf } from '../images/event-images-field';
 import {
@@ -27,7 +27,6 @@ const bySortOrder = <T extends { sortOrder: number }>(items: T[]) =>
 export const eventFormFromEvent = (
   event: EditorEventFragment
 ): EventFormValues => ({
-  ...emptyEventForm(),
   name: event.latest?.name ?? '',
   printDescription: event.latest?.printDescription ?? '',
   blocks: (event.latest?.blocks ?? []).map(blockForQueryBlock),
@@ -75,9 +74,9 @@ export const eventFormFromEvent = (
     openingTime: event.openingTime,
     dates: bySortOrder(event.dates),
   }),
-  rates: bySortOrder(event.rates).map(({ id, price, designation }) => ({
-    id,
-    value: { price, designation: designation ?? '' },
+  rates: bySortOrder(event.rates).map(({ price, designation }) => ({
+    price,
+    designation: designation ?? '',
   })),
   specialRate: event.specialRate ?? null,
   ticketingUrl: event.ticketingUrl ?? '',
@@ -97,9 +96,9 @@ const factInput = (values: EventFormValues) => ({
   placeId: values.place?.id ?? null,
   tagIds: values.tagIds,
   audienceId: values.audienceId,
-  rates: values.rates.map(({ value }) => ({
-    price: value.price.trim(),
-    designation: blankToNull(value.designation),
+  rates: values.rates.map(({ price, designation }) => ({
+    price: price.trim(),
+    designation: blankToNull(designation),
   })),
   specialRate: values.specialRate,
   ticketingUrl: blankToNull(values.ticketingUrl),

@@ -1,42 +1,32 @@
-import { TextField } from '@mui/material';
 import { TICKETING_URL_SCHEMES } from '@wepublish/event/schedule';
+import { editorForm } from '@wepublish/form/editor';
 import { FormFields } from '@wepublish/ui/editor';
-import { Controller, useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { EventFormValues } from '../event-form-schema';
-import { translateFormError } from '../form-error';
+import { eventSchema } from '../event.schema';
 import { EventRatesField } from '../pricing/event-rates-field';
 import { EventSpecialRateField } from '../pricing/event-special-rate-field';
 
+const { Field } = editorForm.fieldsFor(eventSchema);
+
 export function EventPricingTab() {
   const { t } = useTranslation();
-  const { control } = useFormContext<EventFormValues>();
 
   return (
     <FormFields>
       <EventRatesField />
       <EventSpecialRateField />
 
-      <Controller
-        control={control}
+      <Field
         name="ticketingUrl"
-        render={({ field, fieldState }) => (
-          <TextField
-            {...field}
-            inputRef={field.ref}
-            type="url"
-            label={t('agenda.editor.ticketingUrl')}
-            error={!!fieldState.error}
-            helperText={
-              translateFormError(t, fieldState.error?.message) ??
-              t('agenda.editor.ticketingUrlHelp', {
-                schemes: TICKETING_URL_SCHEMES.join(', '),
-              })
-            }
-            fullWidth
-          />
-        )}
+        props={{ type: 'url' }}
+        helperText={
+          <span>
+            {t('agenda.editor.ticketingUrlHelp', {
+              schemes: TICKETING_URL_SCHEMES.join(', '),
+            })}
+          </span>
+        }
       />
     </FormFields>
   );

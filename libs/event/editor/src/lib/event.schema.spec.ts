@@ -1,4 +1,8 @@
-import { EditorBlockType, EventScheduleType } from '@wepublish/editor/api';
+import {
+  EditorBlockType,
+  EventScheduleType,
+  EventStatus,
+} from '@wepublish/editor/api';
 import {
   EVENT_NAME_MAX_LENGTH,
   EVENT_PRINT_DESCRIPTION_MAX_LENGTH,
@@ -6,21 +10,37 @@ import {
 
 import {
   CONTENT_FIELDS,
-  emptyEventForm,
   EventFormValues,
-  eventFormSchema,
+  eventSchema,
   FACT_FIELDS,
-  formErrorValues,
-} from './event-form-schema';
+} from './event.schema';
+import { emptyScheduleForm } from './schedule/schedule-form';
 
 const NOW = new Date('2026-10-23T08:00:00.000Z');
 
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(NOW);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 const valid = (): EventFormValues => ({
-  ...emptyEventForm(),
   name: 'Qui-vive',
+  printDescription: '',
+  blocks: [],
+  images: [],
+  status: EventStatus.Confirmed,
+  place: null,
   tagIds: ['tag-1'],
+  audienceId: null,
+  organization: null,
+  owner: null,
+  showInPrint: true,
   schedule: {
-    ...emptyEventForm().schedule,
+    ...emptyScheduleForm(),
     scheduleType: EventScheduleType.Continuous,
     continuous: {
       dateFrom: '2027-03-09',
@@ -30,10 +50,19 @@ const valid = (): EventFormValues => ({
       openingTime: '',
     },
   },
+  rates: [],
+  specialRate: null,
+  ticketingUrl: '',
+  slug: '',
+  seoTitle: '',
+  seoDescription: '',
+  socialMediaImage: null,
+  socialMediaTitle: '',
+  socialMediaDescription: '',
 });
 
 const issuesOf = (values: EventFormValues) => {
-  const result = eventFormSchema(NOW).safeParse(values);
+  const result = eventSchema.safeParse(values);
 
   return result.success ?
       []
@@ -54,7 +83,7 @@ const paragraph = (text: string): EventFormValues['blocks'][number] => ({
   },
 });
 
-describe('eventFormSchema', () => {
+describe('eventSchema', () => {
   it('accepts a complete event', () => {
     expect(issuesOf(valid())).toEqual([]);
   });
@@ -149,10 +178,10 @@ describe('eventFormSchema', () => {
     expect(
       issuesOf({
         ...valid(),
-        rates: [{ id: 'r', value: { price: ' ', designation: 'Reduced' } }],
+        rates: [{ price: ' ', designation: 'Reduced' }],
       })
     ).toEqual([
-      { path: 'rates.0.value.price', message: 'agenda.form.errors.ratePrice' },
+      { path: 'rates.0.price', message: 'agenda.form.errors.ratePrice' },
     ]);
   });
 
@@ -204,18 +233,46 @@ describe('eventFormSchema', () => {
   });
 
   it('gives each length message its limit', () => {
-    expect(formErrorValues('agenda.form.errors.nameTooLong')).toEqual({
-      max: EVENT_NAME_MAX_LENGTH,
+    const result = eventSchema.safeParse({
+      ...valid(),
+      name: 'x'.repeat(EVENT_NAME_MAX_LENGTH + 1),
     });
-    expect(formErrorValues('agenda.form.errors.ratePrice')).toEqual({});
+
+    expect(result.error?.issues[0]).toMatchObject({
+      message: 'agenda.form.errors.nameTooLong',
+      params: { max: EVENT_NAME_MAX_LENGTH },
+    });
+  });
+
+  it('dates a run past the horizon with the last schedulable day', () => {
+    const result = eventSchema.safeParse({
+      ...valid(),
+      schedule: {
+        ...valid().schedule,
+        continuous: {
+          dateFrom: '2028-10-01',
+          timeFrom: '20:00',
+          dateTo: '2028-10-24',
+          timeTo: '00:00',
+          openingTime: '',
+        },
+      },
+    });
+
+    expect(result.error?.issues).toEqual([
+      expect.objectContaining({
+        path: ['schedule', 'continuous', 'dateTo'],
+        message: 'agenda.schedule.problems.BeyondScheduleHorizon',
+        params: { date: new Date(2028, 9, 23) },
+      }),
+    ]);
   });
 
   it('puts every field in exactly one of the fact and content groups', () => {
-    const fields = Object.keys(eventFormSchema(NOW).shape).sort();
+    const fields = Object.keys(eventSchema.shape).sort();
     const grouped = [...FACT_FIELDS, ...CONTENT_FIELDS];
 
     expect([...grouped].sort()).toEqual(fields);
     expect(new Set(grouped).size).toBe(grouped.length);
-    expect(Object.keys(emptyEventForm()).sort()).toEqual(fields);
   });
 });

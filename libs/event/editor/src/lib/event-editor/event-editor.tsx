@@ -1,14 +1,6 @@
 import { useApolloClient, useMutation, useQuery } from '@apollo/client/react';
 import styled from '@emotion/styled';
-import { zodResolver } from '@hookform/resolvers/zod';
-import {
-  Alert,
-  Badge,
-  Drawer,
-  IconButton,
-  TextField,
-  Typography,
-} from '@mui/material';
+import { Alert, Badge, Drawer, IconButton } from '@mui/material';
 import {
   CreateEventDocument,
   DuplicateEventDocument,
@@ -24,15 +16,14 @@ import {
   WithdrawEventReviewDocument,
 } from '@wepublish/editor/api';
 import {
-  characterCount,
-  EVENT_DESCRIPTION_MAX_LENGTH,
-  EVENT_NAME_MAX_LENGTH,
-} from '@wepublish/event/schedule';
+  editorForm,
+  FormErrorSummary,
+  LoadState,
+  setFieldError,
+  type SubmitContext,
+} from '@wepublish/form/editor';
 import { CanCreateEvent, CanGetEvent } from '@wepublish/permissions';
 import {
-  BlockList,
-  BlockMap,
-  BlockValue,
   createCheckedPermissionComponent,
   DRAWER_WIDTHS,
   EditorHeader,
@@ -41,15 +32,9 @@ import {
   enqueueSnackbar,
   humanizeError,
   PermissionControl,
-  useUnsavedChangesDialog,
 } from '@wepublish/ui/editor';
-import { useEffect, useState } from 'react';
-import {
-  FieldErrors,
-  FormProvider,
-  useForm,
-  Controller,
-} from 'react-hook-form';
+import { useEffect, useRef, useState } from 'react';
+import { useFormState } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import {
   MdContentCopy,
@@ -64,19 +49,12 @@ import {
   useSearchParams,
 } from 'react-router-dom';
 
-import {
-  emptyEventForm,
-  eventDescriptionLength,
-  EventFormValues,
-  eventFormSchema,
-} from '../event-form-schema';
-import {
-  formatEventDateTime,
-  formatEventNumber,
-} from '../event-list/event-format';
+import { formatEventDateTime } from '../event-list/event-format';
 import { eventEditPath } from '../event-list/event-paths';
-import { translateFormError } from '../form-error';
+import { eventFormFields } from '../event-form-fields';
+import { EventFormValues, eventSchema } from '../event.schema';
 import { VisuallyHidden } from '../visually-hidden';
+import { EventBlocksField, EventNameField } from './event-content-fields';
 import { eventFormFromEvent } from './event-form-mapping';
 import {
   EventMetadataPanel,
@@ -94,6 +72,8 @@ import {
   EventSaveGroup,
   saveEvent,
 } from './event-save';
+
+const FORM_ID = 'event-editor';
 
 const FIELD_TABS: Record<keyof EventFormValues, EventMetadataTab | null> = {
   name: null,
@@ -126,7 +106,7 @@ const lastSavedAt = (event: EditorEventFragment) =>
       new Date(date) > new Date(latest) ? date : latest
     );
 
-const firstProblem = (errors: FieldErrors<EventFormValues>) =>
+const firstProblem = (errors: Partial<Record<string, unknown>>) =>
   (Object.keys(FIELD_TABS) as (keyof EventFormValues)[]).find(
     field => errors[field]
   );
@@ -137,12 +117,8 @@ const Canvas = styled.div`
   width: 100%;
 `;
 
-const NameField = styled(TextField)`
-  .MuiInputBase-input {
-    font-size: 1.75rem;
-    font-weight: 600;
-    line-height: 1.3;
-  }
+const PageForm = styled.form`
+  display: contents;
 `;
 
 const messageOf = (error: unknown) =>
@@ -181,40 +157,35 @@ function SaveFailure({ report }: { report: SaveReport }) {
   );
 }
 
-function EventEditorForm({ id }: { id: string | undefined }) {
+export function EventEditorForm({ id }: { id: string | undefined }) {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const client = useApolloClient();
   const [searchParams, setSearchParams] = useSearchParams();
   const [now] = useState(() => new Date());
-  const [loadError, setLoadError] = useState<string>();
   const [report, setReport] = useState<SaveReport | null>(null);
-  const [invalid, setInvalid] = useState(false);
   const [busy, setBusy] = useState(false);
+  const settle = useRef<((saved: boolean) => void) | null>(null);
 
-  const form = useForm<EventFormValues>({
-    resolver: zodResolver(eventFormSchema(now)),
+  const handle = editorForm.useSchemaForm(eventSchema, {
     defaultValues: async () => {
       if (!id) {
-        return emptyEventForm();
+        return {};
       }
 
-      try {
-        const { data } = await client.query({
-          query: EditorEventDocument,
-          variables: { id },
-        });
+      const { data } = await client.query({
+        query: EditorEventDocument,
+        variables: { id },
+      });
 
-        return data?.event ? eventFormFromEvent(data.event) : emptyEventForm();
-      } catch (error) {
-        setLoadError(messageOf(error));
-
-        return emptyEventForm();
+      if (!data?.event) {
+        throw new Error(t('errors.unexpected'));
       }
+
+      return eventFormFromEvent(data.event);
     },
   });
-  const { control, formState, getValues, setFocus } = form;
-  const { isDirty, isLoading } = formState;
+  const { isDirty, isLoading } = useFormState({ control: handle.form.control });
 
   const { data } = useQuery(EditorEventDocument, {
     variables: { id: id ?? '' },
@@ -233,8 +204,6 @@ function EventEditorForm({ id }: { id: string | undefined }) {
   const [requestEventReview] = useMutation(RequestEventReviewDocument);
   const [withdrawEventReview] = useMutation(WithdrawEventReviewDocument);
   const [duplicateEvent] = useMutation(DuplicateEventDocument);
-
-  useUnsavedChangesDialog(isDirty);
 
   const tabParam = searchParams.get('tab');
   const tab = isEventMetadataTab(tabParam) ? tabParam : null;
@@ -266,23 +235,30 @@ function EventEditorForm({ id }: { id: string | undefined }) {
     }
 
     const timer = setTimeout(() => {
-      const scheduleType = getValues('schedule.scheduleType');
+      const scheduleType = handle.form.getValues('schedule.scheduleType');
 
       if (scheduleType === EventScheduleType.Weekly) {
-        setFocus('schedule.weekly.dateTo');
+        handle.form.setFocus('schedule.weekly.dateTo');
       } else if (scheduleType === EventScheduleType.Continuous) {
-        setFocus('schedule.continuous.dateTo');
+        handle.form.setFocus('schedule.continuous.dateTo');
       }
     });
 
     return () => clearTimeout(timer);
-  }, [isLoading, tab, focus, getValues, setFocus]);
+  }, [isLoading, tab, focus, handle.form]);
 
-  const persist = async (values: EventFormValues) => {
-    const defaults = formState.defaultValues as EventFormValues;
+  const finish = (saved: boolean) => {
+    settle.current?.(saved);
+    settle.current = null;
+  };
+
+  const onSubmit = async (
+    values: EventFormValues,
+    { intent }: SubmitContext
+  ) => {
+    const defaults = handle.form.formState.defaultValues as EventFormValues;
 
     setBusy(true);
-    setInvalid(false);
 
     const result = await saveEvent({
       id,
@@ -307,7 +283,7 @@ function EventEditorForm({ id }: { id: string | undefined }) {
     }).finally(() => setBusy(false));
 
     if (result.saved.length) {
-      form.reset(defaultsAfterSave(defaults, values, result.saved), {
+      handle.form.reset(defaultsAfterSave(defaults, values, result.saved), {
         keepValues: true,
       });
     }
@@ -330,13 +306,21 @@ function EventEditorForm({ id }: { id: string | undefined }) {
         });
       }
 
-      return true;
+      finish(true);
+
+      return;
     }
 
     if (result.failed.length) {
       setReport(result);
+      setFieldError(
+        handle.form,
+        'root.server',
+        'agenda.editor.saveResult.kept'
+      );
+      finish(false);
 
-      return false;
+      return;
     }
 
     setReport(null);
@@ -346,32 +330,33 @@ function EventEditorForm({ id }: { id: string | undefined }) {
       autoHideDuration: 2000,
     });
 
-    return true;
+    if (intent === 'close') {
+      closeDrawer();
+    }
+
+    finish(true);
   };
 
-  const showProblems = (errors: FieldErrors<EventFormValues>) => {
+  const showProblems = (errors: Partial<Record<string, unknown>>) => {
     const field = firstProblem(errors);
     const problemTab = field ? FIELD_TABS[field] : null;
 
-    setInvalid(true);
+    finish(false);
 
     if (problemTab) {
       openTab(problemTab);
     } else {
       closeDrawer();
-      setFocus('name');
+      handle.form.setFocus('name');
     }
   };
 
   const submit = () =>
     new Promise<boolean>(resolve => {
-      form.handleSubmit(
-        async values => resolve(await persist(values)),
-        errors => {
-          showProblems(errors);
-          resolve(false);
-        }
-      )();
+      settle.current = resolve;
+      (
+        document.getElementById(FORM_ID) as HTMLFormElement | null
+      )?.requestSubmit();
     });
 
   const act = async (run: () => Promise<unknown>, success: string) => {
@@ -393,9 +378,9 @@ function EventEditorForm({ id }: { id: string | undefined }) {
         variant: 'error',
         autoHideDuration: null,
       });
-    } finally {
-      setBusy(false);
     }
+
+    setBusy(false);
   };
 
   const duplicate = async () => {
@@ -410,33 +395,39 @@ function EventEditorForm({ id }: { id: string | undefined }) {
 
     setBusy(true);
 
-    try {
-      const { data } = await duplicateEvent({ variables: { id } });
+    let duplicated: Awaited<ReturnType<typeof duplicateEvent>> | undefined;
 
-      if (data?.duplicateEvent) {
-        navigate(eventEditPath(data.duplicateEvent.id), {
-          replace: discardChanges,
-        });
-      }
+    try {
+      duplicated = await duplicateEvent({ variables: { id } });
     } catch (error) {
       enqueueSnackbar(messageOf(error), {
         variant: 'error',
         autoHideDuration: null,
       });
-    } finally {
-      setBusy(false);
+    }
+
+    setBusy(false);
+
+    const copy = duplicated?.data?.duplicateEvent;
+
+    if (copy) {
+      navigate(eventEditPath(copy.id), { replace: discardChanges });
     }
   };
 
   const state = eventEditorState(event, now, t, i18n.language);
-
-  const notice =
-    report ? <SaveFailure report={report} />
-    : invalid ? <Alert severity="warning">{t('agenda.editor.invalid')}</Alert>
-    : null;
+  const notice = report ? <SaveFailure report={report} /> : null;
 
   return (
-    <FormProvider {...form}>
+    <editorForm.Form
+      form={handle}
+      id={FORM_ID}
+      as={PageForm}
+      disabled={readOnly}
+      fields={eventFormFields}
+      onSubmit={onSubmit}
+      onInvalid={showProblems}
+    >
       <EditorTemplate
         navigationChildren={
           <EditorHeader
@@ -486,12 +477,15 @@ function EventEditorForm({ id }: { id: string | undefined }) {
                     qualifyingPermissions={[CanCreateEvent.id]}
                   >
                     <EditorHeaderButton
+                      type="submit"
+                      form={FORM_ID}
+                      name="intent"
+                      value="save"
                       variant="contained"
                       icon={<MdSave />}
                       label={t('create')}
                       collapse={false}
                       disabled={busy || isLoading}
-                      onClick={submit}
                     />
                   </PermissionControl>
                 )}
@@ -503,12 +497,15 @@ function EventEditorForm({ id }: { id: string | undefined }) {
                     invisible={!isDirty}
                   >
                     <EditorHeaderButton
+                      type="submit"
+                      form={FORM_ID}
+                      name="intent"
+                      value="save"
                       variant="outlined"
                       icon={<MdSave />}
                       label={t('save')}
                       collapse="sm"
                       disabled={busy || isLoading}
-                      onClick={submit}
                     />
                   </Badge>
                 )}
@@ -560,95 +557,32 @@ function EventEditorForm({ id }: { id: string | undefined }) {
           />
         }
       >
-        {!isLoading && (
-          <Canvas>
-            <VisuallyHidden as="h1">
-              {event ?
-                t('agenda.editor.heading', { name: event.latest?.name ?? '' })
-              : t('agenda.editor.headingNew')}
-            </VisuallyHidden>
+        <Canvas>
+          <VisuallyHidden as="h1">
+            {event ?
+              t('agenda.editor.heading', { name: event.latest?.name ?? '' })
+            : t('agenda.editor.headingNew')}
+          </VisuallyHidden>
 
-            {loadError && <Alert severity="error">{loadError}</Alert>}
+          <LoadState />
 
-            {readOnly && (
-              <Alert severity="info">
-                {t('agenda.editor.readOnly', {
-                  organization:
-                    event?.organization?.name ?? t('agenda.editor.agendaTeam'),
-                })}
-              </Alert>
-            )}
+          {readOnly && (
+            <Alert severity="info">
+              {t('agenda.editor.readOnly', {
+                organization:
+                  event?.organization?.name ?? t('agenda.editor.agendaTeam'),
+              })}
+            </Alert>
+          )}
 
-            {notice}
+          {notice}
 
-            <Controller
-              control={control}
-              name="name"
-              render={({ field, fieldState }) => (
-                <NameField
-                  {...field}
-                  inputRef={field.ref}
-                  label={t('agenda.editor.name')}
-                  placeholder={t('agenda.editor.namePlaceholder')}
-                  error={!!fieldState.error}
-                  helperText={
-                    translateFormError(t, fieldState.error?.message) ??
-                    t('agenda.editor.nameCount', {
-                      current: characterCount(field.value),
-                      max: EVENT_NAME_MAX_LENGTH,
-                    })
-                  }
-                  slotProps={{ htmlInput: { readOnly } }}
-                  variant="standard"
-                  fullWidth
-                />
-              )}
-            />
+          <FormErrorSummary />
 
-            <Controller
-              control={control}
-              name="blocks"
-              render={({ field, fieldState }) => {
-                const error = translateFormError(t, fieldState.error?.message);
+          <EventNameField />
 
-                return (
-                  <div>
-                    <BlockList<BlockValue>
-                      itemId={id}
-                      value={field.value}
-                      onChange={next =>
-                        field.onChange(
-                          typeof next === 'function' ?
-                            next(getValues('blocks'))
-                          : next
-                        )
-                      }
-                      disabled={readOnly || busy}
-                      blockMap={BlockMap}
-                    />
-
-                    <Typography
-                      variant="body2"
-                      color={error ? 'error' : 'text.secondary'}
-                    >
-                      {error ??
-                        t('agenda.editor.descriptionCount', {
-                          current: formatEventNumber(
-                            eventDescriptionLength(field.value),
-                            i18n.language
-                          ),
-                          max: formatEventNumber(
-                            EVENT_DESCRIPTION_MAX_LENGTH,
-                            i18n.language
-                          ),
-                        })}
-                    </Typography>
-                  </div>
-                );
-              }}
-            />
-          </Canvas>
-        )}
+          <EventBlocksField />
+        </Canvas>
       </EditorTemplate>
 
       <Drawer
@@ -669,19 +603,14 @@ function EventEditorForm({ id }: { id: string | undefined }) {
             now={now}
             readOnly={readOnly}
             busy={busy}
+            formId={FORM_ID}
             notice={notice}
             onTabChange={openTab}
-            onSave={submit}
-            onSaveAndClose={async () => {
-              if (await submit()) {
-                closeDrawer();
-              }
-            }}
             onClose={closeDrawer}
           />
         )}
       </Drawer>
-    </FormProvider>
+    </editorForm.Form>
   );
 }
 

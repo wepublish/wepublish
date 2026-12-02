@@ -1,6 +1,7 @@
 import styled from '@emotion/styled';
 import { Box, Button, Tab, Tabs, Theme, ThemeProvider } from '@mui/material';
 import { EditorEventFragment } from '@wepublish/editor/api';
+import { FormErrorSummary } from '@wepublish/form/editor';
 import {
   DrawerActions,
   DrawerBody,
@@ -66,10 +67,9 @@ export interface EventMetadataPanelProps {
   now: Date;
   readOnly: boolean;
   busy: boolean;
+  formId: string;
   notice?: ReactNode;
   onTabChange(tab: EventMetadataTab): void;
-  onSave(): void;
-  onSaveAndClose(): void;
   onClose(): void;
 }
 
@@ -79,10 +79,9 @@ export function EventMetadataPanel({
   now,
   readOnly,
   busy,
+  formId,
   notice,
   onTabChange,
-  onSave,
-  onSaveAndClose,
   onClose,
 }: EventMetadataPanelProps) {
   const { t } = useTranslation();
@@ -104,16 +103,22 @@ export function EventMetadataPanel({
             </Button>
           : <>
               <Button
+                type="submit"
+                form={formId}
+                name="intent"
+                value="save"
                 variant="outlined"
                 disabled={busy}
-                onClick={onSave}
               >
                 {t('save')}
               </Button>
               <Button
+                type="submit"
+                form={formId}
+                name="intent"
+                value="close"
                 variant="contained"
                 disabled={busy}
-                onClick={onSaveAndClose}
               >
                 {t('saveAndClose')}
               </Button>
@@ -141,6 +146,10 @@ export function EventMetadataPanel({
 
       <DrawerBody>
         {notice && <Box sx={{ mb: 3 }}>{notice}</Box>}
+
+        <Box sx={{ mb: 3, '&:empty': { display: 'none' } }}>
+          <FormErrorSummary />
+        </Box>
 
         <Fieldset disabled={readOnly}>
           {tab === 'general' && <EventGeneralTab event={event} />}

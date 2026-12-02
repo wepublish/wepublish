@@ -1,43 +1,25 @@
 import { useQuery } from '@apollo/client/react';
-import { MenuItem, TextField } from '@mui/material';
 import { EventAudiencesDocument } from '@wepublish/editor/api';
-import { Controller, useFormContext } from 'react-hook-form';
-import { useTranslation } from 'react-i18next';
+import { bindComponent, editorForm, SelectField } from '@wepublish/form/editor';
 
-import { EventFormValues } from '../event-form-schema';
+import { eventSchema } from '../event.schema';
 
-const NONE = '';
+const { Field } = editorForm.fieldsFor(eventSchema);
+
+const Select = bindComponent(SelectField);
 
 export function EventAudienceField() {
-  const { t } = useTranslation();
-  const { control } = useFormContext<EventFormValues>();
   const { data } = useQuery(EventAudiencesDocument);
+  const options = (data?.eventAudiences ?? []).map(({ id, name }) => ({
+    value: id,
+    label: name,
+  }));
 
   return (
-    <Controller
-      control={control}
+    <Field
       name="audienceId"
-      render={({ field }) => (
-        <TextField
-          select
-          name={field.name}
-          inputRef={field.ref}
-          label={t('agenda.form.audience')}
-          value={field.value ?? NONE}
-          onChange={event => field.onChange(event.target.value || null)}
-          onBlur={field.onBlur}
-        >
-          <MenuItem value={NONE}>{t('agenda.form.audienceNone')}</MenuItem>
-          {(data?.eventAudiences ?? []).map(audience => (
-            <MenuItem
-              key={audience.id}
-              value={audience.id}
-            >
-              {audience.name}
-            </MenuItem>
-          ))}
-        </TextField>
-      )}
+      component={Select}
+      options={options}
     />
   );
 }

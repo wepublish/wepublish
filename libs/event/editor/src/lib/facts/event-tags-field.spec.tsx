@@ -3,7 +3,7 @@ import { fireEvent, screen, within } from '@testing-library/react';
 import { TagListDocument, TagType } from '@wepublish/editor/api';
 import type { Mock } from 'vitest';
 
-import { renderInForm } from '../test-helpers';
+import { formValues, renderInForm } from '../test-helpers';
 import { EventTagsField } from './event-tags-field';
 
 vi.mock('react-i18next', async () =>
@@ -41,7 +41,7 @@ beforeEach(() => {
 
 describe('EventTagsField', () => {
   it('lists event tags only', () => {
-    renderInForm(<EventTagsField defaultTags={[]} />);
+    renderInForm(<EventTagsField />);
 
     expect(mockedUseQuery).toHaveBeenCalledWith(
       TagListDocument,
@@ -54,25 +54,24 @@ describe('EventTagsField', () => {
   });
 
   it('refuses a fourth tag and says why', () => {
-    renderInForm(<EventTagsField defaultTags={TAGS} />, {
+    renderInForm(<EventTagsField />, {
       defaultValues: { tagIds: ['tag-1', 'tag-2', 'tag-3'] },
     });
 
     expect(screen.getByText('agenda.form.tagsAtMax 3')).toBeInTheDocument();
 
     fireEvent.mouseDown(
-      screen.getByRole('combobox', { name: 'agenda.form.tags' })
+      screen.getByRole('combobox', { name: 'agenda.form.tags*' })
+    );
+    fireEvent.click(
+      within(screen.getByRole('listbox')).getByRole('option', { name: 'Kunst' })
     );
 
-    const listbox = screen.getByRole('listbox');
-
-    expect(
-      within(listbox).getByRole('option', { name: 'Kunst' })
-    ).toHaveAttribute('aria-disabled', 'true');
+    expect(formValues().tagIds).toEqual(['tag-1', 'tag-2', 'tag-3']);
   });
 
   it('asks for at least one tag on submit', async () => {
-    renderInForm(<EventTagsField defaultTags={[]} />);
+    renderInForm(<EventTagsField />);
 
     fireEvent.click(screen.getByRole('button', { name: 'submit' }));
 

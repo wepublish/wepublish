@@ -4,11 +4,7 @@ import {
   UpdateEventInput,
 } from '@wepublish/editor/api';
 
-import {
-  CONTENT_FIELDS,
-  EventFormValues,
-  FACT_FIELDS,
-} from '../event-form-schema';
+import { CONTENT_FIELDS, EventFormValues, FACT_FIELDS } from '../event.schema';
 import {
   changedAltTexts,
   changedFactInput,

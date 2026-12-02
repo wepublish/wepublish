@@ -5,7 +5,7 @@ import {
   FullBlockFragment,
 } from '@wepublish/editor/api';
 
-import { EventFormValues } from '../event-form-schema';
+import { EventFormValues } from '../event.schema';
 import {
   changedAltTexts,
   changedFactInput,
@@ -76,7 +76,7 @@ describe('eventFormFromEvent', () => {
       },
       { image: { id: 'image-2' }, caption: '', altText: '', isMain: false },
     ]);
-    expect(values.rates.map(({ value }) => value)).toEqual([
+    expect(values.rates).toEqual([
       { price: 'CHF 25', designation: '' },
       { price: 'CHF 15', designation: 'Reduced' },
     ]);
@@ -148,7 +148,7 @@ describe('changedFactInput', () => {
       changedFactInput(
         values,
         edit(values, {
-          rates: [{ id: 'r', value: { price: ' CHF 30 ', designation: ' ' } }],
+          rates: [{ price: ' CHF 30 ', designation: ' ' }],
         })
       )
     ).toEqual({ rates: [{ price: 'CHF 30', designation: null }] });

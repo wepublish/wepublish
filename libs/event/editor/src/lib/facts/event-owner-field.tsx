@@ -2,17 +2,15 @@ import { useQuery } from '@apollo/client/react';
 import styled from '@emotion/styled';
 import { Autocomplete, TextField, Typography } from '@mui/material';
 import { UserListDocument } from '@wepublish/editor/api';
+import { bindComponent, editorForm, useField } from '@wepublish/form/editor';
 import { CanUpdateOtherOrganizationEvents } from '@wepublish/permissions';
 import { useAuthorisation } from '@wepublish/ui/editor';
 import { useState } from 'react';
-import {
-  Controller,
-  ControllerRenderProps,
-  useFormContext,
-} from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { EventFormValues, EventOwnerOption } from '../event-form-schema';
+import { EventOwnerOption, eventSchema } from '../event.schema';
+
+const { Field } = editorForm.fieldsFor(eventSchema);
 
 type OwnerOption = EventOwnerOption & { email?: string | null };
 
@@ -29,15 +27,10 @@ export const userDisplayName = ({
   name: string;
 }) => [firstName, name].filter(Boolean).join(' ');
 
-function OwnerPicker({
-  field,
-  isNew,
-}: {
-  field: ControllerRenderProps<EventFormValues, 'owner'>;
-  isNew: boolean;
-}) {
-  const { t } = useTranslation();
+function OwnerPicker() {
+  const { ref, ...field } = useField<EventOwnerOption | null | undefined>();
   const [search, setSearch] = useState('');
+  const value = field.value ?? null;
 
   const { data } = useQuery(UserListDocument, {
     variables: { filter: { text: search || undefined }, take: 10 },
@@ -49,17 +42,20 @@ function OwnerPicker({
     email: user.email,
   }));
   const options =
-    field.value && !found.some(({ id }) => id === field.value?.id) ?
-      [...found, field.value]
+    value && !found.some(({ id }) => id === value.id) ?
+      [...found, value]
     : found;
 
   return (
     <Autocomplete<OwnerOption>
       options={options}
-      value={field.value}
+      value={value}
+      disabled={field.disabled}
+      readOnly={field.readOnly}
       onChange={(_event, owner) =>
         field.onChange(owner && { id: owner.id, name: owner.name })
       }
+      onBlur={field.onBlur}
       onInputChange={(_event, input, reason) =>
         setSearch(reason === 'input' ? input : '')
       }
@@ -85,20 +81,43 @@ function OwnerPicker({
       renderInput={params => (
         <TextField
           {...params}
+          id={field.id}
           name={field.name}
-          inputRef={field.ref}
-          label={t('agenda.form.owner')}
-          placeholder={isNew ? t('agenda.form.ownerYou') : undefined}
-          helperText={
-            isNew ?
-              t('agenda.form.ownerPickHelp')
-            : t('agenda.form.ownerReassignHelp')
-          }
+          inputRef={ref}
+          label={field.label}
+          placeholder={field.placeholder}
+          error={field.invalid}
+          helperText={field.error ?? field.helperText}
         />
       )}
     />
   );
 }
+
+function OwnerDisplay({ you }: { you: boolean }) {
+  const { t } = useTranslation();
+  const { ref, ...field } = useField<EventOwnerOption | null | undefined>();
+
+  return (
+    <TextField
+      id={field.id}
+      inputRef={ref}
+      label={field.label}
+      value={
+        you ? t('agenda.form.ownerYou')
+        : field.value ?
+          field.value.name
+        : t('agenda.form.ownerNone')
+      }
+      helperText={field.helperText}
+      slotProps={{ htmlInput: { readOnly: true } }}
+    />
+  );
+}
+
+export const Picker = bindComponent(OwnerPicker);
+const You = bindComponent(OwnerDisplay, { you: true });
+const Current = bindComponent(OwnerDisplay, { you: false });
 
 export function EventOwnerField({
   isNew,
@@ -107,38 +126,32 @@ export function EventOwnerField({
   isNew: boolean;
   viewerCan?: { reassignOwner: boolean } | null;
 }) {
-  const { t } = useTranslation();
-  const { control } = useFormContext<EventFormValues>();
   const mayChooseAny =
     useAuthorisation(CanUpdateOtherOrganizationEvents.id) === true;
   const mayPick = isNew ? mayChooseAny : viewerCan?.reassignOwner === true;
 
+  if (mayPick) {
+    return (
+      <Field
+        name="owner"
+        component={Picker}
+        placeholder={isNew ? 'agenda.form.ownerYou' : undefined}
+        helperText={
+          isNew ? 'agenda.form.ownerPickHelp' : 'agenda.form.ownerReassignHelp'
+        }
+      />
+    );
+  }
+
   return (
-    <Controller
-      control={control}
+    <Field
       name="owner"
-      render={({ field }) =>
-        mayPick ?
-          <OwnerPicker
-            field={field}
-            isNew={isNew}
-          />
-        : <TextField
-            label={t('agenda.form.owner')}
-            value={
-              isNew ? t('agenda.form.ownerYou')
-              : field.value ?
-                field.value.name
-              : t('agenda.form.ownerNone')
-            }
-            helperText={
-              isNew ? t('agenda.form.ownerYouHelp')
-              : viewerCan?.reassignOwner === false ?
-                t('agenda.form.ownerLocked')
-              : undefined
-            }
-            slotProps={{ htmlInput: { readOnly: true } }}
-          />
+      component={isNew ? You : Current}
+      helperText={
+        isNew ? 'agenda.form.ownerYouHelp'
+        : viewerCan?.reassignOwner === false ?
+          'agenda.form.ownerLocked'
+        : undefined
       }
     />
   );

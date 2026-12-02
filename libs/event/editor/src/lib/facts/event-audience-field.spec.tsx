@@ -41,10 +41,10 @@ describe('EventAudienceField', () => {
       within(listbox)
         .getAllByRole('option')
         .map(option => option.textContent)
-    ).toEqual(['agenda.form.audienceNone', 'Für alle', 'Für Kinder']);
+    ).toEqual(['form.select.empty', 'Für alle', 'Für Kinder']);
 
     fireEvent.click(
-      within(listbox).getByRole('option', { name: 'agenda.form.audienceNone' })
+      within(listbox).getByRole('option', { name: 'form.select.empty' })
     );
 
     expect(formValues().audienceId).toBeNull();

@@ -1,12 +1,47 @@
+import { bindComponent, editorForm, useField } from '@wepublish/form/editor';
 import { CanUpdateOtherOrganizationEvents } from '@wepublish/permissions';
 import {
   OrganizationSelectPicker,
   useAuthorisation,
 } from '@wepublish/ui/editor';
-import { Controller, useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { EventFormValues } from '../event-form-schema';
+import { EventOrganizationOption, eventSchema } from '../event.schema';
+
+const { Field } = editorForm.fieldsFor(eventSchema);
+
+function OrganizationInput({ clearable }: { clearable: boolean }) {
+  const { ref: _ref, ...field } = useField<
+    EventOrganizationOption | null | undefined
+  >();
+  const mayChooseAny =
+    useAuthorisation(CanUpdateOtherOrganizationEvents.id) === true;
+
+  return (
+    <OrganizationSelectPicker
+      name={field.name}
+      label={field.label}
+      mine={!mayChooseAny}
+      disabled={field.disabled || field.readOnly}
+      disableClearable={!clearable}
+      error={field.invalid}
+      helperText={field.error ?? field.helperText}
+      value={field.value ?? null}
+      onChange={organization =>
+        field.onChange(
+          organization ? { id: organization.id, name: organization.name } : null
+        )
+      }
+    />
+  );
+}
+
+export const ClearableOrganization = bindComponent(OrganizationInput, {
+  clearable: true,
+});
+const KeptOrganization = bindComponent(OrganizationInput, {
+  clearable: false,
+});
 
 export function EventOrganizationField({
   isNew,
@@ -16,7 +51,6 @@ export function EventOrganizationField({
   viewerCan?: { moveOrganization: boolean; clearOrganization: boolean } | null;
 }) {
   const { t } = useTranslation();
-  const { control } = useFormContext<EventFormValues>();
   const mayChooseAny =
     useAuthorisation(CanUpdateOtherOrganizationEvents.id) === true;
   const locked = !isNew && viewerCan?.moveOrganization !== true;
@@ -30,21 +64,11 @@ export function EventOrganizationField({
     : t('agenda.form.organizationHelpMine');
 
   return (
-    <Controller
-      control={control}
+    <Field
       name="organization"
-      render={({ field }) => (
-        <OrganizationSelectPicker
-          name={field.name}
-          label={t('agenda.form.organization')}
-          mine={!mayChooseAny}
-          disabled={locked}
-          disableClearable={keepsOrganization}
-          helperText={helperText}
-          value={field.value}
-          onChange={field.onChange}
-        />
-      )}
+      component={keepsOrganization ? KeptOrganization : ClearableOrganization}
+      disabled={locked}
+      helperText={helperText && <span>{helperText}</span>}
     />
   );
 }

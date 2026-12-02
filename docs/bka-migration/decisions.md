@@ -3110,9 +3110,11 @@ Implements design 3 §5. Updates [D39](#d39--the-event-has-no-starttime-or-endti
   there are none (`occurrence-preview.ts`). An incomplete explicit row (`IncompleteDates`) and a
   span longer than ten years (`SpanTooLongToPreview`, which catches a year still being typed) are
   editor-side problems that also stop the expansion. Years before 1000 are treated as not entered.
-- Problems show at their field (`schedule-problems.ts`) once the schedule has been changed or the
-  form submitted, and the form resolver refuses the same problems on save. The horizon line names
-  `lastSchedulableDay(now)` as a date without a time (D40) and turns into the error when it is hit.
+- Problems show at their field (`schedule-problems.ts` places them) once the schedule has been
+  changed or the form submitted: any change re-validates the whole schedule, and the form resolver
+  refuses the same problems on save. Validation measures against the time it runs, the preview
+  against the time the editor opened. The horizon line names `lastSchedulableDay(now)` as a date
+  without a time (D40) and turns into the error when it is hit (`{{date, PPP}}` in the error text).
 
 **Why.** Design 3 asks for the consequence before it is committed and for limits explained where
 they are met; expanding an invalid or unbounded schedule would show a wrong number or hang the tab.
@@ -3176,17 +3178,24 @@ Follows [D53](#d53--the-shared-input-rules-live-in-the-schedule-library) and des
 **Status.** Built in slice F stage 4. Awaiting Karl's confirmation.
 
 **Decision.**
-- `eventFormSchema(now)` (`event-form-schema.ts`) wraps the rules of `@wepublish/event/schedule`
-  (name, print blurb, description length, tags, ticketing URL, rates, the schedule problems) and
-  replaces their English messages with translation keys; `formErrorValues` supplies the limits.
+- `eventSchema` (`event.schema.ts`, `zod/v4`, built with the form library `@wepublish/form/editor`)
+  wraps the rules of `@wepublish/event/schedule` (name, print blurb, description length, tags,
+  ticketing URL, rates, the schedule problems) by calling their `safeParse`, and reports each
+  failure under a translation key with its limits as issue params.
 - Every field belongs to exactly one of `CONTENT_FIELDS` (name, print blurb, blocks, images, sent
   with `updateEventContent`) or `FACT_FIELDS` (everything else, sent with `updateEvent`), so stage 5
   can send only the dirty group.
 - The canvas offers the article editor's `BlockMap`, every block an article offers
   ([D70](#d70--event-content-takes-only-the-blocks-the-agenda-can-show), reversed).
-- Tags use `SelectTags`, which gains `label`, `helperText`, `error` and `maxTags` (unpicked tags
-  are disabled at the limit). The venue picker queries `places(filter: {selectable: true})` and
-  explains when there is none. Audience is a select with "Not specified".
+- Tags use the form library's tags field; a fourth tag is refused (the pick does nothing) and the
+  help says the limit is reached. The venue picker queries `places(filter: {selectable: true})` and
+  explains when there is none. Audience is a select whose empty choice is the library's.
+- The form is `editorForm.useSchemaForm` + `editorForm.Form` (escape hatch, not a form view): the
+  article-style shell, the four tabs and the split save do not fit `FormPage`. The drawer's Save
+  buttons submit the same form through `form="event-editor"`. Custom inputs (schedule, images,
+  place, organisation, owner, special rate, name, blocks) are field components bound in
+  `event-form-fields.ts`; rates are the library's table array. The block canvas (`BlockList` with
+  `BlockMap`) is unchanged and only bound through `useField`.
 - `showInPrint` starts checked on a new event, as BKa does.
 
 **Why.** One source for the rules (D53), and the split save of design 3 §4.1 needs to know which
@@ -3215,7 +3224,8 @@ Implements design 3 §4.1 and §10. Follows [D82](#d82--the-event-form-schema-re
   (`defaultsAfterSave` moves only the saved groups into the form's defaults), so the next Save
   retries only that.
 - A save that does not pass the form schema opens the Metadata tab with the first problem (or
-  focuses the name) and says that fields are marked; nothing is sent.
+  focuses the name); problems on other tabs are listed in the form's error summary; nothing is
+  sent.
 - Publish, Ready for review and Withdraw save unsaved changes first and stop if that fails.
 
 **Why.** Facts go live on save (D24), so autosaving them would publish half-typed dates; sending

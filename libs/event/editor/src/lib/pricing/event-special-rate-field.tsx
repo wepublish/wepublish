@@ -6,50 +6,57 @@ import {
   RadioGroup,
 } from '@mui/material';
 import { EventSpecialRate } from '@wepublish/editor/api';
-import { useId } from 'react';
-import { Controller, useFormContext } from 'react-hook-form';
+import { bindComponent, editorForm, useField } from '@wepublish/form/editor';
 import { useTranslation } from 'react-i18next';
 
-import { EventFormValues } from '../event-form-schema';
+import { eventSchema } from '../event.schema';
+
+const { Field } = editorForm.fieldsFor(eventSchema);
 
 const NONE = 'none';
 
-export function EventSpecialRateField() {
+function SpecialRateInput() {
   const { t } = useTranslation();
-  const labelId = useId();
-  const { control } = useFormContext<EventFormValues>();
+  const { ref, ...field } = useField<EventSpecialRate | null | undefined>();
+  const labelId = `${field.id}-label`;
 
   return (
-    <Controller
-      control={control}
+    <FormControl disabled={field.disabled}>
+      <FormLabel id={labelId}>{field.label}</FormLabel>
+      <RadioGroup
+        aria-labelledby={labelId}
+        name={field.name}
+        value={field.value ?? NONE}
+        onChange={(_event, value) =>
+          field.onChange(value === NONE ? null : (value as EventSpecialRate))
+        }
+        onBlur={field.onBlur}
+      >
+        <FormControlLabel
+          value={NONE}
+          control={<Radio slotProps={{ input: { ref } }} />}
+          label={t('agenda.rates.special.none')}
+        />
+        {field.options.map(option => (
+          <FormControlLabel
+            key={String(option.value)}
+            value={option.value}
+            control={<Radio />}
+            label={option.label}
+          />
+        ))}
+      </RadioGroup>
+    </FormControl>
+  );
+}
+
+const SpecialRate = bindComponent(SpecialRateInput);
+
+export function EventSpecialRateField() {
+  return (
+    <Field
       name="specialRate"
-      render={({ field }) => (
-        <FormControl>
-          <FormLabel id={labelId}>{t('agenda.rates.specialRate')}</FormLabel>
-          <RadioGroup
-            aria-labelledby={labelId}
-            name={field.name}
-            value={field.value ?? NONE}
-            onChange={(_event, value) =>
-              field.onChange(value === NONE ? null : value)
-            }
-          >
-            <FormControlLabel
-              value={NONE}
-              control={<Radio />}
-              label={t('agenda.rates.special.none')}
-            />
-            {Object.values(EventSpecialRate).map(rate => (
-              <FormControlLabel
-                key={rate}
-                value={rate}
-                control={<Radio />}
-                label={t(`agenda.rates.special.${rate}`)}
-              />
-            ))}
-          </RadioGroup>
-        </FormControl>
-      )}
+      component={SpecialRate}
     />
   );
 }

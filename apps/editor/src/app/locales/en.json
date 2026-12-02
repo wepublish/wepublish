@@ -6659,7 +6659,7 @@
           "InvalidOpeningTime": "Write the door time as HH:MM, for example 19:30.",
           "MissingWeekDays": "Pick at least one day",
           "InvalidWeekDays": "Pick days from Monday to Sunday, each once.",
-          "BeyondScheduleHorizon": "Dates can be set up to {{date}}. End the run on that day or earlier, and add later dates nearer the time.",
+          "BeyondScheduleHorizon": "Dates can be set up to {{date, PPP}}. End the run on that day or earlier, and add later dates nearer the time.",
           "SpanTooLongToPreview": "This run is longer than ten years, so its dates are not counted. Check the first day."
         }
       },
@@ -6681,8 +6681,6 @@
         "pricePlaceholder": "CHF 25",
         "designationLabel": "For whom",
         "designationPlaceholder": "Reduced, students, …",
-        "price": "Price {{position}}",
-        "designation": "Who price {{position}} is for",
         "specialRate": "Special rate",
         "special": {
           "none": "None",
@@ -6698,7 +6696,6 @@
         "placeHelp": "The venues you may file events at.",
         "placeNone": "There is no venue you can file events at yet. The agenda lists events by venue, so ask an agenda administrator to add yours.",
         "audience": "Audience",
-        "audienceNone": "Not specified",
         "organization": "Organisation",
         "organizationHelpMine": "One of your organisations. Its members can edit the event.",
         "organizationHelpAll": "The organisation that runs the event. Its members can edit it.",
@@ -6736,7 +6733,6 @@
         "lastChanged": "Last saved {{date}}",
         "readOnly": "You can look at this event but not change it. Members of {{organization}} with editing rights can, and so can the agenda administrators.",
         "agendaTeam": "the agenda team",
-        "invalid": "Some fields need your attention before the event can be saved. They are marked in red.",
         "saved": "Event saved",
         "created": "Event created",
         "createdWithProblems": "The event was created, but not everything could be saved: {{problems}}",

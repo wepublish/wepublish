@@ -6659,7 +6659,7 @@
           "InvalidOpeningTime": "Schreib die Türöffnung als HH:MM, zum Beispiel 19:30.",
           "MissingWeekDays": "Wähle mindestens einen Tag",
           "InvalidWeekDays": "Wähle Tage von Montag bis Sonntag, jeden nur einmal.",
-          "BeyondScheduleHorizon": "Daten sind bis zum {{date}} möglich. Lass die Laufzeit an diesem Tag oder früher enden und trag spätere Daten näher am Termin ein.",
+          "BeyondScheduleHorizon": "Daten sind bis zum {{date, PPP}} möglich. Lass die Laufzeit an diesem Tag oder früher enden und trag spätere Daten näher am Termin ein.",
           "SpanTooLongToPreview": "Diese Laufzeit dauert länger als zehn Jahre, darum werden die Daten nicht gezählt. Prüfe den ersten Tag."
         }
       },
@@ -6681,8 +6681,6 @@
         "pricePlaceholder": "CHF 25",
         "designationLabel": "Für wen",
         "designationPlaceholder": "Ermässigt, Studierende, …",
-        "price": "Preis {{position}}",
-        "designation": "Für wen Preis {{position}} gilt",
         "specialRate": "Spezialtarif",
         "special": {
           "none": "Ohne",
@@ -6698,7 +6696,6 @@
         "placeHelp": "Die Orte, an denen du Events erfassen darfst.",
         "placeNone": "Es gibt noch keinen Ort, an dem du Events erfassen darfst. Die Agenda listet Events nach Ort, bitte die Agenda-Administration, deinen Ort zu erfassen.",
         "audience": "Publikum",
-        "audienceNone": "Keine Angabe",
         "organization": "Organisation",
         "organizationHelpMine": "Eine deiner Organisationen. Ihre Mitglieder können den Event bearbeiten.",
         "organizationHelpAll": "Die Organisation, die den Event durchführt. Ihre Mitglieder können ihn bearbeiten.",
@@ -6736,7 +6733,6 @@
         "lastChanged": "Zuletzt gespeichert {{date}}",
         "readOnly": "Sie können diesen Anlass ansehen, aber nicht ändern. Das können Mitglieder von {{organization}} mit Bearbeitungsrechten und die Agenda-Administration.",
         "agendaTeam": "das Agenda-Team",
-        "invalid": "Einige Felder brauchen Ihre Aufmerksamkeit, bevor der Anlass gespeichert werden kann. Sie sind rot markiert.",
         "saved": "Anlass gespeichert",
         "created": "Anlass erstellt",
         "createdWithProblems": "Der Anlass wurde erstellt, aber nicht alles konnte gespeichert werden: {{problems}}",

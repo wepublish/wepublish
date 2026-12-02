@@ -1,14 +1,6 @@
 import { EventScheduleType } from '@wepublish/editor/api';
-import { lastSchedulableDay } from '@wepublish/event/schedule';
 
-import { formatCalendarDay } from '../event-list/event-format';
 import { SchedulePreviewProblem } from './occurrence-preview';
-
-export type ScheduleProblemMessage = {
-  field: string;
-  key: string;
-  values: Record<string, string>;
-};
 
 const SPAN_FIELD_OF: Partial<Record<SchedulePreviewProblem, string>> = {
   MissingWeekDays: 'weekDays',
@@ -34,17 +26,3 @@ export const scheduleProblemPath = (
 
 export const scheduleProblemKey = (problem: SchedulePreviewProblem) =>
   `agenda.schedule.problems.${problem}`;
-
-export const describeScheduleProblem = (
-  problem: SchedulePreviewProblem,
-  scheduleType: EventScheduleType,
-  now: Date,
-  language: string
-): ScheduleProblemMessage => ({
-  field: scheduleProblemPath(problem, scheduleType).join('.'),
-  key: scheduleProblemKey(problem),
-  values:
-    problem === 'BeyondScheduleHorizon' ?
-      { date: formatCalendarDay(lastSchedulableDay(now), language) }
-    : {},
-});

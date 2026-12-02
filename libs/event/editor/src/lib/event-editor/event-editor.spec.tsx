@@ -38,7 +38,7 @@ import { BlockMap } from '@wepublish/ui/editor';
 import type { Mock } from 'vitest';
 
 import { renderWith } from '../event-list/test-helpers';
-import { EventEditor } from './event-editor';
+import { EventEditor, EventEditorForm } from './event-editor';
 import { testEvent } from './test-event';
 
 vi.mock('react-i18next', async () =>
@@ -176,11 +176,27 @@ const renderEditor = ({
   );
 
 const nameField = () =>
-  screen.findByRole('textbox', { name: 'agenda.editor.name', hidden: true });
+  screen.findByRole('textbox', { name: 'agenda.editor.name*', hidden: true });
 
 const saveButton = () => screen.getByRole('button', { name: 'save' });
 
 describe('EventEditor', () => {
+  it('is memoised by the React Compiler', () => {
+    expect(EventEditorForm.toString()).toMatch(/\$\[\d+\]/);
+  });
+
+  it('offers a retry instead of an empty form when the event does not load', async () => {
+    query.mockRejectedValue(new Error('Network down'));
+    renderEditor();
+
+    expect(
+      await screen.findByRole('button', { name: 'form.loadError.retry' })
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('textbox', { name: 'agenda.editor.name*' })
+    ).toBeNull();
+  });
+
   it('loads the event into the form through async default values', async () => {
     renderEditor();
 
@@ -281,7 +297,7 @@ describe('EventEditor', () => {
     const name = await nameField();
     fireEvent.change(name, { target: { value: 'Qui-vive II' } });
     fireEvent.mouseDown(
-      screen.getByRole('combobox', { name: 'agenda.editor.status' })
+      screen.getByRole('combobox', { name: 'agenda.editor.status*' })
     );
     fireEvent.click(
       screen.getByRole('option', { name: 'agenda.status.SoldOut' })
@@ -351,7 +367,7 @@ describe('EventEditor', () => {
 
     fireEvent.change(await nameField(), { target: { value: 'Neu' } });
     fireEvent.mouseDown(
-      screen.getByRole('combobox', { name: 'agenda.form.tags' })
+      screen.getByRole('combobox', { name: 'agenda.form.tags*' })
     );
     fireEvent.click(screen.getByRole('option', { name: 'Konzert' }));
     fireEvent.click(
@@ -398,6 +414,9 @@ describe('EventEditor', () => {
     ).toHaveAttribute('aria-selected', 'true');
     expect(
       await within(drawer).findByText('agenda.form.errors.tagsRequired 1')
+    ).toBeInTheDocument();
+    expect(
+      within(drawer).getByText(/agenda\.schedule\.problems\.MissingDateRange/)
     ).toBeInTheDocument();
     expect(mutation(CreateEventDocument)).not.toHaveBeenCalled();
   });
@@ -459,6 +478,90 @@ describe('EventEditor', () => {
     await waitFor(() =>
       expect(screen.getByTestId('location')).toHaveTextContent(
         '/events/edit/event-copy'
+      )
+    );
+  });
+
+  it('saves a changed slug from the Social Media tab as facts only', async () => {
+    renderEditor({ route: '/events/edit/event-1?tab=social' });
+    await nameField();
+
+    fireEvent.change(
+      screen.getByRole('textbox', { name: 'agenda.editor.social.slug' }),
+      { target: { value: 'qui-vive-2' } }
+    );
+    fireEvent.click(screen.getAllByRole('button', { name: 'save' })[0]);
+
+    await waitFor(() =>
+      expect(mutation(UpdateEventDocument)).toHaveBeenCalled()
+    );
+    expect(mutation(UpdateEventDocument).mock.calls[0][0]).toStrictEqual({
+      variables: { id: 'event-1', input: { slug: 'qui-vive-2' } },
+    });
+    expect(mutation(UpdateEventContentDocument)).not.toHaveBeenCalled();
+  });
+
+  it('saves and closes the drawer with Save & close', async () => {
+    renderEditor({ route: '/events/edit/event-1?tab=general' });
+    await nameField();
+
+    fireEvent.mouseDown(
+      screen.getByRole('combobox', { name: 'agenda.editor.status*' })
+    );
+    fireEvent.click(
+      screen.getByRole('option', { name: 'agenda.status.SoldOut' })
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'saveAndClose' }));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        /\/events\/edit\/event-1$/
+      )
+    );
+    expect(mutation(UpdateEventDocument).mock.calls[0][0]).toStrictEqual({
+      variables: { id: 'event-1', input: { status: EventStatus.SoldOut } },
+    });
+  });
+
+  it('opens the Pricing tab with a refused ticketing URL instead of saving', async () => {
+    renderEditor({ route: '/events/edit/event-1?tab=pricing' });
+    await nameField();
+
+    fireEvent.change(
+      screen.getByRole('textbox', { name: 'agenda.editor.ticketingUrl' }),
+      { target: { value: 'ftp://tickets.example.com' } }
+    );
+    fireEvent.click(
+      screen.getByRole('tab', { name: 'agenda.editor.tabs.general' })
+    );
+    fireEvent.click(screen.getAllByRole('button', { name: 'save' })[0]);
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole('tab', { name: 'agenda.editor.tabs.pricing' })
+      ).toHaveAttribute('aria-selected', 'true')
+    );
+    expect(
+      await screen.findByText(/^agenda\.form\.errors\.ticketingUrl/)
+    ).toBeInTheDocument();
+    expect(mutation(UpdateEventDocument)).not.toHaveBeenCalled();
+  });
+
+  it('offers only Close in the drawer of a read-only event', async () => {
+    event = testEvent({
+      viewerCan: { ...testEvent().viewerCan!, update: false },
+    });
+    renderEditor({ route: '/events/edit/event-1?tab=general' });
+    await nameField();
+
+    expect(screen.queryByRole('button', { name: 'save' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'saveAndClose' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'close' }));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        /\/events\/edit\/event-1$/
       )
     );
   });

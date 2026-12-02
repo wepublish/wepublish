@@ -33,8 +33,6 @@ beforeEach(() => {
 const renderPanel = (props: Partial<EventMetadataPanelProps> = {}) => {
   const handlers = {
     onTabChange: vi.fn(),
-    onSave: vi.fn(),
-    onSaveAndClose: vi.fn(),
     onClose: vi.fn(),
   };
 
@@ -45,6 +43,7 @@ const renderPanel = (props: Partial<EventMetadataPanelProps> = {}) => {
       now={new Date('2026-10-23T08:00:00.000Z')}
       readOnly={false}
       busy={false}
+      formId="event-editor"
       {...handlers}
       {...props}
     />
@@ -54,14 +53,21 @@ const renderPanel = (props: Partial<EventMetadataPanelProps> = {}) => {
 };
 
 describe('EventMetadataPanel', () => {
-  it('saves from the drawer as the article drawer does', () => {
-    const { onSave, onSaveAndClose } = renderPanel();
+  it('saves the event form from the drawer as the article drawer does', () => {
+    renderPanel();
 
-    fireEvent.click(screen.getByRole('button', { name: 'save' }));
-    fireEvent.click(screen.getByRole('button', { name: 'saveAndClose' }));
+    const save = screen.getByRole('button', { name: 'save' });
+    const saveAndClose = screen.getByRole('button', { name: 'saveAndClose' });
 
-    expect(onSave).toHaveBeenCalled();
-    expect(onSaveAndClose).toHaveBeenCalled();
+    for (const [button, intent] of [
+      [save, 'save'],
+      [saveAndClose, 'close'],
+    ] as const) {
+      expect(button).toHaveAttribute('type', 'submit');
+      expect(button).toHaveAttribute('form', 'event-editor');
+      expect(button).toHaveAttribute('name', 'intent');
+      expect(button).toHaveAttribute('value', intent);
+    }
   });
 
   it('opens the option lists inside the drawer, so they stay in the modal dialog', () => {

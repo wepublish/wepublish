@@ -13,27 +13,24 @@ import {
 } from '@mui/material';
 import { EventScheduleType } from '@wepublish/editor/api';
 import { lastSchedulableDay } from '@wepublish/event/schedule';
-import { FieldProps, ListInput } from '@wepublish/ui/editor';
-import { useId } from 'react';
-import {
-  Controller,
-  RefCallBack,
-  useFormContext,
-  useFormState,
-  useWatch,
-} from 'react-hook-form';
+import { bindComponent, editorForm, useField } from '@wepublish/form/editor';
+import { FieldProps, ListInput, ListValue } from '@wepublish/ui/editor';
+import { createContext, ReactNode, useContext, useId } from 'react';
+import { useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
-import { EventFormValues } from '../event-form-schema';
 import { formatCalendarDay, formatWeekday } from '../event-list/event-format';
+import { eventSchema } from '../event.schema';
 import { OccurrencePreview, previewOccurrences } from './occurrence-preview';
 import {
   duplicateExplicitDate,
   emptyExplicitDate,
   ExplicitDateForm,
   ISO_WEEKDAYS,
+  ScheduleForm,
 } from './schedule-form';
-import { describeScheduleProblem } from './schedule-problems';
+
+const { Field } = editorForm.fieldsFor(eventSchema);
 
 const MODES = [
   EventScheduleType.Continuous,
@@ -41,9 +38,7 @@ const MODES = [
   EventScheduleType.Explicit,
 ] as const;
 
-type SpanMode = 'continuous' | 'weekly';
-
-type MessageAt = (field: string) => string | undefined;
+const ScheduleNow = createContext(new Date());
 
 const Modes = styled(RadioGroup)`
   display: grid;
@@ -88,164 +83,93 @@ const WeekDays = styled(FormGroup)`
 
 const pickerLabel = { inputLabel: { shrink: true } } as const;
 
-const bind = ({
-  name,
-  value,
-  onChange,
-  onBlur,
-  ref,
-}: {
-  name: string;
-  value: string;
-  onChange: (...event: unknown[]) => void;
-  onBlur: () => void;
-  ref: RefCallBack;
-}) => ({ name, value, onChange, onBlur, inputRef: ref });
+const revalidate = (
+  _value: unknown,
+  { trigger }: { trigger: (name: 'schedule') => unknown }
+) => {
+  void trigger('schedule');
+};
 
-function SpanFields({
-  mode,
-  messageAt,
-  horizon,
-}: {
-  mode: SpanMode;
-  messageAt: MessageAt;
-  horizon: string;
-}) {
-  const { t } = useTranslation();
-  const { control } = useFormContext<EventFormValues>();
-  const dateFromError = messageAt(`${mode}.dateFrom`);
-  const dateToError = messageAt(`${mode}.dateTo`);
-  const openingTimeError = messageAt(`${mode}.openingTime`);
+function useHorizon() {
+  const { t, i18n } = useTranslation();
+  const now = useContext(ScheduleNow);
+
+  return t('agenda.schedule.horizon', {
+    date: formatCalendarDay(lastSchedulableDay(now), i18n.language),
+  });
+}
+
+function ScheduleInput({ type }: { type: 'date' | 'time' }) {
+  const { ref, ...field } = useField<string | null | undefined>();
 
   return (
-    <>
-      <Pair>
-        <Controller
-          control={control}
-          name={`schedule.${mode}.dateFrom`}
-          render={({ field }) => (
-            <TextField
-              {...bind(field)}
-              type="date"
-              label={t(`agenda.schedule.span.${mode}.dateFrom`)}
-              error={!!dateFromError}
-              helperText={dateFromError}
-              slotProps={pickerLabel}
-            />
-          )}
-        />
-        <Controller
-          control={control}
-          name={`schedule.${mode}.timeFrom`}
-          render={({ field }) => (
-            <TextField
-              {...bind(field)}
-              type="time"
-              label={t(`agenda.schedule.span.${mode}.timeFrom`)}
-              slotProps={pickerLabel}
-            />
-          )}
-        />
-      </Pair>
-
-      <Pair>
-        <Controller
-          control={control}
-          name={`schedule.${mode}.dateTo`}
-          render={({ field }) => (
-            <TextField
-              {...bind(field)}
-              type="date"
-              label={t(`agenda.schedule.span.${mode}.dateTo`)}
-              error={!!dateToError}
-              helperText={dateToError ?? horizon}
-              slotProps={pickerLabel}
-            />
-          )}
-        />
-        <Controller
-          control={control}
-          name={`schedule.${mode}.timeTo`}
-          render={({ field }) => (
-            <TextField
-              {...bind(field)}
-              type="time"
-              label={t(`agenda.schedule.span.${mode}.timeTo`)}
-              helperText={
-                mode === 'weekly' ? t('agenda.schedule.overnight') : undefined
-              }
-              slotProps={pickerLabel}
-            />
-          )}
-        />
-      </Pair>
-
-      <Pair>
-        <Controller
-          control={control}
-          name={`schedule.${mode}.openingTime`}
-          render={({ field }) => (
-            <TextField
-              {...bind(field)}
-              type="time"
-              label={t('agenda.schedule.openingTime')}
-              error={!!openingTimeError}
-              helperText={openingTimeError ?? t('agenda.schedule.optional')}
-              slotProps={pickerLabel}
-            />
-          )}
-        />
-      </Pair>
-    </>
+    <TextField
+      id={field.id}
+      name={field.name}
+      inputRef={ref}
+      type={type}
+      label={field.label}
+      value={field.value ?? ''}
+      onChange={event => field.onChange(event.target.value)}
+      onBlur={field.onBlur}
+      disabled={field.disabled}
+      error={field.invalid}
+      helperText={field.error ?? field.helperText}
+      slotProps={{
+        ...pickerLabel,
+        htmlInput: { readOnly: field.readOnly },
+      }}
+    />
   );
 }
 
-function WeekDayToggles({ messageAt }: { messageAt: MessageAt }) {
-  const { t, i18n } = useTranslation();
-  const { control } = useFormContext<EventFormValues>();
-  const error = messageAt('weekly.weekDays');
+const DateInput = bindComponent(ScheduleInput, { type: 'date' });
+const TimeInput = bindComponent(ScheduleInput, { type: 'time' });
+
+function WeekDaysInput() {
+  const { i18n } = useTranslation();
+  const { ref, ...field } = useField<number[] | null | undefined>();
+  const days = field.value ?? [];
 
   return (
     <FormControl
       component="fieldset"
-      error={!!error}
+      error={field.invalid}
+      disabled={field.disabled}
     >
-      <FormLabel component="legend">{t('agenda.schedule.weekDays')}</FormLabel>
-      <Controller
-        control={control}
-        name="schedule.weekly.weekDays"
-        render={({ field }) => (
-          <WeekDays row>
-            {ISO_WEEKDAYS.map(day => (
-              <FormControlLabel
-                key={day}
-                label={formatWeekday(day, i18n.language, 'short')}
-                control={
-                  <Checkbox
-                    checked={field.value.includes(day)}
-                    onChange={(_event, checked) =>
-                      field.onChange(
-                        checked ?
-                          [...field.value, day].sort((a, b) => a - b)
-                        : field.value.filter(picked => picked !== day)
-                      )
-                    }
-                    slotProps={{
-                      input: {
-                        'aria-label': formatWeekday(day, i18n.language, 'long'),
-                      },
-                    }}
-                  />
+      <FormLabel component="legend">{field.label}</FormLabel>
+      <WeekDays row>
+        {ISO_WEEKDAYS.map((day, index) => (
+          <FormControlLabel
+            key={day}
+            label={formatWeekday(day, i18n.language, 'short')}
+            control={
+              <Checkbox
+                checked={days.includes(day)}
+                onChange={(_event, checked) =>
+                  field.onChange(
+                    checked ?
+                      [...days, day].sort((a, b) => a - b)
+                    : days.filter(picked => picked !== day)
+                  )
                 }
+                slotProps={{
+                  input: {
+                    'aria-label': formatWeekday(day, i18n.language, 'long'),
+                    ...(index === 0 ? { ref } : {}),
+                  },
+                }}
               />
-            ))}
-          </WeekDays>
-        )}
-      />
-      {error && <FormHelperText>{error}</FormHelperText>}
+            }
+          />
+        ))}
+      </WeekDays>
+      {field.error && <FormHelperText>{field.error}</FormHelperText>}
     </FormControl>
   );
 }
+
+export const WeekDaysToggles = bindComponent(WeekDaysInput);
 
 function ExplicitDateRow({
   position,
@@ -287,48 +211,116 @@ function ExplicitDateRow({
   );
 }
 
-function ExplicitDates({
-  messageAt,
-  horizon,
-}: {
-  messageAt: MessageAt;
-  horizon: string;
-}) {
+function ExplicitDatesInput() {
   const { t } = useTranslation();
-  const { control } = useFormContext<EventFormValues>();
-  const error = messageAt('explicit');
+  const { ref: _ref, ...field } = useField<
+    ListValue<ExplicitDateForm>[] | null | undefined
+  >();
+  const horizon = useHorizon();
+  const rows = field.value ?? [];
 
   return (
     <>
-      <Controller
-        control={control}
-        name="schedule.explicit"
-        render={({ field }) => (
-          <ListInput<ExplicitDateForm>
-            value={field.value}
-            onChange={field.onChange}
-            defaultValue={emptyExplicitDate()}
-            showIndex
-            dense
-            addLabel={t('agenda.schedule.addDate')}
-            duplicateLastLabel={t('agenda.schedule.duplicateLast')}
-            duplicateValue={duplicateExplicitDate}
-          >
-            {({ value, onChange }) => (
-              <ExplicitDateRow
-                position={field.value.findIndex(row => row.value === value) + 1}
-                value={value}
-                onChange={onChange}
-              />
-            )}
-          </ListInput>
+      <ListInput<ExplicitDateForm>
+        value={rows}
+        onChange={field.onChange}
+        disabled={field.disabled}
+        defaultValue={emptyExplicitDate()}
+        showIndex
+        dense
+        addLabel={t('agenda.schedule.addDate')}
+        duplicateLastLabel={t('agenda.schedule.duplicateLast')}
+        duplicateValue={duplicateExplicitDate}
+      >
+        {({ value, onChange }) => (
+          <ExplicitDateRow
+            position={rows.findIndex(row => row.value === value) + 1}
+            value={value}
+            onChange={onChange}
+          />
         )}
-      />
-      <FormHelperText error={!!error}>
-        {error ?? `${t('agenda.schedule.overnight')} ${horizon}`}
+      </ListInput>
+      <FormHelperText error={field.invalid}>
+        {field.error ?? `${t('agenda.schedule.overnight')} ${horizon}`}
       </FormHelperText>
     </>
   );
+}
+
+export const ExplicitDates = bindComponent(ExplicitDatesInput);
+
+function SpanFields({ mode }: { mode: 'continuous' | 'weekly' }) {
+  const horizon = <span>{useHorizon()}</span>;
+
+  return mode === 'continuous' ?
+      <>
+        <Pair>
+          <Field
+            name="schedule.continuous.dateFrom"
+            component={DateInput}
+            onValueChange={revalidate}
+          />
+          <Field
+            name="schedule.continuous.timeFrom"
+            component={TimeInput}
+            onValueChange={revalidate}
+          />
+        </Pair>
+        <Pair>
+          <Field
+            name="schedule.continuous.dateTo"
+            component={DateInput}
+            helperText={horizon}
+            onValueChange={revalidate}
+          />
+          <Field
+            name="schedule.continuous.timeTo"
+            component={TimeInput}
+            onValueChange={revalidate}
+          />
+        </Pair>
+        <Pair>
+          <Field
+            name="schedule.continuous.openingTime"
+            component={TimeInput}
+            onValueChange={revalidate}
+          />
+        </Pair>
+      </>
+    : <>
+        <Pair>
+          <Field
+            name="schedule.weekly.dateFrom"
+            component={DateInput}
+            onValueChange={revalidate}
+          />
+          <Field
+            name="schedule.weekly.timeFrom"
+            component={TimeInput}
+            onValueChange={revalidate}
+          />
+        </Pair>
+        <Pair>
+          <Field
+            name="schedule.weekly.dateTo"
+            component={DateInput}
+            helperText={horizon}
+            onValueChange={revalidate}
+          />
+          <Field
+            name="schedule.weekly.timeTo"
+            component={TimeInput}
+            onValueChange={revalidate}
+          />
+        </Pair>
+        <Pair>
+          <Field
+            name="schedule.weekly.openingTime"
+            component={TimeInput}
+            onValueChange={revalidate}
+          />
+        </Pair>
+      </>;
 }
 
 function Count({
@@ -362,117 +354,107 @@ function Count({
   );
 }
 
-export function EventScheduleField({ now }: { now: Date }) {
-  const { t, i18n } = useTranslation();
-  const id = useId();
-  const { control } = useFormContext<EventFormValues>();
-  const schedule = useWatch({ control, name: 'schedule' });
-  const { isSubmitted, dirtyFields } = useFormState({
-    control,
-    name: 'schedule',
-  });
-
-  const preview = previewOccurrences(schedule, now);
-  const messages =
-    isSubmitted || dirtyFields.schedule ?
-      preview.problems.map(problem =>
-        describeScheduleProblem(
-          problem,
-          schedule.scheduleType,
-          now,
-          i18n.language
-        )
-      )
-    : [];
-
-  const messageAt: MessageAt = field =>
-    messages
-      .filter(message => message.field === field)
-      .map(message => t(message.key, message.values))
-      .join(' ') || undefined;
-
-  const horizon = t('agenda.schedule.horizon', {
-    date: formatCalendarDay(lastSchedulableDay(now), i18n.language),
-  });
+function ScheduleCount({ mode }: { mode: EventScheduleType }) {
+  const now = useContext(ScheduleNow);
+  const schedule: ScheduleForm = useWatch({ name: 'schedule' });
 
   return (
-    <FormControl component="fieldset">
-      <FormLabel component="legend">{t('agenda.schedule.legend')}</FormLabel>
+    <Count
+      mode={mode}
+      preview={previewOccurrences(schedule, now)}
+    />
+  );
+}
 
-      <Controller
-        control={control}
-        name="schedule.scheduleType"
-        render={({ field }) => (
-          <Modes
-            name={field.name}
-            value={field.value}
-            onChange={(_event, value) => field.onChange(value)}
-          >
-            {MODES.map(mode => (
-              <Mode key={mode}>
-                <FormControlLabel
-                  value={mode}
-                  label={t(`agenda.schedule.modes.${mode}.label`)}
-                  control={
-                    <Radio
-                      slotProps={{
-                        input: { 'aria-describedby': `${id}-${mode}` },
-                      }}
-                    />
-                  }
+function ScheduleModesInput() {
+  const { t } = useTranslation();
+  const id = useId();
+  const { ref, ...field } = useField<EventScheduleType | null | undefined>();
+
+  const panel = (mode: EventScheduleType): ReactNode => {
+    switch (mode) {
+      case EventScheduleType.Weekly:
+        return (
+          <>
+            <Field
+              name="schedule.weekly.weekDays"
+              component={WeekDaysToggles}
+              onValueChange={revalidate}
+            />
+            <SpanFields mode="weekly" />
+            <ScheduleCount mode={mode} />
+          </>
+        );
+      case EventScheduleType.Explicit:
+        return (
+          <>
+            <Field
+              name="schedule.explicit"
+              component={ExplicitDates}
+              onValueChange={revalidate}
+            />
+            <ScheduleCount mode={mode} />
+          </>
+        );
+      default:
+        return <SpanFields mode="continuous" />;
+    }
+  };
+
+  return (
+    <FormControl
+      component="fieldset"
+      disabled={field.disabled}
+    >
+      <FormLabel component="legend">{field.label}</FormLabel>
+
+      <Modes
+        name={field.name}
+        value={field.value ?? ''}
+        onChange={(_event, value) => field.onChange(value as EventScheduleType)}
+      >
+        {MODES.map((mode, index) => (
+          <Mode key={mode}>
+            <FormControlLabel
+              value={mode}
+              label={t(`agenda.schedule.modes.${mode}.label`)}
+              control={
+                <Radio
+                  slotProps={{
+                    input: {
+                      'aria-describedby': `${id}-${mode}`,
+                      ...(index === 0 ? { ref } : {}),
+                    },
+                  }}
                 />
-                <Example
-                  id={`${id}-${mode}`}
-                  variant="body2"
-                  color="text.secondary"
-                >
-                  {t(`agenda.schedule.modes.${mode}.example`)}
-                </Example>
+              }
+            />
+            <Example
+              id={`${id}-${mode}`}
+              variant="body2"
+              color="text.secondary"
+            >
+              {t(`agenda.schedule.modes.${mode}.example`)}
+            </Example>
 
-                {field.value === mode && (
-                  <Panel>
-                    {mode === EventScheduleType.Continuous && (
-                      <SpanFields
-                        mode="continuous"
-                        messageAt={messageAt}
-                        horizon={horizon}
-                      />
-                    )}
-
-                    {mode === EventScheduleType.Weekly && (
-                      <>
-                        <WeekDayToggles messageAt={messageAt} />
-                        <SpanFields
-                          mode="weekly"
-                          messageAt={messageAt}
-                          horizon={horizon}
-                        />
-                        <Count
-                          mode={mode}
-                          preview={preview}
-                        />
-                      </>
-                    )}
-
-                    {mode === EventScheduleType.Explicit && (
-                      <>
-                        <ExplicitDates
-                          messageAt={messageAt}
-                          horizon={horizon}
-                        />
-                        <Count
-                          mode={mode}
-                          preview={preview}
-                        />
-                      </>
-                    )}
-                  </Panel>
-                )}
-              </Mode>
-            ))}
-          </Modes>
-        )}
-      />
+            {field.value === mode && <Panel>{panel(mode)}</Panel>}
+          </Mode>
+        ))}
+      </Modes>
     </FormControl>
+  );
+}
+
+const ScheduleModes = bindComponent(ScheduleModesInput);
+
+export function EventScheduleField({ now }: { now: Date }) {
+  return (
+    <ScheduleNow.Provider value={now}>
+      <Field
+        name="schedule.scheduleType"
+        component={ScheduleModes}
+        onValueChange={revalidate}
+      />
+    </ScheduleNow.Provider>
   );
 }

@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 
-import { emptyEventForm, EventFormValues } from '../event-form-schema';
+import { EventImageForm } from '../event.schema';
+import { emptyScheduleForm } from '../schedule/schedule-form';
 import {
   formValues,
   mockElementRects,
@@ -36,10 +37,7 @@ vi.mock('@wepublish/ui/editor', async importOriginal => ({
   ),
 }));
 
-const row = (
-  id: string,
-  overrides: Partial<EventFormValues['images'][number]['value']> = {}
-) => ({
+const row = (id: string, overrides: Partial<EventImageForm> = {}) => ({
   id,
   value: {
     image: { id: `img-${id}`, title: `Image ${id}`, thumbURL: null },
@@ -61,7 +59,7 @@ const renderField = (images = twoImages()) =>
       name: 'Qui-vive',
       tagIds: ['tag-1'],
       schedule: {
-        ...emptyEventForm().schedule,
+        ...emptyScheduleForm(),
         continuous: {
           dateFrom: '2027-03-09',
           timeFrom: '20:00',

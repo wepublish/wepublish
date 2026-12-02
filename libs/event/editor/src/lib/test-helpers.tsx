@@ -1,19 +1,20 @@
-import { zodResolver } from '@hookform/resolvers/zod';
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import {
+  editorForm,
+  type FormDefaultValues,
+  FormErrorSummary,
+} from '@wepublish/form/editor';
 import { ReactNode } from 'react';
-import { FormProvider, useForm, useWatch } from 'react-hook-form';
+import { useWatch } from 'react-hook-form';
 
 import { renderWith } from './event-list/test-helpers';
-import {
-  emptyEventForm,
-  EventFormValues,
-  eventFormSchema,
-} from './event-form-schema';
+import { eventFormFields } from './event-form-fields';
+import { EventFormValues, eventSchema } from './event.schema';
 
 export const FORM_NOW = new Date('2026-10-23T08:00:00.000Z');
 
 function Values() {
-  const values = useWatch<EventFormValues>();
+  const values = useWatch();
 
   return (
     <output data-testid="form-values">{JSON.stringify(values ?? {})}</output>
@@ -26,22 +27,22 @@ function EventFormHarness({
   onSubmit,
 }: {
   children: ReactNode;
-  defaultValues: Partial<EventFormValues>;
+  defaultValues: FormDefaultValues<typeof eventSchema>;
   onSubmit: (values: EventFormValues) => void;
 }) {
-  const form = useForm<EventFormValues>({
-    defaultValues: { ...emptyEventForm(), ...defaultValues },
-    resolver: zodResolver(eventFormSchema(FORM_NOW)),
-  });
+  const handle = editorForm.useSchemaForm(eventSchema, { defaultValues });
 
   return (
-    <FormProvider {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)}>
-        {children}
-        <button type="submit">submit</button>
-        <Values />
-      </form>
-    </FormProvider>
+    <editorForm.Form
+      form={handle}
+      fields={eventFormFields}
+      onSubmit={values => onSubmit(values)}
+    >
+      <FormErrorSummary />
+      {children}
+      <button type="submit">submit</button>
+      <Values />
+    </editorForm.Form>
   );
 }
 
@@ -50,7 +51,10 @@ export const renderInForm = (
   {
     defaultValues = {},
     permissions = [],
-  }: { defaultValues?: Partial<EventFormValues>; permissions?: string[] } = {}
+  }: {
+    defaultValues?: FormDefaultValues<typeof eventSchema>;
+    permissions?: string[];
+  } = {}
 ) => {
   const onSubmit = vi.fn();
 

@@ -6659,7 +6659,7 @@
           "InvalidOpeningTime": "Écrivez l’heure d’ouverture au format HH:MM, par exemple 19:30.",
           "MissingWeekDays": "Choisissez au moins un jour",
           "InvalidWeekDays": "Choisissez des jours du lundi au dimanche, chacun une seule fois.",
-          "BeyondScheduleHorizon": "Les dates peuvent aller jusqu’au {{date}}. Terminez la série ce jour-là ou avant, et ajoutez les dates suivantes plus tard.",
+          "BeyondScheduleHorizon": "Les dates peuvent aller jusqu’au {{date, PPP}}. Terminez la série ce jour-là ou avant, et ajoutez les dates suivantes plus tard.",
           "SpanTooLongToPreview": "Cette période dépasse dix ans, ses dates ne sont donc pas comptées. Vérifiez le premier jour."
         }
       },
@@ -6681,8 +6681,6 @@
         "pricePlaceholder": "CHF 25",
         "designationLabel": "Pour qui",
         "designationPlaceholder": "Réduit, étudiant·e·s, …",
-        "price": "Prix {{position}}",
-        "designation": "Bénéficiaires du prix {{position}}",
         "specialRate": "Tarif spécial",
         "special": {
           "none": "Aucun",
@@ -6698,7 +6696,6 @@
         "placeHelp": "Les lieux où vous pouvez saisir des événements.",
         "placeNone": "Il n’y a encore aucun lieu où vous pouvez saisir des événements. L’agenda classe les événements par lieu : demandez à l’administration de l’agenda d’ajouter le vôtre.",
         "audience": "Public",
-        "audienceNone": "Non précisé",
         "organization": "Organisation",
         "organizationHelpMine": "Une de vos organisations. Ses membres peuvent modifier l’événement.",
         "organizationHelpAll": "L’organisation qui organise l’événement. Ses membres peuvent le modifier.",
@@ -6736,7 +6733,6 @@
         "lastChanged": "Dernier enregistrement {{date}}",
         "readOnly": "Vous pouvez consulter cet événement, mais pas le modifier. Les membres de {{organization}} ayant les droits d’édition le peuvent, tout comme l’administration de l’agenda.",
         "agendaTeam": "l’équipe de l’agenda",
-        "invalid": "Certains champs demandent votre attention avant que l’événement puisse être enregistré. Ils sont marqués en rouge.",
         "saved": "Événement enregistré",
         "created": "Événement créé",
         "createdWithProblems": "L’événement a été créé, mais tout n’a pas pu être enregistré : {{problems}}",
