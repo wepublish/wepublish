@@ -19,6 +19,15 @@
       "options": {
         "config": "../../../{projectRoot}/vitest.config.ts"
       }
+    },
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "tsc --noEmit -p libs/event/editor/tsconfig.spec.json --incremental --tsBuildInfoFile tmp/tsc-cache/event-editor-spec.tsbuildinfo",
+        "env": {
+          "NODE_OPTIONS": "--max-old-space-size=8192"
+        }
+      }
     }
   }
 }

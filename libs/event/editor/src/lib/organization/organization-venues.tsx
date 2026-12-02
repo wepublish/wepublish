@@ -5,7 +5,6 @@ import { CanUpdateOrganization } from '@wepublish/permissions';
 import { Link, useAuthorisation } from '@wepublish/ui/editor';
 import { useTranslation } from 'react-i18next';
 
-import { FormSection } from '../form-layout';
 import { venueCreatePath, venueEditPath } from '../venue/venue-paths';
 
 export function OrganizationVenues({
@@ -27,7 +26,7 @@ export function OrganizationVenues({
   const places = data.places.nodes;
 
   return (
-    <FormSection title={t('agenda.organizations.venues.title')}>
+    <>
       {places.length === 0 ?
         <Alert severity="info">{t('agenda.organizations.venues.none')}</Alert>
       : <List
@@ -57,6 +56,6 @@ export function OrganizationVenues({
           </Link>
         </Stack>
       )}
-    </FormSection>
+    </>
   );
 }

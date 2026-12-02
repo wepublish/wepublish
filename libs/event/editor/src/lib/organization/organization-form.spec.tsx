@@ -8,6 +8,7 @@ import {
 } from '@testing-library/react';
 import {
   CreateOrganizationDocument,
+  DeleteOrganizationDocument,
   EditorOrganizationDocument,
   EditorOrganizationFragment,
   EventAffiliationsDocument,
@@ -16,6 +17,7 @@ import {
   TagType,
   UpdateOrganizationDocument,
 } from '@wepublish/editor/api';
+import { getFieldByLabel } from '@wepublish/form/editor/testing';
 import {
   CanCreateOrganization,
   CanUpdateOrganization,
@@ -26,7 +28,7 @@ import type { Mock } from 'vitest';
 
 import { renderWith } from '../event-list/test-helpers';
 import { CreateOrganization } from './create-organization';
-import { EditOrganization } from './edit-organization';
+import { EditOrganization, EditOrganizationForm } from './edit-organization';
 import { testOrganization } from './test-helpers';
 
 vi.mock('react-i18next', async () =>
@@ -54,9 +56,18 @@ const TAGS = ['Theater', 'Tanz', 'Musik', 'Kunst'].map((tag, index) => ({
   type: TagType.Event,
 }));
 
+const contact = (index: number) => ({
+  __typename: 'OrganizationContact' as const,
+  id: `contact-${index}`,
+  label: null,
+  email: null,
+  phone: `031 00${index}`,
+});
+
 let organization: EditorOrganizationFragment;
 const createOrganization = vi.fn();
 const updateOrganization = vi.fn();
+const deleteOrganization = vi.fn();
 const query = vi.fn();
 
 beforeEach(() => {
@@ -67,6 +78,7 @@ beforeEach(() => {
   updateOrganization
     .mockReset()
     .mockResolvedValue({ data: { updateOrganization: organization } });
+  deleteOrganization.mockReset().mockResolvedValue({ data: {} });
   query
     .mockReset()
     .mockImplementation(({ query: document }) =>
@@ -88,6 +100,12 @@ beforeEach(() => {
           eventRegions: [
             { __typename: 'EventRegion', id: 'region-1', name: 'Stadt Bern' },
             { __typename: 'EventRegion', id: 'region-2', name: 'Biel' },
+            {
+              __typename: 'EventRegion',
+              id: 'region-3',
+              name: 'Jura',
+              enabled: false,
+            },
           ],
         },
       };
@@ -116,6 +134,7 @@ beforeEach(() => {
   mockedUseMutation.mockImplementation(document => [
     document === CreateOrganizationDocument ? createOrganization
     : document === UpdateOrganizationDocument ? updateOrganization
+    : document === DeleteOrganizationDocument ? deleteOrganization
     : vi.fn().mockResolvedValue({ data: {} }),
     { loading: false },
   ]);
@@ -160,7 +179,7 @@ const renderCreate = (permissions = MEMBER) =>
   );
 
 const nameField = () =>
-  screen.findByRole('textbox', { name: 'agenda.organizations.form.name' });
+  screen.findByRole('textbox', { name: /^agenda\.organizations\.form\.name/ });
 
 const partnerSwitch = () =>
   screen.getByRole('switch', { name: 'agenda.organizations.form.partner' });
@@ -168,8 +187,15 @@ const partnerSwitch = () =>
 const enabledSwitch = () =>
   screen.getByRole('switch', { name: 'agenda.organizations.form.enabled' });
 
+const location = () => screen.getByTestId('location');
+
 describe('EditOrganization', () => {
-  it('loads the organisation into the form through async default values', async () => {
+  it('is memoised by the React Compiler', () => {
+    expect(EditOrganizationForm.toString()).toMatch(/\$\[\d+\]/);
+    expect(CreateOrganization.toString()).toMatch(/\$\[\d+\]/);
+  });
+
+  it('loads the organisation into the form', async () => {
     renderEdit();
 
     expect(await nameField()).toHaveValue('Equilibre');
@@ -180,10 +206,18 @@ describe('EditOrganization', () => {
       })
     );
     expect(
-      screen.getByRole('textbox', {
-        name: 'agenda.organizations.form.postOfficeBox',
-      })
+      getFieldByLabel('agenda.organizations.form.postOfficeBox')
     ).toHaveValue('Postfach 12');
+  });
+
+  it('hides the PO box of an organisation without sensitive data', async () => {
+    organization = testOrganization({ __typename: 'Organization' });
+    renderEdit();
+    await nameField();
+
+    expect(
+      screen.queryByLabelText('agenda.organizations.form.postOfficeBox')
+    ).not.toBeInTheDocument();
   });
 
   it('labels partner by its effect and lets only privileged callers change it', async () => {
@@ -230,12 +264,38 @@ describe('EditOrganization', () => {
     const options = within(screen.getByRole('listbox')).getAllByRole('option');
 
     expect(options).toHaveLength(11);
-    expect(options[0]).toHaveTextContent(
-      'agenda.organizations.form.legalStatusNone'
-    );
+    expect(options[0]).toHaveTextContent('form.select.empty');
     expect(options[1]).toHaveTextContent(
       'agenda.organizations.legalStatus.association'
     );
+  });
+
+  it('keeps showing a legal form BKa no longer knows', async () => {
+    organization = testOrganization({ legalStatus: 'verein_alt' });
+    renderEdit();
+    await nameField();
+
+    expect(
+      screen.getByRole('combobox', {
+        name: 'agenda.organizations.form.legalStatus',
+      })
+    ).toHaveTextContent('verein_alt');
+  });
+
+  it('hides disabled regions except the one the organisation is in', async () => {
+    organization = testOrganization({ regionId: 'region-1' });
+    renderEdit();
+    await nameField();
+
+    fireEvent.mouseDown(
+      screen.getByRole('combobox', { name: 'agenda.organizations.form.region' })
+    );
+
+    expect(
+      within(screen.getByRole('listbox'))
+        .getAllByRole('option')
+        .map(option => option.textContent)
+    ).toEqual(['form.select.empty', 'Stadt Bern', 'Biel']);
   });
 
   it('caps the tags at three and says so', async () => {
@@ -272,28 +332,36 @@ describe('EditOrganization', () => {
     fireEvent.click(screen.getByTestId('saveButton'));
 
     await waitFor(() => expect(updateOrganization).toHaveBeenCalled());
-    expect(updateOrganization.mock.calls[0][0].variables).toEqual(
-      expect.objectContaining({
-        id: 'org-1',
-        name: 'Théâtre Equilibre',
-        partner: true,
-        enabled: true,
-        tagIds: ['tag-1'],
-        affiliationIds: ['aff-1'],
-        contacts: [
-          { label: 'Kasse', email: 'kasse@equilibre.ch', phone: null },
-        ],
-      })
-    );
+    expect(updateOrganization.mock.calls[0][0].variables).toStrictEqual({
+      id: 'org-1',
+      name: 'Théâtre Equilibre',
+      subTitle: 'Théâtre',
+      about: 'Theatre in Fribourg',
+      website: 'https://equilibre.ch',
+      legalStatus: 'association',
+      address: 'Place Jean-Tinguely 1',
+      postOfficeBox: 'Postfach 12',
+      zip: '1700',
+      city: 'Fribourg',
+      regionId: 'region-1',
+      partner: true,
+      enabled: true,
+      tagIds: ['tag-1'],
+      affiliationIds: ['aff-1'],
+      contacts: [{ label: 'Kasse', email: 'kasse@equilibre.ch', phone: null }],
+    });
+    expect(location()).toHaveTextContent('/organizations/edit/org-1');
   });
 
-  it('says at the top of the form when fields need attention before saving', async () => {
+  it('marks an emptied name as required and does not save', async () => {
     renderEdit();
 
     fireEvent.change(await nameField(), { target: { value: '' } });
     fireEvent.click(screen.getByTestId('saveButton'));
 
-    expect(await screen.findByText('agenda.form.invalid')).toBeInTheDocument();
+    expect(
+      await screen.findByText(/^form\.errors\.required/)
+    ).toBeInTheDocument();
     expect(updateOrganization).not.toHaveBeenCalled();
   });
 
@@ -313,29 +381,185 @@ describe('EditOrganization', () => {
     expect(
       screen.getByText('agenda.organizations.form.readOnly')
     ).toBeInTheDocument();
-    expect(screen.getByTestId('saveButton')).toBeDisabled();
+    expect(screen.queryByTestId('saveButton')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'agenda.organizations.form.delete' })
+    ).not.toBeInTheDocument();
+  });
+
+  it('goes back to the list after save and close', async () => {
+    renderEdit();
+
+    await nameField();
+    fireEvent.click(screen.getByTestId('saveAndCloseButton'));
+
+    await waitFor(() =>
+      expect(location()).toHaveTextContent(/^\/organizations$/)
+    );
+  });
+
+  it('stays on the organisation when the server refuses the save', async () => {
+    updateOrganization.mockRejectedValue(new Error('boom'));
+    renderEdit();
+
+    await nameField();
+    fireEvent.click(screen.getByTestId('saveAndCloseButton'));
+
+    expect(await screen.findByText('form.errors.server')).toBeInTheDocument();
+    expect(location()).toHaveTextContent('/organizations/edit/org-1');
+  });
+
+  it('deletes the organisation after confirmation and goes back to the list', async () => {
+    renderEdit();
+    await nameField();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'agenda.organizations.form.delete' })
+    );
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'agenda.organizations.list.confirmDelete',
+      })
+    );
+
+    await waitFor(() =>
+      expect(location()).toHaveTextContent(/^\/organizations$/)
+    );
+    expect(deleteOrganization).toHaveBeenCalledWith({
+      variables: { id: 'org-1' },
+    });
+  });
+
+  it('shows a refused delete in the dialog and stays', async () => {
+    deleteOrganization.mockRejectedValue(new Error('Still has events.'));
+    renderEdit();
+    await nameField();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'agenda.organizations.form.delete' })
+    );
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'agenda.organizations.list.confirmDelete',
+      })
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Still has events.'
+    );
+    expect(location()).toHaveTextContent('/organizations/edit/org-1');
+  });
+});
+
+describe('organisation contacts', () => {
+  it('adds a contact with label, email and phone and saves it', async () => {
+    organization = testOrganization({ contacts: [] });
+    renderEdit();
+    await nameField();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'agenda.organizations.contacts.add' })
+    );
+    fireEvent.change(
+      screen.getByRole('textbox', {
+        name: 'agenda.organizations.contacts.emailLabel',
+      }),
+      { target: { value: 'kasse@equilibre.ch' } }
+    );
+    fireEvent.change(
+      screen.getByRole('textbox', {
+        name: 'agenda.organizations.contacts.labelLabel',
+      }),
+      { target: { value: 'Kasse' } }
+    );
+    fireEvent.click(screen.getByTestId('saveButton'));
+
+    await waitFor(() => expect(updateOrganization).toHaveBeenCalled());
+    expect(updateOrganization.mock.calls[0][0].variables.contacts).toEqual([
+      { label: 'Kasse', email: 'kasse@equilibre.ch', phone: null },
+    ]);
+  });
+
+  it('stops offering Add at six contacts and says why', async () => {
+    organization = testOrganization({
+      contacts: [1, 2, 3, 4, 5, 6].map(contact),
+    });
+    renderEdit();
+    await nameField();
+
+    expect(
+      screen.getByRole('button', { name: 'agenda.organizations.contacts.add' })
+    ).toBeDisabled();
+    expect(
+      screen.getByText('agenda.organizations.contacts.atMax 6')
+    ).toBeInTheDocument();
+  });
+
+  it('shows at the row that a contact needs an email or a phone number', async () => {
+    organization = testOrganization({
+      contacts: [{ ...contact(1), label: 'Kasse', phone: null }],
+    });
+    renderEdit();
+    await nameField();
+
+    fireEvent.click(screen.getByTestId('saveButton'));
+
+    expect(
+      await screen.findByText(
+        'agenda.organizations.errors.contactNeedsEmailOrPhone'
+      )
+    ).toBeInTheDocument();
+    expect(updateOrganization).not.toHaveBeenCalled();
   });
 });
 
 describe('CreateOrganization', () => {
-  it('creates the organisation and opens it', async () => {
+  it('creates the organisation with exactly these variables and opens it', async () => {
     renderCreate();
 
-    fireEvent.change(await nameField(), { target: { value: 'Equilibre' } });
+    fireEvent.change(await nameField(), { target: { value: ' Equilibre ' } });
     fireEvent.click(screen.getByTestId('saveButton'));
 
     await waitFor(() =>
-      expect(screen.getByTestId('location')).toHaveTextContent(
-        '/organizations/edit/org-new'
-      )
+      expect(location()).toHaveTextContent('/organizations/edit/org-new')
     );
-    expect(createOrganization.mock.calls[0][0].variables).toEqual(
-      expect.objectContaining({
-        name: 'Equilibre',
-        enabled: true,
-        partner: false,
-      })
+    expect(createOrganization.mock.calls[0][0].variables).toStrictEqual({
+      name: 'Equilibre',
+      subTitle: null,
+      about: null,
+      website: null,
+      legalStatus: null,
+      address: null,
+      postOfficeBox: null,
+      zip: null,
+      city: null,
+      regionId: null,
+      tagIds: [],
+      affiliationIds: [],
+      contacts: [],
+      enabled: true,
+      partner: false,
+    });
+  });
+
+  it('goes back to the list after save and close', async () => {
+    renderCreate();
+
+    fireEvent.change(await nameField(), { target: { value: 'Equilibre' } });
+    fireEvent.click(screen.getByTestId('saveAndCloseButton'));
+
+    await waitFor(() =>
+      expect(location()).toHaveTextContent(/^\/organizations$/)
     );
+  });
+
+  it('offers the PO box on create', async () => {
+    renderCreate();
+    await nameField();
+
+    expect(
+      getFieldByLabel('agenda.organizations.form.postOfficeBox')
+    ).toBeInTheDocument();
   });
 
   it('keeps partner and enabled locked for a creator without the cross-organisation permission', async () => {
@@ -343,6 +567,7 @@ describe('CreateOrganization', () => {
     await nameField();
 
     expect(partnerSwitch()).toBeDisabled();
+    expect(enabledSwitch()).toBeChecked();
   });
 
   it('lets an agenda administrator set partner on create', async () => {

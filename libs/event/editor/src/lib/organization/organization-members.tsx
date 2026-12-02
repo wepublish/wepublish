@@ -21,7 +21,6 @@ import { useTranslation } from 'react-i18next';
 import { MdPersonRemove } from 'react-icons/md';
 
 import { userDisplayName } from '../facts/event-owner-field';
-import { FormSection } from '../form-layout';
 import { showError } from '../show-error';
 
 type UserOption = { id: string; name: string; email?: string | null };
@@ -123,7 +122,7 @@ export function OrganizationMembers({
   };
 
   return (
-    <FormSection title={t('agenda.organizations.members.title')}>
+    <>
       {members.length === 0 ?
         <Alert severity="warning">
           <AlertTitle>{t('agenda.organizations.members.noneTitle')}</AlertTitle>
@@ -183,6 +182,6 @@ export function OrganizationMembers({
           {t('agenda.organizations.members.manageLocked')}
         </Typography>
       }
-    </FormSection>
+    </>
   );
 }

@@ -6723,8 +6723,7 @@
           "ratePrice": "Enter a price, or remove the row.",
           "ticketingUrl": "Start the link with one of: {{schemes}}."
         },
-        "placeCreate": "Create a venue (opens in a new tab)",
-        "invalid": "Some fields need your attention before saving. They are marked in red."
+        "placeCreate": "Create a venue (opens in a new tab)"
       },
       "editor": {
         "name": "Name",
@@ -6867,8 +6866,6 @@
         "form": {
           "createTitle": "New organisation",
           "editTitle": "Organisation: {{name}}",
-          "saved": "Organisation saved",
-          "created": "Organisation created",
           "delete": "Delete",
           "readOnly": "You can look at this organisation but not change it. Its members with editing rights can, and so can the agenda administrators.",
           "sections": {
@@ -6883,13 +6880,11 @@
           "about": "About",
           "website": "Website",
           "legalStatus": "Legal form",
-          "legalStatusNone": "Not specified",
           "address": "Street and number",
           "postOfficeBox": "PO box",
           "zip": "Postcode",
           "city": "City",
           "region": "Region",
-          "regionNone": "No region",
           "tags": "Categories",
           "tagsHelp": "Up to {{max}} categories, the same ones events use.",
           "tagsAtMax": "That is the maximum of {{max}} categories. Remove one to pick another.",
@@ -6907,10 +6902,7 @@
           "atMax": "That is the maximum of {{max}} contacts.",
           "labelLabel": "Label",
           "emailLabel": "Email",
-          "phoneLabel": "Phone",
-          "label": "Label of contact {{position}}",
-          "email": "Email of contact {{position}}",
-          "phone": "Phone of contact {{position}}"
+          "phoneLabel": "Phone"
         },
         "members": {
           "title": "Members",
@@ -6928,14 +6920,8 @@
           "create": "Create a venue for this organisation"
         },
         "errors": {
-          "nameRequired": "Give the organisation a name.",
-          "nameTooLong": "At most {{max}} characters.",
-          "zipTooLong": "At most {{max}} characters.",
-          "tagsTooMany": "At most {{max}} categories.",
-          "contactsTooMany": "At most {{max}} contacts.",
           "contactNeedsEmailOrPhone": "Enter an email address or a phone number.",
-          "contactEmailInvalid": "This is not a valid email address.",
-          "contactLabelTooLong": "At most {{max}} characters."
+          "contactEmailInvalid": "This is not a valid email address."
         },
         "legalStatus": {
           "association": "Association",
@@ -6975,8 +6961,6 @@
         "form": {
           "createTitle": "New venue",
           "editTitle": "Venue: {{name}}",
-          "saved": "Venue saved",
-          "created": "Venue created",
           "readOnly": "You can look at this venue but not change it. Members of its organisation with editing rights can, and so can the agenda administrators.",
           "sections": {
             "details": "Details",
@@ -6992,7 +6976,6 @@
           "zip": "Postcode",
           "city": "City",
           "region": "Region",
-          "regionNone": "No region",
           "organization": "Organisation",
           "organizationMineHelp": "One of your organisations. Its members manage the venue.",
           "organizationAnyHelp": "The organisation whose members manage the venue. Leave empty for a venue nobody manages.",
@@ -7024,12 +7007,6 @@
           "upcoming_other": "This venue still has {{count}} upcoming events, so it cannot be deleted. Move those events to another venue, or wait until their last dates have passed."
         },
         "errors": {
-          "nameRequired": "Give the venue a name.",
-          "nameTooLong": "At most {{max}} characters.",
-          "addressRequired": "Enter the street and number.",
-          "zipRequired": "Enter the postcode.",
-          "zipTooLong": "At most {{max}} characters.",
-          "cityRequired": "Enter the city.",
           "organizationRequired": "Pick one of your organisations."
         }
       },

@@ -3377,15 +3377,17 @@ entry, or "No ProInfirmis entry is linked". `proInfirmisIdSource` is not editabl
 
 **Status.** Built in slice F stage 6. Awaiting Karl's confirmation.
 
-**Decision.** The forms reuse the shared contact and tag rules from `@wepublish/event/schedule`
-(`organizationContactSchema`, the caps). The name and postcode limits (organisation name 100,
-venue name 90, postcode 4) live only in the API services, so the editor schemas repeat them.
+**Decision.** The forms reuse the caps from `@wepublish/event/schedule` (tags, contacts, contact
+label length). The contact rule itself (an email or a phone) is written again in the editor
+schema, because the form library needs `zod/v4` and `organizationContactSchema` is classic zod.
+The name and postcode limits (organisation name 100, venue name 90, postcode 4) live only in the
+API services, so the editor schemas repeat them.
 
 **Why.** Moving three constants into the schedule library would touch the API for no behaviour
 change in this stage.
 
-**Consequences.** If an API limit changes, `organization-form-schema.ts` and
-`venue-form-schema.ts` need the same change; moving the constants to the schedule library (D53)
+**Consequences.** If an API limit or the contact rule changes, `organization.schema.ts` and
+`venue.schema.ts` in `libs/event/editor` need the same change; moving the constants to the schedule library (D53)
 would remove that.
 
 ---

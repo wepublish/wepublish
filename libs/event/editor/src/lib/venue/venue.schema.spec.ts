@@ -1,64 +1,59 @@
 import { testPlace } from './test-helpers';
-import {
-  emptyVenueForm,
-  placeVariables,
-  venueFormFromPlace,
-  venueFormSchema,
-} from './venue-form-schema';
+import { fromPlace, toPlaceVariables, venueSchema } from './venue.schema';
 
 const valid = {
-  ...emptyVenueForm(),
   name: 'Nuithonie',
+  about: '',
   address: 'Rue du Centre 7',
   zip: '1752',
   city: 'Villars-sur-Glâne',
+  capacity: '',
+  website: '',
+  regionId: null,
   organization: { id: 'org-1', name: 'Equilibre' },
+  enabled: true,
+  private: false,
+  wheelchairAccessible: false,
+  wheelchairAccessibleParking: false,
+  wheelchairAccessibleToilets: false,
 };
 
-const issues = (values: object, organizationRequired = true) => {
-  const result = venueFormSchema({ organizationRequired }).safeParse({
-    ...valid,
-    ...values,
-  });
+const issues = (values: object) => {
+  const result = venueSchema.safeParse({ ...valid, ...values });
 
   return result.success ?
       []
-    : result.error.issues.map(({ path, message }) => ({
+    : result.error.issues.map(({ path, code }) => ({
         path: path.join('.'),
-        message,
+        code,
       }));
 };
 
-describe('venueFormSchema', () => {
+describe('venueSchema', () => {
   it('needs a name of at most 90 characters, an address, a postcode and a city', () => {
+    expect(issues({ name: 'x'.repeat(90) })).toEqual([]);
     expect(issues({ name: 'x'.repeat(91) })).toEqual([
-      { path: 'name', message: 'agenda.venues.errors.nameTooLong' },
+      { path: 'name', code: 'too_big' },
     ]);
     expect(issues({ name: ' ', address: '', zip: '', city: '' })).toEqual([
-      { path: 'name', message: 'agenda.venues.errors.nameRequired' },
-      { path: 'address', message: 'agenda.venues.errors.addressRequired' },
-      { path: 'zip', message: 'agenda.venues.errors.zipRequired' },
-      { path: 'city', message: 'agenda.venues.errors.cityRequired' },
+      { path: 'name', code: 'too_small' },
+      { path: 'address', code: 'too_small' },
+      { path: 'zip', code: 'too_small' },
+      { path: 'city', code: 'too_small' },
     ]);
     expect(issues({ zip: '17520' })).toEqual([
-      { path: 'zip', message: 'agenda.venues.errors.zipTooLong' },
+      { path: 'zip', code: 'too_big' },
     ]);
   });
 
-  it('needs an organisation unless the caller may file venues without one', () => {
-    expect(issues({ organization: null })).toEqual([
-      {
-        path: 'organization',
-        message: 'agenda.venues.errors.organizationRequired',
-      },
-    ]);
-    expect(issues({ organization: null }, false)).toEqual([]);
+  it('takes a venue without an organisation', () => {
+    expect(issues({ organization: null })).toEqual([]);
   });
 });
 
-describe('venueFormFromPlace', () => {
+describe('fromPlace', () => {
   it('fills the form from the editor view', () => {
-    expect(venueFormFromPlace(testPlace())).toEqual({
+    expect(fromPlace(testPlace())).toEqual({
       name: 'Nuithonie',
       about: 'A theatre',
       address: 'Rue du Centre 7',
@@ -77,11 +72,9 @@ describe('venueFormFromPlace', () => {
   });
 });
 
-describe('placeVariables', () => {
-  it('trims, sends blanks as null and the organisation as its id', () => {
-    expect(
-      placeVariables({ ...valid, name: ' Nuithonie ', capacity: '' })
-    ).toEqual({
+describe('toPlaceVariables', () => {
+  it('sends blanks as null and the organisation as its id', () => {
+    expect(toPlaceVariables({ ...valid, capacity: ' ' })).toEqual({
       name: 'Nuithonie',
       about: null,
       address: 'Rue du Centre 7',

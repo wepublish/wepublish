@@ -1,121 +1,63 @@
-import { useApolloClient, useMutation } from '@apollo/client/react';
-import { zodResolver } from '@hookform/resolvers/zod';
+import { useMutation, useQuery } from '@apollo/client/react';
 import {
   CreatePlaceDocument,
   TinyOrganizationListDocument,
 } from '@wepublish/editor/api';
-import { CanUpdateOtherOrganizations } from '@wepublish/permissions';
-import {
-  enqueueSnackbar,
-  SingleViewTitle,
-  useAuthorisation,
-} from '@wepublish/ui/editor';
-import { useRef } from 'react';
-import { FormProvider, useForm } from 'react-hook-form';
-import { useTranslation } from 'react-i18next';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { FormPage, useCreateForm } from '@wepublish/form/editor';
+import type { OrganizationOption } from '@wepublish/ui/editor';
+import { useSearchParams } from 'react-router-dom';
 
-import { showError } from '../show-error';
-import { VenueForm } from './venue-form';
-import {
-  emptyVenueForm,
-  placeVariables,
-  VenueFormValues,
-  venueFormSchema,
-} from './venue-form-schema';
-import { venueEditPath, VENUES_PATH } from './venue-paths';
+import { useVenueFields } from './use-venue-fields';
+import { toPlaceVariables } from './venue.schema';
+import { venueView } from './venue.view';
 
-export function CreateVenue() {
-  const { t } = useTranslation();
-  const navigate = useNavigate();
-  const client = useApolloClient();
-  const [searchParams] = useSearchParams();
-  const closeAfterSave = useRef(false);
-  const mayUseAnyOrganization =
-    useAuthorisation(CanUpdateOtherOrganizations.id) === true;
-  const organizationId = searchParams.get('organizationId');
-
-  const form = useForm<VenueFormValues>({
-    resolver: zodResolver(
-      venueFormSchema({ organizationRequired: !mayUseAnyOrganization })
-    ),
-    defaultValues: async () => {
-      if (!organizationId) {
-        return emptyVenueForm();
+export function CreateVenueForm({
+  organization,
+}: {
+  organization: OrganizationOption | null;
+}) {
+  const [createPlace] = useMutation(CreatePlaceDocument);
+  const { fields, missingOrganization } = useVenueFields();
+  const venue = useCreateForm(venueView, {
+    title: 'agenda.venues.form.createTitle',
+    defaultValues: { organization },
+    fields,
+    save: async (values, context) => {
+      if (missingOrganization(values, context)) {
+        return undefined;
       }
 
-      try {
-        const { data } = await client.query({
-          query: TinyOrganizationListDocument,
-          variables: { filter: { ids: [organizationId] }, take: 1 },
-        });
-        const [organization] = data?.organizations.nodes ?? [];
+      const { data } = await createPlace({
+        variables: toPlaceVariables(values),
+      });
 
-        return {
-          ...emptyVenueForm(),
-          organization:
-            organization ?
-              { id: organization.id, name: organization.name }
-            : null,
-        };
-      } catch (error) {
-        showError(error);
-
-        return emptyVenueForm();
-      }
+      return data?.createPlace.id;
     },
   });
 
-  const [createPlace, { loading }] = useMutation(CreatePlaceDocument);
+  return <FormPage controller={venue} />;
+}
 
-  const save = async (values: VenueFormValues) => {
-    const close = closeAfterSave.current;
-    closeAfterSave.current = false;
+export function CreateVenue() {
+  const [searchParams] = useSearchParams();
+  const organizationId = searchParams.get('organizationId');
+  const { data, loading } = useQuery(TinyOrganizationListDocument, {
+    variables: { filter: { ids: [organizationId ?? ''] }, take: 1 },
+    skip: !organizationId,
+  });
 
-    try {
-      const { data } = await createPlace({ variables: placeVariables(values) });
-
-      if (!data?.createPlace) {
-        return;
-      }
-
-      enqueueSnackbar(t('agenda.venues.form.created'), { variant: 'success' });
-      form.reset(values);
-      navigate(close ? VENUES_PATH : venueEditPath(data.createPlace.id), {
-        replace: !close,
-      });
-    } catch (error) {
-      showError(error);
-    }
-  };
-
-  if (form.formState.isLoading) {
+  if (loading) {
     return null;
   }
 
-  return (
-    <FormProvider {...form}>
-      <form
-        noValidate
-        onSubmit={event =>
-          form.handleSubmit(save, () => {
-            closeAfterSave.current = false;
-          })(event)
-        }
-      >
-        <SingleViewTitle
-          loading={loading}
-          title={t('agenda.venues.form.createTitle')}
-          saveBtnTitle={t('save')}
-          saveAndCloseBtnTitle={t('saveAndClose')}
-          closePath={VENUES_PATH}
-          setCloseFn={close => {
-            closeAfterSave.current = close;
-          }}
-        />
+  const [organization] = data?.organizations.nodes ?? [];
 
-        <VenueForm isNew />
-      </form>
-    </FormProvider>
+  return (
+    <CreateVenueForm
+      key={organizationId}
+      organization={
+        organization ? { id: organization.id, name: organization.name } : null
+      }
+    />
   );
 }

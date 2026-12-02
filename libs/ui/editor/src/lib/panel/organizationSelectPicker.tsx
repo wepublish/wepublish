@@ -12,7 +12,7 @@ export interface OrganizationSelectPickerProps {
   className?: string;
   disabled?: boolean;
   name?: string;
-  label: string;
+  label: ReactNode;
   helperText?: ReactNode;
   error?: boolean;
   mine?: boolean;

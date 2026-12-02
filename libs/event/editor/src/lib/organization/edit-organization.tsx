@@ -1,172 +1,121 @@
-import { useApolloClient, useMutation, useQuery } from '@apollo/client/react';
-import { zodResolver } from '@hookform/resolvers/zod';
+import { useMutation, useQuery } from '@apollo/client/react';
 import { Button } from '@mui/material';
 import {
   DeleteOrganizationDocument,
   EditorOrganizationDocument,
   UpdateOrganizationDocument,
 } from '@wepublish/editor/api';
-import {
-  enqueueSnackbar,
-  humanizeError,
-  SingleViewTitle,
-} from '@wepublish/ui/editor';
-import { useRef, useState } from 'react';
-import { FormProvider, useForm, useWatch } from 'react-hook-form';
+import { FormPage, useEditForm, useQueryLoader } from '@wepublish/form/editor';
+import { humanizeError } from '@wepublish/ui/editor';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 
 import { ConfirmDialog } from '../confirm-dialog';
-import { showError } from '../show-error';
-import { OrganizationForm } from './organization-form';
-import {
-  emptyOrganizationForm,
-  organizationFormFromOrganization,
-  OrganizationFormValues,
-  organizationFormSchema,
-  organizationVariables,
-} from './organization-form-schema';
-import { OrganizationMembers } from './organization-members';
 import { ORGANIZATIONS_PATH } from './organization-paths';
-import { OrganizationVenues } from './organization-venues';
+import {
+  fromOrganization,
+  organizationTitleParams,
+  toOrganizationVariables,
+} from './organization.schema';
+import { organizationView } from './organization.view';
+import { useOrganizationFields } from './use-organization-fields';
 
-export function EditOrganization() {
-  const { id = '' } = useParams();
+function DeleteOrganization({ id, name }: { id: string; name: string }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const client = useApolloClient();
-  const closeAfterSave = useRef(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const [deleteError, setDeleteError] = useState<string>();
-
-  const form = useForm<OrganizationFormValues>({
-    resolver: zodResolver(organizationFormSchema),
-    defaultValues: async () => {
-      try {
-        const { data } = await client.query({
-          query: EditorOrganizationDocument,
-          variables: { id },
-        });
-
-        return data?.organization ?
-            organizationFormFromOrganization(data.organization)
-          : emptyOrganizationForm();
-      } catch (error) {
-        showError(error);
-
-        return emptyOrganizationForm();
-      }
-    },
-  });
-  const name = useWatch({ control: form.control, name: 'name' });
-
-  const { data } = useQuery(EditorOrganizationDocument, { variables: { id } });
-  const organization = data?.organization ?? undefined;
-
-  const [updateOrganization, { loading }] = useMutation(
-    UpdateOrganizationDocument
-  );
-  const [deleteOrganization, { loading: deleting }] = useMutation(
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState<string>();
+  const [deleteOrganization, { loading }] = useMutation(
     DeleteOrganizationDocument
   );
-
-  const save = async (values: OrganizationFormValues) => {
-    const close = closeAfterSave.current;
-    closeAfterSave.current = false;
-
-    try {
-      const { data: saved } = await updateOrganization({
-        variables: { id, ...organizationVariables(values) },
-      });
-
-      if (saved?.updateOrganization) {
-        form.reset(organizationFormFromOrganization(saved.updateOrganization));
-      }
-
-      enqueueSnackbar(t('agenda.organizations.form.saved'), {
-        variant: 'success',
-      });
-
-      if (close) {
-        navigate(ORGANIZATIONS_PATH);
-      }
-    } catch (error) {
-      showError(error);
-    }
-  };
 
   const remove = async () => {
     try {
       await deleteOrganization({ variables: { id } });
       navigate(ORGANIZATIONS_PATH);
-    } catch (error) {
-      setDeleteError(humanizeError(error as Error));
+    } catch (refusal) {
+      setError(humanizeError(refusal as Error));
     }
   };
 
-  if (form.formState.isLoading) {
-    return null;
-  }
-
   return (
-    <FormProvider {...form}>
-      <form
-        noValidate
-        onSubmit={event =>
-          form.handleSubmit(save, () => {
-            closeAfterSave.current = false;
-          })(event)
-        }
+    <>
+      <Button
+        variant="text"
+        color="error"
+        onClick={() => {
+          setError(undefined);
+          setOpen(true);
+        }}
       >
-        <SingleViewTitle
-          loading={loading}
-          disabled={organization?.viewerCan.update === false}
-          title={t('agenda.organizations.form.editTitle', { name })}
-          saveBtnTitle={t('save')}
-          saveAndCloseBtnTitle={t('saveAndClose')}
-          closePath={ORGANIZATIONS_PATH}
-          setCloseFn={close => {
-            closeAfterSave.current = close;
-          }}
-        >
-          {organization?.viewerCan.delete && (
-            <Button
-              variant="text"
-              color="error"
-              onClick={() => {
-                setDeleteError(undefined);
-                setConfirmDelete(true);
-              }}
-            >
-              {t('agenda.organizations.form.delete')}
-            </Button>
-          )}
-        </SingleViewTitle>
-
-        <OrganizationForm
-          isNew={false}
-          sensitive={organization?.__typename === 'SensitiveDataOrganization'}
-          defaultTags={organization?.tags ?? []}
-          viewerCan={organization?.viewerCan}
-          aside={
-            <>
-              <OrganizationMembers organizationId={id} />
-              <OrganizationVenues organizationId={id} />
-            </>
-          }
-        />
-      </form>
+        {t('agenda.organizations.form.delete')}
+      </Button>
 
       <ConfirmDialog
-        open={confirmDelete}
+        open={open}
         title={t('agenda.organizations.list.deleteTitle')}
         body={t('agenda.organizations.list.deleteBody', { name })}
         confirmLabel={t('agenda.organizations.list.confirmDelete')}
-        busy={deleting}
-        error={deleteError}
+        busy={loading}
+        error={error}
         onConfirm={remove}
-        onClose={() => setConfirmDelete(false)}
+        onClose={() => setOpen(false)}
       />
-    </FormProvider>
+    </>
+  );
+}
+
+export function EditOrganizationForm({ id }: { id: string }) {
+  const { data } = useQuery(EditorOrganizationDocument, { variables: { id } });
+  const current = data?.organization ?? undefined;
+  const load = useQueryLoader(
+    EditorOrganizationDocument,
+    { id },
+    ({ organization }) => {
+      if (!organization) {
+        throw new Error('');
+      }
+
+      return fromOrganization(organization);
+    }
+  );
+  const [updateOrganization] = useMutation(UpdateOrganizationDocument);
+  const fields = useOrganizationFields({
+    sensitive: current?.__typename === 'SensitiveDataOrganization',
+    mayChangePrivileged: current?.viewerCan.updatePrivileged === true,
+  });
+  const readOnly = current?.viewerCan.update === false;
+  const organization = useEditForm(organizationView, {
+    title: 'agenda.organizations.form.editTitle',
+    titleParams: organizationTitleParams,
+    subtitle: readOnly ? 'agenda.organizations.form.readOnly' : undefined,
+    readOnly,
+    fields,
+    headerActions:
+      current?.viewerCan.delete ?
+        <DeleteOrganization
+          id={id}
+          name={current.name}
+        />
+      : null,
+    load,
+    save: values =>
+      updateOrganization({
+        variables: { id, ...toOrganizationVariables(values) },
+      }),
+  });
+
+  return <FormPage controller={organization} />;
+}
+
+export function EditOrganization() {
+  const { id = '' } = useParams();
+
+  return (
+    <EditOrganizationForm
+      key={id}
+      id={id}
+    />
   );
 }

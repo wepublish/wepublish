@@ -17,8 +17,8 @@ import { Route, Routes, useLocation } from 'react-router-dom';
 import type { Mock } from 'vitest';
 
 import { renderWith } from '../event-list/test-helpers';
-import { CreateVenue } from './create-venue';
-import { EditVenue } from './edit-venue';
+import { CreateVenue, CreateVenueForm } from './create-venue';
+import { EditVenue, EditVenueForm } from './edit-venue';
 import { testPlace } from './test-helpers';
 
 vi.mock('react-i18next', async () =>
@@ -67,7 +67,11 @@ beforeEach(() => {
     )
   );
   mockedUseApolloClient.mockReturnValue({ query });
-  mockedUseQuery.mockReset().mockImplementation(document => {
+  mockedUseQuery.mockReset().mockImplementation((document, options) => {
+    if (options?.skip) {
+      return { data: undefined, loading: false };
+    }
+
     if (document === EditorPlaceDocument) {
       return { data: { place }, loading: false };
     }
@@ -142,10 +146,30 @@ const renderCreate = (permissions = MEMBER, route = '/venues/create') =>
   );
 
 const nameField = () =>
-  screen.findByRole('textbox', { name: 'agenda.venues.form.name' });
+  screen.findByRole('textbox', { name: /^agenda\.venues\.form\.name/ });
+
+const textbox = (name: string) =>
+  screen.getByRole('textbox', {
+    name: new RegExp(`^agenda\\.venues\\.form\\.${name}`),
+  });
+
+const fillAddress = () => {
+  fireEvent.change(textbox('address'), {
+    target: { value: 'Rue du Centre 7' },
+  });
+  fireEvent.change(textbox('zip'), { target: { value: '1752' } });
+  fireEvent.change(textbox('city'), {
+    target: { value: 'Villars-sur-Glâne' },
+  });
+};
 
 describe('EditVenue', () => {
-  it('loads the venue into the form through async default values', async () => {
+  it('is memoised by the React Compiler', () => {
+    expect(EditVenueForm.toString()).toMatch(/\$\[\d+\]/);
+    expect(CreateVenueForm.toString()).toMatch(/\$\[\d+\]/);
+  });
+
+  it('loads the venue into the form', async () => {
     renderEdit();
 
     expect(await nameField()).toHaveValue('Nuithonie');
@@ -254,13 +278,15 @@ describe('EditVenue', () => {
     expect(updatePlace.mock.calls[0][0].variables.enabled).toBe(false);
   });
 
-  it('says at the top of the form when fields need attention before saving', async () => {
+  it('marks an emptied name as required and does not save', async () => {
     renderEdit();
 
     fireEvent.change(await nameField(), { target: { value: '' } });
     fireEvent.click(screen.getByTestId('saveButton'));
 
-    expect(await screen.findByText('agenda.form.invalid')).toBeInTheDocument();
+    expect(
+      await screen.findByText(/^form\.errors\.required/)
+    ).toBeInTheDocument();
     expect(updatePlace).not.toHaveBeenCalled();
   });
 
@@ -316,9 +342,53 @@ describe('EditVenue', () => {
 
     expect(await nameField()).toBeDisabled();
     expect(screen.getByText('agenda.venues.form.readOnly')).toBeInTheDocument();
+    expect(screen.queryByTestId('saveButton')).not.toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'agenda.venues.delete.action' })
     ).not.toBeInTheDocument();
+  });
+});
+
+describe('EditVenue saving', () => {
+  it('saves exactly these variables and goes back to the list on save and close', async () => {
+    renderEdit();
+
+    await nameField();
+    fireEvent.click(screen.getByTestId('saveAndCloseButton'));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(/^\/venues$/)
+    );
+    expect(updatePlace.mock.calls[0][0].variables).toStrictEqual({
+      id: 'place-1',
+      name: 'Nuithonie',
+      about: 'A theatre',
+      address: 'Rue du Centre 7',
+      zip: '1752',
+      city: 'Villars-sur-Glâne',
+      capacity: '500 seats',
+      website: 'https://nuithonie.ch',
+      regionId: 'region-1',
+      organizationId: 'org-1',
+      enabled: true,
+      private: false,
+      wheelchairAccessible: true,
+      wheelchairAccessibleParking: false,
+      wheelchairAccessibleToilets: true,
+    });
+  });
+
+  it('stays on the venue when the server refuses the save', async () => {
+    updatePlace.mockRejectedValue(new Error('boom'));
+    renderEdit();
+
+    await nameField();
+    fireEvent.click(screen.getByTestId('saveAndCloseButton'));
+
+    expect(await screen.findByText('form.errors.server')).toBeInTheDocument();
+    expect(screen.getByTestId('location')).toHaveTextContent(
+      '/venues/edit/place-1'
+    );
   });
 });
 
@@ -327,18 +397,7 @@ describe('CreateVenue', () => {
     renderCreate(MEMBER, '/venues/create?organizationId=org-1');
 
     fireEvent.change(await nameField(), { target: { value: 'Nuithonie' } });
-    fireEvent.change(
-      screen.getByRole('textbox', { name: 'agenda.venues.form.address' }),
-      { target: { value: 'Rue du Centre 7' } }
-    );
-    fireEvent.change(
-      screen.getByRole('textbox', { name: 'agenda.venues.form.zip' }),
-      { target: { value: '1752' } }
-    );
-    fireEvent.change(
-      screen.getByRole('textbox', { name: 'agenda.venues.form.city' }),
-      { target: { value: 'Villars-sur-Glâne' } }
-    );
+    fillAddress();
     fireEvent.click(screen.getByTestId('saveButton'));
 
     await waitFor(() =>
@@ -346,13 +405,22 @@ describe('CreateVenue', () => {
         '/venues/edit/place-new'
       )
     );
-    expect(createPlace.mock.calls[0][0].variables).toEqual(
-      expect.objectContaining({
-        name: 'Nuithonie',
-        organizationId: 'org-1',
-        private: false,
-      })
-    );
+    expect(createPlace.mock.calls[0][0].variables).toStrictEqual({
+      name: 'Nuithonie',
+      about: null,
+      address: 'Rue du Centre 7',
+      zip: '1752',
+      city: 'Villars-sur-Glâne',
+      capacity: null,
+      website: null,
+      regionId: null,
+      organizationId: 'org-1',
+      enabled: true,
+      private: false,
+      wheelchairAccessible: false,
+      wheelchairAccessibleParking: false,
+      wheelchairAccessibleToilets: false,
+    });
   });
 
   it('locks enabled on a new venue unless the caller is an agenda administrator', async () => {
@@ -376,6 +444,7 @@ describe('CreateVenue', () => {
     renderCreate();
 
     fireEvent.change(await nameField(), { target: { value: 'Nuithonie' } });
+    fillAddress();
     fireEvent.click(screen.getByTestId('saveButton'));
 
     expect(
@@ -388,19 +457,12 @@ describe('CreateVenue', () => {
     renderCreate(AGENDA_ADMIN);
 
     fireEvent.change(await nameField(), { target: { value: 'Nuithonie' } });
-    fireEvent.change(
-      screen.getByRole('textbox', { name: 'agenda.venues.form.address' }),
-      { target: { value: 'Rue du Centre 7' } }
+    fillAddress();
+    fireEvent.click(screen.getByTestId('saveAndCloseButton'));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(/^\/venues$/)
     );
-    fireEvent.change(
-      screen.getByRole('textbox', { name: 'agenda.venues.form.zip' }),
-      { target: { value: '1752' } }
-    );
-    fireEvent.change(
-      screen.getByRole('textbox', { name: 'agenda.venues.form.city' }),
-      { target: { value: 'Villars-sur-Glâne' } }
-    );
-    fireEvent.click(screen.getByTestId('saveButton'));
 
     await waitFor(() => expect(createPlace).toHaveBeenCalled());
     expect(createPlace.mock.calls[0][0].variables.organizationId).toBeNull();
