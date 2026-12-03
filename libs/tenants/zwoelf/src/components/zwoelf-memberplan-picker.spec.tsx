@@ -31,6 +31,26 @@ describe('ZwoelfMemberPlanPicker', () => {
   beforeAll(() => applyTenantTranslations(zwoelfTenant));
   afterAll(() => resetTranslations());
 
+  // On desktop «Nummer ZWÖLF» gets a line of its own (ZwoelfPlanName); the
+  // plan keeps its full name for the radio and its label.
+  it('lays out a supporter plan\'s name in two parts, keeping its full name for the radio', () => {
+    const nummerZwoelf = mockMemberPlan({ name: 'Nummer ZWÖLF - Fankurve', tags: ['supporter'] });
+    renderWithProviders(
+      <ZwoelfMemberPlanPicker
+        memberPlans={[basic, nummerZwoelf]}
+        value={nummerZwoelf.id}
+        onChange={vi.fn()}
+      />,
+      { tenant: zwoelfTenant }
+    );
+
+    const group = screen.getByRole('group', { name: 'Supporter-Abos' });
+
+    expect(within(group).getByText('Nummer ZWÖLF')).toBeInTheDocument();
+    expect(within(group).getByText('Fankurve')).toBeInTheDocument();
+    expect(within(group).getByLabelText('Nummer ZWÖLF - Fankurve', { exact: false })).toBeChecked();
+  });
+
   it('groups the supporter plans under their own title and description', () => {
     const onChange = vi.fn();
     renderWithProviders(
