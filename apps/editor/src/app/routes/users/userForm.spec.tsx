@@ -390,8 +390,9 @@ describe('user form', () => {
       })
     ).toBeInTheDocument();
     expect(
-      formSectionOf('userMail.title').getByRole('combobox', {
-        name: 'userMail.selectTemplate',
+      // The template chooser: a field that opens the template table.
+      formSectionOf('userMail.title').getByRole('button', {
+        name: 'mailSend.templateFor.mail: userMail.selectTemplate',
       })
     ).toBeInTheDocument();
 

@@ -501,6 +501,144 @@ describe('MailSendJobService', () => {
     });
   });
 
+  // The panel on a person's page sends on the channel the editor picked.
+  describe('sendToUser as a letter', () => {
+    const reachable = {
+      id: 'u1',
+      email: 'u1@x.ch',
+      firstName: 'Ada',
+      name: 'Muster',
+      address: {
+        streetAddress: 'Hauptstrasse',
+        streetAddressNumber: '1',
+        zipCode: '8000',
+        city: 'Zürich',
+        country: 'Schweiz',
+      },
+    };
+    const tenantPrint = {
+      addressPosition: LetterAddressPosition.right,
+      deliveryProduct: LetterDeliveryProduct.fast,
+      printMode: LetterPrintMode.duplex,
+      printSpectrum: LetterPrintSpectrum.color,
+    };
+    const letters = (overrides: Record<string, unknown> = {}) => ({
+      sendLetter: vi.fn(async () => 'log-1'),
+      isConfigured: vi.fn(async () => true),
+      resolvePrintDefaults: vi.fn(async () => tenantPrint),
+      ...overrides,
+    });
+    const prismaWith = (user: unknown, channels?: MailChannel[]) => {
+      const prisma = fakePrisma(template('custom'), channels);
+      prisma.user.findUnique = vi.fn(async () => user) as any;
+
+      return prisma;
+    };
+
+    it("posts the letter with the medium's print defaults", async () => {
+      const prisma = prismaWith(reachable);
+      const mailContext = { sendMail: vi.fn() };
+      const letterContext = letters();
+
+      const result = await makeService(
+        prisma,
+        mailContext,
+        {},
+        letterContext
+      ).sendToUser('tpl-1', 'u1', 'editor-1', MailChannel.letter);
+
+      expect(mailContext.sendMail).not.toHaveBeenCalled();
+      expect(letterContext.sendLetter).toHaveBeenCalledTimes(1);
+      expect(letterContext.sendLetter).toHaveBeenCalledWith(
+        expect.objectContaining({
+          mailTemplateId: 'tpl-1',
+          recipient: reachable,
+          print: tenantPrint,
+        })
+      );
+      expect(prisma.jobs[0]).toMatchObject({
+        channel: MailChannel.letter,
+        ...tenantPrint,
+      });
+      expect(result.status).toBe('done');
+    });
+
+    it('refuses while letters are not enabled for the medium', async () => {
+      const prisma = prismaWith(reachable);
+      const letterContext = letters();
+
+      await expect(
+        makeService(prisma, undefined, {}, letterContext, {
+          isEnabled: vi.fn(async () => false),
+        }).sendToUser('tpl-1', 'u1', 'editor-1', MailChannel.letter)
+      ).rejects.toThrow(ForbiddenException);
+      expect(prisma.jobs).toHaveLength(0);
+    });
+
+    it('refuses while no letter integration is set up', async () => {
+      const prisma = prismaWith(reachable);
+      const letterContext = letters({ isConfigured: vi.fn(async () => false) });
+
+      await expect(
+        makeService(prisma, undefined, {}, letterContext).sendToUser(
+          'tpl-1',
+          'u1',
+          'editor-1',
+          MailChannel.letter
+        )
+      ).rejects.toThrow(BadRequestException);
+      expect(letterContext.sendLetter).not.toHaveBeenCalled();
+      expect(prisma.jobs).toHaveLength(0);
+    });
+
+    it('refuses a person without a postal address a letter can go to', async () => {
+      const prisma = prismaWith({ ...reachable, address: null });
+      const letterContext = letters();
+
+      await expect(
+        makeService(prisma, undefined, {}, letterContext).sendToUser(
+          'tpl-1',
+          'u1',
+          'editor-1',
+          MailChannel.letter
+        )
+      ).rejects.toThrow(BadRequestException);
+      expect(letterContext.sendLetter).not.toHaveBeenCalled();
+      expect(prisma.jobs).toHaveLength(0);
+    });
+
+    it('refuses a template without a letter version', async () => {
+      const prisma = prismaWith(reachable, [MailChannel.mail]);
+      const letterContext = letters();
+
+      await expect(
+        makeService(prisma, undefined, {}, letterContext).sendToUser(
+          'tpl-1',
+          'u1',
+          'editor-1',
+          MailChannel.letter
+        )
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.jobs).toHaveLength(0);
+    });
+
+    it('sends an email when no channel is named', async () => {
+      const prisma = prismaWith(reachable);
+      const mailContext = { sendMail: vi.fn(async () => undefined) };
+      const letterContext = letters();
+
+      await makeService(prisma, mailContext, {}, letterContext).sendToUser(
+        'tpl-1',
+        'u1',
+        'editor-1'
+      );
+
+      expect(mailContext.sendMail).toHaveBeenCalledTimes(1);
+      expect(letterContext.sendLetter).not.toHaveBeenCalled();
+      expect(prisma.jobs[0].channel).toBe(MailChannel.mail);
+    });
+  });
+
   describe('createJob', () => {
     it('creates a queued job with the recipient count and maps the audience', async () => {
       const prisma = fakePrisma();

@@ -4978,8 +4978,15 @@ type Mutation {
   """
   sendJWTLogin(email: String!): String!
 
-  """Manually send a mail template to a single user"""
-  sendMailTemplateToUser(templateId: String!, userId: String!): MailSendJobModel!
+  """
+  Manually send a mail template to a single user, as an email or a letter
+  """
+  sendMailTemplateToUser(
+    """The channel to send on; an email when left out"""
+    channel: MailChannel
+    templateId: String!
+    userId: String!
+  ): MailSendJobModel!
 
   """
   Sends a password reset email with a scoped JWT token. Always returns the email to prevent enumeration.

@@ -5324,7 +5324,7 @@
     },
     "mailLog": {
       "title": "Messages envoyés",
-      "empty": "Aucun e-mail trouvé.",
+      "empty": "Aucun message envoyé trouvé.",
       "sentDate": "Date",
       "template": "Modèle",
       "subject": "Objet",
@@ -5496,8 +5496,14 @@
       "logTitle": "Messages envoyés",
       "customOnlyHint": "Seuls les modèles personnalisés peuvent être envoyés à un utilisateur.",
       "selectTemplate": "Choisir un modèle",
-      "send": "Envoyer",
-      "sent": "E-mail envoyé",
+      "sendOn": {
+        "mail": "Envoyer l’e-mail",
+        "letter": "Envoyer la lettre"
+      },
+      "sentOn": {
+        "mail": "E-mail envoyé",
+        "letter": "Lettre transmise"
+      },
       "title": "E-mails",
       "titleWithLetters": "Messages"
     },
