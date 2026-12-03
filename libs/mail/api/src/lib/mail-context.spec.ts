@@ -102,7 +102,7 @@ describe('MailContext', () => {
       renderer = { render: renderPdfs() } as MailAttachmentRenderer | null,
     } = {}) {
       const sendMail = vi.fn().mockResolvedValue({ providerMessageID: 'm-1' });
-      // The words are the email version's, the attachments the template's.
+      // The words and the attachments are the email version's.
       const variant = {
         id: 'variant-1',
         templateId: 'template-1',
@@ -111,14 +111,28 @@ describe('MailContext', () => {
         htmlContent: '<p>Hallo {{user_firstName}}</p>',
         textContent: null,
       };
-      const findUnique = vi.fn().mockResolvedValue({
-        attachments: attachments.map(documentId => ({ documentId })),
-      });
+      const findMany = vi.fn().mockResolvedValue([
+        {
+          channel: 'mail',
+          sameAsMail: false,
+          ownAttachments: false,
+          attachments: attachments.map(documentId => ({ documentId })),
+        },
+        // A letter's own pages are no business of the email.
+        {
+          channel: 'letter',
+          sameAsMail: false,
+          ownAttachments: false,
+          attachments: [{ documentId: 'slip' }],
+        },
+      ]);
 
       const context = new MailContext({
         prisma: {
-          mailTemplate: { findUnique },
-          mailTemplateVariant: { findUnique: vi.fn(async () => variant) },
+          mailTemplateVariant: {
+            findUnique: vi.fn(async () => variant),
+            findMany,
+          },
         } as unknown as PrismaClient,
         mailProvider: { id: 'smtp', sendMail } as any,
         kv: {
@@ -128,7 +142,7 @@ describe('MailContext', () => {
         attachmentRenderer: renderer ?? undefined,
       });
 
-      return { context, sendMail, findUnique };
+      return { context, sendMail, findMany };
     }
 
     const send = (context: MailContext) =>
@@ -157,20 +171,31 @@ describe('MailContext', () => {
       );
     });
 
-    it('reads the attachments in the order they were put on the template', async () => {
-      const { context, findUnique } = setup();
+    it('reads the attachments in the order they were put on the version', async () => {
+      const { context, findMany } = setup();
 
       await send(context);
 
-      expect(findUnique).toHaveBeenCalledWith(
+      expect(findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          select: {
+          where: { templateId: 'template-1' },
+          select: expect.objectContaining({
             attachments: {
               select: { documentId: true },
               orderBy: { position: 'asc' },
             },
-          },
+          }),
         })
+      );
+    });
+
+    it("leaves the letter's own pages out of the email", async () => {
+      const { context, sendMail } = setup({ attachments: ['contract'] });
+
+      await send(context);
+
+      expect(sendMail).toHaveBeenCalledWith(
+        expect.objectContaining({ attachments: [pdf('contract')] })
       );
     });
 
@@ -285,10 +310,8 @@ describe('MailContext', () => {
     const setup = (sendMail: ReturnType<typeof vi.fn>) =>
       new MailContext({
         prisma: {
-          mailTemplate: {
-            findUnique: vi.fn().mockResolvedValue({ attachments: [] }),
-          },
           mailTemplateVariant: {
+            findMany: vi.fn().mockResolvedValue([]),
             findUnique: vi.fn().mockResolvedValue({
               id: 'variant-1',
               templateId: 'template-1',
@@ -362,8 +385,10 @@ describe('MailContext.sendComposedMail', () => {
   const setup = (variant: Record<string, unknown> | null) => {
     const sendMail = vi.fn(async () => ({ providerMessageID: 'msg-1' }));
     const prisma = {
-      mailTemplate: { findUnique: vi.fn(async () => ({ attachments: [] })) },
-      mailTemplateVariant: { findUnique: vi.fn(async () => variant) },
+      mailTemplateVariant: {
+        findUnique: vi.fn(async () => variant),
+        findMany: vi.fn(async () => []),
+      },
     };
     const context = new MailContext({
       prisma: prisma as unknown as PrismaClient,
