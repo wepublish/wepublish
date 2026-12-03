@@ -8,8 +8,8 @@ import {
   Resolver,
 } from '@nestjs/graphql';
 import {
+  attachmentIdsFor,
   attachmentIdsOf,
-  MAIL_TEMPLATE_ATTACHMENT_IDS,
   MailContext,
   MailTemplateStatus,
 } from '@wepublish/mail/api';
@@ -22,7 +22,6 @@ import {
   CanUpdateMailTemplates,
 } from '@wepublish/permissions';
 import {
-  ATTACHMENT_IDS_DESCRIPTION,
   MailProviderModel,
   MailTemplateInput,
   MailTemplateLetterPreviewModel,
@@ -34,7 +33,7 @@ import {
   MailTemplateVariantModel,
   SendTestMailTemplateInput,
 } from './mail-template.model';
-import { MailChannel, MailTemplateVariant, PrismaClient } from '@prisma/client';
+import { MailChannel, PrismaClient } from '@prisma/client';
 import {
   actorOf,
   AuthSession,
@@ -49,9 +48,10 @@ import {
   MailTemplateLetterDetailDataloader,
   MailTemplateVariantDataloader,
   MailTemplateVariantSummaryDataloader,
+  MailTemplateVariantWithAttachments,
 } from './mail-template-variant.dataloader';
 import { MailTemplateMemberPlanDataloader } from './mail-template-member-plan.dataloader';
-import { MailTemplateAttachmentNameDataloader } from './mail-template-attachment-name.dataloader';
+import { MailTemplateAttachmentDataloader } from './mail-template-attachment.dataloader';
 import { MailTemplateContextId } from './mail-template-data';
 
 @Resolver(() => MailTemplateModel)
@@ -65,7 +65,7 @@ export class MailTemplatesResolver {
     private variantSummaryDataloader: MailTemplateVariantSummaryDataloader,
     private letterDetailDataloader: MailTemplateLetterDetailDataloader,
     private memberPlanDataloader: MailTemplateMemberPlanDataloader,
-    private attachmentNameDataloader: MailTemplateAttachmentNameDataloader
+    private attachmentDataloader: MailTemplateAttachmentDataloader
   ) {}
 
   @Permissions(CanGetMailTemplates)
@@ -75,7 +75,6 @@ export class MailTemplatesResolver {
   async mailTemplates() {
     return this.prismaService.mailTemplate.findMany({
       orderBy: [{ name: 'asc' }],
-      include: MAIL_TEMPLATE_ATTACHMENT_IDS,
     });
   }
 
@@ -87,7 +86,6 @@ export class MailTemplatesResolver {
   async mailTemplate(@Args('id') id: string) {
     return this.prismaService.mailTemplate.findUnique({
       where: { id },
-      include: MAIL_TEMPLATE_ATTACHMENT_IDS,
     });
   }
 
@@ -176,7 +174,6 @@ export class MailTemplatesResolver {
       currentUserId: actorOf(session).userId,
       html: input.htmlContent,
       letterLayoutId: input.letterLayoutId,
-      letterAppendixId: input.letterAppendixId,
       attachmentIds: input.attachmentIds,
     });
   }
@@ -258,34 +255,46 @@ export class MailTemplatesResolver {
   }
 
   @ResolveField('attachmentIds', () => [String], {
-    description: ATTACHMENT_IDS_DESCRIPTION,
+    description:
+      "The documents a send of the template on this channel carries, in their order: the version's own, or the email's for a letter that says what the email says and has none of its own.",
   })
   async attachmentIds(
-    @Parent()
-    template: MailTemplateModel & { attachments?: { documentId: string }[] }
+    @Parent() template: MailTemplateModel,
+    @Args('channel', {
+      type: () => MailChannel,
+      defaultValue: MailChannel.mail,
+    })
+    channel: MailChannel
   ): Promise<string[]> {
-    // Every query here loads them along; this only covers a template that
-    // reached the field some other way.
-    if (template.attachments) {
-      return attachmentIdsOf(template);
-    }
-
-    const loaded = await this.prismaService.mailTemplate.findUnique({
-      where: { id: template.id },
-      include: MAIL_TEMPLATE_ATTACHMENT_IDS,
-    });
-
-    return loaded ? attachmentIdsOf(loaded) : [];
+    return attachmentIdsFor(
+      (await this.attachmentDataloader.load(template.id)) ?? [],
+      channel
+    );
   }
 
   @ResolveField('attachmentNames', () => [String], {
     description:
-      'Title, or else the filename, of each attached document, in their order. For the template table.',
+      'Title, or else the filename, of each document a send on this channel carries, in their order. For the template table.',
   })
   async attachmentNames(
-    @Parent() template: MailTemplateModel
+    @Parent() template: MailTemplateModel,
+    @Args('channel', {
+      type: () => MailChannel,
+      defaultValue: MailChannel.mail,
+    })
+    channel: MailChannel
   ): Promise<string[]> {
-    return (await this.attachmentNameDataloader.load(template.id)) ?? [];
+    const versions = (await this.attachmentDataloader.load(template.id)) ?? [];
+    const names = new Map(
+      versions
+        .flatMap(({ attachments }) => attachments)
+        .map(({ documentId, document }) => [
+          documentId,
+          document.title || document.filename || '',
+        ])
+    );
+
+    return attachmentIdsFor(versions, channel).map(id => names.get(id) ?? '');
   }
 
   @ResolveField('status', () => MailTemplateStatus, {
@@ -336,20 +345,6 @@ export class MailTemplatesResolver {
     return letter?.letterLayout?.name ?? null;
   }
 
-  @ResolveField('letterAppendixName', () => String, {
-    nullable: true,
-    description:
-      'Title, or else the filename, of the pdf printed after the letter pages. Null without one.',
-  })
-  async letterAppendixName(
-    @Parent() template: MailTemplateModel
-  ): Promise<string | null> {
-    const appendix = (await this.letterDetailDataloader.load(template.id))
-      ?.letterAppendix;
-
-    return appendix?.title || appendix?.filename || null;
-  }
-
   @ResolveField('memberPlans', () => [MailTemplateMemberPlanModel], {
     description:
       'The member plans whose communication flow sends this template, by name. The default flow belongs to no plan and is not listed.',
@@ -366,14 +361,18 @@ export class MailTemplatesResolver {
   })
   async variants(
     @Parent() template: MailTemplateModel
-  ): Promise<MailTemplateVariant[]> {
-    return (await this.variantDataloader.load(template.id)) ?? [];
+  ): Promise<
+    (MailTemplateVariantWithAttachments & MailTemplateVariantModel)[]
+  > {
+    return ((await this.variantDataloader.load(template.id)) ?? []).map(
+      variant => ({ ...variant, attachmentIds: attachmentIdsOf(variant) })
+    );
   }
 
   private async variantOf(
     template: MailTemplateModel,
     channel: MailChannel
-  ): Promise<MailTemplateVariant | undefined> {
+  ): Promise<MailTemplateVariantWithAttachments | undefined> {
     return (await this.variants(template)).find(
       variant => variant.channel === channel
     );
@@ -409,19 +408,6 @@ export class MailTemplatesResolver {
   ): Promise<string | null> {
     return (
       (await this.variantOf(template, MailChannel.letter))?.letterLayoutId ??
-      null
-    );
-  }
-
-  @ResolveField('letterAppendixId', () => String, {
-    nullable: true,
-    deprecationReason: 'Use the letter entry of `variants`.',
-  })
-  async letterAppendixId(
-    @Parent() template: MailTemplateModel
-  ): Promise<string | null> {
-    return (
-      (await this.variantOf(template, MailChannel.letter))?.letterAppendixId ??
       null
     );
   }
