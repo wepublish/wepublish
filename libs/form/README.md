@@ -240,7 +240,8 @@ summary, load state, confirmation and discard prompts are the same.
   page width; a view that shows one has no body limit, and its columns keep
   theirs (760px, 1200px with an aside). Use it for wide content that is not a
   field, such as a table of the record's related rows (the user's
-  subscriptions and mails). Rich text is allowed there.
+  subscriptions and mails, the subscription's invoices). Rich text is allowed
+  there.
 - **`'cards'`** (`formView(schema, { layout: 'cards', … })`): every section is
   an outlined `Card` with an `h4`-styled title, its description, then the
   fields 16px apart. The cards sit in a grid in declaration order, one column
