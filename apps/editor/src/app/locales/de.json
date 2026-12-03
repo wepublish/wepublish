@@ -5295,7 +5295,7 @@
     },
     "mailLog": {
       "title": "Gesendete Mitteilungen",
-      "empty": "Keine E-Mails gefunden.",
+      "empty": "Keine gesendeten Nachrichten gefunden.",
       "sentDate": "Datum",
       "template": "Vorlage",
       "subject": "Betreff",

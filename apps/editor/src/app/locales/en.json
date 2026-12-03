@@ -5314,7 +5314,7 @@
     },
     "mailLog": {
       "title": "Sent messages",
-      "empty": "No emails found.",
+      "empty": "No sent messages found.",
       "sentDate": "Date",
       "template": "Template",
       "subject": "Subject",
