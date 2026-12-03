@@ -2753,7 +2753,13 @@
         "toMail_one": "{{count}} zu E-Mail",
         "toMail_other": "{{count}} zu E-Mail",
         "removed_one": "{{count}} entfernt",
-        "removed_other": "{{count}} entfernt"
+        "removed_other": "{{count}} entfernt",
+        "polled_one": "{{count}} abgefragt",
+        "polled_other": "{{count}} abgefragt",
+        "canceled_one": "{{count}} storniert",
+        "canceled_other": "{{count}} storniert",
+        "resynced_one": "{{count}} neu abgeglichen",
+        "resynced_other": "{{count}} neu abgeglichen"
       },
       "stepProblems": "Erledigt, aber nicht jeder Schritt lief rund.",
       "stepStatus": {
