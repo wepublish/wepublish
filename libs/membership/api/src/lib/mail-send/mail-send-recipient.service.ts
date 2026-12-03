@@ -282,15 +282,21 @@ export class MailSendRecipientService {
    * for subscription-based audiences, where someone with two matching
    * subscriptions is two recipients — and receives two mails.
    */
-  async countUsers(audience: MailAudienceInput): Promise<number> {
+  async countUsers(
+    audience: MailAudienceInput,
+    /** Narrows the people further, e.g. to those on a channel. */
+    also?: Prisma.UserWhereInput
+  ): Promise<number> {
     const email = await this.buildUserLevelWhere(audience);
 
-    if (audience.base === MailRecipientBase.allUsers && !email) {
+    if (audience.base === MailRecipientBase.allUsers && !email && !also) {
       return this.prisma.user.count();
     }
 
+    const where = withUser(this.buildUserWhere(audience), email);
+
     return this.prisma.user.count({
-      where: withUser(this.buildUserWhere(audience), email),
+      where: also ? { AND: [where, also] } : where,
     });
   }
 

@@ -101,7 +101,12 @@ vi.mock('react-i18next', () => ({
   }),
 }));
 
-let preview = { userCount: 12, withoutAddressCount: 3, segments: [] };
+let preview: {
+  userCount: number;
+  withoutAddressCount: number;
+  userChoiceCount?: number;
+  segments: { segment: string; userCount: number }[];
+} = { userCount: 12, withoutAddressCount: 3, segments: [] };
 
 const answer = (name: string) =>
   name === 'DeliveryModeAudiencePreview' ?
@@ -417,6 +422,75 @@ describe('DeliveryChannelAssignView', () => {
         }) as HTMLButtonElement
       ).disabled
     ).toBe(true);
+  });
+
+  it('says who keeps the channel they asked for, and leaves them out of the sum', () => {
+    preview = {
+      userCount: 12,
+      withoutAddressCount: 3,
+      userChoiceCount: 2,
+      segments: [],
+    };
+    renderView();
+    next();
+    pick('deliveryMode.channel.letter');
+
+    expect(
+      screen.getByText('deliveryChannel.assign.userChoice:{"count":2}')
+    ).toBeTruthy();
+
+    next();
+
+    expect(
+      screen.getByText(
+        'deliveryChannel.assign.summary.letter:{"changed":7,"skipped":3}'
+      )
+    ).toBeTruthy();
+    expect(
+      screen.getByText('deliveryChannel.assign.userChoice:{"count":2}')
+    ).toBeTruthy();
+  });
+
+  it('says nothing about wishes where nobody has one', () => {
+    renderView();
+    next();
+    pick('deliveryMode.channel.letter');
+
+    expect(
+      screen.queryByText(/deliveryChannel\.assign\.userChoice/)
+    ).toBeNull();
+  });
+
+  it('reports who was left on the channel they asked for', () => {
+    renderView();
+    next();
+    pick('deliveryMode.channel.letter');
+    next();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'deliveryMode.audience.apply' })
+    );
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'deliveryMode.audience.apply',
+      })
+    );
+
+    const { onCompleted } = mutationOptions.mock.calls.find(
+      ([name]) => name === 'SetDeliveryModeForAudience'
+    )[1];
+    act(() =>
+      onCompleted({
+        setDeliveryModeForAudience: {
+          changed: 7,
+          skippedWithoutAddress: 3,
+          skippedUserChoice: 2,
+        },
+      })
+    );
+
+    expect(
+      screen.getByText('deliveryChannel.assign.userChoiceSkipped:{"count":2}')
+    ).toBeTruthy();
   });
 
   it('reports the result, points to the history and locks the steps', () => {

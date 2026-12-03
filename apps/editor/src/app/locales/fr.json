@@ -2057,7 +2057,8 @@
       },
       "origin": {
         "manual": "À la main",
-        "suggestion": "Suite à une suggestion"
+        "suggestion": "Suite à une suggestion",
+        "userChoice": "Souhait de l’utilisateur"
       },
       "reason": {
         "emailQuality_dead": "Adresse e-mail injoignable",
@@ -2118,7 +2119,8 @@
           "changed": "Changées",
           "skipped": "Ignorées",
           "filter": "Groupe d’utilisateurs",
-          "unknownUser": "Inconnu"
+          "unknownUser": "Inconnu",
+          "skippedUserChoice": "dont {{count}} à leur propre demande"
         }
       }
     },
@@ -2208,7 +2210,9 @@
         "showHistory": "Afficher dans l’historique",
         "again": "Nouveau changement",
         "unreachableEmail": "{{count}} personnes avec une adresse e-mail injoignable (fictive ou morte) sont tout de même changées – les e-mails ne leur parviendront pas.",
-        "filterTitle": "Filtrer le groupe d’utilisateurs"
+        "filterTitle": "Filtrer le groupe d’utilisateurs",
+        "userChoice": "{{count}} personnes ayant demandé elles-mêmes un autre canal de distribution ne seront pas changées.",
+        "userChoiceSkipped": "{{count}} personnes ayant demandé elles-mêmes un autre canal de distribution n’ont pas été changées."
       },
       "history": {
         "allChannels": "Tous"
@@ -2217,11 +2221,30 @@
         "switched": "Canal de distribution passé à {{channel}}.",
         "suggestion": "Suggestion : {{move}}",
         "channelLabel": "Canal de distribution des messages automatiques :",
-        "emailUnreachable": "Adresse e-mail injoignable ({{segment}}) – les e-mails ne parviendront pas à cette personne."
+        "emailUnreachable": "Adresse e-mail injoignable ({{segment}}) – les e-mails ne parviendront pas à cette personne.",
+        "basis": {
+          "userChoice": "Souhait de l’utilisateur : {{channel}}",
+          "record": "Définir une préférence",
+          "active": "Préférence activée : {{details}}"
+        },
+        "basisSaved": "Base du canal de distribution enregistrée."
       },
       "flows": {
         "letterHint": "Les messages dont la case « Lettre » est cochée parviennent imprimés aux personnes au canal lettre ; les autres reçoivent un e-mail.",
         "manage": "Gérer les canaux de distribution"
+      },
+      "change": {
+        "title": "Passer le canal de distribution à {{channel}} ?",
+        "basisTitle": "Canal de distribution {{channel}} : modifier la base",
+        "basis": {
+          "userChoice": "Souhait de l’utilisateur : {{channel}}",
+          "manual": "Aucune préférence connue"
+        },
+        "userChoiceHint": "Un souhait de l’utilisateur est conservé : l’utilisateur n’est pas proposé automatiquement pour un changement et il est ignoré lors des changements par groupe d’utilisateurs.",
+        "overridesUserChoice": "Souhait de l’utilisateur : {{channel}}. Ne changer que s’il le veut.",
+        "note": "Note (facultatif)",
+        "confirm": "Changer",
+        "save": "Enregistrer"
       }
     },
     "navbar": {
