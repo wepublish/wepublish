@@ -1168,6 +1168,11 @@
             "exclusive": "Please choose a date before {{maximum, P}}"
           }
         }
+      },
+      "collab": {
+        "editing": "{{names}} is editing this field",
+        "present": "Also editing: {{names}}",
+        "unavailable": "Live collaboration unavailable"
       }
     },
     "errorMessages": {

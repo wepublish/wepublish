@@ -12,6 +12,7 @@ We.Publish is a headless CMS platform for publishers, built as an Nx monorepo. I
 │   ├── api-example/    # NestJS GraphQL API server (main backend)
 │   ├── editor/         # React CMS admin panel (Vite SPA, React Router)
 │   ├── media/          # NestJS media server (image transform + S3)
+│   ├── collab/         # NestJS websocket server (live collaborative forms)
 │   ├── website-example/# Reference website frontend (TanStack Start)
 │   └── <publisher>/    # Publisher-specific websites (bajour, tsri, mannschaft, etc.)
 ├── libs/               # Reusable libraries (~50 modules)
@@ -31,6 +32,7 @@ We.Publish is a headless CMS platform for publishers, built as an Nx monorepo. I
 | `api-example` | NestJS (node:http adapter) + Apollo Server | 4000 | GraphQL API backend |
 | `editor` | Vite + React + React Router (client-rendered; Express host) | 3000 | Admin CMS interface |
 | `media` | NestJS (node:http adapter) | 4100 | Image upload, transformation, S3 storage |
+| `collab` | NestJS (node:http adapter + `@nestjs/platform-ws`) | 4300 | Y.js websocket rooms and presence for editor forms; code in `libs/collaboration/api` |
 | `website-example` | TanStack Start (Vite + nitro) | 4200 | Reference website frontend |
 
 **The editor is client-rendered — there is no SSR.** `nx build editor` produces
@@ -39,9 +41,27 @@ small Express host ([apps/editor/server.ts](apps/editor/server.ts), whose app is
 built in [src/server-app.ts](apps/editor/src/server-app.ts)) that serves the
 static browser bundle and, in `src/main.server.ts`, splices a
 `<script type="application/json">` settings blob into `index.html` before
-`</head>` — that is how runtime env (`API_URL`, `SENTRY_DSN`, `APP_NAME`) reaches
+`</head>` — that is how runtime env (`API_URL`, `COLLAB_URL`, `SENTRY_DSN`, `APP_NAME`) reaches
 the client. It does not render React. Do not mistake `server.ts` for SSR, and do
 not add `renderToString` there expecting the app to hydrate.
+
+**Collaborative forms.** Edit and singleton forms built with the form builder
+open a Y.js websocket (`y-websocket` client) to `collab` at
+`<COLLAB_URL>/v1/collab?room=<resource>[:<id>]`; `COLLAB_URL` is the base
+websocket URL without `/v1`. When the editor has no `collabURL` (deployed without `COLLAB_URL`), or
+the form is read-only, the form does not connect. `collab` admits a
+connection only for a user holding `CanLoginEditor` plus the write permissions
+of the resource in `CollabResources` (`@wepublish/permissions`), which it
+learns by querying the API's GraphQL (`me`, `currentSession`) with the
+user's token. It never touches the database. Rooms hold the unsaved shared
+draft and presence in memory and die with their last client. In the Y doc,
+plain string and textarea leaves live in the `shared` map as `Y.Text` and
+richText leaves as `Y.XmlFragment` (a present key means the leaf is seeded),
+with the value each was seeded or last saved from in the `base` map;
+every other leaf is a whole JSON value in `draft`, last writer wins. Awareness
+carries `user` (stamped by the server), `focus` (a leaf path) and `cursor`
+(`{anchor, head}` relative positions), which tiptap's caret extension and the
+text-input overlay in `libs/form/editor/src/lib/collab` both read.
 
 ## Library Organization
 

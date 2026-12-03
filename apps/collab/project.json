@@ -1,0 +1,51 @@
+{
+  "name": "collab",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "apps/collab/src",
+  "projectType": "application",
+  "tags": ["scope:runtime-shared"],
+  "targets": {
+    "build": {
+      "executor": "@nx/webpack:webpack",
+      "dependsOn": [],
+      "outputs": ["{options.outputPath}"],
+      "defaultConfiguration": "production",
+      "options": {
+        "target": "node",
+        "compiler": "tsc",
+        "outputPath": "dist/apps/collab",
+        "main": "apps/collab/src/main.ts",
+        "tsConfig": "apps/collab/tsconfig.app.json",
+        "isolatedConfig": true,
+        "webpackConfig": "apps/collab/webpack.config.js"
+      },
+      "configurations": {
+        "development": {},
+        "production": {}
+      }
+    },
+    "serve": {
+      "executor": "@nx/js:node",
+      "defaultConfiguration": "development",
+      "options": {
+        "buildTarget": "collab:build"
+      },
+      "configurations": {
+        "development": {
+          "buildTarget": "collab:build:development"
+        },
+        "production": {
+          "buildTarget": "collab:build:production"
+        }
+      }
+    },
+    "test": {
+      "executor": "@nx/vitest:test",
+      "outputs": ["{workspaceRoot}/coverage/{projectRoot}/report"],
+      "options": {
+        "configFile": "{projectRoot}/vitest.config.ts",
+        "watch": false
+      }
+    }
+  }
+}

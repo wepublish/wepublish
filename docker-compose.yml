@@ -84,6 +84,7 @@ services:
       NODE_ENV: production
       ADDRESS: 0.0.0.0
       API_URL: http://localhost:4000
+      COLLAB_URL: ws://localhost:4300
     depends_on:
       - api
   database:
@@ -112,6 +113,17 @@ services:
       MEDIA_FALLBACK_URL: ${MEDIA_FALLBACK_URL}
     depends_on:
       - storage
+    networks:
+      - app-tier
+  collab:
+    image: wepublishch/collab:master
+    platform: linux/amd64
+    ports:
+      - '127.0.0.1:4300:4300'
+    environment:
+      API_URL: http://api:4000
+    depends_on:
+      - api
     networks:
       - app-tier
   pgadmin:

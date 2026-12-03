@@ -1168,6 +1168,11 @@
             "exclusive": "Veuillez choisir une date antérieure au {{maximum, P}}"
           }
         }
+      },
+      "collab": {
+        "editing": "{{names}} modifie ce champ",
+        "present": "Modifient aussi : {{names}}",
+        "unavailable": "Collaboration en direct indisponible"
       }
     },
     "errorMessages": {

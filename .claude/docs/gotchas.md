@@ -530,11 +530,7 @@ terminus's `import.meta.resolve` + `await import(...)` — never show up there,
 so unless the peer is listed too, `pnpm deploy` leaves it out and the image
 dies on boot with `No driver (HTTP) has been selected` or _The "<pkg>" package
 is missing_. The API lists two such peers: `@as-integrations/express5`
-(`@nestjs/apollo`) and `@nestjs/axios` (`@nestjs/terminus`). The HTTP adapter
-used to be a third — `@nestjs/core` still declares `@nestjs/platform-express`
-as an optional peer and resolves it through `loadAdapter` — but both apps now
-pass `new NodeAdapter()` to `NestFactory.create`, so the bundle names
-`@nestjs/platform-node` outright. `docker/check-runtime-deps.js` accepts a
+(`@nestjs/apollo`) and `@nestjs/axios` (`@nestjs/terminus`). `docker/check-runtime-deps.js` accepts a
 listed package the bundle never loads when a loaded package declares it as a
 peer (`peerDependencies` or `peerDependenciesMeta`), so they pass the check.
 
@@ -1554,6 +1550,66 @@ subscription past its own flow's last day counts nowhere, though the default
 flow would still message it with that flow off. So switching a flow can move
 the sum (29 → 30 on review02, 2026-11-23); that is correct. Don't count
 elsewhere.
+
+### ⚠️ The collab websocket server: `configureApp`, lockstep versions, unawaited `handleConnection`
+
+`apps/collab` serves Y.js rooms through `@nestjs/websockets` +
+`@nestjs/platform-ws` on the node:http adapter; the gateway lives in
+`libs/collaboration/api`.
+
+- **Every Nest app or spec that loads the gateway must call `configureApp`**
+  ([bootstrap.ts](../../apps/collab/src/bootstrap.ts)) before `init`/`listen`.
+  Without `useWebSocketAdapter(new WsAdapter(...))`, Nest's socket module
+  lazy-loads `@nestjs/platform-socket.io`, which is not installed, and boot
+  fails. `messageParser: () => undefined` stops the adapter from JSON-parsing
+  the binary Y.js frames.
+- **`@nestjs/websockets` and `@nestjs/platform-ws` are pinned exactly to the
+  `@nestjs/core` version** in the catalog. websockets imports
+  `@nestjs/core/internal`, so bumping core alone breaks the gateway at boot.
+- **`handleConnection` is not awaited** (`web-sockets-controller.js` calls
+  `connection.next(args)` without waiting), so a `message` listener attached
+  after an `await` (the auth call to the API) misses the client's first sync
+  frame. Attach listeners synchronously and buffer until auth resolves. With a
+  global request-scoped enhancer, the connect and disconnect hooks also run on
+  fresh gateway instances, so per-connection state belongs in the singleton
+  rooms service and cleanup in `client.on('close')`, never in gateway fields.
+- **`ws` accepts 100 MiB frames by default.** The gateway sets `maxPayload`;
+  do not drop it, and keep it above `CollabLimits.documentBytes`. A frame over
+  `maxPayload` closes with 1009, which y-websocket retries forever, while an
+  oversized document must reach the room's terminal 4413.
+- **Only one collab pod.** Rooms are in memory; see
+  [infrastructure.md](infrastructure.md).
+
+Pinned by `apps/collab/src/bootstrap.spec.ts` (a real WsAdapter app on port 0).
+The version lockstep is unguarded.
+
+---
+
+### ⚠️ A secret form field must carry `.meta({ secret: true })`
+
+Collaborative forms sync every leaf of the form's zod schema to everyone in the
+room. `formLeafPaths` skips only paths marked `.meta({ secret: true })`, so a
+new password or API-key field without it is broadcast in plain text to every
+peer's browser. Grep `SecretField|type: 'password'` when adding one.
+
+---
+
+### ⚠️ Collab seed clientIDs are content hashes, and y-websocket's awareness handler is replaced
+
+[seed.ts](../../libs/form/editor/src/lib/collab/seed.ts) writes each shared
+leaf from a temp doc whose clientID is a SHA-256 of the path plus the encoded
+update. Two peers seeding the same value produce identical structs, so the
+merge is a no-op; a fixed or random clientID either duplicates the text
+("KonzertKonzert") or puts different content under the same (client, clock),
+which corrupts the doc. [websocket-transport.ts](../../libs/form/editor/src/lib/collab/websocket-transport.ts)
+removes `provider._awarenessUpdateHandler`, because y-websocket re-sends every
+remote awareness change too; with tiptap selection updates that echo trips the
+server's 100 frames/s limit and the socket is closed.
+
+**Load-bearing:** `contentClientID` and the replaced awareness handler. Pinned
+by `seed.spec.ts` and `websocket-transport.spec.ts`.
+
+---
 
 ## Adding an entry
 

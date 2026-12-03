@@ -35,7 +35,10 @@ function usePaymentProviderField() {
   const providers = data?.paymentProviders ?? noProviders;
 
   return {
-    options: providers.map(({ id, name }) => ({ value: id, label: name ?? id })),
+    options: providers.map(({ id, name }) => ({
+      value: id,
+      label: name ?? id,
+    })),
     disabled: loading,
     helperText:
       error === undefined ? undefined : <>{humanizeError(error, t)}</>,
@@ -79,6 +82,7 @@ export function PaymentMethodEditForm({
   const [updatePaymentMethod] = useMutation(UpdatePaymentMethodDocument);
   const paymentMethod = useEditForm(paymentMethodView, {
     title: 'paymentMethodList.editTitle',
+    collab: { resource: 'paymentMethod', id: paymentMethodId },
     writePermissions,
     fields: { paymentProviderID },
     load,

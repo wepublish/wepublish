@@ -1,0 +1,18 @@
+{
+  "name": "@wepublish/collab",
+  "private": true,
+  "dependencies": {
+    "@nestjs/common": "catalog:",
+    "@nestjs/core": "catalog:",
+    "@nestjs/platform-node": "catalog:",
+    "@nestjs/platform-ws": "catalog:",
+    "@nestjs/websockets": "catalog:",
+    "@sentry/nestjs": "catalog:",
+    "@sentry/profiling-node": "catalog:",
+    "lib0": "catalog:",
+    "rxjs": "catalog:",
+    "tslib": "catalog:",
+    "y-protocols": "catalog:",
+    "yjs": "catalog:"
+  }
+}

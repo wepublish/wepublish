@@ -18,12 +18,12 @@
 ## Containerization
 
 - **Docker** for local development (`docker-compose.yml`)
-- Multi-stage Dockerfile for all production builds (API, editor, website, media, migration)
+- Multi-stage Dockerfile for all production builds (API, editor, website, media, collab, migration)
 - **MinIO** as S3-compatible object storage for media in local dev
 
-### Runtime dependencies of api, media and editor
+### Runtime dependencies of api, media, collab and editor
 
-pnpm workspace. `apps/api-example`, `apps/media`, `apps/editor` and
+pnpm workspace. `apps/api-example`, `apps/media`, `apps/collab`, `apps/editor` and
 `docker/migration` are the only workspace packages besides the root.
 `docker/migration` holds the runtime dependencies of the migration image
 (`prisma migrate deploy`, seed, changelog sync), and the image ships its
@@ -41,13 +41,39 @@ image boots with `Cannot find module`. Each image build fails fast on that:
 missing and unused entries — a listed peer of a loaded package counts as used,
 which is how lazily loaded optional peers pass (run it locally the same way:
 `node docker/check-runtime-deps.js dist/apps/<app> apps/<app>/package.json`;
-its spec runs with `node --test docker/check-runtime-deps.spec.js`). It only counts double-quoted
+its specs run with `pnpm nx test docker-scripts`; `docker/app-images.spec.js` fails when a workspace app has no base-image manifest `COPY` or no check-runtime-deps line, or when the backend publish workflow and its callers stop building the collab image). It only counts double-quoted
 `require("…")` / `import("…")`, which is how webpack and vite emit externals;
 single-quoted ones are third-party code inlined into the bundle, like
 node-fetch's optional `require('encoding')`. The API's Prisma client is generated inside the deploy
 directory (`prisma generate` resolves `@prisma/client` from the schema's
 location), and pnpm 12.9's unreferenced `.pnpm/@` / `.pnpm/@<scope>` copies are
 deleted after each deploy.
+
+## Collab server (`apps/collab`)
+
+The websocket server for collaborative form editing. It has no database and no
+Prisma: it authenticates every connection (and rechecks every 60 s) by calling
+the API's GraphQL with the client's token, so its only config is `API_URL`
+(the API **base** URL, no `/v1`, the same convention as media and editor;
+collab posts to `<API_URL>/v1`) plus the Sentry vars. Helm sets `API_URL` on the container to the in-cluster
+service `http://<release>-api`, overriding the public `deployment.env.API_URL`.
+The public websocket base URL is `deployment.env.COLLAB_URL` (`wss://…`, no
+`/v1`), which also reaches the editor, whose settings blob hands it to the
+browser as `collabURL`. The server listens only at
+`/v1/collab?room=<resource>[:<id>]`.
+
+**Exactly one pod.** Rooms live in memory, so two pods would split a room
+without any error. `collab.yaml` hard-codes `replicas: 1` with a `Recreate`
+strategy (a rolling update would briefly run two) and has no `replicaCount`
+value; scaling out needs a shared transport first. A deploy drops every
+connection, and the clients reconnect.
+
+**Idle timeouts.** The collab host gets its own `Ingress` with ingress-nginx
+`proxy-read-timeout`/`proxy-send-timeout` of 3600 s (the default 60 s would cut
+quiet sockets), and its OpenShift `Route` gets
+`haproxy.router.openshift.io/timeout: 1h` (the router default is 30 s). Values
+in `routing.*.annotations` override these. The server's 30 s ping keeps a
+socket alive either way.
 
 ## Dragonfly (shared cache)
 
