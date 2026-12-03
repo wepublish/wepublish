@@ -5,7 +5,6 @@ import { NodeAdapter } from '@nestjs/platform-node';
 import { AppModule } from './nestapp/app.module';
 import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
-import { runExampleSeed } from '../prisma/seed';
 
 import { responseBackReference } from '@wepublish/api-token/api';
 import helmet from 'helmet';
@@ -42,6 +41,7 @@ async function bootstrap() {
     const prisma = new PrismaClient({ adapter });
     await prisma.$connect();
     try {
+      const { runExampleSeed } = await import('../prisma/seed');
       await runExampleSeed(prisma);
       Logger.log('Seeding completed successfully');
     } catch (e) {
