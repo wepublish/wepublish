@@ -213,18 +213,25 @@ export class MailSendResolver {
 
   @Permissions(CanSendMailTemplates)
   @Mutation(() => MailSendJobModel, {
-    description: `Manually send a mail template to a single user`,
+    description: `Manually send a mail template to a single user, as an email or a letter`,
   })
   async sendMailTemplateToUser(
     @CurrentUser() session: AuthSession,
     @Args('templateId') templateId: string,
-    @Args('userId') userId: string
+    @Args('userId') userId: string,
+    @Args('channel', {
+      type: () => MailChannel,
+      nullable: true,
+      description: `The channel to send on; an email when left out`,
+    })
+    channel?: MailChannel | null
   ): Promise<MailSendJobModel> {
     return this.withTemplate(
       this.mailSendJobService.sendToUser(
         templateId,
         userId,
-        actorOf(session).userId
+        actorOf(session).userId,
+        channel ?? MailChannel.mail
       )
     );
   }

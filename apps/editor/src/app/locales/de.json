@@ -5295,7 +5295,7 @@
     },
     "mailLog": {
       "title": "Gesendete Mitteilungen",
-      "empty": "Keine E-Mails gefunden.",
+      "empty": "Keine gesendeten Nachrichten gefunden.",
       "sentDate": "Datum",
       "template": "Vorlage",
       "subject": "Betreff",
@@ -5467,8 +5467,14 @@
       "logTitle": "Gesendete Mitteilungen",
       "customOnlyHint": "An einen einzelnen Benutzer können nur benutzerdefinierte Vorlagen gesendet werden.",
       "selectTemplate": "Vorlage auswählen",
-      "send": "Senden",
-      "sent": "E-Mail gesendet",
+      "sendOn": {
+        "mail": "E-Mail senden",
+        "letter": "Brief senden"
+      },
+      "sentOn": {
+        "mail": "E-Mail gesendet",
+        "letter": "Brief übergeben"
+      },
       "title": "E-Mails",
       "titleWithLetters": "Mitteilungen"
     },
