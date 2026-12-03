@@ -664,6 +664,36 @@ describe('MailTemplateService', () => {
 
       expect(result.subject).toBe('Hi Jane — Jahres-Abo');
       expect(result.html).toContain('CHF 10.00');
+      expect(result.attachments).toEqual([]);
+    });
+
+    it('attaches the documents chosen on the draft, filled in with the same data', async () => {
+      const render = vi.fn(async () => [
+        {
+          filename: 'Vertrag.pdf',
+          contentType: 'application/pdf',
+          content: Buffer.from('pdf'),
+        },
+      ]);
+      const service = makeService({}, {}, {}, undefined, { render });
+
+      const result = await service.preview({
+        contextId: 'renewal',
+        subscriptionId: null,
+        subject: 'Hi',
+        html: '<p>Hi</p>',
+        attachmentIds: ['contract'],
+      });
+
+      expect(render).toHaveBeenCalledWith(
+        ['contract'],
+        expect.objectContaining({
+          user: expect.objectContaining({ firstName: 'Jane' }),
+        })
+      );
+      expect(result.attachments).toEqual([
+        { filename: 'Vertrag.pdf', pdf: Buffer.from('pdf').toString('base64') },
+      ]);
     });
   });
 

@@ -56,6 +56,10 @@ query MailTemplatePreview($input: MailTemplatePreviewInput!) {
     subject
     html
     text
+    attachments {
+      filename
+      pdf
+    }
   }
 }
 

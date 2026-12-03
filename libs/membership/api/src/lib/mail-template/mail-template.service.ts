@@ -82,6 +82,7 @@ export interface PreviewResult {
   subject: string;
   html: string;
   text?: string;
+  attachments: { filename: string; pdf: string }[];
 }
 
 @Injectable()
@@ -586,6 +587,8 @@ export class MailTemplateService {
     subject: string;
     html: string;
     text?: string | null;
+    /** Attachments chosen in the editor, possibly not saved yet. */
+    attachmentIds?: string[] | null;
   }): Promise<PreviewResult> {
     const data = await this.buildData(
       input.contextId,
@@ -593,11 +596,21 @@ export class MailTemplateService {
       input.currentUserId
     );
     const composed = composeMail(this.toContent(input), data);
+    // Not caught: a document that cannot be rendered fails the send too, so
+    // the preview says why before anything goes out.
+    const attachments =
+      input.attachmentIds?.length ?
+        await this.attachments.render(input.attachmentIds, data)
+      : [];
 
     return {
       subject: composed.subject,
       html: composed.messageHtml,
       text: composed.message,
+      attachments: attachments.map(({ filename, content }) => ({
+        filename,
+        pdf: content.toString('base64'),
+      })),
     };
   }
 
