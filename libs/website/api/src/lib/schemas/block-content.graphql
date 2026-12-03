@@ -155,6 +155,8 @@ fragment FullMailchimpFormBlock on MailchimpFormBlock {
   doubleOptIn
   buttonColor
   buttonFontColor
+  title
+  lead
   submitButtonLabel
   successUrl
   steps {

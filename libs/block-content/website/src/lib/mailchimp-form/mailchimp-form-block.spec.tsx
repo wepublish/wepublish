@@ -96,6 +96,45 @@ describe('MailchimpFormBlock', () => {
     ).toHaveAttribute('type', 'submit');
   });
 
+  it('keeps the title and lead above every step', async () => {
+    const { user } = renderForm(
+      mockMailchimpFormBlock({
+        title: 'Newsletter abonnieren',
+        lead: 'Wir senden dir zwei Mal im Monat Updates.',
+        steps: [
+          mockMailchimpFormStep({ inputs: [emailField] }),
+          mockMailchimpFormStep({ inputs: [nameField] }),
+        ],
+      }),
+      [subscribe({ mergeFields: { FNAME: '' } })]
+    );
+
+    const expectHeader = () => {
+      expect(
+        screen.getByRole('heading', { name: 'Newsletter abonnieren' })
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText('Wir senden dir zwei Mal im Monat Updates.')
+      ).toBeInTheDocument();
+    };
+
+    expectHeader();
+
+    await user.type(emailInput(), EMAIL);
+    await user.click(
+      screen.getByRole('button', { name: t('newsletter.next') })
+    );
+    await screen.findByRole('textbox', { name: nameField.label ?? '' });
+
+    expectHeader();
+  });
+
+  it('shows no heading without a title', () => {
+    renderForm(mockMailchimpFormBlock());
+
+    expect(screen.queryByRole('heading')).not.toBeInTheDocument();
+  });
+
   it('renders its buttons with the website builder Button', () => {
     const ContextButton = ({ children, type }: BuilderButtonProps) => (
       <button

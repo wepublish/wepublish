@@ -690,6 +690,8 @@
         "interestsPlaceholder": "Choisir des intérêts",
         "autoFocus": "Focus automatique",
         "doubleOptIn": "Double opt-in",
+        "title": "Titre",
+        "lead": "Texte",
         "submitButtonLabel": "Libellé du bouton d’inscription",
         "buttonColor": "Couleur du bouton",
         "buttonFontColor": "Couleur du texte du bouton",

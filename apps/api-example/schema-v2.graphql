@@ -3567,6 +3567,7 @@ type MailchimpFormBlock implements BaseBlock {
   disabled: Boolean
   doubleOptIn: Boolean
   interests: [String!]!
+  lead: String
   listId: String
 
   """Whether the block should display."""
@@ -3581,6 +3582,7 @@ type MailchimpFormBlock implements BaseBlock {
   The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows.
   """
   timing: BlockTiming
+  title: String
   type: BlockType!
 }
 
@@ -3593,6 +3595,7 @@ input MailchimpFormBlockInput {
   disabled: Boolean
   doubleOptIn: Boolean
   interests: [String!]! = []
+  lead: String
   listId: String
   steps: [MailchimpFormStepInput!]! = []
   submitButtonLabel: String
@@ -3604,6 +3607,7 @@ input MailchimpFormBlockInput {
   The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows.
   """
   timing: BlockTimingInput
+  title: String
 }
 
 type MailchimpFormFieldConfig {

@@ -223,12 +223,14 @@ export const MailchimpFormBlock = ({
   buttonColor,
   buttonFontColor,
   submitButtonLabel,
+  title,
+  lead,
   steps,
   successUrl,
   successPage,
 }: BuilderMailchimpFormBlockProps) => {
   const {
-    elements: { Button },
+    elements: { Button, H4 },
   } = useWebsiteBuilder();
   const [addMailchimpContact] = useMutation(AddMailchimpContactDocument);
   const { t } = useTranslation();
@@ -460,6 +462,9 @@ export const MailchimpFormBlock = ({
 
   return (
     <Wrapper className={className}>
+      {title && <H4 component="h2">{title}</H4>}
+      {lead && <Typography variant="body1">{lead}</Typography>}
+
       <Form onSubmit={handleSubmit}>
         {error && <Alert severity="error">{error}</Alert>}
 
