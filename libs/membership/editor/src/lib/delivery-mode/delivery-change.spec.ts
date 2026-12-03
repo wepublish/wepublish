@@ -40,6 +40,16 @@ describe('describeDeliveryChange', () => {
     );
   });
 
+  it('shows a note written by hand as it was written', () => {
+    expect(
+      describeDeliveryChange(
+        t,
+        { origin: 'userChoice', reason: 'am Telefon, 3.12.' },
+        formatDate
+      )
+    ).toBe('deliveryMode.origin.userChoice · am Telefon, 3.12.');
+  });
+
   it('leaves out what is not known', () => {
     expect(
       describeDeliveryChange(

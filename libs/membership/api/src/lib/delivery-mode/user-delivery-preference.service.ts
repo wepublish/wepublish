@@ -40,6 +40,12 @@ const channelWhere = (channel: MailChannel): Prisma.UserWhereInput =>
     }
   : { deliveryPreference: { is: { channel } } };
 
+/** A channel the person asked for themselves, other than the one given. */
+const ownChoiceElsewhere = (channel: MailChannel) => ({
+  origin: DeliveryPreferenceOrigin.userChoice,
+  channel: { not: channel },
+});
+
 const searchWhere = (search: string): Prisma.UserWhereInput => ({
   OR: (['name', 'firstName', 'email'] as const).map(field => ({
     [field]: { contains: search, mode: 'insensitive' as const },
@@ -65,7 +71,8 @@ const changedByInclude = {
 
 /**
  * Which way a user's automated subscription mails go. No row means mail; a
- * row is written by an admin (manual) or by confirming a suggestion.
+ * row is written by an admin (manual, or userChoice when the person asked for
+ * the channel) or by confirming a suggestion.
  */
 @Injectable()
 export class UserDeliveryPreferenceService {
@@ -126,8 +133,9 @@ export class UserDeliveryPreferenceService {
   }
 
   /**
-   * Switch everyone in an audience, one decision per person. Those without a
-   * usable address are left as they are when moving to letters.
+   * Switch everyone in an audience, one decision per person. Left as they are:
+   * those who asked for another channel themselves, and those without a
+   * usable address when moving to letters.
    */
   async setForAudience(
     audience: MailAudienceInput,
@@ -142,6 +150,7 @@ export class UserDeliveryPreferenceService {
     let userCount = 0;
     let changed = 0;
     let skippedWithoutAddress = 0;
+    let skippedUserChoice = 0;
 
     for (;;) {
       // The letter channel resolves one row per person, whatever the audience.
@@ -156,8 +165,27 @@ export class UserDeliveryPreferenceService {
         break;
       }
 
+      // What a person asked for themselves is not for a filter to undo; it
+      // takes a deliberate change on their own page.
+      const ownChoice = new Set(
+        (
+          await this.prisma.userDeliveryPreference.findMany({
+            where: {
+              userId: { in: page.map(({ user }) => user.id) },
+              ...ownChoiceElsewhere(channel),
+            },
+            select: { userId: true },
+          })
+        ).map(({ userId }) => userId)
+      );
+
       for (const { user } of page) {
         userCount++;
+
+        if (ownChoice.has(user.id)) {
+          skippedUserChoice++;
+          continue;
+        }
 
         if (channel === MailChannel.letter && !canReceiveLetters(user)) {
           skippedWithoutAddress++;
@@ -185,12 +213,13 @@ export class UserDeliveryPreferenceService {
         userCount,
         changed,
         skippedWithoutAddress,
+        skippedUserChoice,
         changedByUserId: changedBy.userId,
         changedByApiTokenId: changedBy.apiTokenId,
       },
     });
 
-    return { changed, skippedWithoutAddress };
+    return { changed, skippedWithoutAddress, skippedUserChoice };
   }
 
   /** Every channel with its people, the default one first. */
@@ -294,15 +323,19 @@ export class UserDeliveryPreferenceService {
     audience: MailAudienceInput,
     channel: MailChannel
   ): Promise<DeliveryModeAudiencePreview> {
-    const [userCount, withoutAddressCount, segments] = await Promise.all([
-      this.recipients.countUsers(audience),
-      channel === MailChannel.letter ?
-        this.recipients.countWithoutAddress(audience, MailChannel.letter)
-      : Promise.resolve(0),
-      this.recipients.countUsersBySegment(audience),
-    ]);
+    const [userCount, withoutAddressCount, userChoiceCount, segments] =
+      await Promise.all([
+        this.recipients.countUsers(audience),
+        channel === MailChannel.letter ?
+          this.recipients.countWithoutAddress(audience, MailChannel.letter)
+        : Promise.resolve(0),
+        this.recipients.countUsers(audience, {
+          deliveryPreference: { is: ownChoiceElsewhere(channel) },
+        }),
+        this.recipients.countUsersBySegment(audience),
+      ]);
 
-    return { userCount, withoutAddressCount, segments };
+    return { userCount, withoutAddressCount, userChoiceCount, segments };
   }
 
   private async store(

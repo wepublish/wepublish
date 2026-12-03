@@ -3,6 +3,23 @@ import type { TFunction } from 'i18next';
 /** `emailQuality:dead` → `emailQuality_dead`: a colon would be a namespace to i18next. */
 export const reasonKey = (reason: string) => reason.replace(':', '_');
 
+/**
+ * The reasons the api writes itself. Anything else is a note an admin typed
+ * and is shown as written.
+ */
+const KNOWN_REASONS = new Set([
+  'emailQuality:dead',
+  'emailQuality:active',
+  'placeholderEmail',
+  'bulk',
+  'kept',
+]);
+
+export const describeReason = (t: TFunction, reason: string) =>
+  KNOWN_REASONS.has(reason) ?
+    t(`deliveryMode.reason.${reasonKey(reason)}`)
+  : reason;
+
 export type DeliveryChange = {
   origin?: string | null;
   reason?: string | null;
@@ -27,7 +44,7 @@ export function describeDeliveryChange(
 
   return [
     t(`deliveryMode.origin.${origin}`),
-    reason && t(`deliveryMode.reason.${reasonKey(reason)}`),
+    reason && describeReason(t, reason),
     changedAt && formatDate(changedAt),
     changedBy &&
       [changedBy.firstName, changedBy.name].filter(Boolean).join(' '),

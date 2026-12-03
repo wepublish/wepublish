@@ -122,20 +122,197 @@ describe('UserDeliveryChannelControls', () => {
     expect(pill('letter').querySelector('svg')).toBeTruthy();
   });
 
-  it('switches by clicking the other pill', () => {
+  const dialog = () => within(screen.getByRole('dialog'));
+  const openSwitchTo = (channel: string) =>
+    fireEvent.click(
+      screen.getByRole('button', { name: `deliveryMode.channel.${channel}` })
+    );
+  // The wish names the channel it is for: «User wünscht: Brief».
+  const basis = (name: string) =>
+    dialog().getByRole('radio', {
+      name:
+        name === 'userChoice' ?
+          /^deliveryChannel\.change\.basis\.userChoice:\{"channel":/
+        : `deliveryChannel.change.basis.${name}`,
+    }) as HTMLInputElement;
+  const wishButton = (channel: string) =>
+    screen.getByRole('button', {
+      name: `deliveryChannel.user.basis.userChoice:{"channel":"deliveryMode.channel.${channel}"}`,
+    });
+  const confirmButton = (name = 'confirm') =>
+    dialog().getByRole('button', {
+      name: `deliveryChannel.change.${name}`,
+    }) as HTMLButtonElement;
+
+  it('asks before switching: a click on the other pill changes nothing yet', () => {
     renderControls();
 
     // Only the other pill invites a click (pointer, hover tint).
     expect(pill('letter').className).toMatch(/MuiChip-clickable/);
     expect(pill('mail').className).not.toMatch(/MuiChip-clickable/);
-    fireEvent.click(
-      screen.getByRole('button', { name: 'deliveryMode.channel.letter' })
-    );
+    openSwitchTo('letter');
+
+    expect(mutate).not.toHaveBeenCalled();
+    expect(
+      dialog().getByText(
+        'deliveryChannel.change.title:{"channel":"deliveryMode.channel.letter"}'
+      )
+    ).toBeTruthy();
+    // Whose decision it is has to be said; nothing is assumed.
+    expect(basis('userChoice').checked).toBe(false);
+    expect(basis('manual').checked).toBe(false);
+    expect(confirmButton().disabled).toBe(true);
+  });
+
+  it('changes nothing when the dialog is left', () => {
+    renderControls();
+    openSwitchTo('letter');
+
+    fireEvent.click(dialog().getByRole('button', { name: 'cancel' }));
+
+    expect(mutate).not.toHaveBeenCalled();
+  });
+
+  it('switches as a decision of the editors', () => {
+    renderControls();
+    openSwitchTo('letter');
+
+    fireEvent.click(basis('manual'));
+    fireEvent.click(confirmButton());
 
     expect(mutate).toHaveBeenCalledWith(
       'SetUserDeliveryMode',
       expect.objectContaining({
-        variables: { userId: 'u1', channel: 'letter' },
+        variables: {
+          userId: 'u1',
+          channel: 'letter',
+          userChoice: false,
+          reason: null,
+        },
+      })
+    );
+  });
+
+  it("records the switch as the person's own wish, with a note", () => {
+    renderControls();
+    openSwitchTo('letter');
+
+    // The wish is worded for the channel being switched to.
+    expect(
+      dialog().getByRole('radio', {
+        name: 'deliveryChannel.change.basis.userChoice:{"channel":"deliveryMode.channel.letter"}',
+      })
+    ).toBeTruthy();
+    fireEvent.click(basis('userChoice'));
+    fireEvent.change(
+      dialog().getByRole('textbox', { name: 'deliveryChannel.change.note' }),
+      { target: { value: ' am Telefon ' } }
+    );
+    fireEvent.click(confirmButton());
+
+    expect(mutate).toHaveBeenCalledWith(
+      'SetUserDeliveryMode',
+      expect.objectContaining({
+        variables: {
+          userId: 'u1',
+          channel: 'letter',
+          userChoice: true,
+          reason: 'am Telefon',
+        },
+      })
+    );
+  });
+
+  it('warns before a channel the person asked for is taken away', () => {
+    currentPreference = preference({ channel: 'letter', origin: 'userChoice' });
+    renderControls();
+    openSwitchTo('mail');
+
+    expect(
+      dialog().getByText(
+        'deliveryChannel.change.overridesUserChoice:{"channel":"deliveryMode.channel.letter"}'
+      )
+    ).toBeTruthy();
+  });
+
+  it('has no such warning for a channel set by the editors', () => {
+    currentPreference = preference({ channel: 'letter', origin: 'manual' });
+    renderControls();
+    openSwitchTo('mail');
+
+    expect(
+      dialog().queryByText(/deliveryChannel\.change\.overridesUserChoice/)
+    ).toBeNull();
+  });
+
+  it('says in the dialog when email will not reach the person', () => {
+    currentPreference = preference({ channel: 'letter', emailSegment: 'dead' });
+    renderControls();
+    openSwitchTo('mail');
+
+    expect(
+      dialog().getByText(
+        'deliveryChannel.user.emailUnreachable:{"segment":"mailSend.emailSegments.dead"}'
+      )
+    ).toBeTruthy();
+  });
+
+  it("shows that the channel is the person's own wish", () => {
+    currentPreference = preference({ channel: 'letter', origin: 'userChoice' });
+    renderControls();
+
+    expect(wishButton('letter')).toBeTruthy();
+  });
+
+  it('records a wish for the channel the person is on already', () => {
+    currentPreference = preference({ channel: 'letter', origin: 'suggestion' });
+    renderControls();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'deliveryChannel.user.basis.record' })
+    );
+
+    expect(
+      dialog().getByText(
+        'deliveryChannel.change.basisTitle:{"channel":"deliveryMode.channel.letter"}'
+      )
+    ).toBeTruthy();
+    fireEvent.click(basis('userChoice'));
+    fireEvent.click(confirmButton('save'));
+
+    expect(mutate).toHaveBeenCalledWith(
+      'SetUserDeliveryMode',
+      expect.objectContaining({
+        variables: {
+          userId: 'u1',
+          channel: 'letter',
+          userChoice: true,
+          reason: null,
+        },
+      })
+    );
+  });
+
+  it('takes a wish back without switching', () => {
+    currentPreference = preference({ channel: 'letter', origin: 'userChoice' });
+    renderControls();
+
+    fireEvent.click(wishButton('letter'));
+    // What is recorded now is no change: only the other answer can be saved.
+    expect(basis('userChoice').checked).toBe(true);
+    expect(confirmButton('save').disabled).toBe(true);
+    fireEvent.click(basis('manual'));
+    fireEvent.click(confirmButton('save'));
+
+    expect(mutate).toHaveBeenCalledWith(
+      'SetUserDeliveryMode',
+      expect.objectContaining({
+        variables: {
+          userId: 'u1',
+          channel: 'letter',
+          userChoice: false,
+          reason: null,
+        },
       })
     );
   });
@@ -154,13 +331,15 @@ describe('UserDeliveryChannelControls', () => {
     renderControls();
 
     expect(pill('letter').className).toMatch(/MuiChip-filled/);
-    fireEvent.click(
-      screen.getByRole('button', { name: 'deliveryMode.channel.mail' })
-    );
+    openSwitchTo('mail');
+    fireEvent.click(basis('manual'));
+    fireEvent.click(confirmButton());
 
     expect(mutate).toHaveBeenCalledWith(
       'SetUserDeliveryMode',
-      expect.objectContaining({ variables: { userId: 'u1', channel: 'mail' } })
+      expect.objectContaining({
+        variables: expect.objectContaining({ userId: 'u1', channel: 'mail' }),
+      })
     );
   });
 
