@@ -153,6 +153,17 @@ function SendMailToUserPanel({ userId }: SendMailToUserPanelProps) {
           </RadioGroup>
         )}
 
+        <Button
+          sx={{ flexShrink: 0 }}
+          startIcon={<MdSend />}
+          variant="text"
+          disabled={!templateId}
+          loading={loading}
+          onClick={onSend}
+        >
+          {t(`userMail.sendOn.${channel}`)}
+        </Button>
+
         {/* The field fills what is left, and takes a row of its own before it
             gets too narrow to read. */}
         <Box sx={{ flex: '1 1 220px', minWidth: 0 }}>
@@ -167,17 +178,6 @@ function SendMailToUserPanel({ userId }: SendMailToUserPanelProps) {
             onChange={setTemplateId}
           />
         </Box>
-
-        <Button
-          sx={{ flexShrink: 0 }}
-          startIcon={<MdSend />}
-          variant="text"
-          disabled={!templateId}
-          loading={loading}
-          onClick={onSend}
-        >
-          {t(`userMail.sendOn.${channel}`)}
-        </Button>
       </Stack>
     </Stack>
   );
