@@ -958,6 +958,53 @@ describe('SubscriptionPaymentsService', () => {
     expect(status.errorCode).toBe('payment-provider-error');
   });
 
+  it('sends no renewal mail while the provider is still confirming an off-session charge', async () => {
+    prismaMock.payment.create = vi.fn().mockResolvedValue({
+      id: 'pay-1',
+      paymentMethodID: 'mollie-method',
+      invoiceID: 'invoice-1',
+    });
+    prismaMock.payment.update = vi.fn();
+    const paymentProvider = {
+      createIntent: vi.fn().mockResolvedValue({
+        intentID: 'tr_1',
+        intentSecret: '',
+        intentData: '{}',
+        state: 'processing',
+      }),
+    };
+    const renewalFailed: Action = {
+      type: SubscriptionEvent.RENEWAL_FAILED,
+      daysAwayFromEnding: null,
+      mailTemplateId: 'failed-template',
+    };
+
+    const status = await subscriptionService['offSessionPayment'](
+      {
+        id: 'invoice-1',
+        paidAt: null,
+        canceledAt: null,
+        currency: Currency.CHF,
+        subscription: {
+          id: 'sub-1',
+          memberPlan: mockMemberPlan,
+          paymentMethod: { id: 'mollie-method', paymentProviderID: 'mollie' },
+          user: {
+            ...mockUser,
+            paymentProviderCustomers: [
+              { paymentProviderID: 'mollie', customerID: 'cst_1' },
+            ],
+          },
+        },
+      } as never,
+      paymentProvider as never,
+      [renewalFailed]
+    );
+
+    expect(status.action).toBeUndefined();
+    expect(prismaMock.invoice.update).not.toHaveBeenCalled();
+  });
+
   it('checkInvoiceState notifies that the invoice is paid after checking its payments', async () => {
     const mockInvoice = {
       id: 'invoice-1',

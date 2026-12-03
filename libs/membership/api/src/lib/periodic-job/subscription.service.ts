@@ -673,6 +673,10 @@ export class SubscriptionService {
         };
       }
 
+      if (IN_FLIGHT_PAYMENT_STATES.includes(intent.state)) {
+        return { action: undefined, errorCode: '' };
+      }
+
       return {
         action: renewalFailedAction,
         errorCode: 'user-action-required',

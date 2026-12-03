@@ -347,6 +347,38 @@ describe('MolliePaymentProvider', () => {
     });
   });
 
+  describe('createIntent for a stored customer', () => {
+    it('keeps a recurring charge Mollie is still confirming instead of opening a checkout', async () => {
+      const client = {
+        customers: { create: vi.fn() },
+        payments: { create: vi.fn() },
+        customerPayments: {
+          create: vi.fn().mockResolvedValue({
+            id: 'tr_recurring',
+            status: 'pending',
+            getCheckoutUrl: () => null,
+          }),
+        },
+      };
+      vi.spyOn(mollieOffSession, 'getMollieGateway').mockResolvedValue(
+        client as any
+      );
+
+      const intent = await mollieOffSession.createIntent({
+        ...defaultCreatePaymentIntentProps,
+        saveCustomer: false,
+        customerID: 'cst_1',
+      });
+
+      expect(intent).toMatchObject({
+        intentID: 'tr_recurring',
+        state: PaymentState.processing,
+      });
+      expect(client.payments.create).not.toHaveBeenCalled();
+      expect(client.customers.create).not.toHaveBeenCalled();
+    });
+  });
+
   describe('createGatewayIntent', () => {
     it('should return payment url for offsession', async () => {
       expect(
