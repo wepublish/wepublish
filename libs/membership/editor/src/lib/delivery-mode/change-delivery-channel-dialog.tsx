@@ -56,7 +56,7 @@ export type ChangeDeliveryChannelDialogProps = {
 /**
  * The step between a click and a changed channel: it says what changes, asks
  * whose decision it is, and warns before a person's own wish is undone.
- * Mounted only while open, so every opening starts unanswered.
+ * Mounted only while open, so every opening starts afresh.
  */
 export function ChangeDeliveryChannelDialog({
   current,
@@ -67,9 +67,13 @@ export function ChangeDeliveryChannelDialog({
 }: ChangeDeliveryChannelDialogProps) {
   const { t } = useTranslation();
   const switching = target !== current.channel;
-  const recorded = BASES.find(basis => basis === current.origin) ?? null;
+  // Whatever else put the person on their channel, no wish is known.
+  const recorded: Basis =
+    current.origin === DeliveryPreferenceOrigin.UserChoice ?
+      DeliveryPreferenceOrigin.UserChoice
+    : DeliveryPreferenceOrigin.Manual;
   // A switch is a new decision and has to be answered; changing only whose
-  // decision it is starts from what is recorded.
+  // decision it is starts from what holds now.
   const [basis, setBasis] = useState<Basis | null>(switching ? null : recorded);
   const [note, setNote] = useState('');
 
