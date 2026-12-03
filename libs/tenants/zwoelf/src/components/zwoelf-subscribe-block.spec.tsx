@@ -22,7 +22,6 @@ import { t } from 'i18next';
 
 import { zwoelfTenant } from '../zwoelf-tenant';
 import {
-  ZWOELF_SHOP_URL,
   ZwoelfSubscribeBlock,
   zwoelfSubscribeExtras,
 } from './zwoelf-subscribe-block';
@@ -287,7 +286,7 @@ describe('ZwoelfSubscribeBlock', () => {
 
     expect(
       screen.getByRole('link', { name: 'Weiter zum Geschenk-Shop' })
-    ).toHaveAttribute('href', ZWOELF_SHOP_URL);
+    ).toHaveAttribute('href', 'https://shop.zwoelf.ch/products/geschenkabo');
     expect(planHeading()).not.toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'Weiter' })
