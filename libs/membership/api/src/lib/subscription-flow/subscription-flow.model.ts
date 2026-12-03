@@ -49,6 +49,20 @@ export class SubscriptionInterval {
       'Users in letter mode get this event printed instead of mailed.',
   })
   sendAsLetter!: boolean;
+
+  @Field(() => Int, {
+    nullable: true,
+    description:
+      'RENEWAL_FAILED only: the email about a renewal that keeps failing is repeated every so many days. Null sends it once per invoice.',
+  })
+  mailRepeatDays!: number | null;
+
+  @Field(() => Int, {
+    nullable: true,
+    description:
+      'RENEWAL_FAILED only: the letter about a renewal that keeps failing is repeated every so many days. Null sends it once per invoice.',
+  })
+  letterRepeatDays!: number | null;
 }
 
 @ObjectType({
@@ -154,6 +168,20 @@ export class SubscriptionIntervalCreateInput {
 
   @Field({ nullable: true })
   sendAsLetter?: boolean;
+
+  @Field(() => Int, {
+    nullable: true,
+    description:
+      'RENEWAL_FAILED only. Days between two emails about the same failed renewal; null for once only. Left out, a new event starts at 1 and an update leaves the value.',
+  })
+  mailRepeatDays?: number | null;
+
+  @Field(() => Int, {
+    nullable: true,
+    description:
+      'RENEWAL_FAILED only. Days between two letters about the same failed renewal; null for once only. Left out, a new event starts at once only and an update leaves the value.',
+  })
+  letterRepeatDays?: number | null;
 }
 
 @ArgsType()
@@ -162,6 +190,8 @@ export class SubscriptionIntervalUpdateInput extends PartialType(
     'daysAwayFromEnding',
     'mailTemplateId',
     'sendAsLetter',
+    'mailRepeatDays',
+    'letterRepeatDays',
   ] as const),
   ArgsType
 ) {

@@ -1802,6 +1802,9 @@ model SubscriptionInterval {
   mailTemplateId     String?
   /// Users in letter mode get this event printed; everyone else still gets the mail.
   sendAsLetter       Boolean           @default(false)
+  /// RENEWAL_FAILED only: a failed renewal is charged again every night; the message about it is repeated every so many days on this channel. Null sends it once per invoice.
+  mailRepeatDays     Int?              @db.SmallInt
+  letterRepeatDays   Int?              @db.SmallInt
 
   subscriptionFlow   SubscriptionFlow @relation(fields: [subscriptionFlowId], references: [id], onDelete: Cascade)
   subscriptionFlowId String
