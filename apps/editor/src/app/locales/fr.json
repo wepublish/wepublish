@@ -1989,6 +1989,20 @@
       },
       "channels": "Canaux de distribution",
       "noLetterVersion": "Ce modèle n’a pas de version lettre. Ajoutez-la dans le modèle pour que les personnes au canal lettre reçoivent ce message imprimé ; d’ici là, elles reçoivent l’e-mail.",
+      "repeat": {
+        "group": "Répétition du message",
+        "mode": "Une fois ou répété",
+        "once": "Une seule fois",
+        "repeated": "Répéter",
+        "every": "tous les",
+        "days": "jours",
+        "daysLabel": "Jours entre deux messages",
+        "hint": "Le prélèvement est retenté chaque nuit jusqu’à ce que la facture soit payée ou l’abonnement désactivé. Vous définissez ici, pour chaque canal de distribution, à quel intervalle le message correspondant repart. « Une seule fois » signifie un message par facture. « Tous les 1 jours » signifie chaque nuit."
+      },
+      "autoCharge": {
+        "none": "N’est jamais envoyé dans ce flux : aucun de ses moyens de paiement ne prélève automatiquement les renouvellements. Cela dépend de l’option « Paiements hors session » du prestataire de paiement (Intégrations).",
+        "some": "Ne part que pour les abonnements prélevés automatiquement (c.-à-d. « Paiements hors session » activé chez le prestataire de paiement)."
+      },
       "sendAsLetterHint": "L’e-mail part toujours. Si la lettre est cochée, les personnes au canal lettre reçoivent ce message imprimé au lieu de l’e-mail.",
       "noMailSentSelectNow": "Ne pas envoyer d’e-mail"
     },
@@ -3011,7 +3025,6 @@
         "guestCommenting": "Autoriser les commentaires des utilisateur·trice·s non authentifié·e·s.",
         "guestCommentRating": "Autoriser les votes des utilisateur·trice·s non authentifié·e·s sur les commentaires.",
         "guestPollVote": "Autoriser les votes des utilisateur·trice·s non authentifié·e·s pour les sondages.",
-        "invoiceReminders": "Nombre de rappels de paiement par facture (un rappel par jour).",
         "subscriptionUpgradeModel": "Lorsque cette option est activée, une mise à niveau facture toujours la différence entre le prix du nouveau plan et celui du plan actuel, quel que soit le temps restant dans la période en cours. Lorsqu’elle est désactivée, seul le solde restant (au prorata) non utilisé de la période en cours est crédité.",
         "feedPaywalledContent": "Les articles gratuits figurent toujours dans les flux avec leur texte intégral. Ce réglage concerne les articles derrière un paywall actif. Les flux sont lus notamment par la Banque de données suisse des médias (SMD) et les lecteurs de flux ; les changements apparaissent en dix minutes au plus.",
         "sessionTtlDays": "Combien de temps une connexion reste valable avant de devoir se reconnecter. S’applique dès la prochaine connexion ; les sessions ouvertes gardent leur durée.",
@@ -3210,7 +3223,7 @@
         },
         "renewal_failed": {
           "short": "Le prélèvement a échoué.",
-          "description": "Part lorsque le prélèvement automatique du renouvellement échoue – carte de crédit expirée, données de paiement manquantes ou paiement nécessitant une confirmation de la personne.",
+          "description": "Part lorsque le prélèvement automatique du renouvellement échoue – carte de crédit expirée, données de paiement manquantes ou paiement nécessitant une confirmation de la personne. Ne concerne que les moyens de paiement dont le prestataire de paiement a activé « Paiements hors session » ; pour tous les autres (une facture, par exemple), rien n’est jamais prélevé et ce message n’est jamais envoyé. Le prélèvement est retenté chaque nuit ; la fréquence de répétition du message se règle par canal de distribution.",
           "example": "« Votre paiement n’a pas abouti – merci de vérifier votre moyen de paiement. »"
         },
         "deactivation_by_user": {
@@ -4308,7 +4321,7 @@
         "bexioInvoiceTitleNewMembership": "Titre de la facture (Nouvelle adhésion)",
         "bexioInvoiceTitleRenewalMembership": "Titre de la facture (Renouvellement d’adhésion)",
         "typeInfo": "Le service de paiement auquel cette intégration est reliée. Il est défini lors de la création et ne peut pas être modifié.",
-        "offSessionPaymentsInfo": "Si activé, We.Publish débite automatiquement les renouvellements d’abonnement sur le moyen de paiement enregistré, sans nouveau paiement. N’activez cette option que si le prestataire prend en charge les paiements récurrents.",
+        "offSessionPaymentsInfo": "Si activé, We.Publish débite automatiquement les renouvellements d’abonnement sur le moyen de paiement enregistré, sans nouveau paiement. N’activez cette option que si le prestataire prend en charge les paiements récurrents. Ce n’est qu’avec cette option qu’un prélèvement peut échouer : le message « Échec du renouvellement » des flux d’abonnement ne part que pour les moyens de paiement d’un prestataire où elle est activée.",
         "apiKeyInfo": "La clé API secrète de votre compte auprès du prestataire de paiement, p. ex. dans le tableau de bord Stripe sous « Développeurs » → « Clés API ». Par sécurité, une clé enregistrée n’est plus affichée.",
         "webhookEndpointSecretInfo": "Confirme que les notifications de paiement (webhooks) proviennent bien du prestataire. Pour Stripe, copiez le Signing Secret (whsec_…) de votre endpoint webhook. Pour Payrexx et Mollie, choisissez un mot de passe aléatoire ; pour Payrexx, ajoutez-le aussi à l’URL du webhook sous la forme ?key=….",
         "methodsInfo": "Les moyens de paiement proposés lors du paiement. Ne sélectionnez que ceux qui sont activés dans votre compte auprès du prestataire.",

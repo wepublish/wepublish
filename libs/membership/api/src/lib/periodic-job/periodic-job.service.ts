@@ -1254,6 +1254,17 @@ export class PeriodicJobService {
     const { subscription, items, subscriptionPeriods, ...invoice } =
       invoiceToCharge;
 
+    if (
+      !(await this.invoiceDelivery.isRepeatDue(
+        mailAction.action,
+        user,
+        invoice.id,
+        periodicJobRunObject.date
+      ))
+    ) {
+      return;
+    }
+
     await this.sendTemplateMail(
       mailAction.action,
       user,

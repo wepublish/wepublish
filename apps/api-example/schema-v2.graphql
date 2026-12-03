@@ -4481,7 +4481,23 @@ type Mutation {
   ): [SubscriptionFlowModel!]!
 
   """Create a subscription interval"""
-  createSubscriptionInterval(daysAwayFromEnding: Int, event: SubscriptionEvent!, mailTemplateId: String, sendAsLetter: Boolean, subscriptionFlowId: String!): [SubscriptionFlowModel!]!
+  createSubscriptionInterval(
+    daysAwayFromEnding: Int
+    event: SubscriptionEvent!
+
+    """
+    RENEWAL_FAILED only. Days between two letters about the same failed renewal; null for once only. Left out, a new event starts at once only and an update leaves the value.
+    """
+    letterRepeatDays: Int
+
+    """
+    RENEWAL_FAILED only. Days between two emails about the same failed renewal; null for once only. Left out, a new event starts at 1 and an update leaves the value.
+    """
+    mailRepeatDays: Int
+    mailTemplateId: String
+    sendAsLetter: Boolean
+    subscriptionFlowId: String!
+  ): [SubscriptionFlowModel!]!
 
   """Sets up the sync provider. Only possible while none is configured."""
   createSyncProviderSetting(enabled: Boolean, id: String!, mailchimp_apiKey: String, mailchimp_defaultInterestGroupIds: [String!], mailchimp_extensions: JSONObject, mailchimp_interestGroupMappings: [JSONObject!], mailchimp_listId: String, mailchimp_mergeFieldMappings: [JSONObject!], name: String, type: SyncProviderType!): SettingSyncProvider!
@@ -5268,7 +5284,22 @@ type Mutation {
   ): [SubscriptionFlowModel!]!
 
   """Update an existing subscription interval"""
-  updateSubscriptionInterval(daysAwayFromEnding: Int, id: String!, mailTemplateId: String, sendAsLetter: Boolean): [SubscriptionFlowModel!]!
+  updateSubscriptionInterval(
+    daysAwayFromEnding: Int
+    id: String!
+
+    """
+    RENEWAL_FAILED only. Days between two letters about the same failed renewal; null for once only. Left out, a new event starts at once only and an update leaves the value.
+    """
+    letterRepeatDays: Int
+
+    """
+    RENEWAL_FAILED only. Days between two emails about the same failed renewal; null for once only. Left out, a new event starts at 1 and an update leaves the value.
+    """
+    mailRepeatDays: Int
+    mailTemplateId: String
+    sendAsLetter: Boolean
+  ): [SubscriptionFlowModel!]!
 
   """
   Data correction: moves a subscription that is still on fromPaymentMethodId to toPaymentMethodId and changes nothing else. Unlike updateSubscription it also takes deactivated subscriptions and never touches invoices, periods or the payment provider. Returns whether it moved the subscription; swap the payment methods to undo it.
@@ -5995,6 +6026,11 @@ enum PaymentPeriodicity {
 type PaymentProvider {
   id: String!
   name: String
+
+  """
+  Renewals are charged to the saved means of payment without the subscriber. Only then is there a charge that can fail, and with it the RENEWAL_FAILED message of a subscription flow.
+  """
+  offSessionPayments: Boolean!
 }
 
 type PaymentProviderCustomer {
@@ -8805,6 +8841,16 @@ type SubscriptionInterval {
   daysAwayFromEnding: Int
   event: SubscriptionEvent!
   id: String!
+
+  """
+  RENEWAL_FAILED only: the letter about a renewal that keeps failing is repeated every so many days. Null sends it once per invoice.
+  """
+  letterRepeatDays: Int
+
+  """
+  RENEWAL_FAILED only: the email about a renewal that keeps failing is repeated every so many days. Null sends it once per invoice.
+  """
+  mailRepeatDays: Int
   mailTemplate: MailTemplateRef
 
   """Users in letter mode get this event printed instead of mailed."""

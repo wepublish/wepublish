@@ -1,6 +1,7 @@
 fragment FullPaymentProvider on PaymentProvider {
   id
   name
+  offSessionPayments
 }
 
 fragment FullPaymentMethod on PaymentMethod {

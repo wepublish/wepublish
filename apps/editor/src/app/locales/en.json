@@ -1990,6 +1990,20 @@
       },
       "channels": "Delivery channels",
       "noLetterVersion": "This template has no letter version. Add one in the template so people on the letter channel get this message printed; until then they get the email.",
+      "repeat": {
+        "group": "Repeating the message",
+        "mode": "Once or repeated",
+        "once": "Once only",
+        "repeated": "Repeat",
+        "every": "every",
+        "days": "days",
+        "daysLabel": "Days between two messages",
+        "hint": "The charge is tried again every night until the invoice is paid or the subscription is deactivated. Here you set, for each delivery channel, how far apart the message about it goes out again. “Once only” means one message per invoice. “Every 1 days” means every night."
+      },
+      "autoCharge": {
+        "none": "Is never sent in this flow: none of its payment methods charges renewals automatically. That is the “Off-Session Payments” switch of the payment provider (Integrations).",
+        "some": "Only goes to subscriptions that are charged automatically (i.e. “Off-Session Payments” switched on at the payment provider)."
+      },
       "sendAsLetterHint": "The email always goes out. With letter ticked, people on the letter channel get this message printed instead of by email.",
       "noMailSentSelectNow": "Do not send an email"
     },
@@ -3027,7 +3041,6 @@
         "guestCommenting": "Allow guest visitors (not logged in) to write and publish comments on articles.",
         "guestCommentRating": "Allow guest visitors (not logged in) to rate other people's comments.",
         "guestPollVote": "Allow guest visitors (not logged in) to take a vote in polls.",
-        "invoiceReminders": "How many times we will remind the user to pay for the subscription (once per day).",
         "showPendingWhenNotPublished": "This will expose pending articles & pages to the public (and thus also crawlers) even though they have never been published before.",
         "newArticlePeering": "Will not affect already created articles",
         "newArticlePaywall": "Will not affect already created articles",
@@ -3211,7 +3224,7 @@
         },
         "renewal_failed": {
           "short": "Collecting the money failed.",
-          "description": "Goes out when collecting the money for an automatic renewal fails – an expired credit card, missing payment details, or a payment that needs the person to confirm it.",
+          "description": "Goes out when collecting the money for an automatic renewal fails – an expired credit card, missing payment details, or a payment that needs the person to confirm it. Only concerns payment methods whose payment provider has “Off-Session Payments” switched on; for all others (an invoice, for example) nothing is ever charged and this message is never sent. The charge is tried again every night; how often the message is repeated is set per delivery channel.",
           "example": "“Your payment did not go through – please check your payment method.”"
         },
         "deactivation_by_user": {
@@ -4383,7 +4396,7 @@
         "bexioInvoiceTitleNewMembership": "Invoice Title (New Membership)",
         "bexioInvoiceTitleRenewalMembership": "Invoice Title (Renewal Membership)",
         "typeInfo": "The payment service this integration is connected to. It is set when the integration is created and cannot be changed.",
-        "offSessionPaymentsInfo": "When enabled, We.Publish charges subscription renewals automatically to the saved payment method, without the subscriber having to pay again. Only enable it if the provider supports recurring payments.",
+        "offSessionPaymentsInfo": "When enabled, We.Publish charges subscription renewals automatically to the saved payment method, without the subscriber having to pay again. Only enable it if the provider supports recurring payments. Only with this switch is there a charge that can fail: the “Renewal failed” message of the subscription flows only ever goes out for payment methods of a provider that has it switched on.",
         "apiKeyInfo": "The secret API key from your account with the payment provider, e.g. in the Stripe dashboard under «Developers» → «API keys». For security reasons, a saved key is not displayed again.",
         "webhookEndpointSecretInfo": "Confirms that payment notifications (webhooks) really come from the provider. For Stripe, copy the signing secret (whsec_…) of your webhook endpoint. For Payrexx and Mollie, choose a random password; for Payrexx, also add it to the webhook URL as ?key=….",
         "methodsInfo": "Which payment methods are offered at checkout. Only select methods that are activated in your account with the provider.",
