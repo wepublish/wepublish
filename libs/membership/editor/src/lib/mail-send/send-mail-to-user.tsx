@@ -16,6 +16,7 @@ import { useTranslation } from 'react-i18next';
 import { MdSend } from 'react-icons/md';
 import {
   Alert,
+  Box,
   Button,
   FormControlLabel,
   Radio,
@@ -123,41 +124,49 @@ function SendMailToUserPanel({ userId }: SendMailToUserPanelProps) {
         </Alert>
       )}
 
-      {/* One channel is no choice: the panel stays the email panel it was. */}
-      {channels.length > 1 && (
-        <RadioGroup
-          row
-          aria-label={t('mailSend.channel.label')}
-          value={channel}
-          onChange={(_event, value) => pickChannel(value as MailChannel)}
-        >
-          {channels.map(option => (
-            <FormControlLabel
-              key={option.channel}
-              value={option.channel}
-              control={<Radio size="small" />}
-              label={t(option.labelKey)}
-              disabled={outOfReach(option)}
-            />
-          ))}
-        </RadioGroup>
-      )}
-
+      {/* The channel, the template and the send button share one row, which
+          wraps where the card is narrow. */}
       <Stack
-        sx={{ alignItems: 'center' }}
+        sx={{ alignItems: 'center', flexWrap: 'wrap' }}
         direction="row"
         spacing={1.5}
+        useFlexGap
       >
-        <MailTemplateField
-          value={templateId}
-          templates={templates}
-          label={t(`mailSend.templateFor.${channel}`)}
-          channel={channel}
-          // A send without a template is no send.
-          allowNone={false}
-          emptyLabel={t('userMail.selectTemplate')}
-          onChange={setTemplateId}
-        />
+        {/* One channel is no choice: the panel stays the email panel it was. */}
+        {channels.length > 1 && (
+          <RadioGroup
+            row
+            sx={{ flexShrink: 0, flexWrap: 'nowrap' }}
+            aria-label={t('mailSend.channel.label')}
+            value={channel}
+            onChange={(_event, value) => pickChannel(value as MailChannel)}
+          >
+            {channels.map(option => (
+              <FormControlLabel
+                key={option.channel}
+                value={option.channel}
+                control={<Radio size="small" />}
+                label={t(option.labelKey)}
+                disabled={outOfReach(option)}
+              />
+            ))}
+          </RadioGroup>
+        )}
+
+        {/* The field fills what is left, and takes a row of its own before it
+            gets too narrow to read. */}
+        <Box sx={{ flex: '1 1 220px', minWidth: 0 }}>
+          <MailTemplateField
+            value={templateId}
+            templates={templates}
+            label={t(`mailSend.templateFor.${channel}`)}
+            channel={channel}
+            // A send without a template is no send.
+            allowNone={false}
+            emptyLabel={t('userMail.selectTemplate')}
+            onChange={setTemplateId}
+          />
+        </Box>
 
         <Button
           sx={{ flexShrink: 0 }}

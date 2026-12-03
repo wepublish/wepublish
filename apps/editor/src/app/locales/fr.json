@@ -5380,7 +5380,7 @@
     },
     "mailLog": {
       "title": "Messages envoyés",
-      "empty": "Aucun e-mail trouvé.",
+      "empty": "Aucun message envoyé trouvé.",
       "sentDate": "Date",
       "template": "Modèle",
       "subject": "Objet",
