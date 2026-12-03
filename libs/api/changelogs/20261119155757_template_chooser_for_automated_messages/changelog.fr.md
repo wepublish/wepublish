@@ -3,7 +3,7 @@ title: Le modèle d’un message automatique se choisit dans le tableau des mod�
 lead: Le modèle d’un événement de flux ou d’un message de compte ne se choisit plus dans une liste de noms. Un clic sur le champ ouvre le tableau des modèles avec recherche et filtres, pour choisir selon l’usage, l’objet, la description et plus encore.
 ---
 
-- **Où.** Sous « Messages automatiques » : pour chaque événement d’un flux et chaque message « Compte et connexion ».
+- **Où.** Sous « Messages automatiques » : pour chaque événement d’un flux et chaque message sous « Messages liés au compte et à la connexion ».
 - **Ce que vous voyez.** Nom, usage, objet, description et pièces jointes. Si les lettres imprimées sont activées, aussi les canaux de distribution.
 - **Restreint à l’événement.** Le tableau s’ouvre sur les modèles rédigés pour ce type d’événement, par exemple les modèles de facture pour « Création de facture ». « Réinitialiser les filtres » les affiche tous.
 - **La recherche et les filtres** fonctionnent comme dans la liste des modèles de message.

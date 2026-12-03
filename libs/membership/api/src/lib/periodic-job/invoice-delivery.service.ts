@@ -35,15 +35,17 @@ import { describeError } from '@wepublish/utils/api';
 import { startOfDay } from 'date-fns';
 import { SubscriptionEventDictionary } from '../subscription-event-dictionary/subscription-event-dictionary';
 import { Action } from '../subscription-event-dictionary/subscription-event-dictionary.type';
+import { isLegacySubscription } from '../subscription/legacy-subscription';
 
 /**
  * What the invoice-creation mail is told about its delivery: the reader to
  * print it for, if any, and the provider's invoice pdf that goes with it on
- * either channel.
+ * either channel. `mailLogId`: the entry a replacement letter was given when
+ * the held one was taken back.
  */
 export type DeliverySide = Pick<
   MailControllerConfig,
-  'letterRecipient' | 'attachment'
+  'letterRecipient' | 'attachment' | 'mailLogId'
 >;
 
 /** The subscription and invoice a flow mail is about, for the mail log. */
@@ -51,6 +53,9 @@ export type MailTrigger = Pick<
   MailControllerConfig,
   'subscriptionId' | 'invoiceId'
 >;
+
+/** Retry a provider hiccup: only for the nightly run, nobody waits on it. */
+export type MailRetry = Pick<MailControllerConfig, 'retryTransient'>;
 
 /**
  * Whether the invoice-creation mail goes out now. `removed`: the provider
@@ -104,6 +109,7 @@ export class InvoiceDeliveryService {
         paymentMethodId: subscription.paymentMethodID,
         periodicity: subscription.paymentPeriodicity,
         autorenwal: subscription.autoRenew,
+        legacy: isLegacySubscription(subscription),
         events: [SubscriptionEvent.INVOICE_CREATION],
       })
     ).find(action => action.type === SubscriptionEvent.INVOICE_CREATION);
@@ -388,7 +394,7 @@ export class InvoiceDeliveryService {
     isRetry: boolean,
     optionalData: Record<string, any>,
     periodicJobRunDate: Date,
-    delivery: DeliverySide & MailTrigger = {}
+    delivery: DeliverySide & MailTrigger & MailRetry = {}
   ) {
     if (!action.mailTemplateId || !user) {
       return;

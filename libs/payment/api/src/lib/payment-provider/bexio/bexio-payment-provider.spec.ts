@@ -12,6 +12,7 @@ import {
 } from '@wepublish/kv-ttl-cache/api/testing';
 import { CreatePaymentIntentProps } from '../payment-provider';
 import { BexioCountries } from './bexio-countries';
+import { BexioUnavailableError } from './bexio-timeout';
 import fetch from 'node-fetch';
 
 vi.mock('axios');
@@ -350,6 +351,26 @@ describe('BexioPaymentProvider', () => {
       );
     });
 
+    it('pauses the other bexio calls when bexio does not answer the user lookup', async () => {
+      const aborted = Object.assign(new Error('The user aborted a request.'), {
+        name: 'AbortError',
+      });
+      vi.mocked(fetch).mockImplementation((async () => {
+        throw aborted;
+      }) as never);
+
+      await bexioPaymentProvider.createInvoice(mockContact, mockInvoice, false);
+      vi.mocked(fetch).mockClear();
+
+      await expect(
+        bexioPaymentProvider.checkIntentStatus({
+          intentID: '7',
+          paymentID: 'p-7',
+        })
+      ).rejects.toBeInstanceOf(BexioUnavailableError);
+      expect(fetch).not.toHaveBeenCalled();
+    });
+
     it('emails the invoice to the test mailbox when the reader is on its domain', async () => {
       const env = process.env;
       process.env = { ...env, APP_ENVIRONMENT: 'review' };
@@ -651,10 +672,53 @@ describe('BexioPaymentProvider', () => {
       expect(res.customerID).toEqual('321');
       expect(res.paymentID).toEqual('123');
     });
+
+    it('does not wait for every open invoice once bexio did not answer', async () => {
+      const aborted = Object.assign(new Error('The user aborted a request.'), {
+        name: 'AbortError',
+      });
+      vi.mocked(fetch).mockRejectedValueOnce(aborted);
+      vi.mocked(fetch).mockClear();
+
+      await expect(
+        bexioPaymentProvider.checkIntentStatus({
+          intentID: '7',
+          paymentID: 'p-7',
+        })
+      ).rejects.toBe(aborted);
+      await expect(
+        bexioPaymentProvider.checkIntentStatus({
+          intentID: '8',
+          paymentID: 'p-8',
+        })
+      ).rejects.toBeInstanceOf(BexioUnavailableError);
+      expect(fetch).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('Test intent creation', () => {
-    it('should throw error if subscriptionId is null', async () => {
+    it('bills a purchase without a subscription to its buyer', async () => {
+      mockFindUnique.mockResolvedValue({
+        id: '123',
+        items: [
+          { name: 'Jahresabo verschenken', amount: 6000, quantity: 1 },
+          { name: 'Jahresabo verschenken', amount: 6000, quantity: 1 },
+        ] as InvoiceItem[],
+        subscription: null,
+        user: {
+          id: 'buyer',
+          email: 'buyer@wepublish.ch',
+          name: 'Muster',
+          firstName: 'Anna',
+          paymentProviderCustomers: [],
+        },
+      });
+      mockBexioContactSearch.mockResolvedValue([]);
+      mockBexioContactCreate.mockResolvedValue({
+        id: 123,
+        mail: 'buyer@wepublish.ch',
+      });
+
       const props: CreatePaymentIntentProps = {
         invoice: {
           description: '',
@@ -664,6 +728,8 @@ describe('BexioPaymentProvider', () => {
           manuallySetAsPaidByUserId: null,
           renewalSuccessMailSentAt: null,
           suppressRenewalSuccessMail: false,
+          userID: 'buyer',
+          sellableKind: 'giftCode',
           subscriptionID: null,
           createdAt: new Date(),
           dueAt: new Date(),
@@ -690,11 +756,23 @@ describe('BexioPaymentProvider', () => {
         saveCustomer: true,
         currency: Currency.EUR,
       };
-      await expect(async () => {
-        const bexioPaymentProvider = new BexioPaymentProvider(mockProps);
-        await bexioPaymentProvider.createIntent(props);
-      }).rejects.toThrow(
-        'No subscriptionID associated with the provided invoice'
+      const intent = await new BexioPaymentProvider(mockProps).createIntent(
+        props
+      );
+
+      expect(intent.state).toBe(PaymentState.submitted);
+      expect(mockBexioContactCreate).toHaveBeenCalledWith(
+        expect.objectContaining({ mail: 'buyer@wepublish.ch' })
+      );
+      expect(mockBexioInvoiceCreate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          positions: [
+            expect.objectContaining({
+              text: 'Jahresabo verschenken',
+              unit_price: '120',
+            }),
+          ],
+        })
       );
     });
   });
@@ -711,6 +789,8 @@ describe('BexioPaymentProvider', () => {
         manuallySetAsPaidByUserId: null,
         renewalSuccessMailSentAt: null,
         suppressRenewalSuccessMail: false,
+        userID: null,
+        sellableKind: null,
         subscriptionID: '123',
         createdAt: new Date(),
         dueAt: new Date(),
@@ -790,6 +870,8 @@ describe('BexioPaymentProvider', () => {
         manuallySetAsPaidByUserId: null,
         renewalSuccessMailSentAt: null,
         suppressRenewalSuccessMail: false,
+        userID: null,
+        sellableKind: null,
         subscriptionID: '123',
         createdAt: new Date(),
         dueAt: new Date(),
@@ -871,6 +953,8 @@ describe('BexioPaymentProvider', () => {
         manuallySetAsPaidByUserId: null,
         renewalSuccessMailSentAt: null,
         suppressRenewalSuccessMail: false,
+        userID: null,
+        sellableKind: null,
         subscriptionID: '123',
         createdAt: new Date(),
         dueAt: new Date(),

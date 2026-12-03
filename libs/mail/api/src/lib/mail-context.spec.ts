@@ -32,17 +32,31 @@ const createPrismaMock = () => ({
       { mailTemplateId: null },
     ]),
   },
+  giftCodeOffer: {
+    findMany: vi.fn((_args?: Record<string, unknown>) => [
+      { purchaseMailTemplateId: 'gift-bought', redemptionMailTemplateId: null },
+      {
+        purchaseMailTemplateId: null,
+        redemptionMailTemplateId: 'gift-redeemed',
+      },
+    ]),
+  },
 });
 
 describe('MailContext', () => {
   describe('getUsedTemplateIdentifiers', () => {
-    it('includes templates from subscription intervals and user flow mails', async () => {
+    it('includes templates from subscription intervals, user flow mails and gift code offers', async () => {
       const prismaMock = createPrismaMock();
 
       const result =
         await createContext(prismaMock).getUsedTemplateIdentifiers();
 
-      expect(result).toEqual(['renewal-success', 'login-link']);
+      expect(result).toEqual([
+        'renewal-success',
+        'login-link',
+        'gift-bought',
+        'gift-redeemed',
+      ]);
     });
 
     // Only the template id is ever read here. Joining the template in pulled
@@ -62,6 +76,13 @@ describe('MailContext', () => {
         expect(args).toHaveProperty('select', { mailTemplateId: true });
         expect(args).not.toHaveProperty('include');
       }
+
+      expect(prismaMock.giftCodeOffer.findMany.mock.calls[0]?.[0]).toEqual({
+        select: {
+          purchaseMailTemplateId: true,
+          redemptionMailTemplateId: true,
+        },
+      });
     });
   });
 
@@ -284,13 +305,23 @@ describe('MailContext', () => {
         sendRetryDelaysMs: [0, 0, 0],
       });
 
-    const send = (context: MailContext) =>
+    const send = (context: MailContext, retryTransient = true) =>
       context.sendComposedMail({
         mailTemplateId: 'template-1',
         recipient: 'jane@example.com',
         mailLogID: 'log-1',
         data: {},
+        retryTransient,
       });
+
+    it('sends only once when someone is waiting for the mail (login link, password reset)', async () => {
+      const sendMail = vi
+        .fn()
+        .mockRejectedValue(new MailProviderTransientError('503'));
+
+      await expect(send(setup(sendMail), false)).rejects.toThrow('503');
+      expect(sendMail).toHaveBeenCalledTimes(1);
+    });
 
     it('tries again, so one hiccup does not stop a whole renewal run', async () => {
       const sendMail = vi

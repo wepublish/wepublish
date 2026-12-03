@@ -228,6 +228,67 @@ describe('ConsentResolver', () => {
       });
   });
 
+  describe('what a night did', () => {
+    const step = {
+      id: 'step-1',
+      createdAt: new Date('2026-11-07T04:00:00Z'),
+      periodicJobId: '1234',
+      key: 'bexioContactSync',
+      status: 'warning' as const,
+      counts: { readers: 1821, pushed: 1814, failed: 7 },
+      error: '422 mail is invalid',
+      startedAt: new Date('2026-11-07T04:00:00Z'),
+      finishedAt: new Date('2026-11-07T04:02:00Z'),
+    };
+
+    it('lists the steps with their counts', async () => {
+      vi.spyOn(service, 'getJobLog').mockResolvedValue([
+        { ...storedJob(), steps: [step] },
+      ] as any);
+
+      await request(app.getHttpServer())
+        .post('')
+        .send({ query: stepsQuery })
+        .expect(res => {
+          expect(res.body.data.periodicJobLog[0].steps).toEqual([
+            {
+              key: 'bexioContactSync',
+              status: 'warning',
+              counts: [
+                { name: 'readers', value: 1821 },
+                { name: 'pushed', value: 1814 },
+                { name: 'failed', value: 7 },
+              ],
+              error: '422 mail is invalid',
+              startedAt: '2026-11-07T04:00:00.000Z',
+              finishedAt: '2026-11-07T04:02:00.000Z',
+            },
+          ]);
+        })
+        .expect(200);
+    });
+
+    it('loads the steps of a job that came without them', async () => {
+      vi.spyOn(service, 'getJobLog').mockResolvedValue([storedJob()]);
+      const getSteps = vi
+        .spyOn(service, 'getSteps')
+        .mockResolvedValue([
+          { ...step, status: 'ok', counts: null, error: null },
+        ]);
+
+      await request(app.getHttpServer())
+        .post('')
+        .send({ query: stepsQuery })
+        .expect(res => {
+          expect(res.body.data.periodicJobLog[0].steps).toEqual([
+            expect.objectContaining({ status: 'ok', counts: [], error: null }),
+          ]);
+          expect(getSteps).toHaveBeenCalledWith('1234');
+        })
+        .expect(200);
+    });
+  });
+
   describe('for a load test', () => {
     afterEach(() => {
       vi.unstubAllEnvs();
@@ -294,67 +355,6 @@ describe('ConsentResolver', () => {
         .expect(res => {
           expect(res.body.errors[0].message).toMatch(/only on review/);
         });
-    });
-  });
-
-  describe('what a night did', () => {
-    const step = {
-      id: 'step-1',
-      createdAt: new Date('2026-11-07T04:00:00Z'),
-      periodicJobId: '1234',
-      key: 'bexioContactSync',
-      status: 'warning' as const,
-      counts: { readers: 1821, pushed: 1814, failed: 7 },
-      error: '422 mail is invalid',
-      startedAt: new Date('2026-11-07T04:00:00Z'),
-      finishedAt: new Date('2026-11-07T04:02:00Z'),
-    };
-
-    it('lists the steps with their counts', async () => {
-      vi.spyOn(service, 'getJobLog').mockResolvedValue([
-        { ...storedJob(), steps: [step] },
-      ] as any);
-
-      await request(app.getHttpServer())
-        .post('')
-        .send({ query: stepsQuery })
-        .expect(res => {
-          expect(res.body.data.periodicJobLog[0].steps).toEqual([
-            {
-              key: 'bexioContactSync',
-              status: 'warning',
-              counts: [
-                { name: 'readers', value: 1821 },
-                { name: 'pushed', value: 1814 },
-                { name: 'failed', value: 7 },
-              ],
-              error: '422 mail is invalid',
-              startedAt: '2026-11-07T04:00:00.000Z',
-              finishedAt: '2026-11-07T04:02:00.000Z',
-            },
-          ]);
-        })
-        .expect(200);
-    });
-
-    it('loads the steps of a job that came without them', async () => {
-      vi.spyOn(service, 'getJobLog').mockResolvedValue([storedJob()]);
-      const getSteps = vi
-        .spyOn(service, 'getSteps')
-        .mockResolvedValue([
-          { ...step, status: 'ok', counts: null, error: null },
-        ]);
-
-      await request(app.getHttpServer())
-        .post('')
-        .send({ query: stepsQuery })
-        .expect(res => {
-          expect(res.body.data.periodicJobLog[0].steps).toEqual([
-            expect.objectContaining({ status: 'ok', counts: [], error: null }),
-          ]);
-          expect(getSteps).toHaveBeenCalledWith('1234');
-        })
-        .expect(200);
     });
   });
 });

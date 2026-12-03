@@ -1,3 +1,4 @@
+import { useQuery } from '@apollo/client/react';
 import { createTheme, ThemeProvider } from '@mui/material';
 import {
   fireEvent,
@@ -49,10 +50,8 @@ vi.mock('@wepublish/ui/editor', async importOriginal => ({
   createCheckedPermissionComponent: () => (component: unknown) => component,
   PermissionControl: ({ children }: { children: React.ReactNode }) => children,
   useAuthorisation: () => true,
-  TokenGeneratePanel: () => null,
 }));
 
-const { useQuery } = await import('@apollo/client/react');
 const mockedUseQuery = useQuery as unknown as Mock;
 const updateToken = mutationFor(UpdateTokenDocument);
 

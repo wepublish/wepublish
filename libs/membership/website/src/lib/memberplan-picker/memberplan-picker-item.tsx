@@ -108,8 +108,11 @@ export const MemberPlanItem = forwardRef<
       className,
       id,
       name,
+      displayName,
       slug,
       shortDescription,
+      description,
+      image,
       periodicityPricing,
       paymentPeriodicity,
       showPeriodicity,
@@ -199,7 +202,7 @@ export const MemberPlanItem = forwardRef<
       >
         <MemberPlanItemPicker isChecked={isChecked}>
           <MemberPlanItemContent>
-            <MemberPlanItemName>{name}</MemberPlanItemName>
+            <MemberPlanItemName>{displayName ?? name}</MemberPlanItemName>
 
             {showPeriodicity && paymentPeriodicity && (
               <MemberPlanItemPeriodicity>

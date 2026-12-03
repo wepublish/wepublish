@@ -33,6 +33,7 @@ const flow = (sendAsLetter: boolean) => ({
   default: true,
   memberPlanId: null,
   autoRenewal: [],
+  legacy: [true, false],
   periodicities: [],
   paymentMethods: [],
   intervals: [
@@ -130,6 +131,16 @@ describe('InvoiceDeliveryService.deliverRenewal', () => {
       subscription: { connect: { id: 'sub-1' } },
       invoice: { connect: { id: 'inv-1' } },
     });
+  });
+
+  it('sends the invoice-creation mail only once, the editor is waiting for it', async () => {
+    const { service, mailContext } = setup();
+
+    await service.deliverRenewal(subscription, invoice);
+
+    expect(mailContext.sendComposedMail).toHaveBeenCalledWith(
+      expect.objectContaining({ retryTransient: false })
+    );
   });
 
   it('prints the invoice after the letter for a reader in letter mode', async () => {

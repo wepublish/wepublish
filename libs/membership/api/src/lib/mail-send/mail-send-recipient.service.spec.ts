@@ -803,6 +803,31 @@ describe('audience filtering (semantics)', () => {
       expect(await included(chf, audience)).toBe(true);
       expect(await included(eur, audience)).toBe(false);
     });
+    it('splits on legacy: imported and not paid for here yet', async () => {
+      const ended = { deactivation: { date: days(-30) } };
+      const legacy = subscription({
+        ...ended,
+        importedAt: days(-60),
+        legacyEndedAt: null,
+      });
+      const paidHere = subscription({
+        ...ended,
+        importedAt: days(-60),
+        legacyEndedAt: days(-40),
+      });
+      const native = subscription({
+        ...ended,
+        importedAt: null,
+        legacyEndedAt: null,
+      });
+
+      expect(await included(legacy, { isLegacy: true })).toBe(true);
+      expect(await included(paidHere, { isLegacy: true })).toBe(false);
+      expect(await included(native, { isLegacy: true })).toBe(false);
+      expect(await included(legacy, { isLegacy: false })).toBe(false);
+      expect(await included(paidHere, { isLegacy: false })).toBe(true);
+      expect(await included(native, { isLegacy: false })).toBe(true);
+    });
   });
 
   describe('hasSubscription', () => {
@@ -1076,6 +1101,25 @@ describe('audience filtering (semantics)', () => {
           isCanceled: false,
         })
       ).toBe(true);
+    });
+
+    it('legacy splits on imported and not paid for here yet', async () => {
+      const legacy = subscription({
+        importedAt: days(-60),
+        legacyEndedAt: null,
+      });
+      const paidHere = subscription({
+        importedAt: days(-60),
+        legacyEndedAt: days(-40),
+      });
+      const native = subscription({ importedAt: null, legacyEndedAt: null });
+
+      expect(await included(legacy, { isLegacy: true })).toBe(true);
+      expect(await included(paidHere, { isLegacy: true })).toBe(false);
+      expect(await included(native, { isLegacy: true })).toBe(false);
+      expect(await included(legacy, { isLegacy: false })).toBe(false);
+      expect(await included(paidHere, { isLegacy: false })).toBe(true);
+      expect(await included(native, { isLegacy: false })).toBe(true);
     });
 
     it('has replaced subscription splits on replacesSubscriptionID', async () => {
@@ -1782,6 +1826,46 @@ describe('audience filtering by mail history', () => {
       const where = await userWhere(counting([]), twice({ negate: true }));
 
       expect(matches({ id: 'u1' }, where)).toBe(true);
+    });
+
+    // Prisma 7 drops `{}` inside an `OR`, which would leave "any" with only
+    // the other conditions instead of everybody.
+    it('keeps everybody with "any" when negated and nobody got it that often', async () => {
+      const where = await userWhere(counting([]), {
+        match: MailHistoryMatch.any,
+        conditions: [
+          condition({ minCount: 2, negate: true }),
+          condition({ mailTemplateId: 'welcome' }),
+        ],
+      });
+
+      expect(matches({ id: 'u1', mailSent: [] }, where)).toBe(true);
+    });
+
+    it('keeps every subscription with "any" when negated and no subscription got it that often', async () => {
+      const prisma = counting([], 'subscriptionId');
+
+      await makeService(prisma).count({
+        base: MailRecipientBase.hasSubscription,
+        mailHistory: {
+          match: MailHistoryMatch.any,
+          conditions: [
+            condition({
+              minCount: 2,
+              negate: true,
+              scope: MailHistoryScope.subscription,
+            }),
+            condition({
+              mailTemplateId: 'welcome',
+              scope: MailHistoryScope.subscription,
+            }),
+          ],
+        },
+      });
+
+      const where = (prisma.subscription.count as Mock).mock.calls[0][0].where;
+
+      expect(matches({ id: 'sub-1', mailLogs: [] }, where)).toBe(true);
     });
 
     it('does not count for "at least once"', async () => {

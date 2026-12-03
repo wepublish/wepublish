@@ -15,7 +15,8 @@ export const printIssueCountingOf = (value: unknown): PrintIssueCounting =>
 
 /**
  * The medium's issues per year (0 = owed copies off), how it counts copies,
- * and the issues shipped before tracking.
+ * and the issues shipped before tracking. The export and the issue progress
+ * both read it, so they count alike.
  */
 export async function readQuota(
   prisma: Pick<PrismaClient, 'setting' | 'printIssue'>

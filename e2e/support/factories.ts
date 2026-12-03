@@ -200,16 +200,16 @@ export class TestData {
     alias?: string,
     {
       emailDomain = 'example.test',
-      roleIDs = [] as string[],
       localPart,
       address,
       cleanup = true,
+      roleIDs = [] as string[],
     }: {
       emailDomain?: string;
-      roleIDs?: string[];
       localPart?: string;
       address?: PostalAddress;
       cleanup?: boolean;
+      roleIDs?: string[];
     } = {}
   ) {
     const api = await this.api();
@@ -219,12 +219,12 @@ export class TestData {
     const email = `${localPart ?? `e2e+${this.runId()}`}@${emailDomain}`;
 
     const { createUser } = await api.gql<{ createUser: { id: string } }>(
-      `mutation CreateUser($email: String!, $firstName: String, $name: String!, $password: String, $roleIDs: [String!]!, $address: UserAddressInput) {
+      `mutation CreateUser($email: String!, $firstName: String, $name: String!, $password: String, $address: UserAddressInput, $roleIDs: [String!]!) {
         createUser(email: $email, firstName: $firstName, name: $name, password: $password,
           address: $address, active: true, emailVerifiedAt: "${new Date().toISOString()}",
           properties: [], roleIDs: $roleIDs, skipMail: true) { id }
       }`,
-      { email, firstName, name, password, roleIDs, address }
+      { email, firstName, name, password, address, roleIDs }
     );
 
     if (cleanup) {

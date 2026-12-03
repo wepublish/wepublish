@@ -1,3 +1,4 @@
+import { useQuery } from '@apollo/client/react';
 import { createTheme, ThemeProvider } from '@mui/material';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import {
@@ -47,7 +48,6 @@ vi.mock('@wepublish/ui/editor', async importOriginal => ({
   enqueueSnackbar,
 }));
 
-const { useQuery } = await import('@apollo/client/react');
 const mockedUseQuery = useQuery as unknown as Mock;
 const mint = mutationFor(CreateExternalAppTokenDocument);
 

@@ -94,7 +94,8 @@ const channelBox = (channel: MailChannel) =>
 
 const renderSelect = (
   subscriptionInterval?: any,
-  event: SubscriptionEvent = SubscriptionEvent.InvoiceCreation
+  event: SubscriptionEvent = SubscriptionEvent.InvoiceCreation,
+  label = 'Invoice creation'
 ) =>
   render(
     // The tooltip reads the theme, as it does in the app.
@@ -105,7 +106,7 @@ const renderSelect = (
           subscriptionInterval={subscriptionInterval}
           subscriptionFlow={{ id: 'flow-1' } as any}
           event={event}
-          label="Invoice creation"
+          label={label}
         />
       </SubscriptionClientContext.Provider>
     </ThemeProvider>
@@ -219,6 +220,40 @@ describe('MailTemplateSelect channels', () => {
     });
   });
 
+  // Every flow needs «create invoice» and «deactivate unpaid»; the API
+  // refuses to delete them. «No mail» there takes the template off and keeps
+  // the event; on any other event the event goes.
+  it.each([
+    SubscriptionEvent.InvoiceCreation,
+    SubscriptionEvent.DeactivationUnpaid,
+  ])('keeps the required event %s and only takes its template off', event => {
+    renderSelect(interval(true, 'mt-1', event), event);
+
+    fireEvent.click(screen.getByRole('button', { name: /Invoice creation/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'pick none' }));
+
+    expect(client.updateSubscriptionInterval).toHaveBeenCalledWith({
+      variables: { id: 'interval-1', mailTemplateId: null },
+    });
+    expect(client.deleteSubscriptionInterval).not.toHaveBeenCalled();
+  });
+
+  it('removes any other event when it is to send nothing', () => {
+    renderSelect(
+      interval(false, 'mt-1', SubscriptionEvent.RenewalSuccess),
+      SubscriptionEvent.RenewalSuccess,
+      'Renewal success'
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Renewal success/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'pick none' }));
+
+    expect(client.deleteSubscriptionInterval).toHaveBeenCalledWith({
+      variables: { id: 'interval-1' },
+    });
+    expect(client.updateSubscriptionInterval).not.toHaveBeenCalled();
+  });
+
   it('has no channels to choose before a template is chosen', () => {
     renderSelect(undefined);
 
@@ -245,46 +280,5 @@ describe('MailTemplateSelect channels', () => {
     expect(
       screen.queryByRole('group', { name: 'mailTemplateSelect.channels' })
     ).toBeNull();
-  });
-});
-
-// Every flow needs «create invoice» and «deactivate unpaid»; the API refuses
-// to delete them. Choosing «no mail» there takes the template off and keeps
-// the event; on any other event the event goes, as it always did.
-describe('MailTemplateSelect without a template', () => {
-  beforeEach(() => vi.clearAllMocks());
-  afterEach(cleanup);
-
-  const chooseNoMail = () => {
-    fireEvent.click(screen.getByRole('button', { name: /Invoice creation/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'pick none' }));
-  };
-
-  it.each([
-    SubscriptionEvent.InvoiceCreation,
-    SubscriptionEvent.DeactivationUnpaid,
-  ])('keeps the required event %s and only takes its template off', event => {
-    renderSelect(interval(true, 'mt-1', event), event);
-
-    chooseNoMail();
-
-    expect(client.updateSubscriptionInterval).toHaveBeenCalledWith({
-      variables: { id: 'interval-1', mailTemplateId: null },
-    });
-    expect(client.deleteSubscriptionInterval).not.toHaveBeenCalled();
-  });
-
-  it('removes any other event', () => {
-    renderSelect(
-      interval(false, 'mt-1', SubscriptionEvent.RenewalSuccess),
-      SubscriptionEvent.RenewalSuccess
-    );
-
-    chooseNoMail();
-
-    expect(client.deleteSubscriptionInterval).toHaveBeenCalledWith({
-      variables: { id: 'interval-1' },
-    });
-    expect(client.updateSubscriptionInterval).not.toHaveBeenCalled();
   });
 });

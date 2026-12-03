@@ -42,6 +42,12 @@ export interface SendComposedMailProps {
    * `withAttachments` is off: that switch only concerns the template.
    */
   readonly attachments?: MailAttachment[];
+  /**
+   * Try again when the provider fails for a moment. Only for senders nobody
+   * waits on (the nightly run): the retries take over a minute, longer than
+   * a request may last.
+   */
+  readonly retryTransient?: boolean;
 }
 
 export interface SendComposedContentProps {
@@ -206,6 +212,7 @@ export class MailContext implements MailContextInterface {
     mailLogID,
     withAttachments = true,
     attachments: extraAttachments = [],
+    retryTransient = false,
   }: SendComposedMailProps): Promise<{
     subject: string;
     providerMessageID?: string;
@@ -239,15 +246,18 @@ export class MailContext implements MailContextInterface {
       ...extraAttachments,
     ];
 
-    const result = await this.sendWithRetry({
-      mailLogID,
-      recipient,
-      replyToAddress: config?.replyToAddress ?? config?.fromAddress ?? '',
-      subject: composed.subject,
-      message: composed.message,
-      messageHtml: composed.messageHtml,
-      ...(attachments.length ? { attachments } : {}),
-    });
+    const result = await this.sendWithRetry(
+      {
+        mailLogID,
+        recipient,
+        replyToAddress: config?.replyToAddress ?? config?.fromAddress ?? '',
+        subject: composed.subject,
+        message: composed.message,
+        messageHtml: composed.messageHtml,
+        ...(attachments.length ? { attachments } : {}),
+      },
+      retryTransient ? this.sendRetryDelaysMs : []
+    );
 
     return {
       subject: composed.subject,
@@ -293,18 +303,22 @@ export class MailContext implements MailContextInterface {
   }
 
   /**
-   * Sends through the provider and tries again when it fails for a moment, so
-   * one hiccup does not stop a run of many mails (the nightly renewals). Any
-   * other error, a refused recipient included, goes straight to the caller.
-   * A send that timed out may have been taken after all; that rare duplicate
-   * is the price of not leaving the remaining mails until the next night.
+   * Sends through the provider and tries again after each of `delaysMs` when
+   * it fails for a moment, so one hiccup does not stop a run of many mails
+   * (the nightly renewals). Any other error, a refused recipient included,
+   * goes straight to the caller. A send that timed out may have been taken
+   * after all; that rare duplicate is the price of not leaving the remaining
+   * mails until the next night.
    */
-  private async sendWithRetry(props: SendMailProps): Promise<SendMailResult> {
+  private async sendWithRetry(
+    props: SendMailProps,
+    delaysMs: readonly number[]
+  ): Promise<SendMailResult> {
     for (let attempt = 0; ; attempt++) {
       try {
         return await this.mailProvider.sendMail(props);
       } catch (error) {
-        const delay = this.sendRetryDelaysMs[attempt];
+        const delay = delaysMs[attempt];
 
         if (
           !(error instanceof MailProviderTransientError) ||
@@ -380,15 +394,15 @@ export class MailContext implements MailContextInterface {
   }
 
   /**
-   * Ids of every mail template referenced by a subscription interval or a user
-   * flow mail.
+   * Ids of every mail template referenced by a subscription interval, a user
+   * flow mail or a gift code offer.
    *
    * Selects the foreign key rather than joining the template: only the id is
    * ever read, and joining pulled each row's full `htmlContent`/`textContent`
    * along with it.
    */
   async getUsedTemplateIdentifiers(): Promise<string[]> {
-    const [intervals, userFlowMails] = await Promise.all([
+    const [intervals, userFlowMails, giftCodeOffers] = await Promise.all([
       this.prisma.subscriptionInterval.findMany({
         select: {
           mailTemplateId: true,
@@ -399,6 +413,12 @@ export class MailContext implements MailContextInterface {
           mailTemplateId: true,
         },
       }),
+      this.prisma.giftCodeOffer.findMany({
+        select: {
+          purchaseMailTemplateId: true,
+          redemptionMailTemplateId: true,
+        },
+      }),
     ]);
 
     return [
@@ -406,6 +426,12 @@ export class MailContext implements MailContextInterface {
       ...userFlowMails.flatMap(
         userFlowMail => userFlowMail.mailTemplateId ?? []
       ),
+      ...giftCodeOffers.flatMap(offer => [
+        ...(offer.purchaseMailTemplateId ? [offer.purchaseMailTemplateId] : []),
+        ...(offer.redemptionMailTemplateId ?
+          [offer.redemptionMailTemplateId]
+        : []),
+      ]),
     ];
   }
 }

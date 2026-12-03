@@ -47,6 +47,7 @@ import {
   sub,
   subMinutes,
 } from 'date-fns';
+import { v7 as uuidv7 } from 'uuid';
 import { inspect } from 'util';
 import { SubscriptionEventDictionary } from '../subscription-event-dictionary/subscription-event-dictionary';
 import { Action } from '../subscription-event-dictionary/subscription-event-dictionary.type';
@@ -63,6 +64,7 @@ import {
   type HeldLock,
   type LockResult,
 } from '@wepublish/dragonfly/api';
+import { isLegacySubscription } from '../subscription/legacy-subscription';
 
 const FIVE_MINUTES_IN_MS = 5 * 60 * 1000;
 
@@ -468,16 +470,6 @@ export class PeriodicJobService {
     await this.markJobSuccessful();
   }
 
-  /** A busy night (all yearly subscriptions at once) is where memory shows. */
-  private logMemory(step: string) {
-    const { rss, heapUsed, external } = process.memoryUsage();
-    const mib = (bytes: number) => `${Math.round(bytes / 1024 / 1024)} MiB`;
-
-    this.logger.log(
-      `${step} · rss ${mib(rss)} · heap ${mib(heapUsed)} · external ${mib(external)}`
-    );
-  }
-
   /**
    * Runs one of the job's own steps and notes it on the running job, with
    * what it did when it hands back a `StepReport`.
@@ -551,6 +543,16 @@ export class PeriodicJobService {
         `Could not note step ${step.key} on the job log: ${describeError(saveError)}`
       );
     }
+  }
+
+  /** A busy night (all yearly subscriptions at once) is where memory shows. */
+  private logMemory(step: string) {
+    const { rss, heapUsed, external } = process.memoryUsage();
+    const mib = (bytes: number) => `${Math.round(bytes / 1024 / 1024)} MiB`;
+
+    this.logger.log(
+      `${step} · rss ${mib(rss)} · heap ${mib(heapUsed)} · external ${mib(external)}`
+    );
   }
 
   private async inContext<T>(context: string, run: () => Promise<T>) {
@@ -677,10 +679,9 @@ export class PeriodicJobService {
           periodicJobRunObject.date
         )
       );
-    const total = activeSubscriptionsWithoutInvoice.length;
     let created = 0;
     const failures: string[] = [];
-
+    const total = activeSubscriptionsWithoutInvoice.length;
     this.logMemory(`Creating ${total} invoices`);
 
     for (const [
@@ -772,6 +773,7 @@ export class PeriodicJobService {
         paymentMethodId: subscriptionsWithEvent.paymentMethodID,
         periodicity: subscriptionsWithEvent.paymentPeriodicity,
         autorenwal: subscriptionsWithEvent.autoRenew,
+        legacy: isLegacySubscription(subscriptionsWithEvent),
         daysAwayFromEnding,
       });
 
@@ -809,6 +811,7 @@ export class PeriodicJobService {
         paymentMethodId: subscriptionToCreateInvoice.paymentMethodID,
         periodicity: subscriptionToCreateInvoice.paymentPeriodicity,
         autorenwal: subscriptionToCreateInvoice.autoRenew,
+        legacy: isLegacySubscription(subscriptionToCreateInvoice),
         events: [
           SubscriptionEvent.INVOICE_CREATION,
           SubscriptionEvent.DEACTIVATION_UNPAID,
@@ -978,6 +981,7 @@ export class PeriodicJobService {
         paymentMethodId: subscription.paymentMethodID,
         periodicity: subscription.paymentPeriodicity,
         autorenwal: subscription.autoRenew,
+        legacy: isLegacySubscription(subscription),
         events: [SubscriptionEvent.INVOICE_CREATION],
       })
     ).find(action => action.type === SubscriptionEvent.INVOICE_CREATION);
@@ -1076,11 +1080,16 @@ export class PeriodicJobService {
     }
 
     // Only now, with the new letter ready: the held one is taken back, and
-    // without it gone no other may follow.
+    // without it gone no other may follow. Its replacement is on record from
+    // then on, so the next night posts again whatever stops it tonight.
+    const replacementLogId = held ? uuidv7() : undefined;
+
     if (
       held &&
-      (await this.mailContext.letterSender!.withdrawHeldLetter(held.id)) !==
-        'withdrawn'
+      (await this.mailContext.letterSender!.withdrawHeldLetter(
+        held.id,
+        replacementLogId!
+      )) !== 'withdrawn'
     ) {
       return;
     }
@@ -1094,6 +1103,7 @@ export class PeriodicJobService {
       {
         letterRecipient,
         attachment,
+        mailLogId: replacementLogId,
         subscriptionId: invoice.subscription!.id,
         invoiceId: invoice.id,
       }
@@ -1103,8 +1113,9 @@ export class PeriodicJobService {
   /**
    * The invoice-creation mail with the pdf, for an invoice whose provider
    * leaves delivery to we.publish. Owed only when it was held back for a
-   * missing pdf or refused, and nothing got through on either channel since —
-   * a checkout's invoice, which the provider emailed, has no entry at all.
+   * missing pdf or refused, and nothing got through or is still being retried
+   * on either channel since — a checkout's invoice, which the provider
+   * emailed, has no entry at all.
    */
   private async mailOwedInvoice(
     runDate: Date,
@@ -1122,25 +1133,28 @@ export class PeriodicJobService {
         mailTemplateId: creationEvent.mailTemplateId!,
         sentDate: { gte: invoice.createdAt },
       },
-      select: { state: true },
+      select: { state: true, mailProviderMessageID: true },
     });
 
-    const owed = attempts.filter(
-      ({ state }) =>
-        state === MailLogState.deferred || state === MailLogState.rejected
+    // Held back by us for a missing pdf: a deferred entry no provider ever
+    // saw. A deferred entry with the provider's message id is a soft bounce
+    // the provider still retries, and counts as a mail on its way.
+    const handedOver = attempts.filter(
+      ({ state, mailProviderMessageID }) =>
+        state !== MailLogState.deferred || !!mailProviderMessageID
     );
 
-    if (!attempts.length || owed.length < attempts.length) {
+    // Owed only while every mail handed over was refused outright.
+    if (
+      !attempts.length ||
+      handedOver.some(({ state }) => state !== MailLogState.rejected)
+    ) {
       return;
     }
 
-    const refusals = owed.filter(
-      ({ state }) => state === MailLogState.rejected
-    ).length;
-
-    if (refusals >= INVOICE_DELIVERY_ATTEMPTS) {
+    if (handedOver.length >= INVOICE_DELIVERY_ATTEMPTS) {
       this.logger.error(
-        `The invoice mail for invoice ${invoice.id} was refused ${refusals} times and is not sent again`
+        `The invoice mail for invoice ${invoice.id} was refused ${handedOver.length} times and is not sent again`
       );
 
       return;
@@ -1214,6 +1228,7 @@ export class PeriodicJobService {
         paymentMethodId: invoiceToCharge.subscription.paymentMethodID,
         periodicity: invoiceToCharge.subscription.paymentPeriodicity,
         autorenwal: invoiceToCharge.subscription.autoRenew,
+        legacy: isLegacySubscription(invoiceToCharge.subscription),
         events: [
           SubscriptionEvent.RENEWAL_SUCCESS,
           SubscriptionEvent.RENEWAL_FAILED,
@@ -1297,6 +1312,7 @@ export class PeriodicJobService {
         paymentMethodId: unpaidInvoice.subscription.paymentMethodID,
         periodicity: unpaidInvoice.subscription.paymentPeriodicity,
         autorenwal: unpaidInvoice.subscription.autoRenew,
+        legacy: isLegacySubscription(unpaidInvoice.subscription),
         events: [SubscriptionEvent.DEACTIVATION_UNPAID],
       });
 
@@ -1531,7 +1547,10 @@ export class PeriodicJobService {
     return dateArray;
   }
 
-  /** A subscription-flow mail or letter, through the shared invoice delivery. */
+  /**
+   * A subscription-flow mail or letter, through the shared invoice delivery.
+   * Nobody waits on the run, so a provider hiccup gets a few more tries.
+   */
   private sendTemplateMail(
     action: Action,
     user: User,
@@ -1546,7 +1565,7 @@ export class PeriodicJobService {
       isRetry,
       optionalData,
       periodicJobRunDate,
-      delivery
+      { ...delivery, retryTransient: true }
     );
   }
 }

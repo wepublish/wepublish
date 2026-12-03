@@ -1,4 +1,5 @@
 // @vitest-environment-options {"settings":{"disableIframePageLoading":true}}
+import { useQuery } from '@apollo/client/react';
 import { createTheme, ThemeProvider } from '@mui/material';
 import { render, screen } from '@testing-library/react';
 import { CreateExternalAppTokenDocument } from '@wepublish/editor/api';
@@ -37,7 +38,6 @@ vi.mock('react-i18next', () => ({
   }),
 }));
 
-const { useQuery } = await import('@apollo/client/react');
 const mockedUseQuery = useQuery as unknown as Mock;
 const mint = mutationFor(CreateExternalAppTokenDocument);
 

@@ -1,136 +1,62 @@
-import { useQuery } from '@apollo/client/react';
 import { CombinedGraphQLErrors } from '@apollo/client';
+import { useQuery } from '@apollo/client/react';
 import {
-  ArticleListContainer,
-  ArticleWrapper,
-} from '@wepublish/article/website';
-import { AuthorContainer } from '@wepublish/author/website';
+  authorArticlesPerPage,
+  WepAuthorPage,
+} from '@wepublish/tenant/wepublish-site';
 import { getApiUrl } from '@wepublish/utils/website';
 import {
-  ArticleListDocument,
-  ArticleListQuery,
+  addClientCacheToProps,
   AuthorDocument,
   AuthorQuery,
+  getApiClient,
   NavigationListDocument,
   PeerProfileDocument,
-  SlimArticleFragment,
-  addClientCacheToProps,
-  getApiClient,
 } from '@wepublish/website/api';
-import { useWebsiteBuilder } from '@wepublish/website/builder';
-import { GetStaticProps, InferGetStaticPropsType } from 'next';
-import Head from 'next/head';
+import { GetStaticProps } from 'next';
 import { useRouter } from 'next/router';
-import { useCallback, useMemo } from 'react';
 import { z } from 'zod';
 
-const take = 10;
+import {
+  prefetchLanguageArticles,
+  useLanguageArticles,
+} from '../../src/language-articles';
+import { usePageParam } from '../../src/use-page-param';
 
-const pageSchema = z.object({
-  page: z.coerce.number().gte(1).optional(),
+const slugSchema = z.object({
   slug: z.string(),
 });
 
-export default function AuthorPage({
-  className,
-}: InferGetStaticPropsType<typeof getStaticProps> & {
-  className?: string;
-}) {
-  const {
-    elements: { Pagination, H3 },
-  } = useWebsiteBuilder();
-
-  const { query, replace, locale } = useRouter();
-  const { page, slug } = pageSchema.parse(query);
+export default function AuthorPage() {
+  const { query } = useRouter();
+  const { slug } = slugSchema.parse(query);
+  const { page, setPage } = usePageParam();
 
   const { data } = useQuery(AuthorDocument, {
     fetchPolicy: 'cache-only',
-    variables: {
-      slug,
-    },
+    variables: { slug },
   });
 
-  const variables = useMemo(
-    () => ({
-      take,
-      skip: ((page ?? 1) - 1) * take,
-      filter: {
-        authors: data?.author?.id ? [data?.author?.id] : [],
-      },
-    }),
-    [page, data?.author?.id]
-  );
-
-  const localeFilter = useCallback(
-    (articles: SlimArticleFragment[]) =>
-      articles.filter(article => article.slug?.endsWith(`-${locale}`)),
-    [locale]
-  );
-
-  const { data: articleListData } = useQuery(ArticleListDocument, {
-    fetchPolicy: 'cache-only',
-    variables,
+  // The articles of the person in the language of the page, as the API pages them
+  const { articles, articleCount } = useLanguageArticles({
+    page,
+    perPage: authorArticlesPerPage,
+    authorId: data?.author?.id,
+    skip: !data?.author?.id,
   });
 
-  const localizedArticles = useMemo(
-    () => localeFilter(articleListData?.articles.nodes ?? []),
-    [articleListData?.articles.nodes, localeFilter]
-  );
-
-  const pageCount = useMemo(() => {
-    if (
-      articleListData?.articles.totalCount &&
-      articleListData?.articles.totalCount > take
-    ) {
-      return Math.ceil(articleListData.articles.totalCount / take);
-    }
-
-    return 1;
-  }, [articleListData?.articles.totalCount]);
-
-  const canonicalUrl = `/author/${slug}`;
+  if (!data?.author) {
+    return null;
+  }
 
   return (
-    <ArticleWrapper className={className}>
-      <AuthorContainer slug={slug as string} />
-
-      {data?.author && (
-        <>
-          {!!localizedArticles.length && (
-            <H3 component={'h2'}>Alle Artikel von {data.author.name}</H3>
-          )}
-          <ArticleListContainer
-            variables={variables}
-            filter={localeFilter}
-          />
-
-          {pageCount > 1 && (
-            <>
-              <Head>
-                <link
-                  rel="canonical"
-                  key="canonical"
-                  href={canonicalUrl}
-                />
-              </Head>
-              <Pagination
-                page={page ?? 1}
-                count={pageCount}
-                onChange={(_, value) =>
-                  replace(
-                    {
-                      query: { ...query, page: value },
-                    },
-                    undefined,
-                    { shallow: true, scroll: true }
-                  )
-                }
-              />
-            </>
-          )}
-        </>
-      )}
-    </ArticleWrapper>
+    <WepAuthorPage
+      author={data.author}
+      articles={articles}
+      articleCount={articleCount}
+      page={page}
+      onPageChange={setPage}
+    />
   );
 }
 
@@ -139,7 +65,7 @@ export const getStaticPaths = async () => ({
   fallback: 'blocking',
 });
 
-export const getStaticProps: GetStaticProps = async ({ params }) => {
+export const getStaticProps: GetStaticProps = async ({ params, locale }) => {
   const slug = params?.slug?.toString();
   const client = getApiClient(getApiUrl(), []);
 
@@ -169,16 +95,13 @@ export const getStaticProps: GetStaticProps = async ({ params }) => {
     };
   }
 
-  await client.query<ArticleListQuery>({
-    query: ArticleListDocument,
-    variables: {
-      take,
-      skip: 0,
-      filter: {
-        authors: author.data?.author?.id ? [author.data.author.id] : [],
-      },
-    },
-  });
+  if (author.data?.author?.id) {
+    await prefetchLanguageArticles(client, {
+      locale,
+      perPage: authorArticlesPerPage,
+      authorId: author.data.author.id,
+    });
+  }
 
   const props = addClientCacheToProps(client, {});
 

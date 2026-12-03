@@ -280,16 +280,6 @@ const seedSettings = (prisma: PrismaClient) =>
     }),
     prisma.setting.upsert({
       where: {
-        name: SettingName.PRINT_ISSUE_LABEL_FORMAT,
-      },
-      update: {},
-      create: {
-        name: SettingName.PRINT_ISSUE_LABEL_FORMAT,
-        value: '{range}.{yy}',
-      },
-    }),
-    prisma.setting.upsert({
-      where: {
         name: SettingName.PRINT_ISSUE_COUNTING,
       },
       update: {},
@@ -299,6 +289,16 @@ const seedSettings = (prisma: PrismaClient) =>
         settingRestriction: {
           allowedValues: { stringChoice: ['perPeriod', 'perCopy'] },
         },
+      },
+    }),
+    prisma.setting.upsert({
+      where: {
+        name: SettingName.PRINT_ISSUE_LABEL_FORMAT,
+      },
+      update: {},
+      create: {
+        name: SettingName.PRINT_ISSUE_LABEL_FORMAT,
+        value: '{range}.{yy}',
       },
     }),
     prisma.setting.upsert({

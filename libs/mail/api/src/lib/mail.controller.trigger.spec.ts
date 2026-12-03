@@ -41,7 +41,6 @@ function setup() {
     userDeliveryPreference: {
       findUnique: vi.fn(async () => ({ channel: MailChannel.letter })),
     },
-    // A letter is only printed for a template that has a letter version.
     mailTemplateVariant: {
       findUnique: vi.fn(async () => ({ id: 'variant-1' })),
     },

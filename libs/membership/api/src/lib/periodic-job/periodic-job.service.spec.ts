@@ -41,6 +41,7 @@ const createMockPrisma = () => ({
         default: true,
         memberPlanId: null,
         autoRenewal: [],
+        legacy: [true, false],
         periodicities: [],
         paymentMethods: [],
         intervals: [
@@ -916,6 +917,7 @@ describe('PeriodicJobService', () => {
         default: true,
         memberPlanId: null,
         autoRenewal: [],
+        legacy: [true, false],
         periodicities: [],
         paymentMethods: [],
         intervals: [],
@@ -943,6 +945,7 @@ describe('PeriodicJobService', () => {
         default: true,
         memberPlanId: null,
         autoRenewal: [],
+        legacy: [true, false],
         periodicities: [],
         paymentMethods: [],
         intervals: [
@@ -1002,6 +1005,25 @@ describe('PeriodicJobService', () => {
         recipient: undefined,
         mailTemplateId: 'template',
       })
+    );
+  });
+
+  it('lets the mails of the nightly run try again after a provider hiccup', async () => {
+    const action: Action = {
+      type: SubscriptionEvent.INVOICE_CREATION,
+      daysAwayFromEnding: 10,
+      mailTemplateId: 'template',
+      sendAsLetter: false,
+    };
+    await service['sendTemplateMail'](
+      action,
+      { id: 'user-1', email: 'jane@example.com' } as User,
+      false,
+      {},
+      new Date()
+    );
+    expect(mockMailContext.sendComposedMail).toHaveBeenCalledWith(
+      expect.objectContaining({ retryTransient: true })
     );
   });
 
@@ -1144,6 +1166,7 @@ describe('PeriodicJobService', () => {
           default: true,
           memberPlanId: null,
           autoRenewal: [],
+          legacy: [true, false],
           periodicities: [],
           paymentMethods: [],
           intervals: [
@@ -1456,12 +1479,29 @@ describe('PeriodicJobService', () => {
             await service.postMissingInvoiceDeliveries(runDate);
 
             expect(letterSender.withdrawHeldLetter).toHaveBeenCalledWith(
-              'log-held'
+              'log-held',
+              expect.any(String)
             );
             expect(letterSender.sendLetter).toHaveBeenCalledWith(
               expect.objectContaining({
                 attachment: { content: Buffer.from('pdf'), name: 'RE-1.pdf' },
               })
+            );
+          });
+
+          // Recorded as not handed over yet when the held one went: whatever
+          // stops the replacement, the next night posts it again.
+          it('posts the replacement under the entry written with the withdrawal', async () => {
+            letterSender.withdrawHeldLetter.mockResolvedValue('withdrawn');
+
+            await service.postMissingInvoiceDeliveries(runDate);
+
+            const [[, replacementLogId]] =
+              letterSender.withdrawHeldLetter.mock.calls;
+
+            expect(replacementLogId).toEqual(expect.any(String));
+            expect(letterSender.sendLetter).toHaveBeenCalledWith(
+              expect.objectContaining({ mailLogId: replacementLogId })
             );
           });
 
@@ -1638,6 +1678,25 @@ describe('PeriodicJobService', () => {
           await service.postMissingInvoiceDeliveries(runDate);
 
           expect(mockMailContext.sendComposedMail).toHaveBeenCalledTimes(1);
+        });
+
+        // Held back by us is a deferred entry no provider ever saw; one with a
+        // provider's message id is a soft bounce the provider still retries,
+        // and a second invoice mail could arrive next to it.
+        it('does not mail again while the mail provider still retries it', async () => {
+          mockPrisma.mailLog.findMany.mockResolvedValue([
+            { state: MailLogState.deferred, mailProviderMessageID: null },
+            { state: MailLogState.deferred, mailProviderMessageID: 'msg-1' },
+          ]);
+
+          await service.postMissingInvoiceDeliveries(runDate);
+
+          expect(mockPrisma.mailLog.findMany).toHaveBeenCalledWith(
+            expect.objectContaining({
+              select: { state: true, mailProviderMessageID: true },
+            })
+          );
+          expect(mockMailContext.sendComposedMail).not.toHaveBeenCalled();
         });
 
         it('leaves a mail alone that got through, on either channel', async () => {
@@ -1970,6 +2029,7 @@ describe('PeriodicJobService', () => {
         default: true,
         memberPlanId: null,
         autoRenewal: [],
+        legacy: [true, false],
         periodicities: [],
         paymentMethods: [],
         intervals: [
@@ -1986,6 +2046,7 @@ describe('PeriodicJobService', () => {
         default: false,
         memberPlanId: 'mp-1',
         autoRenewal: [true],
+        legacy: [true, false],
         periodicities: [PaymentPeriodicity.biannual],
         paymentMethods: [{ id: 'pm-1' }],
         intervals: [],
@@ -2019,6 +2080,7 @@ describe('PeriodicJobService', () => {
         default: true,
         memberPlanId: null,
         autoRenewal: [],
+        legacy: [true, false],
         periodicities: [],
         paymentMethods: [],
         intervals: [],
@@ -2028,6 +2090,7 @@ describe('PeriodicJobService', () => {
         default: false,
         memberPlanId: 'mp-1',
         autoRenewal: [true],
+        legacy: [true, false],
         periodicities: [PaymentPeriodicity.biannual],
         paymentMethods: [{ id: 'pm-1' }],
         intervals: [
@@ -2057,6 +2120,7 @@ describe('PeriodicJobService', () => {
         default: true,
         memberPlanId: null,
         autoRenewal: [],
+        legacy: [true, false],
         periodicities: [],
         paymentMethods: [],
         intervals: [],
@@ -2066,6 +2130,7 @@ describe('PeriodicJobService', () => {
         default: false,
         memberPlanId: 'mp-1',
         autoRenewal: [true],
+        legacy: [true, false],
         periodicities: [PaymentPeriodicity.biannual],
         paymentMethods: [{ id: 'pm-1' }],
         intervals: [
@@ -2126,6 +2191,7 @@ describe('PeriodicJobService', () => {
         default: true,
         memberPlanId: null,
         autoRenewal: [],
+        legacy: [true, false],
         periodicities: [],
         paymentMethods: [],
         intervals: [],
@@ -2135,6 +2201,7 @@ describe('PeriodicJobService', () => {
         default: false,
         memberPlanId: 'mp-2',
         autoRenewal: [true],
+        legacy: [true, false],
         periodicities: [PaymentPeriodicity.biannual],
         paymentMethods: [{ id: 'pm-2' }],
         intervals: [],
@@ -2875,7 +2942,7 @@ describe('PeriodicJobService', () => {
       });
 
       it("runs today's job again although tonight's run succeeded", async () => {
-        const tonight = set(daysAgo(0), { hours: 3 });
+        const tonight = minutesAgo(5);
         seed({
           date: daysAgo(0),
           executionTime: tonight,
