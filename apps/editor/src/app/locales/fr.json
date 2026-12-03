@@ -2246,7 +2246,8 @@
         "emailUnreachable": "Adresse e-mail injoignable ({{segment}}) – les e-mails ne parviendront pas à cette personne.",
         "basis": {
           "userChoice": "Souhait de l’utilisateur : {{channel}}",
-          "record": "Enregistrer comme souhait"
+          "record": "Définir une préférence",
+          "active": "Préférence activée : {{details}}"
         },
         "basisSaved": "Base du canal de distribution enregistrée."
       },
@@ -2257,12 +2258,11 @@
       "change": {
         "title": "Passer le canal de distribution à {{channel}} ?",
         "basisTitle": "Canal de distribution {{channel}} : modifier la base",
-        "basisLabel": "Sur quoi cela repose-t-il ?",
         "basis": {
           "userChoice": "Souhait de l’utilisateur : {{channel}}",
-          "manual": "Décision de la rédaction"
+          "manual": "Aucune préférence connue"
         },
-        "userChoiceHint": "Un souhait de l’utilisateur est conservé : il n’est jamais proposé pour un changement et est ignoré lors des changements par groupe d’utilisateurs.",
+        "userChoiceHint": "Un souhait de l’utilisateur est conservé : l’utilisateur n’est pas proposé automatiquement pour un changement et il est ignoré lors des changements par groupe d’utilisateurs.",
         "overridesUserChoice": "Souhait de l’utilisateur : {{channel}}. Ne changer que s’il le veut.",
         "note": "Note (facultatif)",
         "confirm": "Changer",

@@ -8,7 +8,6 @@ import {
   FormControl,
   FormControlLabel,
   FormHelperText,
-  FormLabel,
   Radio,
   RadioGroup,
   Stack,
@@ -90,7 +89,7 @@ export function ChangeDeliveryChannelDialog({
       maxWidth="xs"
       onClose={onClose}
     >
-      <DialogTitle>
+      <DialogTitle id="delivery-channel-change-title">
         {t(`deliveryChannel.change.${switching ? 'title' : 'basisTitle'}`, {
           channel: t(to.labelKey),
         })}
@@ -115,11 +114,8 @@ export function ChangeDeliveryChannelDialog({
           )}
 
           <FormControl>
-            <FormLabel id="delivery-channel-basis">
-              {t('deliveryChannel.change.basisLabel')}
-            </FormLabel>
             <RadioGroup
-              aria-labelledby="delivery-channel-basis"
+              aria-labelledby="delivery-channel-change-title"
               value={basis ?? ''}
               onChange={(_event, value) => setBasis(value as Basis)}
             >

@@ -2246,7 +2246,8 @@
         "emailUnreachable": "E-Mail-Adresse nicht erreichbar ({{segment}}) – Mitteilungen per E-Mail kommen nicht an.",
         "basis": {
           "userChoice": "User wünscht: {{channel}}",
-          "record": "Als Wunsch festhalten"
+          "record": "Präferenz einstellen",
+          "active": "Präferenz aktiviert: {{details}}"
         },
         "basisSaved": "Grundlage des Zustellkanals gespeichert."
       },
@@ -2257,12 +2258,11 @@
       "change": {
         "title": "Zustellkanal auf {{channel}} umstellen?",
         "basisTitle": "Zustellkanal {{channel}}: Grundlage ändern",
-        "basisLabel": "Worauf beruht das?",
         "basis": {
           "userChoice": "User wünscht: {{channel}}",
-          "manual": "Entscheid der Redaktion"
+          "manual": "Keine Präferenz bekannt"
         },
-        "userChoiceHint": "Ein Wunsch des Users bleibt bestehen: Er wird nie zum Wechsel vorgeschlagen und bei Umstellungen nach Benutzergruppe übersprungen.",
+        "userChoiceHint": "Ein Wunsch des Users bleibt bestehen: Der User wird nicht automatisch zum Wechsel vorgeschlagen und bei Umstellungen nach Benutzergruppe wird er übersprungen.",
         "overridesUserChoice": "User wünscht: {{channel}}. Nur umstellen, wenn der User es so will.",
         "note": "Notiz (optional)",
         "confirm": "Umstellen",

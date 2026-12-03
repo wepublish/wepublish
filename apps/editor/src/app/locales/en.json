@@ -2247,7 +2247,8 @@
         "emailUnreachable": "Email address unreachable ({{segment}}) – email will not reach this person.",
         "basis": {
           "userChoice": "User wants: {{channel}}",
-          "record": "Record as the user’s wish"
+          "record": "Set a preference",
+          "active": "Preference set: {{details}}"
         },
         "basisSaved": "Basis of the delivery channel saved."
       },
@@ -2258,12 +2259,11 @@
       "change": {
         "title": "Switch the delivery channel to {{channel}}?",
         "basisTitle": "Delivery channel {{channel}}: change the basis",
-        "basisLabel": "What is this based on?",
         "basis": {
           "userChoice": "User wants: {{channel}}",
-          "manual": "Decision of the editors"
+          "manual": "No preference known"
         },
-        "userChoiceHint": "A user’s wish stays: they are never suggested for a switch and are skipped when a user group is switched.",
+        "userChoiceHint": "A user’s wish stays: the user is not suggested for a switch automatically and is skipped when a user group is switched.",
         "overridesUserChoice": "User wants: {{channel}}. Only switch if the user wants it.",
         "note": "Note (optional)",
         "confirm": "Switch",
