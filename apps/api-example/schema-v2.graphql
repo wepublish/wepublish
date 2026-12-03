@@ -3486,6 +3486,8 @@ input MailTemplatePreviewInput {
 }
 
 type MailTemplatePreviewModel {
+  """The draft's attachments, in their order."""
+  attachments: [MailSendPreviewAttachment!]!
   html: String!
   subject: String!
   text: String

@@ -73,7 +73,7 @@ import { MailAttachmentPicker } from './mail-attachment-picker';
 import { LetterPreview } from './letter-preview';
 import { PreviewDialogTitle } from './preview-dialog-title';
 import { useLetterChannel } from './use-letter-channel';
-import { MailPreview } from './mail-preview';
+import { MailPreview, MailPreviewAttachment } from './mail-preview';
 import { MAIL_PLACEHOLDER_CONTEXTS } from './mail-placeholders';
 import { PlaceholderPicker } from './placeholder-picker';
 import { testMailInput } from './test-mail-input';
@@ -194,6 +194,9 @@ function MailTemplateEdit() {
   const [subscriptionId, setSubscriptionId] = useState<string | null>(null);
   const [previewHtml, setPreviewHtml] = useState<string | null>(null);
   const [previewSubject, setPreviewSubject] = useState('');
+  const [previewAttachments, setPreviewAttachments] = useState<
+    MailPreviewAttachment[]
+  >([]);
 
   const [loadTemplate] = useLazyQuery(MailTemplateByIdDocument, {
     fetchPolicy: 'network-only',
@@ -642,6 +645,7 @@ function MailTemplateEdit() {
       }
       setPreviewSubject(data!.mailTemplatePreview.subject);
       setPreviewHtml(data!.mailTemplatePreview.html);
+      setPreviewAttachments(data!.mailTemplatePreview.attachments);
       setPreviewOpen(true);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -1536,7 +1540,10 @@ function MailTemplateEdit() {
           {t('mailTemplates.subject')}: {previewSubject || '—'}
         </PreviewDialogTitle>
         <DialogContent style={{ height: '85vh' }}>
-          <MailPreview html={previewHtml ?? ''} />
+          <MailPreview
+            html={previewHtml ?? ''}
+            attachments={previewAttachments}
+          />
         </DialogContent>
       </Dialog>
 
