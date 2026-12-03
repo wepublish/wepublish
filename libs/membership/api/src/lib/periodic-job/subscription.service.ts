@@ -673,7 +673,7 @@ export class SubscriptionService {
         };
       }
 
-      if (IN_FLIGHT_PAYMENT_STATES.includes(intent.state)) {
+      if (intent.awaitsConfirmation) {
         return { action: undefined, errorCode: '' };
       }
 

@@ -190,11 +190,12 @@ export class MolliePaymentProvider extends BasePaymentProvider {
       const offsiteTransactionIntent =
         await this.createOffsiteTransactionIntent(createPaymentIntentProps);
 
-      if (
-        offsiteTransactionIntent.state === PaymentState.paid ||
-        offsiteTransactionIntent.state === PaymentState.processing
-      ) {
+      if (offsiteTransactionIntent.state === PaymentState.paid) {
         return offsiteTransactionIntent;
+      }
+
+      if (offsiteTransactionIntent.state === PaymentState.processing) {
+        return { ...offsiteTransactionIntent, awaitsConfirmation: true };
       }
     }
 

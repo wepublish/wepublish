@@ -343,6 +343,7 @@ describe('MolliePaymentProvider', () => {
         intentID: 1,
         intentSecret: 'https://mooked.mollie.com/url',
         state: 'processing',
+        awaitsConfirmation: true,
       });
     });
   });
@@ -373,9 +374,47 @@ describe('MolliePaymentProvider', () => {
       expect(intent).toMatchObject({
         intentID: 'tr_recurring',
         state: PaymentState.processing,
+        awaitsConfirmation: true,
       });
       expect(client.payments.create).not.toHaveBeenCalled();
       expect(client.customers.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('createIntent for a stored customer whose charge fails', () => {
+    it('opens a checkout the reader has to complete', async () => {
+      const client = {
+        customers: { create: vi.fn().mockResolvedValue({ id: 'cst_new' }) },
+        payments: {
+          create: vi.fn().mockResolvedValue({
+            id: 'tr_checkout',
+            status: 'open',
+            getCheckoutUrl: () => 'https://checkout',
+          }),
+        },
+        customerPayments: {
+          create: vi.fn().mockResolvedValue({
+            id: 'tr_recurring',
+            status: 'failed',
+            getCheckoutUrl: () => null,
+          }),
+        },
+      };
+      vi.spyOn(mollieOffSession, 'getMollieGateway').mockResolvedValue(
+        client as any
+      );
+
+      const intent = await mollieOffSession.createIntent({
+        ...defaultCreatePaymentIntentProps,
+        saveCustomer: false,
+        customerID: 'cst_1',
+      });
+
+      expect(intent).toMatchObject({
+        intentID: 'tr_checkout',
+        intentSecret: 'https://checkout',
+      });
+      expect(intent.awaitsConfirmation).toBeFalsy();
     });
   });
 
