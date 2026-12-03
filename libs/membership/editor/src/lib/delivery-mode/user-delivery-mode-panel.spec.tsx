@@ -326,6 +326,27 @@ describe('UserDeliveryChannelControls', () => {
     );
   });
 
+  it.each([null, 'manual', 'suggestion'])(
+    'opens on «no preference known» while no wish is recorded (origin %s)',
+    origin => {
+      currentPreference = preference({ channel: 'mail', origin });
+      renderControls();
+
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: 'deliveryChannel.user.basis.record',
+        })
+      );
+
+      expect(basis('manual').checked).toBe(true);
+      expect(basis('userChoice').checked).toBe(false);
+      // What holds already is no change: only a wish can be saved.
+      expect(confirmButton('save').disabled).toBe(true);
+      fireEvent.click(basis('userChoice'));
+      expect(confirmButton('save').disabled).toBe(false);
+    }
+  );
+
   it('takes a wish back without switching', () => {
     currentPreference = preference({ channel: 'letter', origin: 'userChoice' });
     renderControls();
