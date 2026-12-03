@@ -7,10 +7,11 @@ import { ReactivateSubscriptionDocument } from '@wepublish/editor/api';
 
 import { SubscriptionList } from './subscriptionList';
 
-const { mutationFor } = vi.hoisted(() => {
+const { mutationFor, enabledFeatures } = vi.hoisted(() => {
   const mutations = new Map<unknown, Mock>();
 
   return {
+    enabledFeatures: new Set<string>(),
     mutationFor: (document: unknown) => {
       if (!mutations.has(document)) {
         mutations.set(
@@ -48,6 +49,7 @@ vi.mock('@wepublish/ui/editor', async importOriginal => ({
   createCheckedPermissionComponent: () => (component: unknown) => component,
   PermissionControl: ({ children }: { children: React.ReactNode }) => children,
   useAuthorisation: () => true,
+  useFeature: (feature: string) => enabledFeatures.has(feature),
 }));
 
 const mockedUseQuery = useQuery as unknown as Mock;
@@ -92,12 +94,61 @@ const renderList = () =>
   );
 
 beforeEach(() => {
+  enabledFeatures.clear();
   localStorage.clear();
   mockedUseQuery.mockReset();
   mutationFor(ReactivateSubscriptionDocument).mockClear();
 });
 
 describe('SubscriptionList', () => {
+  describe('first printed issue', () => {
+    const issue = (label: string) => ({
+      id: label,
+      label,
+      issueDate: '2026-11-01',
+    });
+    const withFirstIssues = [
+      {
+        ...subscription,
+        firstPrintIssue: { issue: issue('#117'), after: null },
+      },
+      {
+        ...subscription,
+        id: 'subscription-3',
+        // the issue it starts with is not created yet
+        firstPrintIssue: { issue: null, after: issue('#118') },
+      },
+      { ...subscription, id: 'subscription-4', firstPrintIssue: null },
+    ];
+
+    it('names the issue each subscription starts with, with the print export on', async () => {
+      enabledFeatures.add('print-export');
+      mockSubscriptions(withFirstIssues);
+      renderList();
+
+      expect(
+        await screen.findByText('subscriptionList.overview.firstPrintIssue')
+      ).toBeTruthy();
+      expect(screen.getByText('#117')).toBeTruthy();
+      expect(
+        screen.getByText('subscriptionList.overview.firstPrintIssueAfter')
+      ).toBeTruthy();
+    });
+
+    it('has no such column without the print export', async () => {
+      mockSubscriptions(withFirstIssues);
+      renderList();
+
+      expect(await screen.findAllByTestId('deleteSubscription')).toHaveLength(
+        3
+      );
+      expect(
+        screen.queryByText('subscriptionList.overview.firstPrintIssue')
+      ).toBeNull();
+      expect(screen.queryByText('#117')).toBeNull();
+    });
+  });
+
   it('clears the filter without rebuilding its fields', () => {
     mockSubscriptions([subscription]);
     renderList();

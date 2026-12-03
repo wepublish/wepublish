@@ -777,7 +777,8 @@ export class MemberContext implements MemberContextInterface {
     discountCodeId,
     goodieId,
     skipMail,
-    firstPrintIssueFrom,
+    firstPrintIssueId,
+    firstPrintIssueAfter,
   }: {
     userID: string;
     paymentMethodID: string;
@@ -795,8 +796,10 @@ export class MemberContext implements MemberContextInterface {
     goodieId?: string;
     /** Set when an editor creates the subscription and chose not to mail the reader. */
     skipMail?: boolean;
-    /** «Abo-Start»: the first printed issue is the first shipped on or after this day. */
-    firstPrintIssueFrom?: Date | null;
+    /** «Abo-Start»: the printed issue the subscription starts with. */
+    firstPrintIssueId?: string | null;
+    /** It starts with the issue after that one, which does not exist yet. */
+    firstPrintIssueAfter?: boolean | null;
   }): Promise<{
     subscription: SubscriptionWithRelations;
     invoice: InvoiceWithItems;
@@ -848,7 +851,8 @@ export class MemberContext implements MemberContextInterface {
         extendable,
         currency: memberPlan.currency,
         confirmed: !needsConfirmation,
-        firstPrintIssueFrom: firstPrintIssueFrom ?? null,
+        firstPrintIssueId: firstPrintIssueId ?? null,
+        firstPrintIssueAfter: !!firstPrintIssueId && !!firstPrintIssueAfter,
       },
       include: {
         deactivation: true,

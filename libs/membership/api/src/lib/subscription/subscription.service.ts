@@ -164,6 +164,7 @@ export class SubscriptionService {
       where: { id },
       data: {
         ...input,
+        ...(await this.firstPrintIssueOf(input)),
         currency: memberPlan.currency,
         properties: properties as any,
       },
@@ -207,10 +208,46 @@ export class SubscriptionService {
     return mapSubscriptionsAsCsv(subscriptions);
   }
 
+  /**
+   * «Abo-Start» as an editor sets it: an issue that exists, «after» only
+   * together with an issue. Nothing when the input leaves it alone.
+   */
+  private async firstPrintIssueOf({
+    firstPrintIssueId,
+    firstPrintIssueAfter,
+  }: {
+    firstPrintIssueId?: string | null;
+    firstPrintIssueAfter?: boolean | null;
+  }) {
+    if (firstPrintIssueId === undefined && firstPrintIssueAfter === undefined) {
+      return {};
+    }
+
+    if (!firstPrintIssueId) {
+      return firstPrintIssueId === null ?
+          { firstPrintIssueId: null, firstPrintIssueAfter: false }
+        : { firstPrintIssueAfter: undefined };
+    }
+
+    const issue = await this.prisma.printIssue.findUnique({
+      where: { id: firstPrintIssueId },
+      select: { id: true },
+    });
+
+    if (!issue) {
+      throw new NotFoundException('Print issue not found.');
+    }
+
+    return { firstPrintIssueId, firstPrintIssueAfter: !!firstPrintIssueAfter };
+  }
+
   @PrimeDataLoader(SubscriptionDataloader)
   async createSubscription(input: CreatePublicSubscriptionInput) {
     const { subscription, invoice } =
-      await this.memberContext.createSubscription(input);
+      await this.memberContext.createSubscription({
+        ...input,
+        ...(await this.firstPrintIssueOf(input)),
+      });
 
     return (
       (await this.settleWithoutCharge(subscription, invoice)) ?? subscription
