@@ -158,7 +158,17 @@ describe('UserDeliveryChannelControls', () => {
         'deliveryChannel.change.title:{"channel":"deliveryMode.channel.letter"}'
       )
     ).toBeTruthy();
-    // Whose decision it is has to be said; nothing is assumed.
+    // No wish is recorded, so none is assumed for the new channel either.
+    expect(basis('userChoice').checked).toBe(false);
+    expect(basis('manual').checked).toBe(true);
+    expect(confirmButton().disabled).toBe(false);
+  });
+
+  it('leaves the answer open when the switch goes against a recorded wish', () => {
+    currentPreference = preference({ channel: 'mail', origin: 'userChoice' });
+    renderControls();
+    openSwitchTo('letter');
+
     expect(basis('userChoice').checked).toBe(false);
     expect(basis('manual').checked).toBe(false);
     expect(confirmButton().disabled).toBe(true);
