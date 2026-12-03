@@ -4,7 +4,9 @@ import { Button } from '@mui/material';
 import {
   EventFilter,
   EventListDocument,
+  EventSort,
   FullEventFragment,
+  SortOrder,
   TagType,
 } from '@wepublish/editor/api';
 import {
@@ -91,6 +93,8 @@ function EventListView() {
   } = useQuery(EventListDocument, {
     variables: {
       filter: filter || undefined,
+      sort: EventSort.StartsAt,
+      order: SortOrder.Descending,
       take: limit,
       skip: (page - 1) * limit,
     },
@@ -100,6 +104,8 @@ function EventListView() {
     EventListDocument,
     {
       filter: filter || undefined,
+      sort: EventSort.StartsAt,
+      order: SortOrder.Descending,
     },
     data => data.events
   );
