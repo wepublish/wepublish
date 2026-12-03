@@ -255,7 +255,7 @@ under the prefix; a new command needs a look at the ACL first.
 Each cache is a `CacheModule.registerAsync` profile over one `TieredKeyvStore`.
 Never use cache-manager's `stores: [...]` tiering, `wrap`, `clear` or
 `nonBlocking` (see the cache-manager entry; `no-wrap.spec.ts`), and never
-export `CACHE_MANAGER` (events-import registers its own). The store strips
+export `CACHE_MANAGER`. The store strips
 `expires` before handing a value to Keyv, so Keyv never sends `DEL` for an
 expired one (`keyv-contract.spec.ts`); `keyv` and `cache-manager` are pinned
 exactly in the catalog because of it. Shared values are `val:…` keys; bump the
