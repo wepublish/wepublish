@@ -4,6 +4,7 @@ import {
   MailTemplateDocument,
   MailTemplateMissingPlaceholdersDocument,
   SendMailTemplateToUserDocument,
+  UserDeliveryPreferenceDocument,
 } from '@wepublish/editor/api';
 import {
   humanizeError,
@@ -13,8 +14,21 @@ import {
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MdSend } from 'react-icons/md';
-import { Alert, Button, MenuItem, Stack, TextField } from '@mui/material';
+import {
+  Alert,
+  Button,
+  FormControlLabel,
+  Radio,
+  RadioGroup,
+  Stack,
+} from '@mui/material';
 import { CanSendMailTemplates } from '@wepublish/permissions';
+import {
+  DEFAULT_DELIVERY_CHANNEL,
+  useDeliveryChannels,
+} from '../delivery-mode/channels';
+import { usePaperLetterFlow } from '../delivery-mode/use-paper-letter-flow';
+import { MailTemplateField } from '../mail-template/mail-template-field';
 import { templatesForChannel } from '../mail-template/template-versions';
 
 interface SendMailToUserPanelProps {
@@ -23,9 +37,35 @@ interface SendMailToUserPanelProps {
 
 function SendMailToUserPanel({ userId }: SendMailToUserPanelProps) {
   const { t } = useTranslation();
+  const channels = useDeliveryChannels();
+  const ownChannels = usePaperLetterFlow();
   const [templateId, setTemplateId] = useState<string | null>(null);
+  // What the editor picked; until then the message goes the person's own way.
+  const [picked, setPicked] = useState<MailChannel | null>(null);
 
   const { data } = useQuery(MailTemplateDocument);
+
+  // People only have a channel of their own where the flow feature is on; the
+  // api refuses the question without it.
+  const { data: preferenceData } = useQuery(UserDeliveryPreferenceDocument, {
+    variables: { userId },
+    skip: !ownChannels,
+  });
+  const preference = preferenceData?.userDeliveryPreference;
+
+  // Known only with the person's channel; without it the api has the say.
+  const outOfReach = (option: (typeof channels)[number]) =>
+    option.needsPostalAddress && !!preference && !preference.canReceiveLetters;
+
+  const offered = (candidate?: MailChannel | null) =>
+    channels.find(option => option.channel === candidate && !outOfReach(option))
+      ?.channel;
+
+  const channel =
+    offered(picked) ?? offered(preference?.channel) ?? DEFAULT_DELIVERY_CHANNEL;
+
+  const templates = data?.mailTemplates ?? [];
+  const template = templates.find(({ id }) => id === templateId);
 
   const { data: missingData } = useQuery(
     MailTemplateMissingPlaceholdersDocument,
@@ -34,7 +74,7 @@ function SendMailToUserPanel({ userId }: SendMailToUserPanelProps) {
       variables: {
         templateId: templateId as string,
         withSubscriptionData: false,
-        channel: MailChannel.Mail,
+        channel,
       },
     }
   );
@@ -42,8 +82,8 @@ function SendMailToUserPanel({ userId }: SendMailToUserPanelProps) {
   const [sendMail, { loading }] = useMutation(SendMailTemplateToUserDocument, {
     onError: error =>
       enqueueSnackbar(humanizeError(error), { variant: 'error' }),
-    onCompleted: () =>
-      enqueueSnackbar(t('userMail.sent'), {
+    onCompleted: ({ sendMailTemplateToUser: job }) =>
+      enqueueSnackbar(t(`userMail.sentOn.${job.channel}`), {
         variant: 'success',
         autoHideDuration: 3000,
       }),
@@ -52,11 +92,21 @@ function SendMailToUserPanel({ userId }: SendMailToUserPanelProps) {
 
   const missing = missingData?.mailTemplateMissingPlaceholders ?? [];
 
+  // A template is written per channel, so one without a version for the new
+  // channel cannot stay chosen.
+  const pickChannel = (next: MailChannel) => {
+    setPicked(next);
+
+    if (template && !templatesForChannel([template], next).length) {
+      setTemplateId(null);
+    }
+  };
+
   const onSend = async () => {
     if (!templateId) {
       return;
     }
-    await sendMail({ variables: { templateId, userId } });
+    await sendMail({ variables: { templateId, userId, channel } });
   };
 
   return (
@@ -73,30 +123,41 @@ function SendMailToUserPanel({ userId }: SendMailToUserPanelProps) {
         </Alert>
       )}
 
+      {/* One channel is no choice: the panel stays the email panel it was. */}
+      {channels.length > 1 && (
+        <RadioGroup
+          row
+          aria-label={t('mailSend.channel.label')}
+          value={channel}
+          onChange={(_event, value) => pickChannel(value as MailChannel)}
+        >
+          {channels.map(option => (
+            <FormControlLabel
+              key={option.channel}
+              value={option.channel}
+              control={<Radio size="small" />}
+              label={t(option.labelKey)}
+              disabled={outOfReach(option)}
+            />
+          ))}
+        </RadioGroup>
+      )}
+
       <Stack
         sx={{ alignItems: 'center' }}
         direction="row"
         spacing={1.5}
       >
-        <TextField
-          select
-          label={t('userMail.selectTemplate')}
-          value={templateId ?? ''}
-          onChange={event => setTemplateId(event.target.value || null)}
-          fullWidth
-        >
-          {/* This panel sends an email, so a letter-only template is no use. */}
-          {templatesForChannel(data?.mailTemplates ?? [], MailChannel.Mail).map(
-            template => (
-              <MenuItem
-                key={template.id}
-                value={template.id}
-              >
-                {template.name}
-              </MenuItem>
-            )
-          )}
-        </TextField>
+        <MailTemplateField
+          value={templateId}
+          templates={templates}
+          label={t(`mailSend.templateFor.${channel}`)}
+          channel={channel}
+          // A send without a template is no send.
+          allowNone={false}
+          emptyLabel={t('userMail.selectTemplate')}
+          onChange={setTemplateId}
+        />
 
         <Button
           sx={{ flexShrink: 0 }}
@@ -106,7 +167,7 @@ function SendMailToUserPanel({ userId }: SendMailToUserPanelProps) {
           loading={loading}
           onClick={onSend}
         >
-          {t('userMail.send')}
+          {t(`userMail.sendOn.${channel}`)}
         </Button>
       </Stack>
     </Stack>

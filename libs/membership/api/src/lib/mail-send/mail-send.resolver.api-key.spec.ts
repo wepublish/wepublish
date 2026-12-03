@@ -39,7 +39,8 @@ describe('MailSendResolver called with an api key', () => {
     expect(mailSendJobService.sendToUser).toHaveBeenCalledWith(
       'template-1',
       'reader-1',
-      'creator-1'
+      'creator-1',
+      'mail'
     );
     expect(mailSendJobService.createJob).toHaveBeenCalledWith({}, 'creator-1');
   });

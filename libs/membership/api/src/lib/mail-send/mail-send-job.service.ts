@@ -33,6 +33,7 @@ import {
   canReceiveLetters,
   DocumentAttachmentRenderer,
   LetterContext,
+  LetterPrintSettings,
   printSettings,
   toLetterAddress,
 } from '@wepublish/letter/api';
@@ -130,17 +131,20 @@ export class MailSendJobService {
   }
 
   /**
-   * Manually send a template to a single user. Runs inline (one mail), but is
-   * recorded as a job with one queue entry so it shows up and behaves like
-   * every other send.
+   * Manually send a template to a single user, on the channel the editor
+   * picked. Runs inline (one mail or letter), but is recorded as a job with
+   * one queue entry so it shows up and behaves like every other send.
    */
   async sendToUser(
     templateId: string,
     userId: string,
-    currentUserId: string
+    currentUserId: string,
+    channel: MailChannel = MailChannel.mail
   ): Promise<MailSendJob> {
+    await this.assertChannelAllowed(channel);
+
     const template = await this.loadTemplate(templateId);
-    await this.loadVariant(template.id, MailChannel.mail);
+    await this.loadVariant(template.id, channel);
 
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
@@ -155,6 +159,10 @@ export class MailSendJobService {
       data: {
         mailTemplateId: template.id,
         createdByUserId: currentUserId,
+        channel,
+        ...(channel === MailChannel.letter ?
+          await this.letterPrintFor(user)
+        : {}),
         audience: MailSendAudience.singleUser,
         status: MailSendJobState.running,
         startedAt: new Date(),
@@ -176,6 +184,27 @@ export class MailSendJobService {
     }
 
     return this.finish(job.id);
+  }
+
+  /**
+   * How a single letter to this person is printed: the medium's defaults, as
+   * nobody chooses print options for one letter. Refuses what could only fail
+   * at the vendor, before a job is recorded.
+   */
+  private async letterPrintFor(
+    user: Parameters<typeof canReceiveLetters>[0]
+  ): Promise<LetterPrintSettings> {
+    if (!(await this.letterContext.isConfigured())) {
+      throw new BadRequestException('Letters are not set up for this medium.');
+    }
+
+    if (!canReceiveLetters(user)) {
+      throw new BadRequestException(
+        'This person has no postal address a letter can be sent to.'
+      );
+    }
+
+    return this.letterContext.resolvePrintDefaults();
   }
 
   /**
