@@ -19,12 +19,12 @@ import {
   deriveComputedFields,
   deriveDateFormats,
   flattenMailData,
-  MAIL_TEMPLATE_ATTACHMENT_IDS,
   MailContext,
   MailTemplateContent,
   SAMPLE_PURL_DATA,
 } from '@wepublish/mail/api';
 import {
+  ATTACHABLE_MIME_TYPES,
   DocumentAttachmentRenderer,
   DOCX_MIME_TYPE,
   LetterAddress,
@@ -58,6 +58,25 @@ const CONTEXTS_WITHOUT_LETTER: MailTemplateContext[] = [
   MailTemplateContext.emailChange,
 ];
 
+/** A letter that says what the email says and prints what the email attaches. */
+const followsMailAttachments = (variant: MailTemplateVariantInput) =>
+  variant.channel === MailChannel.letter &&
+  !!variant.sameAsMail &&
+  !variant.ownAttachments;
+
+/**
+ * The documents to store with a version, or nothing to leave them as they
+ * are. A letter that prints what the email attaches keeps none of its own:
+ * a document left there would be held on to without ever being printed.
+ */
+const ownAttachmentIds = (variant: MailTemplateVariantInput) =>
+  followsMailAttachments(variant) ? [] : (variant.attachmentIds ?? undefined);
+
+const attachmentRows = (
+  attachmentIds: string[]
+): Prisma.MailTemplateAttachmentUncheckedCreateWithoutVariantInput[] =>
+  attachmentIds.map((documentId, position) => ({ documentId, position }));
+
 /**
  * A version as it is stored: an email has no stationery, a letter no
  * plain-text alternative.
@@ -74,8 +93,9 @@ const variantData = (variant: MailTemplateVariantInput) => {
     htmlContent: sameAsMail ? '' : variant.htmlContent,
     textContent: isLetter ? null : (variant.textContent ?? null),
     sameAsMail,
+    // Only such a letter has the choice; any other version has its own list.
+    ownAttachments: sameAsMail && !!variant.ownAttachments,
     letterLayoutId: isLetter ? (variant.letterLayoutId ?? null) : null,
-    letterAppendixId: isLetter ? (variant.letterAppendixId ?? null) : null,
   };
 };
 
@@ -83,6 +103,7 @@ export interface PreviewResult {
   subject: string;
   html: string;
   text?: string;
+  attachments: { filename: string; pdf: string }[];
 }
 
 @Injectable()
@@ -95,11 +116,8 @@ export class MailTemplateService {
     private attachments: DocumentAttachmentRenderer
   ) {}
 
-  /** A template with what it says on each channel it is written for. */
-  async createMailTemplate({
-    attachmentIds,
-    ...input
-  }: MailTemplateInput): Promise<MailTemplate> {
+  /** A template with what it says, and carries, on each channel it is written for. */
+  async createMailTemplate(input: MailTemplateInput): Promise<MailTemplate> {
     if (!input.variants.length) {
       throw new BadRequestException(
         'A template needs at least one version to send.'
@@ -107,19 +125,22 @@ export class MailTemplateService {
     }
 
     await this.assertVariantsAllowed(input.variants, input.context, []);
-    await this.assertAttachable(attachmentIds);
+    await this.assertAttachable(input.variants);
 
     return this.prisma.mailTemplate.create({
       data: {
         name: input.name,
         description: input.description ?? null,
         context: input.context ?? null,
-        variants: { create: input.variants.map(variantData) },
-        ...(attachmentIds ?
-          { attachments: { create: this.attachmentRows(attachmentIds) } }
-        : {}),
+        variants: {
+          create: input.variants.map(variant => ({
+            ...variantData(variant),
+            attachments: {
+              create: attachmentRows(ownAttachmentIds(variant) ?? []),
+            },
+          })),
+        },
       },
-      include: MAIL_TEMPLATE_ATTACHMENT_IDS,
     });
   }
 
@@ -128,12 +149,11 @@ export class MailTemplateService {
    * left alone: the editor hides the letter while letters are switched off,
    * and saving then must not throw the letter away. Removing a version is
    * `deleteMailTemplateVariant`, which knows what still depends on it.
-   * Without `attachmentIds` the attachments stay as they are; they belong to
-   * the template, so the email and the letter carry the same ones.
+   * A version handed in without `attachmentIds` keeps its documents.
    */
   async updateMailTemplate(
     id: string,
-    { attachmentIds, ...input }: MailTemplateInput
+    input: MailTemplateInput
   ): Promise<MailTemplate> {
     const existing = await this.prisma.mailTemplateVariant.findMany({
       where: { templateId: id },
@@ -145,7 +165,7 @@ export class MailTemplateService {
       input.context,
       existing.map(({ channel }) => channel)
     );
-    await this.assertAttachable(attachmentIds, id);
+    await this.assertAttachable(input.variants, id);
 
     return this.prisma.mailTemplate.update({
       where: { id },
@@ -154,24 +174,35 @@ export class MailTemplateService {
         description: input.description ?? null,
         context: input.context ?? null,
         variants: {
-          upsert: input.variants.map(variant => ({
-            where: {
-              templateId_channel: { templateId: id, channel: variant.channel },
-            },
-            create: variantData(variant),
-            update: variantData(variant),
-          })),
+          upsert: input.variants.map(variant => {
+            const attachmentIds = ownAttachmentIds(variant);
+
+            return {
+              where: {
+                templateId_channel: {
+                  templateId: id,
+                  channel: variant.channel,
+                },
+              },
+              create: {
+                ...variantData(variant),
+                attachments: { create: attachmentRows(attachmentIds ?? []) },
+              },
+              update: {
+                ...variantData(variant),
+                ...(attachmentIds ?
+                  {
+                    attachments: {
+                      deleteMany: {},
+                      create: attachmentRows(attachmentIds),
+                    },
+                  }
+                : {}),
+              },
+            };
+          }),
         },
-        ...(attachmentIds ?
-          {
-            attachments: {
-              deleteMany: {},
-              create: this.attachmentRows(attachmentIds),
-            },
-          }
-        : {}),
       },
-      include: MAIL_TEMPLATE_ATTACHMENT_IDS,
     });
   }
 
@@ -295,37 +326,43 @@ export class MailTemplateService {
     });
   }
 
-  private attachmentRows(
-    attachmentIds: string[]
-  ): Prisma.MailTemplateAttachmentUncheckedCreateWithoutMailTemplateInput[] {
-    return attachmentIds.map((documentId, position) => ({
-      documentId,
-      position,
-    }));
-  }
-
   /**
-   * Only what every mail of the template can carry is let through: Word
-   * documents, which only a renderer that converts them (Gotenberg) can fill
-   * in, few and small enough for a mail, and none on a template sent as a
-   * system mail, which someone waits for (a login link, a password reset).
+   * Only what every send of a version can carry is let through: Word
+   * documents and pdfs, few and small enough for a mail, and none on the
+   * email of a template sent as a system mail, which someone waits for (a
+   * login link, a password reset). A Word document has to be filled in and
+   * converted, which only some renderers do (Gotenberg); a pdf goes as it is.
    * Attachments ship dark with the letters.
    */
   private async assertAttachable(
-    attachmentIds?: string[] | null,
+    variants: MailTemplateVariantInput[],
     templateId?: string
   ) {
-    if (!attachmentIds?.length) {
-      return;
-    }
+    for (const variant of variants) {
+      const attachmentIds = ownAttachmentIds(variant);
 
+      if (attachmentIds?.length) {
+        await this.assertVersionAttachable(
+          variant.channel,
+          attachmentIds,
+          templateId
+        );
+      }
+    }
+  }
+
+  private async assertVersionAttachable(
+    channel: MailChannel,
+    attachmentIds: string[],
+    templateId?: string
+  ) {
     if (!(await this.attachments.isAvailable())) {
       throw new ForbiddenException(
-        'Mail attachments are not available for this medium: they need paper letters and a pdf renderer that converts Word documents (Gotenberg).'
+        'Attachments are not available for this medium: they need paper letters.'
       );
     }
 
-    if (templateId) {
+    if (templateId && channel === MailChannel.mail) {
       const systemMail = await this.prisma.userFlowMail.findFirst({
         where: { mailTemplateId: templateId },
         select: { event: true },
@@ -340,7 +377,7 @@ export class MailTemplateService {
 
     if (attachmentIds.length > MAX_TEMPLATE_ATTACHMENTS) {
       throw new BadRequestException(
-        `A template can attach at most ${MAX_TEMPLATE_ATTACHMENTS} documents.`
+        `A version of a template can carry at most ${MAX_TEMPLATE_ATTACHMENTS} documents.`
       );
     }
 
@@ -366,13 +403,23 @@ export class MailTemplateService {
         throw new BadRequestException(`Document <${id}> not found.`);
       }
 
-      if (document.mimeType !== DOCX_MIME_TYPE) {
+      if (!ATTACHABLE_MIME_TYPES.includes(document.mimeType)) {
         throw new BadRequestException(
           `"${
             document.title || document.filename || id
-          }" is not a Word document (.docx); only those can be attached.`
+          }" is neither a Word document (.docx) nor a pdf; only those can be attached.`
         );
       }
+    }
+
+    const word = documents.find(({ mimeType }) => mimeType === DOCX_MIME_TYPE);
+
+    if (word && !(await this.attachments.canConvert())) {
+      throw new ForbiddenException(
+        `"${
+          word.title || word.filename || word.id
+        }" is a Word document, which this medium cannot attach: that needs a pdf renderer that converts Word documents (Gotenberg). A pdf can be attached as it is.`
+      );
     }
 
     // The pdfs come out about as large as the Word files; the send checks the
@@ -587,6 +634,8 @@ export class MailTemplateService {
     subject: string;
     html: string;
     text?: string | null;
+    /** Attachments chosen in the editor, possibly not saved yet. */
+    attachmentIds?: string[] | null;
   }): Promise<PreviewResult> {
     const data = await this.buildData(
       input.contextId,
@@ -594,11 +643,21 @@ export class MailTemplateService {
       input.currentUserId
     );
     const composed = composeMail(this.toContent(input), data);
+    // Not caught: a document that cannot be rendered fails the send too, so
+    // the preview says why before anything goes out.
+    const attachments =
+      input.attachmentIds?.length ?
+        await this.attachments.render(input.attachmentIds, data)
+      : [];
 
     return {
       subject: composed.subject,
       html: composed.messageHtml,
       text: composed.message,
+      attachments: attachments.map(({ filename, content }) => ({
+        filename,
+        pdf: content.toString('base64'),
+      })),
     };
   }
 
@@ -622,9 +681,7 @@ export class MailTemplateService {
     html: string;
     /** Stationery chosen in the editor, possibly not saved yet. */
     letterLayoutId?: string | null;
-    /** Uploaded pdf chosen in the editor, possibly not saved yet. */
-    letterAppendixId?: string | null;
-    /** Attachments chosen in the editor, possibly not saved yet. */
+    /** Documents chosen in the editor, possibly not saved yet. */
     attachmentIds?: string[] | null;
   }): Promise<{ pdf: string }> {
     const data = await this.buildData(
@@ -636,7 +693,6 @@ export class MailTemplateService {
     const pdf = await this.letterContext.renderLetter({
       template: {
         htmlContent: input.html,
-        letterAppendixId: input.letterAppendixId,
         attachmentIds: input.attachmentIds,
       },
       layout: await this.letterContext.resolveLayout(input.letterLayoutId),

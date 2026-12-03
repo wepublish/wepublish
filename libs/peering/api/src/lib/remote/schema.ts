@@ -3103,8 +3103,6 @@ export enum MailTemplateContext {
 }
 
 export type MailTemplateInput = {
-  /** Word documents (.docx) filled in with the same placeholders, converted to pdf and attached to every mail sent from this template, in this order. A printed letter carries them after its pages. Left out, the attachments stay as they are. */
-  attachmentIds?: InputMaybe<Array<Scalars['String']['input']>>;
   context?: InputMaybe<MailTemplateContext>;
   description?: InputMaybe<Scalars['String']['input']>;
   name: Scalars['String']['input'];
@@ -3127,9 +3125,9 @@ export type MailTemplateMemberPlanModel = {
 
 export type MailTemplateModel = {
   __typename?: 'MailTemplateModel';
-  /** Word documents (.docx) filled in with the same placeholders, converted to pdf and attached to every mail sent from this template, in this order. A printed letter carries them after its pages. */
+  /** The documents a send of the template on this channel carries, in their order: the version's own, or the email's for a letter that says what the email says and has none of its own. */
   attachmentIds: Array<Scalars['String']['output']>;
-  /** Title, or else the filename, of each attached document, in their order. For the template table. */
+  /** Title, or else the filename, of each document a send on this channel carries, in their order. For the template table. */
   attachmentNames: Array<Scalars['String']['output']>;
   /** The channels this template is written for, the email first. */
   channels: Array<MailChannel>;
@@ -3138,10 +3136,6 @@ export type MailTemplateModel = {
   /** @deprecated Use `variants`: a template has a body per channel. */
   htmlContent: Scalars['String']['output'];
   id: Scalars['String']['output'];
-  /** @deprecated Use the letter entry of `variants`. */
-  letterAppendixId?: Maybe<Scalars['String']['output']>;
-  /** Title, or else the filename, of the pdf printed after the letter pages. Null without one. */
-  letterAppendixName?: Maybe<Scalars['String']['output']>;
   /** @deprecated Use the letter entry of `variants`. */
   letterLayoutId?: Maybe<Scalars['String']['output']>;
   /** Name of the stationery the letter version is set on. Null for the default stationery and for a template without a letter version. */
@@ -3158,14 +3152,22 @@ export type MailTemplateModel = {
   variants: Array<MailTemplateVariantModel>;
 };
 
+
+export type MailTemplateModelAttachmentIdsArgs = {
+  channel?: MailChannel;
+};
+
+
+export type MailTemplateModelAttachmentNamesArgs = {
+  channel?: MailChannel;
+};
+
 export type MailTemplatePreviewInput = {
-  /** Attachments chosen on the draft, possibly not saved yet. */
+  /** Documents chosen on the draft, possibly not saved yet: attached to the email, printed after the letter. */
   attachmentIds?: InputMaybe<Array<Scalars['String']['input']>>;
   /** Mail type / context id, e.g. "renewal". */
   contextId: Scalars['String']['input'];
   htmlContent: Scalars['String']['input'];
-  /** Uploaded pdf printed after the letter pages, e.g. a QR-bill. */
-  letterAppendixId?: InputMaybe<Scalars['String']['input']>;
   /** Stationery to show a letter preview on; null for the default. */
   letterLayoutId?: InputMaybe<Scalars['String']['input']>;
   subject: Scalars['String']['input'];
@@ -3176,6 +3178,8 @@ export type MailTemplatePreviewInput = {
 
 export type MailTemplatePreviewModel = {
   __typename?: 'MailTemplatePreviewModel';
+  /** The draft's attachments, in their order. */
+  attachments: Array<MailSendPreviewAttachment>;
   html: Scalars['String']['output'];
   subject: Scalars['String']['output'];
   text?: Maybe<Scalars['String']['output']>;
@@ -3194,11 +3198,13 @@ export type MailTemplateSubscriptionOption = {
 };
 
 export type MailTemplateVariantInput = {
+  /** Uploaded documents that go with every send of this version, in this order: attached to an email, printed after the pages of a letter. A Word document (.docx) is filled in with the same placeholders and converted to pdf, a pdf goes as it is. Left out, the version's documents stay as they are. */
+  attachmentIds?: InputMaybe<Array<Scalars['String']['input']>>;
   channel: MailChannel;
   htmlContent: Scalars['String']['input'];
-  /** Uploaded pdf printed after the letter pages, e.g. a QR-bill. */
-  letterAppendixId?: InputMaybe<Scalars['String']['input']>;
   letterLayoutId?: InputMaybe<Scalars['String']['input']>;
+  /** Letter only, with `sameAsMail`: print the documents handed in here instead of the email's. Without it such a letter keeps none of its own. */
+  ownAttachments?: InputMaybe<Scalars['Boolean']['input']>;
   /** Letter only: take subject and body from the email version, which the template must have. The subject and body handed in are ignored. */
   sameAsMail?: InputMaybe<Scalars['Boolean']['input']>;
   subject: Scalars['String']['input'];
@@ -3208,13 +3214,15 @@ export type MailTemplateVariantInput = {
 /** What a template says on one channel. */
 export type MailTemplateVariantModel = {
   __typename?: 'MailTemplateVariantModel';
+  /** This version's own documents, in their order. What a send carries is the template's `attachmentIds` for the channel: a letter that says what the email says takes the email's unless `ownAttachments` is set. */
+  attachmentIds: Array<Scalars['String']['output']>;
   channel: MailChannel;
   htmlContent: Scalars['String']['output'];
   id: Scalars['String']['output'];
-  /** Letter only: uploaded pdf printed after the letter pages, e.g. a QR-bill. */
-  letterAppendixId?: Maybe<Scalars['String']['output']>;
   /** Letter only: stationery the letter is set on; null means the default. */
   letterLayoutId?: Maybe<Scalars['String']['output']>;
+  /** Letter only, and only read with `sameAsMail`: the letter prints its own documents instead of the email's. */
+  ownAttachments: Scalars['Boolean']['output'];
   /** Letter only: the letter says what the email says. Its own subject and body are empty then; sends read the email version. */
   sameAsMail: Scalars['Boolean']['output'];
   /** The email's subject line; for a letter the title its log entry carries. */
