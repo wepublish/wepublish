@@ -267,9 +267,9 @@ describe('WebsiteTheme', () => {
     changeColor('Main', 'nope');
     await user.click(save());
 
-    expect(
-      await screen.findAllByText(/^Invalid color format\./)
-    ).toHaveLength(2);
+    expect(await screen.findAllByText(/^Invalid color format\./)).toHaveLength(
+      2
+    );
     expect(errorSummary()).toBeInTheDocument();
     expect(saved).toEqual([]);
   });

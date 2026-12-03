@@ -36,7 +36,7 @@ export const subscriptionView = formView(subscriptionSchema, {
       placement: 'aside',
       fields: [
         'startsAt',
-        'firstPrintIssueFrom',
+        'firstPrintIssue',
         'paidUntil',
         'extendable',
         'autoRenew',

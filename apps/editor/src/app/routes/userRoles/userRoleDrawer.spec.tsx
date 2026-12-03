@@ -274,7 +274,9 @@ describe('UserRoleDrawer', () => {
   it('opens the create drawer on /userroles/create', () => {
     renderUserRoles('/userroles/create');
 
-    expect(drawerHeading('userRoles.panels.createUserRole')).toBeInTheDocument();
+    expect(
+      drawerHeading('userRoles.panels.createUserRole')
+    ).toBeInTheDocument();
     expect(nameInput()).toHaveValue('');
     expect(descriptionInput()).toHaveValue('');
     expect(

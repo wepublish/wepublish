@@ -15,7 +15,7 @@ import {
 import { FullArticleFragment } from '@wepublish/website/api';
 import { BuilderArticleProps } from '@wepublish/website/builder';
 import { t } from 'i18next';
-import { Article } from './article';
+import { Article, ArticleWrapper } from './article';
 
 const articleWith = (
   overrides: Parameters<typeof mockArticle>[0] = {},
@@ -209,5 +209,45 @@ describe('Article', () => {
     renderArticle(null, { loading: true });
 
     expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
+  });
+});
+
+// The paywall hides blocks by position. On TanStack the JSON-LD of ArticleSEO
+// is a <script> inside the wrapper (no next/head to move it into <head>): it
+// must not count as a block, or one block fewer stays visible.
+describe('ArticleWrapper paywall', () => {
+  const wrapperRules = (container: HTMLElement) => {
+    const classes = [...(container.firstElementChild as HTMLElement).classList];
+    const css = [...document.querySelectorAll('style')]
+      .map(style => style.textContent ?? '')
+      .join('\n');
+    return classes.flatMap(name =>
+      css.split('}').filter(rule => new RegExp(`\\.${name}\\s*>`).test(rule))
+    );
+  };
+
+  it('hides the blocks after the cut, not counting scripts', () => {
+    const { container } = renderWithProviders(
+      <ArticleWrapper hideContent hideContentAfter={4}>
+        <script type="application/ld+json">{'{}'}</script>
+        <div>1</div>
+      </ArticleWrapper>
+    );
+
+    expect(wrapperRules(container).join(' ')).toMatch(
+      /:nth-child\(n \+ 5 of :not\(script\)\)[^{]*\{display:none/
+    );
+  });
+
+  it('fades out the last visible block, not counting scripts', () => {
+    const { container } = renderWithProviders(
+      <ArticleWrapper hideContent hideContentAfter={4} fadeout>
+        <div>1</div>
+      </ArticleWrapper>
+    );
+
+    expect(wrapperRules(container).join(' ')).toMatch(
+      /:nth-child\(4 of :not\(script\)\)/
+    );
   });
 });

@@ -172,8 +172,11 @@ export const ArticleWrapper = styled(ContentWrapper)<{
   }) =>
     hideContent &&
     css`
-      // Shows the first N blocks (usually title, image, richtext) and hides the rest
-      > :nth-child(n + ${hideContentAfter + 1}):not(
+      // Shows the first N blocks (usually title, image, richtext) and hides the
+      // rest. Scripts do not count: on TanStack the JSON-LD of ArticleSEO is a
+      // <script> in here (no next/head to move it into <head>), and counting
+      // it showed one block fewer than the paywall says.
+      > :nth-child(n + ${hideContentAfter + 1} of :not(script)):not(
           :is(${ArticleInfoWrapper})
         ) {
         display: none;
@@ -183,7 +186,7 @@ export const ArticleWrapper = styled(ContentWrapper)<{
         fadeout &&
         css`
           // fade out the third block (usually richtext) to indicate the user that a paywall is hitting.
-          > :nth-child(${hideContentAfter}) {
+          > :nth-child(${hideContentAfter} of :not(script)) {
             ${fadeoutStyles}
           }
         `

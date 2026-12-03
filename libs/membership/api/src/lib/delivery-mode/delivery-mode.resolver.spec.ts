@@ -117,6 +117,25 @@ describe('DeliveryModeResolver', () => {
     });
   });
 
+  it("records a switch as the person's own wish when told so", async () => {
+    const { resolver, preferences } = setup();
+
+    await resolver.setUserDeliveryMode(
+      session,
+      'u1',
+      MailChannel.letter,
+      'am Telefon',
+      true
+    );
+
+    expect(preferences.set).toHaveBeenCalledWith('u1', MailChannel.letter, {
+      origin: 'userChoice',
+      reason: 'am Telefon',
+      changedByUserId: 'admin',
+      changedByApiTokenId: null,
+    });
+  });
+
   it('confirms a suggestion in the name of the admin', async () => {
     const { resolver, suggestions } = setup();
 

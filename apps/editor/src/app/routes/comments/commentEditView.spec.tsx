@@ -60,7 +60,9 @@ const text: RichtextJSONDocument = {
     {
       type: 'paragraph',
       attrs: { textAlign: null },
-      content: [{ type: 'text', attrs: undefined, text: 'A thoughtful remark' }],
+      content: [
+        { type: 'text', attrs: undefined, text: 'A thoughtful remark' },
+      ],
     },
   ],
 };
@@ -181,9 +183,7 @@ describe('CommentEditView', () => {
 
     await waitFor(() => expect(titleField()).toHaveValue('Old title'));
     expect(getFieldByLabel(/^commentEditView\.lead/)).toHaveValue('Old lead');
-    expect(getFieldByLabel(/^commentUser\.guestUser/)).toHaveValue(
-      'Anonymous'
-    );
+    expect(getFieldByLabel(/^commentUser\.guestUser/)).toHaveValue('Anonymous');
   });
 
   it('saves the properties without a new revision when the text is unchanged', async () => {

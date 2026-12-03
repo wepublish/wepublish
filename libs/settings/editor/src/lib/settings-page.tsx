@@ -32,7 +32,9 @@ import { fromSettings } from './settings.schema';
 import { settingsView, settingsViewWithPrintExport } from './settings.view';
 
 const fields = {
-  [SettingName.PrintBexioKinds]: { component: bindComponent(PrintBexioKindsField) },
+  [SettingName.PrintBexioKinds]: {
+    component: bindComponent(PrintBexioKindsField),
+  },
   [SettingName.PrintExportDefaults]: {
     component: bindComponent(PrintExportDefaultsField),
   },
@@ -104,7 +106,11 @@ export function SettingsForm() {
               throw result.reason;
             }
 
-            setFieldError(form, changedKeys[index], 'settingList.errors.invalid');
+            setFieldError(
+              form,
+              changedKeys[index],
+              'settingList.errors.invalid'
+            );
           }
         }
       },

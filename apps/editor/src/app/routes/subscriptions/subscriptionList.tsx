@@ -41,6 +41,7 @@ import {
   SubscriptionListFilter,
   TableWrapper,
   useAuthorisation,
+  useFeature,
   useListViewState,
   PageTitle,
 } from '@wepublish/ui/editor';
@@ -117,6 +118,7 @@ function SubscriptionList() {
     useState<TinySubscriptionFragment>();
 
   const [page, setPage] = useState(1);
+  const printExport = useFeature('print-export');
 
   const activeFilter = useMemo(
     () =>
@@ -266,6 +268,24 @@ function SubscriptionList() {
                 </>
               ),
             },
+            // «Abo-Start» as staff think of it: the issue, not the stored day
+            ...(printExport ?
+              [
+                {
+                  id: 'firstprintissue',
+                  label: t('subscriptionList.overview.firstPrintIssue'),
+                  width: 160,
+                  align: 'left' as const,
+                  render: ({ firstPrintIssue }: TinySubscriptionFragment) =>
+                    firstPrintIssue?.issue ? firstPrintIssue.issue.label
+                    : firstPrintIssue?.after ?
+                      t('subscriptionList.overview.firstPrintIssueAfter', {
+                        label: firstPrintIssue.after.label,
+                      })
+                    : '',
+                },
+              ]
+            : []),
             {
               id: 'name',
               alwaysVisible: true,

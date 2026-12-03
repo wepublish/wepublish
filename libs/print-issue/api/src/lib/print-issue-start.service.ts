@@ -29,6 +29,25 @@ const SELECT = {
   issueDate: true,
 } as const;
 
+type IssueRow = {
+  id: string;
+  number: number;
+  numberTo: number | null;
+  year: number;
+  title: string | null;
+  issueDate: Date;
+};
+
+const view = (
+  issue: IssueRow,
+  numbering: Awaited<ReturnType<typeof readIssueNumbering>>
+): PublicPrintIssueView => ({
+  id: issue.id,
+  label: issueLabel(issue, numbering),
+  title: issue.title ?? null,
+  issueDate: dbDateToYmd(issue.issueDate),
+});
+
 /**
  * «Abo-Start»: the issues a new subscriber chooses from. Dates decide: the
  * current issue shipped today at the latest, whatever its status; the
@@ -65,16 +84,25 @@ export class PrintIssueStartService {
       return null;
     }
 
-    const view = (issue: NonNullable<typeof current>) => ({
-      id: issue.id,
-      label: issueLabel(issue, numbering),
-      title: issue.title ?? null,
-      issueDate: dbDateToYmd(issue.issueDate),
-    });
-
     return {
-      current: view(current),
-      upcoming: upcoming ? view(upcoming) : null,
+      current: view(current, numbering),
+      upcoming: upcoming ? view(upcoming, numbering) : null,
     };
+  }
+
+  /**
+   * Every issue in ship order, to name the one a stored «Abo-Start» day stands
+   * for. Not gated: the callers decide.
+   */
+  async issues(): Promise<PublicPrintIssueView[]> {
+    const [issues, numbering] = await Promise.all([
+      this.prisma.printIssue.findMany({
+        orderBy: [{ issueDate: 'asc' }, { number: 'asc' }],
+        select: SELECT,
+      }),
+      readIssueNumbering(this.prisma),
+    ]);
+
+    return issues.map(issue => view(issue, numbering));
   }
 }
