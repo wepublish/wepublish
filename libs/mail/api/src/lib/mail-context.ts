@@ -239,7 +239,11 @@ export class MailContext implements MailContextInterface {
     const attachments = [
       ...(await this.renderAttachments(
         withAttachments ?
-          await loadAttachmentIds(this.prisma as PrismaClient, mailTemplateId)
+          await loadAttachmentIds(
+            this.prisma as PrismaClient,
+            mailTemplateId,
+            MailChannel.mail
+          )
         : [],
         data
       )),

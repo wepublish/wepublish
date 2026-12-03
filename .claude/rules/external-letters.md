@@ -30,7 +30,8 @@ Automated subscription mails can reach a user as a printed letter. The pieces:
   `CanManageUserDeliveryMode`, resolver gated by both letter features.
 - A template is written per channel: `MailTemplate` is the group,
   `MailTemplateVariant` (`mail_templates.variants`, unique per template +
-  `MailChannel`) holds subject, body and — letter only — layout and appendix.
+  `MailChannel`) holds subject, body, its own attachments and — letter only —
+  the layout.
   Sends read the variant of their channel (`requireTemplateVariant`); the
   content columns left on `mail_templates` are dead until a follow-up
   migration drops them. Routing, not fan-out: a letter reader whose template
@@ -38,12 +39,15 @@ Automated subscription mails can reach a user as a printed letter. The pieces:
   variant; letter-only templates are for manual sends. Removing a variant is
   `deleteMailTemplateVariant` — `updateMailTemplate` never drops one. A
   letter variant with `sameAsMail` keeps no subject/body: `findTemplateVariant`
-  hands back the mail variant's on the letter's layout and appendix, so read
-  variants through it, never the row. The editor gives a new template such a
+  hands back the mail variant's on the letter's layout, so read variants
+  through it, never the row. Such a letter also prints the mail variant's
+  attachments unless `ownAttachments` is set: read them through
+  `loadAttachmentIds(prisma, templateId, channel)` /`attachmentIdsFor`
+  (`libs/mail/api`), never from the row. The editor gives a new template such a
   letter by default. The template table sorts, filters and pages in the
   browser (`template-table.ts`) over `MailTemplateList`; its extra row fields
-  (`letterLayoutName`, `letterAppendixName`, `memberPlans`,
-  `attachmentNames`) are batched and
+  (`letterLayoutName`, `memberPlans`, `attachmentNames` and its letter alias
+  `letterAttachmentNames`) are batched and
   stay out of `TinyMailTemplate`, which every picker loads. Flow events and
   system mails pick their template in a drawer with the same table
   (`MailTemplateField` → `SelectMailTemplatePanel`, columns and filters shared
@@ -182,12 +186,15 @@ Automated subscription mails can reach a user as a printed letter. The pieces:
 - Gotenberg (self-hosted, the default; `gotenberg` service in docker-compose)
 - Cloudflare Browser Rendering
 
-A template's `letterAppendixId` (an uploaded pdf `Document`, e.g. a static
-QR-bill) is appended after rendering by `appendPdf` (pdf-lib, renderer-agnostic)
-— CH recipients only, padded to an odd page for duplex (Pingen's QR paper rules).
-A document the sender hands in (`attachment`, e.g. the Bexio invoice with its
-per-invoice QR-bill) is appended the same way and takes the static appendix's
-place.
+What a letter prints after its pages («Zusatzseiten») are the letter
+variant's attachments, see "Template attachments" below: appended after
+rendering by `appendPdf` (pdf-lib, renderer-agnostic), each padded to an odd
+page for duplex, for every recipient, abroad too. A document the sender hands
+in (`attachment`, e.g. the Bexio invoice with its per-invoice QR-bill) is
+appended last, the same way, but for CH recipients only (Pingen's QR paper
+rules). `MailTemplateVariant.letterAppendixId`, the single pdf slot letters had
+before, is dead: migration `20261203150000` moved it into the letter's list,
+and a follow-up migration drops the column.
 
 ### Letter delivery states (webhook + poll)
 
@@ -219,11 +226,17 @@ dies on the way is retried instead of the cancelled one reading as settled.
 With that setting off a held letter is left to the people confirming letters
 in Pingen.
 
-### Template attachments (Word → pdf)
+### Template attachments (Word → pdf, pdf as it is)
 
-`MailTemplateAttachment` rows (ordered by `position`) attach `.docx` documents
-to a template. Every send of it — `/mailsend`, test mails and the subscription
-flows — fills each one in with the template's `{{placeholders}}`
+`MailTemplateAttachment` rows (ordered by `position`) attach `.docx` and `.pdf`
+documents to a **variant** of a template: the mail variant's are the email's
+attachments («Anhänge»), the letter variant's the pages printed after the
+letter («Zusatzseiten»). A letter with `sameAsMail` and without
+`ownAttachments` keeps no rows and takes the mail variant's
+(`attachmentIdsFor`). A pdf is handed on as uploaded (checked for `%PDF-`),
+with no placeholders and no renderer, so it works without Gotenberg. Every
+send of a Word document — `/mailsend`, test mails and the subscription
+flows — fills it in with the template's `{{placeholders}}`
 (`renderDocxTemplate`, `libs/template/api`: joins the runs Word splits a
 placeholder into, per paragraph, xml-escapes values, turns their newlines into
 `<w:br/>`, fills link addresses in the `.rels` parts, and drops every other
@@ -231,7 +244,7 @@ placeholder into, per paragraph, xml-escapes values, turns their newlines into
 codes and custom-xml content controls are not filled), converts it through
 Gotenberg's LibreOffice route (`PdfRenderer.convertDocument`; Cloudflare
 refuses, `canConvertDocuments()` says so) and attaches the pdf. A letter prints
-them after its pages and before the appendix or the sender's document above (A4
+its documents after its pages and before the sender's document above (A4
 only, each on its own sheet in duplex). The work is `DocumentAttachmentRenderer` (`libs/letter/api`),
 handed to `MailContext` through the `MAIL_ATTACHMENT_RENDERER` token the way
 `LETTER_SENDER` is; while `paper-letters` is off it attaches nothing. An
@@ -241,11 +254,13 @@ attachment that cannot be rendered fails its mail with a `MailAttachmentError`
 after three in a row (the rest stays pending). After three failed conversions
 in a row the renderer pauses conversions for a minute, failing at once instead
 of waiting for Gotenberg's 60 s timeout. Saving attachments needs
-`isAvailable()` (the flag and a converting renderer), at most 5 documents and
-15 MB (`MAX_TEMPLATE_ATTACHMENTS`, `MAX_ATTACHMENT_BYTES`, also checked on the
-rendered pdfs), and a template that is no system mail. `UserFlow`/`SystemMail`
-sends (login link, password reset, …) never render attachments, and
-`updateSystemMail` refuses a template with any. A document still attached
+`isAvailable()` (the flag), for a Word document also `canConvert()` (a
+converting renderer), at most 5 documents and 15 MB per variant
+(`MAX_TEMPLATE_ATTACHMENTS`, `MAX_ATTACHMENT_BYTES`, also checked on the
+rendered pdfs), and for the mail variant a template that is no system mail.
+`UserFlow`/`SystemMail` sends (login link, password reset, …) never render
+attachments, and `updateSystemMail` refuses a template whose mail variant has
+any. A document still attached
 cannot be deleted. Rendered files are cached by content hash (20 files and
 50 MB per cache and API instance), so a document without per-recipient
 placeholders is converted once per send job, not once per recipient; one with

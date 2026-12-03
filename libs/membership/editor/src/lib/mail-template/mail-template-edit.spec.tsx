@@ -43,8 +43,39 @@ vi.mock('./use-letter-channel', () => ({
   useLetterChannel: () => letterChannel,
 }));
 
-vi.mock('./letter-appendix-picker', () => ({
-  LetterAppendixPicker: () => <div data-testid="appendix-picker" />,
+// The picker lists and names the documents itself; here only what the form
+// hands it and takes back matters.
+vi.mock('./mail-attachment-picker', () => ({
+  MailAttachmentPicker: (props: {
+    value: string[];
+    labelId?: string;
+    readOnly?: boolean;
+    onChange(documentIds: string[]): void;
+  }) => (
+    <div
+      role="group"
+      aria-labelledby={props.labelId}
+      data-read-only={String(!!props.readOnly)}
+    >
+      <span data-testid="documents">{props.value.join(',')}</span>
+      {!props.readOnly && (
+        <>
+          <button
+            type="button"
+            onClick={() => props.onChange([...props.value, 'slip'])}
+          >
+            attach slip
+          </button>
+          <button
+            type="button"
+            onClick={() => props.onChange([])}
+          >
+            attach nothing
+          </button>
+        </>
+      )}
+    </div>
+  ),
 }));
 
 vi.mock('./html-visual-editor', () => ({
@@ -92,8 +123,10 @@ const savedVariant = (channel: MailChannel, over = {}) => ({
   subject: `Subject ${channel}`,
   htmlContent: `<html><body><p>${channel}</p></body></html>`,
   textContent: null,
+  sameAsMail: false,
   letterLayoutId: null,
-  letterAppendixId: null,
+  attachmentIds: [] as string[],
+  ownAttachments: false,
   ...over,
 });
 
@@ -125,7 +158,9 @@ beforeEach(() => {
   loadTemplate.mockResolvedValue({ data: undefined });
 });
 
-const saveNew = () => {
+// The first option is the empty placeholder, the second an account mail,
+// which is email only; a purpose further down may have a letter.
+const saveNew = (purpose = 1) => {
   fireEvent.change(
     screen.getByRole('textbox', { name: 'mailTemplates.name' }),
     { target: { value: 'Vertrag' } }
@@ -133,53 +168,286 @@ const saveNew = () => {
   fireEvent.mouseDown(
     screen.getByRole('combobox', { name: /^mailTemplates\.edit\.mailType/ })
   );
-  // The first option is the empty placeholder.
-  fireEvent.click(screen.getAllByRole('option')[1]);
+  fireEvent.click(screen.getAllByRole('option')[purpose]);
   fireEvent.click(screen.getByRole('button', { name: 'mailTemplates.save' }));
 };
 
+/** The index of a purpose a letter can be written for. */
+const WITH_LETTER = 3;
+
 describe('MailTemplateEdit attachments', () => {
+  const withLetters = () => {
+    letterChannel.paperLetters = true;
+    letterChannel.letterAvailable = true;
+  };
+
+  const documentsField = (label: 'attachments' | 'letterPages') =>
+    screen.getByRole('group', { name: `mailTemplates.edit.${label}` });
+  const documents = () => screen.getByTestId('documents').textContent;
+  const ownPagesSwitch = () =>
+    screen.queryByRole('switch', {
+      name: 'mailTemplates.edit.letterPagesOwn',
+    }) as HTMLInputElement | null;
+  const attachSlip = () => fireEvent.click(screen.getByText('attach slip'));
+  const savedVersions = (name: 'CreateMailTemplate' | 'UpdateMailTemplate') =>
+    mutation(name).mock.calls[0][0].variables.input.variants;
+
   it('offers no attachments while paper letters are off', () => {
     renderPage();
 
-    expect(
-      screen.queryByRole('combobox', { name: 'mailTemplates.edit.attachments' })
-    ).toBeNull();
+    expect(screen.queryByTestId('documents')).toBeNull();
   });
 
-  it('offers the attachments with paper letters, even without a letter integration', () => {
+  it('offers the email its attachments with paper letters, even without a letter integration', () => {
     letterChannel.paperLetters = true;
     renderPage();
 
-    expect(
-      screen.getByRole('combobox', { name: 'mailTemplates.edit.attachments' })
-    ).toBeTruthy();
+    expect(documentsField('attachments')).toBeTruthy();
   });
 
-  it('saves the attachments with paper letters on', () => {
+  it('saves the attachments with the email they were chosen for', () => {
     letterChannel.paperLetters = true;
     renderPage();
 
+    attachSlip();
     saveNew();
 
-    expect(mutation('CreateMailTemplate')).toHaveBeenCalledWith({
-      variables: {
-        input: expect.objectContaining({ name: 'Vertrag', attachmentIds: [] }),
-      },
-    });
+    const { input } = mutation('CreateMailTemplate').mock.calls[0][0].variables;
+
+    expect(input.variants).toEqual([
+      expect.objectContaining({
+        channel: MailChannel.Mail,
+        attachmentIds: ['slip'],
+      }),
+    ]);
+    // They are the version's, not the template's.
+    expect(input).not.toHaveProperty('attachmentIds');
   });
 
   // Without the feature the api refuses attachments; leaving them out keeps
-  // whatever the template has.
+  // whatever the versions have.
   it('leaves the attachments alone with paper letters off', () => {
     renderPage();
 
     saveNew();
 
     expect(mutation('CreateMailTemplate')).toHaveBeenCalledTimes(1);
-    expect(
-      mutation('CreateMailTemplate').mock.calls[0][0].variables.input
-    ).not.toHaveProperty('attachmentIds');
+    expect(savedVersions('CreateMailTemplate')[0]).not.toHaveProperty(
+      'attachmentIds'
+    );
+  });
+
+  describe('a letter that says what the email says', () => {
+    it('shows what the email attaches as the pages it prints, not to be changed there', () => {
+      withLetters();
+      renderPage();
+
+      attachSlip();
+      fireEvent.click(versionTab(MailChannel.Letter));
+
+      expect(documentsField('letterPages').dataset.readOnly).toBe('true');
+      expect(documents()).toBe('slip');
+      expect(ownPagesSwitch()?.checked).toBe(false);
+      expect(
+        screen.getByText('mailTemplates.edit.letterPagesFromMail')
+      ).toBeTruthy();
+    });
+
+    it('is saved without pages of its own', () => {
+      withLetters();
+      renderPage();
+
+      attachSlip();
+      saveNew(WITH_LETTER);
+
+      expect(savedVersions('CreateMailTemplate')).toEqual([
+        expect.objectContaining({ attachmentIds: ['slip'] }),
+        expect.objectContaining({
+          channel: MailChannel.Letter,
+          sameAsMail: true,
+          attachmentIds: [],
+          ownAttachments: false,
+        }),
+      ]);
+    });
+
+    it("gets its own pages with the switch, starting from the email's", () => {
+      withLetters();
+      renderPage();
+
+      attachSlip();
+      fireEvent.click(versionTab(MailChannel.Letter));
+      fireEvent.click(ownPagesSwitch() as HTMLInputElement);
+
+      expect(documentsField('letterPages').dataset.readOnly).toBe('false');
+      expect(documents()).toBe('slip');
+      expect(
+        screen.queryByText('mailTemplates.edit.letterPagesFromMail')
+      ).toBeNull();
+    });
+
+    it('can print none while the email still attaches', () => {
+      withLetters();
+      renderPage();
+
+      attachSlip();
+      fireEvent.click(versionTab(MailChannel.Letter));
+      fireEvent.click(ownPagesSwitch() as HTMLInputElement);
+      fireEvent.click(screen.getByText('attach nothing'));
+      saveNew(WITH_LETTER);
+
+      expect(savedVersions('CreateMailTemplate')).toEqual([
+        expect.objectContaining({
+          channel: MailChannel.Mail,
+          attachmentIds: ['slip'],
+        }),
+        expect.objectContaining({
+          channel: MailChannel.Letter,
+          sameAsMail: true,
+          attachmentIds: [],
+          ownAttachments: true,
+        }),
+      ]);
+    });
+
+    it("prints the email's again once the switch is turned off", () => {
+      withLetters();
+      renderPage();
+
+      attachSlip();
+      fireEvent.click(versionTab(MailChannel.Letter));
+      fireEvent.click(ownPagesSwitch() as HTMLInputElement);
+      fireEvent.click(screen.getByText('attach nothing'));
+      fireEvent.click(ownPagesSwitch() as HTMLInputElement);
+
+      expect(documentsField('letterPages').dataset.readOnly).toBe('true');
+      expect(documents()).toBe('slip');
+    });
+
+    it('opens a saved one with its own pages as such', async () => {
+      withLetters();
+      loadTemplate.mockResolvedValue({
+        data: {
+          mailTemplate: savedTemplate([MailChannel.Mail, MailChannel.Letter], {
+            variants: [
+              savedVariant(MailChannel.Mail, { attachmentIds: ['terms'] }),
+              savedVariant(MailChannel.Letter, {
+                subject: '',
+                htmlContent: '',
+                sameAsMail: true,
+                ownAttachments: true,
+                attachmentIds: ['qr'],
+              }),
+            ],
+          }),
+        },
+      });
+      renderPage('/mailtemplates/edit/tpl-1');
+      await waitFor(() => expect(subjectField()).toHaveValue('Subject mail'));
+
+      expect(documents()).toBe('terms');
+
+      fireEvent.click(versionTab(MailChannel.Letter));
+
+      expect(ownPagesSwitch()?.checked).toBe(true);
+      expect(documents()).toBe('qr');
+    });
+  });
+
+  describe('a letter with its own text', () => {
+    it('starts with the documents the email attaches, its own from then on', () => {
+      withLetters();
+      renderPage();
+
+      attachSlip();
+      fireEvent.click(versionTab(MailChannel.Letter));
+      fireEvent.click(
+        screen.getByRole('radio', { name: 'mailTemplates.edit.letterText.own' })
+      );
+
+      // Its own list: no switch to ask for one.
+      expect(ownPagesSwitch()).toBeNull();
+      expect(documentsField('letterPages').dataset.readOnly).toBe('false');
+      expect(documents()).toBe('slip');
+
+      fireEvent.click(screen.getByText('attach nothing'));
+      fireEvent.click(versionTab(MailChannel.Mail));
+
+      expect(documents()).toBe('slip');
+    });
+
+    it("keeps pages that differ from the email's when it takes the email's text again", async () => {
+      withLetters();
+      loadTemplate.mockResolvedValue({
+        data: {
+          mailTemplate: savedTemplate([MailChannel.Mail, MailChannel.Letter], {
+            variants: [
+              savedVariant(MailChannel.Mail, { attachmentIds: ['terms'] }),
+              savedVariant(MailChannel.Letter, { attachmentIds: ['qr'] }),
+            ],
+          }),
+        },
+      });
+      renderPage('/mailtemplates/edit/tpl-1');
+      await waitFor(() => expect(subjectField()).toHaveValue('Subject mail'));
+
+      fireEvent.click(versionTab(MailChannel.Letter));
+      fireEvent.click(
+        screen.getByRole('radio', {
+          name: 'mailTemplates.edit.letterText.same',
+        })
+      );
+      fireEvent.click(
+        await screen.findByRole('button', {
+          name: 'mailTemplates.edit.letterText.confirm.confirm',
+        })
+      );
+
+      await waitFor(() => expect(ownPagesSwitch()?.checked).toBe(true));
+      expect(documents()).toBe('qr');
+    });
+  });
+
+  it('previews each version with its own documents', async () => {
+    withLetters();
+    URL.createObjectURL = vi.fn(() => 'blob:letter');
+    URL.revokeObjectURL = vi.fn();
+    loadTemplate.mockResolvedValue({
+      data: {
+        mailTemplate: savedTemplate([MailChannel.Mail, MailChannel.Letter], {
+          variants: [
+            savedVariant(MailChannel.Mail, { attachmentIds: ['terms'] }),
+            savedVariant(MailChannel.Letter, { attachmentIds: ['qr'] }),
+          ],
+        }),
+      },
+    });
+    clientQuery.mockResolvedValue({
+      data: {
+        mailTemplatePreview: { subject: '', html: '', attachments: [] },
+        mailTemplateLetterPreview: { pdf: btoa('%PDF') },
+      },
+    });
+    renderPage('/mailtemplates/edit/tpl-1');
+    await waitFor(() => expect(subjectField()).toHaveValue('Subject mail'));
+
+    const previewed = () =>
+      clientQuery.mock.calls.at(-1)?.[0].variables.input.attachmentIds;
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'mailTemplates.edit.preview' })
+    );
+    await waitFor(() => expect(previewed()).toEqual(['terms']));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'mailTemplates.editor.close' })
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    fireEvent.click(versionTab(MailChannel.Letter));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'mailTemplates.edit.previewLetter' })
+    );
+    await waitFor(() => expect(previewed()).toEqual(['qr']));
   });
 });
 
@@ -560,7 +828,8 @@ describe('MailTemplateEdit', () => {
         htmlContent: '',
         sameAsMail: true,
         letterLayoutId: null,
-        letterAppendixId: null,
+        attachmentIds: [],
+        ownAttachments: false,
       });
     });
 

@@ -19,10 +19,9 @@ import {
 } from '@prisma/client';
 import { v7 as uuidv7 } from 'uuid';
 import {
-  attachmentIdsOf,
   composeMail,
   findTemplateVariant,
-  MAIL_TEMPLATE_ATTACHMENT_IDS,
+  loadAttachmentIds,
   MailAttachmentError,
   MailContext,
   mailLogType,
@@ -821,8 +820,7 @@ export class MailSendJobService {
       const pdf = await this.letterContext.renderLetter({
         template: {
           htmlContent: variant.htmlContent,
-          letterAppendixId: variant.letterAppendixId,
-          attachmentIds: attachmentIdsOf(template),
+          attachmentIds: await this.attachmentIds(template, input.channel),
         },
         layout: await this.letterContext.resolveLayout(variant.letterLayoutId),
         addressPosition: print.addressPosition,
@@ -856,7 +854,7 @@ export class MailSendJobService {
     );
     // Not caught: a document that cannot be rendered fails the send for this
     // recipient too, so the preview says why before anything goes out.
-    const attachmentIds = attachmentIdsOf(template);
+    const attachmentIds = await this.attachmentIds(template, input.channel);
     const attachments =
       attachmentIds.length ?
         await this.attachments.render(attachmentIds, data)
@@ -976,7 +974,21 @@ export class MailSendJobService {
     return findMissingPlaceholders(
       { ...variant, context: template.context },
       withSubscriptionData,
-      await this.attachmentPlaceholders(attachmentIdsOf(template))
+      await this.attachmentPlaceholders(
+        await this.attachmentIds(template, channel)
+      )
+    );
+  }
+
+  /** The documents a send of the template on this channel carries. */
+  private attachmentIds(
+    template: MailTemplate,
+    channel?: MailChannel | null
+  ): Promise<string[]> {
+    return loadAttachmentIds(
+      this.prisma,
+      template.id,
+      channel ?? MailChannel.mail
     );
   }
 
@@ -1014,12 +1026,9 @@ export class MailSendJobService {
     return (template.context ?? 'custom') as MailTemplateContextId;
   }
 
-  private async loadTemplate(
-    id: string
-  ): Promise<MailTemplate & { attachments?: { documentId: string }[] }> {
+  private async loadTemplate(id: string): Promise<MailTemplate> {
     const template = await this.prisma.mailTemplate.findUnique({
       where: { id },
-      include: MAIL_TEMPLATE_ATTACHMENT_IDS,
     });
 
     if (!template) {
