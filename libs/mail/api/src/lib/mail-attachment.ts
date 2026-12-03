@@ -1,4 +1,9 @@
-import { Prisma, PrismaClient } from '@prisma/client';
+import {
+  MailChannel,
+  MailTemplateVariant,
+  Prisma,
+  PrismaClient,
+} from '@prisma/client';
 
 /** A file sent along with a mail. */
 export interface MailAttachment {
@@ -17,8 +22,8 @@ export const MAIL_ATTACHMENT_RENDERER = 'MAIL_ATTACHMENT_RENDERER';
 
 export interface MailAttachmentRenderer {
   /**
-   * The documents, filled in with the mail data like the template itself and
-   * converted to pdf, in the order given. `data` is the raw mail data, as
+   * The documents as pdfs, in the order given: a Word document filled in with
+   * the mail data like the template itself and converted, a pdf as it is. `data` is the raw mail data, as
    * `composeMail` takes it. Throws if any of them cannot be rendered: a mail
    * must not go out without the documents it promises.
    */
@@ -28,36 +33,71 @@ export interface MailAttachmentRenderer {
   ): Promise<MailAttachment[]>;
 }
 
-/** Load a template's attachments with it, in their order. */
-export const MAIL_TEMPLATE_ATTACHMENT_IDS = {
+/** Load a version's documents with it, in their order. */
+export const VERSION_ATTACHMENT_IDS = {
   attachments: {
     select: { documentId: true },
     orderBy: { position: 'asc' },
   },
-} as const satisfies Prisma.MailTemplateInclude;
+} as const satisfies Prisma.MailTemplateVariantInclude;
+
+/** What of a version decides which documents a send on its channel carries. */
+export type VersionAttachments = Pick<
+  MailTemplateVariant,
+  'channel' | 'sameAsMail' | 'ownAttachments'
+> & { attachments: { documentId: string }[] };
 
 /**
- * The documents attached to a template, in their order. They belong to the
- * template, not to one of its versions: an email sends them along, a letter
- * prints them after its pages.
+ * The documents a send of the template on a channel carries, in their order.
+ * They belong to the version: an email attaches its own, a letter prints its
+ * own after its pages. Only a letter that says what the email says also
+ * takes the email's documents, until it is given its own.
  */
-export async function loadAttachmentIds(
-  prisma: Pick<PrismaClient, 'mailTemplate'>,
-  mailTemplateId: string
-): Promise<string[]> {
-  const template = await prisma.mailTemplate.findUnique({
-    where: { id: mailTemplateId },
-    select: MAIL_TEMPLATE_ATTACHMENT_IDS,
-  });
+export function attachmentIdsFor(
+  versions: VersionAttachments[],
+  channel: MailChannel
+): string[] {
+  const version = versions.find(candidate => candidate.channel === channel);
 
-  return template ? attachmentIdsOf(template) : [];
+  if (!version) {
+    return [];
+  }
+
+  const followsMail =
+    channel === MailChannel.letter &&
+    version.sameAsMail &&
+    !version.ownAttachments;
+
+  return followsMail ?
+      attachmentIdsFor(versions, MailChannel.mail)
+    : attachmentIdsOf(version);
 }
 
-/** The ids of the documents attached to a template loaded with them. */
-export function attachmentIdsOf(template: {
+/** {@link attachmentIdsFor} for a template still in the database. */
+export async function loadAttachmentIds(
+  prisma: Pick<PrismaClient, 'mailTemplateVariant'>,
+  mailTemplateId: string,
+  channel: MailChannel
+): Promise<string[]> {
+  return attachmentIdsFor(
+    await prisma.mailTemplateVariant.findMany({
+      where: { templateId: mailTemplateId },
+      select: {
+        channel: true,
+        sameAsMail: true,
+        ownAttachments: true,
+        ...VERSION_ATTACHMENT_IDS,
+      },
+    }),
+    channel
+  );
+}
+
+/** The ids of a version's own documents, loaded with it. */
+export function attachmentIdsOf(version: {
   attachments?: { documentId: string }[];
 }): string[] {
-  return template.attachments?.map(({ documentId }) => documentId) ?? [];
+  return version.attachments?.map(({ documentId }) => documentId) ?? [];
 }
 
 /**
