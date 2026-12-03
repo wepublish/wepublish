@@ -157,7 +157,7 @@ is a typed `RenderablePath` of the schema: typos and item paths
 | Config | Meaning |
 | --- | --- |
 | `layout` | `'sections'` (default) or `'cards'`; see [Layouts](#layouts). The layout decides which of `placement` and `span` a section may take; the other one does not compile. |
-| `sections` | The sections in order. Each takes `title?` and `description?` (keys; the description is visible text under the title), `placement?: 'main' \| 'aside'` (default layout only), `span?: 'full'` (cards layout only: the card takes the whole grid row), `modes?: ('create' \| 'edit' \| 'singleton')[]`, `hidden?` (Dynamic over the values; its fields are still validated), `collapsible?: 'open' \| 'closed'` (needs a title), `fields?` (entries) and `component?` + `covers?`. |
+| `sections` | The sections in order. Each takes `title?` and `description?` (keys; the description is visible text under the title), `placement?: 'main' \| 'aside' \| 'below'` (default layout only; `'below'` puts the section under both columns, over the whole page), `span?: 'full'` (cards layout only: the card takes the whole grid row), `modes?: ('create' \| 'edit' \| 'singleton')[]`, `hidden?` (Dynamic over the values; its fields are still validated), `collapsible?: 'open' \| 'closed'` (needs a title), `fields?` (entries) and `component?` + `covers?`. |
 | entries | A path renders `view.Field`; a tuple of two or more paths is a row; `{ group: [...], title? }` is a toggle group for a run of checkboxes and switches. |
 | `component`, `covers` | A module-level component rendered after the section's fields, with `{ mode, readOnly }`; `covers` lists the paths it renders. |
 | `fields` | The static [overrides](#overrides) per path (`props`, `hideLabel`, Dynamic `hidden`, `normalize`, `'<array>.*'` `layout`, …). |
@@ -175,7 +175,7 @@ section or more than once (nested paths count for their first segment; a
 `covers` path counts), when a collapsible section has no title, when rich
 text sits in an aside section or anywhere in the cards layout (the aside and a
 card are both bordered boxes, and the rich-text editor draws its own), when a
-cards view has an aside section, and when a default view uses `span`. A
+cards view has an aside or a below section, and when a default view uses `span`. A
 half-migrated view therefore breaks its lib's specs at import.
 
 ### The controller hooks
@@ -236,6 +236,11 @@ summary, load state, confirmation and discard prompts are the same.
   and wraps under it otherwise (flexbox, no media queries). The body is 760px
   wide, 1200px with an aside, and unlimited in a drawer; an aside counts only
   when one of its sections has `modes` that include the current mode.
+  Sections with `placement: 'below'` follow the columns and take the whole
+  page width; a view that shows one has no body limit, and its columns keep
+  theirs (760px, 1200px with an aside). Use it for wide content that is not a
+  field, such as a table of the record's related rows (the user's
+  subscriptions and mails). Rich text is allowed there.
 - **`'cards'`** (`formView(schema, { layout: 'cards', … })`): every section is
   an outlined `Card` with an `h4`-styled title, its description, then the
   fields 16px apart. The cards sit in a grid in declaration order, one column
