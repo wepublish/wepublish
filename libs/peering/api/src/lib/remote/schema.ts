@@ -4127,7 +4127,7 @@ export type Mutation = {
   runPeriodicJobNow: PeriodicJob;
   /** This mutation sends a login link to the email if the user exists. Method will always return email address */
   sendJWTLogin: Scalars['String']['output'];
-  /** Manually send a mail template to a single user */
+  /** Manually send a mail template to a single user, as an email or a letter */
   sendMailTemplateToUser: MailSendJobModel;
   /** Sends a password reset email with a scoped JWT token. Always returns the email to prevent enumeration. */
   sendPasswordResetEmail: Scalars['String']['output'];
@@ -5567,6 +5567,7 @@ export type MutationSendJwtLoginArgs = {
 
 
 export type MutationSendMailTemplateToUserArgs = {
+  channel?: InputMaybe<MailChannel>;
   templateId: Scalars['String']['input'];
   userId: Scalars['String']['input'];
 };

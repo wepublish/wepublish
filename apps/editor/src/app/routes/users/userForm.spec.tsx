@@ -217,10 +217,7 @@ const routes = {
   '/users/edit/:id': <UserEditView />,
 };
 
-const renderEdit = (
-  user: FullUserFragment = stored,
-  features: string[] = []
-) =>
+const renderEdit = (user: FullUserFragment = stored, features: string[] = []) =>
   renderFormRoutes(routes, {
     route: `/users/edit/${user.id}`,
     wrapper: Admin,
@@ -393,8 +390,9 @@ describe('user form', () => {
       })
     ).toBeInTheDocument();
     expect(
-      formSectionOf('userMail.title').getByRole('combobox', {
-        name: 'userMail.selectTemplate',
+      // The template chooser: a field that opens the template table.
+      formSectionOf('userMail.title').getByRole('button', {
+        name: 'mailSend.templateFor.mail: userMail.selectTemplate',
       })
     ).toBeInTheDocument();
 
@@ -485,7 +483,9 @@ describe('user form', () => {
     renderCreate();
 
     expect(
-      screen.getByRole('heading', { name: 'userCreateOrEditView.createNewUser' })
+      screen.getByRole('heading', {
+        name: 'userCreateOrEditView.createNewUser',
+      })
     ).toBeInTheDocument();
     expect(
       screen.getByRole('checkbox', { name: /^userCreateOrEditView\.active/ })
