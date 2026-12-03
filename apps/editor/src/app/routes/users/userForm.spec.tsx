@@ -414,6 +414,25 @@ describe('user form', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('gives the subscriptions and the mails the whole page below the columns', async () => {
+    renderEdit();
+
+    await waitFor(() => expect(name()).toHaveValue('Muster'));
+
+    const userData = screen.getByRole('region', {
+      name: 'userCreateOrEditView.userDataTitle',
+    });
+    const subscriptions = screen.getByRole('region', {
+      name: 'userCreateOrEditView.subscriptionsHeader',
+    });
+    const mails = screen.getByRole('region', { name: 'userMail.title' });
+    const below = subscriptions.closest('[data-placement="below"]');
+
+    expect(below).not.toBeNull();
+    expect(mails.closest('[data-placement="below"]')).toBe(below);
+    expect(userData.closest('[data-placement="below"]')).toBeNull();
+  });
+
   it('shows an account managed by the We.Publish login read-only, without access and roles', async () => {
     renderEdit({ ...stored, managedByWepublishLogin: true });
 

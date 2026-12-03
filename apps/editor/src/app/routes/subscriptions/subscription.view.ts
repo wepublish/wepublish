@@ -45,6 +45,7 @@ export const subscriptionView = formView(subscriptionSchema, {
     },
     {
       title: 'invoice.panel.invoiceHistory',
+      placement: 'below',
       modes: ['edit'],
       component: SubscriptionInvoices,
     },

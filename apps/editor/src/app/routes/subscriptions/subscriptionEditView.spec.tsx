@@ -669,6 +669,22 @@ describe('SubscriptionEditView', () => {
     ).toBeInTheDocument();
   });
 
+  it('gives the invoices the whole page below the columns', async () => {
+    renderSubscription('/subscriptions/edit/subscription-1');
+
+    await loaded();
+
+    const invoices = await screen.findByRole('region', {
+      name: 'invoice.panel.invoiceHistory',
+    });
+    const details = screen.getByRole('region', {
+      name: 'subscriptionEditView.detailsTitle',
+    });
+
+    expect(invoices.closest('[data-placement="below"]')).not.toBeNull();
+    expect(details.closest('[data-placement="below"]')).toBeNull();
+  });
+
   it('saves a new amount per payment interval as a monthly amount', async () => {
     const { user } = renderSubscription('/subscriptions/edit/subscription-1');
 

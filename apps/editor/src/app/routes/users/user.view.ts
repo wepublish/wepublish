@@ -88,9 +88,10 @@ const editView = (mailTitle: string, managed: boolean) =>
       properties,
       {
         title: 'userCreateOrEditView.subscriptionsHeader',
+        placement: 'below',
         component: UserSubscriptions,
       },
-      { title: mailTitle, component: UserMails },
+      { title: mailTitle, placement: 'below', component: UserMails },
       {
         title: 'userCreateOrEditView.passwordHeader',
         placement: 'aside',

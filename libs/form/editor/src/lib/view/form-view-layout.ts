@@ -113,6 +113,10 @@ export const Body = styled.div`
     max-width: var(--wep-form-max-width, 1200px);
   }
 
+  &[data-wide='full'] {
+    max-width: none;
+  }
+
   & * {
     scroll-margin-top: calc(
       var(--wep-sticky-top, 0px) + var(--wep-page-padding-y, 0px) +
@@ -127,6 +131,23 @@ export const Columns = styled.div`
   align-items: flex-start;
   gap: ${({ theme }) => theme.spacing(4)};
   min-width: 0;
+
+  &[data-cap='narrow'] {
+    max-width: var(--wep-form-max-width, 760px);
+  }
+
+  &[data-cap='wide'] {
+    max-width: var(--wep-form-max-width, 1200px);
+  }
+`;
+
+export const BelowColumn = styled.div`
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin-top: ${({ theme }) => theme.spacing(1)};
+  padding-top: ${({ theme }) => theme.spacing(4)};
+  border-top: 1px solid ${({ theme }) => theme.vars.palette.divider};
 `;
 
 export const MainColumn = styled.div`
