@@ -56,7 +56,7 @@ const sanitizePosition = (value: unknown): Position | null => {
     position.tname = null;
   }
 
-  if ((position.type == null) === (position.item == null)) {
+  if (position.type == null && position.item == null) {
     return null;
   }
 

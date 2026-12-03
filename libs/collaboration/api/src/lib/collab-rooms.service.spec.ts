@@ -249,6 +249,33 @@ describe('CollabRooms', () => {
     ]);
   });
 
+  it('forwards cursors Yjs anchors inside a nested text', () => {
+    const a = connect(rooms);
+    const b = connect(rooms, { id: 'user-b', name: 'Bea' });
+    const doc = new Y.Doc();
+    const text = new Y.Text();
+
+    doc.getMap('shared').set('title', text);
+    text.insert(0, 'hello');
+
+    const relative = (index: number, assoc: number) =>
+      JSON.parse(
+        JSON.stringify(
+          Y.createRelativePositionFromTypeIndex(text, index, assoc)
+        )
+      );
+    const cursor = { anchor: relative(2, 0), head: relative(3, -1) };
+
+    expect(cursor.anchor.type).not.toBeNull();
+    expect(cursor.anchor.item).not.toBeNull();
+
+    a.awareness.setLocalState({ focus: 'title', cursor });
+
+    expect(remoteStates(b.awareness)).toEqual([
+      { user: { id: 'user-a', name: 'Ada' }, focus: 'title', cursor },
+    ]);
+  });
+
   it('strips unknown cursor keys and drops malformed cursors', () => {
     const a = connect(rooms);
     const b = connect(rooms, { id: 'user-b', name: 'Bea' });
@@ -291,13 +318,6 @@ describe('CollabRooms', () => {
       { anchor: { tname: 'x1' }, head: { tname: 'x2' } },
       {
         anchor: { tname: 'shared', item: { client: 1, clock: 2 } },
-        head: { item: { client: 1, clock: 3 } },
-      },
-      {
-        anchor: {
-          type: { client: 1, clock: 0 },
-          item: { client: 1, clock: 2 },
-        },
         head: { item: { client: 1, clock: 3 } },
       },
       'cursor',
