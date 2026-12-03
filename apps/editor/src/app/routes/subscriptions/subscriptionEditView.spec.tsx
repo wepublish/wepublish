@@ -19,6 +19,7 @@ import {
   PaymentMethodChangeState,
   PaymentMethodListDocument,
   PaymentPeriodicity,
+  PrintIssueChoicesDocument,
   ReactivateSubscriptionDocument,
   RenewSubscriptionDocument,
   RevertSubscriptionUpgradeDocument,
@@ -167,7 +168,9 @@ const subscriptionFixture = (overrides: Partial<Loaded> = {}): Loaded => ({
   goodie: null,
   pendingPaymentMethodChange: null,
   periods: [],
-  firstPrintIssueFrom: null,
+  firstPrintIssueId: null,
+  firstPrintIssueAfter: false,
+  firstPrintIssue: null,
   importedAt: null,
   legacy: false,
   ...overrides,
@@ -382,7 +385,8 @@ const featuresMock = (features: string[]): Mock => ({
 const renderSubscription = (
   route: string,
   subscription: Loaded = subscriptionFixture(),
-  features: string[] = []
+  features: string[] = [],
+  extraMocks: Mock[] = []
 ) =>
   renderFormRoutes(
     {
@@ -392,7 +396,7 @@ const renderSubscription = (
     {
       route,
       wrapper: Admin,
-      mocks: [featuresMock(features), ...mocksFor(subscription)],
+      mocks: [featuresMock(features), ...extraMocks, ...mocksFor(subscription)],
     }
   );
 
@@ -410,7 +414,8 @@ const loadedVariables = {
   userID: 'user-1',
   paymentMethodID: 'payment-method-1',
   memberPlanID: 'plan-1',
-  firstPrintIssueFrom: null,
+  firstPrintIssueId: null,
+  firstPrintIssueAfter: false,
 };
 
 const loaded = () =>
@@ -426,7 +431,7 @@ const periodicityField = () =>
     name: /^memberPlanList\.paymentPeriodicities/,
   });
 const firstPrintIssue = () =>
-  queryFieldByLabel(/^userSubscriptionEdit\.firstPrintIssueFrom/);
+  queryFieldByLabel(/^userSubscriptionEdit\.firstPrintIssue(?!Info)/);
 const periodAmount = () =>
   getFieldByLabel(/^userSubscriptionEdit\.periodAmount/);
 
@@ -710,24 +715,157 @@ describe('SubscriptionEditView', () => {
   });
 
   describe('the first printed issue', () => {
-    it('shows and saves it where the print export is on', async () => {
-      const { user } = renderSubscription(
+    const issue117 = {
+      __typename: 'PublicPrintIssue' as const,
+      id: 'i117',
+      label: '#117',
+      issueDate: '2026-11-01',
+    };
+    const issue118 = {
+      ...issue117,
+      id: 'i118',
+      label: '#118',
+      issueDate: '2026-12-23',
+    };
+    const named = (
+      issue: typeof issue117 | null,
+      after: typeof issue117 | null = null
+    ) => ({
+      __typename: 'SubscriptionFirstPrintIssue' as const,
+      issue,
+      after,
+    });
+    // the newest first, as the API lists them
+    const issuesMock: Mock = {
+      request: { query: PrintIssueChoicesDocument },
+      maxUsageCount: Number.POSITIVE_INFINITY,
+      result: {
+        data: {
+          __typename: 'Query',
+          printIssues: [
+            {
+              __typename: 'PrintIssue',
+              id: 'i118',
+              label: '#118',
+              title: null,
+              issueDate: '2026-12-23',
+            },
+            {
+              __typename: 'PrintIssue',
+              id: 'i117',
+              label: '#117',
+              title: 'Projekt Profi',
+              issueDate: '2026-11-01',
+            },
+          ],
+        },
+      },
+    };
+    const renderWith = (
+      overrides: Partial<Loaded>,
+      mocks: Mock[] = [issuesMock]
+    ) =>
+      renderSubscription(
         '/subscriptions/edit/subscription-1',
-        subscriptionFixture({
-          firstPrintIssueFrom: '2026-11-14T00:00:00.000Z',
-        }),
-        ['print-export']
+        subscriptionFixture(overrides),
+        ['print-export'],
+        mocks
       );
-
-      await loaded();
-      await waitFor(() => expect(firstPrintIssue()).toHaveValue('14.11.2026'));
+    const saved = async (
+      user: UserEvent,
+      firstPrintIssueId: string | null,
+      firstPrintIssueAfter: boolean
+    ) => {
+      sent.update.mockClear();
       await user.click(save());
 
       await waitFor(() => expect(sent.update).toHaveBeenCalledTimes(1));
       expect(sent.update.mock.calls[0][0]).toStrictEqual({
         ...loadedVariables,
-        firstPrintIssueFrom: '2026-11-14T00:00:00.000Z',
+        firstPrintIssueId,
+        firstPrintIssueAfter,
       });
+    };
+
+    it('names the issue the subscription starts with and leaves what is stored alone', async () => {
+      // «after #117», chosen before #118 existed
+      const { user } = renderWith({
+        firstPrintIssueId: 'i117',
+        firstPrintIssueAfter: true,
+        firstPrintIssue: named(issue118),
+      });
+
+      await loaded();
+      await waitFor(() => expect(firstPrintIssue()).toHaveValue('#118'));
+
+      await saved(user, 'i117', true);
+    });
+
+    it('saves the issue staff choose', async () => {
+      const { user } = renderWith({
+        firstPrintIssueId: 'i118',
+        firstPrintIssueAfter: false,
+        firstPrintIssue: named(issue118),
+      });
+
+      await loaded();
+      await waitFor(() => expect(firstPrintIssue()).toHaveValue('#118'));
+      await pick(user, firstPrintIssue()!, '#117 · Projekt Profi');
+
+      await saved(user, 'i117', false);
+    });
+
+    it('saves «after the last issue» for the one not created yet, and nothing once cleared', async () => {
+      const { user } = renderWith({
+        firstPrintIssueId: 'i117',
+        firstPrintIssueAfter: false,
+        firstPrintIssue: named(issue117),
+      });
+
+      await loaded();
+      await waitFor(() => expect(firstPrintIssue()).toHaveValue('#117'));
+      await pick(
+        user,
+        firstPrintIssue()!,
+        'userSubscriptionEdit.firstPrintIssueNext'
+      );
+      await saved(user, 'i118', true);
+
+      await user.clear(firstPrintIssue()!);
+      await saved(user, null, false);
+    });
+
+    it('names the issue it follows while the first one does not exist yet', async () => {
+      renderWith({
+        firstPrintIssueId: 'i118',
+        firstPrintIssueAfter: true,
+        firstPrintIssue: named(null, issue118),
+      });
+
+      await loaded();
+      await waitFor(() =>
+        expect(firstPrintIssue()).toHaveValue(
+          'userSubscriptionEdit.firstPrintIssueNext'
+        )
+      );
+    });
+
+    // staff without access to the print issues still see it, and keep it
+    it('shows the issue read-only where the issues cannot be read', async () => {
+      const { user } = renderWith(
+        {
+          firstPrintIssueId: 'i117',
+          firstPrintIssueAfter: false,
+          firstPrintIssue: named(issue117),
+        },
+        []
+      );
+
+      await loaded();
+      await waitFor(() => expect(firstPrintIssue()).toHaveValue('#117'));
+      expect(firstPrintIssue()).toHaveAttribute('readonly');
+
+      await saved(user, 'i117', false);
     });
 
     it('is not there without the print export', async () => {

@@ -9,6 +9,7 @@ import {
   MemberPlanListDocument,
   PaymentMethodListDocument,
   PaymentPeriodicity,
+  PrintIssueChoicesDocument,
   SubscriptionCreationMailDocument,
   SubscriptionDocument,
   UpdateSubscriptionDocument,
@@ -40,13 +41,15 @@ import {
   useActionMailQuestion,
   useFeature,
 } from '@wepublish/ui/editor';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MdOpenInNew } from 'react-icons/md';
 import { useParams, useSearchParams } from 'react-router-dom';
 
 import {
+  type FirstPrintIssueOption,
   type LoadedSubscription,
+  firstPrintIssueOption,
   fromSubscription,
   planMonthlyAmountOf,
   propertiesOf,
@@ -76,6 +79,8 @@ const writePermissions = [CanCreateSubscription.id];
 const noMemberPlans: FullMemberPlanFragment[] = [];
 
 const noPaymentMethods: FullPaymentMethodFragment[] = [];
+
+const noPrintIssues: FirstPrintIssueOption[] = [];
 
 const ExternalLinkIcon = styled(MdOpenInNew)`
   margin-left: ${({ theme }) => theme.spacing(0.5)};
@@ -123,6 +128,26 @@ function useSubscriptionFields(isNew: boolean): SubscriptionFields {
     variables: { take: 100 },
   });
   const paymentMethods = useQuery(PaymentMethodListDocument);
+  // staff who may not read the print issues get no list (the error is theirs
+  // to ignore): they see the first issue and cannot change it
+  const printIssues = useQuery(PrintIssueChoicesDocument, {
+    skip: isNew || !printExport,
+    errorPolicy: 'all',
+  });
+  const firstPrintIssues = useMemo(() => {
+    // the newest first, as the API lists them
+    const issues = [...(printIssues.data?.printIssues ?? [])].sort((a, b) =>
+      b.issueDate.localeCompare(a.issueDate)
+    );
+    const last = issues[0];
+
+    return last ?
+        [
+          firstPrintIssueOption(last, true),
+          ...issues.map(issue => firstPrintIssueOption(issue)),
+        ]
+      : noPrintIssues;
+  }, [printIssues.data]);
 
   return {
     user: {
@@ -202,7 +227,18 @@ function useSubscriptionFields(isNew: boolean): SubscriptionFields {
             })}
           </>,
     },
-    firstPrintIssueFrom: { hidden: isNew || !printExport },
+    firstPrintIssue: {
+      hidden: isNew || !printExport,
+      readOnly: firstPrintIssues.length === 0,
+      props: entityProps({
+        options: firstPrintIssues,
+        getOptionLabel: ({ label, pending }) =>
+          pending ?
+            t('userSubscriptionEdit.firstPrintIssueNext', { label })
+          : label,
+        loading: printIssues.loading,
+      }),
+    },
     paymentMethod: {
       disabled: withoutMemberPlan,
       props: entityProps({
