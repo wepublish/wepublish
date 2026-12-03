@@ -100,17 +100,18 @@ const flexiblePlan: FullMemberPlanFragment = {
   ...memberPlanFixture('plan-flexible', 'Flexabo'),
   extendable: true,
   defaultPaymentPeriodicity: PaymentPeriodicity.Quarterly,
-  periodicityPricing: [PaymentPeriodicity.Monthly, PaymentPeriodicity.Quarterly].map(
-    periodicity => ({
-      __typename: 'PeriodicityPrice' as const,
-      periodicity,
-      label: null,
-      amountMin: periodicity === PaymentPeriodicity.Monthly ? 1000 : 2700,
-      amountTarget: null,
-      amountMax: null,
-      printIssues: null,
-    })
-  ),
+  periodicityPricing: [
+    PaymentPeriodicity.Monthly,
+    PaymentPeriodicity.Quarterly,
+  ].map(periodicity => ({
+    __typename: 'PeriodicityPrice' as const,
+    periodicity,
+    label: null,
+    amountMin: periodicity === PaymentPeriodicity.Monthly ? 1000 : 2700,
+    amountTarget: null,
+    amountMax: null,
+    printIssues: null,
+  })),
 };
 
 const paymentMethod = (
@@ -663,6 +664,22 @@ describe('SubscriptionEditView', () => {
     ).toBeInTheDocument();
   });
 
+  it('gives the invoices the whole page below the columns', async () => {
+    renderSubscription('/subscriptions/edit/subscription-1');
+
+    await loaded();
+
+    const invoices = await screen.findByRole('region', {
+      name: 'invoice.panel.invoiceHistory',
+    });
+    const details = screen.getByRole('region', {
+      name: 'subscriptionEditView.detailsTitle',
+    });
+
+    expect(invoices.closest('[data-placement="below"]')).not.toBeNull();
+    expect(details.closest('[data-placement="below"]')).toBeNull();
+  });
+
   it('saves a new amount per payment interval as a monthly amount', async () => {
     const { user } = renderSubscription('/subscriptions/edit/subscription-1');
 
@@ -712,7 +729,9 @@ describe('SubscriptionEditView', () => {
     it('shows and saves it where the print export is on', async () => {
       const { user } = renderSubscription(
         '/subscriptions/edit/subscription-1',
-        subscriptionFixture({ firstPrintIssueFrom: '2026-11-14T00:00:00.000Z' }),
+        subscriptionFixture({
+          firstPrintIssueFrom: '2026-11-14T00:00:00.000Z',
+        }),
         ['print-export']
       );
 
