@@ -264,6 +264,39 @@ describe('UserDeliveryChannelControls', () => {
     expect(wishButton('letter')).toBeTruthy();
   });
 
+  it('says on hover since when the preference holds, and who set it', async () => {
+    currentPreference = preference({
+      channel: 'letter',
+      origin: 'userChoice',
+      reason: 'am Telefon',
+      changedBy: { firstName: 'Jane', name: 'Doe' },
+    });
+    renderControls();
+
+    fireEvent.mouseOver(wishButton('letter'));
+
+    expect(
+      await screen.findByRole('tooltip', {
+        name: 'deliveryChannel.user.basis.active:{"details":"am Telefon · Jane Doe"}',
+      })
+    ).toBeTruthy();
+  });
+
+  it('asks for the basis without a question above the choice', () => {
+    renderControls();
+    openSwitchTo('letter');
+
+    expect(
+      dialog().queryByText('deliveryChannel.change.basisLabel')
+    ).toBeNull();
+    // The choice is named by what the dialog asks.
+    expect(
+      dialog().getByRole('radiogroup', {
+        name: 'deliveryChannel.change.title:{"channel":"deliveryMode.channel.letter"}',
+      })
+    ).toBeTruthy();
+  });
+
   it('records a wish for the channel the person is on already', () => {
     currentPreference = preference({ channel: 'letter', origin: 'suggestion' });
     renderControls();

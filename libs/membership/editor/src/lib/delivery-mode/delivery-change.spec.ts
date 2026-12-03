@@ -1,4 +1,8 @@
-import { describeDeliveryChange, reasonKey } from './delivery-change';
+import {
+  describeDeliveryChange,
+  describeDeliveryChangeDetails,
+  reasonKey,
+} from './delivery-change';
 
 const t = ((key: string) => key) as never;
 const formatDate = (iso: string) => `date(${iso})`;
@@ -80,5 +84,28 @@ describe('reasonKey', () => {
   it('turns the namespace colon into an underscore for i18next', () => {
     expect(reasonKey('emailQuality:dead')).toBe('emailQuality_dead');
     expect(reasonKey('kept')).toBe('kept');
+  });
+});
+
+describe('describeDeliveryChangeDetails', () => {
+  it('reads reason, date and who, without how the person got there', () => {
+    expect(
+      describeDeliveryChangeDetails(
+        t,
+        {
+          origin: 'userChoice',
+          reason: 'am Telefon',
+          changedAt: '2026-12-03T08:00:00.000Z',
+          changedBy: { firstName: 'Jane', name: 'Doe' },
+        },
+        formatDate
+      )
+    ).toBe('am Telefon · date(2026-12-03T08:00:00.000Z) · Jane Doe');
+  });
+
+  it('is empty when nothing else is known', () => {
+    expect(
+      describeDeliveryChangeDetails(t, { origin: 'userChoice' }, formatDate)
+    ).toBe('');
   });
 });

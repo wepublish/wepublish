@@ -39,7 +39,7 @@ import {
   suggestionMove,
   useDeliveryChannels,
 } from './channels';
-import { describeDeliveryChange, reasonKey } from './delivery-change';
+import { describeDeliveryChangeDetails, reasonKey } from './delivery-change';
 import { usePaperLetterFlow } from './use-paper-letter-flow';
 
 export type UserDeliveryChannelProps = {
@@ -147,7 +147,7 @@ export function UserDeliveryChannelControls({
   }
 
   const ownWish = preference.origin === DeliveryPreferenceOrigin.UserChoice;
-  // «User wünscht: Brief», or the offer to record a wish.
+  // «User wünscht: Brief», or the offer to set a preference.
   const basisLabel =
     ownWish ?
       t('deliveryChannel.user.basis.userChoice', {
@@ -198,7 +198,13 @@ export function UserDeliveryChannelControls({
           describeChild
           title={
             ownWish ?
-              (describeDeliveryChange(t, preference, formatDate) ?? '')
+              t('deliveryChannel.user.basis.active', {
+                details: describeDeliveryChangeDetails(
+                  t,
+                  preference,
+                  formatDate
+                ),
+              })
             : ''
           }
         >
