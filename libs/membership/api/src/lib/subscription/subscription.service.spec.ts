@@ -449,6 +449,7 @@ describe('SubscriptionService', () => {
           update: vi.fn(async ({ data }: any) => ({ id: 's1', ...data })),
         },
         memberPlan: { findUnique: vi.fn(async () => ({ currency: 'CHF' })) },
+        printIssue: { findUnique: vi.fn(async () => ({ id: 'issue-117' })) },
       };
       const memberContext = {
         handleSubscriptionChange: vi.fn(
@@ -456,20 +457,53 @@ describe('SubscriptionService', () => {
         ),
       };
       const service = makeService(prisma, memberContext);
-      const from = new Date('2026-11-14T00:00:00.000Z');
 
       await service.updateSubscription({
         id: 's1',
         memberPlanID: 'plan-1',
         properties: [],
-        firstPrintIssueFrom: from,
+        firstPrintIssueId: 'issue-117',
+        firstPrintIssueAfter: true,
       });
 
-      expect(prisma.subscription.update).toHaveBeenCalledWith(
+      expect(prisma.subscription.update).toHaveBeenLastCalledWith(
         expect.objectContaining({
-          data: expect.objectContaining({ firstPrintIssueFrom: from }),
+          data: expect.objectContaining({
+            firstPrintIssueId: 'issue-117',
+            firstPrintIssueAfter: true,
+          }),
         })
       );
+
+      // no issue, no «after»
+      await service.updateSubscription({
+        id: 's1',
+        memberPlanID: 'plan-1',
+        properties: [],
+        firstPrintIssueId: null,
+        firstPrintIssueAfter: true,
+      });
+
+      expect(prisma.subscription.update).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            firstPrintIssueId: null,
+            firstPrintIssueAfter: false,
+          }),
+        })
+      );
+
+      // an issue that does not exist
+      prisma.printIssue.findUnique.mockResolvedValueOnce(null);
+
+      await expect(
+        service.updateSubscription({
+          id: 's1',
+          memberPlanID: 'plan-1',
+          properties: [],
+          firstPrintIssueId: 'nope',
+        })
+      ).rejects.toThrow('Print issue not found.');
     });
   });
 

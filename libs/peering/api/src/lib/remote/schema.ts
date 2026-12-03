@@ -4917,7 +4917,8 @@ export type MutationCreateSessionWithWepublishLoginArgs = {
 export type MutationCreateSubscriptionArgs = {
   autoRenew: Scalars['Boolean']['input'];
   extendable: Scalars['Boolean']['input'];
-  firstPrintIssueFrom?: InputMaybe<Scalars['DateTime']['input']>;
+  firstPrintIssueAfter?: InputMaybe<Scalars['Boolean']['input']>;
+  firstPrintIssueId?: InputMaybe<Scalars['String']['input']>;
   memberPlanID: Scalars['String']['input'];
   monthlyAmount: Scalars['Float']['input'];
   paidUntil?: InputMaybe<Scalars['DateTime']['input']>;
@@ -5415,7 +5416,8 @@ export type MutationImportSubscriptionArgs = {
   autoRenew: Scalars['Boolean']['input'];
   deactivationReason?: InputMaybe<SubscriptionDeactivationReason>;
   extendable: Scalars['Boolean']['input'];
-  firstPrintIssueFrom?: InputMaybe<Scalars['DateTime']['input']>;
+  firstPrintIssueAfter?: InputMaybe<Scalars['Boolean']['input']>;
+  firstPrintIssueId?: InputMaybe<Scalars['String']['input']>;
   memberPlanID: Scalars['String']['input'];
   monthlyAmount: Scalars['Float']['input'];
   paidUntil?: InputMaybe<Scalars['DateTime']['input']>;
@@ -6207,7 +6209,8 @@ export type MutationUpdateSettingArgs = {
 export type MutationUpdateSubscriptionArgs = {
   autoRenew?: InputMaybe<Scalars['Boolean']['input']>;
   extendable?: InputMaybe<Scalars['Boolean']['input']>;
-  firstPrintIssueFrom?: InputMaybe<Scalars['DateTime']['input']>;
+  firstPrintIssueAfter?: InputMaybe<Scalars['Boolean']['input']>;
+  firstPrintIssueId?: InputMaybe<Scalars['String']['input']>;
   id: Scalars['String']['input'];
   memberPlanID?: InputMaybe<Scalars['String']['input']>;
   monthlyAmount?: InputMaybe<Scalars['Float']['input']>;
@@ -7947,8 +7950,17 @@ export type PublicSubscription = HasMemberPlan & HasPaymentMethod & HasUser & {
   deactivation?: Maybe<SubscriptionDeactivation>;
   extendable: Scalars['Boolean']['output'];
   externalReward?: Maybe<Scalars['String']['output']>;
-  /** «Abo-Start»: the first printed issue is the first one shipped on or after this day. */
+  /** The printed issue the subscription starts with; null without a chosen «Abo-Start» or without print issues. */
+  firstPrintIssue?: Maybe<SubscriptionFirstPrintIssue>;
+  /** The subscription starts with the issue shipped after firstPrintIssueId: the reader chose the upcoming issue before it was created. */
+  firstPrintIssueAfter?: Maybe<Scalars['Boolean']['output']>;
+  /**
+   * The day the printed issues of the subscription count from: the ship day of its first issue.
+   * @deprecated Use firstPrintIssue: the subscription stores the issue, this is the day read from it.
+   */
   firstPrintIssueFrom?: Maybe<Scalars['DateTime']['output']>;
+  /** «Abo-Start»: the printed issue the subscription starts with, or with firstPrintIssueAfter the one it follows. */
+  firstPrintIssueId?: Maybe<Scalars['String']['output']>;
   goodie?: Maybe<Goodie>;
   id: Scalars['String']['output'];
   /** When the subscription was imported from another system. Null for a subscription created here. */
@@ -10301,6 +10313,15 @@ export type SubscriptionFilter = {
   userHasAddress?: InputMaybe<Scalars['Boolean']['input']>;
   userID?: InputMaybe<Scalars['String']['input']>;
   userIDs?: InputMaybe<Array<Scalars['String']['input']>>;
+};
+
+/** The printed issue a subscription starts with («Abo-Start»). */
+export type SubscriptionFirstPrintIssue = {
+  __typename?: 'SubscriptionFirstPrintIssue';
+  /** While that issue does not exist yet: the issue the subscription starts after. */
+  after?: Maybe<PublicPrintIssue>;
+  /** The first issue; null while the reader chose the upcoming issue and staff have not created it. */
+  issue?: Maybe<PublicPrintIssue>;
 };
 
 /** What a list of flows is narrowed by. Each given field narrows the count of every flow to the subscriptions with one of its values. */
