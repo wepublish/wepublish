@@ -33,6 +33,7 @@ import {
   MemberPlanListDocument,
   PaymentMethodListDocument,
   PaymentPeriodicity,
+  PrintIssueChoicesDocument,
   PropertyInput,
   ReactivateSubscriptionDocument,
   RenewSubscriptionDocument,
@@ -86,6 +87,10 @@ import {
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { z } from 'zod';
 
+import {
+  FirstPrintIssueSelect,
+  FirstPrintIssueValue,
+} from './firstPrintIssueSelect';
 import { ReactivateSubscriptionModal } from './reactivateSubscriptionModal';
 import {
   periodicityForPlan,
@@ -135,25 +140,6 @@ export interface SubscriptionEditViewProps {
   onSave?(subscription: FullSubscriptionFragment): void;
 }
 
-/** «2026-11-14T00:00:00.000Z» (a database day) → that calendar day, local midnight. */
-const localDayOf = (value: string | null | undefined): Date | null => {
-  if (!value) {
-    return null;
-  }
-
-  const [year, month, day] = value.slice(0, 10).split('-').map(Number);
-
-  return new Date(year!, month! - 1, day!);
-};
-
-/** A picked calendar day → «2026-11-14T00:00:00.000Z», how the API stores days. */
-const dbDayOf = (date: Date | null | undefined): string | null =>
-  date ?
-    `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(
-      date.getDate()
-    ).padStart(2, '0')}T00:00:00.000Z`
-  : null;
-
 const EMPTY_SUBSCRIPTION = {
   user: null as FullUserFragment | null,
   memberPlan: undefined as FullMemberPlanFragment | undefined,
@@ -162,7 +148,7 @@ const EMPTY_SUBSCRIPTION = {
   monthlyAmount: 500,
   autoRenew: false,
   startsAt: new Date(),
-  firstPrintIssueFrom: null as Date | null,
+  firstPrintIssue: null as FirstPrintIssueValue | null,
   paidUntil: null as Date | null,
   properties: [] as PropertyInput[],
   deactivation: null as DeactivationFragment | null,
@@ -228,7 +214,7 @@ function SubscriptionEditView({ onClose, onSave }: SubscriptionEditViewProps) {
       monthlyAmount: z.number(),
       autoRenew: z.boolean(),
       startsAt: z.date(),
-      firstPrintIssueFrom: z.date().nullish(),
+      firstPrintIssue: z.custom<FirstPrintIssueValue>().nullish(),
       paidUntil: z.date().nullish(),
       properties: z.array(z.custom<PropertyInput>()),
       deactivation: z.custom<DeactivationFragment>().nullish(),
@@ -284,6 +270,9 @@ function SubscriptionEditView({ onClose, onSave }: SubscriptionEditViewProps) {
   const [pendingPaymentMethodChange, setPendingPaymentMethodChange] =
     useState<FullSubscriptionFragment['pendingPaymentMethodChange']>(null);
 
+  // «Abo-Start» as the API names it, for staff who cannot read the issues
+  const [storedFirstPrintIssue, setStoredFirstPrintIssue] = useState('');
+
   const showImported = useFeature('legacy-subscriptions');
   const [imported, setImported] = useState<{
     importedAt: string;
@@ -300,6 +289,14 @@ function SubscriptionEditView({ onClose, onSave }: SubscriptionEditViewProps) {
         const subscription = data?.subscription;
 
         setCanRevertUpgrade(!!subscription?.canRevertUpgrade);
+        setStoredFirstPrintIssue(
+          subscription?.firstPrintIssue?.issue?.label ??
+            (subscription?.firstPrintIssue?.after ?
+              t('subscriptionList.overview.firstPrintIssueAfter', {
+                label: subscription.firstPrintIssue.after.label,
+              })
+            : '')
+        );
         setPendingPaymentMethodChange(
           subscription?.pendingPaymentMethodChange ?? null
         );
@@ -321,7 +318,13 @@ function SubscriptionEditView({ onClose, onSave }: SubscriptionEditViewProps) {
             monthlyAmount: subscription.monthlyAmount,
             autoRenew: subscription.autoRenew,
             startsAt: new Date(subscription.startsAt),
-            firstPrintIssueFrom: localDayOf(subscription.firstPrintIssueFrom),
+            firstPrintIssue:
+              subscription.firstPrintIssueId ?
+                {
+                  id: subscription.firstPrintIssueId,
+                  after: !!subscription.firstPrintIssueAfter,
+                }
+              : null,
             paidUntil:
               subscription.paidUntil ? new Date(subscription.paidUntil) : null,
             paymentMethod: subscription.paymentMethod,
@@ -413,6 +416,14 @@ function SubscriptionEditView({ onClose, onSave }: SubscriptionEditViewProps) {
     loading: isPaymentMethodLoading,
     error: paymentMethodLoadError,
   } = useQuery(PaymentMethodListDocument, {});
+
+  // to choose the first printed issue; staff who may not read the issues get
+  // no list (the error is theirs to ignore) and see it read-only
+  const { data: printIssueData } = useQuery(PrintIssueChoicesDocument, {
+    skip: !printExport,
+    errorPolicy: 'all',
+  });
+  const printIssues = printIssueData?.printIssues ?? [];
 
   const [updateSubscription, { loading: isUpdating }] = useMutation(
     UpdateSubscriptionDocument
@@ -550,8 +561,9 @@ function SubscriptionEditView({ onClose, onSave }: SubscriptionEditViewProps) {
           variables: {
             id,
             ...inputBase,
-            // a calendar day, stored like a print issue's ship day
-            firstPrintIssueFrom: dbDayOf(subscription.firstPrintIssueFrom),
+            // «Abo-Start»: the issue itself, or the one it follows
+            firstPrintIssueId: subscription.firstPrintIssue?.id ?? null,
+            firstPrintIssueAfter: subscription.firstPrintIssue?.after ?? false,
             userID: user?.id,
             paymentMethodID: paymentMethod.id,
             memberPlanID: memberPlan.id,
@@ -1222,28 +1234,39 @@ function SubscriptionEditView({ onClose, onSave }: SubscriptionEditViewProps) {
                   {printExport && (
                     <div>
                       <FormLabel>
-                        <span id={labelId('firstPrintIssueFrom')}>
-                          {t('userSubscriptionEdit.firstPrintIssueFrom')}
+                        <span id={labelId('firstPrintIssue')}>
+                          {t('userSubscriptionEdit.firstPrintIssue')}
                         </span>{' '}
                         <InfoTooltip
-                          text={t(
-                            'userSubscriptionEdit.firstPrintIssueFromInfo'
-                          )}
+                          text={t('userSubscriptionEdit.firstPrintIssueInfo')}
                         />
                       </FormLabel>
 
                       <Controller
                         control={control}
-                        name="firstPrintIssueFrom"
-                        render={({ field }) => (
-                          <DatePicker
-                            aria-labelledby={labelId('firstPrintIssueFrom')}
-                            value={field.value ?? null}
-                            disabled={isDisabled || isDeactivated}
-                            onChange={value => field.onChange(value ?? null)}
-                            fullWidth
-                          />
-                        )}
+                        name="firstPrintIssue"
+                        render={({ field }) =>
+                          printIssues.length ?
+                            <FirstPrintIssueSelect
+                              labelId={labelId('firstPrintIssue')}
+                              value={field.value ?? null}
+                              issues={printIssues}
+                              disabled={isDisabled || isDeactivated}
+                              onChange={field.onChange}
+                            />
+                            // without access to the print issues: what the
+                            // subscription says, kept as it is on save
+                          : <TextField
+                              value={storedFirstPrintIssue}
+                              disabled
+                              fullWidth
+                              slotProps={{
+                                htmlInput: {
+                                  'aria-labelledby': labelId('firstPrintIssue'),
+                                },
+                              }}
+                            />
+                        }
                       />
                     </div>
                   )}

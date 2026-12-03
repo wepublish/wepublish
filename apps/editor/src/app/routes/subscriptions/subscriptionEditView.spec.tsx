@@ -6,6 +6,7 @@ import {
   InvoicesDocument,
   MemberPlanListDocument,
   PaymentMethodListDocument,
+  PrintIssueChoicesDocument,
   ReactivateSubscriptionDocument,
   RevertSubscriptionUpgradeDocument,
   SubscriptionDocument,
@@ -144,7 +145,9 @@ const subscription = (
   currency: 'CHF',
   goodie: null,
   periods: [],
-  firstPrintIssueFrom: null,
+  firstPrintIssueId: null,
+  firstPrintIssueAfter: false,
+  firstPrintIssue: null,
   ...extra,
 });
 
@@ -264,44 +267,152 @@ beforeEach(() => {
 
 describe('SubscriptionEditView', () => {
   describe('the first printed issue the reader chose («Abo-Start»)', () => {
-    const firstIssueField = () =>
-      screen.queryByRole('textbox', {
-        name: 'userSubscriptionEdit.firstPrintIssueFrom',
+    const printIssues = [
+      // the newest first, as the API lists them
+      { id: 'i118', label: '#118', title: null, issueDate: '2026-12-23' },
+      {
+        id: 'i117',
+        label: '#117',
+        title: 'Projekt Profi',
+        issueDate: '2026-11-01',
+      },
+    ];
+    const withIssues = () =>
+      mockedUseQuery.mockImplementation((document: unknown) =>
+        document === PrintIssueChoicesDocument ?
+          { loading: false, data: { printIssues } }
+        : (queryStore.get(document) ?? { loading: false, data: undefined })
+      );
+    const firstIssueSelect = () =>
+      screen.getByRole('combobox', {
+        name: /^userSubscriptionEdit.firstPrintIssue/,
       });
-
-    it('shows and saves it where the print export is on', async () => {
-      enabledFeatures.add('print-export');
-      mockQueries(null, false, null, {
-        firstPrintIssueFrom: '2026-11-14T00:00:00.000Z',
-      });
-      renderEditView();
-
-      await screen.findByRole('checkbox', {
-        name: 'userSubscriptionEdit.autoRenew',
-      });
-      expect(firstIssueField()).toHaveValue('14.11.2026');
-
+    const saved = async (
+      firstPrintIssueId: string | null,
+      firstPrintIssueAfter: boolean
+    ) => {
       fireEvent.click(screen.getAllByRole('button', { name: 'save' })[0]!);
 
       await vi.waitFor(() =>
-        expect(mutationFor(UpdateSubscriptionDocument)).toHaveBeenCalledWith(
+        expect(
+          mutationFor(UpdateSubscriptionDocument)
+        ).toHaveBeenLastCalledWith(
           expect.objectContaining({
             variables: expect.objectContaining({
-              firstPrintIssueFrom: '2026-11-14T00:00:00.000Z',
+              firstPrintIssueId,
+              firstPrintIssueAfter,
             }),
           })
         )
       );
+    };
+    const loaded = () =>
+      screen.findByRole('checkbox', {
+        name: 'userSubscriptionEdit.autoRenew',
+      });
+
+    it('names the issue the subscription starts with and leaves what is stored alone', async () => {
+      enabledFeatures.add('print-export');
+      // «after #117», chosen before #118 existed
+      mockQueries(null, false, null, {
+        firstPrintIssueId: 'i117',
+        firstPrintIssueAfter: true,
+      });
+      withIssues();
+      renderEditView();
+
+      await loaded();
+      expect(firstIssueSelect()).toHaveTextContent('#118');
+
+      await saved('i117', true);
+    });
+
+    it('saves the issue staff choose', async () => {
+      enabledFeatures.add('print-export');
+      mockQueries(null, false, null, {
+        firstPrintIssueId: 'i118',
+        firstPrintIssueAfter: false,
+      });
+      withIssues();
+      renderEditView();
+
+      await loaded();
+      expect(firstIssueSelect()).toHaveTextContent('#118');
+
+      fireEvent.mouseDown(firstIssueSelect());
+      fireEvent.click(screen.getByRole('option', { name: /^#117/ }));
+
+      await saved('i117', false);
+    });
+
+    it('saves «after the last issue» for the one not created yet, and nothing for no choice', async () => {
+      enabledFeatures.add('print-export');
+      mockQueries(null, false, null, {
+        firstPrintIssueId: 'i117',
+        firstPrintIssueAfter: false,
+      });
+      withIssues();
+      renderEditView();
+
+      await loaded();
+      expect(firstIssueSelect()).toHaveTextContent('#117');
+
+      fireEvent.mouseDown(firstIssueSelect());
+      fireEvent.click(
+        screen.getByRole('option', {
+          name: 'userSubscriptionEdit.firstPrintIssueNext',
+        })
+      );
+      await saved('i118', true);
+      expect(firstIssueSelect()).toHaveTextContent(
+        'userSubscriptionEdit.firstPrintIssueNext'
+      );
+
+      fireEvent.mouseDown(firstIssueSelect());
+      fireEvent.click(
+        screen.getByRole('option', {
+          name: 'userSubscriptionEdit.firstPrintIssueNone',
+        })
+      );
+      await saved(null, false);
+    });
+
+    // staff without access to the print issues still see it, and keep it
+    it('shows the issue read-only where the issues cannot be read', async () => {
+      enabledFeatures.add('print-export');
+      mockQueries(null, false, null, {
+        firstPrintIssueId: 'i117',
+        firstPrintIssueAfter: false,
+        firstPrintIssue: { issue: printIssues[1], after: null },
+      });
+      renderEditView();
+
+      await loaded();
+      expect(
+        screen.getByRole('textbox', {
+          name: 'userSubscriptionEdit.firstPrintIssue',
+        })
+      ).toHaveValue('#117');
+      expect(
+        screen.queryByRole('combobox', {
+          name: /^userSubscriptionEdit.firstPrintIssue/,
+        })
+      ).toBeNull();
+
+      await saved('i117', false);
     });
 
     it('is not there without the print export', async () => {
-      mockQueries(null);
+      mockQueries(null, false, null, {
+        firstPrintIssueId: 'i117',
+        firstPrintIssue: { issue: printIssues[1], after: null },
+      });
       renderEditView();
 
-      await screen.findByRole('checkbox', {
-        name: 'userSubscriptionEdit.autoRenew',
-      });
-      expect(firstIssueField()).toBeNull();
+      await loaded();
+      expect(
+        screen.queryByText('userSubscriptionEdit.firstPrintIssue')
+      ).toBeNull();
     });
   });
 

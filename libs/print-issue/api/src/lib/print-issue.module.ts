@@ -2,6 +2,8 @@ import { Module } from '@nestjs/common';
 import { PrismaModule } from '@wepublish/nest-modules';
 import { PaymentsModule } from '@wepublish/payment/api';
 import { BexioPrintSourceService } from './bexio/bexio-print-source.service';
+import { FirstPrintIssueDataloader } from './first-issue/first-print-issue.dataloader';
+import { SubscriptionFirstPrintIssueResolver } from './first-issue/first-print-issue.resolver';
 import { PrintIssueExportService } from './print-issue-export.service';
 import { PrintIssueStartResolver } from './print-issue-start.resolver';
 import { PrintIssueStartService } from './print-issue-start.service';
@@ -32,6 +34,8 @@ import { PrintIssueService } from './print-issue.service';
     SubscriptionPrintIssueProgressResolver,
     PrintIssueStartService,
     PrintIssueStartResolver,
+    FirstPrintIssueDataloader,
+    SubscriptionFirstPrintIssueResolver,
   ],
   exports: [PrintIssueService, PrintIssueProgressService],
 })
