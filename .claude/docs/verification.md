@@ -31,7 +31,7 @@ pnpm nx affected -t typecheck --exclude=editor   # apps, as CI runs it (cached)
 ```
 
 For `editor`, `media` and `api-example`, `tsc -p ./apps/<app>` checks nothing
-(see gotchas): use their `typecheck`/`build` target or `-p apps/<app>/tsconfig.app.json`.
+(solution-style `tsconfig.json`: `"files": []`, only `references`): use their `typecheck`/`build` target or `-p apps/<app>/tsconfig.app.json`.
 An editor lib's types are only checked there — its Vitest run strips them.
 
 `nx build <project>` runs `tsc` across the whole library rather than only the

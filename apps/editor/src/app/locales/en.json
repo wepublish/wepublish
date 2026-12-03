@@ -304,14 +304,15 @@
       },
       "panels": {
         "bioInformation": "Biographical Information",
-        "close": "Close",
         "createAuthor": "Create Author",
         "editAuthor": "Edit Author",
         "image": "Image",
         "jobTitle": "Job Title",
         "link": "Link",
         "links": "Links",
+        "addLink": "Add link",
         "name": "Name",
+        "slugTaken": "The URL \"{{slug}}\" made from this name is already taken. Please choose a different name.",
         "title": "Title",
         "tags": "Tags"
       }
@@ -370,15 +371,16 @@
         "showForLoginStatusInfo": "Choose which visitors see the banner, e.g. only visitors without a subscription. If several active banners fit a visitor, the one with the most specific target group is shown.",
         "showOnPagesInfo": "The banner appears on the pages selected here. Leave empty if it should not appear on any page.",
         "ctaInfo": "Short sentence above the buttons that invites readers to act, e.g. «Support us with a subscription».",
-        "htmlInfo": "Optional: your own HTML code for the banner. If filled in, it replaces the title, text, call to action and buttons."
+        "htmlInfo": "Optional: your own HTML code for the banner. If filled in, it replaces the title, text, call to action and buttons.",
+        "customContent": "Custom code",
+        "timing": "Timing"
       },
       "list": {
         "title": "Banners",
         "text": "Text",
         "createNew": "Create new",
         "active": "Active",
-        "edit": "Edit",
-        "delete": "Delete"
+        "edit": "Edit"
       },
       "actions": {
         "add": "Add action",
@@ -802,10 +804,12 @@
       "featured": "Featured",
       "actions": "Actions",
       "comment": "Comment text",
+      "sections": {
+        "content": "Comment"
+      },
       "commentContextHeader": "Comment history",
       "goToArticle": "Go to article",
       "lead": "Lead",
-      "noOverride": "Don't override",
       "ratingOverrides": "Override comment rating",
       "source": "Source",
       "tags": "Tags",
@@ -814,7 +818,7 @@
       "variousPanelHeader": "Tags & Source",
       "featuredHelpText": "The comment is shown at the top of the comment list.",
       "sourceInfo": "Shown next to the author's name on the website, e.g. where the comment comes from. If you enter a web address, it becomes a link.",
-      "ratingOverridesInfo": "Replaces the average rating that readers see for this comment with a fixed value. Choose \"Don't override\" to show the readers' actual rating.",
+      "ratingOverridesInfo": "Replaces the average rating that readers see for this comment with a fixed value. Choose \"None\" to show the readers' actual rating.",
       "goToPage": "To the page"
     },
     "commentHistory": {
@@ -831,7 +835,6 @@
     },
     "comments": {
       "edit": {
-        "success": "Comment successfully updated",
         "title": "Edit Comment",
         "unnamedTag": "<Unnamed Tag>",
         "unnamedPaywall": "<Unnamed Paywall>"
@@ -921,14 +924,11 @@
       "deleteBody": "Do you want to delete «{{name}}» permanently? The choices users made for it go with it."
     },
     "create": "Create",
-    "createAndClose": "Create & Close",
     "createOrEditUserPassword": {
       "sendLoginLink": "Send login link by email?",
       "sendLoginLinkContent": "Do you want to send {{email}} a link that {{firstName}} {{name}} can use to log in with their existing permissions?"
     },
-    "createOrUpdateUserPassword": {
-      "unexpectedErrorNoUserFound": "Unexpected Error: no user found"
-    },
+    "createOrUpdateUserPassword": {},
     "currency": {
       "chf": "chf"
     },
@@ -1176,18 +1176,9 @@
       "invalidUrlErrorMessage": "Please enter a valid URL",
       "minimalAmountPerMonth": "The minimum amount per month is {{amount}} {{currency}}.",
       "noAmountErrorMessage": "Default amount will be set to 5.00 if empty",
-      "noCallToActionImageErrorMessage": "Please enter a call to action image",
-      "noEmailErrorMessage": "Please enter an email address",
-      "noImageErrorMessage": "Please enter an image",
-      "noMemberPlanErrorMessage": "Please enter a subscription plan",
       "noNameErrorMessage": "Please enter a name",
       "noPasswordErrorMessage": "Please enter a password",
-      "noPaymentMethodErrorMessage": "Please enter a payment method",
       "noPaymentPeriodicityErrorMessage": "Please enter a payment interval",
-      "noPaymentProviderErrorMessage": "Please enter a payment provider",
-      "noTokenErrorMessage": "Please enter a token",
-      "noUrlErrorMessage": "Please enter a URL",
-      "noUserErrorMessage": "Please select a user",
       "passwordTooShortErrorMessage": "Password must be at least 12 characters long",
       "passwordCompromisedErrorMessage": "This password has appeared in a data breach. Please choose a different password.",
       "required": "This field is required",
@@ -1209,22 +1200,30 @@
         "title": "Edit Event"
       },
       "form": {
-        "cancelled": "Canceled",
         "description": "Description",
         "endsAt": "Ends at",
-        "endsBeforeStart": "The end must not be before the start",
+        "endsBeforeStart": "The end cannot be before the start",
         "externalSource": "External source (for imported events)",
         "image": "Image",
         "location": "Location",
         "name": "Name",
         "lead": "Lead",
-        "postponed": "Postponed",
-        "rescheduled": "Rescheduled",
-        "scheduled": "Scheduled",
         "startsAt": "Starts at",
         "status": "Status",
         "tags": "Tags",
-        "statusInfo": "Tells search engines whether the event takes place as planned or was cancelled, postponed or moved to a new date."
+        "statusInfo": "Tells search engines whether the event takes place as planned or was cancelled, postponed or moved to a new date.",
+        "statuses": {
+          "Scheduled": "Scheduled",
+          "Cancelled": "Canceled",
+          "Postponed": "Postponed",
+          "Rescheduled": "Rescheduled"
+        },
+        "sections": {
+          "details": "Details",
+          "schedule": "Schedule",
+          "content": "Content",
+          "media": "Media & tags"
+        }
       },
       "list": {
         "create": "Create new event",
@@ -1291,9 +1290,9 @@
         "createdAt": "{{createdAt, ccc PP p}}",
         "deleteDocument": "Delete document?",
         "description": "Description",
-        "documentUpdated": "Document Updated",
         "dropDocument": "Drop file here or click to select",
         "editDocument": "Edit Document",
+        "file": "File",
         "fileSize": "File size",
         "fileTooLarge": "File is too large. Maximum size is {{maxSize}} MB.",
         "filename": "Filename",
@@ -1301,15 +1300,12 @@
         "maxFileSize": "Maximum file size: {{maxSize}} MB",
         "invalidDocument": "Unsupported file type. Supported: PDF, Word, Excel, PowerPoint, OpenDocument, CSV, TXT, JSON, XML, ZIP",
         "linkCopied": "Link copied to clipboard",
-        "notFound": "Document not found!",
         "publicLink": "Public Link",
         "title": "Title",
         "untitled": "Untitled",
         "updated": "Updated",
         "updatedAt": "{{updatedAt, ccc PP p}}",
-        "upload": "Upload",
         "uploadDocument": "Upload Document",
-        "uploadFailed": "Upload failed. Please try again.",
         "openOriginal": "Open original",
         "replaceFile": "Choose a different file"
       }
@@ -2025,21 +2021,17 @@
       "amountPerMonthMinZero": "Minimum amount cannot be less than 0",
       "autoRenewalDescription": "Forces automatic renewal of the subscription",
       "createMemberPlanHeader": "Create Subscription Plan",
+      "editTitle": "Edit {{name}}",
       "description": "Description",
       "shortDescription": "Short description",
-      "editPaymentSetting": "Edit payment methods & terms",
       "forceAutoRenewal": "Force Auto Renewal",
-      "loadingTitle": "Loading",
       "name": "Name",
       "nameRequired": "Name required",
-      "noMemberPlanName": "Unnamed subscription plan",
       "paymentConfigs": "Payment settings",
-      "saveAndCloseBtnTitle": "Save & Close",
-      "saveBtnTitle": "Save",
       "slug": "Slug",
       "slugRequired": "Slug required",
+      "slugTaken": "A subscription plan with the slug «{{slug}}» already exists.",
       "tags": "Tags",
-      "savedChanges": "Saved",
       "successPage": "Redirect to page on payment success",
       "failPage": "Redirect to page on payment error",
       "externalReward": "Link or description of an external reward (only visible to subscribers)",
@@ -2289,6 +2281,12 @@
         "system": "Match system"
       },
       "logout": "Logout",
+      "websiteLogin": "Open the website, signed in",
+      "logoutConfirm": {
+        "title": "Log out",
+        "message": "Are you sure?",
+        "confirm": "Log out"
+      },
       "mailTemplates": "Message templates",
       "memberPlans": "Subscription Plans",
       "navigations": "Navigations",
@@ -2334,6 +2332,8 @@
       "auditLog": "Audit log",
       "apps": "Apps",
       "externalApp": "App",
+      "appCreate": "New app",
+      "appEdit": "Edit app",
       "articles": "Articles",
       "articleCreate": "New article",
       "articleEdit": "Edit article",
@@ -2492,7 +2492,15 @@
         "linkTypePage": "Page",
         "linkTypeExternal": "External link",
         "linkType": "Link type",
-        "keyInfo": "Technical name your website uses to find this navigation, e.g. «main» or «footer». Only change it together with the people who develop your website."
+        "keyInfo": "Technical name your website uses to find this navigation, e.g. «main» or «footer». Only change it together with the people who develop your website.",
+        "linkTypes": {
+          "External": "External link",
+          "Page": "Page",
+          "Article": "Article"
+        },
+        "links": "Links",
+        "addLink": "Add link",
+        "keyTaken": "A navigation with the key \"{{key}}\" already exists. Please choose a different key."
       }
     },
     "notifications": {
@@ -2638,7 +2646,8 @@
       "name": "Name",
       "slug": "Slug",
       "title": "Payment Methods",
-      "selectImage": "Select preview image",
+      "image": "Preview image",
+      "payment": "Payment",
       "providerName": "Payment Provider",
       "paymentProviderStatusInfo": "✅ means this payment method is connected to a configured payment provider. ❌ means the provider is missing, so readers cannot pay with this method.",
       "slugInfo": "Created automatically from the name. The website uses it to identify this payment method.",
@@ -2693,30 +2702,28 @@
         "callToActionURL": "Call to Action URL",
         "cancel": "Cancel",
         "checkOwnPeerProfileHelpBlock": "Preview your own peer profile:",
-        "close": "Close",
         "confirm": "Confirm",
+        "connection": "Connection",
         "createPeer": "Create Peer",
         "ctaImageInfo": "Recommended call to action image size: 728x90",
         "deletePeer": "Delete Peer",
         "editPeer": "Edit Peer",
         "editPeerInfo": "Edit Peer Info",
         "getRemote": "Fetch Remote Peer Profile",
+        "remoteProfile": "Partner profile",
         "image": "Image",
-        "squareImage": "Square image",
+        "logo": "Logo",
+        "squareLogo": "Square logo",
         "information": "Information",
         "leaveEmpty": "Leave empty if you don't want to change it",
         "name": "Name",
-        "peerCreated": "Peer created",
-        "peerInfoUpdated": "Peer info updated",
         "peeringPreviewGuide": "Peering preview guide",
-        "peerUpdated": "Peer updated",
         "text": "Text",
         "themeColor": "Theme Color",
         "themeFontColor": "Font Color",
         "token": "Token",
         "unknown": "Unknown",
         "unnamed": "Unnamed",
-        "URL": "URL: https://www.url.com",
         "urlInfo": "Address of the partner medium's We.Publish API. You receive it from the partner together with the token.",
         "tokenInfo": "Access key you receive from the partner medium. It allows your editor to load the partner's articles.",
         "themeColorInfo": "Your brand colour. Partner media see it together with your logo and can use it to mark articles taken over from you.",
@@ -2806,27 +2813,30 @@
       "insertYourNewAnswer": "Enter a new answer",
       "urlCopied": "Voting link copied to the clipboard.",
       "urlCopyingFailed": "Voting link could not be copied.",
-      "votes": "votes",
+      "votes_one": "vote",
+      "votes_other": "votes",
       "answerLabel": "Answer {{number}}",
       "deleteAnswer": "Delete answer \"{{answer}}\""
     },
     "pollEditView": {
       "addAndSaveNewAnswer": "Add Answer",
       "answerPanelHeader": "Possible answers",
+      "answerLabel": "Answer {{position}}",
       "closesAtLabel": "Closed at",
+      "deleteAnswer": "Delete answer {{position}}",
+      "deleteSource": "Delete source «{{source}}»",
       "infoText": "Info text",
-      "loadingTitle": "Loading poll...",
       "opensAtLabel": "Opened at",
       "pollExternalVotesPanelHeader": "External Vote Sources",
       "questionPanelHeader": "Question",
-      "questionRequired": "Please enter your poll question.",
-      "saveAndCloseTitle": "Save & Close",
-      "savedSuccessfully": "Poll saved.",
-      "saveTitle": "Save",
-      "toBeOrNotToBe": "To be or not to be?",
       "closesAtInfo": "From this time on, nobody can vote anymore and only the result is shown. Leave empty to keep the poll open.",
       "infoTextInfo": "Optional text shown below the question on your website, e.g. background information on the poll.",
-      "pollExternalVotesInfo": "Add votes you collected elsewhere, e.g. at an event or on social media. They are added to the online votes in the result."
+      "pollExternalVotesInfo": "Add votes you collected elsewhere, e.g. at an event or on social media. They are added to the online votes in the result.",
+      "sections": {
+        "general": "General",
+        "schedule": "Voting period"
+      },
+      "title": "Edit poll «{{question}}»"
     },
     "pollExternalVotes": {
       "addSourceBtn": "Add Source",
@@ -2835,8 +2845,6 @@
       "deleteTitle": "Delete?",
       "emptySource": "Please enter the source name.",
       "newSourcePlaceholder": "Enter a new external vote source (e.g. Facebook)",
-      "sourceHeaderCell": "Source",
-      "noPollAvailable": "No poll available.",
       "deleteSource": "Delete source \"{{source}}\"",
       "votesFor": "Votes for \"{{answer}}\" from {{source}}"
     },
@@ -2958,6 +2966,8 @@
     "save": "Save",
     "saveAndClose": "Save & Close",
     "settingList": {
+      "commentsAndPolls": "Comments & polls",
+      "confirmTitle": "Save these settings?",
       "printIssues": "Print issues",
       "printIssuesPerYear": "Issues per year (print)",
       "printIssueNumbering": "Issue numbering",
@@ -3021,11 +3031,11 @@
       "settings": "Settings",
       "successMessage": "Settings updated successfully!",
       "successTitle": "Saved",
-      "articlePage": "Articles & Pages",
+      "articlePage": "Articles & pages",
       "showPendingWhenNotPublished": "Show a pending article or page even when not published yet.",
       "newArticlePeering": "Freshly created articles will be peered by default",
       "newArticlePaywall": "Freshly created articles will require a subscription by default",
-      "subscriptionPlans": "Subscription Plans",
+      "subscriptionPlans": "Subscription plans",
       "subscriptionUpgradeModel": "On upgrade, bill the full price difference (instead of the pro-rated remaining credit)",
       "feeds": "Feeds",
       "feedPaywalledContent": "Paywalled articles in RSS, Atom and JSON feeds",
@@ -3083,7 +3093,12 @@
         "printBexioKinds": "How the print list recognises orders in bexio. «Period»: the keyword starts the description of the contact link (e.g. «NW Geschenkabo»), the period is in the invoice title (year «2027» or «15.03.2026–14.03.2027»); every linked person receives one copy. «Issue»: the keyword starts an invoice position, followed by the issue (e.g. «Einzelheft 6.26»); the position's quantity counts."
       },
       "printExportDefaults": "Print list: default options",
-      "printBexioKinds": "bexio delivery types"
+      "printBexioKinds": "bexio delivery types",
+      "errors": {
+        "invalid": "The server rejected this value."
+      },
+      "publicApi": "Public statistics API",
+      "publicApiInfo": "Makes figures of a chosen period available through the public API without login, e.g. for live figures on your website. The data is anonymised. Leave a figure off if you don't need it."
     },
     "automaticMails": {
       "title": "Automated messages",
@@ -3335,6 +3350,14 @@
         "colorInfo": "Some website designs use this color to highlight the tag, e.g. as the background of the tag label.",
         "descriptionInfo": "Shown at the top of the tag page on your website, which lists all content with this tag. Search engines also use it.",
         "markAsMainInfo": "Main tags stand for a topic. Some website designs show them prominently, e.g. as the topic label above an article."
+      },
+      "form": {
+        "sections": {
+          "details": "Details",
+          "display": "Display on the website"
+        },
+        "titleCreate": "Create Tag",
+        "uniqueConstraint": "A tag named “{{tag}}” already exists here."
       }
     },
     "toast": {
@@ -3351,14 +3374,16 @@
       },
       "panels": {
         "cancel": "Cancel",
-        "close": "Close",
         "confirm": "Confirm",
+        "copy": "Copy token",
+        "copied": "Token copied",
         "creationSuccess": "Token created successfully",
         "deleteToken": "Delete Token?",
         "deleteTokenText": "Do you want to delete {{name}}?",
         "generate": "Generate",
         "generateToken": "Generate Token",
         "name": "Name",
+        "nameTaken": "A token named “{{name}}” already exists.",
         "tokenWarning": "Tokens cannot be retrieved later. It is recommended that you copy and save your token somewhere safe."
       }
     },
@@ -3374,7 +3399,13 @@
       "value": "Value",
       "uniqueConstraint": "A user consent with slug '{{slug}}' already exists. Please choose a different slug.",
       "deleteTitle": "Delete user consent?",
-      "deleteBody": "Do you want to delete the consent «{{name}}» of {{user}} permanently?"
+      "deleteBody": "Do you want to delete the consent «{{name}}» of {{user}} permanently?",
+      "sections": {
+        "assignment": "Assignment",
+        "assignmentInfo": "User and consent cannot be changed once the entry exists.",
+        "decision": "Decision"
+      },
+      "alreadyExists": "This user has already answered this consent."
     },
     "userCreateOrEditView": {
       "active": "Active",
@@ -3384,10 +3415,10 @@
       "confirm": "Confirm",
       "country": "Country",
       "createNewUser": "Create new user",
+      "editTitle": "Edit {{name}}",
       "emailQuality": "Email status: {{level}} – {{reason}}, since {{since}}",
       "deleteUser": "Delete User?",
       "email": "Email",
-      "errorCreatingUser": "User could not be created. Unexpected error: {{error}}",
       "errorOnUpdate": "Error while updating the user: {{error}}",
       "firstName": "First Name",
       "flair": "Flair",
@@ -3417,6 +3448,7 @@
       "totpExemptWarning": "⚠️ SECURITY WARNING ⚠️\n\nYou are about to DISABLE the two-factor authentication requirement for this user!\n\nThis significantly reduces the security of this account. The user will be able to log in to the editor with only a password, without any second factor.\n\nThis should only be used in exceptional circumstances.\n\nAre you sure you want to proceed?",
       "managedByWepublishLogin": "This account belongs to We.Publish staff and is managed by the We.Publish login. It cannot be changed, deactivated or deleted here.",
       "properties": "Properties",
+      "addProperty": "Add property",
       "resetPassword": "Reset Password",
       "resetPasswordFor": "Reset the password for {{userName}}",
       "selectUserImage": "Choose profile picture",
@@ -3427,7 +3459,6 @@
       "streetAddress2": "Street 2",
       "streetAddress2Number": "House number",
       "subscriptionsHeader": "Subscriptions",
-      "successfullyCreatedUser": "User successfully created",
       "successfullyUpdatedUser": "User successfully updated",
       "Unknown": "Unknown",
       "userDataTitle": "User Data",
@@ -3498,15 +3529,16 @@
       },
       "panels": {
         "cancel": "Cancel",
-        "close": "Close",
         "confirm": "Confirm",
         "createUserRole": "Create User Role",
         "deleteUserRole": "Delete User Role?",
         "description": "Description",
         "editUserRole": "Edit User Role",
         "name": "Name",
+        "nameTaken": "A user role named “{{name}}” already exists.",
         "permissions": "Permissions",
-        "systemRole": "is a system role and cannot be edited",
+        "selectPermissions": "Select permissions",
+        "systemRole": "This is a system role and cannot be edited.",
         "Unknown": "Unknown"
       }
     },
@@ -3528,7 +3560,6 @@
         },
         "date": "Deactivation Date",
         "help": "Deactivated subscriptions can still be used until the paid-until date, but they will not be renewed automatically, even if auto renew is enabled. A deactivation can be removed again in the editor.",
-        "isDeactivated": "The subscription has been deactivated since {{date, ccc PP p}} and can no longer be edited. Reason: {{reason}}. It can be reactivated, or a new subscription can be created.",
         "modalMessage": {
           "activated": "Do you want to deactivate the subscription of \"{{userName}}\" with the email address \"{{userEmail}}\"?"
         },
@@ -3544,8 +3575,7 @@
         "reasonUserSelfDeactivated": "User wants to deactivate",
         "title": {
           "activated": "Deactivate subscription"
-        },
-        "willBeDeactivated": "The subscription will be deactivated on {{date, ccc PP p}}"
+        }
       },
       "imported": {
         "legacy": "Legacy subscription: imported on {{date, PP}} and not paid for here yet.",
@@ -3786,7 +3816,14 @@
       "productTypeSubscription": "Subscription",
       "productTypeDonation": "Donation",
       "configureTrialHelp": "Sets the plan up as a trial: not extendable and only once per person. You can still adjust both settings afterwards.",
-      "periodicityPricingCustomHelp": "Off: the prices are derived from the monthly price. On: you set your own prices for this payment interval, e.g. for a yearly discount."
+      "periodicityPricingCustomHelp": "Off: the prices are derived from the monthly price. On: you set your own prices for this payment interval, e.g. for a yearly discount.",
+      "sections": {
+        "general": "General",
+        "texts": "Texts",
+        "media": "Image and tags"
+      },
+      "image": "Image",
+      "addPaymentMethods": "Add payment setting"
     },
     "subscriptionEditView": {
       "trialSubscriptionConfigured": "This subscription is configured as a trial subscription.",
@@ -3797,6 +3834,8 @@
       "extendModalTitle": "Extend your subscription early?",
       "extendModalBody": "The subscription will be extended early for the next possible period. An invoice will be issued.",
       "detailsTitle": "Plan and payment",
+      "openUser": "Open user",
+      "openMemberPlan": "Open subscription plan",
       "renewalTitle": "Term and renewal"
     },
     "subscriptionListFilter": {
@@ -3819,7 +3858,7 @@
       }
     },
     "authorEditPanel": {
-      "hideAuthor": "Hide authors",
+      "hideAuthor": "Hide author",
       "hideOnTeam": "Hide on team page",
       "hideOnArticle": "Hide on articles",
       "hideOnTeaser": "Hide on teasers"
@@ -3867,9 +3906,12 @@
         "countSubscriptionsUntil": "Include only subscriptions paid until date",
         "revenue": "Already CHF {{revenue}} financed",
         "subscriptions": "Already {{subscriptions}} subscribed",
+        "progress": "Progress",
         "goalType": "Goal type",
-        "goalType_Revenue": "Revenue",
-        "goalType_Subscription": "Subscription count",
+        "goalTypes": {
+          "Revenue": "Revenue",
+          "Subscription": "Subscription count"
+        },
         "goals": "Goals",
         "crowdfunding": "Crowdfunding",
         "additionalRevenueInfo": "Money raised outside of We.Publish, e.g. by direct bank transfer. It is added to the revenue in the progress bar.",
@@ -3883,7 +3925,6 @@
         "description": "Description",
         "amount": "Target amount",
         "amountSubscriptions": "Target subscription count",
-        "remove": "Remove",
         "add": "Add Target"
       }
     },
@@ -4025,18 +4066,26 @@
         "bypasses": "Bypasses",
         "bypassToken": "Bypass token",
         "newBypassToken": "Create new bypass token",
-        "addBypass": "Add",
+        "addBypass": "Add bypass token",
         "qrCodeTitle": "QR Code for Bypass Token",
         "downloadSvg": "Download SVG",
         "baseUrl": "Website URL (baseurl). E.g. https://wepublish.ch",
         "upgrade": "Texts when paywall allows and supports upgrading",
+        "upgradeDescription": "Upgrade text (visible to the user)",
+        "upgradeCircumventDescription": "Upgrade text when the article content is not hidden (visible to the user)",
+        "nameTaken": "A paywall named “{{name}}” already exists.",
         "display": "Display options",
         "hideContentAfter": "Hide content after X blocks",
         "fadeout": "Fade out hidden blocks",
         "fadeoutHelpText": "Fading out allows a preview of the rest of the content to be shown.",
         "bypassesInfo": "Secret codes that let people read articles behind this paywall without a subscription, e.g. for a print or event campaign. Share the link or QR code: whoever opens it gets free access for a few hours.",
         "showQrCode": "Show QR code",
-        "hideContentAfterInfo": "How many blocks of the article (e.g. title, lead, paragraphs) readers without access still see before the rest is hidden. Default: 3."
+        "hideContentAfterInfo": "How many blocks of the article (e.g. title, lead, paragraphs) readers without access still see before the rest is hidden. Default: 3.",
+        "sections": {
+          "general": "General",
+          "texts": "Paywall texts",
+          "access": "Access"
+        }
       },
       "overview": {
         "areYouSure": "Are you sure?",
@@ -4062,7 +4111,13 @@
         "memberPlan": "Subscription plan",
         "codeInfo": "Readers enter this code when they take out a subscription to get the discount.",
         "discountPercentInfo": "Percentage deducted from the price of the first payment period when the code is used.",
-        "memberPlanInfo": "The code only works for this subscription plan."
+        "memberPlanInfo": "The code only works for this subscription plan.",
+        "validToBeforeValidFrom": "“Valid to” cannot be before “Valid from”",
+        "codeTaken": "The code “{{code}}” already exists for this subscription plan.",
+        "sections": {
+          "discount": "Discount",
+          "validity": "Validity"
+        }
       },
       "overview": {
         "title": "Discount codes",
@@ -4112,7 +4167,12 @@
         "stockInfo": "Total number of pieces you can give away. Once all of them are taken, the goodie is no longer offered. Leave empty for an unlimited number.",
         "memberPlansInfo": "The goodie is only offered with these subscription plans.",
         "paymentPeriodicities": "Payment periodicities",
-        "paymentPeriodicitiesInfo": "The goodie is only offered with these payment periodicities, e.g. only with a 2-year subscription. Leave empty to offer it with every periodicity of the subscription plan."
+        "paymentPeriodicitiesInfo": "The goodie is only offered with these payment periodicities, e.g. only with a 2-year subscription. Leave empty to offer it with every periodicity of the subscription plan.",
+        "sections": {
+          "details": "Details",
+          "availability": "Availability",
+          "media": "Media"
+        }
       },
       "overview": {
         "title": "Goodies",
@@ -4317,6 +4377,7 @@
       "updateError": "Settings update failed",
       "noSettingsFound": "No settings found",
       "lastLoaded": "Last loaded",
+      "editSetting": "Edit {{name}}",
       "aiSettings": {
         "apiKey": "API Key",
         "systemPrompt": "System Prompt",
@@ -4343,6 +4404,10 @@
         "vatRate": "VAT Rate",
         "declineRenewals": "Decline renewals (simulate failed recurring payments)",
         "webhookEndpointSecret": "Webhook Endpoint Secret",
+        "credentials": "Credentials",
+        "provider": "Provider settings",
+        "bexioAccounting": "Bexio accounting",
+        "bexioInvoice": "Bexio invoice",
         "bexioUserId": "Bexio User ID",
         "bexioCountryId": "Bexio Country ID",
         "bexioUnitId": "Bexio Unit ID",
@@ -4489,7 +4554,10 @@
         "plausibleUrl": "Plausible URL",
         "plausibleUrlInfo": "Only needed for a self-hosted Plausible, e.g. https://plausible.example.com. Leave it empty to use plausible.io.",
         "umamiUrl": "Umami API URL",
-        "umamiUrlInfo": "Only needed for a self-hosted Umami, e.g. https://umami.example.com/api. Leave it empty to use Umami Cloud."
+        "umamiUrlInfo": "Only needed for a self-hosted Umami, e.g. https://umami.example.com/api. Leave it empty to use Umami Cloud.",
+        "url": "URL",
+        "plausibleSiteIdPlaceholder": "example.com",
+        "umamiWebsiteIdPlaceholder": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
       },
       "mailchimpSync": "Mailchimp Sync",
       "mailchimpSyncSettings": {
@@ -4637,26 +4705,35 @@
           "gtm": "<url>Google Tag Manager</url> is a tool from Google that lets you manage tracking and marketing scripts on your website without changing the site’s code each time.",
           "gtmLocator": "You can find it in the <url>admin dashboard</url> under Google tag",
           "gaInvalid": "Must be a valid GA ID (e.g., G-XXXXXXXXXX or UA-XXXXXXXX-X)",
-          "gtmInvalid": "Must be a valid GTM ID (e.g., GTM-XXXXXXX)"
+          "gtmInvalid": "Must be a valid GTM ID (e.g., GTM-XXXXXXX)",
+          "gaId": "Google Analytics ID",
+          "gaPlaceholder": "G-XXXXXXXXXX",
+          "gtmId": "Google Tag Manager ID",
+          "gtmPlaceholder": "GTM-XXXXXXX"
         },
         "plausible": {
           "title": "Plausible",
           "enable": "Enable Plausible",
           "pa": "<url>Plausible Analytics</url> is a privacy-focused alternative to Google Analytics.",
           "paLocator": "You can find it in the <url>website settings</url> of your admin dashboard",
-          "paInvalid": "Must be a valid PA ID (e.g., pa-XXXXXXXXXXXXXXXXXXXX)"
+          "paInvalid": "Must be a valid PA ID (e.g., pa-XXXXXXXXXXXXXXXXXXXX)",
+          "paId": "Plausible ID",
+          "paPlaceholder": "pa-XXXXXXXXXXXXXXXXXXXXX"
         },
         "piwik": {
           "title": "Piwik PRO",
           "enable": "Enable Piwik PRO",
           "pro": "<url>Piwik PRO</url> is a privacy-focused analytics platform and an alternative to Google Analytics.",
           "proLocator": "You can find it in the Menu > Administration > Site > ID of your administration panel",
-          "proInvalid": "Must be a valid Piwik ID (e.g., xxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx)"
+          "proId": "Piwik PRO ID",
+          "proPlaceholder": "xxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
         },
         "umami": {
           "title": "Umami",
           "enable": "Enable Umami",
           "um": "<url>Umami</url> is a privacy-focused, open source alternative to Google Analytics.",
+          "umId": "Umami Website ID",
+          "umPlaceholder": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
           "umLocator": "You can find it in the <url>website settings</url> of your Umami dashboard",
           "umInvalid": "Must be a valid website ID (e.g., xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx)",
           "advanced": "Advanced",
@@ -4673,7 +4750,9 @@
           "enable": "Enable SparkLoop",
           "sparkLoop": "<url>SparkLoop</url> is a newsletter referral and recommendation platform that helps you grow your audience.",
           "idLocator": "You can find your ID in the <url>script section</url> of your SparkLoop dashboard.",
-          "idInvalid": "Must be a valid SparkLoop ID (e.g., pub_xxxxxxxxxxxx)"
+          "idInvalid": "Must be a valid SparkLoop ID (e.g., pub_xxxxxxxxxxxx)",
+          "id": "SparkLoop ID",
+          "idPlaceholder": "pub_xxxxxxxxxxxx"
         }
       },
       "theme": {
@@ -4834,8 +4913,10 @@
         "title": "Fonts",
         "addFont": "Add Font",
         "default": "Default",
-        "description": "Uses <Link>Google Fonts</Link>. The best way to look for an ideal font is directly there.",
-        "searchPlaceholder": "Search Google Fonts …"
+        "description": "Uses <url>Google Fonts</url>. The best way to look for an ideal font is directly there.",
+        "searchPlaceholder": "Search Google Fonts …",
+        "googleFonts": "Google Fonts",
+        "font": "Font"
       },
       "saveSuccess": "Successfully saved the website settings"
     },
@@ -4847,34 +4928,30 @@
       },
       "apps": "Apps",
       "noAppsFound": "No external apps configured.",
+      "createNew": "New app",
       "notFound": "External app not found",
       "appsInfo": "Shortcuts to external tools that appear on the dashboard under «We.Publish Apps». «Target» decides whether an app opens in a new browser tab or inside the editor. Some websites can't be shown inside the editor – open those in a new tab."
     },
     "externalAppForm": {
       "apiKey": "API key",
       "apiKeyOption": "{{name}} ({{prefix}}…)",
-      "noApiKey": "No API key",
       "apiKeyHelp": "The API key the app reads the We.Publish API with. The editor then shows when it expires or has been revoked. The key itself is stored in the app.",
       "apiKeyDetails": "{{prefix}}… · {{scopes}} permissions · expires on {{expiresAt, PP}}",
-      "create": "Create",
-      "update": "Update",
       "delete": "Delete",
       "name": "Name",
       "description": "Description",
       "url": "URL",
       "target": "Target",
-      "successUpdate": "External app updated successfully",
-      "errorUpdate": "Failed to update external app",
-      "successCreate": "External app created successfully",
-      "errorCreate": "Failed to create external app",
       "successDelete": "External app deleted successfully",
-      "errorDelete": "Failed to delete external app",
       "deleteConfirmationTitle": "Delete External App",
       "deleteConfirmationText": "Are you sure you want to delete this external app? This action cannot be undone.",
-      "icon": "Icon URL",
-      "targetBlank": "New browser tab",
-      "targetIframe": "Inside the editor",
-      "selectIcon": "Select icon"
+      "icon": "Icon",
+      "targets": {
+        "BLANK": "New browser tab",
+        "IFRAME": "Inside the editor"
+      },
+      "createTitle": "Create app",
+      "editTitle": "Edit app"
     },
     "networkContentDashboard": {
       "errorLoading": "Failed to load network articles.",
@@ -6314,6 +6391,7 @@
         "userRole": "Create user role",
         "token": "Generate token",
         "apiToken": "Generate API key",
+        "app": "Create app",
         "giftCodeOffer": "Create gift offer"
       },
       "trigger": "Search or jump to…",
@@ -6360,7 +6438,6 @@
       "panels": {
         "generateToken": "Create API key",
         "generate": "Create",
-        "close": "Close",
         "name": "Name",
         "scopes": "Permissions",
         "scopesHelp": "You can only grant permissions you hold yourself.",
@@ -6372,7 +6449,6 @@
         "revokeTokenText": "Really revoke «{{name}}»? Anything using this key stops working immediately.",
         "cancel": "Cancel",
         "confirm": "Revoke",
-        "noScopes": "Pick at least one permission.",
         "expiresAt": "Expires",
         "expiresAtHelp": "At most three years from today.",
         "expiresInThePast": "That date has already passed.",
@@ -6380,7 +6456,6 @@
         "in90Days": "90 days",
         "inAYear": "A year",
         "in3Years": "3 years",
-        "expiresRequired": "Pick a date. A key has to expire.",
         "expiresTooLate": "A key cannot last longer than three years.",
         "longLivedWarning": "A key that lives longer than a year is not recommended. The longer it exists, the longer a leaked key keeps working."
       }

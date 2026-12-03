@@ -8,6 +8,7 @@ services:
 
     volumes:
       - ../..:/workspaces:cached
+      - claude-config:/home/node/.claude
 
     # Overrides default command so things don't shut down after the process ends.
     command: sleep infinity
@@ -86,3 +87,5 @@ services:
 volumes:
   database_data:
   storage_data:
+  claude-config:
+    name: wepublish-devcontainer-claude

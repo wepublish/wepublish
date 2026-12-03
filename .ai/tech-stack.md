@@ -63,10 +63,13 @@ libs get their config from `createVitestConfig({nest: true})`.
 Every file below is loaded into **every** session. `.ai/` holds stable
 reference — architecture, repo-specific patterns, commands, env vars.
 `.claude/docs/` holds agent behaviour — what to do, what never to do, and what
-to run before claiming something is done.
+to run before claiming something is done. `.claude/rules/` holds guidance for one
+area (API, websites, editor, media, infrastructure, each integration); its
+`paths:` frontmatter loads a file only when you touch matching files, so put
+area-specific gotchas and notes there, not here.
 
-**Keep the whole set under ~60 KB** (it is ~121 KB today — over budget,
-mostly [gotchas.md](.claude/docs/gotchas.md) at 44 KB; prune before adding).
+**Keep the whole set under ~60 KB** (it is ~83 KB today — over budget; prune
+before adding).
 This is context every task pays for, so a new doc earns its place by
 changing what an agent _does_.
 Prose restating what a competent reader already knows about Nest, React or
@@ -78,14 +81,12 @@ drift, and two documents disagreeing is worse than neither existing.
 @.ai/conventions.md
 @.ai/development.md
 @.claude/docs/repo-map.md
-@.claude/docs/tech-stack.md
 @.claude/docs/testing.md
 @.claude/docs/verification.md
 @.claude/docs/gotchas.md
 @.claude/docs/dev-environment.md
 @.claude/docs/graphql-prisma.md
 @.claude/docs/code-style.md
-@.claude/docs/infrastructure.md
 @.claude/docs/external-services.md
 @.claude/docs/commit-rules.md
 
