@@ -72,9 +72,13 @@ export function ChangeDeliveryChannelDialog({
     current.origin === DeliveryPreferenceOrigin.UserChoice ?
       DeliveryPreferenceOrigin.UserChoice
     : DeliveryPreferenceOrigin.Manual;
-  // A switch is a new decision and has to be answered; changing only whose
-  // decision it is starts from what holds now.
-  const [basis, setBasis] = useState<Basis | null>(switching ? null : recorded);
+  // The dialog opens on what holds now. Only a switch against a recorded wish
+  // has to be answered: the wish cannot be carried over to the other channel.
+  const [basis, setBasis] = useState<Basis | null>(
+    switching && recorded === DeliveryPreferenceOrigin.UserChoice ?
+      null
+    : recorded
+  );
   const [note, setNote] = useState('');
 
   const to = deliveryChannel(target);
