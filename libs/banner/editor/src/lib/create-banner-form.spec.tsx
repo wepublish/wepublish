@@ -32,6 +32,10 @@ import {
 } from '../testing/banner-queries';
 import { CreateBannerForm } from './create-banner-form';
 
+// Fills the whole form key by key: under two seconds alone, but CI runs six
+// projects at once per shard, where it took more than the default 15 s.
+const JOURNEY_TIMEOUT = 60_000;
+
 const requiredError = 'form.errors.required';
 
 const renderCreate = (mocks = pickerMocks()) =>
@@ -467,7 +471,7 @@ describe('CreateBannerForm', () => {
       /^\/banners$/
     );
     expect(await screen.findByText('toast.createdSuccess')).toBeInTheDocument();
-  });
+  }, JOURNEY_TIMEOUT);
 
   it('adds actions with the role «other» and removes them again', async () => {
     const created = vi.fn();
