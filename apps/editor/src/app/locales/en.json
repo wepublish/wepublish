@@ -2058,7 +2058,8 @@
       },
       "origin": {
         "manual": "By hand",
-        "suggestion": "From a suggestion"
+        "suggestion": "From a suggestion",
+        "userChoice": "User wants"
       },
       "reason": {
         "emailQuality_dead": "Email address unreachable",
@@ -2119,7 +2120,8 @@
           "changed": "Switched",
           "skipped": "Skipped",
           "filter": "User group",
-          "unknownUser": "Unknown"
+          "unknownUser": "Unknown",
+          "skippedUserChoice": "{{count}} of them at their own request"
         }
       }
     },
@@ -2209,7 +2211,9 @@
         "showHistory": "Show in history",
         "again": "New switch",
         "unreachableEmail": "{{count}} people with an unreachable email address (placeholder or dead) are switched anyway – email will not reach them.",
-        "filterTitle": "Filter the user group"
+        "filterTitle": "Filter the user group",
+        "userChoice": "{{count}} people who asked for another delivery channel themselves will not be switched.",
+        "userChoiceSkipped": "{{count}} people who asked for another delivery channel themselves were not switched."
       },
       "history": {
         "allChannels": "All"
@@ -2218,11 +2222,30 @@
         "switched": "Delivery channel switched to {{channel}}.",
         "suggestion": "Suggestion: {{move}}",
         "channelLabel": "Delivery channel for automated messages:",
-        "emailUnreachable": "Email address unreachable ({{segment}}) – email will not reach this person."
+        "emailUnreachable": "Email address unreachable ({{segment}}) – email will not reach this person.",
+        "basis": {
+          "userChoice": "User wants: {{channel}}",
+          "record": "Record as the user’s wish"
+        },
+        "basisSaved": "Basis of the delivery channel saved."
       },
       "flows": {
         "letterHint": "Messages with «Letter» ticked reach people on the letter channel in print; everyone else gets email.",
         "manage": "Manage delivery channels"
+      },
+      "change": {
+        "title": "Switch the delivery channel to {{channel}}?",
+        "basisTitle": "Delivery channel {{channel}}: change the basis",
+        "basisLabel": "What is this based on?",
+        "basis": {
+          "userChoice": "User wants: {{channel}}",
+          "manual": "Decision of the editors"
+        },
+        "userChoiceHint": "A user’s wish stays: they are never suggested for a switch and are skipped when a user group is switched.",
+        "overridesUserChoice": "User wants: {{channel}}. Only switch if the user wants it.",
+        "note": "Note (optional)",
+        "confirm": "Switch",
+        "save": "Save"
       }
     },
     "navbar": {
