@@ -51,6 +51,7 @@ function CreatePage() {
 function EditPage() {
   const demo = useEditForm(view, {
     title: 'demo.titleEdit',
+    collab: false,
     load: async () => ({ name: 'Konzert', owner: 'Anna' }),
     save: async () => undefined,
   });

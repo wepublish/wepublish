@@ -6,7 +6,7 @@
 pnpm install                 # Install dependencies
 pnpm run start:docker         # Start PostgreSQL + MinIO (S3) + Dragonfly
 pnpm run migrate              # Run Prisma migrations + seed
-pnpm run watch                # Start all services (API, editor, media, website)
+pnpm run watch                # Start all services (API, editor, media, collab, website)
 ```
 
 ## Local Service URLs
@@ -17,6 +17,7 @@ pnpm run watch                # Start all services (API, editor, media, website)
 | Editor | http://localhost:3000 | Admin CMS UI — Vite dev server, client-rendered |
 | Website | http://localhost:4200 | Example website frontend |
 | Media | http://localhost:4100 | Media/image server |
+| Collab | ws://localhost:4300 | Collaborative form websocket server (`GET /health` over http) |
 | PGAdmin | http://localhost:8000 | Database admin UI |
 | MinIO | http://localhost:9001 | S3 storage console |
 | Dragonfly | redis://localhost:6379 | Shared caches (`@wepublish/kv-ttl-cache/api`) and coordination (`@wepublish/dragonfly/api`); admin `default`/`dragonfly` |
@@ -43,6 +44,8 @@ Key variables for local development (set via `.env` or docker-compose):
 | `JWT_SECRET_KEY` | `ThisIsSuperSecret` | JWT signing key |
 | `API_URL` | `http://localhost:4000` | Backend API URL |
 | `MEDIA_SERVER_URL` | `http://localhost:4100` | Public media URL |
+| `COLLAB_URL` | unset; the editor dev server falls back to `ws://localhost:4300` | Public collab websocket URL the editor connects to. A deployed editor without it does not collaborate |
+| `PORT` (collab) | `4300` | Collab listen port. Collab also reads `API_URL` (API base URL without `/v1`; collab posts its session query to `<API_URL>/v1`) |
 | `MEDIA_SERVER_TOKEN` | `secret` | Media server auth token |
 | `S3_ACCESS_KEY` / `S3_SECRET_KEY` | from `.env` | MinIO credentials |
 | `GOTENBERG_URL` | `http://localhost:3030` (compose: `http://gotenberg:3000`) | Fallback url of a `gotenberg` pdf renderer without one set in the editor; `GOTENBERG_USERNAME` / `GOTENBERG_PASSWORD` add basic auth |

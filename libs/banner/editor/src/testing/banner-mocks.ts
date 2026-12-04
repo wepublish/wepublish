@@ -25,6 +25,7 @@ import {
   CanDeleteImage,
   CanGetImage,
   CanGetImages,
+  CanUpdateBanner,
 } from '@wepublish/permissions';
 import type { AuthContextState } from '@wepublish/ui/editor';
 
@@ -82,6 +83,7 @@ export const imageEditor: AuthContextState = {
           CanGetImage,
           CanGetImages,
           CanDeleteImage,
+          CanUpdateBanner,
         ].map(permission => ({
           __typename: 'Permission' as const,
           ...permission,

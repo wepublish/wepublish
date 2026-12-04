@@ -28,6 +28,7 @@ export function AISettingForm({ setting }: { setting: AiSetting }) {
   const [updateSetting] = useMutation(UpdateSettingsIntegrationsAiDocument);
   const controller = useEditForm(aiSettingView, {
     title: 'integrations.editSetting',
+    collab: { resource: 'aiSetting', id: setting.id },
     titleParams: () => ({ name: settingName(setting) }),
     writePermissions,
     fields: { apiKey: { placeholder: secretPlaceholder(setting.isApiKeySet) } },

@@ -80,6 +80,7 @@ export const WebsiteAnalytics = () => {
   const [updateWebsiteSettings] = useMutation(UpdateWebsiteSettingsDocument);
   const analytics = useSingletonForm(websiteAnalyticsView, {
     title: 'websiteSettings.analytics.title',
+    collab: { resource: 'websiteAnalytics' },
     closePath: '/settings/website',
     fields: hints,
     load,

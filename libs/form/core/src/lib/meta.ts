@@ -8,6 +8,7 @@ declare module 'zod/v4/core' {
     helperText?: string;
     placeholder?: string;
     optionLabelPrefix?: string;
+    secret?: boolean;
   }
 }
 
@@ -17,6 +18,7 @@ export const formMetaKeys = [
   'helperText',
   'placeholder',
   'optionLabelPrefix',
+  'secret',
 ] as const;
 
 export type FormMetaKey = (typeof formMetaKeys)[number];
@@ -60,7 +62,7 @@ export function fieldMeta(schema: z.ZodType): FormMeta {
 
   for (const key of formMetaKeys) {
     if (merged[key] !== undefined) {
-      meta[key] = merged[key];
+      Object.assign(meta, { [key]: merged[key] });
     }
   }
 

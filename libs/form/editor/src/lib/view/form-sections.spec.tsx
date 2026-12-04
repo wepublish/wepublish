@@ -82,6 +82,7 @@ function CreateView() {
 function EditView({ load }: { load: () => Promise<Values> }) {
   const demo = useEditForm(demoView, {
     title: 'demo.titleEdit',
+    collab: false,
     load,
     save: async () => undefined,
   });

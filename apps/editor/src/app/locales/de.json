@@ -1168,6 +1168,11 @@
             "exclusive": "Bitte wähle ein Datum vor dem {{maximum, P}}"
           }
         }
+      },
+      "collab": {
+        "editing": "{{names}} bearbeitet dieses Feld",
+        "present": "Ebenfalls am Bearbeiten: {{names}}",
+        "unavailable": "Live-Zusammenarbeit nicht verfügbar"
       }
     },
     "errorMessages": {
