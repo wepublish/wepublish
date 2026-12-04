@@ -4,7 +4,13 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Organization, Prisma, PrismaClient, TagType } from '@prisma/client';
+import {
+  Organization,
+  OrganizationMemberRole,
+  Prisma,
+  PrismaClient,
+  TagType,
+} from '@prisma/client';
 import {
   AuthSession,
   AuthSessionType,
@@ -27,6 +33,8 @@ import {
 } from '@wepublish/utils/api';
 import {
   canManageOrganization,
+  mayDeleteOrganization,
+  mayManageOrganizationMembers,
   mayReadAnyOrganization,
   mayUpdateAnyOrganization,
   memberOrganizationsWhere,
@@ -35,6 +43,7 @@ import {
 import { assertValidLocation } from '../location-rules';
 import { OrganizationDataloaderService } from './organization-dataloader.service';
 import {
+  AddOrganizationMemberArgs,
   CreateOrganizationInput,
   OrganizationArgs,
   OrganizationContactInput,
@@ -206,7 +215,7 @@ export class OrganizationService {
         partner: partner ?? undefined,
         members:
           !mayUpdateAny && creator ?
-            { create: { userId: creator } }
+            { create: { userId: creator, role: OrganizationMemberRole.Owner } }
           : undefined,
       },
     });
@@ -235,7 +244,7 @@ export class OrganizationService {
 
     if (!canManageOrganization(session, id)) {
       throw new ForbiddenException(
-        'You may only update organizations you are a member of.'
+        'You may only update organizations you are an admin or owner of.'
       );
     }
 
@@ -271,9 +280,9 @@ export class OrganizationService {
   async deleteOrganization(id: string, session: Session) {
     await this.findOrganizationOrFail(id);
 
-    if (!canManageOrganization(session, id)) {
+    if (!mayDeleteOrganization(session, id)) {
       throw new ForbiddenException(
-        'You may only delete organizations you are a member of.'
+        'You may only delete organizations you are the owner of.'
       );
     }
 
@@ -286,10 +295,11 @@ export class OrganizationService {
     return organization;
   }
 
-  async addOrganizationMember({
-    organizationId,
-    userId,
-  }: OrganizationMemberArgs) {
+  async addOrganizationMember(
+    { organizationId, userId, role }: AddOrganizationMemberArgs,
+    session: Session
+  ) {
+    this.assertMayManageMembers(organizationId, session);
     await this.findOrganizationOrFail(organizationId);
 
     const user = await this.prisma.user.findUnique({
@@ -305,18 +315,20 @@ export class OrganizationService {
       where: {
         userId_organizationId: { userId, organizationId },
       },
-      create: { userId, organizationId },
-      update: {},
+      create: { userId, organizationId, role: role ?? undefined },
+      update: { role: role ?? undefined },
     });
     await this.sessionCache.invalidate();
 
     return member;
   }
 
-  async removeOrganizationMember({
-    organizationId,
-    userId,
-  }: OrganizationMemberArgs) {
+  async removeOrganizationMember(
+    { organizationId, userId }: OrganizationMemberArgs,
+    session: Session
+  ) {
+    this.assertMayManageMembers(organizationId, session);
+
     const where = {
       userId_organizationId: { userId, organizationId },
     };
@@ -335,6 +347,14 @@ export class OrganizationService {
     await this.sessionCache.invalidate();
 
     return member;
+  }
+
+  private assertMayManageMembers(organizationId: string, session: Session) {
+    if (!mayManageOrganizationMembers(session, organizationId)) {
+      throw new ForbiddenException(
+        'You may only manage the members of organizations you are the owner of.'
+      );
+    }
   }
 
   private async findOrganizationOrFail(id: string) {

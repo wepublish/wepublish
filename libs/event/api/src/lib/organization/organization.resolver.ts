@@ -12,6 +12,7 @@ import {
 } from '@wepublish/permissions';
 import { Permissions } from '@wepublish/permissions/api';
 import {
+  AddOrganizationMemberArgs,
   BaseOrganization,
   CreateOrganizationInput,
   OrganizationArgs,
@@ -53,7 +54,7 @@ export class OrganizationResolver {
 
   @Permissions(CanCreateOrganization)
   @Mutation(() => SensitiveDataOrganization, {
-    description: `Creates an organization. A creator without CAN_UPDATE_OTHER_ORGANIZATIONS becomes its member.`,
+    description: `Creates an organization. A creator without CAN_UPDATE_OTHER_ORGANIZATIONS becomes its owner.`,
   })
   public createOrganization(
     @Args() input: CreateOrganizationInput,
@@ -64,7 +65,7 @@ export class OrganizationResolver {
 
   @Permissions(CanUpdateOrganization)
   @Mutation(() => SensitiveDataOrganization, {
-    description: `Updates an organization you are a member of, or any with CAN_UPDATE_OTHER_ORGANIZATIONS.`,
+    description: `Updates an organization you are an admin or owner of, or any with CAN_UPDATE_OTHER_ORGANIZATIONS.`,
   })
   public updateOrganization(
     @Args() input: UpdateOrganizationInput,
@@ -75,7 +76,7 @@ export class OrganizationResolver {
 
   @Permissions(CanDeleteOrganization)
   @Mutation(() => SensitiveDataOrganization, {
-    description: `Deletes an organization you are a member of, or any with CAN_UPDATE_OTHER_ORGANIZATIONS.`,
+    description: `Deletes an organization you are the owner of, or any with CAN_UPDATE_OTHER_ORGANIZATIONS.`,
   })
   public deleteOrganization(
     @Args('id') id: string,
@@ -84,19 +85,25 @@ export class OrganizationResolver {
     return this.organizationService.deleteOrganization(id, session);
   }
 
-  @Permissions(CanUpdateOtherOrganizations)
+  @Permissions(CanUpdateOrganization, CanUpdateOtherOrganizations)
   @Mutation(() => OrganizationMember, {
-    description: `Makes a user a member of an organization.`,
+    description: `Makes a user a member of an organization with a role, or changes the role of a member. For the organization's owners and whoever holds CAN_UPDATE_OTHER_ORGANIZATIONS.`,
   })
-  public addOrganizationMember(@Args() args: OrganizationMemberArgs) {
-    return this.organizationService.addOrganizationMember(args);
+  public addOrganizationMember(
+    @Args() args: AddOrganizationMemberArgs,
+    @CurrentUser() session: AuthSession | undefined
+  ) {
+    return this.organizationService.addOrganizationMember(args, session);
   }
 
-  @Permissions(CanUpdateOtherOrganizations)
+  @Permissions(CanUpdateOrganization, CanUpdateOtherOrganizations)
   @Mutation(() => OrganizationMember, {
-    description: `Removes a user from an organization.`,
+    description: `Removes a user from an organization. For the organization's owners and whoever holds CAN_UPDATE_OTHER_ORGANIZATIONS.`,
   })
-  public removeOrganizationMember(@Args() args: OrganizationMemberArgs) {
-    return this.organizationService.removeOrganizationMember(args);
+  public removeOrganizationMember(
+    @Args() args: OrganizationMemberArgs,
+    @CurrentUser() session: AuthSession | undefined
+  ) {
+    return this.organizationService.removeOrganizationMember(args, session);
   }
 }

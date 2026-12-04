@@ -3765,9 +3765,12 @@ without special-casing two commands.
 Supersedes in part [D35](#d35--an-events-owner-reaches-it-without-an-organisation),
 [D47](#d47--who-may-set-an-events-organisation-and-owner),
 [D48](#d48--publishing-stays-with-the-organising-organisation) and
-[D92](#d92--only-the-events-owner-may-take-it-out-of-every-organisation).
+[D92](#d92--only-the-events-owner-may-take-it-out-of-every-organisation), and the ownership bullet of
+[D97](#d97--a-key-never-gets-its-creators-credentials-and-a-bound-key-owns-only-inside-its-organisation).
 
-**Status.** Karl after talking to Roy (BKa), 2026-12-04. Not built.
+**Status.** Karl after talking to Roy (BKa), 2026-12-04. Built (uncommitted on
+`f/bka-backend-migration`, 2026-12-04), except what D100–D103 add. The rule for permissions
+and roles below was chosen in the build and awaits Karl's confirmation.
 
 **Context.** BKa's answers to the open questions (2026-12-02) said "es gibt keine user mehr, nur
 veranstalter": rights should come from the organiser, not from the person. Until now an event's
@@ -3801,6 +3804,58 @@ event reachable by whoever typed it in, which BKa never wanted.
   organisation without such a user gets no owner; BKa staff assign one.
 - API keys should ideally belong to the organisation too. Karl: leave that out for now. Today a key
   is bound to an organisation and stops working when its creator leaves (D97).
+
+**As built: permission and role are both needed.**
+- The plain permission still says what kind of thing someone may do at all, and is what limits an
+  API key through its scopes. Inside an organisation the role then says whether they may do it
+  there. Neither replaces the other: a member holding `CanPublishEvent` cannot publish, and an
+  admin without it cannot either. The predefined roles stay as they are, so the organiser role
+  BKa's people get at import should hold every event permission plus `CanUpdateOrganization` and
+  `CanDeleteOrganization`, and the organisation role narrows it.
+
+| Action inside an organisation | Plain permission | Role |
+| --- | --- | --- |
+| See, create, edit and copy its events; ask for review | `CanGetEvents`, `CanCreateEvent`, `CanUpdateEvent` | member |
+| Publish, unpublish, delete its events | `CanPublishEvent`, `CanDeleteEvent` | admin |
+| Edit the organisation; create, edit, delete its venues | `CanUpdateOrganization` | admin |
+| Delete the organisation | `CanDeleteOrganization` | owner |
+| Add and remove members, change roles | `CanUpdateOrganization` | owner, signed in (not a key) |
+
+- **Delete** of an event needs admin, not member: it takes the event offline, which a member may
+  not do. A member cannot clean up their own drafts; ask an admin. (Open for Karl.)
+- **Cross-organisation permissions are unchanged.** `CanGetOtherOrganizationEvents`,
+  `CanUpdateOtherOrganizationEvents`, `CanDeleteOtherOrganizationEvents` and
+  `CanUpdateOtherOrganizations` still reach every organisation without a role; members and roles of
+  any organisation are managed with `CanUpdateOtherOrganizations`
+  (`addOrganizationMember` / `removeOrganizationMember` accept either it or `CanUpdateOrganization`
+  and check the role in the service).
+- **Venue members** (members of the venue's organisation, any role) keep reaching and editing
+  other organisations' events at their venue as before, until D101 replaces that with approval.
+- **Ownership** counts only for an event without an organisation. Someone who left an
+  organisation no longer lists, opens, edits, publishes or copies its events, also the ones they
+  created. Nobody but `CanUpdateOtherOrganizationEvents` takes an event out of every organisation
+  (D92 superseded: the event's creator could otherwise take it with them).
+- **API keys.** A key bound to an organisation acts with its creator's role there; a key bound by a
+  `CanUpdateOtherOrganizations` holder who is not a member acts as owner, as it could do everything
+  before. A bound key never owns events (D97's ownership bullet superseded) and never manages
+  members, whatever its creator's role.
+- **Session.** `UserSession.organizationRoles` (organisation id → role) is loaded with
+  `organizationIds` in the same query and cached with the session; adding, removing or changing the
+  role of a member resets the session cache. A session cached before the deploy has no roles and is
+  read as plain member until it expires (5 minutes).
+- **Creation.** The creator of an organisation becomes its owner (`createOrganization`); a
+  `CanUpdateOtherOrganizations` creator still does not become a member. Existing members became
+  `member` in migration `20261204120000_add_organization_member_roles`.
+- **GraphQL.** `OrganizationMember.role` (`OrganizationMemberRole`: `Owner`, `Admin`, `Member`);
+  `addOrganizationMember(organizationId, userId, role)` adds a member or changes a member's role
+  (role left out: `Member` for a new member, unchanged for an existing one).
+  `organizationViewerPermissions`, `placeViewerPermissions` and `eventViewerPermissions` follow the
+  roles, so the editor shows Publish to admins and "Ready for review" to members.
+- **Editor.** The members section shows each member's role and lets owners (and
+  `CanUpdateOtherOrganizations`) change it; the venue create link shows only to those who may edit
+  the organisation.
+- Open: owners need `CanGetUsers` to find people in the member picker (it searches the user list),
+  which an organiser role should not hold. Adding members by email, or an invitation, is not built.
 
 ---
 

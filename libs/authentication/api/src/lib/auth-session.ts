@@ -1,4 +1,4 @@
-import { User, UserRole } from '@prisma/client';
+import { OrganizationMemberRole, User, UserRole } from '@prisma/client';
 
 export enum AuthSessionType {
   User = 'user',
@@ -20,6 +20,7 @@ export type UserSession = {
   user: User;
   roles: UserRole[];
   organizationIds: string[];
+  organizationRoles: Record<string, OrganizationMemberRole>;
   createdAt: Date;
   expiresAt: Date;
   token: string;
@@ -37,6 +38,7 @@ export type ApiTokenSession = {
   /** The user the token acts on behalf of. */
   createdBy: Pick<User, 'id' | 'email'>;
   organizationId: string | null;
+  organizationRole: OrganizationMemberRole | null;
 };
 
 export const EXPIRED_API_TOKEN = 'expired-api-token';

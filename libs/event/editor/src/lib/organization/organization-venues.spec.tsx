@@ -25,9 +25,18 @@ const withPlaces = (nodes: ReturnType<typeof testPlaceListItem>[]) =>
     loading: false,
   });
 
-const renderVenues = (permissions = [CanUpdateOrganization.id]) =>
+const renderVenues = (
+  permissions = [CanUpdateOrganization.id],
+  readOnly = false
+) =>
   render(
-    renderWith(<OrganizationVenues organizationId="org-1" />, { permissions })
+    renderWith(
+      <OrganizationVenues
+        organizationId="org-1"
+        readOnly={readOnly}
+      />,
+      { permissions }
+    )
   );
 
 describe('OrganizationVenues', () => {
@@ -66,6 +75,17 @@ describe('OrganizationVenues', () => {
   it('offers no create link to a caller who may not create venues', () => {
     withPlaces([]);
     renderVenues([]);
+
+    expect(
+      screen.queryByRole('link', {
+        name: 'agenda.organizations.venues.create',
+      })
+    ).not.toBeInTheDocument();
+  });
+
+  it('offers no create link to a member who may not edit the organisation', () => {
+    withPlaces([]);
+    renderVenues([CanUpdateOrganization.id], true);
 
     expect(
       screen.queryByRole('link', {

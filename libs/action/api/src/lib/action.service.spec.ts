@@ -122,7 +122,12 @@ describe('ActionService', () => {
     );
 
     expect(prismaMock.event.findMany).toHaveBeenCalledWith({
-      where: { OR: [{ organizationId: { in: [] } }, { ownerId: 'user-1' }] },
+      where: {
+        OR: [
+          { organizationId: { in: [] } },
+          { ownerId: 'user-1', organizationId: null },
+        ],
+      },
       take: 50,
       orderBy: { createdAt: 'desc' },
     });

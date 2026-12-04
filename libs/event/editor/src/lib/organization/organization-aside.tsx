@@ -9,8 +9,13 @@ export function OrganizationMembersSection() {
   return <OrganizationMembers organizationId={id} />;
 }
 
-export function OrganizationVenuesSection() {
+export function OrganizationVenuesSection({ readOnly }: { readOnly: boolean }) {
   const { id = '' } = useParams();
 
-  return <OrganizationVenues organizationId={id} />;
+  return (
+    <OrganizationVenues
+      organizationId={id}
+      readOnly={readOnly}
+    />
+  );
 }

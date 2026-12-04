@@ -1,16 +1,18 @@
-import { Prisma } from '@prisma/client';
+import { OrganizationMemberRole, Prisma } from '@prisma/client';
 import {
   AuthSession,
   AuthSessionType,
   UserSession,
 } from '@wepublish/authentication/api';
 import {
+  CanDeleteEvent,
   CanDeleteOrganization,
   CanDeleteOtherOrganizationEvents,
   CanGetEvent,
   CanGetOtherOrganizationEvents,
   CanGetOtherOrganizations,
   CanPublishEvent,
+  CanUpdateEvent,
   CanUpdateOrganization,
   CanUpdateOtherOrganizationEvents,
   CanUpdateOtherOrganizations,
@@ -33,8 +35,12 @@ import {
   mayAssignEventOwner,
   mayChangeShowInPrint,
   mayDuplicateEvent,
+  mayDeleteOrganization,
+  mayManageOrganizationMembers,
   mayMoveEventToOrganization,
   mayReassignEventOwner,
+  eventViewerPermissions,
+  organizationRoleOf,
   publicEventsWhere,
   reachableEventsWhere,
   mayUpdateAnyOrganization,
@@ -59,9 +65,38 @@ const user = (
     user: { id: 'user-1' },
     roles: [{ id: 'role', permissionIDs }],
     organizationIds,
+    organizationRoles: Object.fromEntries(
+      organizationIds.map(id => [id, OrganizationMemberRole.Member])
+    ),
     createdAt: new Date(),
     expiresAt: new Date(),
   }) as AuthSession;
+
+const withRole = (
+  role: OrganizationMemberRole,
+  session: AuthSession
+): AuthSession => {
+  switch (session.type) {
+    case AuthSessionType.User:
+      return {
+        ...session,
+        organizationRoles: Object.fromEntries(
+          session.organizationIds.map(id => [id, role])
+        ),
+      };
+
+    case AuthSessionType.ApiToken:
+      return { ...session, organizationRole: role };
+
+    default:
+      return session;
+  }
+};
+
+const admin = (session: AuthSession) =>
+  withRole(OrganizationMemberRole.Admin, session);
+const owner = (session: AuthSession) =>
+  withRole(OrganizationMemberRole.Owner, session);
 
 const peer = (...permissionIDs: string[]): AuthSession => ({
   type: AuthSessionType.Token,
@@ -78,6 +113,7 @@ const apiKey = (...permissions: string[]): AuthSession => ({
   token: 'token',
   permissions,
   organizationId: null,
+  organizationRole: null,
   createdBy: { id: 'key-creator', email: 'key-creator@example.test' },
 });
 
@@ -91,6 +127,7 @@ const organizationKey = (
   token: 'token',
   permissions,
   organizationId,
+  organizationRole: OrganizationMemberRole.Member,
   createdBy: { id: 'key-creator', email: 'key-creator@example.test' },
 });
 
@@ -105,7 +142,45 @@ const creatorKey = (
   token: 'token',
   permissions,
   organizationId,
+  organizationRole: organizationId && OrganizationMemberRole.Member,
   createdBy: { id: creatorId, email: `${creatorId}@example.test` },
+});
+
+describe('organizationRoleOf', () => {
+  it('is the role a user holds in that organisation', () => {
+    expect(organizationRoleOf(user(['a']), 'a')).toBe(
+      OrganizationMemberRole.Member
+    );
+    expect(organizationRoleOf(admin(user(['a'])), 'a')).toBe(
+      OrganizationMemberRole.Admin
+    );
+    expect(organizationRoleOf(owner(user(['a'])), 'a')).toBe(
+      OrganizationMemberRole.Owner
+    );
+  });
+
+  it('is nothing outside the organisation', () => {
+    expect(organizationRoleOf(owner(user(['a'])), 'b')).toBeNull();
+    expect(organizationRoleOf(owner(user(['a'])), null)).toBeNull();
+    expect(organizationRoleOf(undefined, 'a')).toBeNull();
+    expect(organizationRoleOf(peer(CanUpdateOtherOrganizations.id), 'a')).toBe(
+      null
+    );
+  });
+
+  it('is member for a session cached before roles existed', () => {
+    const cached = { ...user(['a']), organizationRoles: undefined } as any;
+
+    expect(organizationRoleOf(cached, 'a')).toBe(OrganizationMemberRole.Member);
+  });
+
+  it("is a bound key's role in its own organisation only", () => {
+    expect(organizationRoleOf(admin(organizationKey('a')), 'a')).toBe(
+      OrganizationMemberRole.Admin
+    );
+    expect(organizationRoleOf(admin(organizationKey('a')), 'b')).toBeNull();
+    expect(organizationRoleOf(apiKey(), 'a')).toBeNull();
+  });
 });
 
 describe('organizationIdsOf', () => {
@@ -149,12 +224,18 @@ describe('isEventOwner', () => {
 
   it('treats a platform key as its creator', () => {
     expect(isEventOwner(creatorKey('user-7', null), owned(null))).toBe(true);
-    expect(isEventOwner(creatorKey('user-7', null), owned('a'))).toBe(true);
     expect(isEventOwner(creatorKey('user-8', null), owned(null))).toBe(false);
   });
 
-  it('keeps a bound key to its creator‘s events inside its organisation', () => {
-    expect(isEventOwner(creatorKey('user-7', 'a'), owned('a'))).toBe(true);
+  it('owns only events without organisation, as an organisation holds its own (D99)', () => {
+    expect(isEventOwner(as('user-7', ['a']), owned('a'))).toBe(false);
+    expect(isEventOwner(as('user-7', []), owned('a'))).toBe(false);
+    expect(isEventOwner(creatorKey('user-7', null), owned('a'))).toBe(false);
+    expect(isEventOwner(as('user-7', []), owned(null))).toBe(true);
+  });
+
+  it('never makes a bound key an owner', () => {
+    expect(isEventOwner(creatorKey('user-7', 'a'), owned('a'))).toBe(false);
     expect(isEventOwner(creatorKey('user-7', 'a'), owned('b'))).toBe(false);
     expect(isEventOwner(creatorKey('user-7', 'a'), owned(null))).toBe(false);
   });
@@ -359,9 +440,14 @@ describe('memberOrganizationsWhere', () => {
 });
 
 describe('canManageOrganization', () => {
-  it('lets members manage their organisation', () => {
-    expect(canManageOrganization(user(['a']), 'a')).toBe(true);
-    expect(canManageOrganization(user(['a']), 'b')).toBe(false);
+  it('lets admins and owners manage their organisation', () => {
+    expect(canManageOrganization(admin(user(['a'])), 'a')).toBe(true);
+    expect(canManageOrganization(owner(user(['a'])), 'a')).toBe(true);
+    expect(canManageOrganization(admin(user(['a'])), 'b')).toBe(false);
+  });
+
+  it('refuses a plain member (D99)', () => {
+    expect(canManageOrganization(user(['a']), 'a')).toBe(false);
   });
 
   it('lets whoever may update any organisation manage it', () => {
@@ -383,14 +469,70 @@ describe('canManageOrganization', () => {
     expect(canManageOrganization(undefined, 'a')).toBe(false);
   });
 
-  it('lets an api key manage its own organisation and no other', () => {
-    expect(canManageOrganization(organizationKey('a'), 'a')).toBe(true);
+  it('lets an api key manage its own organisation, with its creator‘s role there, and no other', () => {
+    expect(canManageOrganization(admin(organizationKey('a')), 'a')).toBe(true);
+    expect(canManageOrganization(organizationKey('a'), 'a')).toBe(false);
     expect(
       canManageOrganization(
-        organizationKey('a', CanUpdateOtherOrganizations.id),
+        admin(organizationKey('a', CanUpdateOtherOrganizations.id)),
         'b'
       )
     ).toBe(false);
+  });
+});
+
+describe('mayDeleteOrganization', () => {
+  it.each([
+    ['an owner', owner(user(['a'])), true],
+    ['an admin', admin(user(['a'])), false],
+    ['a member', user(['a']), false],
+    ['an owner of another organisation', owner(user(['b'])), false],
+    ['an api key of an owner', owner(organizationKey('a')), true],
+    ['an api key of an admin', admin(organizationKey('a')), false],
+    [
+      'whoever may update any organisation',
+      user([], CanUpdateOtherOrganizations.id),
+      true,
+    ],
+    ['nobody', undefined, false],
+  ] as const)('%s', (_name, session, expected) => {
+    expect(mayDeleteOrganization(session, 'a')).toBe(expected);
+  });
+});
+
+describe('mayManageOrganizationMembers', () => {
+  it.each([
+    [
+      'an owner with CAN_UPDATE_ORGANIZATION',
+      owner(user(['a'], CanUpdateOrganization.id)),
+      true,
+    ],
+    ['an owner without it', owner(user(['a'])), false],
+    ['an admin with it', admin(user(['a'], CanUpdateOrganization.id)), false],
+    ['a member with it', user(['a'], CanUpdateOrganization.id), false],
+    [
+      'an owner of another organisation',
+      owner(user(['b'], CanUpdateOrganization.id)),
+      false,
+    ],
+    [
+      'an api key of an owner, which never hands out rights',
+      owner(organizationKey('a', CanUpdateOrganization.id)),
+      false,
+    ],
+    [
+      'whoever may update any organisation',
+      user([], CanUpdateOtherOrganizations.id),
+      true,
+    ],
+    [
+      'a platform key that may update any organisation',
+      apiKey(CanUpdateOtherOrganizations.id),
+      true,
+    ],
+    ['nobody', undefined, false],
+  ] as const)('%s', (_name, session, expected) => {
+    expect(mayManageOrganizationMembers(session, 'a')).toBe(expected);
   });
 });
 
@@ -424,6 +566,8 @@ const sessions: Record<string, AuthSession | null | undefined> = {
     CanPublishEvent.id
   ),
   'a member of the organising body': as('user-member', ['a']),
+  'an admin of the organising body': admin(as('user-admin', ['a'])),
+  'the submitter, an admin of the organising body': admin(as(submitter, ['a'])),
   "a member of the venue's organisation": as('user-venue', ['v']),
   'a cross-organisation reader': as(
     'user-reader',
@@ -447,6 +591,7 @@ const sessions: Record<string, AuthSession | null | undefined> = {
     CanGetOtherOrganizationEvents.id
   ),
   'an api key of the organising body': organizationKey('a'),
+  'an api key of an admin of the organising body': admin(organizationKey('a')),
   "an api key of the venue's organisation": organizationKey('v'),
   'an api key of an unrelated organisation': organizationKey('x'),
   'an api key of the organising body with every cross-organisation permission':
@@ -512,6 +657,10 @@ const matches = (
     return false;
   }
 
+  if (where.organizationId === null && event.organizationId != null) {
+    return false;
+  }
+
   if (where.organizationId) {
     const { in: ids } = where.organizationId as { in: string[] };
 
@@ -542,10 +691,7 @@ const allowed = (...names: string[]) =>
   Object.fromEntries(eventNames.map(name => [name, names.includes(name)]));
 const none = allowed();
 const all = allowed(...eventNames);
-const own = [
-  "the submitter's orphan",
-  "the submitter's event at a venue",
-] as const;
+const own = ["the submitter's orphan"] as const;
 const organised = [
   "the submitter's event at a venue",
   "somebody else's event at a venue",
@@ -561,15 +707,21 @@ describe('editorEventsWhere', () => {
     });
   });
 
-  it('shows members the events of their organisations and the ones they own', () => {
+  it('shows members the events of their organisations and the ones they own without organisation', () => {
     expect(editorEventsWhere(user(['a']))).toEqual({
-      OR: [{ organizationId: { in: ['a'] } }, { ownerId: 'user-1' }],
+      OR: [
+        { organizationId: { in: ['a'] } },
+        { ownerId: 'user-1', organizationId: null },
+      ],
     });
   });
 
-  it('shows a user without organisation the events they own', () => {
+  it('shows a user without organisation the events they own without organisation', () => {
     expect(editorEventsWhere(user([]))).toEqual({
-      OR: [{ organizationId: { in: [] } }, { ownerId: 'user-1' }],
+      OR: [
+        { organizationId: { in: [] } },
+        { ownerId: 'user-1', organizationId: null },
+      ],
     });
   });
 
@@ -591,9 +743,12 @@ describe('editorEventsWhere', () => {
     ).toEqual({ organizationId: { in: ['a'] } });
   });
 
-  it('shows a platform api key the events of its creator', () => {
+  it('shows a platform api key the events of its creator without organisation', () => {
     expect(editorEventsWhere(apiKey())).toEqual({
-      OR: [{ organizationId: { in: [] } }, { ownerId: 'key-creator' }],
+      OR: [
+        { organizationId: { in: [] } },
+        { ownerId: 'key-creator', organizationId: null },
+      ],
     });
   });
 
@@ -612,6 +767,11 @@ describe('editorEventsWhere', () => {
     ['a stranger without organisation', none],
     ['a stranger holding CAN_PUBLISH_EVENT', none],
     ['a member of the organising body', allowed(...organised)],
+    ['an admin of the organising body', allowed(...organised)],
+    [
+      'the submitter, an admin of the organising body',
+      allowed(...own, ...organised),
+    ],
     ["a member of the venue's organisation", none],
     ['a cross-organisation reader', all],
     ['a cross-organisation editor', none],
@@ -680,11 +840,14 @@ describe('canModifyEvent', () => {
     expect(canModifyEvent(user(['v']), event(null, 'v'))).toBe(true);
   });
 
-  it('lets the owner modify their event without belonging to any organisation', () => {
+  it('lets the owner modify their event without organisation', () => {
     expect(canModifyEvent(user([]), event(null, undefined, 'user-1'))).toBe(
       true
     );
-    expect(canModifyEvent(user([]), event('a', 'v', 'user-1'))).toBe(true);
+  });
+
+  it('takes an organisation event away from an owner who left it (D99)', () => {
+    expect(canModifyEvent(user([]), event('a', 'v', 'user-1'))).toBe(false);
   });
 
   it("does not let an api key of an organisation modify another organisation's event, whatever its scopes", () => {
@@ -742,6 +905,7 @@ describe('canModifyEvent', () => {
     ['a stranger without organisation', none],
     ['a stranger holding CAN_PUBLISH_EVENT', none],
     ['a member of the organising body', allowed(...organised)],
+    ['an admin of the organising body', allowed(...organised)],
     ["a member of the venue's organisation", allowed(...organised)],
     ['a cross-organisation reader', none],
     ['a cross-organisation editor', all],
@@ -852,6 +1016,15 @@ describe('canPublishEvent', () => {
       ['a'],
       CanPublishEvent.id
     ),
+    'an admin without CAN_PUBLISH_EVENT': admin(as('user-admin', ['a'])),
+    'an admin with CAN_PUBLISH_EVENT': admin(
+      as('user-admin', ['a'], CanPublishEvent.id)
+    ),
+    'an owner with CAN_PUBLISH_EVENT': owner(
+      as('user-owner', ['a'], CanPublishEvent.id)
+    ),
+    'the owner, now a member of the organising body, with CAN_PUBLISH_EVENT':
+      as(submitter, ['a'], CanPublishEvent.id),
     'a venue member with CAN_PUBLISH_EVENT': as(
       'user-venue',
       ['v'],
@@ -875,6 +1048,9 @@ describe('canPublishEvent', () => {
       'a',
       CanPublishEvent.id
     ),
+    "an admin's key of the organising body with CAN_PUBLISH_EVENT": admin(
+      organizationKey('a', CanPublishEvent.id)
+    ),
     "a key of the venue's organisation with every permission": organizationKey(
       'v',
       CanPublishEvent.id,
@@ -896,13 +1072,21 @@ describe('canPublishEvent', () => {
     ['the owner without CAN_PUBLISH_EVENT', none],
     ['the owner with CAN_PUBLISH_EVENT', allowed("the submitter's orphan")],
     ['a member without CAN_PUBLISH_EVENT', none],
-    ['a member with CAN_PUBLISH_EVENT', allowed(...organised)],
+    ['a member with CAN_PUBLISH_EVENT', none],
+    ['an admin without CAN_PUBLISH_EVENT', none],
+    ['an admin with CAN_PUBLISH_EVENT', allowed(...organised)],
+    ['an owner with CAN_PUBLISH_EVENT', allowed(...organised)],
+    [
+      'the owner, now a member of the organising body, with CAN_PUBLISH_EVENT',
+      allowed("the submitter's orphan"),
+    ],
     ['a venue member with CAN_PUBLISH_EVENT', none],
     ['a validator', all],
     ['a peer validator', all],
     ['a platform key validator', all],
+    ['a key of the organising body with CAN_PUBLISH_EVENT', none],
     [
-      'a key of the organising body with CAN_PUBLISH_EVENT',
+      "an admin's key of the organising body with CAN_PUBLISH_EVENT",
       allowed(...organised),
     ],
     ["a key of the venue's organisation with every permission", none],
@@ -944,14 +1128,16 @@ describe('canDeleteEvent', () => {
   it.each([
     ['anonymous', none],
     ['the submitter, without organisation', none],
-    ['a member of the organising body', allowed(...organised)],
+    ['a member of the organising body', none],
+    ['an admin of the organising body', allowed(...organised)],
     ["a member of the venue's organisation", none],
     ['a cross-organisation editor', none],
     ['a cross-organisation deleter', all],
     ['a peer', none],
     ['a peer with CAN_DELETE_OTHER_ORGANIZATION_EVENTS', all],
     ['a platform key with CAN_DELETE_OTHER_ORGANIZATION_EVENTS', all],
-    ['an api key of the organising body', allowed(...organised)],
+    ['an api key of the organising body', none],
+    ['an api key of an admin of the organising body', allowed(...organised)],
     ["an api key of the venue's organisation", none],
     [
       'a key of an unrelated organisation with CAN_DELETE_OTHER_ORGANIZATION_EVENTS',
@@ -1168,8 +1354,13 @@ describe('mayMoveEventToOrganization', () => {
     ).toBe(false);
   });
 
-  it('lets a member who owns the event take it out of every organisation', () => {
-    expect(mayMoveEventToOrganization(user(['a']), organised, null)).toBe(true);
+  it('refuses even the member who created the event taking it out of every organisation (D99)', () => {
+    expect(mayMoveEventToOrganization(user(['a']), organised, null)).toBe(
+      false
+    );
+    expect(
+      mayMoveEventToOrganization(owner(user(['a'])), organised, null)
+    ).toBe(false);
   });
 
   it('lets CAN_UPDATE_OTHER_ORGANIZATION_EVENTS move anything anywhere', () => {
@@ -1192,7 +1383,7 @@ describe('mayMoveEventToOrganization', () => {
     ).toBe(false);
   });
 
-  it('does not let an organisation key take an event out of every organisation unless its creator owns it', () => {
+  it('never lets an organisation key take an event out of every organisation', () => {
     expect(
       mayMoveEventToOrganization(creatorKey('user-2', 'a'), organised, null)
     ).toBe(false);
@@ -1201,7 +1392,7 @@ describe('mayMoveEventToOrganization', () => {
     ).toBe(false);
     expect(
       mayMoveEventToOrganization(creatorKey('user-1', 'a'), organised, null)
-    ).toBe(true);
+    ).toBe(false);
   });
 
   it('lets a platform key put its creator‘s orphan nowhere but where it already is', () => {
@@ -1318,9 +1509,22 @@ describe('selectablePlacesWhere', () => {
 describe('canManagePlace', () => {
   it.each([
     ['nobody', undefined, 'a', false],
-    ['a member of the place organisation', user(['a']), 'a', true],
-    ['a member of another organisation', user(['b']), 'a', false],
-    ['a bound key of the place organisation', organizationKey('a'), 'a', true],
+    ['an admin of the place organisation', admin(user(['a'])), 'a', true],
+    ['an owner of the place organisation', owner(user(['a'])), 'a', true],
+    ['a plain member of the place organisation', user(['a']), 'a', false],
+    ['an admin of another organisation', admin(user(['b'])), 'a', false],
+    [
+      'a bound key of an admin of the place organisation',
+      admin(organizationKey('a')),
+      'a',
+      true,
+    ],
+    [
+      'a bound key of a member of the place organisation',
+      organizationKey('a'),
+      'a',
+      false,
+    ],
     [
       'a bound key of another organisation, whatever its scopes',
       organizationKey('b', CanUpdateOtherOrganizations.id),
@@ -1347,10 +1551,15 @@ describe('canManagePlace', () => {
       'a',
       false,
     ],
-    ['a member, for a place without organisation', user(['a']), null, false],
+    [
+      'an admin, for a place without organisation',
+      admin(user(['a'])),
+      null,
+      false,
+    ],
     [
       'a bound key, for a place without organisation',
-      organizationKey('a'),
+      admin(organizationKey('a')),
       null,
       false,
     ],
@@ -1428,15 +1637,30 @@ describe('organizationViewerPermissions', () => {
     ['an anonymous caller', undefined, none],
     ['a member without organisation permissions', user(['org-a']), none],
     [
-      'a member with CAN_UPDATE_ORGANIZATION',
-      user(['org-a'], CanUpdateOrganization.id),
+      'a member with every organisation permission',
+      user(['org-a'], CanUpdateOrganization.id, CanDeleteOrganization.id),
+      none,
+    ],
+    [
+      'an admin with CAN_UPDATE_ORGANIZATION',
+      admin(user(['org-a'], CanUpdateOrganization.id)),
       { ...none, update: true },
     ],
     [
-      'a member who may also delete',
-      user(['org-a'], CanUpdateOrganization.id, CanDeleteOrganization.id),
-      { ...none, update: true, delete: true },
+      'an admin who also holds CAN_DELETE_ORGANIZATION',
+      admin(
+        user(['org-a'], CanUpdateOrganization.id, CanDeleteOrganization.id)
+      ),
+      { ...none, update: true },
     ],
+    [
+      'an owner with every organisation permission',
+      owner(
+        user(['org-a'], CanUpdateOrganization.id, CanDeleteOrganization.id)
+      ),
+      { ...none, update: true, delete: true, manageMembers: true },
+    ],
+    ['an owner without organisation permissions', owner(user(['org-a'])), none],
     [
       'a non-member with CAN_UPDATE_ORGANIZATION',
       user(['org-b'], CanUpdateOrganization.id, CanDeleteOrganization.id),
@@ -1468,13 +1692,24 @@ describe('organizationViewerPermissions', () => {
       },
     ],
     [
-      'an api key of the organisation',
-      organizationKey('org-a', CanUpdateOrganization.id),
+      'an api key of an admin of the organisation',
+      admin(organizationKey('org-a', CanUpdateOrganization.id)),
       { ...none, update: true },
     ],
     [
+      'an api key of an owner of the organisation',
+      owner(
+        organizationKey(
+          'org-a',
+          CanUpdateOrganization.id,
+          CanDeleteOrganization.id
+        )
+      ),
+      { ...none, update: true, delete: true },
+    ],
+    [
       'an api key of another organisation',
-      organizationKey('org-b', CanUpdateOrganization.id),
+      admin(organizationKey('org-b', CanUpdateOrganization.id)),
       none,
     ],
   ])('answers for %s', (_, session, expected) => {
@@ -1490,16 +1725,27 @@ describe('placeViewerPermissions', () => {
   it.each<[string, AuthSession | undefined, string | null, typeof none]>([
     ['an anonymous caller', undefined, 'org-a', none],
     [
-      'a member with CAN_UPDATE_ORGANIZATION',
-      user(['org-a'], CanUpdateOrganization.id),
+      'an admin with CAN_UPDATE_ORGANIZATION',
+      admin(user(['org-a'], CanUpdateOrganization.id)),
       'org-a',
       both,
     ],
-    ['a member without it', user(['org-a']), 'org-a', none],
-    ['a non-member', user(['org-b'], CanUpdateOrganization.id), 'org-a', none],
     [
-      'a member, for a place without organisation',
+      'a plain member with CAN_UPDATE_ORGANIZATION',
       user(['org-a'], CanUpdateOrganization.id),
+      'org-a',
+      none,
+    ],
+    ['an admin without it', admin(user(['org-a'])), 'org-a', none],
+    [
+      'a non-member',
+      admin(user(['org-b'], CanUpdateOrganization.id)),
+      'org-a',
+      none,
+    ],
+    [
+      'an admin, for a place without organisation',
+      admin(user(['org-a'], CanUpdateOrganization.id)),
       null,
       none,
     ],
@@ -1522,8 +1768,8 @@ describe('placeViewerPermissions', () => {
       none,
     ],
     [
-      'an api key of the organisation',
-      organizationKey('org-a', CanUpdateOrganization.id),
+      'an api key of an admin of the organisation',
+      admin(organizationKey('org-a', CanUpdateOrganization.id)),
       'org-a',
       both,
     ],
@@ -1531,5 +1777,48 @@ describe('placeViewerPermissions', () => {
     expect(placeViewerPermissions(session, { organizationId })).toEqual(
       expected
     );
+  });
+});
+
+describe('eventViewerPermissions', () => {
+  const organisationEvent: EventOwnership = {
+    organizationId: 'a',
+    ownerId: 'user-1',
+    place: null,
+  };
+  const eventPermissions = [
+    CanUpdateEvent.id,
+    CanPublishEvent.id,
+    CanDeleteEvent.id,
+  ];
+
+  it('offers a member review instead of publishing', () => {
+    expect(
+      eventViewerPermissions(
+        user(['a'], ...eventPermissions),
+        organisationEvent,
+        true
+      )
+    ).toMatchObject({
+      update: true,
+      publish: false,
+      delete: false,
+      requestReview: true,
+    });
+  });
+
+  it('offers an admin publishing instead of review', () => {
+    expect(
+      eventViewerPermissions(
+        admin(user(['a'], ...eventPermissions)),
+        organisationEvent,
+        true
+      )
+    ).toMatchObject({
+      update: true,
+      publish: true,
+      delete: true,
+      requestReview: false,
+    });
   });
 });

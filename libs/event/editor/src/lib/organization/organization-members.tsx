@@ -7,12 +7,14 @@ import {
   List,
   ListItem,
   ListItemText,
+  MenuItem,
   TextField,
   Typography,
 } from '@mui/material';
 import {
   AddOrganizationMemberDocument,
   EditorOrganizationMembersDocument,
+  OrganizationMemberRole,
   RemoveOrganizationMemberDocument,
   UserListDocument,
 } from '@wepublish/editor/api';
@@ -24,6 +26,12 @@ import { userDisplayName } from '../facts/event-owner-field';
 import { showError } from '../show-error';
 
 type UserOption = { id: string; name: string; email?: string | null };
+
+const ROLES = [
+  OrganizationMemberRole.Owner,
+  OrganizationMemberRole.Admin,
+  OrganizationMemberRole.Member,
+];
 
 function MemberPicker({
   memberIds,
@@ -109,12 +117,9 @@ export function OrganizationMembers({
   const { members } = organization;
   const mayManage = organization.viewerCan.manageMembers;
 
-  const change = async (
-    mutate: typeof addMember | typeof removeMember,
-    userId: string
-  ) => {
+  const run = async (mutation: Promise<unknown>) => {
     try {
-      await mutate({ variables: { organizationId, userId } });
+      await mutation;
       await refetch();
     } catch (error) {
       showError(error);
@@ -135,34 +140,75 @@ export function OrganizationMembers({
           {members.map(member => {
             const name =
               member.user ? userDisplayName(member.user) : member.userId;
+            const since = t('agenda.organizations.members.since', {
+              date: new Date(member.createdAt).toLocaleDateString(
+                i18n.language
+              ),
+            });
+            const role = t(`agenda.organizations.members.roles.${member.role}`);
 
             return (
               <ListItem
                 key={member.userId}
                 disableGutters
-                secondaryAction={
-                  mayManage && (
+                sx={{ gap: 1 }}
+              >
+                <ListItemText
+                  primary={name}
+                  secondary={mayManage ? since : `${role} · ${since}`}
+                />
+                {mayManage && (
+                  <>
+                    <TextField
+                      select
+                      size="small"
+                      label={t('agenda.organizations.members.role')}
+                      value={member.role}
+                      disabled={adding}
+                      onChange={event =>
+                        run(
+                          addMember({
+                            variables: {
+                              organizationId,
+                              userId: member.userId,
+                              role: event.target
+                                .value as OrganizationMemberRole,
+                            },
+                          })
+                        )
+                      }
+                      sx={{ minWidth: 130 }}
+                    >
+                      {ROLES.map(option => (
+                        <MenuItem
+                          key={option}
+                          value={option}
+                        >
+                          {t(`agenda.organizations.members.roles.${option}`)}
+                        </MenuItem>
+                      ))}
+                    </TextField>
                     <IconButton
                       edge="end"
                       aria-label={t('agenda.organizations.members.remove', {
                         name,
                       })}
                       disabled={removing}
-                      onClick={() => change(removeMember, member.userId)}
+                      onClick={() =>
+                        run(
+                          removeMember({
+                            variables: {
+                              organizationId,
+                              userId: member.userId,
+                            },
+                          })
+                        )
+                      }
                     >
                       <MdPersonRemove />
                     </IconButton>
-                  )
-                }
-              >
-                <ListItemText
-                  primary={name}
-                  secondary={t('agenda.organizations.members.since', {
-                    date: new Date(member.createdAt).toLocaleDateString(
-                      i18n.language
-                    ),
-                  })}
-                />
+                  </>
+                )}
               </ListItem>
             );
           })}
@@ -173,7 +219,9 @@ export function OrganizationMembers({
         <MemberPicker
           memberIds={members.map(({ userId }) => userId)}
           disabled={adding}
-          onPick={user => change(addMember, user.id)}
+          onPick={user =>
+            run(addMember({ variables: { organizationId, userId: user.id } }))
+          }
         />
       : <Typography
           variant="body2"

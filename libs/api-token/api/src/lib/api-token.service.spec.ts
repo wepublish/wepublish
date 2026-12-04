@@ -3,6 +3,7 @@ import {
   ForbiddenException,
   UnauthorizedException,
 } from '@nestjs/common';
+import { OrganizationMemberRole } from '@prisma/client';
 import {
   BLOCKED_API_TOKEN,
   EXPIRED_API_TOKEN,
@@ -47,7 +48,11 @@ const prismaMock = ({
 }: { users?: any[]; roles?: any[] } = {}) => {
   const store: any[] = [];
   const organizations = [{ id: 'org-a' }, { id: 'org-b' }];
-  const memberships: Array<{ userId: string; organizationId: string }> = [];
+  const memberships: Array<{
+    userId: string;
+    organizationId: string;
+    role?: OrganizationMemberRole;
+  }> = [];
   roles = [
     ...roles,
     { id: 'admin', permissionIDs: [] },
@@ -70,14 +75,17 @@ const prismaMock = ({
       ),
     },
     organizationMember: {
-      findUnique: vi.fn(
-        async ({ where: { userId_organizationId } }: any) =>
-          memberships.find(
-            membership =>
-              membership.userId === userId_organizationId.userId &&
-              membership.organizationId === userId_organizationId.organizationId
-          ) ?? null
-      ),
+      findUnique: vi.fn(async ({ where: { userId_organizationId } }: any) => {
+        const membership = memberships.find(
+          ({ userId, organizationId }) =>
+            userId === userId_organizationId.userId &&
+            organizationId === userId_organizationId.organizationId
+        );
+
+        return membership ?
+            { role: OrganizationMemberRole.Member, ...membership }
+          : null;
+      }),
     },
     user: {
       findUnique: vi.fn(
@@ -609,6 +617,29 @@ describe('resolveToken', () => {
       prisma.memberships.push({ userId: 'u1', organizationId: 'org-a' });
 
       expect(await bound(prisma)).not.toBeNull();
+    });
+
+    it('acts with the role its creator holds in the organisation', async () => {
+      const prisma = creator();
+      prisma.memberships.push({
+        userId: 'u1',
+        organizationId: 'org-a',
+        role: OrganizationMemberRole.Admin,
+      });
+
+      expect((await bound(prisma))?.organizationRole).toBe(
+        OrganizationMemberRole.Admin
+      );
+    });
+
+    it('acts as owner for a creator outside the organisation who may update any organisation', async () => {
+      expect((await bound(creator('admin')))?.organizationRole).toBe(
+        OrganizationMemberRole.Owner
+      );
+    });
+
+    it('has no role as a platform key', async () => {
+      expect((await bound(creator(), null))?.organizationRole).toBeNull();
     });
 
     it('stops working once its creator has left the organisation', async () => {

@@ -1,8 +1,15 @@
 import { useMutation, useQuery } from '@apollo/client/react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import {
   AddOrganizationMemberDocument,
   EditorOrganizationMembersDocument,
+  OrganizationMemberRole,
   RemoveOrganizationMemberDocument,
   UserListDocument,
 } from '@wepublish/editor/api';
@@ -24,9 +31,15 @@ vi.mock('@apollo/client/react', async importOriginal => ({
 const mockedUseQuery = useQuery as unknown as Mock;
 const mockedUseMutation = useMutation as unknown as Mock;
 
-const member = (id: string, firstName: string, name: string) => ({
+const member = (
+  id: string,
+  firstName: string,
+  name: string,
+  role = OrganizationMemberRole.Member
+) => ({
   __typename: 'OrganizationMember',
   userId: id,
+  role,
   createdAt: '2026-05-01T10:00:00.000Z',
   user: { __typename: 'User', id, firstName, name },
 });
@@ -154,6 +167,53 @@ describe('OrganizationMembers', () => {
     expect(
       screen.getByText('agenda.organizations.members.manageLocked')
     ).toBeInTheDocument();
+  });
+
+  it('shows each member‘s role', () => {
+    manageMembers = false;
+    members = [
+      member('user-1', 'Lea', 'Muster', OrganizationMemberRole.Owner),
+      member('user-3', 'Max', 'Beispiel', OrganizationMemberRole.Admin),
+    ];
+    renderMembers();
+
+    expect(
+      screen.getByText(/agenda.organizations.members.roles.Owner/)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/agenda.organizations.members.roles.Admin/)
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('combobox', {
+        name: /agenda.organizations.members.role\b/,
+      })
+    ).not.toBeInTheDocument();
+  });
+
+  it('lets whoever manages members change a role through the mutation', async () => {
+    renderMembers();
+
+    fireEvent.mouseDown(
+      within(screen.getByRole('listitem')).getByRole('combobox', {
+        name: /agenda.organizations.members.role\b/,
+      })
+    );
+    fireEvent.click(
+      await screen.findByRole('option', {
+        name: 'agenda.organizations.members.roles.Admin',
+      })
+    );
+
+    await waitFor(() =>
+      expect(addMember).toHaveBeenCalledWith({
+        variables: {
+          organizationId: 'org-1',
+          userId: 'user-1',
+          role: OrganizationMemberRole.Admin,
+        },
+      })
+    );
+    expect(refetch).toHaveBeenCalled();
   });
 
   it('explains that notifications reach nobody when there are no members', () => {

@@ -1,4 +1,5 @@
 import { UnauthorizedException } from '@nestjs/common';
+import { OrganizationMemberRole } from '@prisma/client';
 import {
   AuthSessionType,
   EXPIRED_API_TOKEN,
@@ -29,6 +30,7 @@ const resolved = {
   apiToken,
   creator: { id: 'u1', email: 'u1@example.test' },
   permissions: ['CAN_GET_EVENT'],
+  organizationRole: null,
 };
 
 describe('apiTokenSession', () => {
@@ -74,6 +76,19 @@ describe('apiTokenSession', () => {
 
   it('carries no organisation for a platform key', () => {
     expect(apiTokenSession(resolved, 'wep_secret').organizationId).toBeNull();
+  });
+
+  it('carries the role its creator holds in the organisation', () => {
+    expect(
+      apiTokenSession(
+        {
+          ...resolved,
+          apiToken: { ...apiToken, organizationId: 'org-a' },
+          organizationRole: OrganizationMemberRole.Admin,
+        },
+        'wep_secret'
+      ).organizationRole
+    ).toBe(OrganizationMemberRole.Admin);
   });
 });
 

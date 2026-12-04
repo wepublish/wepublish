@@ -9,6 +9,7 @@ import {
   EventScheduleType,
   EventSpecialRate,
   EventStatus,
+  OrganizationMemberRole,
   PrismaClient,
   TagType,
 } from '@prisma/client';
@@ -16,6 +17,7 @@ import {
   ApiTokenSession,
   AuthSession,
   AuthSessionType,
+  UserSession,
 } from '@wepublish/authentication/api';
 import { BlockContentInput } from '@wepublish/block-content/api';
 import { expandOccurrences } from '@wepublish/event/schedule';
@@ -44,9 +46,29 @@ const user = (
     user: { id },
     roles: [{ id: 'role', permissionIDs }],
     organizationIds,
+    organizationRoles: Object.fromEntries(
+      organizationIds.map(organizationId => [
+        organizationId,
+        OrganizationMemberRole.Member,
+      ])
+    ),
     createdAt: NOW,
     expiresAt: NOW,
   }) as AuthSession;
+
+const admin = (
+  id: string,
+  organizationIds: string[],
+  ...permissionIDs: string[]
+): AuthSession => ({
+  ...(user(id, organizationIds, ...permissionIDs) as UserSession),
+  organizationRoles: Object.fromEntries(
+    organizationIds.map(organizationId => [
+      organizationId,
+      OrganizationMemberRole.Admin,
+    ])
+  ),
+});
 
 const organizationKey = (
   organizationId: string | null,
@@ -682,13 +704,14 @@ describe('EventService.updateEvent', () => {
     expect(prisma.event.update).not.toHaveBeenCalled();
   });
 
-  it('lets a member who owns the event take it out of every organisation', async () => {
+  it('refuses even the member who created the event taking it out of every organisation (D99)', async () => {
     const { service, prisma } = await setup();
     existing(prisma, { ownerId: 'member' });
 
-    await service.updateEvent('event-1', { organizationId: null }, member);
-
-    expect(prisma.event.update).toHaveBeenCalled();
+    await expect(
+      service.updateEvent('event-1', { organizationId: null }, member)
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(prisma.event.update).not.toHaveBeenCalled();
   });
 
   it("refuses the venue's organisation adopting the event", async () => {
@@ -831,7 +854,7 @@ describe('EventService.updateEventContent', () => {
 });
 
 describe('EventService.publishEvent', () => {
-  const publisher = user('member', ['org-a'], CanPublishEvent.id);
+  const publisher = admin('member', ['org-a'], CanPublishEvent.id);
   const draft = {
     id: 'rev-2',
     eventId: 'event-1',
@@ -993,7 +1016,7 @@ describe('EventService.publishEvent', () => {
 });
 
 describe('EventService.unpublishEvent', () => {
-  const publisher = user('member', ['org-a'], CanPublishEvent.id);
+  const publisher = admin('member', ['org-a'], CanPublishEvent.id);
 
   it('archives the published revisions, keeps the latest as draft and keeps the occurrences', async () => {
     const { service, prisma, cache } = await setup();
@@ -1047,11 +1070,21 @@ describe('EventService.deleteEvent', () => {
     );
   });
 
-  it('lets a member and CAN_DELETE_OTHER_ORGANIZATION_EVENTS delete it', async () => {
+  it('refuses a plain member (D99)', async () => {
     const { service, prisma } = await setup();
     existing(prisma);
 
-    await service.deleteEvent('event-1', member);
+    await expect(service.deleteEvent('event-1', member)).rejects.toBeInstanceOf(
+      ForbiddenException
+    );
+    expect(prisma.event.delete).not.toHaveBeenCalled();
+  });
+
+  it('lets an admin and CAN_DELETE_OTHER_ORGANIZATION_EVENTS delete it', async () => {
+    const { service, prisma } = await setup();
+    existing(prisma);
+
+    await service.deleteEvent('event-1', admin('member', ['org-a']));
     await service.deleteEvent(
       'event-1',
       user('deleter', [], CanDeleteOtherOrganizationEvents.id)
@@ -1099,7 +1132,7 @@ describe('EventService.getEvent', () => {
           OR: [
             { organizationId: { in: ['org-v'] } },
             { place: { organizationId: { in: ['org-v'] } } },
-            { ownerId: 'venue' },
+            { ownerId: 'venue', organizationId: null },
           ],
         },
       ],
@@ -1132,7 +1165,10 @@ describe('EventService.getEvents', () => {
     await service.getEvents({}, member, true);
 
     expect(prisma.event.findMany.mock.calls[0][0].where.AND[0]).toEqual({
-      OR: [{ organizationId: { in: ['org-a'] } }, { ownerId: 'member' }],
+      OR: [
+        { organizationId: { in: ['org-a'] } },
+        { ownerId: 'member', organizationId: null },
+      ],
     });
   });
 
@@ -1349,7 +1385,7 @@ describe('EventService.getAgenda', () => {
                 {
                   OR: [
                     { organizationId: { in: ['org-a'] } },
-                    { ownerId: 'member' },
+                    { ownerId: 'member', organizationId: null },
                   ],
                 },
                 { tags: { some: { tagId: { in: ['t1'] } } } },
@@ -2019,7 +2055,7 @@ describe('EventService.requestEventReview', () => {
     await expect(
       service.requestEventReview(
         'event-1',
-        user('publisher', ['org-a'], CanPublishEvent.id)
+        admin('publisher', ['org-a'], CanPublishEvent.id)
       )
     ).rejects.toThrow('publish');
     expect(prisma.event.update).not.toHaveBeenCalled();
@@ -2160,7 +2196,7 @@ describe('EventService lookups by id in editor mode', () => {
     OR: [
       { organizationId: { in: ['org-v'] } },
       { place: { organizationId: { in: ['org-v'] } } },
-      { ownerId: 'venue' },
+      { ownerId: 'venue', organizationId: null },
     ],
   };
 
@@ -2200,7 +2236,10 @@ describe('EventService lookups by id in editor mode', () => {
     expect(
       prisma.occurrence.findMany.mock.calls[0][0].where.AND[0].event.is.AND[0]
     ).toEqual({
-      OR: [{ organizationId: { in: ['org-v'] } }, { ownerId: 'venue' }],
+      OR: [
+        { organizationId: { in: ['org-v'] } },
+        { ownerId: 'venue', organizationId: null },
+      ],
     });
   });
 

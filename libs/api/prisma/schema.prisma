@@ -3413,11 +3413,18 @@ model Organization {
   @@map("events.organizations")
 }
 
+enum OrganizationMemberRole {
+  Owner  @map("owner")
+  Admin  @map("admin")
+  Member @map("member")
+}
+
 model OrganizationMember {
   userId         String
   organizationId String
-  createdAt      DateTime @default(now()) @db.Timestamptz(3)
-  modifiedAt     DateTime @updatedAt @db.Timestamptz(3)
+  role           OrganizationMemberRole @default(Member)
+  createdAt      DateTime               @default(now()) @db.Timestamptz(3)
+  modifiedAt     DateTime               @updatedAt @db.Timestamptz(3)
 
   user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)

@@ -9,11 +9,14 @@ import { venueCreatePath, venueEditPath } from '../venue/venue-paths';
 
 export function OrganizationVenues({
   organizationId,
+  readOnly,
 }: {
   organizationId: string;
+  readOnly: boolean;
 }) {
   const { t } = useTranslation();
-  const mayCreate = useAuthorisation(CanUpdateOrganization.id) === true;
+  const mayCreate =
+    useAuthorisation(CanUpdateOrganization.id) === true && !readOnly;
 
   const { data } = useQuery(EditorPlaceListDocument, {
     variables: { filter: { organizationId }, take: 50 },

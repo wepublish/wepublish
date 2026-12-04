@@ -4,7 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { Prisma, PrismaClient } from '@prisma/client';
+import { OrganizationMemberRole, Prisma, PrismaClient } from '@prisma/client';
 import {
   AuthSession,
   AuthSessionType,
@@ -13,6 +13,7 @@ import {
 import { PublicContentCacheInvalidator } from '@wepublish/public-content-cache/api';
 import {
   CanGetOtherOrganizations,
+  CanUpdateOrganization,
   CanUpdateOtherOrganizations,
 } from '@wepublish/permissions';
 import { SortOrder } from '@wepublish/utils/api';
@@ -24,20 +25,26 @@ import {
   OrganizationService,
 } from './organization.service';
 
-const user = (
-  organizationIds: string[],
-  ...permissionIDs: string[]
-): AuthSession =>
-  ({
-    type: AuthSessionType.User,
-    id: 'session-1',
-    token: 'token',
-    user: { id: 'user-1' },
-    roles: [{ id: 'role', permissionIDs }],
-    organizationIds,
-    createdAt: new Date(),
-    expiresAt: new Date(),
-  }) as AuthSession;
+const inRole =
+  (role: OrganizationMemberRole) =>
+  (organizationIds: string[], ...permissionIDs: string[]): AuthSession =>
+    ({
+      type: AuthSessionType.User,
+      id: 'session-1',
+      token: 'token',
+      user: { id: 'user-1' },
+      roles: [{ id: 'role', permissionIDs }],
+      organizationIds,
+      organizationRoles: Object.fromEntries(
+        organizationIds.map(id => [id, role])
+      ),
+      createdAt: new Date(),
+      expiresAt: new Date(),
+    }) as AuthSession;
+
+const user = inRole(OrganizationMemberRole.Member);
+const admin = inRole(OrganizationMemberRole.Admin);
+const owner = inRole(OrganizationMemberRole.Owner);
 
 const apiKey = (...permissions: string[]): AuthSession => ({
   type: AuthSessionType.ApiToken,
@@ -46,6 +53,7 @@ const apiKey = (...permissions: string[]): AuthSession => ({
   token: 'token',
   permissions,
   organizationId: null,
+  organizationRole: null,
   createdBy: { id: 'key-creator', email: 'key-creator@example.test' },
 });
 
@@ -59,6 +67,7 @@ const organizationKey = (
   token: 'token',
   permissions,
   organizationId,
+  organizationRole: OrganizationMemberRole.Admin,
   createdBy: { id: 'key-creator', email: 'key-creator@example.test' },
 });
 
@@ -366,11 +375,13 @@ describe('OrganizationService', () => {
       expect(sessionCache.invalidate).not.toHaveBeenCalled();
     });
 
-    it('makes a creator who may not update every organisation its member', async () => {
+    it('makes a creator who may not update every organisation its owner', async () => {
       await service.createOrganization({ name: 'Dampfzentrale' }, user([]));
 
       const [{ data }] = prisma.organization.create.mock.calls[0];
-      expect(data.members).toEqual({ create: { userId: 'user-1' } });
+      expect(data.members).toEqual({
+        create: { userId: 'user-1', role: OrganizationMemberRole.Owner },
+      });
       expect(
         prisma.organization.create.mock.invocationCallOrder[0]
       ).toBeLessThan(sessionCache.invalidate.mock.invocationCallOrder[0]);
@@ -509,10 +520,17 @@ describe('OrganizationService', () => {
       expect(prisma.organization.update).not.toHaveBeenCalled();
     });
 
-    it('lets members update their organisation', async () => {
+    it('refuses a plain member (D99)', async () => {
+      await expect(
+        service.updateOrganization({ id: 'org-1', name: 'B' }, user(['org-1']))
+      ).rejects.toThrow(ForbiddenException);
+      expect(prisma.organization.update).not.toHaveBeenCalled();
+    });
+
+    it('lets admins update their organisation', async () => {
       await service.updateOrganization(
         { id: 'org-1', name: 'B' },
-        user(['org-1'])
+        admin(['org-1'])
       );
 
       expect(prisma.organization.update).toHaveBeenCalledWith({
@@ -522,30 +540,30 @@ describe('OrganizationService', () => {
       expect(sessionCache.invalidate).not.toHaveBeenCalled();
     });
 
-    it('does not let members change partner or enabled', async () => {
+    it('does not let admins change partner or enabled', async () => {
       await expect(
         service.updateOrganization(
           { id: 'org-1', partner: true },
-          user(['org-1'])
+          admin(['org-1'])
         )
       ).rejects.toThrow(ForbiddenException);
       await expect(
         service.updateOrganization(
           { id: 'org-1', enabled: false },
-          user(['org-1'])
+          admin(['org-1'])
         )
       ).rejects.toThrow(ForbiddenException);
       expect(prisma.organization.update).not.toHaveBeenCalled();
     });
 
-    it('lets members resend partner and enabled unchanged', async () => {
+    it('lets admins resend partner and enabled unchanged', async () => {
       prisma.organization.findUnique.mockResolvedValue(
         organization({ partner: true, enabled: false })
       );
 
       await service.updateOrganization(
         { id: 'org-1', name: 'B', partner: true, enabled: false },
-        user(['org-1'])
+        admin(['org-1'])
       );
 
       expect(prisma.organization.update).toHaveBeenCalledWith({
@@ -563,7 +581,7 @@ describe('OrganizationService', () => {
       expect(prisma.organization.update).toHaveBeenCalledTimes(1);
     });
 
-    it('lets an api key of the organisation update it like a member', async () => {
+    it('lets an api key of the organisation update it with its creator‘s role', async () => {
       await service.updateOrganization(
         { id: 'org-1', name: 'B' },
         organizationKey('org-1')
@@ -603,7 +621,7 @@ describe('OrganizationService', () => {
 
       await service.updateOrganization(
         { id: 'org-1', regionId: 'region-1', name: 'B' },
-        user(['org-1'])
+        admin(['org-1'])
       );
 
       expect(prisma.organization.update).toHaveBeenCalledTimes(1);
@@ -618,7 +636,7 @@ describe('OrganizationService', () => {
       await expect(
         service.updateOrganization(
           { id: 'org-1', regionId: 'region-2' },
-          user(['org-1'])
+          admin(['org-1'])
         )
       ).rejects.toThrow(BadRequestException);
     });
@@ -630,7 +648,7 @@ describe('OrganizationService', () => {
 
       await service.updateOrganization(
         { id: 'org-1', longitude: 7.4 },
-        user(['org-1'])
+        admin(['org-1'])
       );
       expect(prisma.organization.update).toHaveBeenCalledTimes(1);
 
@@ -640,7 +658,7 @@ describe('OrganizationService', () => {
       await expect(
         service.updateOrganization(
           { id: 'org-1', latitude: null },
-          user(['org-1'])
+          admin(['org-1'])
         )
       ).rejects.toThrow(BadRequestException);
     });
@@ -648,7 +666,7 @@ describe('OrganizationService', () => {
     it('keeps its own slug', async () => {
       await service.updateOrganization(
         { id: 'org-1', slug: 'dampfzentrale' },
-        user(['org-1'])
+        admin(['org-1'])
       );
 
       expect(prisma.organization.update).toHaveBeenCalledTimes(1);
@@ -670,8 +688,15 @@ describe('OrganizationService', () => {
       expect(prisma.organization.delete).not.toHaveBeenCalled();
     });
 
+    it('refuses an admin, as only owners delete (D99)', async () => {
+      await expect(
+        service.deleteOrganization('org-1', admin(['org-1']))
+      ).rejects.toThrow(ForbiddenException);
+      expect(prisma.organization.delete).not.toHaveBeenCalled();
+    });
+
     it('deletes, then drops cached sessions that still list the organisation', async () => {
-      await service.deleteOrganization('org-1', user(['org-1']));
+      await service.deleteOrganization('org-1', owner(['org-1']));
 
       expect(prisma.organization.delete).toHaveBeenCalledWith({
         where: { id: 'org-1' },
@@ -694,20 +719,20 @@ describe('OrganizationService', () => {
       prisma.user.findUnique.mockResolvedValue({ id: 'user-2' });
 
       await expect(
-        service.addOrganizationMember({
-          organizationId: 'nope',
-          userId: 'user-2',
-        })
+        service.addOrganizationMember(
+          { organizationId: 'nope', userId: 'user-2' },
+          crossOrg
+        )
       ).rejects.toThrow(NotFoundException);
 
       prisma.organization.findUnique.mockResolvedValue(organization());
       prisma.user.findUnique.mockResolvedValue(null);
 
       await expect(
-        service.addOrganizationMember({
-          organizationId: 'org-1',
-          userId: 'nope',
-        })
+        service.addOrganizationMember(
+          { organizationId: 'org-1', userId: 'nope' },
+          crossOrg
+        )
       ).rejects.toThrow(NotFoundException);
       expect(prisma.organizationMember.upsert).not.toHaveBeenCalled();
       expect(sessionCache.invalidate).not.toHaveBeenCalled();
@@ -717,10 +742,10 @@ describe('OrganizationService', () => {
       prisma.organization.findUnique.mockResolvedValue(organization());
       prisma.user.findUnique.mockResolvedValue({ id: 'user-2' });
 
-      await service.addOrganizationMember({
-        organizationId: 'org-1',
-        userId: 'user-2',
-      });
+      await service.addOrganizationMember(
+        { organizationId: 'org-1', userId: 'user-2' },
+        crossOrg
+      );
 
       expect(prisma.organizationMember.upsert).toHaveBeenCalledWith({
         where: {
@@ -736,6 +761,53 @@ describe('OrganizationService', () => {
         prisma.organizationMember.upsert.mock.invocationCallOrder[0]
       ).toBeLessThan(sessionCache.invalidate.mock.invocationCallOrder[0]);
     });
+
+    it('adds a member with a role, or changes the role of a member', async () => {
+      prisma.organization.findUnique.mockResolvedValue(organization());
+      prisma.user.findUnique.mockResolvedValue({ id: 'user-2' });
+
+      await service.addOrganizationMember(
+        {
+          organizationId: 'org-1',
+          userId: 'user-2',
+          role: OrganizationMemberRole.Admin,
+        },
+        owner(['org-1'], CanUpdateOrganization.id)
+      );
+
+      expect(prisma.organizationMember.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          create: {
+            userId: 'user-2',
+            organizationId: 'org-1',
+            role: OrganizationMemberRole.Admin,
+          },
+          update: { role: OrganizationMemberRole.Admin },
+        })
+      );
+      expect(sessionCache.invalidate).toHaveBeenCalled();
+    });
+
+    it.each([
+      ['an admin', admin(['org-1'], CanUpdateOrganization.id)],
+      ['a member', user(['org-1'], CanUpdateOrganization.id)],
+      [
+        'an owner of another organisation',
+        owner(['org-2'], CanUpdateOrganization.id),
+      ],
+      ['an api key of the organisation', organizationKey('org-1')],
+    ])('refuses %s', async (_name, session) => {
+      prisma.organization.findUnique.mockResolvedValue(organization());
+      prisma.user.findUnique.mockResolvedValue({ id: 'user-2' });
+
+      await expect(
+        service.addOrganizationMember(
+          { organizationId: 'org-1', userId: 'user-2' },
+          session
+        )
+      ).rejects.toThrow(ForbiddenException);
+      expect(prisma.organizationMember.upsert).not.toHaveBeenCalled();
+    });
   });
 
   describe('removeOrganizationMember', () => {
@@ -745,10 +817,10 @@ describe('OrganizationService', () => {
         organizationId: 'org-1',
       });
 
-      await service.removeOrganizationMember({
-        organizationId: 'org-1',
-        userId: 'user-2',
-      });
+      await service.removeOrganizationMember(
+        { organizationId: 'org-1', userId: 'user-2' },
+        owner(['org-1'], CanUpdateOrganization.id)
+      );
 
       expect(prisma.organizationMember.delete).toHaveBeenCalledWith({
         where: {
@@ -767,13 +839,23 @@ describe('OrganizationService', () => {
       prisma.organizationMember.findUnique.mockResolvedValue(null);
 
       await expect(
-        service.removeOrganizationMember({
-          organizationId: 'org-1',
-          userId: 'user-2',
-        })
+        service.removeOrganizationMember(
+          { organizationId: 'org-1', userId: 'user-2' },
+          crossOrg
+        )
       ).rejects.toThrow(NotFoundException);
       expect(prisma.organizationMember.delete).not.toHaveBeenCalled();
       expect(sessionCache.invalidate).not.toHaveBeenCalled();
+    });
+
+    it('refuses an admin', async () => {
+      await expect(
+        service.removeOrganizationMember(
+          { organizationId: 'org-1', userId: 'user-2' },
+          admin(['org-1'], CanUpdateOrganization.id)
+        )
+      ).rejects.toThrow(ForbiddenException);
+      expect(prisma.organizationMember.delete).not.toHaveBeenCalled();
     });
   });
 
@@ -905,7 +987,7 @@ describe('OrganizationService', () => {
       expect(prisma.affiliation.count).not.toHaveBeenCalled();
     });
 
-    it('lets a member change them on their own organisation', async () => {
+    it('lets an admin change them on their own organisation', async () => {
       await service.updateOrganization(
         {
           id: 'org-1',
@@ -913,7 +995,7 @@ describe('OrganizationService', () => {
           affiliationIds: ['aff-1'],
           contacts: [kasse],
         },
-        user(['org-1'])
+        admin(['org-1'])
       );
 
       expect(prisma.organization.update).toHaveBeenCalled();

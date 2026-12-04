@@ -4311,8 +4311,18 @@ type Mutation {
   """Subscribes a contact to a Mailchimp list."""
   addMailchimpContact(input: MailchimpContactInput!): MailchimpSubscribeResult!
 
-  """Makes a user a member of an organization."""
-  addOrganizationMember(organizationId: String!, userId: String!): OrganizationMember!
+  """
+  Makes a user a member of an organization with a role, or changes the role of a member. For the organization's owners and whoever holds CAN_UPDATE_OTHER_ORGANIZATIONS.
+  """
+  addOrganizationMember(
+    organizationId: String!
+
+    """
+    New members default to member. Leaving it out keeps the role of an existing member.
+    """
+    role: OrganizationMemberRole
+    userId: String!
+  ): OrganizationMember!
 
   """Adds a new comment made by you."""
   addUserComment(challenge: ChallengeInput, guestUsername: String, itemID: String!, itemType: CommentItemType!, parentID: String, text: RichText!, title: String): Comment!
@@ -4580,7 +4590,7 @@ type Mutation {
   createNewsletterCampaign(document: JSONObject, title: String!): NewsletterCampaign!
 
   """
-  Creates an organization. A creator without CAN_UPDATE_OTHER_ORGANIZATIONS becomes its member.
+  Creates an organization. A creator without CAN_UPDATE_OTHER_ORGANIZATIONS becomes its owner.
   """
   createOrganization(
     about: String
@@ -4879,7 +4889,7 @@ type Mutation {
   deleteNavigation(id: String!): Navigation!
 
   """
-  Deletes an organization you are a member of, or any with CAN_UPDATE_OTHER_ORGANIZATIONS.
+  Deletes an organization you are the owner of, or any with CAN_UPDATE_OTHER_ORGANIZATIONS.
   """
   deleteOrganization(id: String!): SensitiveDataOrganization!
 
@@ -5141,7 +5151,9 @@ type Mutation {
   """
   reloadProviders: Boolean!
 
-  """Removes a user from an organization."""
+  """
+  Removes a user from an organization. For the organization's owners and whoever holds CAN_UPDATE_OTHER_ORGANIZATIONS.
+  """
   removeOrganizationMember(organizationId: String!, userId: String!): OrganizationMember!
 
   """Renews a subscription."""
@@ -5452,7 +5464,7 @@ type Mutation {
   updateNewsletterCampaign(document: JSONObject!, id: String!, title: String): NewsletterCampaign!
 
   """
-  Updates an organization you are a member of, or any with CAN_UPDATE_OTHER_ORGANIZATIONS.
+  Updates an organization you are an admin or owner of, or any with CAN_UPDATE_OTHER_ORGANIZATIONS.
   """
   updateOrganization(
     about: String
@@ -5883,8 +5895,15 @@ type OrganizationMember {
   modifiedAt: DateTime!
   organization: BaseOrganization
   organizationId: String!
+  role: OrganizationMemberRole!
   user: User
   userId: String!
+}
+
+enum OrganizationMemberRole {
+  Admin
+  Member
+  Owner
 }
 
 enum OrganizationSort {
@@ -5899,7 +5918,7 @@ What the caller may do with an organisation, by the same rules the mutations app
 type OrganizationViewerPermissions {
   delete: Boolean!
 
-  """Adding and removing members."""
+  """Adding and removing members and changing their role."""
   manageMembers: Boolean!
   update: Boolean!
 

@@ -8,6 +8,7 @@ import {
   EventScheduleType,
   EventSpecialRate,
   EventStatus,
+  OrganizationMemberRole,
 } from '@prisma/client';
 import { AuthSession, AuthSessionType } from '@wepublish/authentication/api';
 import { ImageDataloaderService } from '@wepublish/image/api';
@@ -108,6 +109,17 @@ const organiser = withRole(
   scopedEventPermissions
 );
 
+const organisationAdmin = {
+  ...withRole(
+    editor,
+    'session-organisation-admin',
+    'organisation-admin',
+    ['org-a'],
+    [...scopedEventPermissions, CanPublishEvent.id]
+  ),
+  organizationRoles: { 'org-a': OrganizationMemberRole.Admin },
+} as AuthSession;
+
 const venueEditor = withRole(
   editor,
   'session-venue-editor',
@@ -144,6 +156,7 @@ const sessions: Record<string, AuthSession | undefined> = {
   foreignKey,
   venueMember,
   organiser,
+  organisationAdmin,
   venueEditor,
   orphanOwner,
   agendaAdmin,
@@ -887,23 +900,33 @@ describe('EventResolver', () => {
       return res.body.data.event.viewerCan;
     };
 
-    it('lets a member who cannot publish edit and ask for a review', async () => {
+    it('lets a member edit and ask for a review, but not publish or delete', async () => {
       expect(await viewerCan('organiser')).toEqual({
         ...none,
         update: true,
-        delete: true,
         duplicate: true,
         requestReview: true,
         moveOrganization: true,
       });
     });
 
-    it('lets a member clear the organisation only of an event they own', async () => {
+    it('lets an admin publish and delete instead of asking for a review', async () => {
+      expect(await viewerCan('organisationAdmin')).toEqual({
+        ...none,
+        update: true,
+        publish: true,
+        delete: true,
+        duplicate: true,
+        moveOrganization: true,
+      });
+    });
+
+    it('never lets a member clear the organisation, even of an event they created', async () => {
       expect((await viewerCan('organiser')).clearOrganization).toBe(false);
       expect(
         (await viewerCan('organiser', { ownerId: 'organiser' }))
           .clearOrganization
-      ).toBe(true);
+      ).toBe(false);
     });
 
     it('offers no review request without a draft', async () => {

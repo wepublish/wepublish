@@ -6903,12 +6903,18 @@
         "members": {
           "title": "Mitglieder",
           "add": "Mitglied hinzufügen",
-          "addHelp": "Personen nach Name oder E-Mail suchen. Mitglieder bearbeiten die Veranstaltungen und Orte der Organisation und erhalten ihre Benachrichtigungen.",
+          "addHelp": "Personen nach Name oder E-Mail suchen. Neue Personen beginnen als Mitglied: Sie erfassen und bearbeiten die Veranstaltungen der Organisation als Entwurf. Admins veröffentlichen sie auch und bearbeiten die Organisation und ihre Orte; Inhaber:innen verwalten zudem die Mitglieder und können die Organisation löschen.",
+          "role": "Rolle",
+          "roles": {
+            "Owner": "Inhaber:in",
+            "Admin": "Admin",
+            "Member": "Mitglied"
+          },
           "remove": "{{name}} entfernen",
           "since": "Mitglied seit {{date}}",
           "noneTitle": "Diese Organisation hat keine Mitglieder",
           "noneBody": "Benachrichtigungen zu ihren Veranstaltungen und Orten erreichen niemanden. Fügen Sie mindestens eine zuständige Person hinzu.",
-          "manageLocked": "Nur die Agenda-Administration kann Mitglieder hinzufügen oder entfernen."
+          "manageLocked": "Nur die Inhaber:innen der Organisation und die Agenda-Administration können Mitglieder hinzufügen, entfernen und ihre Rollen ändern."
         },
         "venues": {
           "title": "Veranstaltungsorte",

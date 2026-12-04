@@ -4,6 +4,7 @@ import { NodeApolloDriver } from '@wepublish/utils/api';
 import { INestApplication } from '@nestjs/common';
 import { GraphQLModule } from '@nestjs/graphql';
 import { Test } from '@nestjs/testing';
+import { OrganizationMemberRole } from '@prisma/client';
 import { AuthSession, AuthSessionType } from '@wepublish/authentication/api';
 import {
   CanDeleteOrganization,
@@ -23,20 +24,26 @@ import { OrganizationResolver } from './organization.resolver';
 import { OrganizationService } from './organization.service';
 import { SensitiveDataOrganizationResolver } from './sensitive-data-organization.resolver';
 
-const user = (
-  organizationIds: string[],
-  ...permissionIDs: string[]
-): AuthSession =>
-  ({
-    type: AuthSessionType.User,
-    id: 'session-1',
-    token: 'token',
-    user: { id: 'user-1' },
-    roles: [{ id: 'role', permissionIDs }],
-    organizationIds,
-    createdAt: new Date(),
-    expiresAt: new Date(),
-  }) as AuthSession;
+const inRole =
+  (role: OrganizationMemberRole) =>
+  (organizationIds: string[], ...permissionIDs: string[]): AuthSession =>
+    ({
+      type: AuthSessionType.User,
+      id: 'session-1',
+      token: 'token',
+      user: { id: 'user-1' },
+      roles: [{ id: 'role', permissionIDs }],
+      organizationIds,
+      organizationRoles: Object.fromEntries(
+        organizationIds.map(id => [id, role])
+      ),
+      createdAt: new Date(),
+      expiresAt: new Date(),
+    }) as AuthSession;
+
+const user = inRole(OrganizationMemberRole.Member);
+const admin = inRole(OrganizationMemberRole.Admin);
+const owner = inRole(OrganizationMemberRole.Owner);
 
 const organizationKey = (
   organizationId: string,
@@ -48,12 +55,15 @@ const organizationKey = (
   token: 'token',
   permissions,
   organizationId,
+  organizationRole: OrganizationMemberRole.Admin,
   createdBy: { id: 'key-creator', email: 'key-creator@example.test' },
 });
 
 const sessions: Record<string, AuthSession | undefined> = {
-  editor: user(['org-1'], CanUpdateOrganization.id),
-  memberWithoutPermissions: user(['org-1']),
+  member: user(['org-1'], CanUpdateOrganization.id),
+  editor: admin(['org-1'], CanUpdateOrganization.id),
+  owner: owner(['org-1'], CanUpdateOrganization.id, CanDeleteOrganization.id),
+  memberWithoutPermissions: admin(['org-1']),
   reader: user([], CanGetOtherOrganizations.id),
   crossOrg: user(
     [],
@@ -211,12 +221,18 @@ describe('OrganizationRelationsResolver', () => {
 
   it.each<[string, string | undefined, typeof none]>([
     ['an anonymous caller', undefined, none],
+    ['a plain member with CAN_UPDATE_ORGANIZATION', 'member', none],
     [
-      'a member with CAN_UPDATE_ORGANIZATION',
+      'an admin with CAN_UPDATE_ORGANIZATION',
       'editor',
       { ...none, update: true },
     ],
-    ['a member without it', 'memberWithoutPermissions', none],
+    [
+      'an owner with the organisation permissions',
+      'owner',
+      { ...none, update: true, delete: true, manageMembers: true },
+    ],
+    ['an admin without them', 'memberWithoutPermissions', none],
     ['a reader of every organisation', 'reader', none],
     [
       'a cross-organisation editor',

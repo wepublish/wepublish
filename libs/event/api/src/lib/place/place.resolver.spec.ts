@@ -4,6 +4,7 @@ import { NodeApolloDriver } from '@wepublish/utils/api';
 import { INestApplication } from '@nestjs/common';
 import { GraphQLModule } from '@nestjs/graphql';
 import { Test } from '@nestjs/testing';
+import { OrganizationMemberRole } from '@prisma/client';
 import { AuthSession, AuthSessionType } from '@wepublish/authentication/api';
 import { ONE_OF_METADATA_KEY } from '@wepublish/nest-modules';
 import {
@@ -39,11 +40,18 @@ const sessionWith = (
     ...member,
     roles: [{ id: 'role', permissionIDs }],
     organizationIds,
+    organizationRoles: Object.fromEntries(
+      organizationIds.map(id => [id, OrganizationMemberRole.Admin])
+    ),
   }) as unknown as AuthSession;
 
 const sessions: Record<string, AuthSession | undefined> = {
   member,
   organiser: sessionWith(['org-a'], CanUpdateOrganization.id),
+  plainMember: {
+    ...sessionWith(['org-a'], CanUpdateOrganization.id),
+    organizationRoles: { 'org-a': OrganizationMemberRole.Member },
+  } as AuthSession,
   stranger: sessionWith(['org-b'], CanUpdateOrganization.id),
   crossOrg: sessionWith(
     [],
@@ -320,9 +328,10 @@ describe('PlaceResolver', () => {
   it.each<[string, string | undefined, string | null, boolean]>([
     ['an anonymous caller', undefined, 'org-a', false],
     ['a member without CAN_UPDATE_ORGANIZATION', 'member', 'org-a', false],
-    ['a member with it', 'organiser', 'org-a', true],
+    ['an admin with it', 'organiser', 'org-a', true],
+    ['a plain member with it', 'plainMember', 'org-a', false],
     ['a non-member', 'stranger', 'org-a', false],
-    ['a member, for a place without organisation', 'organiser', null, false],
+    ['an admin, for a place without organisation', 'organiser', null, false],
     ['a cross-organisation editor', 'crossOrg', 'org-a', true],
     [
       'a cross-organisation editor, for a place without organisation',
@@ -349,7 +358,7 @@ describe('PlaceResolver', () => {
   );
 
   it.each<[string, string, boolean]>([
-    ['a member with CAN_UPDATE_ORGANIZATION', 'organiser', false],
+    ['an admin with CAN_UPDATE_ORGANIZATION', 'organiser', false],
     ['a cross-organisation editor', 'crossOrg', true],
   ])(
     'tells %s whether it may switch the place on and off',

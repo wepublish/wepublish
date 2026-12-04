@@ -4,7 +4,13 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
-import { ApiToken, Prisma, PrismaClient, User } from '@prisma/client';
+import {
+  ApiToken,
+  OrganizationMemberRole,
+  Prisma,
+  PrismaClient,
+  User,
+} from '@prisma/client';
 import {
   BLOCKED_API_TOKEN,
   EXPIRED_API_TOKEN,
@@ -69,6 +75,7 @@ export interface ResolvedApiToken {
   apiToken: ApiToken;
   creator: Pick<User, 'id' | 'email'>;
   permissions: string[];
+  organizationRole: OrganizationMemberRole | null;
 }
 
 export interface ApiTokenCreatorCheck {
@@ -209,7 +216,9 @@ export class ApiTokenService {
       );
     }
 
-    if (!(await this.creatorMayStillBind(apiToken))) {
+    const organizationRole = await this.creatorRoleInOrganization(apiToken);
+
+    if (apiToken.organizationId != null && !organizationRole) {
       return null;
     }
 
@@ -221,6 +230,7 @@ export class ApiTokenService {
       permissions: apiToken.scopes.filter(
         scope => !check.missingScopes.includes(scope)
       ),
+      organizationRole,
     };
   }
 
@@ -413,27 +423,23 @@ export class ApiTokenService {
     }
   }
 
-  private async creatorMayStillBind({
+  private async creatorRoleInOrganization({
     organizationId,
     createdById,
-  }: ApiToken): Promise<boolean> {
-    if (organizationId == null) {
-      return true;
-    }
-
-    if (createdById == null) {
-      return false;
+  }: ApiToken): Promise<OrganizationMemberRole | null> {
+    if (organizationId == null || createdById == null) {
+      return null;
     }
 
     const membership = await this.prisma.organizationMember.findUnique({
       where: {
         userId_organizationId: { userId: createdById, organizationId },
       },
-      select: { userId: true },
+      select: { role: true },
     });
 
     if (membership) {
-      return true;
+      return membership.role;
     }
 
     const creator = await this.prisma.user.findUnique({
@@ -442,7 +448,7 @@ export class ApiTokenService {
     });
 
     if (!creator) {
-      return false;
+      return null;
     }
 
     const roles = await this.prisma.userRole.findMany({
@@ -450,11 +456,13 @@ export class ApiTokenService {
       select: { id: true, permissionIDs: true },
     });
 
-    return roles
+    const mayUpdateAny = roles
       .map(addPredefinedPermissions)
       .some(role =>
         role.permissionIDs.includes(CanUpdateOtherOrganizations.id)
       );
+
+    return mayUpdateAny ? OrganizationMemberRole.Owner : null;
   }
 
   private async touch(apiToken: ApiToken): Promise<void> {

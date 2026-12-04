@@ -15,7 +15,7 @@ export const API_TOKEN_STRATEGY = 'api-token';
 export const API_KEY_EXPIRATION_HEADER = 'wepublish-api-key-expiration';
 
 export const apiTokenSession = (
-  { apiToken, creator, permissions }: ResolvedApiToken,
+  { apiToken, creator, permissions, organizationRole }: ResolvedApiToken,
   token: string
 ): ApiTokenSession => ({
   type: AuthSessionType.ApiToken,
@@ -25,6 +25,7 @@ export const apiTokenSession = (
   permissions,
   createdBy: creator,
   organizationId: apiToken.organizationId ?? null,
+  organizationRole,
 });
 
 @Injectable()

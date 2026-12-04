@@ -91,6 +91,10 @@ describe('HasOptionalEvent resolvers', () => {
   it.each([
     ['a member of another organisation', editorSession('foreign', ['org-b'])],
     [
+      'its owner, who is not in its organisation (D99)',
+      editorSession('owner-1', []),
+    ],
+    [
       'an api key bound to another organisation',
       {
         type: AuthSessionType.ApiToken,
@@ -121,7 +125,6 @@ describe('HasOptionalEvent resolvers', () => {
   );
 
   it.each([
-    ['the owner', editorSession('owner-1', [])],
     ["a member of the venue's organisation", editorSession('v', ['org-venue'])],
   ])(
     'resolves an unpublished event in editor mode for %s',

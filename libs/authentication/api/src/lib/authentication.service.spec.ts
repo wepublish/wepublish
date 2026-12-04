@@ -1,5 +1,5 @@
 import { PrismaModule } from '@wepublish/nest-modules';
-import { PrismaClient } from '@prisma/client';
+import { OrganizationMemberRole, PrismaClient } from '@prisma/client';
 import { TestingModule, Test } from '@nestjs/testing';
 import { AuthenticationService } from './authentication.service';
 import { AuthSession, AuthSessionType } from './auth-session';
@@ -134,7 +134,10 @@ describe('AuthenticationService', () => {
   });
 
   describe('organisation membership', () => {
-    const sessionOf = (organizationIds: string[]) => ({
+    const sessionOf = (
+      organizationIds: string[],
+      role: OrganizationMemberRole = OrganizationMemberRole.Member
+    ) => ({
       id: 'session-1',
       token: 'secret-token',
       createdAt: new Date('2026-01-01T00:00:00.000Z'),
@@ -145,6 +148,7 @@ describe('AuthenticationService', () => {
         roleIDs: [],
         organizationMemberships: organizationIds.map(organizationId => ({
           organizationId,
+          role,
         })),
       },
     });
@@ -163,6 +167,21 @@ describe('AuthenticationService', () => {
       expect(
         session?.type === AuthSessionType.User && session.organizationIds
       ).toEqual(['org-1', 'org-2']);
+    });
+
+    it('carries the role the user holds in each organisation', async () => {
+      vi.spyOn(prisma.session, 'findFirst').mockResolvedValue(
+        sessionOf(['org-1', 'org-2'], OrganizationMemberRole.Admin) as any
+      );
+
+      const session = await service.getUserSession('secret-token');
+
+      expect(
+        session?.type === AuthSessionType.User && session.organizationRoles
+      ).toEqual({
+        'org-1': OrganizationMemberRole.Admin,
+        'org-2': OrganizationMemberRole.Admin,
+      });
     });
 
     it('has no organisations when the user belongs to none', async () => {
@@ -187,7 +206,7 @@ describe('AuthenticationService', () => {
 
       const [args] = sessionSpy.mock.calls[0] as any;
       expect(args.include.user.include.organizationMemberships).toEqual({
-        select: { organizationId: true },
+        select: { organizationId: true, role: true },
       });
       expect(args.relationLoadStrategy).toBe('join');
       expect(membershipSpy).not.toHaveBeenCalled();

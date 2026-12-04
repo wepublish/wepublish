@@ -6903,12 +6903,18 @@
         "members": {
           "title": "Members",
           "add": "Add a member",
-          "addHelp": "Search people by name or email. Members can edit the organisation’s events and venues and receive its notifications.",
+          "addHelp": "Search people by name or email. New members start as members: they create and edit the organisation’s events as drafts. Admins also publish them and edit the organisation and its venues; owners also manage members and can delete the organisation.",
+          "role": "Role",
+          "roles": {
+            "Owner": "Owner",
+            "Admin": "Admin",
+            "Member": "Member"
+          },
           "remove": "Remove {{name}}",
           "since": "Member since {{date}}",
           "noneTitle": "This organisation has no members",
           "noneBody": "Notifications about its events and venues reach nobody. Add at least one person who looks after it.",
-          "manageLocked": "Only the agenda administrators can add or remove members."
+          "manageLocked": "Only the organisation’s owners and the agenda administrators can add or remove members and change their roles."
         },
         "venues": {
           "title": "Venues",

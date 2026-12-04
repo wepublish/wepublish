@@ -5,6 +5,7 @@ import { INestApplication } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { GraphQLModule } from '@nestjs/graphql';
 import { Test } from '@nestjs/testing';
+import { OrganizationMemberRole } from '@prisma/client';
 import {
   AuthSession,
   AuthSessionType,
@@ -167,6 +168,7 @@ const ORGANIZATION_FIELDS = `
 const member = {
   userId: 'user-2',
   organizationId: 'org-1',
+  role: OrganizationMemberRole.Admin,
   createdAt: new Date('2026-01-01'),
   modifiedAt: new Date('2026-01-01'),
 };
@@ -175,8 +177,11 @@ const MUTATIONS = {
   createOrganization: [CanCreateOrganization],
   updateOrganization: [CanUpdateOrganization],
   deleteOrganization: [CanDeleteOrganization],
-  addOrganizationMember: [CanUpdateOtherOrganizations],
-  removeOrganizationMember: [CanUpdateOtherOrganizations],
+  addOrganizationMember: [CanUpdateOrganization, CanUpdateOtherOrganizations],
+  removeOrganizationMember: [
+    CanUpdateOrganization,
+    CanUpdateOtherOrganizations,
+  ],
 } as const;
 
 const mutationNames = Object.keys(MUTATIONS) as (keyof typeof MUTATIONS)[];
@@ -399,8 +404,9 @@ describe('OrganizationResolver', () => {
     const res = await gql(
       app,
       `mutation {
-        addOrganizationMember(organizationId: "org-1", userId: "user-2") {
+        addOrganizationMember(organizationId: "org-1", userId: "user-2", role: Admin) {
           userId
+          role
           user { id }
           organization { id name }
         }
@@ -414,13 +420,23 @@ describe('OrganizationResolver', () => {
     expect(res.body.errors).toBeUndefined();
     expect(res.body.data.addOrganizationMember).toEqual({
       userId: 'user-2',
+      role: 'Admin',
       user: { id: 'user-2' },
       organization: { id: 'org-1', name: 'Dampfzentrale' },
     });
     expect(mock.users.load).toHaveBeenCalledWith('user-2');
     expect(mock.organizations.load).toHaveBeenCalledWith('org-1');
+    expect(mock.service.addOrganizationMember).toHaveBeenCalledWith(
+      expect.objectContaining({
+        organizationId: 'org-1',
+        userId: 'user-2',
+        role: OrganizationMemberRole.Admin,
+      }),
+      undefined
+    );
     expect(mock.service.removeOrganizationMember).toHaveBeenCalledWith(
-      expect.objectContaining({ organizationId: 'org-1', userId: 'user-2' })
+      expect.objectContaining({ organizationId: 'org-1', userId: 'user-2' }),
+      undefined
     );
   });
 

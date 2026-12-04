@@ -116,6 +116,7 @@ query EditorOrganization($id: String!) {
 
 fragment EditorOrganizationMember on OrganizationMember {
   userId
+  role
   createdAt
   user {
     id
@@ -222,8 +223,16 @@ mutation DeleteOrganization($id: String!) {
   }
 }
 
-mutation AddOrganizationMember($organizationId: String!, $userId: String!) {
-  addOrganizationMember(organizationId: $organizationId, userId: $userId) {
+mutation AddOrganizationMember(
+  $organizationId: String!
+  $userId: String!
+  $role: OrganizationMemberRole
+) {
+  addOrganizationMember(
+    organizationId: $organizationId
+    userId: $userId
+    role: $role
+  ) {
     ...EditorOrganizationMember
   }
 }

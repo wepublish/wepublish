@@ -3958,7 +3958,7 @@ export type Mutation = {
   __typename: 'Mutation';
   /** Subscribes a contact to a Mailchimp list. */
   addMailchimpContact: MailchimpSubscribeResult;
-  /** Makes a user a member of an organization. */
+  /** Makes a user a member of an organization with a role, or changes the role of a member. For the organization's owners and whoever holds CAN_UPDATE_OTHER_ORGANIZATIONS. */
   addOrganizationMember: OrganizationMember;
   /** Adds a new comment made by you. */
   addUserComment: Comment;
@@ -4058,7 +4058,7 @@ export type Mutation = {
   /** Creates a new navigation. */
   createNavigation: Navigation;
   createNewsletterCampaign: NewsletterCampaign;
-  /** Creates an organization. A creator without CAN_UPDATE_OTHER_ORGANIZATIONS becomes its member. */
+  /** Creates an organization. A creator without CAN_UPDATE_OTHER_ORGANIZATIONS becomes its owner. */
   createOrganization: SensitiveDataOrganization;
   /** Creates an page. */
   createPage: Page;
@@ -4181,7 +4181,7 @@ export type Mutation = {
   deleteMemberPlan: MemberPlan;
   /** Deletes an existing navigation. */
   deleteNavigation: Navigation;
-  /** Deletes an organization you are a member of, or any with CAN_UPDATE_OTHER_ORGANIZATIONS. */
+  /** Deletes an organization you are the owner of, or any with CAN_UPDATE_OTHER_ORGANIZATIONS. */
   deleteOrganization: SensitiveDataOrganization;
   /** Deletes an page. */
   deletePage: Scalars['String']['output'];
@@ -4315,7 +4315,7 @@ export type Mutation = {
   rejectComment: Comment;
   /** Rebuilds the payment, tracking pixel, mail, challenge, letter and pdf renderer providers from their settings, so integration changes take effect without restarting the API. */
   reloadProviders: Scalars['Boolean']['output'];
-  /** Removes a user from an organization. */
+  /** Removes a user from an organization. For the organization's owners and whoever holds CAN_UPDATE_OTHER_ORGANIZATIONS. */
   removeOrganizationMember: OrganizationMember;
   /** Renews a subscription. */
   renewSubscription: PublicSubscription;
@@ -4446,7 +4446,7 @@ export type Mutation = {
   /** Updates an existing navigation. */
   updateNavigation: Navigation;
   updateNewsletterCampaign: NewsletterCampaign;
-  /** Updates an organization you are a member of, or any with CAN_UPDATE_OTHER_ORGANIZATIONS. */
+  /** Updates an organization you are an admin or owner of, or any with CAN_UPDATE_OTHER_ORGANIZATIONS. */
   updateOrganization: SensitiveDataOrganization;
   /** Updates an page. */
   updatePage: Page;
@@ -4538,6 +4538,7 @@ export type MutationAddMailchimpContactArgs = {
 
 export type MutationAddOrganizationMemberArgs = {
   organizationId: Scalars['String']['input'];
+  role?: InputMaybe<OrganizationMemberRole>;
   userId: Scalars['String']['input'];
 };
 
@@ -6922,9 +6923,16 @@ export type OrganizationMember = {
   modifiedAt: Scalars['DateTime']['output'];
   organization?: Maybe<BaseOrganization>;
   organizationId: Scalars['String']['output'];
+  role: OrganizationMemberRole;
   user?: Maybe<User>;
   userId: Scalars['String']['output'];
 };
+
+export enum OrganizationMemberRole {
+  Admin = 'Admin',
+  Member = 'Member',
+  Owner = 'Owner'
+}
 
 export enum OrganizationSort {
   CreatedAt = 'CreatedAt',
@@ -6936,7 +6944,7 @@ export enum OrganizationSort {
 export type OrganizationViewerPermissions = {
   __typename: 'OrganizationViewerPermissions';
   delete: Scalars['Boolean']['output'];
-  /** Adding and removing members. */
+  /** Adding and removing members and changing their role. */
   manageMembers: Scalars['Boolean']['output'];
   update: Scalars['Boolean']['output'];
   /** Changing partner and enabled. */

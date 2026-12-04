@@ -9,6 +9,7 @@ import {
   PartialType,
   registerEnumType,
 } from '@nestjs/graphql';
+import { OrganizationMemberRole } from '@prisma/client';
 import { AuthSession } from '@wepublish/authentication/api';
 import { Tag } from '@wepublish/tag/api';
 import { User } from '@wepublish/user/api';
@@ -27,6 +28,10 @@ export enum OrganizationSort {
 
 registerEnumType(OrganizationSort, {
   name: 'OrganizationSort',
+});
+
+registerEnumType(OrganizationMemberRole, {
+  name: 'OrganizationMemberRole',
 });
 
 @ObjectType()
@@ -69,7 +74,9 @@ export class OrganizationViewerPermissions {
   @Field()
   delete!: boolean;
 
-  @Field({ description: `Adding and removing members.` })
+  @Field({
+    description: `Adding and removing members and changing their role.`,
+  })
   manageMembers!: boolean;
 }
 
@@ -177,6 +184,9 @@ export class OrganizationMember {
 
   @Field()
   organizationId!: string;
+
+  @Field(() => OrganizationMemberRole)
+  role!: OrganizationMemberRole;
 
   @Field()
   createdAt!: Date;
@@ -357,4 +367,13 @@ export class OrganizationMemberArgs {
 
   @Field()
   userId!: string;
+}
+
+@ArgsType()
+export class AddOrganizationMemberArgs extends OrganizationMemberArgs {
+  @Field(() => OrganizationMemberRole, {
+    nullable: true,
+    description: `New members default to member. Leaving it out keeps the role of an existing member.`,
+  })
+  role?: OrganizationMemberRole | null;
 }

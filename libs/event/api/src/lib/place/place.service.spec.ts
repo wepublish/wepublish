@@ -4,8 +4,12 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { Place, PrismaClient } from '@prisma/client';
-import { AuthSession, AuthSessionType } from '@wepublish/authentication/api';
+import { OrganizationMemberRole, Place, PrismaClient } from '@prisma/client';
+import {
+  AuthSession,
+  AuthSessionType,
+  UserSession,
+} from '@wepublish/authentication/api';
 import { PublicContentCacheInvalidator } from '@wepublish/public-content-cache/api';
 import {
   CanGetOtherOrganizations,
@@ -30,6 +34,9 @@ const user = (
     user: { id: 'user-1' },
     roles: [{ id: 'role', permissionIDs }],
     organizationIds,
+    organizationRoles: Object.fromEntries(
+      organizationIds.map(id => [id, OrganizationMemberRole.Admin])
+    ),
     createdAt: NOW,
     expiresAt: NOW,
   }) as AuthSession;
@@ -44,10 +51,11 @@ const organizationKey = (
   token: 'token',
   permissions,
   organizationId,
+  organizationRole: OrganizationMemberRole.Admin,
   createdBy: { id: 'key-creator', email: 'key-creator@example.test' },
 });
 
-const member = user(['org-a']);
+const manager = user(['org-a']);
 const stranger = user(['org-b']);
 const admin = user([], CanUpdateOtherOrganizations.id);
 
@@ -142,8 +150,8 @@ describe('PlaceService.getPlace', () => {
   it.each([
     ['nobody', undefined, { enabled: true }],
     [
-      'a member',
-      member,
+      'an organisation admin',
+      manager,
       { OR: [{ enabled: true }, { organizationId: { in: ['org-a'] } }] },
     ],
     ['CAN_GET_OTHER_ORGANIZATIONS', user([], CanGetOtherOrganizations.id), {}],
@@ -239,7 +247,7 @@ describe('PlaceService.getPlaces', () => {
           },
         },
       },
-      member
+      manager
     );
 
     expect(prisma.place.findMany.mock.calls[0][0].where).toEqual({
@@ -275,7 +283,7 @@ describe('PlaceService.getPlaces', () => {
   it("limits mine to the places of the caller's organisations", async () => {
     const { service, prisma } = await setup();
 
-    await service.getPlaces({ filter: { mine: true } }, member);
+    await service.getPlaces({ filter: { mine: true } }, manager);
 
     expect(prisma.place.findMany.mock.calls[0][0].where.AND).toContainEqual({
       organizationId: { in: ['org-a'] },
@@ -297,7 +305,7 @@ describe('PlaceService.getPlaces', () => {
 
     await service.getPlaces(
       { filter: { mine: true, selectable: true } },
-      member
+      manager
     );
 
     expect(prisma.place.findMany.mock.calls[0][0].where.AND).toEqual(
@@ -314,7 +322,7 @@ describe('PlaceService.getPlaces', () => {
   it('ignores mine when it is false', async () => {
     const { service, prisma } = await setup();
 
-    await service.getPlaces({ filter: { mine: false } }, member);
+    await service.getPlaces({ filter: { mine: false } }, manager);
 
     expect(prisma.place.findMany.mock.calls[0][0].where.AND).toEqual([
       { OR: [{ enabled: true }, { organizationId: { in: ['org-a'] } }] },
@@ -340,10 +348,10 @@ describe('PlaceService.getPlaces', () => {
 });
 
 describe('PlaceService.createPlace', () => {
-  it('lets a member create a place of their organisation and resets the event cache', async () => {
+  it('lets an organisation admin create a place of their organisation and resets the event cache', async () => {
     const { service, prisma, cache } = await setup();
 
-    await service.createPlace(input(), member);
+    await service.createPlace(input(), manager);
 
     expect(prisma.place.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
@@ -363,8 +371,16 @@ describe('PlaceService.createPlace', () => {
   });
 
   it.each([
-    ['a member of another organisation', stranger, 'org-a'],
-    ['a member, without organisation', member, null],
+    ['an admin of another organisation', stranger, 'org-a'],
+    ['an organisation admin, without organisation', manager, null],
+    [
+      'a plain member of the organisation (D99)',
+      {
+        ...(manager as UserSession),
+        organizationRoles: { 'org-a': OrganizationMemberRole.Member },
+      },
+      'org-a',
+    ],
     [
       'a bound key of another organisation, whatever its scopes',
       organizationKey('org-b', CanUpdateOtherOrganizations.id),
@@ -399,10 +415,10 @@ describe('PlaceService.createPlace', () => {
     }
   );
 
-  it('lets a member create a place that is private, and enabled as by default', async () => {
+  it('lets an organisation admin create a place that is private, and enabled as by default', async () => {
     const { service, prisma } = await setup();
 
-    await service.createPlace(input({ private: true, enabled: true }), member);
+    await service.createPlace(input({ private: true, enabled: true }), manager);
 
     expect(prisma.place.create.mock.calls[0][0].data).toMatchObject({
       private: true,
@@ -410,11 +426,11 @@ describe('PlaceService.createPlace', () => {
     });
   });
 
-  it('refuses a member creating a disabled place, as for organisations', async () => {
+  it('refuses an organisation admin creating a disabled place, as for organisations', async () => {
     const { service, prisma } = await setup();
 
     await expect(
-      service.createPlace(input({ enabled: false }), member)
+      service.createPlace(input({ enabled: false }), manager)
     ).rejects.toThrow(ForbiddenException);
     expect(prisma.place.create).not.toHaveBeenCalled();
   });
@@ -448,16 +464,16 @@ describe('PlaceService.createPlace', () => {
   ])('rejects %s', async (_n, overrides) => {
     const { service, prisma } = await setup();
 
-    await expect(service.createPlace(input(overrides), member)).rejects.toThrow(
-      BadRequestException
-    );
+    await expect(
+      service.createPlace(input(overrides), manager)
+    ).rejects.toThrow(BadRequestException);
     expect(prisma.place.create).not.toHaveBeenCalled();
   });
 
   it('accepts a name of 90 characters', async () => {
     const { service, prisma } = await setup();
 
-    await service.createPlace(input({ name: 'x'.repeat(90) }), member);
+    await service.createPlace(input({ name: 'x'.repeat(90) }), manager);
 
     expect(prisma.place.create).toHaveBeenCalled();
   });
@@ -470,7 +486,7 @@ describe('PlaceService.createPlace', () => {
     });
 
     await expect(
-      service.createPlace(input({ regionId: 'region-1' }), member)
+      service.createPlace(input({ regionId: 'region-1' }), manager)
     ).rejects.toThrow('does not accept new places');
   });
 
@@ -479,7 +495,7 @@ describe('PlaceService.createPlace', () => {
     prisma.region.findUnique.mockResolvedValue(null);
 
     await expect(
-      service.createPlace(input({ regionId: 'region-x' }), member)
+      service.createPlace(input({ regionId: 'region-x' }), manager)
     ).rejects.toThrow(BadRequestException);
   });
 
@@ -488,17 +504,17 @@ describe('PlaceService.createPlace', () => {
     prisma.place.findUnique.mockResolvedValue(placeRow({ id: 'place-2' }));
 
     await expect(
-      service.createPlace(input({ slug: 'dampfzentrale' }), member)
+      service.createPlace(input({ slug: 'dampfzentrale' }), manager)
     ).rejects.toThrow(BadRequestException);
   });
 });
 
 describe('PlaceService.updatePlace', () => {
-  it('lets a member update a place of their organisation and resets the event cache', async () => {
+  it('lets an organisation admin update a place of their organisation and resets the event cache', async () => {
     const { service, prisma, cache } = await setup();
     prisma.place.findUnique.mockResolvedValue(placeRow());
 
-    await service.updatePlace({ id: 'place-1', name: 'Dampfi' }, member);
+    await service.updatePlace({ id: 'place-1', name: 'Dampfi' }, manager);
 
     expect(prisma.place.update).toHaveBeenCalledWith({
       where: { id: 'place-1' },
@@ -517,8 +533,8 @@ describe('PlaceService.updatePlace', () => {
   });
 
   it.each([
-    ['a member of another organisation', stranger, 'org-a'],
-    ['a member, for a place without organisation', member, null],
+    ['an admin of another organisation', stranger, 'org-a'],
+    ['an organisation admin, for a place without organisation', manager, null],
   ])('refuses %s', async (_n, session, organizationId) => {
     const { service, prisma } = await setup();
     prisma.place.findUnique.mockResolvedValue(placeRow({ organizationId }));
@@ -540,25 +556,25 @@ describe('PlaceService.updatePlace', () => {
     expect(prisma.place.update).toHaveBeenCalled();
   });
 
-  it('refuses moving a place into an organisation the member does not belong to', async () => {
+  it('refuses moving a place into an organisation the admin does not belong to', async () => {
     const { service, prisma } = await setup();
     prisma.place.findUnique.mockResolvedValue(placeRow());
 
     await expect(
-      service.updatePlace({ id: 'place-1', organizationId: 'org-b' }, member)
+      service.updatePlace({ id: 'place-1', organizationId: 'org-b' }, manager)
     ).rejects.toThrow(ForbiddenException);
   });
 
-  it('refuses a member taking a place out of every organisation', async () => {
+  it('refuses an organisation admin taking a place out of every organisation', async () => {
     const { service, prisma } = await setup();
     prisma.place.findUnique.mockResolvedValue(placeRow());
 
     await expect(
-      service.updatePlace({ id: 'place-1', organizationId: null }, member)
+      service.updatePlace({ id: 'place-1', organizationId: null }, manager)
     ).rejects.toThrow(ForbiddenException);
   });
 
-  it('lets a member of both organisations move the place', async () => {
+  it('lets an admin of both organisations move the place', async () => {
     const { service, prisma } = await setup();
     prisma.place.findUnique.mockResolvedValue(placeRow());
 
@@ -577,10 +593,10 @@ describe('PlaceService.updatePlace', () => {
     prisma.place.findUnique.mockResolvedValue(placeRow());
 
     await expect(
-      service.updatePlace({ id: 'place-1', latitude: null }, member)
+      service.updatePlace({ id: 'place-1', latitude: null }, manager)
     ).rejects.toThrow('Latitude and longitude must be given together.');
     await expect(
-      service.updatePlace({ id: 'place-1', zip: '12345' }, member)
+      service.updatePlace({ id: 'place-1', zip: '12345' }, manager)
     ).rejects.toThrow(BadRequestException);
   });
 
@@ -592,7 +608,7 @@ describe('PlaceService.updatePlace', () => {
 
     await service.updatePlace(
       { id: 'place-1', regionId: 'region-1', name: 'Dampfi' },
-      member
+      manager
     );
 
     expect(prisma.region.findUnique).not.toHaveBeenCalled();
@@ -603,13 +619,13 @@ describe('PlaceService.updatePlace', () => {
     ['disable', true, false],
     ['enable', false, true],
   ])(
-    'refuses a member who tries to %s their place, as for organisations',
+    'refuses an organisation admin who tries to %s their place, as for organisations',
     async (_n, stored, requested) => {
       const { service, prisma, cache } = await setup();
       prisma.place.findUnique.mockResolvedValue(placeRow({ enabled: stored }));
 
       await expect(
-        service.updatePlace({ id: 'place-1', enabled: requested }, member)
+        service.updatePlace({ id: 'place-1', enabled: requested }, manager)
       ).rejects.toThrow(ForbiddenException);
       expect(prisma.place.update).not.toHaveBeenCalled();
       expect(cache.invalidate).not.toHaveBeenCalled();
@@ -628,13 +644,13 @@ describe('PlaceService.updatePlace', () => {
     ).rejects.toThrow(ForbiddenException);
   });
 
-  it('lets a member resend the stored enabled and change private', async () => {
+  it('lets an organisation admin resend the stored enabled and change private', async () => {
     const { service, prisma } = await setup();
     prisma.place.findUnique.mockResolvedValue(placeRow({ enabled: false }));
 
     await service.updatePlace(
       { id: 'place-1', enabled: false, private: true },
-      member
+      manager
     );
 
     expect(prisma.place.update.mock.calls[0][0].data).toMatchObject({
@@ -656,18 +672,21 @@ describe('PlaceService.updatePlace', () => {
     const { service, prisma } = await setup();
     prisma.place.findUnique.mockResolvedValue(placeRow());
 
-    await service.updatePlace({ id: 'place-1', slug: 'dampfzentrale' }, member);
+    await service.updatePlace(
+      { id: 'place-1', slug: 'dampfzentrale' },
+      manager
+    );
 
     expect(prisma.place.update).toHaveBeenCalled();
   });
 });
 
 describe('PlaceService.deletePlace', () => {
-  it('lets a member delete a place of their organisation and resets the event cache', async () => {
+  it('lets an organisation admin delete a place of their organisation and resets the event cache', async () => {
     const { service, prisma, cache } = await setup();
     prisma.place.findUnique.mockResolvedValue(placeRow());
 
-    await service.deletePlace('place-1', member);
+    await service.deletePlace('place-1', manager);
 
     expect(prisma.place.delete).toHaveBeenCalledWith({
       where: { id: 'place-1' },
@@ -675,7 +694,7 @@ describe('PlaceService.deletePlace', () => {
     expect(cache.invalidate).toHaveBeenCalledWith('events');
   });
 
-  it('refuses a member of another organisation', async () => {
+  it('refuses an admin of another organisation', async () => {
     const { service, prisma } = await setup();
     prisma.place.findUnique.mockResolvedValue(placeRow());
 

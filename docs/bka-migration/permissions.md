@@ -2,9 +2,9 @@
 
 **How to read this**
 
-- **BKa** means the Symfony admin in `/Users/itrulia/Documents/insitu-admin`. BKa paths below are relative to that folder. **WeP** means HEAD `8128d3eb7` of `f/bka-backend-migration`, with paths relative to the repo root. Cells and footnotes that cite [D92](decisions.md#d92--only-the-events-owner-may-take-it-out-of-every-organisation) or a later decision are kept current with it: section 2 for the editor role ([D96](decisions.md#d96--the-editor-role-holds-no-agenda-permission-for-now-and-karls-other-slice-f-answers)), the event and place rows for the closed gaps ([D92](decisions.md#d92--only-the-events-owner-may-take-it-out-of-every-organisation), [D95](decisions.md#d95--copies-venue-switches-and-the-print-flag-follow-the-organisation-rules)), section 7 for API keys acting as their creator ([D94](decisions.md#d94--an-api-key-acts-as-the-user-who-created-it), [D97](decisions.md#d97--a-key-never-gets-its-creators-credentials-and-a-bound-key-owns-only-inside-its-organisation)), and the gap list in section 8. Everything else describes `8128d3eb7`.
+- **BKa** means the Symfony admin in `/Users/itrulia/Documents/insitu-admin`. BKa paths below are relative to that folder. **WeP** means HEAD `8128d3eb7` of `f/bka-backend-migration`, with paths relative to the repo root. Cells and footnotes that cite [D92](decisions.md#d92--only-the-events-owner-may-take-it-out-of-every-organisation) or a later decision are kept current with it: section 2 for the editor role ([D96](decisions.md#d96--the-editor-role-holds-no-agenda-permission-for-now-and-karls-other-slice-f-answers)), the event and place rows for the closed gaps ([D92](decisions.md#d92--only-the-events-owner-may-take-it-out-of-every-organisation), [D95](decisions.md#d95--copies-venue-switches-and-the-print-flag-follow-the-organisation-rules)), section 7 for API keys acting as their creator ([D94](decisions.md#d94--an-api-key-acts-as-the-user-who-created-it), [D97](decisions.md#d97--a-key-never-gets-its-creators-credentials-and-a-bound-key-owns-only-inside-its-organisation)), and the gap list in section 8, and the event, organisation, place and API rows for the organisation roles ([D99](decisions.md#d99--all-power-sits-with-the-organisation-through-owner-admin-and-member)). Everything else describes `8128d3eb7`.
 - In the event, organisation and place tables, BKa cells describe the admin UI and its voters. BKa's two APIs often behave differently, so they have their own table (6). Where it matters, a cell names the BKa surface: UI (list or form), voter, v1 (OAuth/FOSRest) or v2 (API Platform).
-- In WeP, what you may do is role permission × relationship to the record. The member, venue and owner columns assume a role that holds the event permission the row needs. Section 2 lists what the predefined editor role actually holds today: no agenda permission at all.
+- In WeP, what you may do is role permission × relationship to the record × organisation role ([D99](decisions.md#d99--all-power-sits-with-the-organisation-through-owner-admin-and-member)): **member**, **admin** or **owner** of the organisation, and both the permission and the organisation role must allow it. The member, venue and owner columns assume a role that holds the event permission the row needs. Section 2 lists what the predefined editor role actually holds today: no agenda permission at all.
 - ✓ yes · ✗ no · — not applicable, or no such actor on that side · **⚠Qn** means BKa and WeP differ here; see question n at the end.
 
 ---
@@ -16,7 +16,7 @@
 | Anonymous visitor | — | anonymous | BKa: login, password reset, `/img`, the public proposal form, API docs. No anonymous data API.¹ WeP: the public GraphQL API. |
 | `ROLE_USER` (organiser) | 397 users hold only this role. 412 are in ≥1 organisation, 87 in ≥2, 15 in none. 103 still have the onboarding flag `org_creation=needed`.² | a custom organiser role carrying the event permissions + `OrganizationMember`. The predefined editor role holds no agenda permission ([D96](decisions.md#d96--the-editor-role-holds-no-agenda-permission-for-now-and-karls-other-slice-f-answers)) | BKa scopes everything by organisation membership. WeP does the same through `event-scope.ts`. Which role BKa's organisers get at import is open. |
 | Member of the venue's organisation (BKa's "validator") | no separate role | editor + membership of the place's organisation | BKa: may edit, publish and delete foreign events at the venue. WeP: may edit and request review, but not publish or delete (D3, D48). |
-| Event owner (`event.user_id`) | 21,378 of 34,279 events have one³ | `Event.ownerId` (D35) | Set to the creator or copier. Neither BKa API sets it. |
+| Event owner (`event.user_id`) | 21,378 of 34,279 events have one³ | `Event.ownerId` (D35) | Set to the creator or copier. Neither BKa API sets it. WeP: it grants access only to an event without organisation ([D99](decisions.md#d99--all-power-sits-with-the-organisation-through-owner-admin-and-member)). |
 | Event proposer (`proposedBy.email`) | 329 events are reachable only this way⁴ | none (D2, D8, D32) | Public-form submitters get a `ROLE_USER` login with no organisation. |
 | `user.member` flag | 269 of 427 users⁵ (D11 says 279 of 670: different dump, reconcile before quoting) | `Organization.partner` (D11, D14a): a data flag, not a role | BKa: the flag is per person and only unlocks print fields and the admin-only members list. WeP: per organisation, sensitive (D37), grants nothing. |
 | `ROLE_BROADCAST_PARTNER` | 0 users⁶ | none (a key with read scopes comes closest) | BKa: read-only, sees all published events and previews drafts. |
@@ -41,7 +41,7 @@ BKa has no single rule: which events a user sees depends on where they look.
 | API v1 `/events` and v2 `/occurrences` | owner OR venue organisation. v1 additionally lists only events whose venue has an organisation (inner join), and returns HTTP 500 for a user with no organisation | `src/Repository/EventOccurrenceRepository.php:79-97`; `src/ApiPlatform/OccurrenceExtension.php:119-135` |
 | API v1 `/events/organization/{slug}`, `/place/{slug}`, `/similar/{slug}`, `/sponsored` | no filter: every published upcoming event | `src/Controller/ApiEventController.php:229-231,610-614,671-675,732-736` |
 | API v1 `GET /events/{slug}` | same as the admin voter, drafts included | `ApiEventController.php:283-287` |
-| *WeP, for comparison* | list: own organisation OR owned · open/edit: organisation OR venue organisation OR owned · publish: organisation member, or owner of an event with no organisation · delete: organisation member | `libs/event/api/src/lib/event-scope.ts:158-218` |
+| *WeP, for comparison* | list: own organisation OR owned without organisation · open/edit: organisation OR venue organisation OR owned without organisation · publish and delete: admin or owner of the event's organisation (publish also: owner of an event with no organisation) ([D99](decisions.md#d99--all-power-sits-with-the-organisation-through-owner-admin-and-member)) | `libs/event/api/src/lib/event-scope.ts` |
 
 ---
 
@@ -64,22 +64,22 @@ Source: `libs/permissions/src/lib/permissions.ts` (`EditorPermissions`, `AgendaA
 
 ## 3. Events
 
-Columns: **Anon** = anonymous · **No org** = logged in, no organisation · **Event org** = member of the event's organisation · **Venue org** = member of the venue's organisation, event organised by someone else · **Owner** · **Proposer** (BKa only) · **Admin** = BKa `ROLE_ADMIN` / WeP admin.
+Columns: **Anon** = anonymous · **No org** = logged in, no organisation · **Event org** = in the event's organisation (WeP: any role unless the cell says admin or owner) · **Venue org** = in the venue's organisation, any role, event organised by someone else · **Owner** · **Proposer** (BKa only) · **Admin** = BKa `ROLE_ADMIN` / WeP admin.
 
 | Action | Anon | No org | Event org | Venue org | Owner | Proposer | Admin |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| List in admin [E1] | BKa: ✗ / WeP: ✗ | BKa: only events they proposed / WeP: only events they own ⚠Q1 | BKa: ✓ / WeP: ✓ (+ owned) | BKa: ✗ (link only) / WeP: ✗ (link only) | BKa: only if filed under one of their organisations / WeP: ✓ always ⚠Q2 | BKa: ✓ / WeP: — ⚠Q1 | BKa: ✓ all / WeP: ✓ all |
-| Open a draft [E2] | BKa: ✗ / WeP: ✗ | BKa: proposed only / WeP: owned only ⚠Q1 | BKa: ✓ / WeP: ✓ | BKa: ✓ / WeP: ✓ | BKa: ✓ / WeP: ✓ | BKa: ✓ / WeP: — ⚠Q1 | BKa: ✓ / WeP: ✓ |
+| List in admin [E1] | BKa: ✗ / WeP: ✗ | BKa: only events they proposed / WeP: only events they own ⚠Q1 | BKa: ✓ / WeP: ✓ (+ owned without organisation) | BKa: ✗ (link only) / WeP: ✗ (link only) | BKa: only if filed under one of their organisations / WeP: only without organisation ([D99](decisions.md#d99--all-power-sits-with-the-organisation-through-owner-admin-and-member)) | BKa: ✓ / WeP: — ⚠Q1 | BKa: ✓ all / WeP: ✓ all |
+| Open a draft [E2] | BKa: ✗ / WeP: ✗ | BKa: proposed only / WeP: owned only ⚠Q1 | BKa: ✓ / WeP: ✓ | BKa: ✓ / WeP: ✓ | BKa: ✓ / WeP: only without organisation (D99) | BKa: ✓ / WeP: — ⚠Q1 | BKa: ✓ / WeP: ✓ |
 | Create [E3] | BKa: only via public form / WeP: ✗ (form not built) ⚠Q5 | BKa: ✗ (organisation required, none to pick) / WeP: ✓ organisation-less event they own ⚠Q3 | BKa: ✓ becomes owner / WeP: ✓ becomes owner | — | — | — | BKa: ✓ any venue incl. private and disabled / WeP: ✓ private yes, disabled no ⚠Q4 |
 | Publish at creation [E4] | BKa: ✗ / WeP: ✗ | BKa: ✗ / WeP: ✗ | BKa: ✓ even at a foreign venue; venue is only told afterwards / WeP: ✗ always a draft first ⚠Q6 | — | — | — | BKa: ✓ / WeP: draft first, then publish ⚠Q6 |
-| Edit facts (dates, venue, prices) [E5] | BKa: ✗ / WeP: ✗ | BKa: proposed only / WeP: owned ⚠Q1 | BKa: ✓ / WeP: ✓ | BKa: ✓ live at once / WeP: ✓ live at once | BKa: ✓ / WeP: ✓ | BKa: ✓ / WeP: — ⚠Q1 | BKa: ✓ / WeP: ✓ |
-| Edit content (texts, images) [E6] | BKa: ✗ / WeP: ✗ | BKa: proposed, live at once / WeP: owned, saved as draft ⚠Q7 | BKa: ✓ live at once / WeP: ✓ draft; live after publish ⚠Q7 | BKa: ✓ live at once / WeP: ✓ draft; cannot make it live ⚠Q7 | BKa: ✓ live / WeP: ✓ draft ⚠Q7 | BKa: ✓ live / WeP: — ⚠Q1 | BKa: ✓ live / WeP: ✓ draft, then publish ⚠Q7 |
+| Edit facts (dates, venue, prices) [E5] | BKa: ✗ / WeP: ✗ | BKa: proposed only / WeP: owned ⚠Q1 | BKa: ✓ / WeP: ✓ | BKa: ✓ live at once / WeP: ✓ live at once | BKa: ✓ / WeP: only without organisation (D99) | BKa: ✓ / WeP: — ⚠Q1 | BKa: ✓ / WeP: ✓ |
+| Edit content (texts, images) [E6] | BKa: ✗ / WeP: ✗ | BKa: proposed, live at once / WeP: owned, saved as draft ⚠Q7 | BKa: ✓ live at once / WeP: ✓ draft; live after publish ⚠Q7 | BKa: ✓ live at once / WeP: ✓ draft; cannot make it live ⚠Q7 | BKa: ✓ live / WeP: ✓ draft, only without organisation (D99) ⚠Q7 | BKa: ✓ live / WeP: — ⚠Q1 | BKa: ✓ live / WeP: ✓ draft, then publish ⚠Q7 |
 | Print fields [E7] | BKa: ✗ / WeP: ✗ | BKa: only with member flag / WeP: ✗ (no organisation, so no partner) ⚠Q8 | BKa: only with member flag / WeP: only if the organisation is a partner ⚠Q8 | BKa: only with member flag / WeP: only if the event's organisation is a partner ⚠Q8 | BKa: only with member flag / WeP: only if the event's organisation is a partner ⚠Q8 | BKa: ✗ (form accounts have no flag) / WeP: — | BKa: ✓ / WeP: ✓ |
-| Publish / unpublish [E8] | BKa: ✗ / WeP: ✗ | BKa: ✗ / WeP: own organisation-less event, with `CAN_PUBLISH_EVENT` ⚠Q3 | BKa: ✓ / WeP: ✓ with `CAN_PUBLISH_EVENT` | BKa: ✓ (this is BKa's validation) / WeP: ✗, requests review ⚠Q9 | BKa: ✓ even if filed under another organisation / WeP: only organisation-less events ⚠Q10 | BKa: ✗ (copy loophole, conditional) / WeP: — | BKa: ✓ / WeP: ✓ |
+| Publish / unpublish [E8] | BKa: ✗ / WeP: ✗ | BKa: ✗ / WeP: own organisation-less event, with `CAN_PUBLISH_EVENT` ⚠Q3 | BKa: ✓ / WeP: admins and owners, with `CAN_PUBLISH_EVENT`; members request review (D99) | BKa: ✓ (this is BKa's validation) / WeP: ✗, requests review ⚠Q9 | BKa: ✓ even if filed under another organisation / WeP: only organisation-less events ⚠Q10 | BKa: ✗ (copy loophole, conditional) / WeP: — | BKa: ✓ / WeP: ✓ |
 | Send for review (`to_validate`) [E9] | BKa: ✓ every public-form submission / WeP: ✗ ⚠Q5 | BKa: ✗ / WeP: on owned events they cannot publish ⚠Q3 | BKa: ✓ by choosing the status / WeP: only if they cannot publish ⚠Q11 | BKa: not needed, may publish / WeP: ✓ their only route ⚠Q9 | BKa: ✓ / WeP: only if they cannot publish ⚠Q11 | BKa: ✗ (status locked) / WeP: — | BKa: ✓ / WeP: ✗ (refused, can publish) ⚠Q11 |
-| Delete [E10] | BKa: ✗ / WeP: ✗ | BKa: proposed events / WeP: ✗ ⚠Q13 | BKa: ✓ / WeP: ✓ | BKa: ✓ / WeP: ✗ ⚠Q12 | BKa: ✓ / WeP: ✗ unless in the event's organisation ⚠Q13 | BKa: ✓ (though they cannot publish) / WeP: — ⚠Q13 | BKa: ✓ / WeP: ✓ |
+| Delete [E10] | BKa: ✗ / WeP: ✗ | BKa: proposed events / WeP: ✗ ⚠Q13 | BKa: ✓ / WeP: admins and owners (D99) | BKa: ✓ / WeP: ✗ ⚠Q12 | BKa: ✓ / WeP: ✗ unless in the event's organisation ⚠Q13 | BKa: ✓ (though they cannot publish) / WeP: — ⚠Q13 | BKa: ✓ / WeP: ✓ |
 | Duplicate [E11] | BKa: ✗ / WeP: ✗ | BKa: proposed events (but cannot save the copy) / WeP: owned organisation-less events ⚠Q3 | BKa: ✓ copier owns a draft / WeP: ✓ same | BKa: ✓ copy stays under the other organisation / WeP: ✗ ⚠Q14 | BKa: ✓ / WeP: only if organisation-less or a member ⚠Q14 | BKa: ✓ / WeP: — | BKa: ✓ / WeP: ✓ |
-| Change event's organisation [E12] | BKa: ✗ / WeP: ✗ | BKa: ✗ / WeP: ✗ (only "none") | BKa: ✓ between own organisations / WeP: ✓ same; to none only if they own the event ([D92](decisions.md#d92--only-the-events-owner-may-take-it-out-of-every-organisation)) ⚠Q3 | BKa: ✓ can pull it into their own organisation / WeP: ✗ (D47) ⚠Q15 | BKa: ✓ into own organisations / WeP: only an organisation-less event ⚠Q15 | BKa: ✗ (field locked) / WeP: — | BKa: ✓ except past events / WeP: ✓ any ⚠Q16 |
+| Change event's organisation [E12] | BKa: ✗ / WeP: ✗ | BKa: ✗ / WeP: ✗ (only "none") | BKa: ✓ between own organisations / WeP: ✓ same; never to none, not even their own event ([D99](decisions.md#d99--all-power-sits-with-the-organisation-through-owner-admin-and-member), superseding D92) ⚠Q3 | BKa: ✓ can pull it into their own organisation / WeP: ✗ (D47) ⚠Q15 | BKa: ✓ into own organisations / WeP: only an organisation-less event ⚠Q15 | BKa: ✗ (field locked) / WeP: — | BKa: ✓ except past events / WeP: ✓ any ⚠Q16 |
 | Change venue [E13] | BKa: ✗ / WeP: ✗ | BKa: enabled, public venues / WeP: same | BKa: enabled, public or own / WeP: same | BKa: same / WeP: same | BKa: same / WeP: same | BKa: same / WeP: — | BKa: any incl. disabled / WeP: not disabled ⚠Q4 |
 | Change owner [E14] | BKa: ✗ / WeP: ✗ | BKa: ✗ / WeP: ✗ | BKa: ✗ / WeP: ✗ | BKa: ✗ / WeP: ✗ | BKa: ✗ / WeP: ✗ | BKa: ✗ / WeP: — | BKa: ✗ (no field anywhere) / WeP: ✓ ⚠Q17 |
 | Sponsor (highlight) [E15] | BKa: ✗ / WeP: ✗ | BKa: proposed events / WeP: not built ⚠Q18 | BKa: ✓ / WeP: not built ⚠Q18 | BKa: ✓ / WeP: not built ⚠Q18 | BKa: ✓ / WeP: not built ⚠Q18 | BKa: ✓ / WeP: — | BKa: ✓ / WeP: not built ⚠Q18 |
@@ -106,7 +106,7 @@ Columns: **Anon** = anonymous · **No org** = logged in, no organisation · **Ev
 
 ## 4. Organisations
 
-Columns: **Anon** · **No org** = logged in, no organisation · **Member** = member of *this* organisation · **Admin**.
+Columns: **Anon** · **No org** = logged in, no organisation · **Member** = in *this* organisation, with the organisation role the cell names (D99) · **Admin**.
 
 | Action | Anon | No org | Member | Admin |
 | --- | --- | --- | --- | --- |
@@ -114,11 +114,11 @@ Columns: **Anon** · **No org** = logged in, no organisation · **Member** = mem
 | List in admin [O2] | BKa: ✗ / WeP: ✗ | BKa: ✓ all, incl. disabled / WeP: enabled only ⚠Q20 | BKa: ✓ all, incl. disabled / WeP: enabled + own disabled ⚠Q20 | BKa: ✓ all / WeP: ✓ all |
 | Read sensitive fields (contacts, members, partner) [O3] | BKa: ✗ / WeP: ✗ | BKa: ✗ / WeP: ✗ | BKa: own ✓ / WeP: own ✓ | BKa: ✓ / WeP: ✓ |
 | Create [O4] | BKa: ✗ / WeP: ✗ | BKa: once, at sign-up / WeP: only with `CAN_CREATE_ORGANIZATION` (not in editor role) ⚠Q21 | BKa: ✗, unless the sign-up flag is still set / WeP: same as left ⚠Q21 | BKa: ✓ / WeP: ✓ |
-| Edit details [O5] | BKa: ✗ / WeP: ✗ | BKa: ✗ / WeP: ✗ | BKa: ✓ / WeP: ✓ with `CAN_UPDATE_ORGANIZATION` (not in editor role) | BKa: ✓ / WeP: ✓ |
+| Edit details [O5] | BKa: ✗ / WeP: ✗ | BKa: ✗ / WeP: ✗ | BKa: ✓ / WeP: admins and owners, with `CAN_UPDATE_ORGANIZATION` (not in editor role) | BKa: ✓ / WeP: ✓ |
 | Enable / disable [O6] | BKa: ✗ / WeP: ✗ | BKa: ✗ / WeP: ✗ | BKa: ✓ / WeP: ✗ ⚠Q22 | BKa: ✓ / WeP: ✓ |
 | Set member/partner flag [O7] | BKa: ✗ / WeP: ✗ | BKa: ✗ / WeP: ✗ | BKa: ✗ / WeP: ✗ | BKa: ✓ per person / WeP: ✓ per organisation ⚠Q23 |
-| Delete [O8] | BKa: ✗ / WeP: ✗ | BKa: ✗ / WeP: ✗ | BKa: ✗ / WeP: with `CAN_DELETE_ORGANIZATION` (not in editor role) ⚠Q24 | BKa: ✓ / WeP: ✓ |
-| Add / remove members [O9] | BKa: ✗ / WeP: ✗ | BKa: joins only the organisation they create at sign-up / WeP: joins the organisation they create | BKa: ✗ / WeP: ✗ | BKa: ✓ via the user form / WeP: ✓ |
+| Delete [O8] | BKa: ✗ / WeP: ✗ | BKa: ✗ / WeP: ✗ | BKa: ✗ / WeP: owners, with `CAN_DELETE_ORGANIZATION` (not in editor role) ⚠Q24 | BKa: ✓ / WeP: ✓ |
+| Add / remove members, change roles [O9] | BKa: ✗ / WeP: ✗ | BKa: joins only the organisation they create at sign-up / WeP: becomes owner of the organisation they create | BKa: ✗ / WeP: owners, with `CAN_UPDATE_ORGANIZATION`, signed in (not with a key) (D99) | BKa: ✓ via the user form / WeP: ✓ |
 
 **Footnotes**
 
@@ -130,13 +130,13 @@ Columns: **Anon** · **No org** = logged in, no organisation · **Member** = mem
 - **O6.** BKa: `src/Form/OrganizationType.php:91-98` (no admin gate). Disabling hides the organisation from API v2 (`OrganizationExtension.php:125`). WeP: `organization.service.ts:269-283`.
 - **O7.** BKa: `src/Form/UserType.php:51-55,108-114`; `security.yaml:88-89`. Organisation "affiliations" are discount-card types, editable by members, and are not a partner flag (`OrganizationType.php:282-293`; bka-02:1860-1875). WeP: `organization.service.ts:269-283`; D11, D14a.
 - **O8.** BKa: `OrganizationController.php:187-193` (admin only, a GET link). WeP: `organization.resolver.ts:76`; `organization.service.ts:192`.
-- **O9.** BKa: `UserType.php:86-96`; `OrganizationType.php:57-293` (no users field); `EventController.php:204`. WeP: `organization.resolver.ts:87-101`.
+- **O9.** BKa: `UserType.php:86-96`; `OrganizationType.php:57-293` (no users field); `EventController.php:204`. WeP: `organization.resolver.ts` (`addOrganizationMember` with a role, `removeOrganizationMember`), `event-scope.ts` (`mayManageOrganizationMembers`).
 
 ---
 
 ## 5. Places (venues)
 
-Columns: **Anon** · **No org** · **Member** = member of the venue's organisation · **Admin**.
+Columns: **Anon** · **No org** · **Member** = admin or owner of the venue's organisation (a plain member may only see; D99) · **Admin**.
 
 | Action | Anon | No org | Member | Admin |
 | --- | --- | --- | --- | --- |
@@ -192,11 +192,11 @@ Columns: **With org** = BKa token of a `ROLE_USER` who is in organisations / WeP
 | Read unpublished events [T2] | BKa v1 by slug: ✓ owned, its organisation, its venues, proposed; v2: ✗ / WeP: ✓ with event scope + preview header ⚠Q31 | BKa v1: proposed ones by slug; v2: ✗ / WeP: its creator's own events, with event scope + preview header ([D94](decisions.md#d94--an-api-key-acts-as-the-user-who-created-it)) | BKa v1: ✓ any by slug; v2: ✗ / WeP: ✓ any ⚠Q31 | BKa v1: ✓ any by slug; v2: ✗ / WeP: — |
 | Create events [T3] | BKa v1: ✓ under owner's organisation, any venue, any status; v2: ✓ no organisation, any status; no owner on either / WeP: ✓ under its organisation, allowed venues only, always draft, owned by the key's creator ([D94](decisions.md#d94--an-api-key-acts-as-the-user-who-created-it)) ⚠Q32 | BKa v1: ✗; v2: ✓ but the event then has no owner or organisation and the token loses it / WeP: ✓ without organisation, owned by the key's creator, so the key keeps it ([D94](decisions.md#d94--an-api-key-acts-as-the-user-who-created-it)) | BKa: ✓ / WeP: ✓ | BKa: ✗ / WeP: — |
 | Edit events [T4] | BKa v1: owned, its organisation, its venues, proposed, but must re-file under own organisation; v2: owned or its venues only, drafts too, may move to any venue / WeP: its organisation's events and its venues' events ⚠Q33 | BKa v1: ✗; v2: owned only / WeP: its creator's own events ([D94](decisions.md#d94--an-api-key-acts-as-the-user-who-created-it)), others only with a cross-organisation scope | BKa: ✓ / WeP: ✓ | BKa: ✗ / WeP: — |
-| Publish / unpublish / send for review [T5] | BKa: any status, for whoever may create or edit / WeP: publish only its organisation's events, with `CAN_PUBLISH_EVENT` ⚠Q6 ⚠Q9 | BKa v1: ✗; v2: at creation only / WeP: its creator's events without organisation, with `CAN_PUBLISH_EVENT` (D48, [D94](decisions.md#d94--an-api-key-acts-as-the-user-who-created-it)); others need publish + cross-organisation | BKa: ✓ / WeP: ✓ | BKa: ✗ / WeP: — |
-| Delete events [T6] | BKa v1: owned, its organisation, its venues, proposed; v2: owned or its venues / WeP: its organisation's only ⚠Q12 | BKa v1: owned or proposed; v2: owned / WeP: ✗ unless cross-organisation scope | BKa: ✓ / WeP: ✓ | BKa: ✗ / WeP: — |
+| Publish / unpublish / send for review [T5] | BKa: any status, for whoever may create or edit / WeP: publish only its organisation's events, with `CAN_PUBLISH_EVENT`, if its creator is admin or owner there (D99) ⚠Q6 ⚠Q9 | BKa v1: ✗; v2: at creation only / WeP: its creator's events without organisation, with `CAN_PUBLISH_EVENT` (D48, [D94](decisions.md#d94--an-api-key-acts-as-the-user-who-created-it)); others need publish + cross-organisation | BKa: ✓ / WeP: ✓ | BKa: ✗ / WeP: — |
+| Delete events [T6] | BKa v1: owned, its organisation, its venues, proposed; v2: owned or its venues / WeP: its organisation's only, if its creator is admin or owner there ⚠Q12 | BKa v1: owned or proposed; v2: owned / WeP: ✗ unless cross-organisation scope | BKa: ✓ / WeP: ✓ | BKa: ✗ / WeP: — |
 | Read organisations [T7] | BKa: own only, with contacts and members' emails; v1 event responses also embed them / WeP: all enabled (public); sensitive only for its own ⚠Q19 ⚠Q34 | BKa: none / WeP: all enabled (public) ⚠Q19 | BKa: all with sensitive (v2: enabled) / WeP: ✓ with `CAN_GET_OTHER_ORGANIZATIONS` | BKa v1: ✗; v2: all enabled / WeP: — |
 | Read venues [T8] | BKa v1: all, incl. disabled and private; v2: own only / WeP: all enabled ⚠Q19 | BKa v1: all; v2: none / WeP: all enabled ⚠Q19 | BKa: all / WeP: all | BKa: all / WeP: — |
-| Write organisations / venues [T9] | BKa: ✗ (read-only in both APIs) / WeP: edit its organisation, manage its venues, even delete its organisation (given scopes) ⚠Q35 | BKa: ✗ / WeP: with cross-organisation scopes, create organisations, set enabled and partner, manage members ⚠Q35 | BKa: ✗ / WeP: ✓ with scopes ⚠Q35 | BKa: ✗ / WeP: — |
+| Write organisations / venues [T9] | BKa: ✗ (read-only in both APIs) / WeP: by its creator's role there: admin edits the organisation and manages its venues, owner also deletes it (given scopes); never manages members ⚠Q35 | BKa: ✗ / WeP: with cross-organisation scopes, create organisations, set enabled and partner, manage members ⚠Q35 | BKa: ✗ / WeP: ✓ with scopes ⚠Q35 | BKa: ✗ / WeP: — |
 
 **Key management**
 
@@ -207,8 +207,9 @@ Columns: **With org** = BKa token of a `ROLE_USER` who is in organisations / WeP
 | Key after its creator leaves [K3] | BKa: keeps acting as its owner; a disabled user's v1 token still works / WeP: an organisation key stops when its creator leaves that organisation or is deleted; a platform key keeps working after its creator is deleted, acting as nobody ([D94](decisions.md#d94--an-api-key-acts-as-the-user-who-created-it)) ⚠Q38 | — | WeP: a key created by a cross-organisation admin keeps working |
 
 **A key acts as its creator** ([D94](decisions.md#d94--an-api-key-acts-as-the-user-who-created-it), Karl, 2026-10-24). Its permissions stay its scopes. What it
-creates or copies is owned by its creator, it reaches and edits its creator's events (a bound key
-only inside its organisation), and profile reads and `updateCurrentUser` act on the creator. Every
+creates or copies is owned by its creator, it reaches and edits its creator's events without
+organisation (a bound key none of them; inside its organisation it acts with its creator's role,
+[D99](decisions.md#d99--all-power-sits-with-the-organisation-through-owner-admin-and-member)), and profile reads and `updateCurrentUser` act on the creator. Every
 key call is audited with the key's name and the creator's id and email, where it used to carry the
 key's name alone (D28's audit part, superseded). A key is refused the creator's password, email,
 two-factor setup, login JWT, external-app tokens and new keys ([D97](decisions.md#d97--a-key-never-gets-its-creators-credentials-and-a-bound-key-owns-only-inside-its-organisation), awaiting Karl's confirmation).

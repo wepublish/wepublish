@@ -6903,12 +6903,18 @@
         "members": {
           "title": "Membres",
           "add": "Ajouter un membre",
-          "addHelp": "Recherchez des personnes par nom ou e-mail. Les membres modifient les événements et les lieux de l’organisation et reçoivent ses notifications.",
+          "addHelp": "Recherchez des personnes par nom ou e-mail. Les nouvelles personnes commencent comme membres : elles saisissent et modifient les événements de l’organisation en brouillon. Les admins les publient aussi et modifient l’organisation et ses lieux ; les propriétaires gèrent en plus les membres et peuvent supprimer l’organisation.",
+          "role": "Rôle",
+          "roles": {
+            "Owner": "Propriétaire",
+            "Admin": "Admin",
+            "Member": "Membre"
+          },
           "remove": "Retirer {{name}}",
           "since": "Membre depuis le {{date}}",
           "noneTitle": "Cette organisation n’a aucun membre",
           "noneBody": "Les notifications concernant ses événements et ses lieux n’atteignent personne. Ajoutez au moins une personne responsable.",
-          "manageLocked": "Seule l’administration de l’agenda peut ajouter ou retirer des membres."
+          "manageLocked": "Seuls les propriétaires de l’organisation et l’administration de l’agenda peuvent ajouter ou retirer des membres et changer leurs rôles."
         },
         "venues": {
           "title": "Lieux",

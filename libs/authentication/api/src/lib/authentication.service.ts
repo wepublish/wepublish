@@ -59,6 +59,7 @@ export class AuthenticationService {
             organizationMemberships: {
               select: {
                 organizationId: true,
+                role: true,
               },
             },
           },
@@ -81,6 +82,12 @@ export class AuthenticationService {
         user,
         organizationIds: organizationMemberships.map(
           ({ organizationId }) => organizationId
+        ),
+        organizationRoles: Object.fromEntries(
+          organizationMemberships.map(({ organizationId, role }) => [
+            organizationId,
+            role,
+          ])
         ),
         roles: (
           await this.prisma.userRole.findMany({

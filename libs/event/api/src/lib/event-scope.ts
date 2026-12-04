@@ -1,4 +1,4 @@
-import { Prisma } from '@prisma/client';
+import { OrganizationMemberRole, Prisma } from '@prisma/client';
 import {
   actorUserIdOf,
   AuthSession,
@@ -61,13 +61,11 @@ export const userIdOf = (session: Session): string | null =>
 export const isEventOwner = (session: Session, event: EventOwnership) => {
   const userId = userIdOf(session);
 
-  if (userId == null || event.ownerId !== userId) {
-    return false;
-  }
-
   return (
-    !isOrganizationKey(session) ||
-    isOrganizationMember(session, event.organizationId)
+    userId != null &&
+    event.ownerId === userId &&
+    event.organizationId == null &&
+    !isOrganizationKey(session)
   );
 };
 
@@ -78,7 +76,7 @@ const ownedEventsWhere = (session: Session): Prisma.EventWhereInput[] => {
     return [];
   }
 
-  return [{ ownerId: userId }];
+  return [{ ownerId: userId, organizationId: null }];
 };
 
 export const isOrganizationMember = (
@@ -86,6 +84,54 @@ export const isOrganizationMember = (
   organizationId: string | null | undefined
 ) =>
   organizationId != null && organizationIdsOf(session).includes(organizationId);
+
+const roleRank: Record<OrganizationMemberRole, number> = {
+  [OrganizationMemberRole.Member]: 0,
+  [OrganizationMemberRole.Admin]: 1,
+  [OrganizationMemberRole.Owner]: 2,
+};
+
+export const organizationRoleOf = (
+  session: Session,
+  organizationId: string | null | undefined
+): OrganizationMemberRole | null => {
+  if (!isOrganizationMember(session, organizationId)) {
+    return null;
+  }
+
+  switch (session?.type) {
+    case AuthSessionType.User:
+      return (
+        session.organizationRoles?.[organizationId as string] ??
+        OrganizationMemberRole.Member
+      );
+
+    case AuthSessionType.ApiToken:
+      return session.organizationRole ?? OrganizationMemberRole.Member;
+
+    default:
+      return null;
+  }
+};
+
+const holdsOrganizationRole = (
+  session: Session,
+  organizationId: string | null | undefined,
+  role: OrganizationMemberRole
+) => {
+  const held = organizationRoleOf(session, organizationId);
+
+  return held != null && roleRank[held] >= roleRank[role];
+};
+
+const isOrganizationAdmin = (
+  session: Session,
+  organizationId: string | null | undefined
+) =>
+  holdsOrganizationRole(session, organizationId, OrganizationMemberRole.Admin);
+
+const isOrganizationOwner = (session: Session, organizationId: string) =>
+  holdsOrganizationRole(session, organizationId, OrganizationMemberRole.Owner);
 
 export const visibleOrganizationsWhere = (
   session: Session
@@ -121,8 +167,24 @@ export const canManageOrganization = (
   session: Session,
   organizationId: string
 ) =>
-  isOrganizationMember(session, organizationId) ||
+  isOrganizationAdmin(session, organizationId) ||
   mayUpdateAnyOrganization(session);
+
+export const mayDeleteOrganization = (
+  session: Session,
+  organizationId: string
+) =>
+  isOrganizationOwner(session, organizationId) ||
+  mayUpdateAnyOrganization(session);
+
+export const mayManageOrganizationMembers = (
+  session: Session,
+  organizationId: string
+) =>
+  mayUpdateAnyOrganization(session) ||
+  (session?.type === AuthSessionType.User &&
+    hasPermission(CanUpdateOrganization, permissionsOf(session)) &&
+    isOrganizationOwner(session, organizationId));
 
 export const canSeeOrganization = (
   session: Session,
@@ -234,12 +296,12 @@ export const canModifyEvent = (session: Session, event: EventOwnership) =>
 
 export const canPublishEvent = (session: Session, event: EventOwnership) =>
   hasPermission(CanPublishEvent, permissionsOf(session)) &&
-  (isOrganizationMember(session, event.organizationId) ||
-    (event.organizationId == null && isEventOwner(session, event)) ||
+  (isOrganizationAdmin(session, event.organizationId) ||
+    isEventOwner(session, event) ||
     holdsAcrossOrganizations(session, CanUpdateOtherOrganizationEvents));
 
 export const canDeleteEvent = (session: Session, event: EventOwnership) =>
-  isOrganizationMember(session, event.organizationId) ||
+  isOrganizationAdmin(session, event.organizationId) ||
   holdsAcrossOrganizations(session, CanDeleteOtherOrganizationEvents);
 
 export const mayAssignEventOrganization = (
@@ -337,8 +399,10 @@ export const organizationViewerPermissions = (
   return {
     update,
     updatePrivileged: update && mayUpdateAnyOrganization(session),
-    delete: hasPermission(CanDeleteOrganization, granted) && manages,
-    manageMembers: mayUpdateAnyOrganization(session),
+    delete:
+      hasPermission(CanDeleteOrganization, granted) &&
+      mayDeleteOrganization(session, organizationId),
+    manageMembers: mayManageOrganizationMembers(session, organizationId),
   };
 };
 
