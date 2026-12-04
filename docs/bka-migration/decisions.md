@@ -1492,6 +1492,8 @@ mapping that breaks on a rename (D29), and no N+1 work porting 42 collection end
 
 ## D32 — The public submission form stays: it creates the account first, then the event
 
+> **Superseded by [D103](#d103--the-public-submission-form-is-gone-a-public-create-organisation-form-replaces-it).** Karl, 2026-12-04: the public submission form is gone. A public form creates an organisation instead.
+
 Supersedes [D2](#d2--the-propose-an-event-flow-is-not-ported).
 
 **Context.** D2 retired BKa's public "propose an event" wizard and treated a proposal as a plain
@@ -1548,6 +1550,8 @@ before ZUERST shuts down at the end of 2026.
 ---
 
 ## D35 — An event's owner reaches it without an organisation
+
+> **Superseded in part by [D99](#d99--all-power-sits-with-the-organisation-through-owner-admin-and-member) and [D101](#d101--an-event-at-another-organisations-venue-waits-for-that-organisations-approval).** Access comes from the organisation role. Only the creator of an event at another organisation's venue keeps reaching it as its owner.
 
 > **Updated by [D94](#d94--an-api-key-acts-as-the-user-who-created-it) (Karl, 2026-10-24) and [D97](#d97--a-key-never-gets-its-creators-credentials-and-a-bound-key-owns-only-inside-its-organisation), awaiting Karl's confirmation for D97.** An API key acts as its creator, so the events it creates and copies are owned by the creator, and it reaches the creator's events. A key bound to an organisation owns an event only when the event is in that organisation (D97).
 
@@ -2161,6 +2165,8 @@ D20's recovery chain expects.
 ---
 
 ## D48 — Publishing stays with the organising organisation
+
+> **Superseded in part by [D99](#d99--all-power-sits-with-the-organisation-through-owner-admin-and-member).** Admins and owners of the organisation publish; members write drafts.
 
 > **Superseded in part by [D96](#d96--the-editor-role-holds-no-agenda-permission-for-now-and-karls-other-slice-f-answers).** The predefined editor role no longer holds `CanPublishEvent` or any other event permission. The rule itself is unchanged for the roles that do.
 
@@ -3482,6 +3488,8 @@ is not part of this slice.
 
 ## D92 — Only the event's owner may take it out of every organisation
 
+> **Superseded by [D99](#d99--all-power-sits-with-the-organisation-through-owner-admin-and-member).** Events without an organisation remain only for D101's case.
+
 Updates [D47](#d47--who-may-set-an-events-organisation-and-owner), [D68](#d68--the-event-tells-the-editor-what-the-caller-may-do-with-it) and [D81](#d81--on-a-new-event-the-organisation-picker-offers-your-own-organisations-and-the-owner-is-you).
 
 **Status.** Built in the slice F verification round (`27185a677`). Awaiting Karl's confirmation.
@@ -3749,6 +3757,127 @@ without special-casing two commands.
 **Consequences.**
 - The sidebar was not checked in a running editor. The command palette spec covers the same
   permission lists, and the editor build and `tsc` pass.
+
+---
+
+## D99 — All power sits with the organisation, through owner, admin and member
+
+Supersedes in part [D35](#d35--an-events-owner-reaches-it-without-an-organisation),
+[D47](#d47--who-may-set-an-events-organisation-and-owner),
+[D48](#d48--publishing-stays-with-the-organising-organisation) and
+[D92](#d92--only-the-events-owner-may-take-it-out-of-every-organisation).
+
+**Status.** Karl after talking to Roy (BKa), 2026-12-04. Not built.
+
+**Context.** BKa's answers to the open questions (2026-12-02) said "es gibt keine user mehr, nur
+veranstalter": rights should come from the organiser, not from the person. Until now an event's
+owner reached it with or without an organisation (D35), and membership was a plain yes/no.
+
+**Decision.**
+- An organisation has members with a role: **owner**, **admin** or **member**.
+- **Member:** creates and edits the organisation's events as drafts. Cannot publish.
+- **Admin:** everything a member can, plus publish and unpublish the organisation's events, edit the
+  organisation and its venues, and approve or reject events other people put at the organisation's
+  venues ([D101](#d101--an-event-at-another-organisations-venue-waits-for-that-organisations-approval)).
+- **Owner:** everything an admin can, plus manage members and their roles, and delete the
+  organisation.
+- An organisation publishes its own events. BKa staff (`agenda-admin`) do not have to check them.
+- When someone leaves an organisation, the organisation's events stay with it and the person loses
+  access to them, even to the ones they created themselves. Events they made for another
+  organisation's venue stay theirs (D101).
+- "Several admins per organiser (master email)", BKa answer #2, is covered by several people holding
+  the admin or owner role.
+
+**Why.** Roy wants the organisation to be the unit BKa works with. The old owner branch made an
+event reachable by whoever typed it in, which BKa never wanted.
+
+**Consequences.**
+- `OrganizationMember` gets a role, and `event-scope.ts` checks the role instead of plain membership.
+  `CanPublishEvent` no longer decides who publishes inside an organisation; the role does.
+- The owner branch of D35 goes, except for D101's events.
+- The import (slice G) has to choose a role for every existing member. Not decided yet.
+- API keys should ideally belong to the organisation too. Karl: leave that out for now. Today a key
+  is bound to an organisation and stops working when its creator leaves (D97).
+
+---
+
+## D100 — Every venue belongs to an organisation
+
+**Status.** Karl after talking to Roy, 2026-12-04. Not built.
+
+**Context.** A venue could exist without an organisation; then only BKa staff could edit it.
+
+**Decision.** Every venue belongs to exactly one organisation. There are no venues without an
+organisation. Only the venue's organisation (its admins and owners) and BKa staff edit it.
+
+**Consequences.**
+- `Place.organizationId` becomes required. The import has to assign or drop BKa's venues without an
+  organiser.
+- Creating a venue requires choosing an organisation.
+
+---
+
+## D101 — An event at another organisation's venue waits for that organisation's approval
+
+**Status.** Karl after talking to Roy, 2026-12-04. Not built. The automatic release after three days
+is left out for now.
+
+**Context.** In BKa anyone who may edit an event publishes it at any venue, and the venue only gets
+an email afterwards. BKa answered (#4, #6) that the venue's organiser must approve it, or it is
+released automatically after three days.
+
+**Decision.**
+- An event at a venue of another organisation is not public until an admin or owner of the venue's
+  organisation approves it. They can also reject it.
+- Only the venue triggers this. An event cannot be filed under another organisation.
+- A person who belongs to no organisation may still create events, at another organisation's venue,
+  and they then wait for that organisation's approval.
+- Whoever created such an event keeps editing and deleting it, also after it was approved, because it
+  is their event.
+- Once approved, later edits go live without a new approval
+  ([D102](#d102--editing-a-published-event-does-not-send-it-back-for-approval)).
+- The automatic approval after three days is not built for now.
+
+**Consequences.**
+- The event needs an approval state (requested, approved, rejected) beside the publication state,
+  and the venue's organisation needs a queue of events waiting for it. The review queue card on the
+  dashboard (slice F) can become that queue.
+- An event created by someone without an organisation has no organisation. It belongs to its creator
+  only, which is the one remaining owner rule after D99.
+
+---
+
+## D102 — Editing a published event does not send it back for approval
+
+Supersedes the draft-first rule for published events described in permissions.md (row E6).
+
+**Status.** Karl after talking to Roy, 2026-12-04, matching BKa answer #3. Not built.
+
+**Decision.** A change to a published event by someone who may edit it goes live straight away. It
+does not need a new approval or a separate publish step. This also holds for an approved event at
+another organisation's venue (D101).
+
+**Consequences.** The editor's Save on a published event publishes the change. The pending-revision
+review step for published events goes.
+
+---
+
+## D103 — The public submission form is gone; a public "create organisation" form replaces it
+
+Supersedes [D32](#d32--the-public-submission-form-stays-it-creates-the-account-first-then-the-event).
+
+**Status.** Karl after talking to Roy, 2026-12-04. Not built.
+
+**Decision.**
+- The public "propose an event" form is not built.
+- Instead, the website has a form to create an organisation. If the visitor is not logged in, it
+  also creates their account, the way the subscribe flow does. They become the organisation's owner.
+
+**Consequences.**
+- `createOrganization` needs a public path that creates the user, the organisation, its owner
+  membership and, per D100, at least its first venue, in one go.
+- Questions still open: does BKa have to switch on a new organisation before its events show, and
+  does the form ask for the first venue right away?
 
 ---
 
