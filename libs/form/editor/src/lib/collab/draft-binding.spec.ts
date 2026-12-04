@@ -579,28 +579,85 @@ describe('bindDraft', () => {
     const richLoaded = () => ({ body: paragraph('Alt'), tags: ['a'] });
     const shared = new Map([['body', 'richText']] as const);
 
-    function setupRich() {
-      const doc = new Y.Doc();
+    function setupRich({
+      doc = new Y.Doc(),
+      values = richLoaded(),
+    }: { doc?: Y.Doc; values?: FieldValues } = {}) {
       const { result } = renderHook(() =>
-        useForm<FieldValues>({ defaultValues: richLoaded() })
+        useForm<FieldValues>({ defaultValues: values })
       );
       const form = result.current;
 
       form.register('body');
-      bindDraft({
+      const binding = bindDraft({
         form,
         doc,
         schema: richSchema,
         leaves: ['tags'],
         shared,
-        loadDefaults: async () => richLoaded(),
+        loadDefaults: async () => values,
       });
 
       const fragment = () =>
         doc.getMap<Y.XmlFragment>('shared').get('body') ?? new Y.XmlFragment();
 
-      return { doc, form, fragment, draft: doc.getMap<string>('draft') };
+      return {
+        doc,
+        form,
+        binding,
+        fragment,
+        draft: doc.getMap<string>('draft'),
+      };
     }
+
+    it('takes a newer baseline over a room document nobody edited since it was seeded', () => {
+      const a = setupRich();
+      const doc = new Y.Doc();
+
+      link(a.doc, doc);
+
+      const c = setupRich({
+        doc,
+        values: { ...richLoaded(), body: paragraph('Neu') },
+      });
+
+      expect(c.form.getValues('body')).toEqual(paragraph('Neu'));
+      expect(c.form.getFieldState('body').isDirty).toBe(false);
+      expect(readRich(a.fragment(), null)).toEqual(paragraph('Neu'));
+    });
+
+    it('keeps a room document a peer edited over a newer baseline', () => {
+      const a = setupRich();
+
+      edit(a.form, 'body', paragraph('Alt!'));
+
+      const doc = new Y.Doc();
+
+      link(a.doc, doc);
+
+      const c = setupRich({
+        doc,
+        values: { ...richLoaded(), body: paragraph('Neu') },
+      });
+
+      expect(c.form.getValues('body')).toEqual(paragraph('Alt!'));
+      expect(c.form.getFieldState('body').isDirty).toBe(true);
+    });
+
+    it('stores the document only once in the room, also after a save', () => {
+      const a = setupRich();
+      const bases = a.doc.getMap<string>('base');
+
+      expect(bases.get('body')).not.toContain('Alt');
+
+      edit(a.form, 'body', paragraph('Gespeichert'));
+      act(() => {
+        a.form.resetDefaultValues(a.form.getValues());
+        a.binding.saved(a.form.getValues());
+      });
+
+      expect(bases.get('body')).not.toContain('Gespeichert');
+    });
 
     it('applies a remote fragment edit to the form as the edited document', () => {
       const a = setupRich();
@@ -739,12 +796,10 @@ describe('bindDraft', () => {
         ?.toString();
 
       act(() => {
-        void result.current
-          .register('body')
-          .onChange({
-            target: { name: 'body', value: paragraph('Neu') },
-            type: 'change',
-          });
+        void result.current.register('body').onChange({
+          target: { name: 'body', value: paragraph('Neu') },
+          type: 'change',
+        });
       });
 
       expect(doc.getMap<Y.XmlFragment>('shared').get('body')?.toString()).toBe(

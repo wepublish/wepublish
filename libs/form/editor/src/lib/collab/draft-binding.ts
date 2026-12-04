@@ -16,7 +16,7 @@ import * as Y from 'yjs';
 import type { LeafRegistry, SharedType } from './collab-context';
 import { decodeDraft, encodeDraft } from './draft-codec';
 import { normalizeRich, readRich, sameRichText } from './rich-value';
-import { BASE, SHARED, seedRich, seedText } from './seed';
+import { BASE, SHARED, richBase, seedRich, seedText, textBase } from './seed';
 import type { SharedKind } from './shared-leaves';
 
 export const LOCAL = Symbol('local draft change');
@@ -317,27 +317,26 @@ export function bindDraft({
       return;
     }
 
-    const was = decodeDraft(recorded);
     const fresh: unknown = get(baseline, path);
     const text = textOf(path);
     const fragment = fragmentOf(path);
 
     if (text !== undefined) {
       if (
-        text.toString() !== textOrEmpty(was) ||
-        textOrEmpty(fresh) === textOrEmpty(was)
+        textBase(text.toString()) !== recorded ||
+        textBase(fresh) === recorded
       ) {
         return;
       }
 
       doc.transact(() => {
         known.set(path, sharedTypes.set(path, new Y.Text(textOrEmpty(fresh))));
-        bases.set(path, encodeDraft(fresh));
+        bases.set(path, textBase(fresh));
       }, LOCAL);
     } else if (fragment !== undefined) {
       if (
-        !sameRichText(readRich(fragment, was), was) ||
-        sameRichText(fresh, was)
+        richBase(readRich(fragment, null)) !== recorded ||
+        richBase(fresh) === recorded
       ) {
         return;
       }
@@ -355,7 +354,7 @@ export function bindDraft({
 
         prosemirrorToYXmlFragment(node, next);
         known.set(path, next);
-        bases.set(path, encodeDraft(fresh));
+        bases.set(path, richBase(fresh));
       }, LOCAL);
     }
   };
@@ -489,7 +488,10 @@ export function bindDraft({
       lastRev = rev;
       doc.transact(() => {
         for (const path of [...textPaths, ...richPaths]) {
-          const encoded = encodeDraft(get(submitted, path));
+          const encoded =
+            textPaths.includes(path) ?
+              textBase(get(submitted, path))
+            : richBase(get(submitted, path));
 
           if (bases.get(path) !== encoded) {
             bases.set(path, encoded);

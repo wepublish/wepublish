@@ -53,6 +53,14 @@ const canonical = (value: unknown) => {
   return { ...json, content };
 };
 
+export function canonicalRich(value: unknown): string | null {
+  try {
+    return JSON.stringify(canonical(value));
+  } catch {
+    return null;
+  }
+}
+
 export function sameRichText(a: unknown, b: unknown): boolean {
   try {
     return equals(canonical(a), canonical(b));

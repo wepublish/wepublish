@@ -1,11 +1,12 @@
 import type { Node } from '@tiptap/pm/model';
 import { prosemirrorToYXmlFragment } from '@tiptap/y-tiptap';
 import { richtextSchema } from '@wepublish/richtext/editor';
+import { toBase64 } from 'lib0/buffer';
 import { digest } from 'lib0/hash/sha256';
 import * as Y from 'yjs';
 import type { SharedType } from './collab-context';
 import { encodeDraft } from './draft-codec';
-import { normalizeRich } from './rich-value';
+import { canonicalRich, normalizeRich } from './rich-value';
 
 export const SEED = Symbol('seed shared leaf');
 
@@ -15,10 +16,19 @@ export const BASE = 'base';
 
 const encoder = new TextEncoder();
 
+const fingerprint = (source: string) =>
+  toBase64(digest(encoder.encode(source)));
+
+export const textBase = (value: unknown) =>
+  fingerprint(typeof value === 'string' ? value : '');
+
+export const richBase = (value: unknown) =>
+  fingerprint(canonicalRich(value) ?? encodeDraft(value));
+
 const buildUpdate = (
   clientID: number,
   path: string,
-  value: unknown,
+  base: string,
   create: () => SharedType,
   fill?: (type: SharedType) => void
 ) => {
@@ -28,7 +38,7 @@ const buildUpdate = (
   const type = temp.getMap<SharedType>(SHARED).set(path, create());
 
   fill?.(type);
-  temp.getMap<string>(BASE).set(path, encodeDraft(value));
+  temp.getMap<string>(BASE).set(path, base);
 
   const update = Y.encodeStateAsUpdate(temp);
 
@@ -53,7 +63,7 @@ const contentClientID = (path: string, update: Uint8Array) => {
 function seed(
   doc: Y.Doc,
   path: string,
-  value: unknown,
+  base: string,
   create: () => SharedType,
   fill?: (type: SharedType) => void
 ) {
@@ -61,16 +71,16 @@ function seed(
     return;
   }
 
-  const id = contentClientID(path, buildUpdate(1, path, value, create, fill));
+  const id = contentClientID(path, buildUpdate(1, path, base, create, fill));
 
-  Y.applyUpdate(doc, buildUpdate(id, path, value, create, fill), SEED);
+  Y.applyUpdate(doc, buildUpdate(id, path, base, create, fill), SEED);
 }
 
 export function seedText(doc: Y.Doc, path: string, value: unknown) {
   seed(
     doc,
     path,
-    value,
+    textBase(value),
     () => new Y.Text(typeof value === 'string' ? value : '')
   );
 }
@@ -87,7 +97,7 @@ export function seedRich(doc: Y.Doc, path: string, value: unknown) {
   seed(
     doc,
     path,
-    value,
+    richBase(value),
     () => new Y.XmlFragment(),
     fragment => prosemirrorToYXmlFragment(node, fragment as Y.XmlFragment)
   );

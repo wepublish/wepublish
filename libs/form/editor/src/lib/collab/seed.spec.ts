@@ -18,6 +18,14 @@ function link(a: Y.Doc, b: Y.Doc) {
 const shared = (doc: Y.Doc) => doc.getMap<Y.Text>('shared');
 
 describe('seedText', () => {
+  it('keeps a fingerprint of the seeded text instead of a second copy', () => {
+    const doc = new Y.Doc();
+
+    seedText(doc, 'name', 'Konzert');
+
+    expect(doc.getMap<string>('base').get('name')).not.toContain('Konzert');
+  });
+
   it('seeds the same value only once when both peers seed before syncing', () => {
     const a = new Y.Doc();
     const b = new Y.Doc();
@@ -83,6 +91,14 @@ describe('seedText', () => {
 });
 
 describe('seedRich', () => {
+  it('keeps a fingerprint of the seeded document instead of a second copy', () => {
+    const doc = new Y.Doc();
+
+    seedRich(doc, 'body', document);
+
+    expect(doc.getMap<string>('base').get('body')).not.toContain('Titel');
+  });
+
   const rich = (doc: Y.Doc) => doc.getMap<Y.XmlFragment>('shared');
   const document = {
     type: 'doc',
