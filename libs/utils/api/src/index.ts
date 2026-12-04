@@ -10,6 +10,7 @@ export * from './lib/constants';
 export * from './lib/error-context';
 export * from './lib/country-code';
 export * from './lib/publication-timers';
+export * from './lib/provider-loaded';
 
 export * from './lib/dataloader/create-optionals-array';
 export * from './lib/dataloader/prime-dataloaders.decorator';

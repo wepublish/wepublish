@@ -6,6 +6,7 @@ import {
   LetterContext,
   MAX_ATTACHMENT_BYTES,
   MAX_TEMPLATE_ATTACHMENTS,
+  PDF_MIME_TYPE,
 } from '@wepublish/letter/api';
 import { MailChannel, MailTemplateContext, PrismaClient } from '@prisma/client';
 import { FeaturesService } from '@wepublish/features/api';
@@ -17,7 +18,10 @@ const makeService = (
   mailContext: any = {},
   letterContext: any = {},
   features: any = { isEnabled: vi.fn(async () => true) },
-  attachments: any = { isAvailable: vi.fn(async () => true) }
+  attachments: any = {
+    isAvailable: vi.fn(async () => true),
+    canConvert: vi.fn(async () => true),
+  }
 ) =>
   new MailTemplateService(
     prisma as PrismaClient,
@@ -39,7 +43,6 @@ const letterVersion = {
   subject: 'Ihre Rechnung',
   htmlContent: '<p>Guten Tag</p>',
   letterLayoutId: 'layout-1',
-  letterAppendixId: 'doc-1',
 };
 
 describe('MailTemplateService', () => {
@@ -157,8 +160,9 @@ describe('MailTemplateService', () => {
                 htmlContent: '<p>Hi</p>',
                 textContent: 'Hi',
                 sameAsMail: false,
+                ownAttachments: false,
                 letterLayoutId: null,
-                letterAppendixId: null,
+                attachments: { create: [] },
               },
               {
                 channel: MailChannel.letter,
@@ -166,16 +170,11 @@ describe('MailTemplateService', () => {
                 htmlContent: '<p>Guten Tag</p>',
                 textContent: null,
                 sameAsMail: false,
+                ownAttachments: false,
                 letterLayoutId: 'layout-1',
-                letterAppendixId: 'doc-1',
+                attachments: { create: [] },
               },
             ],
-          },
-        },
-        include: {
-          attachments: {
-            select: { documentId: true },
-            orderBy: { position: 'asc' },
           },
         },
       });
@@ -204,8 +203,9 @@ describe('MailTemplateService', () => {
           htmlContent: '',
           textContent: null,
           sameAsMail: true,
+          ownAttachments: false,
           letterLayoutId: 'layout-1',
-          letterAppendixId: null,
+          attachments: { create: [] },
         });
       });
 
@@ -324,8 +324,8 @@ describe('MailTemplateService', () => {
         htmlContent: '<p>Hi</p>',
         textContent: 'Hi',
         sameAsMail: false,
+        ownAttachments: false,
         letterLayoutId: null,
-        letterAppendixId: null,
       };
 
       expect(update).toHaveBeenCalledWith({
@@ -343,16 +343,11 @@ describe('MailTemplateService', () => {
                     channel: MailChannel.mail,
                   },
                 },
-                create: content,
+                create: { ...content, attachments: { create: [] } },
+                // No list handed in: the version keeps its documents.
                 update: content,
               },
             ],
-          },
-        },
-        include: {
-          attachments: {
-            select: { documentId: true },
-            orderBy: { position: 'asc' },
           },
         },
       });
@@ -664,42 +659,83 @@ describe('MailTemplateService', () => {
 
       expect(result.subject).toBe('Hi Jane — Jahres-Abo');
       expect(result.html).toContain('CHF 10.00');
+      expect(result.attachments).toEqual([]);
+    });
+
+    it('attaches the documents chosen on the draft, filled in with the same data', async () => {
+      const render = vi.fn(async () => [
+        {
+          filename: 'Vertrag.pdf',
+          contentType: 'application/pdf',
+          content: Buffer.from('pdf'),
+        },
+      ]);
+      const service = makeService({}, {}, {}, undefined, { render });
+
+      const result = await service.preview({
+        contextId: 'renewal',
+        subscriptionId: null,
+        subject: 'Hi',
+        html: '<p>Hi</p>',
+        attachmentIds: ['contract'],
+      });
+
+      expect(render).toHaveBeenCalledWith(
+        ['contract'],
+        expect.objectContaining({
+          user: expect.objectContaining({ firstName: 'Jane' }),
+        })
+      );
+      expect(result.attachments).toEqual([
+        { filename: 'Vertrag.pdf', pdf: Buffer.from('pdf').toString('base64') },
+      ]);
     });
   });
 
   describe('attachments', () => {
-    const input = {
-      name: 'Vertrag',
-      variants: [
-        {
-          channel: MailChannel.mail,
-          subject: 'Ihr Vertrag',
-          htmlContent: '<p>Hallo</p>',
-        },
-      ],
+    const mail = {
+      channel: MailChannel.mail,
+      subject: 'Ihr Vertrag',
+      htmlContent: '<p>Hallo</p>',
     };
+    const letter = {
+      channel: MailChannel.letter,
+      subject: 'Ihr Vertrag',
+      htmlContent: '<p>Guten Tag</p>',
+    };
+    const sharedLetter = { ...letter, sameAsMail: true };
 
-    // What a save stores besides the attachments; the versions are covered by
-    // the tests of saving versions.
-    const dataOf = (call: { mock: { calls: any[][] } }) =>
-      call.mock.calls[0][0].data;
-
-    const docx = (id: string, title: string, fileSize = 20_000) => ({
-      id,
-      title,
-      mimeType: DOCX_MIME_TYPE,
-      fileSize,
+    const template = (...variants: Record<string, unknown>[]) => ({
+      name: 'Vertrag',
+      variants: variants as any,
     });
+    const withDocuments = (...attachmentIds: string[]) =>
+      template({ ...mail, attachmentIds });
+
+    const created = (call: { mock: { calls: any[][] } }) =>
+      call.mock.calls[0][0].data.variants.create;
+    const upserted = (call: { mock: { calls: any[][] } }) =>
+      call.mock.calls[0][0].data.variants.upsert;
+
+    const file = (
+      id: string,
+      title: string,
+      mimeType: string,
+      fileSize = 20_000
+    ) => ({ id, title, mimeType, fileSize });
+    const docx = (id: string, title: string, fileSize?: number) =>
+      file(id, title, DOCX_MIME_TYPE, fileSize);
 
     const documents = [
       docx('contract', 'Vertrag'),
       docx('terms', 'AGB'),
-      { id: 'flyer', title: 'Flyer', mimeType: 'application/pdf', fileSize: 1 },
+      file('slip', 'Einzahlungsschein', PDF_MIME_TYPE),
+      file('photo', 'Foto', 'image/png'),
       ...Array.from({ length: MAX_TEMPLATE_ATTACHMENTS + 1 }, (_, index) =>
         docx(`d${index}`, `Dokument ${index}`)
       ),
       docx('big', 'Katalog', MAX_ATTACHMENT_BYTES / 2 + 1),
-      docx('bigger', 'Preisliste', MAX_ATTACHMENT_BYTES / 2 + 1),
+      file('bigger', 'Preisliste', PDF_MIME_TYPE, MAX_ATTACHMENT_BYTES / 2 + 1),
     ];
 
     const prismaMock = ({ systemMail = null as string | null } = {}) => ({
@@ -722,125 +758,231 @@ describe('MailTemplateService', () => {
       },
     });
 
-    const ordered = {
-      include: {
-        attachments: {
-          select: { documentId: true },
-          orderBy: { position: 'asc' },
-        },
-      },
-    };
+    const renderer = ({ available = true, converts = true } = {}) => ({
+      isAvailable: vi.fn(async () => available),
+      canConvert: vi.fn(async () => available && converts),
+    });
 
-    it('creates a template with its attachments in the order given', async () => {
+    it('stores the documents with the version they were chosen for, in the order given', async () => {
       const prisma = prismaMock();
 
-      await makeService(prisma).createMailTemplate({
-        ...input,
-        attachmentIds: ['terms', 'contract'],
-      });
-
-      expect(prisma.mailTemplate.create).toHaveBeenCalledWith(
-        expect.objectContaining(ordered)
+      await makeService(prisma).createMailTemplate(
+        template(
+          { ...mail, attachmentIds: ['terms', 'contract'] },
+          { ...letter, attachmentIds: ['slip'] }
+        )
       );
-      expect(dataOf(prisma.mailTemplate.create).attachments).toEqual({
+
+      const [storedMail, storedLetter] = created(prisma.mailTemplate.create);
+
+      expect(storedMail.attachments).toEqual({
         create: [
           { documentId: 'terms', position: 0 },
           { documentId: 'contract', position: 1 },
         ],
+      });
+      expect(storedLetter.attachments).toEqual({
+        create: [{ documentId: 'slip', position: 0 }],
       });
     });
 
     it('creates a template without attachments as before', async () => {
       const prisma = prismaMock();
 
-      await makeService(prisma).createMailTemplate(input);
+      await makeService(prisma).createMailTemplate(template(mail));
 
-      expect(prisma.mailTemplate.create).toHaveBeenCalledWith(
-        expect.objectContaining(ordered)
-      );
-      expect(dataOf(prisma.mailTemplate.create)).not.toHaveProperty(
-        'attachments'
-      );
+      expect(created(prisma.mailTemplate.create)[0].attachments).toEqual({
+        create: [],
+      });
       expect(prisma.document.findMany).not.toHaveBeenCalled();
     });
 
-    it('replaces the attachments of a template it updates', async () => {
+    it('replaces the documents of a version it updates', async () => {
       const prisma = prismaMock();
 
-      await makeService(prisma).updateMailTemplate('t1', {
-        ...input,
-        attachmentIds: ['contract'],
-      });
-
-      expect(prisma.mailTemplate.update).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { id: 't1' }, ...ordered })
+      await makeService(prisma).updateMailTemplate(
+        't1',
+        withDocuments('contract')
       );
-      expect(dataOf(prisma.mailTemplate.update).attachments).toEqual({
+
+      expect(
+        upserted(prisma.mailTemplate.update)[0].update.attachments
+      ).toEqual({
         deleteMany: {},
         create: [{ documentId: 'contract', position: 0 }],
       });
     });
 
-    it('removes every attachment for an empty list', async () => {
+    it("leaves the other version's documents alone", async () => {
+      const prisma = prismaMock();
+
+      await makeService(prisma).updateMailTemplate(
+        't1',
+        template({ ...mail, attachmentIds: ['contract'] }, letter)
+      );
+
+      expect(upserted(prisma.mailTemplate.update)[1].update).not.toHaveProperty(
+        'attachments'
+      );
+    });
+
+    it('removes every document for an empty list', async () => {
       // Also once attachments are gone, and on a system mail.
       const prisma = prismaMock({ systemMail: 'LOGIN_LINK' });
-      const attachments = { isAvailable: vi.fn(async () => false) };
 
       await makeService(
         prisma,
         {},
         {},
         undefined,
-        attachments
-      ).updateMailTemplate('t1', {
-        ...input,
-        attachmentIds: [],
-      });
+        renderer({ available: false })
+      ).updateMailTemplate('t1', withDocuments());
 
-      expect(dataOf(prisma.mailTemplate.update).attachments).toEqual({
-        deleteMany: {},
-        create: [],
-      });
+      expect(
+        upserted(prisma.mailTemplate.update)[0].update.attachments
+      ).toEqual({ deleteMany: {}, create: [] });
     });
 
-    it('keeps the attachments of a template updated without a list', async () => {
+    it('keeps the documents of a version updated without a list', async () => {
       const prisma = prismaMock();
 
-      await makeService(prisma).updateMailTemplate('t1', input);
+      await makeService(prisma).updateMailTemplate('t1', template(mail));
 
-      expect(prisma.mailTemplate.update).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { id: 't1' }, ...ordered })
-      );
-      expect(dataOf(prisma.mailTemplate.update)).not.toHaveProperty(
+      expect(upserted(prisma.mailTemplate.update)[0].update).not.toHaveProperty(
         'attachments'
       );
     });
 
-    // Attachments ship dark with the letters, and only a renderer that
-    // converts Word documents (Gotenberg) can render them; saving them where
-    // they cannot be rendered would fail every mail of the template.
-    it('refuses attachments where they cannot be rendered', async () => {
+    describe('a letter that says what the email says', () => {
+      it('keeps no documents of its own: it prints what the email attaches', async () => {
+        const prisma = prismaMock();
+
+        await makeService(prisma).updateMailTemplate(
+          't1',
+          template(
+            { ...mail, attachmentIds: ['contract'] },
+            // A list left over from when it had its own is not held on to,
+            // and nothing in it is checked.
+            { ...sharedLetter, attachmentIds: ['gone'] }
+          )
+        );
+
+        const stored = upserted(prisma.mailTemplate.update)[1].update;
+
+        expect(stored.ownAttachments).toBe(false);
+        expect(stored.attachments).toEqual({ deleteMany: {}, create: [] });
+      });
+
+      it('keeps its own pages once it is given its own', async () => {
+        const prisma = prismaMock();
+
+        await makeService(prisma).updateMailTemplate(
+          't1',
+          template(
+            { ...mail, attachmentIds: ['contract'] },
+            { ...sharedLetter, ownAttachments: true, attachmentIds: ['slip'] }
+          )
+        );
+
+        const stored = upserted(prisma.mailTemplate.update)[1].update;
+
+        expect(stored.ownAttachments).toBe(true);
+        expect(stored.attachments).toEqual({
+          deleteMany: {},
+          create: [{ documentId: 'slip', position: 0 }],
+        });
+      });
+
+      it('may print none of its own while the email still attaches', async () => {
+        const prisma = prismaMock();
+
+        await makeService(prisma).updateMailTemplate(
+          't1',
+          template(
+            { ...mail, attachmentIds: ['contract'] },
+            { ...sharedLetter, ownAttachments: true, attachmentIds: [] }
+          )
+        );
+
+        const stored = upserted(prisma.mailTemplate.update)[1].update;
+
+        expect(stored.ownAttachments).toBe(true);
+        expect(stored.attachments).toEqual({ deleteMany: {}, create: [] });
+      });
+    });
+
+    it('has that choice only for such a letter', async () => {
       const prisma = prismaMock();
-      const attachments = { isAvailable: vi.fn(async () => false) };
+
+      await makeService(prisma).createMailTemplate(
+        template(
+          { ...mail, ownAttachments: true },
+          { ...letter, ownAttachments: true }
+        )
+      );
+
+      expect(
+        created(prisma.mailTemplate.create).map(
+          (version: any) => version.ownAttachments
+        )
+      ).toEqual([false, false]);
+    });
+
+    // Attachments ship dark with the letters.
+    it('refuses attachments while the medium has them switched off', async () => {
+      const prisma = prismaMock();
 
       await expect(
-        makeService(prisma, {}, {}, undefined, attachments).createMailTemplate({
-          ...input,
-          attachmentIds: ['contract'],
-        })
+        makeService(
+          prisma,
+          {},
+          {},
+          undefined,
+          renderer({ available: false })
+        ).createMailTemplate(withDocuments('slip'))
       ).rejects.toThrow(ForbiddenException);
       expect(prisma.mailTemplate.create).not.toHaveBeenCalled();
     });
 
+    // Only a renderer that converts Word documents (Gotenberg) can fill one
+    // in; saving it elsewhere would fail every send of the version.
+    it('refuses a Word document where none can be converted, naming it', async () => {
+      const prisma = prismaMock();
+
+      await expect(
+        makeService(
+          prisma,
+          {},
+          {},
+          undefined,
+          renderer({ converts: false })
+        ).createMailTemplate(withDocuments('slip', 'contract'))
+      ).rejects.toThrow(/"Vertrag" is a Word document/);
+      expect(prisma.mailTemplate.create).not.toHaveBeenCalled();
+    });
+
+    it('takes a pdf where no Word document can be converted', async () => {
+      const prisma = prismaMock();
+
+      await makeService(
+        prisma,
+        {},
+        {},
+        undefined,
+        renderer({ converts: false })
+      ).createMailTemplate(withDocuments('slip'));
+
+      expect(created(prisma.mailTemplate.create)[0].attachments).toEqual({
+        create: [{ documentId: 'slip', position: 0 }],
+      });
+    });
+
     // A login link would otherwise wait for a document conversion.
-    it('refuses attachments on a template sent as a system mail', async () => {
+    it('refuses attachments on the email of a template sent as a system mail', async () => {
       const prisma = prismaMock({ systemMail: 'LOGIN_LINK' });
 
       await expect(
-        makeService(prisma).updateMailTemplate('t1', {
-          ...input,
-          attachmentIds: ['contract'],
-        })
+        makeService(prisma).updateMailTemplate('t1', withDocuments('contract'))
       ).rejects.toThrow(/system mail LOGIN_LINK/);
       expect(prisma.userFlowMail.findFirst).toHaveBeenCalledWith(
         expect.objectContaining({ where: { mailTemplateId: 't1' } })
@@ -848,42 +990,54 @@ describe('MailTemplateService', () => {
       expect(prisma.mailTemplate.update).not.toHaveBeenCalled();
     });
 
-    it(`refuses more than ${MAX_TEMPLATE_ATTACHMENTS} documents`, async () => {
+    it(`refuses more than ${MAX_TEMPLATE_ATTACHMENTS} documents on a version`, async () => {
       const prisma = prismaMock();
 
       await expect(
-        makeService(prisma).createMailTemplate({
-          ...input,
-          attachmentIds: Array.from(
-            { length: MAX_TEMPLATE_ATTACHMENTS + 1 },
-            (_, index) => `d${index}`
-          ),
-        })
+        makeService(prisma).createMailTemplate(
+          withDocuments(
+            ...Array.from(
+              { length: MAX_TEMPLATE_ATTACHMENTS + 1 },
+              (_, index) => `d${index}`
+            )
+          )
+        )
       ).rejects.toThrow(BadRequestException);
       expect(prisma.mailTemplate.create).not.toHaveBeenCalled();
+    });
+
+    it('counts the documents of each version on their own', async () => {
+      const prisma = prismaMock();
+      const some = (from: number) =>
+        Array.from({ length: 3 }, (_, index) => `d${from + index}`);
+
+      await makeService(prisma).createMailTemplate(
+        template(
+          { ...mail, attachmentIds: some(0) },
+          { ...letter, attachmentIds: some(3) }
+        )
+      );
+
+      expect(prisma.mailTemplate.create).toHaveBeenCalled();
     });
 
     it('refuses documents too large together for a mail to carry', async () => {
       const prisma = prismaMock();
 
       await expect(
-        makeService(prisma).createMailTemplate({
-          ...input,
-          attachmentIds: ['big', 'bigger'],
-        })
+        makeService(prisma).createMailTemplate(withDocuments('big', 'bigger'))
       ).rejects.toThrow(/too large/);
       expect(prisma.mailTemplate.create).not.toHaveBeenCalled();
     });
 
-    it('refuses a document that is not a Word document', async () => {
+    it('refuses a document that is neither a Word document nor a pdf', async () => {
       const prisma = prismaMock();
 
       await expect(
-        makeService(prisma).createMailTemplate({
-          ...input,
-          attachmentIds: ['flyer'],
-        })
-      ).rejects.toThrow(/"Flyer" is not a Word document/);
+        makeService(prisma).createMailTemplate(withDocuments('photo'))
+      ).rejects.toThrow(
+        /"Foto" is neither a Word document \(.docx\) nor a pdf/
+      );
       expect(prisma.mailTemplate.create).not.toHaveBeenCalled();
     });
 
@@ -891,10 +1045,7 @@ describe('MailTemplateService', () => {
       const prisma = prismaMock();
 
       await expect(
-        makeService(prisma).updateMailTemplate('t1', {
-          ...input,
-          attachmentIds: ['gone'],
-        })
+        makeService(prisma).updateMailTemplate('t1', withDocuments('gone'))
       ).rejects.toThrow(BadRequestException);
       expect(prisma.mailTemplate.update).not.toHaveBeenCalled();
     });
@@ -903,10 +1054,9 @@ describe('MailTemplateService', () => {
       const prisma = prismaMock();
 
       await expect(
-        makeService(prisma).createMailTemplate({
-          ...input,
-          attachmentIds: ['contract', 'contract'],
-        })
+        makeService(prisma).createMailTemplate(
+          withDocuments('contract', 'contract')
+        )
       ).rejects.toThrow(BadRequestException);
     });
   });
@@ -988,31 +1138,6 @@ describe('MailTemplateService', () => {
     const renderLetter = () =>
       vi.fn(async () => Buffer.from('%PDF-1.4 letter'));
     const resolveLayout = vi.fn(async () => null);
-
-    it('previews the chosen appendix with the letter', async () => {
-      const render = renderLetter();
-      const service = makeService(
-        {},
-        {},
-        { renderLetter: render, resolveLayout }
-      );
-
-      await service.previewLetter({
-        contextId: 'renewal',
-        subscriptionId: null,
-        html: '<p>Hallo</p>',
-        letterAppendixId: 'qr-bill',
-      });
-
-      expect(render).toHaveBeenCalledWith(
-        expect.objectContaining({
-          template: {
-            htmlContent: '<p>Hallo</p>',
-            letterAppendixId: 'qr-bill',
-          },
-        })
-      );
-    });
 
     it('prints the attachments chosen on the draft', async () => {
       const render = renderLetter();

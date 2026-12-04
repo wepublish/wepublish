@@ -132,6 +132,7 @@ query DeliveryModeAudiencePreview(
   deliveryModeAudiencePreview(audience: $audience, channel: $channel) {
     userCount
     withoutAddressCount
+    userChoiceCount
     segments {
       segment
       userCount
@@ -149,6 +150,7 @@ query DeliveryModeBulkChanges($skip: Int, $take: Int, $channel: MailChannel) {
       userCount
       changed
       skippedWithoutAddress
+      skippedUserChoice
       changedBy {
         id
         email
@@ -168,11 +170,18 @@ mutation SetUserDeliveryMode(
   $userId: String!
   $channel: MailChannel!
   $reason: String
+  $userChoice: Boolean
 ) {
-  setUserDeliveryMode(userId: $userId, channel: $channel, reason: $reason) {
+  setUserDeliveryMode(
+    userId: $userId
+    channel: $channel
+    reason: $reason
+    userChoice: $userChoice
+  ) {
     ...UserDeliveryPreference
   }
 }
+
 
 mutation ConfirmDeliverySuggestion($id: String!) {
   confirmDeliverySuggestion(id: $id)
@@ -199,6 +208,7 @@ mutation SetDeliveryModeForAudience(
   setDeliveryModeForAudience(audience: $audience, channel: $channel) {
     changed
     skippedWithoutAddress
+    skippedUserChoice
   }
 }
 

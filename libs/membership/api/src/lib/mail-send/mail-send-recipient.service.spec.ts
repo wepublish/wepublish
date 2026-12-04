@@ -64,6 +64,20 @@ describe('MailSendRecipientService', () => {
       ).toBe(14);
     });
 
+    it('narrows the people further when asked to', async () => {
+      const prisma = { user: { count: vi.fn(async () => 2) } };
+      const also = { deliveryPreference: { is: { channel: 'letter' } } };
+
+      await makeService(prisma).countUsers(
+        { base: MailRecipientBase.allUsers },
+        also as any
+      );
+
+      expect(
+        (prisma.user.count as Mock).mock.calls[0][0].where.AND
+      ).toContainEqual(also);
+    });
+
     it('counts distinct owners for a subscription audience', async () => {
       // Someone with two matching subscriptions is two mails but one person.
       const prisma = { user: { count: vi.fn(async () => 6) } };

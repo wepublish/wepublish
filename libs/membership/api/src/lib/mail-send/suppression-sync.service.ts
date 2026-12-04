@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { EmailQualityEventSource, PrismaClient } from '@prisma/client';
 import { MailContext, MailQualitySignal } from '@wepublish/mail/api';
+import { isProviderLoaded } from '@wepublish/utils/api';
 
 const CHUNK = 1000;
 
@@ -9,6 +10,8 @@ export interface SuppressionSyncResult {
   listed: number;
   /** Addresses recorded tonight; the rest were known already. */
   recorded: number;
+  /** No mail provider is set up, so there was nobody to ask. */
+  skipped?: true;
 }
 
 /**
@@ -30,8 +33,8 @@ export class SuppressionSyncService {
   async syncSuppressions(): Promise<SuppressionSyncResult> {
     const provider = this.mailContext.mailProvider;
 
-    if (!provider) {
-      return { listed: 0, recorded: 0 };
+    if (!isProviderLoaded(provider)) {
+      return { listed: 0, recorded: 0, skipped: true };
     }
 
     try {

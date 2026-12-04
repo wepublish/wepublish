@@ -35,6 +35,10 @@ import {
 } from '../testing/crowdfunding-queries';
 import { CreateCrowdfundingForm } from './create-crowdfunding-form';
 
+// Fills the whole form key by key: under two seconds alone, but CI runs six
+// projects at once per shard, where it took more than the default 15 s.
+const JOURNEY_TIMEOUT = 60_000;
+
 const requiredError = 'form.errors.required';
 
 const sent = vi.fn<(variables: CreateCrowdfundingMutationVariables) => void>();
@@ -220,52 +224,56 @@ describe('CreateCrowdfundingForm', () => {
     expect(await screen.findByText('toast.createdSuccess')).toBeInTheDocument();
   });
 
-  it('creates a crowdfunding with every field filled and returns to the list on save and close', async () => {
-    const { user, currentPath } = renderCreate();
+  it(
+    'creates a crowdfunding with every field filled and returns to the list on save and close',
+    async () => {
+      const { user, currentPath } = renderCreate();
 
-    await user.type(name(), 'Rettet die Zeitung');
-    await user.type(additionalSubscriptions(), '25');
-    await pickMemberPlan(user, 'Monatsabo');
-    await pickMemberPlan(user, 'Jahresabo');
-    await user.keyboard('{Escape}');
-    await typeDate(
-      user,
-      /^crowdfunding\.form\.countSubscriptionsFrom/,
-      '01.01.2026 08:00'
-    );
-    await typeDate(
-      user,
-      /^crowdfunding\.form\.countSubscriptionsUntil/,
-      '31.03.2026 18:30'
-    );
-    await user.click(addGoal());
-    await user.click(addGoal());
-    await user.type(goalTitles()[0], 'Basis');
-    await user.clear(goalAmounts()[0]);
-    await user.type(goalAmounts()[0], '300');
-    await user.type(goalTitles()[1], 'Ausbau');
-    await user.type(goalDescriptions()[1], 'Eine zweite Stelle');
-    await user.clear(goalAmounts()[1]);
-    await user.type(goalAmounts()[1], '500');
-    await user.click(saveAndCloseButton());
+      await user.type(name(), 'Rettet die Zeitung');
+      await user.type(additionalSubscriptions(), '25');
+      await pickMemberPlan(user, 'Monatsabo');
+      await pickMemberPlan(user, 'Jahresabo');
+      await user.keyboard('{Escape}');
+      await typeDate(
+        user,
+        /^crowdfunding\.form\.countSubscriptionsFrom/,
+        '01.01.2026 08:00'
+      );
+      await typeDate(
+        user,
+        /^crowdfunding\.form\.countSubscriptionsUntil/,
+        '31.03.2026 18:30'
+      );
+      await user.click(addGoal());
+      await user.click(addGoal());
+      await user.type(goalTitles()[0], 'Basis');
+      await user.clear(goalAmounts()[0]);
+      await user.type(goalAmounts()[0], '300');
+      await user.type(goalTitles()[1], 'Ausbau');
+      await user.type(goalDescriptions()[1], 'Eine zweite Stelle');
+      await user.clear(goalAmounts()[1]);
+      await user.type(goalAmounts()[1], '500');
+      await user.click(saveAndCloseButton());
 
-    await waitFor(() => expect(sent).toHaveBeenCalledTimes(1));
-    expect(wireFormat(sent.mock.calls[0][0])).toStrictEqual({
-      input: {
-        name: 'Rettet die Zeitung',
-        goalType: 'Subscription',
-        additionalRevenue: 25,
-        memberPlans: [{ id: 'plan-monthly' }, { id: 'plan-yearly' }],
-        countSubscriptionsFrom: '2026-01-01T08:00:00.000Z',
-        countSubscriptionsUntil: '2026-03-31T18:30:00.000Z',
-        goals: [
-          { title: 'Basis', description: '', amount: 300 },
-          { title: 'Ausbau', description: 'Eine zweite Stelle', amount: 500 },
-        ],
-      },
-    });
-    await waitFor(() => expect(currentPath()).toBe('/crowdfundings'));
-  });
+      await waitFor(() => expect(sent).toHaveBeenCalledTimes(1));
+      expect(wireFormat(sent.mock.calls[0][0])).toStrictEqual({
+        input: {
+          name: 'Rettet die Zeitung',
+          goalType: 'Subscription',
+          additionalRevenue: 25,
+          memberPlans: [{ id: 'plan-monthly' }, { id: 'plan-yearly' }],
+          countSubscriptionsFrom: '2026-01-01T08:00:00.000Z',
+          countSubscriptionsUntil: '2026-03-31T18:30:00.000Z',
+          goals: [
+            { title: 'Basis', description: '', amount: 300 },
+            { title: 'Ausbau', description: 'Eine zweite Stelle', amount: 500 },
+          ],
+        },
+      });
+      await waitFor(() => expect(currentPath()).toBe('/crowdfundings'));
+    },
+    JOURNEY_TIMEOUT
+  );
 
   it('asks for every amount in CHF once the goals are measured in revenue', async () => {
     const { user } = renderCreate();

@@ -34,7 +34,12 @@ const permission = (granted: Permission) => ({
   ...granted,
 });
 
-const held = [CanCreateApiToken, CanGetApiTokens, CanRevokeApiToken, CanGetArticle];
+const held = [
+  CanCreateApiToken,
+  CanGetApiTokens,
+  CanRevokeApiToken,
+  CanGetArticle,
+];
 
 const session: AuthContextState = {
   session: {
@@ -147,7 +152,9 @@ function ApiTokenRoutes() {
 }
 
 function WithSession({ children }: { children: ReactNode }) {
-  return <AuthContext.Provider value={session}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={session}>{children}</AuthContext.Provider>
+  );
 }
 
 const renderApiTokens = (
@@ -304,7 +311,9 @@ describe('ApiTokenGenerateRoute', () => {
     expect(
       within(drawer()).getByText('apiTokenList.panels.tokenWarning')
     ).toBeInTheDocument();
-    expect(within(drawer()).queryByTestId('saveButton')).not.toBeInTheDocument();
+    expect(
+      within(drawer()).queryByTestId('saveButton')
+    ).not.toBeInTheDocument();
     expect(
       within(drawer()).queryByRole('textbox', {
         name: 'apiTokenList.panels.name*',

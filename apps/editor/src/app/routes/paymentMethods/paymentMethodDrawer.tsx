@@ -35,7 +35,10 @@ function usePaymentProviderField() {
   const providers = data?.paymentProviders ?? noProviders;
 
   return {
-    options: providers.map(({ id, name }) => ({ value: id, label: name ?? id })),
+    options: providers.map(({ id, name }) => ({
+      value: id,
+      label: name ?? id,
+    })),
     disabled: loading,
     helperText:
       error === undefined ? undefined : <>{humanizeError(error, t)}</>,

@@ -27,6 +27,4 @@ function PeriodAmount() {
   );
 }
 
-export const PeriodAmountField = fieldComponent<number | null>()(
-  PeriodAmount
-);
+export const PeriodAmountField = fieldComponent<number | null>()(PeriodAmount);
