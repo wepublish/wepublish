@@ -3,7 +3,7 @@ import { FullFlexAlignmentFragment } from '@wepublish/website/api';
 import { BuilderTeaserSlotsBlockProps } from '@wepublish/website/builder';
 import { allPass } from 'ramda';
 
-import { TsriTeaserType } from '../teasers/tsri-base-teaser';
+import { TsriTeaserType } from '../teasers/tsri-teaser-type';
 import { TsriLayoutType } from './tsri-layout';
 import { TeaserLayoutWrapper, TeaserSlots } from './tsri-layout';
 
