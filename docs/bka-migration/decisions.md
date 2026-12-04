@@ -3795,14 +3795,10 @@ event reachable by whoever typed it in, which BKa never wanted.
 - `OrganizationMember` gets a role, and `event-scope.ts` checks the role instead of plain membership.
   `CanPublishEvent` no longer decides who publishes inside an organisation; the role does.
 - The owner branch of D35 goes, except for D101's events.
-- **Import (slice G).** Karl, 2026-12-04: the organisation's chief editor becomes owner, everyone
-  else member. BKa stores no such title. Its closest marker is the account type
-  (`bka-09-admin-feature-inventory.md`, user types): the main "Admin-Konto", the one that set up the
-  organisation (`config.org_creation` is `needed` or `done`), becomes **owner**; "Zusätzliches
-  Admin-Konto" (`org_creation = ignored`) becomes **member**. The "Chef-Verwalter/in" tick
-  (`ROLE_ADMIN`, 30 users) is BKa staff, not a role inside an organisation, and maps to `agenda-admin`
-  as before. An organisation whose members are all additional accounts gets no owner; BKa staff assign
-  one. Awaiting Karl's confirmation of this mapping.
+- **Import (slice G).** Karl, 2026-12-04: users with BKa's "Chef-Verwalter/in" tick (`ROLE_ADMIN`,
+  30 users, `bka-09-admin-feature-inventory.md`) become **owner** of every organisation they belong
+  to; everyone else becomes **member**. They also keep the `agenda-admin` role they map to today. An
+  organisation without such a user gets no owner; BKa staff assign one.
 - API keys should ideally belong to the organisation too. Karl: leave that out for now. Today a key
   is bound to an organisation and stops working when its creator leaves (D97).
 
