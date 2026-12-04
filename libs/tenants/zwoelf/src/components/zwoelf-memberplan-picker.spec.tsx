@@ -65,7 +65,7 @@ describe('ZwoelfMemberPlanPicker', () => {
     const group = screen.getByRole('group', { name: 'Supporter-Abos' });
 
     expect(group).toHaveTextContent(
-      'Alle drei Supporter-Abos enthalten den Zugriff auf das Archiv (PDF)'
+      'Du willst Qualitäts-Fussballjournalismus mit einem Zustupf unterstützen? Als Nummer ZWÖLF bekommst du Zugang zum gesamten Heftarchiv (PDF), persönliche Einladungen zu Anlässen sowie in unregelmässigen Abständen kleine Präsente aus der ZWÖLF-Redaktion.'
     );
     expect(
       within(group).getByLabelText('#12 - Fankurve', { exact: false })
