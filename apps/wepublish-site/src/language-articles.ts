@@ -1,5 +1,6 @@
 import { ApolloClient } from '@apollo/client';
 import { useQuery } from '@apollo/client/react';
+import { languageOf } from '@wepublish/tenant/wepublish-site';
 import {
   ArticleListDocument,
   TagDocument,
@@ -8,12 +9,12 @@ import {
 import { useRouter } from 'next/router';
 
 /**
- * Every article has the tag of its language ("de" or "fr"), so the API pages
+ * Every article has the tag of its language ("de", "fr" or "en"), so the API pages
  * the articles of one language itself. Without a language in the address the
  * site is German.
  */
 export const languageTagVariables = (locale: string | undefined) => ({
-  tag: locale === 'fr' ? 'fr' : 'de',
+  tag: languageOf(locale),
   type: TagType.Article,
 });
 

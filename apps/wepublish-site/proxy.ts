@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-const locales = ['de', 'fr'];
+const locales = ['de', 'fr', 'en'];
 
 const isDocumentRequest = (request: NextRequest): boolean =>
   request.headers.get('sec-fetch-dest') === 'document' ||

@@ -22,6 +22,12 @@ describe('page language', () => {
     expect(i18next.t('article.share')).toBe('Teilen');
   });
 
+  it('switches to English on an English page', () => {
+    syncPageLanguage(i18next, 'en');
+
+    expect(i18next.language).toBe('en');
+  });
+
   it('falls back to German without a language in the address', () => {
     syncPageLanguage(i18next, 'fr');
     syncPageLanguage(i18next, 'default');

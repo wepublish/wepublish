@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Article, Page } from '@prisma/client';
 import { URLAdapter } from './url-adapter';
 
-const locales = ['de', 'fr'];
+const locales = ['de', 'fr', 'en'];
 
 @Injectable()
 export class WepublishSiteURLAdapter extends URLAdapter {

@@ -1,5 +1,5 @@
 import { format, isSameDay, isSameMonth, isSameYear } from 'date-fns';
-import { de, fr } from 'date-fns/locale';
+import { de, enGB, fr } from 'date-fns/locale';
 import { toZonedTime } from 'date-fns-tz';
 import i18next from 'i18next';
 
@@ -32,13 +32,26 @@ const styles = {
       minutes ? `${hours}h${minutes}` : `${hours}h`,
     hours: (times: string) => times,
   },
+  en: {
+    locale: enGB,
+    date: 'd MMMM yyyy',
+    paddedDate: 'd MMMM yyyy',
+    dateTime: (date: string, time: string) => `${date} at ${time}`,
+    clock: 'HH:mm',
+    day: 'EEEE, d MMMM yyyy',
+    dayOfMonth: 'd',
+    dayMonth: 'd MMMM',
+    time: (hours: string, minutes?: string) => `${hours}:${minutes ?? '00'}`,
+    hours: (times: string) => times,
+  },
 };
 
 /**
  * The language of the page, which the app keeps in sync with the route. The
  * date-fns locale is always passed explicitly, the app pins its default to German.
  */
-const currentStyle = () => (i18next.language === 'fr' ? styles.fr : styles.de);
+const currentStyle = () =>
+  styles[i18next.language as keyof typeof styles] ?? styles.de;
 
 /** The site shows every time as it is in Switzerland, wherever it is rendered */
 export const siteTimeZone = 'Europe/Zurich';
