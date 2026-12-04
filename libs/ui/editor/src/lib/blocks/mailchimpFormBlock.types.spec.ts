@@ -228,6 +228,20 @@ describe('Mailchimp form block mapping', () => {
       expect(input.mailchimpForm).not.toHaveProperty('lists');
     });
 
+    it('should keep the title and lead through a round trip', () => {
+      const query = queryBlock() as unknown as Record<string, unknown>;
+      const value = blockForQueryBlock({
+        ...query,
+        title: 'Newsletter abonnieren',
+        lead: 'Zwei Mal im Monat',
+      } as unknown as FullBlockFragment);
+
+      expect(mapBlockValueToBlockInput(value).mailchimpForm).toMatchObject({
+        title: 'Newsletter abonnieren',
+        lead: 'Zwei Mal im Monat',
+      });
+    });
+
     it('should survive a round trip', () => {
       const value = blockForQueryBlock(queryBlock());
       const input = mapBlockValueToBlockInput(value);

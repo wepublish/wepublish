@@ -690,6 +690,8 @@
         "interestsPlaceholder": "Select interests",
         "autoFocus": "Autofocus",
         "doubleOptIn": "Double opt-in",
+        "title": "Title",
+        "lead": "Text",
         "submitButtonLabel": "Registration button label",
         "buttonColor": "Button color",
         "buttonFontColor": "Button font color",

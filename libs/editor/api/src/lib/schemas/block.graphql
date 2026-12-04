@@ -351,6 +351,8 @@ fragment BlockWithoutTeaser on BlockContent {
     doubleOptIn
     buttonColor
     buttonFontColor
+    title
+    lead
     submitButtonLabel
     successUrl
     steps {

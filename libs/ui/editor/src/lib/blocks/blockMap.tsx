@@ -361,6 +361,8 @@ export const BlockMap: BlockMapForValue<BlockValue> = {
       buttonColor: '#ffd60a',
       buttonFontColor: '#000000',
       submitButtonLabel: '',
+      title: '',
+      lead: '',
       steps: [
         {
           skipIfFieldsFilled: [],
