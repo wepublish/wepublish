@@ -1418,6 +1418,11 @@ type DeliveryModeAudiencePreview {
   """How the people split by email segment."""
   segments: [MailSegmentCount!]!
 
+  """
+  People who asked for another channel themselves; a bulk switch leaves them alone.
+  """
+  userChoiceCount: Int!
+
   """People in the audience."""
   userCount: Int!
 
@@ -1441,6 +1446,9 @@ type DeliveryModeBulkChangeModel {
   channel: MailChannel!
   createdAt: DateTime!
   id: String!
+
+  """People left on the channel they asked for themselves."""
+  skippedUserChoice: Int!
   skippedWithoutAddress: Int!
 
   """People the filter matched."""
@@ -1449,6 +1457,9 @@ type DeliveryModeBulkChangeModel {
 
 type DeliveryModeBulkResult {
   changed: Int!
+
+  """People left on the channel they asked for themselves."""
+  skippedUserChoice: Int!
   skippedWithoutAddress: Int!
 }
 
@@ -1458,6 +1469,7 @@ manual: set by an admin, final until an admin changes it. suggestion: set by con
 enum DeliveryPreferenceOrigin {
   manual
   suggestion
+  userChoice
 }
 
 type DeliverySuggestionConfirmAllResult {
@@ -5002,7 +5014,7 @@ type Mutation {
   sendWebsiteLogin(email: String!): String!
 
   """
-  Switch everyone in an audience; letters skip people without a usable address
+  Switch everyone in an audience; people who asked for another channel themselves are skipped, and letters skip people without a usable address
   """
   setDeliveryModeForAudience(audience: MailAudienceInput!, channel: MailChannel!): DeliveryModeBulkResult!
 
@@ -5017,7 +5029,16 @@ type Mutation {
   setSubscriptionFlowActive(active: Boolean!, id: String!): [SubscriptionFlowModel!]!
 
   """Switch a user between mailed and printed subscription mails"""
-  setUserDeliveryMode(channel: MailChannel!, reason: String, userId: String!): UserDeliveryPreferenceModel!
+  setUserDeliveryMode(
+    channel: MailChannel!
+    reason: String
+
+    """
+    Whether the person asked for this channel themselves; such a channel is never suggested away and a bulk switch leaves it alone
+    """
+    userChoice: Boolean
+    userId: String!
+  ): UserDeliveryPreferenceModel!
 
   """
   Ask the mail provider and the letter provider for the current delivery state of mails and letters that are still open. Complements the provider webhooks, which are not reachable in local development.

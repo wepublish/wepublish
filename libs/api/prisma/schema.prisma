@@ -3064,6 +3064,9 @@ enum DeliveryPreferenceOrigin {
   manual
   /// Set by confirming a suggestion; may be suggested back.
   suggestion
+  /// The person asked for this channel; final like `manual`, and a bulk
+  /// switch leaves it alone.
+  userChoice
 }
 
 /// How automated subscription mails reach this user. No row means mail.
@@ -3104,6 +3107,8 @@ model DeliveryModeBulkChange {
   userCount             Int
   changed               Int
   skippedWithoutAddress Int
+  /// People left on the channel they asked for themselves.
+  skippedUserChoice     Int @default(0)
 
   changedByUserId String?
   changedBy       User?   @relation("DeliveryModeBulkChangedBy", fields: [changedByUserId], references: [id], onDelete: SetNull)
