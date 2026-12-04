@@ -135,8 +135,10 @@ export function FormBody() {
       section.modes === undefined || section.modes.includes(controller.mode)
   );
   const wide =
-    controller.view.layout === 'cards' ||
-    shown.some(section => section.placement === 'aside');
+    shown.some(section => section.placement === 'below') ? 'full' : (
+      controller.view.layout === 'cards' ||
+      shown.some(section => section.placement === 'aside')
+    );
 
   return (
     <Body data-wide={wide}>

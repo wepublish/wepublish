@@ -81,7 +81,7 @@ table, one place.
   anything and say exactly what is lost.
 - **"Why is my GraphQL type missing?"** → almost always a stale
   `schema-v2.graphql`. Start the API to regenerate it, then `pnpm run generate-api`.
-  See [gotchas.md](gotchas.md).
+  See [graphql-prisma.md](graphql-prisma.md).
 - **"Is my setup healthy?"** → `docker ps` (database + storage + dragonfly up?), then check the
   service ports. Do not start services to answer this.
 

@@ -1,3 +1,15 @@
+---
+paths:
+  - "docker/**"
+  - "Dockerfile"
+  - "docker-compose.yml"
+  - ".github/**"
+  - "apps/*/package.json"
+  - "pnpm-workspace.yaml"
+  - "helm/**"
+  - "deployment/**"
+---
+
 # Infrastructure
 
 ## Cloud & Hosting
@@ -84,7 +96,7 @@ serves all media. Terraform in `application-configuration` creates a user
 three variables through `DragonflyModule` + `MediaLinkCacheModule` for its link
 cache (`media:links`, `media:rejected-variants` and `media:generations`; misses stay per pod) and caches per pod when
 they're unset; media are separated by key
-prefix ([gotchas.md](gotchas.md)), mirrored locally by `docker/dragonfly/users.acl`.
+prefix ([gotchas-api.md](gotchas-api.md)), mirrored locally by `docker/dragonfly/users.acl`.
 In production the api refuses `redis://` and verifies Dragonfly against the CA.
 It holds page data, articles/pages/authors/images and anonymous GraphQL
 answers — never sessions or integration settings. Production runs it without
