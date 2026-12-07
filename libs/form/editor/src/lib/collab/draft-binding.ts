@@ -509,6 +509,7 @@ export function bindDraft({
 
         meta.set('saved', { rev, by: doc.clientID });
       }, LOCAL);
+      void refresh();
     },
     destroy: () => {
       destroyed = true;

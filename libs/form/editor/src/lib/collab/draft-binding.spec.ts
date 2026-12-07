@@ -532,6 +532,34 @@ describe('bindDraft', () => {
       expect(b.form.getValues('name')).toBe('Gespeichert');
       expect(b.form.getFieldState('name').isDirty).toBe(false);
       expect(b.text('name').toString()).toBe('Gespeichert');
+      expect(a.form.getValues('name')).toBe('Gespeichert');
+      expect(a.form.getFieldState('name').isDirty).toBe(false);
+    });
+
+    it('leaves the saver clean when the server stored something else and nobody else is in the room', async () => {
+      let stored = textLoaded();
+      const a = setupText({ load: async () => stored });
+
+      edit(a.form, 'name', 'Gespeichert ');
+
+      stored = { ...textLoaded(), name: 'Gespeichert' };
+      act(() => {
+        a.form.resetDefaultValues(a.form.getValues());
+        a.binding.saved(a.form.getValues());
+      });
+
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      const doc = new Y.Doc();
+
+      link(a.doc, doc);
+
+      const c = setupText({ doc, values: stored, load: async () => stored });
+
+      expect(c.form.getValues('name')).toBe('Gespeichert');
+      expect(a.form.getFieldState('name').isDirty).toBe(false);
     });
 
     it('pushes an edit made before binding instead of reverting it', () => {
