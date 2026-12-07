@@ -6,6 +6,7 @@ import {
   EditorPlaceDocument,
   EditorPlaceFragment,
   EventRegionsDocument,
+  GintoEntriesDocument,
   TinyOrganizationListDocument,
   UpdatePlaceDocument,
 } from '@wepublish/editor/api';
@@ -43,6 +44,17 @@ const EQUILIBRE = {
   __typename: 'SensitiveDataOrganization',
   id: 'org-1',
   name: 'Equilibre',
+};
+
+const NUITHONIE_ENTRY = {
+  __typename: 'GintoEntry' as const,
+  entryId: 'entry-42',
+  name: 'Nuithonie',
+  address: 'Rue du Centre 7',
+  zip: '1752',
+  city: 'Villars-sur-Glâne',
+  detailUrl: 'https://www.ginto.guide/entries/entry-42',
+  pictograms: [{ Id: 1, Name: 'Rollstuhlgängig' }],
 };
 
 let place: EditorPlaceFragment;
@@ -90,6 +102,10 @@ beforeEach(() => {
       return {
         data: { organizations: { nodes: [EQUILIBRE], totalCount: 1 } },
       };
+    }
+
+    if (document === GintoEntriesDocument) {
+      return { data: { gintoEntries: [NUITHONIE_ENTRY] }, loading: false };
     }
 
     return { data: undefined, loading: false };
@@ -193,11 +209,10 @@ describe('EditVenue', () => {
     ).toBeInTheDocument();
   });
 
-  it('groups the accessibility self-declaration and keeps ProInfirmis read-only', async () => {
+  it('groups the accessibility self-declaration and shows the Ginto data read-only', async () => {
     place = testPlace({
-      proInfirmisIdSource: 'poi-42',
-      proInfirmisDetailUrl: 'https://www.ginto.guide/entries/42',
-      proInfirmisPictograms: ['Rollstuhlgerecht'],
+      gintoEntryId: 'entry-42',
+      gintoEntry: NUITHONIE_ENTRY,
     });
     renderEdit();
     await nameField();
@@ -214,7 +229,46 @@ describe('EditVenue', () => {
     ).toBeChecked();
     expect(
       screen.getByRole('link', { name: /agenda.venues.proInfirmis.open/ })
-    ).toHaveAttribute('href', 'https://www.ginto.guide/entries/42');
+    ).toHaveAttribute('href', 'https://www.ginto.guide/entries/entry-42');
+    expect(
+      screen.getByRole('combobox', { name: 'agenda.venues.form.gintoEntry' })
+    ).toHaveValue('Nuithonie, Villars-sur-Glâne');
+  });
+
+  it('links the venue to a Ginto entry found by its name', async () => {
+    renderEdit();
+    await nameField();
+
+    const picker = screen.getByRole('combobox', {
+      name: 'agenda.venues.form.gintoEntry',
+    });
+
+    picker.focus();
+    fireEvent.change(picker, { target: { value: 'Nuit' } });
+    fireEvent.click(await screen.findByRole('option', { name: /Nuithonie/ }));
+    fireEvent.click(screen.getByTestId('saveButton'));
+
+    await waitFor(() => expect(updatePlace).toHaveBeenCalled());
+    expect(updatePlace.mock.calls[0][0].variables).toEqual(
+      expect.objectContaining({ gintoEntryId: 'entry-42' })
+    );
+    expect(mockedUseQuery).toHaveBeenCalledWith(
+      GintoEntriesDocument,
+      expect.objectContaining({ variables: { search: 'Nuit' }, skip: false })
+    );
+  });
+
+  it('keeps a link whose entry Ginto cannot answer for right now', async () => {
+    place = testPlace({ gintoEntryId: 'entry-42', gintoEntry: null });
+    renderEdit();
+    await nameField();
+
+    fireEvent.click(screen.getByTestId('saveButton'));
+
+    await waitFor(() => expect(updatePlace).toHaveBeenCalled());
+    expect(updatePlace.mock.calls[0][0].variables).toEqual(
+      expect.objectContaining({ gintoEntryId: 'entry-42' })
+    );
   });
 
   it('saves the venue with its organisation and flags', async () => {
@@ -375,6 +429,7 @@ describe('EditVenue saving', () => {
       wheelchairAccessible: true,
       wheelchairAccessibleParking: false,
       wheelchairAccessibleToilets: true,
+      gintoEntryId: null,
     });
   });
 
@@ -420,6 +475,7 @@ describe('CreateVenue', () => {
       wheelchairAccessible: false,
       wheelchairAccessibleParking: false,
       wheelchairAccessibleToilets: false,
+      gintoEntryId: null,
     });
   });
 

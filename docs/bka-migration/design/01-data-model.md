@@ -720,9 +720,8 @@ model Place {
   wheelchairAccessibleToilets  Boolean @default(false)
   wheelchairAccessibleParking  Boolean @default(false)
 
-  proInfirmisIdSource   String?
-  proInfirmisDetailUrl  String?
-  proInfirmisPictograms Json?     // D7 — legacy numeric rating ids
+  proInfirmisIdSource   String?   // legacy ZUERST id, read-only (D104)
+  gintoEntryId          String?   // D104 — link to the Ginto entry
 
   regionId       String?
   region         Region?       @relation(fields: [regionId], references: [id], onDelete: Restrict)
@@ -746,7 +745,11 @@ nothing in BKa, and every field is in BKa's item groups
 event may be filed at (`selectablePlacesWhere`), and the server enforces that on `createEvent` and
 `updateEvent`. Writes reuse the organisation permissions ([D55](../decisions.md#d55--place-writes-reuse-the-organisation-permissions), §13).
 
-`proInfirmisPictograms` keeps the legacy numeric ids even though we sync from Ginto
+**As built ([D104](../decisions.md#d104--ginto-is-read-through-the-wepublish-api-on-demand-cached-in-dragonfly)),**
+the place stores only `gintoEntryId`; `proInfirmisPictograms` and `proInfirmisDetailUrl` are
+GraphQL fields resolved from Ginto through the API cache, not columns.
+
+`proInfirmisPictograms` keeps the legacy numeric ids even though we read from Ginto
 ([D7](../decisions.md)), because those ids were part of BKa's public API contract. That contract is
 switched off at cutover ([D31](../decisions.md)), so whether the ids are still wanted is an open
 question. The Ginto string `key` → numeric id mapping ports with the integration. GraphQL exposes

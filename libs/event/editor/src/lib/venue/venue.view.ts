@@ -27,6 +27,7 @@ export const venueView = formView(venueSchema, {
           ],
           title: 'agenda.venues.form.accessibility',
         },
+        'gintoEntry',
       ],
     },
     {

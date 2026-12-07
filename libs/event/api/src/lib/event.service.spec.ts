@@ -31,6 +31,7 @@ import { SortOrder } from '@wepublish/utils/api';
 import { EventDataloaderService } from './event-dataloader.service';
 import { EventContentInput, EventInput, EventSort } from './event.model';
 import { createEventOrder, EventService } from './event.service';
+import { GintoService } from './ginto/ginto.service';
 
 const NOW = new Date('2026-10-23T10:00:00.000Z');
 
@@ -212,6 +213,9 @@ const setup = async () => {
   };
 
   const dataloader = { prime: vi.fn() };
+  const ginto = {
+    placeIdsWithPictograms: vi.fn().mockResolvedValue(['place-1']),
+  };
 
   const module = await Test.createTestingModule({
     providers: [
@@ -219,10 +223,17 @@ const setup = async () => {
       { provide: PrismaClient, useValue: prisma },
       { provide: PublicContentCacheInvalidator, useValue: cache },
       { provide: EventDataloaderService, useValue: dataloader },
+      { provide: GintoService, useValue: ginto },
     ],
   }).compile();
 
-  return { service: module.get(EventService), prisma, cache, dataloader };
+  return {
+    service: module.get(EventService),
+    prisma,
+    cache,
+    dataloader,
+    ginto,
+  };
 };
 
 const existing = (prisma: any, overrides: Partial<Event> = {}, extra = {}) =>
@@ -1328,6 +1339,46 @@ describe('EventService.getEvents search and filters', () => {
       ],
     });
     expect(prisma.event.count.mock.calls[0][0].where).toEqual(where);
+  });
+});
+
+describe('EventService accessibility filter', () => {
+  it('narrows the events to the places whose Ginto entry has a pictogram', async () => {
+    const { service, prisma, ginto } = await setup();
+
+    await service.getEvents(
+      { filter: { accessibilityProInfirmis: [8, 10] } },
+      undefined,
+      false
+    );
+
+    expect(ginto.placeIdsWithPictograms).toHaveBeenCalledWith([8, 10]);
+    expect(prisma.event.findMany.mock.calls[0][0].where.AND).toContainEqual({
+      placeId: { in: ['place-1'] },
+    });
+  });
+
+  it('narrows the agenda the same way', async () => {
+    const { service, prisma } = await setup();
+
+    await service.getAgenda(
+      { filter: { accessibilityProInfirmis: [8] } },
+      undefined,
+      false
+    );
+
+    expect(
+      prisma.occurrence.findMany.mock.calls[0][0].where.AND[0].event.is.AND[0]
+        .AND
+    ).toContainEqual({ placeId: { in: ['place-1'] } });
+  });
+
+  it('asks Ginto nothing without the filter', async () => {
+    const { service, ginto } = await setup();
+
+    await service.getEvents({}, undefined, false);
+
+    expect(ginto.placeIdsWithPictograms).not.toHaveBeenCalled();
   });
 });
 

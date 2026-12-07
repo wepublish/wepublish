@@ -21,6 +21,7 @@ import {
   visiblePlacesWhere,
 } from '../event-scope';
 import { geoBoundingBoxWhere } from '../geo-bounding-box';
+import { GintoService } from '../ginto/ginto.service';
 import { assertValidLocation } from '../location-rules';
 import { PlaceDataloaderService } from './place-dataloader.service';
 import {
@@ -76,7 +77,8 @@ export const createPlaceFilter = (
 export class PlaceService {
   constructor(
     private prisma: PrismaClient,
-    private publicContentCache: PublicContentCacheInvalidator
+    private publicContentCache: PublicContentCacheInvalidator,
+    private ginto: GintoService
   ) {}
 
   @PrimeDataLoader(PlaceDataloaderService)
@@ -332,6 +334,16 @@ export class PlaceService {
           `Organization ${input.organizationId} does not exist.`
         );
       }
+    }
+
+    if (
+      input.gintoEntryId != null &&
+      input.gintoEntryId !== existing?.gintoEntryId &&
+      !(await this.ginto.entry(input.gintoEntryId))
+    ) {
+      throw new BadRequestException(
+        `Ginto entry ${input.gintoEntryId} was not found in Ginto.`
+      );
     }
 
     if (input.slug != null) {

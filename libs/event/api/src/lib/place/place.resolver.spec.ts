@@ -18,6 +18,7 @@ import {
 import request from 'supertest';
 import { OrganizationDataloaderService } from '../organization/organization-dataloader.service';
 import { RegionDataloader } from '../taxonomy/event-taxonomy.dataloader';
+import { GintoService } from '../ginto/ginto.service';
 import { PlaceResolver } from './place.resolver';
 import { PlaceService } from './place.service';
 
@@ -80,8 +81,7 @@ const place = {
   wheelchairAccessibleToilets: false,
   wheelchairAccessibleParking: false,
   proInfirmisIdSource: null,
-  proInfirmisDetailUrl: null,
-  proInfirmisPictograms: [1, 4],
+  gintoEntryId: 'entry-1',
   regionId: 'region-1',
   organizationId: 'org-a',
   legacyId: BigInt(7),
@@ -118,6 +118,9 @@ describe('PlaceResolver authorisation wiring', () => {
         'region',
         'organization',
         'viewerCan',
+        'gintoEntry',
+        'proInfirmisDetailUrl',
+        'proInfirmisPictograms',
         ...MUTATIONS,
       ].sort()
     );
@@ -135,6 +138,8 @@ describe('PlaceResolver', () => {
   };
   const regions = { load: vi.fn() };
   const organizations = { load: vi.fn() };
+  const ginto = { entry: vi.fn() };
+  const PICTOGRAM = { Id: 1, Name: 'Rollstuhlgängig' };
 
   beforeAll(async () => {
     const module = await Test.createTestingModule({
@@ -152,6 +157,7 @@ describe('PlaceResolver', () => {
         { provide: PlaceService, useValue: service },
         { provide: RegionDataloader, useValue: regions },
         { provide: OrganizationDataloaderService, useValue: organizations },
+        { provide: GintoService, useValue: ginto },
       ],
     }).compile();
 
@@ -176,6 +182,15 @@ describe('PlaceResolver', () => {
       slug: 'bern',
       enabled: true,
     });
+    ginto.entry.mockResolvedValue({
+      entryId: 'entry-1',
+      name: 'Dampfzentrale',
+      address: 'Marzilistrasse 47',
+      zip: '3005',
+      city: 'Bern',
+      detailUrl: 'https://www.ginto.guide/entries/entry-1',
+      pictograms: [PICTOGRAM],
+    });
   });
 
   const send = (query: string, headers: Record<string, string> = {}) =>
@@ -190,6 +205,8 @@ describe('PlaceResolver', () => {
         capacity
         wheelchairAccessible
         proInfirmisPictograms
+        proInfirmisDetailUrl
+        gintoEntry { entryId name city }
         region { id name }
         organization { __typename id name }
       }
@@ -212,7 +229,9 @@ describe('PlaceResolver', () => {
       private: true,
       capacity: '400',
       wheelchairAccessible: true,
-      proInfirmisPictograms: [1, 4],
+      proInfirmisPictograms: [PICTOGRAM],
+      proInfirmisDetailUrl: 'https://www.ginto.guide/entries/entry-1',
+      gintoEntry: { entryId: 'entry-1', name: 'Dampfzentrale', city: 'Bern' },
       region: { id: 'region-1', name: 'Bern' },
       organization: {
         __typename: 'Organization',
@@ -226,6 +245,21 @@ describe('PlaceResolver', () => {
     );
     expect(regions.load).toHaveBeenCalledWith('region-1');
     expect(organizations.load).toHaveBeenCalledWith('org-a');
+  });
+
+  it('resolves no accessibility data for a place without a Ginto entry', async () => {
+    service.getPlace.mockResolvedValue({ ...place, gintoEntryId: null });
+
+    const res = await send(placeQuery).expect(200);
+
+    expect(res.body.data.place).toEqual(
+      expect.objectContaining({
+        proInfirmisPictograms: null,
+        proInfirmisDetailUrl: null,
+        gintoEntry: null,
+      })
+    );
+    expect(ginto.entry).not.toHaveBeenCalled();
   });
 
   it('hides a disabled organisation from the public and shows it to its members', async () => {

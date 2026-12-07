@@ -29,6 +29,7 @@ import {
   assertWithinHorizon,
 } from './event-input';
 import { createEventWhere, createOccurrenceWhere } from './event-filter';
+import { GintoService } from './ginto/ginto.service';
 import { eventSchedule, syncOccurrences } from './event-occurrences';
 import { searchEventIds } from './event-search';
 import {
@@ -196,8 +197,23 @@ export class EventService {
   constructor(
     private prisma: PrismaClient,
     private publicContentCache: PublicContentCacheInvalidator,
-    private eventDataloader: EventDataloaderService
+    private eventDataloader: EventDataloaderService,
+    private ginto: GintoService
   ) {}
+
+  private async accessibilityClauses(
+    filter: EventListArgs['filter']
+  ): Promise<Prisma.EventWhereInput[]> {
+    if (!filter?.accessibilityProInfirmis?.length) {
+      return [];
+    }
+
+    const placeIds = await this.ginto.placeIdsWithPictograms(
+      filter.accessibilityProInfirmis
+    );
+
+    return [{ placeId: { in: placeIds } }];
+  }
 
   @PrimeDataLoader(EventDataloaderService)
   async getEvent(
@@ -255,6 +271,7 @@ export class EventService {
         listScope(filter, session, editorMode),
         createEventWhere(filter, new Date()),
         ...(searchIds ? [{ id: { in: searchIds } }] : []),
+        ...(await this.accessibilityClauses(filter)),
       ],
     };
     const orderBy = createEventOrder(sort, order);
@@ -304,10 +321,14 @@ export class EventService {
       filter?.search,
       editorMode ? 'editor' : 'public'
     );
+    const narrowing = [
+      ...(searchIds ? [{ id: { in: searchIds } }] : []),
+      ...(await this.accessibilityClauses(filter)),
+    ];
     const where = createOccurrenceWhere(
       filter,
       new Date(),
-      searchIds ? { AND: [scope, { id: { in: searchIds } }] } : scope
+      narrowing.length ? { AND: [scope, ...narrowing] } : scope
     );
     const direction = graphQLSortOrderToPrisma(order);
 

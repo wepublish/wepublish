@@ -134,3 +134,5 @@ Key variables for local development (set via `.env` or docker-compose):
 | `CLOUDFLARE_ACCOUNT_ID` / `CLOUDFLARE_API_TOKEN` | — | Same fallback for a `cloudflare` pdf renderer |
 | `REDIS_URL` | `redis://wepublish-local:…@localhost:6379/0` | Dragonfly for shared caches and coordination (`@wepublish/dragonfly/api`, api), the page cache (websites) and the link cache (media); unset = all caching per replica |
 | `REDIS_KEY_PREFIX` | `wepublish-local` | Required with `REDIS_URL`; every key must start with it |
+| `GINTO_API_KEY` | — | Bearer key for the Ginto accessibility API (venue pictograms, `accessibilityProInfirmis`); unset = no Ginto calls, every Ginto field null |
+| `GINTO_API_URL` | `https://api.ginto.guide/graphql` | Ginto endpoint (test: `https://api.dev.ginto.guide/graphql`) |

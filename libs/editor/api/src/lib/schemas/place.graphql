@@ -72,9 +72,10 @@ fragment EditorPlace on Place {
     id
     name
   }
-  proInfirmisIdSource
-  proInfirmisDetailUrl
-  proInfirmisPictograms
+  gintoEntryId
+  gintoEntry {
+    ...GintoEntryOption
+  }
   wheelchairAccessible
   wheelchairAccessibleParking
   wheelchairAccessibleToilets
@@ -105,6 +106,7 @@ mutation CreatePlace(
   $private: Boolean
   $regionId: String
   $organizationId: String
+  $gintoEntryId: String
   $wheelchairAccessible: Boolean
   $wheelchairAccessibleParking: Boolean
   $wheelchairAccessibleToilets: Boolean
@@ -121,6 +123,7 @@ mutation CreatePlace(
     private: $private
     regionId: $regionId
     organizationId: $organizationId
+    gintoEntryId: $gintoEntryId
     wheelchairAccessible: $wheelchairAccessible
     wheelchairAccessibleParking: $wheelchairAccessibleParking
     wheelchairAccessibleToilets: $wheelchairAccessibleToilets
@@ -142,6 +145,7 @@ mutation UpdatePlace(
   $private: Boolean
   $regionId: String
   $organizationId: String
+  $gintoEntryId: String
   $wheelchairAccessible: Boolean
   $wheelchairAccessibleParking: Boolean
   $wheelchairAccessibleToilets: Boolean
@@ -159,6 +163,7 @@ mutation UpdatePlace(
     private: $private
     regionId: $regionId
     organizationId: $organizationId
+    gintoEntryId: $gintoEntryId
     wheelchairAccessible: $wheelchairAccessible
     wheelchairAccessibleParking: $wheelchairAccessibleParking
     wheelchairAccessibleToilets: $wheelchairAccessibleToilets
@@ -170,5 +175,21 @@ mutation UpdatePlace(
 mutation DeletePlace($id: String!) {
   deletePlace(id: $id) {
     id
+  }
+}
+
+fragment GintoEntryOption on GintoEntry {
+  entryId
+  name
+  address
+  zip
+  city
+  detailUrl
+  pictograms
+}
+
+query GintoEntries($search: String!) {
+  gintoEntries(search: $search) {
+    ...GintoEntryOption
   }
 }

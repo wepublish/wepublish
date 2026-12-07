@@ -14,7 +14,10 @@ import {
 } from '@wepublish/authentication/api';
 import { CanUpdateOrganization } from '@wepublish/permissions';
 import { Permissions } from '@wepublish/permissions/api';
+import { GraphQLJSON } from 'graphql-type-json';
 import { canSeeOrganization, placeViewerPermissions } from '../event-scope';
+import { GintoEntry } from '../ginto/ginto.model';
+import { GintoService } from '../ginto/ginto.service';
 import { OrganizationDataloaderService } from '../organization/organization-dataloader.service';
 import { BaseOrganization } from '../organization/organization.model';
 import { RegionDataloader } from '../taxonomy/event-taxonomy.dataloader';
@@ -37,7 +40,8 @@ export class PlaceResolver {
   constructor(
     private placeService: PlaceService,
     private regions: RegionDataloader,
-    private organizations: OrganizationDataloaderService
+    private organizations: OrganizationDataloaderService,
+    private ginto: GintoService
   ) {}
 
   @Public()
@@ -112,5 +116,20 @@ export class PlaceResolver {
   })
   public viewerCan(@Parent() place: PPlace, @CurrentUser() session: Session) {
     return placeViewerPermissions(session, place);
+  }
+
+  @ResolveField(() => GintoEntry, { nullable: true })
+  public gintoEntry(@Parent() { gintoEntryId }: PPlace) {
+    return gintoEntryId ? this.ginto.entry(gintoEntryId) : null;
+  }
+
+  @ResolveField(() => String, { nullable: true })
+  public async proInfirmisDetailUrl(@Parent() place: PPlace) {
+    return (await this.gintoEntry(place))?.detailUrl ?? null;
+  }
+
+  @ResolveField(() => GraphQLJSON, { nullable: true })
+  public async proInfirmisPictograms(@Parent() place: PPlace) {
+    return (await this.gintoEntry(place))?.pictograms ?? null;
   }
 }

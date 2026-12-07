@@ -571,3 +571,19 @@ the editor instead (see the We.Publish login below).
 - A `204`, an older One or One being down changes nothing: the last known
   state stays. `WEP_FEATURES=a,b` switches flags on locally or in review
   builds without One.
+
+## Accessibility (Ginto)
+
+Venue accessibility comes from the Ginto GraphQL API, the successor of Pro
+Infirmis' ZUERST (`libs/event/api/src/lib/ginto/`, BKa dossier D104). There is
+no sync job and no copy in the database: a `Place` stores only `gintoEntryId`,
+and `GintoService` reads the entry (`entry(entryId)`), the rating catalogue
+(`availableDefaultRatings`) and the editor's search (`entriesBySearch`) on
+demand through the shared `ginto` namespace of `NamespacedCache` (entries and
+ratings 24 h, searches 1 h; failures are never cached). `GINTO_API_KEY` switches
+it on, `GINTO_API_URL` points it at another endpoint.
+`Place.proInfirmisPictograms` keeps the ZUERST shape and its legacy numeric ids
+(`GINTO_RATING_LEGACY_IDS`, part of BKa's public contract), and the event filter
+`accessibilityProInfirmis` reads every linked venue's entry through the cache to
+find the matching places. Specs mock `fetch` or `GintoClient`; never call Ginto
+from a test.

@@ -321,6 +321,8 @@ organisation strings.
 
 ## D7 — ProInfirmis is in scope, and we build against Ginto
 
+> **Updated by [D104](#d104--ginto-is-read-through-the-wepublish-api-on-demand-cached-in-dragonfly), awaiting Karl's confirmation.** There is no sync: Ginto is read on demand through the API and cached in Dragonfly.
+
 > **Updated by [D34](#d34--in-situ-finishes-ginto-before-the-end-of-2026).** In Situ finishes Ginto in the old system before the end of 2026; We.Publish still builds its own integration.
 
 **Context.** `ACTIVATE_PROINFIRMIS=false` in the local compose file, which made it look
@@ -938,6 +940,8 @@ column that says so is clearer than a sentinel row that pretends otherwise.
 ---
 
 ## D21 — The Ginto branch is unfinished; the live API settles its two open questions
+
+> **Updated by [D104](#d104--ginto-is-read-through-the-wepublish-api-on-demand-cached-in-dragonfly), awaiting Karl's confirmation.** The three defects are checked there; places link by Ginto `entryId`, so the source key no longer matters.
 
 > **Updated by [D34](#d34--in-situ-finishes-ginto-before-the-end-of-2026).** In Situ's finished integration replaces this branch as the reference.
 
@@ -3371,6 +3375,8 @@ instead of failing on save, as for events (D68).
 
 ## D88 — ProInfirmis data is shown read-only, without a sync time
 
+> **Updated by [D104](#d104--ginto-is-read-through-the-wepublish-api-on-demand-cached-in-dragonfly), awaiting Karl's confirmation.** The venue form now links the Ginto entry; the data read from it stays read-only, and there is no sync time to show.
+
 Implements design 3 §8 in part.
 
 **Status.** Built in slice F stage 6. Awaiting Karl's confirmation.
@@ -3939,6 +3945,81 @@ Supersedes [D32](#d32--the-public-submission-form-stays-it-creates-the-account-f
 
 ---
 
+## D104 — Ginto is read through the We.Publish API on demand, cached in Dragonfly
+
+Updates [D7](#d7--proinfirmis-is-in-scope-and-we-build-against-ginto),
+[D21](#d21--the-ginto-branch-is-unfinished-the-live-api-settles-its-two-open-questions),
+[D34](#d34--in-situ-finishes-ginto-before-the-end-of-2026) and
+[D88](#d88--proinfirmis-data-is-shown-read-only-without-a-sync-time).
+
+**Status.** Built 2026-12-08. Awaiting Karl's confirmation.
+
+**Context.** In Situ's finished integration (`901bd51`, `05c47b7` in the old app) copies the whole
+Ginto filter (246 requests, 12,267 entries, about 3.5 minutes) into a cache every night, normalises
+it back to the ZUERST shape keyed on the ZUERST origin id under `ch.proinfirmis.zuerst`, fills the
+place form's dropdown from that cache and writes the pictograms into `place.pro_infirmis_pictograms`
+when the form is saved. Karl, 2026-12-08: "it should go over the API of wepublish, it should cache
+on the API layer via redis. No need to do a daily job."
+
+**Decision.**
+- There is no sync job and no copy of Ginto in the database. A venue stores only its link,
+  `Place.gintoEntryId`, the Ginto `entryId` (a UUID). Everything else is read from Ginto when it is
+  asked for and cached in the shared namespace `ginto` (`NamespacedCache`, Dragonfly when
+  `REDIS_URL` is set): an entry for 24 hours, the rating catalogue for 24 hours, a search for one
+  hour. A failed or empty answer is never cached.
+- `Place.proInfirmisPictograms` and `Place.proInfirmisDetailUrl` keep their names and shape, but are
+  resolved from the linked entry: the legacy ZUERST objects (`Id`, `Name`, `NameFr`, `NameIt`,
+  `NameEn`, `LinkToPictogram`, `LinkToPictogramSvg`, `PictogramFileName`) with In Situ's map of 11
+  Ginto rating keys onto the legacy ids 1–17 (`GINTO_RATING_LEGACY_IDS`,
+  `libs/event/api/src/lib/ginto/ginto-legacy.ts`). The three Ginto ratings without a legacy id are
+  left out, as in In Situ. In Situ's extra `Key` field is not added, so the public shape stays the
+  ZUERST one. `Place.gintoEntry` (name, address, link, pictograms) is new, for the editor.
+- The two columns are dropped (migration `20261208120000_link_places_to_ginto`).
+  `proInfirmisIdSource` stays as a stored, read-only legacy field: nothing resolves it any more.
+- `accessibilityProInfirmis` keeps its legacy ids. `EventService` turns it into a `placeId IN (…)`
+  clause: it loads every place with a `gintoEntryId`, reads each entry through the cache and keeps
+  the places whose pictograms carry any requested id (`GintoService.placeIdsWithPictograms`).
+- The editor links a venue in the venue form (Accessibility section): an autocomplete over the new
+  query `gintoEntries(search)` (`CanUpdateOrganization`, Ginto's `entriesBySearch`, 20 hits, at
+  least two characters). The aside shows the linked entry's pictograms in the editor's language and
+  a link to Ginto, or says the entry cannot be read right now. `createPlace`/`updatePlace` refuse a
+  new `gintoEntryId` that Ginto does not know. A link whose entry Ginto cannot answer for keeps its
+  id in the form, so saving the venue does not unlink it.
+- Configuration: `GINTO_API_KEY` (required; without it nothing calls Ginto and every Ginto field is
+  null) and `GINTO_API_URL` (default `https://api.ginto.guide/graphql`). In Situ's
+  `GINTO_FILTER_ID`, `GINTO_SOURCE_KEY` and `ACTIVATE_GINTO` are not needed: an entry is read by its
+  own id and the search runs over all of Ginto.
+
+**D21's defects, checked.** The ratings query uses `description(locale:)` (In Situ fixed it too).
+The link is the Ginto UUID in a `text` column, so the `varchar(24)` problem cannot occur. The source
+key no longer matters, since nothing matches on origin ids; In Situ's code uses
+`ch.proinfirmis.zuerst`, but its README still documents the default as `zuerst`. A rating catalogue
+without a single legacy id is an error and is not cached, and HTTP or GraphQL errors throw instead of
+reading as "no data" (In Situ returns `[]` on every error). D21's live integration test is not
+built: the brief rules out network calls in specs.
+
+**Why.** Karl's call. It also removes In Situ's slowest part (the 3.5-minute full fetch and its
+cache) and the database copy that could drift from Ginto.
+
+**Consequences.**
+- The accessibility filter costs one cached read per linked venue on every filtered list. That is
+  cheap while few venues are linked (BKa has one, In Situ 58), but it grows with them, and on a cold
+  cache it is one Ginto request per linked venue. A venue whose entry Ginto cannot answer for drops
+  out of the filter until Ginto answers again. Storing the pictogram ids on the place would avoid
+  both; Karl chose not to store them.
+- Event and venue answers carry pictograms that may be up to 24 hours older than Ginto (plus the
+  5-minute public GraphQL cache).
+- BKa's and In Situ's stored links are ZUERST ids (`IdSource`, or after In Situ's
+  `Version20261029120000` the POI id). Ginto has no lookup by origin id (verified against the live
+  schema: `entry(entryId)`, `entriesBySearch`, `entriesByFilter`, `allEntries`, `nodes`), so a
+  migrated `proInfirmisIdSource` does not link anything by itself. The importer has to translate it
+  to a `gintoEntryId` once, by walking `entriesByFilter` with the D21 filter and matching
+  `sources[].originIds` of `ch.proinfirmis.zuerst`. Not built.
+- D88's "Last synced" has nothing to show: there is no sync. The aside says when the entry cannot be
+  read instead.
+
+---
+
 ## Open questions
 
 Recorded as they surface; resolved ones become decisions above.
@@ -4148,7 +4229,7 @@ Agenda-Admin stays a predefined role on every tenant ([D96](#d96--the-editor-rol
 21. [D87](#d87--organisations-and-venues-are-list-and-edit-records-gated-on-viewercan): who sees the Organisations and Venues screens, both lists starting on your own
     organisations, and members of an organisation (with `CanUpdateOrganization`) editing its tags,
     contacts and venues while partner, enabled and the member list stay with the agenda administrators.
-22. [D88](#d88--proinfirmis-data-is-shown-read-only-without-a-sync-time): no "Last synced" time until the Ginto sync adds one.
+22. [D88](#d88--proinfirmis-data-is-shown-read-only-without-a-sync-time): no "Last synced" time; [D104](#d104--ginto-is-read-through-the-wepublish-api-on-demand-cached-in-dragonfly) has no sync, so none comes.
 23. [D89](#d89--organisation-and-venue-limits-are-mirrored-in-the-editor): the name and postcode limits repeated in the editor, or moved to the schedule library.
 24. [D90](#d90--the-agenda-screens-were-audited-for-accessibility-what-was-fixed-and-what-belongs-to-the-house): the five shell findings left for a change of their own, above all the
     2.97:1 contrast of the theme's primary buttons.
@@ -4219,3 +4300,14 @@ Open, no decision needed, from this round:
   fixed on master by PR #3221 and reaches this branch with the next master merge.
 - No nx target type-checks spec files; `api-token.service.spec.ts` already has type errors that
   predate this round.
+
+Raised by [D104](#d104--ginto-is-read-through-the-wepublish-api-on-demand-cached-in-dragonfly) (Ginto on demand), each needs a yes or the change Karl wants:
+
+1. The accessibility filter reads every linked venue's entry through the cache on each filtered
+   list, and a venue whose entry Ginto cannot answer for drops out of it. Fine at today's numbers;
+   storing the pictogram ids on the place is the fallback if it is not.
+2. Cache times: entries and the rating catalogue 24 hours, searches one hour.
+3. `Place.proInfirmisDetailUrl` and `proInfirmisPictograms` are no longer columns (dropped with the
+   one migrated BKa test row); `proInfirmisIdSource` stays stored but resolves nothing.
+4. The BKa/In Situ importer has to translate stored ZUERST ids into `gintoEntryId` once, through
+   `entriesByFilter`. Not built.

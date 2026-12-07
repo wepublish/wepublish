@@ -17,6 +17,7 @@ import {
   CanUpdateOtherOrganizations,
 } from '@wepublish/permissions';
 import { SortOrder } from '@wepublish/utils/api';
+import { GintoService } from '../ginto/ginto.service';
 import { PlaceDataloaderService } from './place-dataloader.service';
 import { CreatePlaceInput, PlaceSort } from './place.model';
 import { PlaceService } from './place.service';
@@ -79,8 +80,7 @@ const placeRow = (overrides: Partial<Place> = {}): Place => ({
   wheelchairAccessibleToilets: false,
   wheelchairAccessibleParking: false,
   proInfirmisIdSource: null,
-  proInfirmisDetailUrl: null,
-  proInfirmisPictograms: null,
+  gintoEntryId: null,
   regionId: null,
   organizationId: 'org-a',
   legacyId: null,
@@ -116,6 +116,11 @@ const setup = async () => {
     event: { count: vi.fn().mockResolvedValue(0) },
   };
   const cache = { invalidate: vi.fn(), invalidateDraft: vi.fn() };
+  const ginto = {
+    entry: vi.fn(async (entryId: string) =>
+      entryId === 'unknown' ? null : { entryId }
+    ),
+  };
 
   const module = await Test.createTestingModule({
     providers: [
@@ -123,10 +128,11 @@ const setup = async () => {
       { provide: PrismaClient, useValue: prisma },
       { provide: PublicContentCacheInvalidator, useValue: cache },
       { provide: PlaceDataloaderService, useValue: { prime: vi.fn() } },
+      { provide: GintoService, useValue: ginto },
     ],
   }).compile();
 
-  return { service: module.get(PlaceService), prisma, cache };
+  return { service: module.get(PlaceService), prisma, cache, ginto };
 };
 
 beforeEach(() => {
@@ -678,6 +684,45 @@ describe('PlaceService.updatePlace', () => {
     );
 
     expect(prisma.place.update).toHaveBeenCalled();
+  });
+});
+
+describe('PlaceService Ginto link', () => {
+  it('links a new place to a Ginto entry that exists', async () => {
+    const { service, prisma, ginto } = await setup();
+
+    await service.createPlace(input({ gintoEntryId: 'entry-1' }), manager);
+
+    expect(ginto.entry).toHaveBeenCalledWith('entry-1');
+    expect(prisma.place.create.mock.calls[0][0].data.gintoEntryId).toBe(
+      'entry-1'
+    );
+  });
+
+  it('refuses a Ginto entry that Ginto does not know', async () => {
+    const { service, prisma } = await setup();
+    prisma.place.findUnique.mockResolvedValue(placeRow());
+
+    await expect(
+      service.updatePlace({ id: 'place-1', gintoEntryId: 'unknown' }, manager)
+    ).rejects.toThrow(BadRequestException);
+    expect(prisma.place.update).not.toHaveBeenCalled();
+  });
+
+  it('asks Ginto nothing when the link is kept or removed', async () => {
+    const { service, prisma, ginto } = await setup();
+    prisma.place.findUnique.mockResolvedValue(
+      placeRow({ gintoEntryId: 'entry-1' })
+    );
+
+    await service.updatePlace(
+      { id: 'place-1', gintoEntryId: 'entry-1' },
+      manager
+    );
+    await service.updatePlace({ id: 'place-1', gintoEntryId: null }, manager);
+
+    expect(ginto.entry).not.toHaveBeenCalled();
+    expect(prisma.place.update.mock.calls[1][0].data.gintoEntryId).toBeNull();
   });
 });
 

@@ -7,34 +7,39 @@ vi.mock('react-i18next', async () =>
   (await import('../event-list/test-translate')).i18nMock()
 );
 
+const PICTOGRAM = {
+  Id: 1,
+  Name: 'Rollstuhlgängig',
+  NameFr: 'Accessible en fauteuil roulant',
+  NameEn: 'Fully wheelchair accessible',
+};
+
 describe('pictogramLabels', () => {
-  it('reads names from strings and from objects, and ignores the rest', () => {
-    expect(
-      pictogramLabels([
-        'Rollstuhlgerecht',
-        { name: 'WC' },
-        { Name: 'Parkplatz' },
-        { title: 'Hörhilfe' },
-        42,
-        null,
-      ])
-    ).toEqual(['Rollstuhlgerecht', 'WC', 'Parkplatz', 'Hörhilfe']);
+  it('reads the label in the language of the editor, German otherwise', () => {
+    expect(pictogramLabels([PICTOGRAM], 'fr')).toEqual([
+      'Accessible en fauteuil roulant',
+    ]);
+    expect(pictogramLabels([PICTOGRAM], 'en')).toEqual([
+      'Fully wheelchair accessible',
+    ]);
+    expect(pictogramLabels([PICTOGRAM], 'de')).toEqual(['Rollstuhlgängig']);
+    expect(pictogramLabels([{ Name: 'WC' }], 'fr')).toEqual(['WC']);
   });
 
-  it('gives nothing for data that is not a list', () => {
-    expect(pictogramLabels(null)).toEqual([]);
-    expect(pictogramLabels({ name: 'WC' })).toEqual([]);
+  it('gives nothing for data that is not a list of pictograms', () => {
+    expect(pictogramLabels(null, 'de')).toEqual([]);
+    expect(pictogramLabels({ Name: 'WC' }, 'de')).toEqual([]);
+    expect(pictogramLabels([42, null], 'de')).toEqual([]);
   });
 });
 
 describe('ProInfirmisSummary', () => {
-  it('says when no ProInfirmis entry is linked', () => {
+  it('says when no Ginto entry is linked', () => {
     render(
       renderWith(
         <ProInfirmisSummary
-          idSource={null}
-          detailUrl={null}
-          pictograms={null}
+          entryId={null}
+          entry={null}
         />
       )
     );
@@ -44,26 +49,40 @@ describe('ProInfirmisSummary', () => {
     ).toBeInTheDocument();
   });
 
-  it('shows the synced data read-only with a link to the Ginto entry', () => {
+  it('shows the data read from Ginto with a link to the entry', () => {
     render(
       renderWith(
         <ProInfirmisSummary
-          idSource="poi-42"
-          detailUrl="https://www.ginto.guide/entries/42"
-          pictograms={['Rollstuhlgerecht', { name: 'WC' }]}
+          entryId="entry-1"
+          entry={{
+            detailUrl: 'https://www.ginto.guide/entries/entry-1',
+            pictograms: [PICTOGRAM],
+          }}
         />
       )
     );
 
-    expect(screen.getByText('Rollstuhlgerecht')).toBeInTheDocument();
-    expect(screen.getByText('WC')).toBeInTheDocument();
+    expect(screen.getByText('Fully wheelchair accessible')).toBeInTheDocument();
     expect(
       screen.getByRole('link', { name: /agenda.venues.proInfirmis.open/ })
-    ).toHaveAttribute('href', 'https://www.ginto.guide/entries/42');
+    ).toHaveAttribute('href', 'https://www.ginto.guide/entries/entry-1');
     expect(
       screen.getByText('agenda.venues.proInfirmis.readOnly')
     ).toBeInTheDocument();
-    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
-    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+  });
+
+  it('says when the linked entry cannot be read from Ginto', () => {
+    render(
+      renderWith(
+        <ProInfirmisSummary
+          entryId="entry-1"
+          entry={null}
+        />
+      )
+    );
+
+    expect(
+      screen.getByText('agenda.venues.proInfirmis.unavailable')
+    ).toBeInTheDocument();
   });
 });

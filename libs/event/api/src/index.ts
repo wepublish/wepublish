@@ -28,3 +28,7 @@ export * from './lib/taxonomy/event-taxonomy.module';
 export * from './lib/taxonomy/event-taxonomy.model';
 export * from './lib/taxonomy/event-taxonomy.service';
 export * from './lib/taxonomy/event-taxonomy.dataloader';
+export * from './lib/ginto/ginto-cache';
+export * from './lib/ginto/ginto.model';
+export * from './lib/ginto/ginto.module';
+export * from './lib/ginto/ginto.service';

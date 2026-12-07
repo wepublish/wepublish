@@ -6990,15 +6990,20 @@
           "accessibilityHelp": "Was der Ort über sich selbst angibt. Die ProInfirmis-Daten unten werden unabhängig geprüft.",
           "wheelchairAccessible": "Rollstuhlgängig",
           "wheelchairAccessibleToilets": "Rollstuhlgängige Toiletten",
-          "wheelchairAccessibleParking": "Rollstuhlgängige Parkplätze"
+          "wheelchairAccessibleParking": "Rollstuhlgängige Parkplätze",
+          "gintoEntry": "Eintrag in Ginto (ProInfirmis)",
+          "gintoEntryHelp": "Nach Name suchen. Die Angaben zur Zugänglichkeit werden aus diesem Eintrag gelesen.",
+          "gintoEntryType": "Mindestens zwei Zeichen eingeben",
+          "gintoEntryNone": "Kein Eintrag in Ginto gefunden"
         },
         "proInfirmis": {
           "title": "Zugänglichkeit laut ProInfirmis",
-          "none": "Mit diesem Ort ist kein ProInfirmis-Eintrag verknüpft.",
-          "readOnly": "Von ProInfirmis (Ginto) übernommen. Hier nicht bearbeitbar, weil die nächste Synchronisation es überschreiben würde.",
+          "none": "Mit diesem Ort ist kein Eintrag in Ginto verknüpft.",
+          "readOnly": "Aus Ginto gelesen. Ändern lässt sich nur der verknüpfte Eintrag, im Abschnitt Zugänglichkeit.",
           "pictograms": "Merkmale der Zugänglichkeit",
           "noPictograms": "Der Eintrag nennt keine Merkmale der Zugänglichkeit.",
-          "open": "Eintrag in Ginto öffnen"
+          "open": "Eintrag in Ginto öffnen",
+          "unavailable": "Der verknüpfte Eintrag lässt sich gerade nicht aus Ginto lesen."
         },
         "delete": {
           "action": "Löschen",

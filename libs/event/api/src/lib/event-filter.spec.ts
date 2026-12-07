@@ -36,6 +36,12 @@ describe('eventAttributeClauses', () => {
     ).toEqual([]);
   });
 
+  it('leaves accessibilityProInfirmis to the service, which asks Ginto', () => {
+    expect(eventAttributeClauses({ accessibilityProInfirmis: [8] })).toEqual(
+      []
+    );
+  });
+
   it('bounds the last date from both sides for events ending soon', () => {
     const soon = new Date('2026-11-22T10:00:00.000Z');
 
@@ -68,20 +74,6 @@ describe('eventAttributeClauses', () => {
       'wheelchairAccessible false',
       { wheelchairAccessible: false },
       { NOT: { place: { is: { wheelchairAccessible: true } } } },
-    ],
-    [
-      'accessibilityProInfirmis',
-      { accessibilityProInfirmis: [8, 10] },
-      {
-        place: {
-          is: {
-            OR: [
-              { proInfirmisPictograms: { array_contains: [{ Id: 8 }] } },
-              { proInfirmisPictograms: { array_contains: [{ Id: 10 }] } },
-            ],
-          },
-        },
-      },
     ],
     [
       'partner true',

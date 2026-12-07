@@ -3457,9 +3457,8 @@ model Place {
   wheelchairAccessibleToilets Boolean @default(false)
   wheelchairAccessibleParking Boolean @default(false)
 
-  proInfirmisIdSource   String?
-  proInfirmisDetailUrl  String?
-  proInfirmisPictograms Json?
+  proInfirmisIdSource String?
+  gintoEntryId        String?
 
   regionId       String?
   region         Region?       @relation(fields: [regionId], references: [id], onDelete: Restrict)

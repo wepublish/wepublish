@@ -6990,15 +6990,20 @@
           "accessibilityHelp": "Ce que le lieu déclare lui-même. Les données ProInfirmis ci-dessous sont vérifiées séparément.",
           "wheelchairAccessible": "Accessible en fauteuil roulant",
           "wheelchairAccessibleToilets": "Toilettes accessibles en fauteuil roulant",
-          "wheelchairAccessibleParking": "Places de parc accessibles en fauteuil roulant"
+          "wheelchairAccessibleParking": "Places de parc accessibles en fauteuil roulant",
+          "gintoEntry": "Fiche Ginto (ProInfirmis)",
+          "gintoEntryHelp": "Rechercher par nom. Les données d’accessibilité sont lues depuis cette fiche.",
+          "gintoEntryType": "Saisir au moins deux caractères",
+          "gintoEntryNone": "Aucune fiche trouvée dans Ginto"
         },
         "proInfirmis": {
           "title": "Accessibilité selon ProInfirmis",
-          "none": "Aucune fiche ProInfirmis n’est liée à ce lieu.",
-          "readOnly": "Repris de ProInfirmis (Ginto). Non modifiable ici, car la prochaine synchronisation l’écraserait.",
+          "none": "Aucune fiche Ginto n’est liée à ce lieu.",
+          "readOnly": "Lu depuis Ginto. Seule la fiche liée peut être changée, dans la section Accessibilité.",
           "pictograms": "Caractéristiques d’accessibilité",
           "noPictograms": "La fiche n’indique aucune caractéristique d’accessibilité.",
-          "open": "Ouvrir la fiche dans Ginto"
+          "open": "Ouvrir la fiche dans Ginto",
+          "unavailable": "La fiche liée ne peut pas être lue depuis Ginto pour le moment."
         },
         "delete": {
           "action": "Supprimer",

@@ -27,6 +27,7 @@ import {
   HasOptionalEventResolver,
 } from './has-event/has-event.resolver';
 import { EventRelationsResolver } from './event-relations.resolver';
+import { GintoModule } from './ginto/ginto.module';
 import { OrganizationModule } from './organization/organization.module';
 import { PlaceModule } from './place/place.module';
 import { EventTaxonomyModule } from './taxonomy/event-taxonomy.module';
@@ -41,6 +42,7 @@ import { EventTaxonomyModule } from './taxonomy/event-taxonomy.module';
     OrganizationModule,
     PlaceModule,
     EventTaxonomyModule,
+    GintoModule,
     forwardRef(() => BlockContentModule),
   ],
   providers: [

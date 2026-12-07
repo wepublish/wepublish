@@ -42,6 +42,7 @@ describe('API_SHARED_NAMESPACES', () => {
       'plausible',
       'umami',
       'tracking-pixels',
+      'ginto',
     ]);
   });
 

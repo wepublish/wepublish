@@ -6990,15 +6990,20 @@
           "accessibilityHelp": "What the venue declares about itself. ProInfirmis data below is checked independently.",
           "wheelchairAccessible": "Wheelchair accessible",
           "wheelchairAccessibleToilets": "Wheelchair-accessible toilets",
-          "wheelchairAccessibleParking": "Wheelchair-accessible parking"
+          "wheelchairAccessibleParking": "Wheelchair-accessible parking",
+          "gintoEntry": "Ginto entry (ProInfirmis)",
+          "gintoEntryHelp": "Search by name. The accessibility data is read from this entry.",
+          "gintoEntryType": "Type at least two characters",
+          "gintoEntryNone": "No entry found in Ginto"
         },
         "proInfirmis": {
           "title": "ProInfirmis accessibility data",
-          "none": "No ProInfirmis entry is linked to this venue.",
-          "readOnly": "Synced from ProInfirmis (Ginto). It cannot be edited here, because the next sync would overwrite it.",
+          "none": "No Ginto entry is linked to this venue.",
+          "readOnly": "Read from Ginto. Only the linked entry can be changed, in the Accessibility section.",
           "pictograms": "Accessibility features",
           "noPictograms": "The entry lists no accessibility features.",
-          "open": "Open the entry in Ginto"
+          "open": "Open the entry in Ginto",
+          "unavailable": "The linked entry cannot be read from Ginto right now."
         },
         "delete": {
           "action": "Delete",

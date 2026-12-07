@@ -16,6 +16,7 @@ const valid = {
   wheelchairAccessible: false,
   wheelchairAccessibleParking: false,
   wheelchairAccessibleToilets: false,
+  gintoEntry: null,
 };
 
 const issues = (values: object) => {
@@ -68,7 +69,15 @@ describe('fromPlace', () => {
       wheelchairAccessible: true,
       wheelchairAccessibleParking: false,
       wheelchairAccessibleToilets: true,
+      gintoEntry: null,
     });
+  });
+
+  it('keeps the link to an entry Ginto could not answer for, by its id', () => {
+    expect(
+      fromPlace(testPlace({ gintoEntryId: 'entry-42', gintoEntry: null }))
+        .gintoEntry
+    ).toEqual({ entryId: 'entry-42', name: 'entry-42' });
   });
 });
 
@@ -89,6 +98,16 @@ describe('toPlaceVariables', () => {
       wheelchairAccessible: false,
       wheelchairAccessibleParking: false,
       wheelchairAccessibleToilets: false,
+      gintoEntryId: null,
     });
+  });
+
+  it('sends the linked Ginto entry as its id', () => {
+    expect(
+      toPlaceVariables({
+        ...valid,
+        gintoEntry: { entryId: 'entry-42', name: 'Nuithonie' },
+      }).gintoEntryId
+    ).toBe('entry-42');
   });
 });

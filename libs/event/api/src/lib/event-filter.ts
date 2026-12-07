@@ -66,16 +66,6 @@ export const eventAttributeClauses = (
     );
   }
 
-  if (filter.accessibilityProInfirmis?.length) {
-    clauses.push(
-      placeWhere({
-        OR: filter.accessibilityProInfirmis.map(id => ({
-          proInfirmisPictograms: { array_contains: [{ Id: id }] },
-        })),
-      })
-    );
-  }
-
   if (filter.partner != null) {
     clauses.push(
       flagWhere(filter.partner, { organization: { is: { partner: true } } })

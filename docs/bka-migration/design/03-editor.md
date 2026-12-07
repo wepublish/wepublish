@@ -23,7 +23,7 @@ section says so. In short:
 | Event list (§3) | `/events` | house list with filters for search, organisation, venue, tags, status, publication, dates, end of run and review requested; Next date with "+N more dates"; ○ ◔ ◐ ● publication marks; review-queue filter and dashboard card ([D74](../decisions.md)–[D77](../decisions.md)) |
 | Event editor (§4–§7) | `/events/create`, `/events/edit/:id` | article-editor shell: name and the four-block canvas, Metadata drawer with General, Dates, Pricing and Social Media kept in `?tab=`, one Save that sends only what changed, publish / publish at / unpublish, Ready for review and Withdraw request on `viewerCan`, Duplicate ([D79](../decisions.md)–[D86](../decisions.md)) |
 | Organisations (§8) | `/organizations`, `/organizations/create`, `/organizations/edit/:id` | list-and-edit records; No members, Partner and From the migration markers for the cross-organisation readers; members and venues on the edit page ([D87](../decisions.md)) |
-| Venues (§8) | `/venues`, `/venues/create`, `/venues/edit/:id` | list-and-edit records; private labelled by its effect; read-only ProInfirmis summary without a sync time ([D87](../decisions.md), [D88](../decisions.md)) |
+| Venues (§8) | `/venues`, `/venues/create`, `/venues/edit/:id` | list-and-edit records; private labelled by its effect; Ginto entry linked in the form, its data read-only in the aside ([D87](../decisions.md), [D88](../decisions.md), [D104](../decisions.md)) |
 
 Not built, each recorded with its reason: History and Preview in the event top bar, Properties and
 Tracking tabs, and autosave ([D83](../decisions.md), [D84](../decisions.md)); taxonomy screens, since
@@ -492,6 +492,10 @@ the organisation; the event form has none. Members are managed on the edit page 
 `CanUpdateOtherOrganizations`. Both lists start on your own organisations, with a toggle. A refused
 venue delete says how many upcoming events block it. The venue page shows the ProInfirmis entry
 read-only with a link to Ginto, but without "Last synced", because `Place` has no sync timestamp yet.
+Since [D104](../decisions.md#d104--ginto-is-read-through-the-wepublish-api-on-demand-cached-in-dragonfly)
+the venue form links the Ginto entry itself (an autocomplete over `gintoEntries` in the Accessibility
+section), and the aside shows what Ginto says about it, or that Ginto cannot answer right now.
+There is no sync, so "Last synced" does not come.
 
 API keys are not an agenda screen, but the agenda changes them ([D36](../decisions.md)). Built:
 the generate panel has an organisation picker (`libs/ui/editor/src/lib/panel/apiTokenGeneratePanel.tsx`,

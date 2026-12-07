@@ -2333,6 +2333,19 @@ export enum GiftCodeStatus {
   Redeemed = 'redeemed'
 }
 
+/** An entry of the Ginto accessibility guide, read from Ginto and cached. */
+export type GintoEntry = {
+  __typename: 'GintoEntry';
+  address?: Maybe<Scalars['String']['output']>;
+  city?: Maybe<Scalars['String']['output']>;
+  detailUrl?: Maybe<Scalars['String']['output']>;
+  entryId: Scalars['String']['output'];
+  name: Scalars['String']['output'];
+  /** The accessibility ratings as Pro Infirmis pictograms, with the legacy numeric ids. */
+  pictograms: Scalars['JSON']['output'];
+  zip?: Maybe<Scalars['String']['output']>;
+};
+
 export type Goodie = HasImage & {
   __typename: 'Goodie';
   active: Scalars['Boolean']['output'];
@@ -5086,6 +5099,7 @@ export type MutationCreatePlaceArgs = {
   capacity?: InputMaybe<Scalars['String']['input']>;
   city: Scalars['String']['input'];
   enabled?: InputMaybe<Scalars['Boolean']['input']>;
+  gintoEntryId?: InputMaybe<Scalars['String']['input']>;
   latitude?: InputMaybe<Scalars['Float']['input']>;
   longitude?: InputMaybe<Scalars['Float']['input']>;
   name: Scalars['String']['input'];
@@ -6453,6 +6467,7 @@ export type MutationUpdatePlaceArgs = {
   capacity?: InputMaybe<Scalars['String']['input']>;
   city?: InputMaybe<Scalars['String']['input']>;
   enabled?: InputMaybe<Scalars['Boolean']['input']>;
+  gintoEntryId?: InputMaybe<Scalars['String']['input']>;
   id: Scalars['String']['input'];
   latitude?: InputMaybe<Scalars['Float']['input']>;
   longitude?: InputMaybe<Scalars['Float']['input']>;
@@ -7846,6 +7861,9 @@ export type Place = {
   city: Scalars['String']['output'];
   createdAt: Scalars['DateTime']['output'];
   enabled: Scalars['Boolean']['output'];
+  gintoEntry?: Maybe<GintoEntry>;
+  /** The id of the linked Ginto entry, from which the accessibility data is read. */
+  gintoEntryId?: Maybe<Scalars['String']['output']>;
   id: Scalars['String']['output'];
   latitude?: Maybe<Scalars['Float']['output']>;
   longitude?: Maybe<Scalars['Float']['output']>;
@@ -7855,8 +7873,11 @@ export type Place = {
   organizationId?: Maybe<Scalars['String']['output']>;
   /** A private place is offered in the event form only to members of its organisation. It stays publicly readable. */
   private: Scalars['Boolean']['output'];
+  /** The link to the Ginto entry. */
   proInfirmisDetailUrl?: Maybe<Scalars['String']['output']>;
+  /** The legacy ZUERST id of the place. Not resolved any more: Ginto links by gintoEntryId. */
   proInfirmisIdSource?: Maybe<Scalars['String']['output']>;
+  /** The accessibility ratings of the Ginto entry as Pro Infirmis pictograms, with the legacy numeric ids. */
   proInfirmisPictograms?: Maybe<Scalars['JSON']['output']>;
   region?: Maybe<EventRegion>;
   regionId?: Maybe<Scalars['String']['output']>;
@@ -8616,6 +8637,8 @@ export type Query = {
   giftCodeOffers: PaginatedGiftCodeOffers;
   /** Returns a list of gift codes. */
   giftCodes: PaginatedGiftCodes;
+  /** Searches the Ginto accessibility guide, to link a place to one of its entries. Answers are cached for an hour. */
+  gintoEntries: Array<GintoEntry>;
   /** Returns a goodie by id. */
   goodie: Goodie;
   /** This query returns a list of goodies */
@@ -9277,6 +9300,11 @@ export type QueryGiftCodesArgs = {
   skip?: Scalars['Int']['input'];
   sort?: GiftCodeSort;
   take?: Scalars['Int']['input'];
+};
+
+
+export type QueryGintoEntriesArgs = {
+  search: Scalars['String']['input'];
 };
 
 

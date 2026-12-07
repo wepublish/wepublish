@@ -11,6 +11,7 @@ import {
 import { GraphQLSlug, PaginatedType, SortOrder } from '@wepublish/utils/api';
 import { GraphQLJSON } from 'graphql-type-json';
 import { GeoBoundingBox } from '../geo-bounding-box';
+import { GintoEntry } from '../ginto/ginto.model';
 import { BaseOrganization } from '../organization/organization.model';
 import { EventRegion } from '../taxonomy/event-taxonomy.model';
 
@@ -100,14 +101,32 @@ export class Place {
   @Field()
   wheelchairAccessibleParking!: boolean;
 
-  @Field(() => String, { nullable: true })
+  @Field(() => String, {
+    nullable: true,
+    description: `The legacy ZUERST id of the place. Not resolved any more: Ginto links by gintoEntryId.`,
+  })
   proInfirmisIdSource?: string | null;
 
-  @Field(() => String, { nullable: true })
+  @Field(() => String, {
+    nullable: true,
+    description: `The id of the linked Ginto entry, from which the accessibility data is read.`,
+  })
+  gintoEntryId?: string | null;
+
+  @Field(() => String, {
+    nullable: true,
+    description: `The link to the Ginto entry.`,
+  })
   proInfirmisDetailUrl?: string | null;
 
-  @Field(() => GraphQLJSON, { nullable: true })
+  @Field(() => GraphQLJSON, {
+    nullable: true,
+    description: `The accessibility ratings of the Ginto entry as Pro Infirmis pictograms, with the legacy numeric ids.`,
+  })
   proInfirmisPictograms?: unknown;
+
+  @Field(() => GintoEntry, { nullable: true })
+  gintoEntry?: GintoEntry | null;
 
   @Field(() => String, { nullable: true })
   regionId?: string | null;
@@ -243,6 +262,12 @@ export class CreatePlaceInput {
 
   @Field(() => String, { nullable: true })
   proInfirmisIdSource?: string | null;
+
+  @Field(() => String, {
+    nullable: true,
+    description: `Links the place to a Ginto entry; it has to exist in Ginto.`,
+  })
+  gintoEntryId?: string | null;
 
   @Field(() => String, { nullable: true })
   regionId?: string | null;

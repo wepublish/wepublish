@@ -658,10 +658,21 @@ This is a multi-tenant feature rather than a BKa one. BKa has a single place wit
 InSitu and other tenants are the real consumers and run with the integration enabled by default.
 It is built and tested accordingly.
 
-- `GintoService`: query, paginate, map `key` → legacy numeric id.
-- `SyncPlacesFromGintoCommand`: matched on `place.proInfirmisIdSource`.
-- Writes `proInfirmisPictograms`, `proInfirmisDetailUrl`.
-- Feeds the `accessibilityProInfirmis` filter (§2.2).
+**As built ([D104](../decisions.md#d104--ginto-is-read-through-the-wepublish-api-on-demand-cached-in-dragonfly)),
+there is no sync command.** Ginto is read on demand and cached in Dragonfly
+(`libs/event/api/src/lib/ginto/`):
+
+- `GintoClient`: `entry(entryId)`, `entriesBySearch(query, first)` and `availableDefaultRatings`,
+  bearer key from `GINTO_API_KEY`, `GINTO_API_URL` (default `https://api.ginto.guide/graphql`).
+- `GintoService`: caches in the shared namespace `ginto` (entries and ratings 24 h, searches 1 h),
+  maps rating `key` → legacy numeric id (`GINTO_RATING_LEGACY_IDS`).
+- `Place.gintoEntryId` is the link; `proInfirmisPictograms`, `proInfirmisDetailUrl` and `gintoEntry`
+  are resolved from it.
+- `accessibilityProInfirmis` (§2.2) becomes `placeId IN (…)` of the linked venues whose entry carries
+  one of the ids.
+- `gintoEntries(search)` (`CanUpdateOrganization`) feeds the venue form's picker.
+
+The paragraphs below describe the earlier sync design and the defects D104 checks.
 
 The key and filter now exist, and the three defects in the unfinished branch are settled against
 the live API ([D21](../decisions.md)): the ratings query asks for a `name` field that does not
@@ -670,7 +681,8 @@ and the source key is `ch.proinfirmis.zuerst`, not `zuerst`. All three fail sile
 
 Credentials live in `.env.local`, never in this repository.
 
-There is no ZUERST fallback: if Ginto is unreachable, the last synced data stands. A sync that
+There is no ZUERST fallback. As built, an entry Ginto cannot answer for resolves to null until it
+answers again, and failures are never cached. The original sync design said: a sync that
 returns zero ratings or zero matches is an error, though, not a quiet no-op. That is how all three
 bugs would otherwise hide, and for a tenant whose venues depend on this, the accessibility data
 would stop appearing with nobody told.

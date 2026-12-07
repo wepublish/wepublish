@@ -1,6 +1,7 @@
 import type {
   CreatePlaceMutationVariables,
   EditorPlaceFragment,
+  GintoEntryOptionFragment,
 } from '@wepublish/editor/api';
 import {
   type FormDefaultValues,
@@ -11,6 +12,12 @@ import type { OrganizationOption } from '@wepublish/ui/editor';
 import { z } from 'zod/v4';
 
 const VENUE_NAME_MAX_LENGTH = 90;
+
+export type GintoEntryOption = Pick<
+  GintoEntryOptionFragment,
+  'entryId' | 'name'
+> &
+  Partial<Pick<GintoEntryOptionFragment, 'address' | 'zip' | 'city'>>;
 const VENUE_ZIP_MAX_LENGTH = 4;
 
 export const venueSchema = z.object({
@@ -57,6 +64,10 @@ export const venueSchema = z.object({
   wheelchairAccessibleParking: z
     .boolean()
     .meta({ label: 'agenda.venues.form.wheelchairAccessibleParking' }),
+  gintoEntry: z.custom<GintoEntryOption>().nullable().meta({
+    label: 'agenda.venues.form.gintoEntry',
+    helperText: 'agenda.venues.form.gintoEntryHelp',
+  }),
 });
 
 export const venueTitleParams = ({ name }: { name?: string | null }) => ({
@@ -83,6 +94,11 @@ export const fromPlace = (
   wheelchairAccessible: place.wheelchairAccessible,
   wheelchairAccessibleParking: place.wheelchairAccessibleParking,
   wheelchairAccessibleToilets: place.wheelchairAccessibleToilets,
+  gintoEntry:
+    place.gintoEntry ??
+    (place.gintoEntryId ?
+      { entryId: place.gintoEntryId, name: place.gintoEntryId }
+    : null),
 });
 
 const orNull = (value: string | null | undefined) => value?.trim() || null;
@@ -104,4 +120,5 @@ export const toPlaceVariables = (
   wheelchairAccessible: values.wheelchairAccessible,
   wheelchairAccessibleParking: values.wheelchairAccessibleParking,
   wheelchairAccessibleToilets: values.wheelchairAccessibleToilets,
+  gintoEntryId: values.gintoEntry?.entryId ?? null,
 });

@@ -2457,6 +2457,21 @@ enum GiftCodeStatus {
   redeemed
 }
 
+"""An entry of the Ginto accessibility guide, read from Ginto and cached."""
+type GintoEntry {
+  address: String
+  city: String
+  detailUrl: String
+  entryId: String!
+  name: String!
+
+  """
+  The accessibility ratings as Pro Infirmis pictograms, with the legacy numeric ids.
+  """
+  pictograms: JSON!
+  zip: String
+}
+
 type Goodie implements HasImage {
   active: Boolean!
   availableStock: Int
@@ -4661,6 +4676,9 @@ type Mutation {
     capacity: String
     city: String!
     enabled: Boolean
+
+    """Links the place to a Ginto entry; it has to exist in Ginto."""
+    gintoEntryId: String
     latitude: Float
     longitude: Float
     name: String!
@@ -5536,6 +5554,9 @@ type Mutation {
     capacity: String
     city: String
     enabled: Boolean
+
+    """Links the place to a Ginto entry; it has to exist in Ginto."""
+    gintoEntryId: String
     id: String!
     latitude: Float
     longitude: Float
@@ -6771,6 +6792,12 @@ type Place {
   city: String!
   createdAt: DateTime!
   enabled: Boolean!
+  gintoEntry: GintoEntry
+
+  """
+  The id of the linked Ginto entry, from which the accessibility data is read.
+  """
+  gintoEntryId: String
   id: String!
   latitude: Float
   longitude: Float
@@ -6783,8 +6810,18 @@ type Place {
   A private place is offered in the event form only to members of its organisation. It stays publicly readable.
   """
   private: Boolean!
+
+  """The link to the Ginto entry."""
   proInfirmisDetailUrl: String
+
+  """
+  The legacy ZUERST id of the place. Not resolved any more: Ginto links by gintoEntryId.
+  """
   proInfirmisIdSource: String
+
+  """
+  The accessibility ratings of the Ginto entry as Pro Infirmis pictograms, with the legacy numeric ids.
+  """
   proInfirmisPictograms: JSON
   region: EventRegion
   regionId: String
@@ -7856,6 +7893,14 @@ type Query {
     """Number of items to fetch"""
     take: Int! = 10
   ): PaginatedGiftCodes!
+
+  """
+  Searches the Ginto accessibility guide, to link a place to one of its entries. Answers are cached for an hour.
+  """
+  gintoEntries(
+    """Text to search Ginto for, at least two characters."""
+    search: String!
+  ): [GintoEntry!]!
 
   """Returns a goodie by id."""
   goodie(id: String!): Goodie!

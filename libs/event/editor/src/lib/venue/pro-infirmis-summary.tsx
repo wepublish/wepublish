@@ -2,53 +2,61 @@ import { Chip, Link, Stack, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { MdOpenInNew } from 'react-icons/md';
 
-const LABEL_KEYS = ['name', 'Name', 'title', 'Title', 'label'] as const;
-
-const labelOf = (pictogram: unknown) => {
-  if (typeof pictogram === 'string') {
-    return pictogram;
-  }
-
-  if (pictogram && typeof pictogram === 'object') {
-    const record = pictogram as Record<string, unknown>;
-    const key = LABEL_KEYS.find(name => typeof record[name] === 'string');
-
-    return key ? (record[key] as string) : null;
-  }
-
-  return null;
+const LABEL_KEY: Record<string, string> = {
+  fr: 'NameFr',
+  it: 'NameIt',
+  en: 'NameEn',
 };
 
-export const pictogramLabels = (pictograms: unknown): string[] =>
+const labelOf = (pictogram: unknown, language: string) => {
+  if (!pictogram || typeof pictogram !== 'object') {
+    return null;
+  }
+
+  const record = pictogram as Record<string, unknown>;
+  const translated = record[LABEL_KEY[language.slice(0, 2)] ?? 'Name'];
+  const label = translated || record['Name'];
+
+  return typeof label === 'string' && label ? label : null;
+};
+
+export const pictogramLabels = (
+  pictograms: unknown,
+  language: string
+): string[] =>
   Array.isArray(pictograms) ?
-    pictograms.map(labelOf).filter((label): label is string => !!label)
+    pictograms
+      .map(pictogram => labelOf(pictogram, language))
+      .filter((label): label is string => !!label)
   : [];
 
 export interface ProInfirmisSummaryProps {
-  idSource?: string | null;
-  detailUrl?: string | null;
-  pictograms?: unknown;
+  entryId?: string | null;
+  entry?: { detailUrl?: string | null; pictograms?: unknown } | null;
 }
 
 export function ProInfirmisSummary({
-  idSource,
-  detailUrl,
-  pictograms,
+  entryId,
+  entry,
 }: ProInfirmisSummaryProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
-  if (!idSource) {
+  if (!entryId || !entry) {
     return (
       <Typography
         variant="body2"
         color="text.secondary"
       >
-        {t('agenda.venues.proInfirmis.none')}
+        {t(
+          entryId ?
+            'agenda.venues.proInfirmis.unavailable'
+          : 'agenda.venues.proInfirmis.none'
+        )}
       </Typography>
     );
   }
 
-  const labels = pictogramLabels(pictograms);
+  const labels = pictogramLabels(entry.pictograms, i18n.language);
 
   return (
     <Stack spacing={1.5}>
@@ -82,9 +90,9 @@ export function ProInfirmisSummary({
         </Typography>
       }
 
-      {detailUrl && (
+      {entry.detailUrl && (
         <Link
-          href={detailUrl}
+          href={entry.detailUrl}
           target="_blank"
           rel="noopener noreferrer"
           sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5 }}

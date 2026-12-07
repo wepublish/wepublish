@@ -11,9 +11,8 @@ export function ProInfirmisSection() {
 
   return (
     <ProInfirmisSummary
-      idSource={place?.proInfirmisIdSource}
-      detailUrl={place?.proInfirmisDetailUrl}
-      pictograms={place?.proInfirmisPictograms}
+      entryId={place?.gintoEntryId}
+      entry={place?.gintoEntry}
     />
   );
 }
