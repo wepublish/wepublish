@@ -3293,7 +3293,7 @@
         "reasonUserSelfDeactivated": "Par l’utilisateur·trice",
         "reasonChargeback": "Rétrofacturation",
         "reset": "Réinitialiser le filtre",
-        "searchPlaceholder": "Recherche par prénom, nom, e-mail, adresse, code postal, lieu"
+        "searchPlaceholder": "Recherche par prénom, nom, e-mail, adresse, code postal, lieu, pays"
       },
       "overview": {
         "createdAt": "Créé",
