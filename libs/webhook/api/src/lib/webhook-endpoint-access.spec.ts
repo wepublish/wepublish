@@ -177,4 +177,53 @@ describe('WebhookEndpointAccess', () => {
       }
     );
   });
+
+  // user.created needs CAN_GET_USER anyway; an event with its own permission
+  // shows that personal data asks for both.
+  describe('an event about a subscription', () => {
+    beforeEach(() => {
+      db.userRole.add({
+        id: 'subscriptions',
+        permissionIDs: ['CAN_GET_SUBSCRIPTION'],
+      });
+      db.user.rows[0].roleIDs = ['subscriptions'];
+    });
+
+    it('goes to a creator who may read subscriptions', async () => {
+      await expect(
+        access.check(endpoint, 'subscription.created')
+      ).resolves.toEqual({ allowed: true });
+    });
+
+    it('is refused with personal data when the creator may not read users', async () => {
+      await expect(
+        access.check(
+          { ...endpoint, includePersonalData: true },
+          'subscription.created'
+        )
+      ).resolves.toEqual({
+        allowed: false,
+        reason: expect.stringContaining('CAN_GET_USER'),
+      });
+    });
+
+    it('goes out with personal data when the creator may read both', async () => {
+      db.user.rows[0].roleIDs = ['subscriptions', 'crm'];
+
+      await expect(
+        access.check(
+          { ...endpoint, includePersonalData: true },
+          'subscription.created'
+        )
+      ).resolves.toEqual({ allowed: true });
+    });
+
+    it('is refused to a creator who may only read users', async () => {
+      db.user.rows[0].roleIDs = ['crm'];
+
+      await expect(
+        access.check(endpoint, 'subscription.created')
+      ).resolves.toMatchObject({ allowed: false });
+    });
+  });
 });

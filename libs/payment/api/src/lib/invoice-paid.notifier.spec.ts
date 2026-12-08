@@ -1,4 +1,5 @@
 import { Logger } from '@nestjs/common';
+import { WEBHOOK_SENDER_PROPERTY } from '@wepublish/webhook/api';
 import {
   InvoicePaidListener,
   InvoicePaidNotifier,
@@ -13,6 +14,38 @@ const listener = (
 describe('InvoicePaidNotifier', () => {
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it('reports the paid invoice to webhook receivers', async () => {
+    const dispatch = vi.fn().mockResolvedValue(undefined);
+    const notifier = new InvoicePaidNotifier();
+    // Nest sets the sender on the notifier it builds; here it is set by hand.
+    Object.assign(notifier, {
+      [WEBHOOK_SENDER_PROPERTY]: {
+        dispatch,
+        prisma: {
+          invoice: {
+            findUnique: vi.fn(async () => ({
+              id: 'invoice-1',
+              paidAt: new Date('2026-12-08T10:00:00.000Z'),
+              canceledAt: null,
+              userID: 'user-1',
+              subscription: null,
+              subscriptionPeriods: [],
+            })),
+          },
+        },
+      },
+    });
+
+    await notifier.notify('invoice-1');
+    await new Promise(resolve => setImmediate(resolve));
+
+    expect(dispatch).toHaveBeenCalledExactlyOnceWith(
+      'invoice.paid',
+      expect.objectContaining({ invoiceId: 'invoice-1' }),
+      { dedupeKey: 'invoice.paid:invoice-1' }
+    );
   });
 
   it('calls every registered listener in registration order', async () => {

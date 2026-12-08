@@ -171,7 +171,7 @@ export class SellableReconciliationService {
       });
 
       if (intentState) {
-        await provider.updatePaymentWithIntentState({ intentState });
+        await this.payments.applyIntentState(provider, { intentState });
       }
     }
   }

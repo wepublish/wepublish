@@ -20,6 +20,7 @@ import {
   registerPaymentMethodModule,
 } from '../testing/module-registrars';
 import { SubscriptionService } from './subscription.service';
+import { WEBHOOK_SENDER_PROPERTY } from '@wepublish/webhook/api';
 import type { Mock } from 'vitest';
 import { FeaturesService } from '@wepublish/features/api';
 
@@ -45,6 +46,12 @@ vi.mock('@wepublish/utils/api', async importOriginal => {
     },
   };
 });
+
+/** What `PaymentsService.applyIntentState` does, for a mocked service. */
+const applyIntentState = (
+  provider: { updatePaymentWithIntentState: (props: unknown) => unknown },
+  props: unknown
+) => provider.updatePaymentWithIntentState(props);
 
 describe('SubscriptionPaymentsService', () => {
   let subscriptionService: SubscriptionService;
@@ -528,6 +535,91 @@ describe('SubscriptionPaymentsService', () => {
     expect(prismaMock.subscriptionDeactivation.create).toHaveBeenCalled();
   });
 
+  describe('webhooks', () => {
+    const settle = () => new Promise(resolve => setImmediate(resolve));
+    const withWebhooks = (prisma: unknown) => {
+      const dispatch = vi.fn().mockResolvedValue(undefined);
+      Object.assign(subscriptionService, {
+        [WEBHOOK_SENDER_PROPERTY]: { dispatch, prisma },
+      });
+
+      return dispatch;
+    };
+
+    it('reports the subscription it deactivated as unpaid as cancelled', async () => {
+      const state = (deactivation: object | null) => ({
+        id: 'sub-1',
+        userID: 'user-1',
+        memberPlanID: 'plan-1',
+        deactivation,
+        replacedBy: [],
+      });
+      const dispatch = withWebhooks({
+        subscription: {
+          findUnique: vi
+            .fn()
+            .mockResolvedValueOnce(state(null))
+            .mockResolvedValue(
+              state({
+                id: 'deact-1',
+                reason: SubscriptionDeactivationReason.invoiceNotPaid,
+                date: new Date('2026-12-08T10:00:00.000Z'),
+              })
+            ),
+        },
+      });
+
+      await subscriptionService.deactivateSubscription({
+        id: 'invoice-1',
+        subscriptionID: 'sub-1',
+        subscription: { id: 'sub-1', startsAt: new Date() },
+      } as any);
+      await settle();
+
+      expect(dispatch).toHaveBeenCalledExactlyOnceWith(
+        'subscription.cancelled',
+        expect.objectContaining({
+          subscriptionId: 'sub-1',
+          reason: 'invoiceNotPaid',
+        }),
+        { dedupeKey: 'subscription.cancelled:deact-1:invoiceNotPaid' }
+      );
+    });
+
+    // The caller only notifies when a renewal mail is configured; the
+    // webhooks for the payment do not depend on a mail.
+    it('reports an invoice it marked as paid', async () => {
+      const dispatch = withWebhooks({
+        invoice: {
+          findUnique: vi.fn(async () => ({
+            id: 'invoice-1',
+            paidAt: new Date('2026-12-08T10:00:00.000Z'),
+            canceledAt: null,
+            userID: 'user-1',
+            subscription: null,
+            subscriptionPeriods: [],
+          })),
+        },
+      });
+
+      await subscriptionService.markInvoiceAsPaid({
+        id: 'invoice-1',
+        subscription: {
+          id: 'sub-1',
+          createdAt: new Date(),
+          paymentPeriodicity: PaymentPeriodicity.yearly,
+        },
+      } as any);
+      await settle();
+
+      expect(dispatch).toHaveBeenCalledExactlyOnceWith(
+        'invoice.paid',
+        expect.objectContaining({ invoiceId: 'invoice-1' }),
+        { dedupeKey: 'invoice.paid:invoice-1' }
+      );
+    });
+  });
+
   it('Charge invoice: Payment invalid payment provider', async () => {
     const mockInvoice = {
       id: 'invoice-1',
@@ -653,6 +745,7 @@ describe('SubscriptionPaymentsService', () => {
       .fn()
       .mockResolvedValue(undefined);
     const paymentsService = {
+      applyIntentState,
       findByInvoiceId: vi
         .fn()
         .mockResolvedValue([
@@ -708,6 +801,7 @@ describe('SubscriptionPaymentsService', () => {
         paymentMethodID === 'stripe-method' ? stripeProvider : payrexxProvider
     );
     const paymentsService = {
+      applyIntentState,
       findByInvoiceId: vi.fn().mockResolvedValue(mockPayments),
       findPaymentProviderByPaymentMethodeId,
     };
@@ -760,6 +854,7 @@ describe('SubscriptionPaymentsService', () => {
 
     const findPaymentProviderByPaymentMethodeId = vi.fn();
     const paymentsService = {
+      applyIntentState,
       findByInvoiceId: vi.fn().mockResolvedValue(mockPayments),
       findPaymentProviderByPaymentMethodeId,
     };
@@ -794,6 +889,7 @@ describe('SubscriptionPaymentsService', () => {
       getName: () => 'payrexx',
     };
     const paymentsService = {
+      applyIntentState,
       findByInvoiceId: vi.fn().mockResolvedValue([
         {
           id: 'pay-1',
@@ -849,6 +945,7 @@ describe('SubscriptionPaymentsService', () => {
       getName: () => 'payrexx',
     };
     const paymentsService = {
+      applyIntentState,
       findByInvoiceId: vi.fn().mockResolvedValue(mockPayments),
       findPaymentProviderByPaymentMethodeId: vi
         .fn()
@@ -971,6 +1068,7 @@ describe('SubscriptionPaymentsService', () => {
     };
 
     const paymentsService = {
+      applyIntentState,
       findByInvoiceId: vi.fn().mockResolvedValue([]),
       findPaymentProviderByPaymentMethodeId: vi.fn(),
     };

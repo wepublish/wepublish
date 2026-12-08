@@ -4,10 +4,23 @@ import { PrismaClient, SellableKind } from '@prisma/client';
 import {
   InvoicePaidNotifier,
   PAYMENT_METHOD_CONFIG,
+  PaymentsService,
 } from '@wepublish/payment/api';
+import { WEBHOOK_SENDER_PROPERTY } from '@wepublish/webhook/api';
 import { InvoiceDataloader } from './invoice.dataloader';
 import { createInvoiceFilter, InvoiceService } from './invoice.service';
 import { UpdateInvoiceInput } from './invoice.model';
+
+/** `PaymentsService.applyIntentState` hands the state to the provider. */
+const payments = {
+  provide: PaymentsService,
+  useValue: {
+    applyIntentState: (
+      provider: { updatePaymentWithIntentState: (props: unknown) => unknown },
+      props: unknown
+    ) => provider.updatePaymentWithIntentState(props),
+  },
+};
 
 /** Who did it: a signed-in user, or an API key on behalf of its creator. */
 const by = (userId: string, apiTokenId: string | null = null) => ({
@@ -38,6 +51,7 @@ describe('InvoiceService.checkInvoiceStatus', () => {
         { provide: PrismaClient, useValue: prisma },
         { provide: PAYMENT_METHOD_CONFIG, useValue: { paymentProviders: [] } },
         { provide: InvoiceDataloader, useValue: { prime: vi.fn() } },
+        payments,
         { provide: InvoicePaidNotifier, useValue: invoicePaidNotifier },
       ],
     }).compile();
@@ -95,6 +109,7 @@ describe('InvoiceService.checkInvoiceStatus', () => {
           useValue: { paymentProviders: [provider] },
         },
         { provide: InvoiceDataloader, useValue: { prime: vi.fn() } },
+        payments,
         { provide: InvoicePaidNotifier, useValue: invoicePaidNotifier },
       ],
     }).compile();
@@ -174,6 +189,7 @@ async function setupCheck(invoice: unknown) {
       { provide: PrismaClient, useValue: prisma },
       { provide: PAYMENT_METHOD_CONFIG, useValue: { paymentProviders: [] } },
       { provide: InvoiceDataloader, useValue: { prime: vi.fn() } },
+      payments,
       { provide: InvoicePaidNotifier, useValue: invoicePaidNotifier },
     ],
   }).compile();
@@ -217,6 +233,7 @@ async function setup() {
       { provide: PrismaClient, useValue: prisma },
       { provide: PAYMENT_METHOD_CONFIG, useValue: { paymentProviders: [] } },
       { provide: InvoiceDataloader, useValue: { prime: vi.fn() } },
+      payments,
       { provide: InvoicePaidNotifier, useValue: invoicePaidNotifier },
     ],
   }).compile();
@@ -229,6 +246,41 @@ async function setup() {
 }
 
 describe('InvoiceService.markInvoiceAsPaid', () => {
+  // Without a mail the notifier stays silent; the webhooks for the payment
+  // are due all the same.
+  it('reports the payment, with or without a mail', async () => {
+    for (const sendMail of [true, false]) {
+      const { service } = await setup();
+      const dispatch = vi.fn().mockResolvedValue(undefined);
+      Object.assign(service, {
+        [WEBHOOK_SENDER_PROPERTY]: {
+          dispatch,
+          prisma: {
+            invoice: {
+              findUnique: vi.fn(async () => ({
+                id: 'inv-2',
+                paidAt: new Date('2026-12-08T10:00:00.000Z'),
+                canceledAt: null,
+                userID: 'user-1',
+                subscription: null,
+                subscriptionPeriods: [],
+              })),
+            },
+          },
+        },
+      });
+
+      await service.markInvoiceAsPaid('inv-2', by('editor-1'), sendMail);
+      await new Promise(resolve => setImmediate(resolve));
+
+      expect(dispatch).toHaveBeenCalledExactlyOnceWith(
+        'invoice.paid',
+        expect.objectContaining({ invoiceId: 'inv-2' }),
+        { dedupeKey: 'invoice.paid:inv-2' }
+      );
+    }
+  });
+
   it('records the api key that marked it as paid next to its creator', async () => {
     const { service, prisma } = await setup();
 
@@ -394,6 +446,7 @@ async function setupWrite(sellableKind: SellableKind | null) {
       { provide: PrismaClient, useValue: prisma },
       { provide: PAYMENT_METHOD_CONFIG, useValue: { paymentProviders: [] } },
       { provide: InvoiceDataloader, useValue: { prime: vi.fn() } },
+      payments,
       { provide: InvoicePaidNotifier, useValue: { notify: vi.fn() } },
     ],
   }).compile();

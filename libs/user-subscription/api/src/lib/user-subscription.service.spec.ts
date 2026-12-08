@@ -193,6 +193,24 @@ describe('UserSubscriptionService', () => {
       validTo: new Date('2026-01-01'),
     };
 
+    describe('webhook events', () => {
+      it('creates it as a subscription from the checkout', async () => {
+        await service.createSubscription('userId', baseArgs);
+
+        expect(memberContextMock.createSubscription).toHaveBeenCalledWith(
+          expect.objectContaining({ origin: 'checkout' })
+        );
+      });
+
+      it('creates it as a subscription from the checkout with confirmation', async () => {
+        await service.createSubscriptionWithConfirmation('userId', baseArgs);
+
+        expect(memberContextMock.createSubscription).toHaveBeenCalledWith(
+          expect.objectContaining({ origin: 'checkout-confirmation' })
+        );
+      });
+    });
+
     describe('happy path', () => {
       it('should create subscription without discountCode and pass no discount', async () => {
         await service.createSubscription('userId', baseArgs);
@@ -588,9 +606,10 @@ describe('UserSubscriptionService', () => {
           }),
         })
       );
+      // 'user': the webhook event says who lifted the cancellation
       expect(
         subscriptionServiceMock.reactivateSubscription
-      ).toHaveBeenCalledWith('subscriptionId');
+      ).toHaveBeenCalledWith('subscriptionId', 'user');
       expect(result).toMatchObject({ deactivation: null });
     });
 

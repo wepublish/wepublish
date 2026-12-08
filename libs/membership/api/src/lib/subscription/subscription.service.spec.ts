@@ -5,6 +5,16 @@ import { PaymentMethodConfig } from '@wepublish/payment/api';
 import { FeaturesService } from '@wepublish/features/api';
 import { InvoiceDeliveryService } from '../periodic-job/invoice-delivery.service';
 import { SubscriptionService } from './subscription.service';
+import { WEBHOOK_SENDER_PROPERTY } from '@wepublish/webhook/api';
+
+/** Has the service send its webhooks into the returned mock, reading through `prisma`. */
+const withWebhooks = (service: object, prisma: unknown) => {
+  const dispatch = vi.fn().mockResolvedValue(undefined);
+  Object.assign(service, { [WEBHOOK_SENDER_PROPERTY]: { dispatch, prisma } });
+
+  return dispatch;
+};
+const settle = () => new Promise(resolve => setImmediate(resolve));
 
 const makeService = (
   prisma: unknown,
@@ -102,6 +112,41 @@ describe('SubscriptionService', () => {
     beforeEach(() => {
       neverCharging.createIntent.mockClear();
       charging.createIntent.mockClear();
+    });
+
+    it('creates it as a subscription made by staff', async () => {
+      const service = serviceFor(prismaFor('bexio'));
+
+      await service.createSubscription(input as never);
+
+      expect(
+        (service as any).memberContext.createSubscription
+      ).toHaveBeenCalledWith({ ...input, origin: 'staff' });
+    });
+
+    it('reports the invoice it settled as paid', async () => {
+      const service = serviceFor(prismaFor('gratis'));
+      const dispatch = withWebhooks(service, {
+        invoice: {
+          findUnique: vi.fn(async () => ({
+            id: 'inv-1',
+            paidAt: new Date('2026-11-20T10:00:00.000Z'),
+            canceledAt: null,
+            userID: 'user-1',
+            subscription: null,
+            subscriptionPeriods: [],
+          })),
+        },
+      });
+
+      await service.createSubscription(input as never);
+      await settle();
+
+      expect(dispatch).toHaveBeenCalledExactlyOnceWith(
+        'invoice.paid',
+        expect.objectContaining({ invoiceId: 'inv-1' }),
+        { dedupeKey: 'invoice.paid:inv-1' }
+      );
     });
 
     it('settles the invoice at once on a provider that never charges', async () => {
@@ -337,6 +382,61 @@ describe('SubscriptionService', () => {
       });
       expect(result).toMatchObject({ id: 'subscription-id' });
       expect(result.deactivation).toBeNull();
+    });
+
+    describe('webhooks', () => {
+      const reactivate = async (by?: 'staff' | 'user') => {
+        let cancellation: { id: string; date: Date; reason: string } | null = {
+          id: 'deactivation-id',
+          date: new Date('2026-12-31T00:00:00.000Z'),
+          reason: 'userSelfDeactivated',
+        };
+        const stored = () => ({
+          id: 'subscription-id',
+          userID: 'user-1',
+          memberPlanID: 'plan-1',
+          paidUntil: new Date('2999-01-01'),
+          periods: [],
+          deactivation: cancellation,
+          replacedBy: [],
+        });
+        const prisma = {
+          subscription: { findUnique: vi.fn(async () => stored()) },
+          subscriptionDeactivation: {
+            delete: vi.fn(async () => {
+              cancellation = null;
+            }),
+          },
+        };
+        const service = makeService(prisma);
+        const dispatch = withWebhooks(service, prisma);
+
+        await (by ?
+          service.reactivateSubscription('subscription-id', by)
+        : service.reactivateSubscription('subscription-id'));
+        await settle();
+
+        return dispatch;
+      };
+
+      it('reports the reactivation as done by staff', async () => {
+        expect(await reactivate()).toHaveBeenCalledExactlyOnceWith(
+          'subscription.reactivated',
+          expect.objectContaining({
+            subscriptionId: 'subscription-id',
+            reason: 'staff',
+          }),
+          { dedupeKey: 'subscription.reactivated:deactivation-id' }
+        );
+      });
+
+      it('reports the reactivation as done by the subscriber when they did it', async () => {
+        expect(await reactivate('user')).toHaveBeenCalledExactlyOnceWith(
+          'subscription.reactivated',
+          expect.objectContaining({ reason: 'user' }),
+          expect.anything()
+        );
+      });
     });
 
     it('invoices the subscription again when its period has run out', async () => {

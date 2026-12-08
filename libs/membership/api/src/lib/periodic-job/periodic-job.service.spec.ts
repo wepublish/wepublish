@@ -10,6 +10,7 @@ import {
   MailLogState,
   PaymentPeriodicity,
   PaymentState,
+  SubscriptionDeactivationReason,
   SubscriptionEvent,
   User,
 } from '@prisma/client';
@@ -26,6 +27,7 @@ import { InvoicePaidNotifier, PaymentsService } from '@wepublish/payment/api';
 import { PaymentMethodChangeService } from '../payment-method-change/payment-method-change.service';
 import { DistributedLocks, type LockResult } from '@wepublish/dragonfly/api';
 import type { Mock } from 'vitest';
+import { WEBHOOK_SENDER_PROPERTY } from '@wepublish/webhook/api';
 import {
   MailContext,
   MailProviderError,
@@ -298,6 +300,103 @@ describe('PeriodicJobService', () => {
     }).compile();
 
     service = module.get<PeriodicJobService>(PeriodicJobService);
+  });
+
+  describe('subscriptions that ran out without renewal', () => {
+    const expired = [
+      { id: 'sub-1', paidUntil: new Date('2026-10-20T00:00:00Z') },
+      { id: 'sub-2', paidUntil: null, startsAt: new Date('2026-01-01') },
+    ];
+
+    beforeEach(() => {
+      mockSubscriptionController.findActiveExpiredNotAutoRenewSubscriptions.mockResolvedValue(
+        expired
+      );
+    });
+
+    it('are deactivated one by one', async () => {
+      await service.execute(new Date('2026-10-21T03:00:00Z'));
+
+      expect(
+        mockPrisma.subscription.update.mock.calls.map(
+          ([{ where, data }]: any) => [where.id, data.deactivation.create]
+        )
+      ).toEqual([
+        [
+          'sub-1',
+          {
+            date: new Date('2026-10-20T00:00:00Z'),
+            reason: SubscriptionDeactivationReason.userSelfDeactivated,
+          },
+        ],
+        [
+          'sub-2',
+          {
+            date: new Date('2026-01-01'),
+            reason: SubscriptionDeactivationReason.userSelfDeactivated,
+          },
+        ],
+      ]);
+    });
+
+    // The nightly job stores an expiry with the reason of a cancellation by
+    // the subscriber; a receiver is told what it really was.
+    it('are reported as cancelled because they expired', async () => {
+      const deactivated = new Set<string>();
+      const dispatch = vi.fn().mockResolvedValue(undefined);
+
+      mockPrisma.subscription.update.mockImplementation(
+        async ({ where }: any) => deactivated.add(where.id)
+      );
+      Object.assign(service, {
+        [WEBHOOK_SENDER_PROPERTY]: {
+          dispatch,
+          prisma: {
+            subscription: {
+              findUnique: vi.fn(async ({ where }: any) => ({
+                id: where.id,
+                userID: 'user-1',
+                memberPlanID: 'plan-1',
+                deactivation:
+                  deactivated.has(where.id) ?
+                    {
+                      id: `deactivation-of-${where.id}`,
+                      date: new Date('2026-10-20T00:00:00Z'),
+                      reason: 'userSelfDeactivated',
+                    }
+                  : null,
+                replacedBy: [],
+              })),
+            },
+          },
+        },
+      });
+
+      await service.execute(new Date('2026-10-21T03:00:00Z'));
+      await new Promise(resolve => setImmediate(resolve));
+
+      expect(
+        dispatch.mock.calls.map(([type, data, options]) => [
+          type,
+          data.subscriptionId,
+          data.reason,
+          options,
+        ])
+      ).toEqual([
+        [
+          'subscription.cancelled',
+          'sub-1',
+          'expired',
+          { dedupeKey: 'subscription.cancelled:deactivation-of-sub-1:expired' },
+        ],
+        [
+          'subscription.cancelled',
+          'sub-2',
+          'expired',
+          { dedupeKey: 'subscription.cancelled:deactivation-of-sub-2:expired' },
+        ],
+      ]);
+    });
   });
 
   it('is defined', () => {
