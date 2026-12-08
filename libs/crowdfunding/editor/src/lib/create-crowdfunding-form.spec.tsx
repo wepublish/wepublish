@@ -35,6 +35,10 @@ import {
 } from '../testing/crowdfunding-queries';
 import { CreateCrowdfundingForm } from './create-crowdfunding-form';
 
+// Fills the whole form key by key: under two seconds alone, but CI runs six
+// projects at once per shard, where it took more than the default 15 s.
+const JOURNEY_TIMEOUT = 60_000;
+
 const requiredError = 'form.errors.required';
 
 const sent = vi.fn<(variables: CreateCrowdfundingMutationVariables) => void>();
@@ -265,7 +269,7 @@ describe('CreateCrowdfundingForm', () => {
       },
     });
     await waitFor(() => expect(currentPath()).toBe('/crowdfundings'));
-  });
+  }, JOURNEY_TIMEOUT);
 
   it('asks for every amount in CHF once the goals are measured in revenue', async () => {
     const { user } = renderCreate();

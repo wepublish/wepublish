@@ -66,6 +66,10 @@ const user = (id: string, name: string, managedByWepublishLogin: boolean) => ({
     : null,
   printIssuesOwed: null,
   printIssueProgress: null,
+  address:
+    id === 'reader' ?
+      { zipCode: '8004', city: 'Zürich', country: 'Schweiz' }
+    : null,
 });
 
 const theme = createTheme({ cssVariables: true });
@@ -238,6 +242,48 @@ describe('UserList email status', () => {
       })
     ).toBeInTheDocument();
   });
+});
+
+describe('UserList address', () => {
+  const headers = () =>
+    screen.getAllByRole('columnheader').map(header => header.textContent);
+
+  const showColumn = (name: string) => {
+    fireEvent.click(
+      screen.getByRole('button', { name: /columnConfigurator.title/ })
+    );
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name }));
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+  };
+
+  const COLUMNS = [
+    ['userCreateOrEditView.zipCode', '8004'],
+    ['userCreateOrEditView.city', 'Zürich'],
+    ['userCreateOrEditView.country', 'Schweiz'],
+  ];
+
+  it('hides zip code, city and country until switched on', async () => {
+    renderList();
+    await rowOf('Reader');
+
+    for (const [label] of COLUMNS) {
+      expect(headers()).not.toContain(label);
+    }
+  });
+
+  it.each(COLUMNS)(
+    'shows %s in its own column, empty without an address',
+    async (label, value) => {
+      renderList();
+      showColumn(label);
+
+      const cellUnder = (row: HTMLElement) =>
+        within(row).getAllByRole('cell')[headers().indexOf(label)];
+
+      expect(cellUnder(await rowOf('Reader')).textContent).toBe(value);
+      expect(cellUnder(await rowOf('Staff')).textContent).toBe('');
+    }
+  );
 });
 
 describe('UserList print issues', () => {
