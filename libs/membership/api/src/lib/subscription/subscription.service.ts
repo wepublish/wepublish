@@ -3,6 +3,7 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import {
   PaymentState,
@@ -39,6 +40,10 @@ import { FeaturesService } from '@wepublish/features/api';
 import { InvoiceDeliveryService } from '../periodic-job/invoice-delivery.service';
 import { SubscriptionWithRelations } from '../legacy/member-context';
 import { mapSubscriptionsAsCsv } from './subscription-as-csv';
+import {
+  SUBSCRIPTION_CSV_COLUMNS,
+  type SubscriptionCsvColumn,
+} from './subscription-csv-columns';
 import { legacySubscriptionWhere } from './legacy-subscription';
 
 @Injectable()
@@ -49,7 +54,10 @@ export class SubscriptionService {
     @Inject(PAYMENT_METHOD_CONFIG)
     private paymentMethodConfig: PaymentMethodConfig,
     private features: FeaturesService,
-    private invoiceDelivery: InvoiceDeliveryService
+    private invoiceDelivery: InvoiceDeliveryService,
+    @Optional()
+    @Inject(SUBSCRIPTION_CSV_COLUMNS)
+    private csvColumns: SubscriptionCsvColumn[] = []
   ) {}
 
   @PrimeDataLoader(SubscriptionDataloader)
@@ -205,7 +213,19 @@ export class SubscriptionService {
       },
     });
 
-    return mapSubscriptionsAsCsv(subscriptions);
+    const added = await Promise.all(
+      this.csvColumns.map(async ({ header, values }) => ({
+        header,
+        values: await values(subscriptions),
+      }))
+    );
+
+    return mapSubscriptionsAsCsv(
+      subscriptions,
+      added.flatMap(({ header, values }) =>
+        values ? [{ header, values }] : []
+      )
+    );
   }
 
   /**
