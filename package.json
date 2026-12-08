@@ -270,6 +270,7 @@
     "@sentry/nestjs": "catalog:",
     "@sentry/nextjs": "^11.10.0",
     "@sentry/node": "^11.10.0",
+    "@sentry/node-native": "catalog:",
     "@sentry/profiling-node": "catalog:",
     "@sentry/react": "^11.10.0",
     "@sentry/tanstackstart-react": "^11.10.0",
