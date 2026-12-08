@@ -13,9 +13,11 @@ vi.mock('@sentry/profiling-node', () => ({
   nodeProfilingIntegration: () => ({ name: 'ProfilingNode' }),
 }));
 
-vi.mock('@sentry/node-native', () => ({
-  eventLoopBlockIntegration: () => ({ name: 'EventLoopBlock' }),
-}));
+const eventLoopBlockIntegration = vi.hoisted(() =>
+  vi.fn(() => ({ name: 'EventLoopBlock' }))
+);
+
+vi.mock('@sentry/node-native', () => ({ eventLoopBlockIntegration }));
 
 const initOptions = async () => {
   await import('./instrumentation');
@@ -41,6 +43,21 @@ describe('nestjs sentry instrumentation', () => {
       'Prisma',
       'EventLoopBlock',
     ]);
+  });
+
+  // The watcher thread sends these events itself, so the scope's app_name tag
+  // from setCommonTags never reaches them. Booting (schema build) blocks once,
+  // so the default of one event per hour would leave none for real blocks.
+  it('tags event-loop blocks with the app name and allows ten an hour', async () => {
+    vi.stubEnv('APP_NAME', 'eenews');
+    const { integrations } = await initOptions();
+    (integrations as (defaults: Integration[]) => Integration[])([]);
+
+    expect(eventLoopBlockIntegration).toHaveBeenCalledWith({
+      staticTags: { app_name: 'eenews' },
+      maxEventsPerHour: 10,
+    });
+    vi.unstubAllEnvs();
   });
 
   // `profilesSampleRate` was removed in @sentry/node 11; profiling is now
