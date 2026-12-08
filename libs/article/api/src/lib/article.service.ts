@@ -30,6 +30,11 @@ import {
 } from '@wepublish/public-content-cache/api';
 import { uniqBy } from 'ramda';
 import { ArticlePublicationWatcher } from './article-publication.watcher';
+import {
+  ArticlePublishedWebhook,
+  ArticleUnpublishedWebhook,
+  ArticleWebhookEvents,
+} from './article-webhook-events';
 
 export const mapArticleRevisionAuthors = (
   authors: { authorId: string; role?: string | null }[]
@@ -49,7 +54,9 @@ export class ArticleService {
     private trackingPixelService: TrackingPixelService,
     private publicContentCache: PublicContentCacheInvalidator,
     private kv: NamespacedCache,
-    private publicationWatcher: ArticlePublicationWatcher
+    private publicationWatcher: ArticlePublicationWatcher,
+    /** Read by the webhook decorators on the methods below. */
+    readonly webhooks: ArticleWebhookEvents
   ) {}
 
   @PrimeDataLoader(ArticleDataloaderService)
@@ -303,6 +310,7 @@ export class ArticleService {
     return result;
   }
 
+  @ArticleUnpublishedWebhook('deleted')
   async deleteArticle(id: string) {
     const article = await this.prisma.article.findUnique({
       where: { id },
@@ -325,6 +333,7 @@ export class ArticleService {
     return deleted;
   }
 
+  @ArticlePublishedWebhook()
   @PrimeDataLoader(ArticleDataloaderService)
   async publishArticle(id: string, publishedAt: Date) {
     const article = await this.prisma.article.findUnique({
@@ -394,6 +403,7 @@ export class ArticleService {
     return published;
   }
 
+  @ArticleUnpublishedWebhook('unpublished')
   @PrimeDataLoader(ArticleDataloaderService)
   async unpublishArticle(id: string) {
     const article = await this.prisma.article.findUnique({
