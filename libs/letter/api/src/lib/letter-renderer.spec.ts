@@ -24,6 +24,130 @@ describe('formatAddressLines', () => {
     ]);
   });
 
+  // Swiss Post: who, further designation, street, P.O. box, postcode + town.
+  it('prints the addition under the name and the P.O. box under the street', () => {
+    expect(
+      formatAddressLines({
+        ...recipient,
+        name: 'Gewerkschaft Muster',
+        addition: 'Kommunikation und Kampagnen',
+        pobox: 'Postfach',
+      })
+    ).toEqual([
+      'Gewerkschaft Muster',
+      'Kommunikation und Kampagnen',
+      'Musterstrasse 7',
+      'Postfach',
+      '8000 Zürich',
+      'Schweiz',
+    ]);
+  });
+
+  it('breaks a name too long for the window between two words', () => {
+    expect(
+      formatAddressLines({
+        ...recipient,
+        name: 'Evangelisch-reformierte Landeskirche des Kantons Zürich',
+      })
+    ).toEqual([
+      'Evangelisch-reformierte Landeskirche des',
+      'Kantons Zürich',
+      'Musterstrasse 7',
+      '8000 Zürich',
+      'Schweiz',
+    ]);
+  });
+
+  it('breaks a long addition the same way', () => {
+    expect(
+      formatAddressLines({
+        ...recipient,
+        addition:
+          'Zentrum für sehr ausführlich benannte Wissenschaften der Universität',
+      }).slice(1, 3)
+    ).toEqual([
+      'Zentrum für sehr ausführlich benannte',
+      'Wissenschaften der Universität',
+    ]);
+  });
+
+  // Measured, not counted: 43 letters of this kind fit the window, 31 wide
+  // ones fill it.
+  it('keeps a name on one line as long as the window holds it', () => {
+    expect(
+      formatAddressLines({
+        ...recipient,
+        name: 'SKF Schweizerischer Katholischer Frauenbund',
+      })[0]
+    ).toBe('SKF Schweizerischer Katholischer Frauenbund');
+  });
+
+  it('breaks a word no line can hold and cuts after the second line', () => {
+    const lines = formatAddressLines({ ...recipient, name: 'A'.repeat(100) });
+
+    expect(lines.slice(0, 2)).toEqual(['A'.repeat(31), 'A'.repeat(31)]);
+    expect(lines).toHaveLength(5);
+  });
+
+  it('measures a letter it has no width for as a wide one', () => {
+    const lines = formatAddressLines({ ...recipient, name: 'Ж'.repeat(40) });
+
+    expect(lines.slice(0, 2)).toEqual(['Ж'.repeat(25), 'Ж'.repeat(15)]);
+  });
+
+  // Pingen takes six lines at most, and a seventh would be cut off by the
+  // window. With a street on the letter the P.O. box is what it can do without.
+  it('leaves the P.O. box out when the address would run to seven lines', () => {
+    expect(
+      formatAddressLines({
+        ...recipient,
+        name: 'Evangelisch-reformierte Landeskirche des Kantons Zürich',
+        addition: 'Abteilung Lebenswelten',
+        pobox: 'Postfach',
+      })
+    ).toEqual([
+      'Evangelisch-reformierte Landeskirche des',
+      'Kantons Zürich',
+      'Abteilung Lebenswelten',
+      'Musterstrasse 7',
+      '8000 Zürich',
+      'Schweiz',
+    ]);
+  });
+
+  it('shortens the addition before anything the post needs', () => {
+    const lines = formatAddressLines({
+      ...recipient,
+      name: 'Evangelisch-reformierte Landeskirche des Kantons Zürich',
+      addition:
+        'Zentrum für sehr ausführlich benannte Wissenschaften der Universität',
+    });
+
+    expect(lines).toEqual([
+      'Evangelisch-reformierte Landeskirche des',
+      'Kantons Zürich',
+      'Zentrum für sehr ausführlich benannte',
+      'Musterstrasse 7',
+      '8000 Zürich',
+      'Schweiz',
+    ]);
+  });
+
+  it('never leaves out the P.O. box of an address without a street', () => {
+    const lines = formatAddressLines({
+      name: 'Evangelisch-reformierte Landeskirche des Kantons Zürich',
+      addition:
+        'Zentrum für sehr ausführlich benannte Wissenschaften der Universität',
+      pobox: 'Postfach 12',
+      zip: '8000',
+      city: 'Zürich',
+      country: 'CH',
+    });
+
+    expect(lines).toHaveLength(6);
+    expect(lines).toContain('Postfach 12');
+  });
+
   it('spells out the country pingen would not recognise as a code', () => {
     expect(formatAddressLines({ ...recipient, country: 'DE' })).toContain(
       'Deutschland'
@@ -94,6 +218,26 @@ describe('composeLetter', () => {
 
   it('prints the recipient into the address window', () => {
     expect(composeLetter(base)).toContain('8000 Zürich');
+  });
+
+  it('prints up to five address lines in the usual size', () => {
+    expect(composeLetter(base)).toMatch(
+      /\.address-window \{[^}]*font-size: 11pt;[^}]*line-height: 1\.25;/
+    );
+  });
+
+  // Six lines of 11pt are taller than the zone pingen reads; the last one
+  // (the country) would be cut off.
+  it('sets six address lines smaller so that all fit the window', () => {
+    const html = composeLetter({
+      ...base,
+      recipient: { ...recipient, addition: 'Redaktion', pobox: 'Postfach' },
+    });
+
+    expect(html).toMatch(
+      /\.address-window \{[^}]*font-size: 10pt;[^}]*line-height: 1\.15;/
+    );
+    expect(html).toContain('<div>Postfach</div>');
   });
 
   it('escapes the address so a name cannot inject markup', () => {
