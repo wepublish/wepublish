@@ -138,6 +138,9 @@ import { UserRoleList } from './routes/userRoles/userRoleList';
 import { UserCreateView } from './routes/users/userCreateView';
 import { UserEditView } from './routes/users/userEditView';
 import { UserList } from './routes/users/userList';
+import { WebhookDeliveryList as UncheckedWebhookDeliveryList } from './routes/webhooks/webhookDeliveryList';
+import { WebhookEndpointList as UncheckedWebhookEndpointList } from './routes/webhooks/webhookEndpointList';
+import { WebhookEventCatalogue as UncheckedWebhookEventCatalogue } from './routes/webhooks/webhookEventCatalogue';
 import { WebsiteSettingsItem } from './routes/website-settings/website-settings-item';
 import { WebsiteSettingsList } from './routes/website-settings/website-settings-list';
 import { SetNewPassword } from './setNewPassword';
@@ -172,6 +175,12 @@ const withMediaUploadsFeature = createCheckedFeatureComponent(
 );
 const VideoList = withMediaUploadsFeature(UncheckedVideoList);
 const AudioList = withMediaUploadsFeature(UncheckedAudioList);
+const withWebhooksFeature = createCheckedFeatureComponent('webhooks');
+const WebhookEndpointList = withWebhooksFeature(UncheckedWebhookEndpointList);
+const WebhookDeliveryList = withWebhooksFeature(UncheckedWebhookDeliveryList);
+const WebhookEventCatalogue = withWebhooksFeature(
+  UncheckedWebhookEventCatalogue
+);
 const withGiftCodesFeature = createCheckedFeatureComponent('gift-codes');
 const GiftCodeOfferList = withGiftCodesFeature(GiftCodeOfferListRoute);
 const GiftCodeOfferCreateView = withGiftCodesFeature(GiftCodeOfferCreateRoute);
@@ -1345,6 +1354,47 @@ function AppRoutes() {
             element={<ApiTokenGenerateRoute />}
           />
         </Route>
+        {/* Webhooks Routes */}
+        <Route
+          path="webhooks"
+          element={
+            <Base>
+              <WebhookEndpointList />
+            </Base>
+          }
+        />
+        <Route
+          path="webhooks/create"
+          element={
+            <Base>
+              <WebhookEndpointList />
+            </Base>
+          }
+        />
+        <Route
+          path="webhooks/edit/:id"
+          element={
+            <Base>
+              <WebhookEndpointList />
+            </Base>
+          }
+        />
+        <Route
+          path="webhooks/deliveries"
+          element={
+            <Base>
+              <WebhookDeliveryList />
+            </Base>
+          }
+        />
+        <Route
+          path="webhooks/events"
+          element={
+            <Base>
+              <WebhookEventCatalogue />
+            </Base>
+          }
+        />
         <Route
           path="tokens"
           element={
