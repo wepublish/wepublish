@@ -1,5 +1,6 @@
 import {
   CanGetArticle,
+  CanGetGiftCodes,
   CanGetInvoice,
   CanGetPage,
   CanGetSubscription,
@@ -198,6 +199,65 @@ export const WEBHOOK_EVENTS = {
       subscriptionId: subscriptionExample.subscriptionId,
       userId: subscriptionExample.userId,
       paidAt: '2026-12-08T09:31:10.000Z',
+    },
+  }),
+  /**
+   * Gift code events never carry the code: whoever reads it can redeem it.
+   */
+  'gift_code.purchased': define({
+    description:
+      'A gift code that was bought has been paid and issued. Codes created by staff do not fire.',
+    permission: CanGetGiftCodes,
+    schema: z
+      .object({
+        giftCodeId: z.string().min(1),
+        offerId: z.string().min(1),
+        memberPlanId: z.string().min(1),
+        /** The buyer. */
+        userId: z.string().min(1).nullable(),
+        invoiceId: z.string().min(1).nullable(),
+        issuedAt: z.string().datetime(),
+        expiresAt: z.string().datetime().nullable(),
+      })
+      .strict(),
+    example: {
+      giftCodeId: '0193a1c2-d8e9-7fa0-8b12-c3d4e5f6a7b8',
+      offerId: '0192f0aa-5e6f-7a7b-8c8d-9e0f1a2b3c4d',
+      memberPlanId: subscriptionExample.memberPlanId,
+      userId: subscriptionExample.userId,
+      invoiceId: invoiceExampleId,
+      issuedAt: '2026-12-08T09:31:10.000Z',
+      expiresAt: '2027-12-08T09:31:10.000Z',
+    },
+  }),
+  'gift_code.redeemed': define({
+    description:
+      'A gift code was redeemed: it started a subscription, extended one by a period, or paid an open invoice of one.',
+    permission: CanGetGiftCodes,
+    schema: z
+      .object({
+        giftCodeId: z.string().min(1),
+        memberPlanId: z.string().min(1),
+        /** Who redeemed it. */
+        userId: z.string().min(1),
+        action: z.enum([
+          'createdSubscription',
+          'extendedSubscription',
+          'paidInvoice',
+        ]),
+        subscriptionId: z.string().min(1),
+        invoiceId: z.string().min(1),
+        redeemedAt: z.string().datetime(),
+      })
+      .strict(),
+    example: {
+      giftCodeId: '0193a1c2-d8e9-7fa0-8b12-c3d4e5f6a7b8',
+      memberPlanId: subscriptionExample.memberPlanId,
+      userId: '0193a1c2-e0f1-7a2b-8c3d-4e5f6a7b8c9d',
+      action: 'createdSubscription',
+      subscriptionId: subscriptionExample.subscriptionId,
+      invoiceId: invoiceExampleId,
+      redeemedAt: '2026-12-24T18:00:00.000Z',
     },
   }),
   /**
