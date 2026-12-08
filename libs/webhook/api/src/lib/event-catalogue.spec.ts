@@ -41,4 +41,32 @@ describe('webhook event catalogue', () => {
       })
     ).toThrow();
   });
+
+  it.each([
+    'article.published',
+    'article.unpublished',
+    'page.published',
+    'page.unpublished',
+  ])('knows %s', type => {
+    expect(WEBHOOK_EVENT_TYPES).toContain(type);
+  });
+
+  // Nothing is read later: every event goes out as it was reported.
+  it.each(WEBHOOK_EVENT_TYPES)('%s has no second shape to be stored in', type => {
+    expect(WEBHOOK_EVENTS[type]).not.toHaveProperty('reference');
+  });
+
+  it.each(['article.unpublished', 'page.unpublished'] as const)(
+    '%s says whether the content was unpublished or deleted',
+    type => {
+      const { example } = WEBHOOK_EVENTS[type];
+
+      expect(
+        parseWebhookEventData(type, { ...example, reason: 'deleted' })
+      ).toMatchObject({ reason: 'deleted' });
+      expect(() =>
+        parseWebhookEventData(type, { ...example, reason: 'expired' })
+      ).toThrow();
+    }
+  );
 });
