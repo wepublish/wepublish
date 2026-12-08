@@ -95,6 +95,26 @@ describe('editor command registry', () => {
     expect(ids(['gift-codes'])).toEqual(expect.arrayContaining(giftCommands));
   });
 
+  it('hides webhooks while their feature is off, as the sidebar does', () => {
+    const t = ((key: string) => key) as TFunction;
+    const i18n = { getFixedT: () => t } as unknown as I18n;
+    const ids = (features: string[]) =>
+      allowedCommands(
+        editorCommands(t, i18n),
+        undefined,
+        new Set(features)
+      ).map(({ id }) => id);
+    const webhookCommands = [
+      'webhooks',
+      'webhookDeliveries',
+      'webhookEvents',
+      'createWebhookEndpoint',
+    ];
+
+    expect(ids([]).filter(id => webhookCommands.includes(id))).toEqual([]);
+    expect(ids(['webhooks'])).toEqual(expect.arrayContaining(webhookCommands));
+  });
+
   it('files gifts under their own section, below /gift-codes', () => {
     const giftNavigation = allCommands.filter(({ id }) =>
       ['giftCodeOffers', 'giftCodes'].includes(id)

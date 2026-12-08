@@ -4492,6 +4492,22 @@ type Mutation {
   createUserSubscriptionWithConfirmation(autoRenew: Boolean!, discountCode: String, firstPrintIssue: FirstPrintIssueInput, goodieId: String, memberPlanID: String, memberPlanSlug: Slug, monthlyAmount: Float!, paymentMethodID: String, paymentMethodSlug: Slug, paymentPeriodicity: PaymentPeriodicity!, subscriptionProperties: [PropertyInput!], userId: String): Boolean!
 
   """
+  Creates an endpoint that sends what you may read, and returns its signing secret. The secret is shown once.
+  """
+  createWebhookEndpoint(
+    description: String
+
+    """From webhookEventTypes; only types you are permitted to read."""
+    eventTypes: [String!]!
+
+    """Needs CAN_GET_USER. Cannot be changed afterwards."""
+    includePersonalData: Boolean = false
+
+    """Where messages are sent: https, a public host."""
+    url: String!
+  ): WebhookEndpointWithSecret!
+
+  """
   Lets a We.Publish supporter open the website as the given user for an hour. Needs a We.Publish login with the impersonate-cms role.
   """
   createWebsiteImpersonation(reason: String!, userId: String!): WebsiteImpersonation!
@@ -4650,6 +4666,11 @@ type Mutation {
   deleteVideo(id: String!): String!
 
   """
+  Deletes an endpoint. Its deliveries stay in the log until they are as old as the retention.
+  """
+  deleteWebhookEndpoint(id: String!): WebhookEndpoint!
+
+  """
   «Übergeben»: the file went to the printshop. The delivery is immutable from then on and its copies count for the readers' quota. Reversible with undeliverPrintIssueDelivery while no later list was built on it.
   """
   deliverPrintIssueDelivery(id: String!): PrintIssue!
@@ -4765,6 +4786,11 @@ type Mutation {
   """
   markNotificationRead(itemId: String!, source: NotificationSource!): NotificationRead!
 
+  """
+  Stops sending. What happens while the endpoint is paused is not kept for it.
+  """
+  pauseWebhookEndpoint(id: String!): WebhookEndpoint!
+
   """Starts a new payment for an unpaid gift code."""
   payGiftCode(failureURL: String, id: String!, paymentMethodId: String, paymentMethodSlug: Slug, successURL: String): Payment!
 
@@ -4798,6 +4824,14 @@ type Mutation {
   Redeems a gift code for your own subscriptions. It pays the open invoice of a subscription with the same member plan and payment periodicity, pays the next period of such a subscription, or starts a new subscription.
   """
   redeemGiftCode(code: String!): GiftCodeRedemption!
+
+  """
+  Sends every failed delivery of an endpoint created since the given moment again. Returns how many.
+  """
+  redeliverFailedWebhookDeliveries(id: String!, since: DateTime!): Int!
+
+  """Sends a delivery again, with the same message id."""
+  redeliverWebhookDelivery(id: String!): WebhookDelivery!
 
   """
   Pull late delivery states from the mail provider, then re-evaluate everyone's email quality. The nightly job does the same; this is for looking at a campaign's result now.
@@ -4860,6 +4894,9 @@ type Mutation {
   """
   resumeMailSendJob(id: String!, retryUnfinished: Boolean): MailSendJobModel!
 
+  """Switches a paused or switched-off endpoint on again."""
+  resumeWebhookEndpoint(id: String!): WebhookEndpoint!
+
   """
   Retries the failed periodic job and then catches up every run up to today. Answers once the failed run is taken over; the runs go on in the background. Refused while a run is going on.
   """
@@ -4884,6 +4921,11 @@ type Mutation {
   revokeApiToken(id: String!): ApiToken!
 
   """
+  Replaces the signing secret and returns the new one, once. Messages are signed with both for 24 hours.
+  """
+  rotateWebhookEndpointSecret(id: String!): WebhookEndpointWithSecret!
+
+  """
   Runs today's periodic job again now, also when it already ran tonight. For load tests: only on review, development and local instances. Answers once the run has started; it goes on in the background. Refused while a run is going on.
   """
   runPeriodicJobNow: PeriodicJob!
@@ -4903,6 +4945,11 @@ type Mutation {
 
   """Send a test mail for a draft template"""
   sendTestMailTemplate(input: SendTestMailTemplateInput!): Boolean
+
+  """
+  Sends the example of one of the endpoint's event types to it. The receiver gets it like any message; the ids in it do not exist.
+  """
+  sendWebhookTestEvent(eventType: String!, id: String!): WebhookDelivery!
 
   """
   This mutation sends a login link to the email if the user exists. Method will always return email address
@@ -5243,6 +5290,11 @@ type Mutation {
 
   """Updates an existing video."""
   updateVideo(description: String, id: String!, license: String, link: String, source: String, title: String): Video!
+
+  """
+  Changes an endpoint. It keeps sending on behalf of its creator; you can only add event types you may read yourself. Whether it gets personal data is fixed when it is created.
+  """
+  updateWebhookEndpoint(description: String, eventTypes: [String!], id: String!, url: String): WebhookEndpoint!
 
   """Updates the website settings."""
   updateWebsiteSettings(ads: WebsiteAdsInput, analytics: WebsiteAnalyticsInput, fonts: [WebsiteRemoteFontInput!], theme: JSONObject): WebsiteSettings!
@@ -5812,6 +5864,16 @@ type PaginatedUserRoles {
 type PaginatedVideos {
   nodes: [Video!]!
   pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type PaginatedWebhookDeliveries {
+  nodes: [WebhookDelivery!]!
+  pageInfo: PageInfo!
+
+  """
+  The log is not counted. This is how many deliveries are known to exist up to here: one more than this page ends at when there is a next page.
+  """
   totalCount: Int!
 }
 
@@ -7747,6 +7809,21 @@ type Query {
   videos(cursorId: String, filter: VideoFilter, order: SortOrder = Descending, skip: Int = 0, sort: VideoSort = ModifiedAt, take: Int = 10): PaginatedVideos!
 
   """
+  The delivery log, newest first. It goes back as far as deliveries are kept (30 days by default).
+  """
+  webhookDeliveries(endpointId: String, eventType: String, skip: Int = 0, status: WebhookDeliveryStatus, take: Int = 10): PaginatedWebhookDeliveries!
+  webhookDelivery(id: String!): WebhookDelivery!
+  webhookEndpoint(id: String!): WebhookEndpoint!
+
+  """All webhook endpoints, newest first. Secrets are never included."""
+  webhookEndpoints: [WebhookEndpoint!]!
+
+  """
+  Every event a webhook can carry, with an example, and whether you may subscribe an endpoint to it.
+  """
+  webhookEventTypes: [WebhookEventTypeInfo!]!
+
+  """
   Returns the website settings, requires authentication to get sensitive settings.
   """
   websiteSettings: WebsiteSettings!
@@ -9459,6 +9536,161 @@ input VimeoVideoBlockInput {
 
 """A valid vote value"""
 scalar VoteValue
+
+"""One HTTP request of a delivery."""
+type WebhookAttempt {
+  durationMs: Int!
+
+  """Why no answer came, e.g. a timeout or a refused address."""
+  error: String
+  id: String!
+
+  """The start of the receiver's answer."""
+  responseBody: String
+  responseStatus: Int
+  startedAt: DateTime!
+}
+
+"""One message for one endpoint."""
+type WebhookDelivery {
+  """Requests made in the current run; starts over on a redelivery."""
+  attemptCount: Int!
+
+  """Every request ever made for this delivery, oldest first."""
+  attempts: [WebhookAttempt!]!
+
+  """When it succeeded or failed; null while it is pending."""
+  completedAt: DateTime
+  createdAt: DateTime!
+
+  """Null once the endpoint is deleted; its deliveries stay in the log."""
+  endpoint: WebhookEndpoint
+  endpointId: String!
+  event: WebhookEvent!
+  failureReason: WebhookDeliveryFailureReason
+  id: String!
+
+  """What went wrong last, also when no request was made."""
+  lastError: String
+
+  """
+  The webhook-id header of every request of this delivery; receivers de-duplicate by it.
+  """
+  messageId: String!
+  nextAttemptAt: DateTime
+  status: WebhookDeliveryStatus!
+}
+
+"""
+Exhausted: the receiver did not accept it. Rejected: it was refused before or by the receiver for good, e.g. the creator lost access. EndpointDisabled / endpointDeleted: the endpoint was switched off or deleted before the message's turn came.
+"""
+enum WebhookDeliveryFailureReason {
+  endpointDeleted
+  endpointDisabled
+  exhausted
+  rejected
+}
+
+"""
+Pending is on its way; succeeded and failed have ended and can be sent again.
+"""
+enum WebhookDeliveryStatus {
+  failed
+  pending
+  succeeded
+}
+
+"""
+A receiver of webhooks. Its signing secret is returned once, when it is created or rotated, and never here.
+"""
+type WebhookEndpoint {
+  """The API key the endpoint was registered with, if it was."""
+  apiTokenId: String
+  createdAt: DateTime!
+
+  """
+  The user the endpoint sends on behalf of. Null once that user is deleted.
+  """
+  createdBy: User
+
+  """
+  The user the endpoint sends on behalf of: it receives what this user may read.
+  """
+  createdById: String
+  description: String!
+  eventTypes: [String!]!
+
+  """
+  Since when no message has been accepted. After five days the endpoint is switched off.
+  """
+  failingSince: DateTime
+  id: String!
+
+  """
+  Adds the name and email of the user an event is about to each message. Chosen when the endpoint is created; it cannot be changed afterwards.
+  """
+  includePersonalData: Boolean!
+  modifiedAt: DateTime!
+  status: WebhookEndpointStatus!
+
+  """Why the endpoint was paused or switched off, when the system did it."""
+  statusReason: String
+  url: String!
+}
+
+"""
+Active: messages are sent. Paused: switched off by a person, or because its creator may no longer read what it sends. Disabled: switched off because the receiver answered 410 Gone or accepted nothing for five days. While an endpoint is not active nothing is sent to it and nothing is kept for it.
+"""
+enum WebhookEndpointStatus {
+  active
+  disabled
+  paused
+}
+
+"""
+An endpoint with its signing secret. The secret is returned exactly once and cannot be retrieved again.
+"""
+type WebhookEndpointWithSecret {
+  endpoint: WebhookEndpoint!
+
+  """The signing secret (whsec_…) the receiver verifies messages with."""
+  secret: String!
+}
+
+"""The message of a delivery."""
+type WebhookEvent {
+  createdAt: DateTime!
+
+  """
+  The webhook-id header of every request that carries this message; receivers de-duplicate by it.
+  """
+  id: String!
+
+  """Sent with sendWebhookTestEvent; nothing happened."""
+  isTest: Boolean!
+
+  """
+  The message's data as it is sent, with the user's name and email for an endpoint that asked for personal data.
+  """
+  payload: JSONObject!
+  type: String!
+}
+
+type WebhookEventTypeInfo {
+  description: String!
+
+  """An example of the message's data."""
+  example: JSONObject!
+
+  """The permission an endpoint's creator needs for this event to be sent."""
+  permission: String!
+
+  """
+  Whether you hold that permission, and so may subscribe an endpoint to it.
+  """
+  permitted: Boolean!
+  type: String!
+}
 
 type WebsiteAds {
   sparkLoop: KeyEnabled!
