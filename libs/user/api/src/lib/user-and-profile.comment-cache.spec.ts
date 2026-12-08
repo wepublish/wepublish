@@ -8,6 +8,7 @@ import { MailContext, MailchimpContactService } from '@wepublish/mail/api';
 import { HibpService } from './hibp.service';
 import { ProfileService } from './profile.service';
 import { UserDataloaderService } from './user-dataloader.service';
+import { WebhookEmitter } from '@wepublish/webhook/api';
 import { UserService } from './user.service';
 
 const recordNotFound = () =>
@@ -222,6 +223,7 @@ describe('UserService comment cache', () => {
     const module = await Test.createTestingModule({
       providers: [
         UserService,
+        { provide: WebhookEmitter, useValue: {} },
         { provide: PrismaClient, useValue: prisma },
         { provide: MailContext, useValue: {} },
         { provide: HibpService, useValue: {} },

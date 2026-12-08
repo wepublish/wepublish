@@ -4,6 +4,7 @@ import { PrismaClient } from '@prisma/client';
 import { SessionCacheInvalidator } from '@wepublish/authentication/api';
 import { PublicContentCacheInvalidator } from '@wepublish/public-content-cache/api';
 import { MailContext, MailchimpContactService } from '@wepublish/mail/api';
+import { WebhookEmitter } from '@wepublish/webhook/api';
 import { UserService } from './user.service';
 import { HibpService } from './hibp.service';
 import { UserDataloaderService } from './user-dataloader.service';
@@ -27,6 +28,7 @@ describe('UserService session cache', () => {
     const module = await Test.createTestingModule({
       providers: [
         UserService,
+        { provide: WebhookEmitter, useValue: {} },
         {
           provide: PrismaClient,
           useValue: {

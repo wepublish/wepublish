@@ -405,6 +405,9 @@ catalogs:
     i18n-iso-countries:
       specifier: ^7.14.0
       version: 7.14.0
+    ipaddr.js:
+      specifier: ^2.4.0
+      version: 2.4.0
     jose:
       specifier: ^5.10.0
       version: 5.10.0
@@ -477,6 +480,9 @@ catalogs:
     sharp:
       specifier: ^0.33.5
       version: 0.33.5
+    standardwebhooks:
+      specifier: ^1.4.2
+      version: 1.4.2
     stripe:
       specifier: ^8.222.0
       version: 8.222.0
@@ -905,6 +911,9 @@ importers:
       intl-messageformat:
         specifier: ^12.1.4
         version: 12.1.4
+      ipaddr.js:
+        specifier: 'catalog:'
+        version: 2.4.0
       jose:
         specifier: 'catalog:'
         version: 5.10.0
@@ -1064,6 +1073,9 @@ importers:
       sharp:
         specifier: 'catalog:'
         version: 0.33.5
+      standardwebhooks:
+        specifier: 'catalog:'
+        version: 1.4.2
       stripe:
         specifier: 'catalog:'
         version: 8.222.0
@@ -1726,6 +1738,9 @@ importers:
       i18n-iso-countries:
         specifier: 'catalog:'
         version: 7.14.0
+      ipaddr.js:
+        specifier: 'catalog:'
+        version: 2.4.0
       jose:
         specifier: 'catalog:'
         version: 5.10.0
@@ -1786,12 +1801,18 @@ importers:
       rxjs:
         specifier: 'catalog:'
         version: 7.8.2
+      standardwebhooks:
+        specifier: 'catalog:'
+        version: 1.4.2
       stripe:
         specifier: 'catalog:'
         version: 8.222.0
       tslib:
         specifier: 'catalog:'
         version: 2.8.1
+      undici:
+        specifier: 'catalog:'
+        version: 7.29.0
       uuid:
         specifier: 'catalog:'
         version: 11.1.1
@@ -16640,6 +16661,9 @@ packages:
   stacktrace-parser@0.1.11:
     resolution: {integrity: sha512-WjlahMgHmCJpqzU8bIBy4qtsZdU9lRlcZE3Lvyej6t4tuOuv1vk57OW3MBrj6hXBFx/nNoC9MPMTcr5YA7NQbg==}
     engines: {node: '>=6'}
+
+  standardwebhooks@1.4.2:
+    resolution: {integrity: sha512-o+vfJtMhDfyEYh9d8qdPcr4OWN7uhru7CARM+sGaGtvc4c8+Sc/tCCFIsixuZK+lGFexM1TRXY4rAKUe7QUHbA==}
 
   statuses@1.5.0:
     resolution: {integrity: sha512-OpZ3zP+jT1PI7I8nemJX4AKmAX070ZkYPVWV/AaKTJl+tXCTGyVdC1a4SL8RUQYEwk/f34ZX8UTykN68FwrqAA==}
@@ -35318,6 +35342,8 @@ snapshots:
   stacktrace-parser@0.1.11:
     dependencies:
       type-fest: 0.7.1
+
+  standardwebhooks@1.4.2: {}
 
   statuses@1.5.0: {}
 

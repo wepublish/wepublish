@@ -696,6 +696,18 @@ export const CanGetAuditLogs: Permission = {
   deprecated: false,
 };
 
+export const CanGetWebhooks: Permission = {
+  id: 'CAN_GET_WEBHOOKS',
+  description: 'Allows to read webhook endpoints and their deliveries',
+  deprecated: false,
+};
+
+export const CanManageWebhooks: Permission = {
+  id: 'CAN_MANAGE_WEBHOOKS',
+  description: 'Allows to create, change and delete webhook endpoints',
+  deprecated: false,
+};
+
 export const CanUpdateSettings: Permission = {
   id: 'CAN_UPDATE_SETTINGS',
   description: 'Allows to update settings',
@@ -1680,6 +1692,8 @@ export const AllPermissions = [
   CanGetWebsiteSettings,
   CanUpdateWebsiteSettings,
   CanGetAuditLogs,
+  CanGetWebhooks,
+  CanManageWebhooks,
 ] as const;
 
 export const EditorPermissions = [

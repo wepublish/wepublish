@@ -225,6 +225,7 @@
       "@wepublish/versionInformation/api": [
         "libs/versionInformation/api/src/index.ts"
       ],
+      "@wepublish/webhook/api": ["libs/webhook/api/src/index.ts"],
       "@wepublish/website": ["libs/website/src/index.ts"],
       "@wepublish/website-revalidation/api": [
         "libs/website-revalidation/api/src/index.ts"

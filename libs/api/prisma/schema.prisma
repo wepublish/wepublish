@@ -338,6 +338,9 @@ model ApiToken {
 
   externalApps ExternalApps[]
 
+  // Endpoints a client registered for itself with this key (REST Hooks).
+  webhookEndpoints WebhookEndpoint[]
+
   // What this key did on behalf of its creator; the user is on the same row.
   paidInvoices                 Invoice[]                @relation("InvoicePaidByApiToken")
   deliveryPreferenceChanges    UserDeliveryPreference[] @relation("DeliveryPreferenceChangedByApiToken")
@@ -1503,6 +1506,7 @@ model User {
   savedAudienceFilters      SavedAudienceFilter[]    @relation("SavedAudienceFilterCreatedBy")
   seoChecklistItems         SeoChecklistItem[]
   apiTokens                 ApiToken[]
+  webhookEndpoints          WebhookEndpoint[]
   invoices                  Invoice[]                  @relation("InvoiceBuyer")
   boughtGiftCodes           GiftCode[]                 @relation("GiftCodeBuyer")
   redeemedGiftCodes         GiftCode[]                 @relation("GiftCodeRedeemer")
@@ -3390,4 +3394,132 @@ model GiftCode {
   @@index([issuedAt])
   @@index([redeemedSubscriptionId])
   @@map("gift-codes")
+}
+
+enum WebhookEndpointStatus {
+  active   @map("active")
+  // Nothing is sent, but events are kept as held deliveries for a later replay.
+  paused   @map("paused")
+  // Nothing is sent and nothing is recorded for it.
+  disabled @map("disabled")
+}
+
+enum WebhookDeliveryStatus {
+  pending   @map("pending")
+  sending   @map("sending")
+  delivered @map("delivered")
+  failed    @map("failed")
+  held      @map("held")
+  cancelled @map("cancelled")
+}
+
+// A receiver of outgoing webhooks (Standard Webhooks).
+model WebhookEndpoint {
+  id         String   @id @default(dbgenerated("uuidv7()"))
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  modifiedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  url         String
+  description String   @default("")
+  eventTypes  String[]
+
+  // Thin payloads by default; switched on, the name and email of the user an
+  // event is about are added when it is sent.
+  includePersonalData Boolean @default(false)
+
+  // Signing secrets (`whsec_…`), encrypted with SecretCrypto. Both are left
+  // out of every query result by the Prisma client's global `omit`.
+  secret                  String
+  previousSecret          String?
+  previousSecretExpiresAt DateTime? @db.Timestamptz(3)
+
+  status       WebhookEndpointStatus @default(active)
+  statusReason String?
+
+  createdById String?
+  createdBy   User?   @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  apiTokenId String?
+  apiToken   ApiToken? @relation(fields: [apiTokenId], references: [id], onDelete: SetNull)
+
+  lastSuccessAt DateTime? @db.Timestamptz(3)
+  // Start of the current run of failures; cleared by the next success.
+  failingSince  DateTime? @db.Timestamptz(3)
+
+  deliveries WebhookDelivery[]
+
+  @@index([status])
+  @@map("webhooks.endpoints")
+}
+
+// The outbox: one row per thing that happened, whatever the number of receivers.
+model WebhookEvent {
+  id        String   @id @default(dbgenerated("uuidv7()"))
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  type        String
+  subjectType String?
+  subjectId   String?
+
+  // The `data` of the message as it is delivered, without personal data.
+  // Opaque: read back whole, never queried per element.
+  payload Json
+
+  // Makes a repeated emit for the same fact a no-op.
+  dedupeKey String? @unique
+
+  // Not handed to endpoints before this moment (scheduled publication).
+  availableAt DateTime  @default(now()) @db.Timestamptz(3)
+  fannedOutAt DateTime? @db.Timestamptz(3)
+
+  deliveries WebhookDelivery[]
+
+  @@index([fannedOutAt, availableAt])
+  @@index([createdAt])
+  @@index([type, createdAt])
+  @@map("webhooks.events")
+}
+
+// One event for one endpoint, with its retry state.
+model WebhookDelivery {
+  id         String   @id @default(dbgenerated("uuidv7()"))
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  modifiedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  eventId String
+  event   WebhookEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  endpointId String
+  endpoint   WebhookEndpoint @relation(fields: [endpointId], references: [id], onDelete: Cascade)
+
+  status        WebhookDeliveryStatus @default(pending)
+  attemptCount  Int                   @default(0)
+  nextAttemptAt DateTime?             @db.Timestamptz(3)
+  // Set while a replica is sending; a stale value marks an interrupted send.
+  claimedAt     DateTime?             @db.Timestamptz(3)
+
+  attempts WebhookAttempt[]
+
+  @@unique([eventId, endpointId])
+  @@index([status, nextAttemptAt])
+  @@index([endpointId, createdAt])
+  @@map("webhooks.deliveries")
+}
+
+// One HTTP request of a delivery.
+model WebhookAttempt {
+  id String @id @default(dbgenerated("uuidv7()"))
+
+  deliveryId String
+  delivery   WebhookDelivery @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
+
+  startedAt      DateTime @db.Timestamptz(3)
+  durationMs     Int
+  responseStatus Int?
+  // Truncated; kept as text for the delivery log.
+  responseBody   String?
+  error          String?
+
+  @@index([deliveryId, startedAt])
+  @@map("webhooks.attempts")
 }

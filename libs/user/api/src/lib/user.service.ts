@@ -22,6 +22,7 @@ import {
   PrimeDataLoader,
   SortOrder,
 } from '@wepublish/utils/api';
+import { WebhookEmitter, WebhookEventData } from '@wepublish/webhook/api';
 import { UserDataloaderService } from './user-dataloader.service';
 import {
   CreateUserInput,
@@ -58,6 +59,8 @@ const COMMENT_AUTHOR_FIELDS = [
   'userImageID',
 ] as const;
 
+export type UserCreatedOrigin = WebhookEventData<'user.created'>['origin'];
+
 @Injectable()
 export class UserService {
   constructor(
@@ -67,6 +70,7 @@ export class UserService {
     private mailchimpContactService: MailchimpContactService,
     private sessionCache: SessionCacheInvalidator,
     private publicContentCache: PublicContentCacheInvalidator,
+    private webhooks: WebhookEmitter,
     @Optional()
     @Inject(USER_LIST_ORDER)
     private listOrders: UserListOrder[] = []
@@ -210,13 +214,15 @@ export class UserService {
   }
 
   @PrimeDataLoader(UserDataloaderService)
-  async createUser({
-    password,
-    address,
-    properties,
-    skipMail,
-    ...input
-  }: CreateUserInput) {
+  /**
+   * `origin` says how the account came to be. It goes out with the
+   * `user.created` webhook, so receivers can tell a reader who signed up
+   * from an account staff created.
+   */
+  async createUser(
+    { password, address, properties, skipMail, ...input }: CreateUserInput,
+    origin: UserCreatedOrigin
+  ) {
     if (password) {
       await this.validatePassword(password);
     }
@@ -248,6 +254,19 @@ export class UserService {
       },
       include: { address: true, paymentProviderCustomers: true },
     });
+
+    await this.webhooks.emit(
+      'user.created',
+      {
+        userId: recipient.id,
+        origin,
+        createdAt: recipient.createdAt.toISOString(),
+      },
+      {
+        dedupeKey: `user.created:${recipient.id}`,
+        subject: { type: 'user', id: recipient.id },
+      }
+    );
 
     if (!skipMail) {
       const mailTemplateId = await this.mailContext.getUserTemplateId(
