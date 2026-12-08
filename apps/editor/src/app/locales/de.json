@@ -3225,7 +3225,7 @@
         "reasonUserReplacedSubscription": "Ersetzt durch anderes Abo",
         "reasonChargeback": "Rückbuchung",
         "reset": "Filter zurücksetzen",
-        "searchPlaceholder": "Suche nach Vorname, Name, E-Mail, Adresse, PLZ, Ort"
+        "searchPlaceholder": "Suche nach Vorname, Name, E-Mail, Adresse, PLZ, Ort, Land"
       },
       "overview": {
         "createdAt": "Erstellt",
