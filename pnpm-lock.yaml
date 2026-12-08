@@ -330,6 +330,9 @@ catalogs:
     '@sentry/nestjs':
       specifier: ^11.10.0
       version: 11.10.0
+    '@sentry/node-native':
+      specifier: 11.10.0
+      version: 11.10.0
     '@sentry/profiling-node':
       specifier: ^11.10.0
       version: 11.10.0
@@ -670,6 +673,9 @@ importers:
         version: 11.10.0(next@16.4.2(@babel/core@7.29.7(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.64.1)(@types/node@22.20.5)(babel-plugin-macros@3.1.0)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.105.0))(react-router@6.30.6(react@19.3.1))(react@19.3.1)(vite@8.3.5(@types/node@22.20.5)(esbuild@0.28.1)(jiti@2.7.0)(less@4.8.1(supports-color@8.1.1))(sass-embedded@1.105.0)(sass@1.105.0)(terser@5.39.0)(tsx@4.23.15)(yaml@1.10.3))(webpack@5.112.0)
       '@sentry/node':
         specifier: ^11.10.0
+        version: 11.10.0(rollup@4.64.0)(webpack@5.112.0)
+      '@sentry/node-native':
+        specifier: 'catalog:'
         version: 11.10.0(rollup@4.64.0)(webpack@5.112.0)
       '@sentry/profiling-node':
         specifier: 'catalog:'
@@ -1660,6 +1666,9 @@ importers:
       '@sentry/nestjs':
         specifier: 'catalog:'
         version: 11.10.0(@nestjs/common@12.2.0(class-transformer@0.5.1)(reflect-metadata@0.1.14)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.2.0)(rollup@4.64.0)(webpack@5.112.0)
+      '@sentry/node-native':
+        specifier: 'catalog:'
+        version: 11.10.0(rollup@4.64.0)(webpack@5.112.0)
       '@sentry/profiling-node':
         specifier: 'catalog:'
         version: 11.10.0(rollup@4.64.0)(webpack@5.112.0)
@@ -1843,6 +1852,9 @@ importers:
       '@sentry/nestjs':
         specifier: 'catalog:'
         version: 11.10.0(@nestjs/common@12.2.0(class-transformer@0.5.1)(reflect-metadata@0.1.14)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.2.0)(rollup@4.64.0)(webpack@5.112.0)
+      '@sentry/node-native':
+        specifier: 'catalog:'
+        version: 11.10.0(rollup@4.64.0)(webpack@5.112.0)
       '@sentry/profiling-node':
         specifier: 'catalog:'
         version: 11.10.0(rollup@4.64.0)(webpack@5.112.0)
@@ -4821,6 +4833,7 @@ packages:
   '@mollie/api-client@4.6.0':
     resolution: {integrity: sha512-7G3Ya3Yf+Z3q7aNhtlStxWp4p7FEgmWPyoq23crTcjmrYmos6hMjCweMKCPRj/aW7Z3UX7yark/lTgZRQvF4Cw==}
     engines: {node: '>=8'}
+    deprecated: 'This SDK is in maintenance mode. Migrate to mollie-api-typescript: https://github.com/mollie/mollie-api-typescript/blob/main/MIGRATION.md'
 
   '@mui/core-downloads-tracker@9.5.0':
     resolution: {integrity: sha512-PErEpl3Lp+1ZqWYKI7GQU8XSiciAFmLbUAZ7IoaUL598HLy1UAFuEUMEJu8yAS1v8vkXYzWprMVZzky4UwXoOA==}
@@ -7454,6 +7467,7 @@ packages:
   '@sentry/cli@3.8.0':
     resolution: {integrity: sha512-P/Zq0QEXnBbNX8oxd1maHKD06oAH5fxHsxt8QjEzi2J14w4hvwUi6FcMDf7eyuUkdQs8+OvOKeq/9pLuZxVVxQ==}
     engines: {node: '>= 18'}
+    deprecated: Use the sentry package instead.
     hasBin: true
 
   '@sentry/cloudflare@11.10.0':
@@ -7499,6 +7513,14 @@ packages:
   '@sentry/node-cpu-profiler@2.4.4':
     resolution: {integrity: sha512-FaYbFWxEyTTVqXLJccokJCkwx2cTuvTiRaM9kA+O4HbZVT49xYXqSV9cNLI5UqJhgdHiZDhelBd5LB4wj7IIRA==}
     engines: {node: '>=18'}
+
+  '@sentry/node-native-stacktrace@0.5.2':
+    resolution: {integrity: sha512-p1Skk57ERpsLa/cUEFx9ePc/noCIoEXc3PnOy2bnl0r1Xkjla+hLzJKcvkVp+CuUX/4eMZ+/5AA4BJ3EJLrjZg==}
+    engines: {node: '>=18'}
+
+  '@sentry/node-native@11.10.0':
+    resolution: {integrity: sha512-mg3vCB4UPMEM2HYi2/p9zkb6GObEYSZ2GPD924NJmvXJOkulVcST6Q5fKaB5o6hiGZAUjWzPTD3BXWa1tIanLQ==}
+    engines: {node: '>=20.19.0 <22.0.0 || >=22.12.0 <23.0.0 || >=23.2.0'}
 
   '@sentry/node@11.10.0':
     resolution: {integrity: sha512-ZsndrSn1NjL9AslpUdxz/kYPcv/i+plVZoyPe1ivlr5XPUpocB8pUL5noYbIUl96Wd/yGvPBw6zqO8d69rRKQQ==}
@@ -14371,6 +14393,7 @@ packages:
 
   node-abort-controller@3.1.1:
     resolution: {integrity: sha512-AGK2yQKIjRuqnc6VkX2Xj5d+QW8xZ87pa1UK6yA6ouUyuxfHuMP6umE5QK7UmTeOAymo+Zx1Fxiuw9rVx8taHQ==}
+    deprecated: This package is no longer needed on supported Node.js versions. Node.js 16+ includes AbortController and AbortSignal as built-in globals. All Node.js versions requiring this polyfill are end-of-life. Use the built-in globals instead.
 
   node-addon-api@7.1.1:
     resolution: {integrity: sha512-5m3bsyrjFWE1xf7nz7YXdN4udnVtXK6/Yfgn5qnahL6bCkf2yKt4k3nuTKAtT4r3IG8JNR2ncsIMdZuAzJjHQQ==}
@@ -24194,6 +24217,20 @@ snapshots:
     dependencies:
       detect-libc: 2.1.2
       node-abi: 3.97.0
+
+  '@sentry/node-native-stacktrace@0.5.2':
+    dependencies:
+      detect-libc: 2.1.2
+      node-abi: 3.97.0
+
+  '@sentry/node-native@11.10.0(rollup@4.64.0)(webpack@5.112.0)':
+    dependencies:
+      '@sentry/core': 11.10.0
+      '@sentry/node': 11.10.0(rollup@4.64.0)(webpack@5.112.0)
+      '@sentry/node-native-stacktrace': 0.5.2
+    transitivePeerDependencies:
+      - rollup
+      - webpack
 
   '@sentry/node@11.10.0(rollup@4.64.0)(webpack@5.112.0)':
     dependencies:
