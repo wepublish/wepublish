@@ -4,6 +4,7 @@ import { PaymentsModule } from '@wepublish/payment/api';
 import { BexioPrintSourceService } from './bexio/bexio-print-source.service';
 import { FirstPrintIssueDataloader } from './first-issue/first-print-issue.dataloader';
 import { SubscriptionFirstPrintIssueResolver } from './first-issue/first-print-issue.resolver';
+import { PrintIssueSubscriptionCsvModule } from './first-issue/subscription-csv-column';
 import { PrintIssueExportService } from './print-issue-export.service';
 import { PrintIssueStartResolver } from './print-issue-start.resolver';
 import { PrintIssueStartService } from './print-issue-start.service';
@@ -21,7 +22,12 @@ import { PrintIssueUserListOrderModule } from './progress/user-list-order';
 import { PrintIssueService } from './print-issue.service';
 
 @Module({
-  imports: [PrismaModule, PaymentsModule, PrintIssueUserListOrderModule],
+  imports: [
+    PrismaModule,
+    PaymentsModule,
+    PrintIssueUserListOrderModule,
+    PrintIssueSubscriptionCsvModule,
+  ],
   providers: [
     BexioPrintSourceService,
     PrintIssueExportService,

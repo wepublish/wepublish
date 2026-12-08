@@ -40,7 +40,13 @@ const findGoodieItem = (invoices: InvoiceWithGoodieItems[]) => {
   return null;
 };
 
-export function mapSubscriptionsAsCsv(subscriptions: CSVSubscription[]) {
+/** A column another library fills: one value per subscription, in their order. */
+type AddedColumn = { header: string; values: string[] };
+
+export function mapSubscriptionsAsCsv(
+  subscriptions: CSVSubscription[],
+  addedColumns: AddedColumn[] = []
+) {
   let csvStr =
     [
       'id',
@@ -79,9 +85,10 @@ export function mapSubscriptionsAsCsv(subscriptions: CSVSubscription[]) {
       'goodiePaid',
       'importedAt',
       'legacy',
+      ...addedColumns.map(({ header }) => header),
     ].join(',') + '\n';
 
-  for (const subscription of subscriptions) {
+  for (const [index, subscription] of subscriptions.entries()) {
     const user = subscription?.user;
     const memberPlan = subscription?.memberPlan;
     const paymentMethod = subscription?.paymentMethod;
@@ -139,6 +146,7 @@ export function mapSubscriptionsAsCsv(subscriptions: CSVSubscription[]) {
           formatISO(subscription.importedAt, { representation: 'date' })
         : '',
         isLegacySubscription(subscription),
+        ...addedColumns.map(({ values }) => quoteCsvContent(values[index])),
       ].join(',') + '\r\n';
   }
 
@@ -155,4 +163,9 @@ function sanitizeCsvContent(input: string | undefined | null) {
   const escapeDoubleQuotes = (input || '').toString().replace(/[#"]/g, '""');
   // according rfc 4180 2.5. / 2.6.
   return `"${escapeDoubleQuotes}"`;
+}
+
+/** Quoted as rfc 4180 has it, the text itself untouched («#117» stays «#117»). */
+function quoteCsvContent(input: string | undefined) {
+  return `"${(input ?? '').replace(/"/g, '""')}"`;
 }
