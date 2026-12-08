@@ -78,7 +78,7 @@ import { ImageEditPanel } from './imageEditPanel';
 import { ImageSelectPanel } from './imageSelectPanel';
 import { SeoBlockContext } from './seoBlockContext';
 import { getSeoPreviewData, SeoContentType } from './seoPreviewData';
-import { SocialPreviews } from './seoPreviews';
+import { SeoPreviewInfo, SocialPreviews } from './seoPreviews';
 import { SeoTab } from './seoTab';
 import { useTabPanel } from './useTabPanel';
 
@@ -360,6 +360,8 @@ function ArticleMetadataPanel({
                 onChange?.({ ...value, socialMediaAuthors: authors })
               }
             />
+
+            <SeoPreviewInfo />
 
             <SocialPreviews
               data={getSeoPreviewData(

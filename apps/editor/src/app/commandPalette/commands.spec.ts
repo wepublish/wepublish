@@ -11,6 +11,7 @@ const NOT_A_DESTINATION = [
   /:/,
   /^\/systemmails$/,
   /^\/deliverysuggestions$/,
+  /^\/puck$/,
 ];
 
 const commandPaths = () => {

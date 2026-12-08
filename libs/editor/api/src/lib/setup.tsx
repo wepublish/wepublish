@@ -115,6 +115,9 @@ export function getApiClientV2() {
 
       cache: new InMemoryCache({
         possibleTypes: possibleTypes.possibleTypes,
+        typePolicies: {
+          PuckBlock: { keyFields: false },
+        },
       }),
 
       defaultOptions: {

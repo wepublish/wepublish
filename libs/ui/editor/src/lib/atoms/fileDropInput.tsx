@@ -76,6 +76,7 @@ const FileDropInputWrapper = styled.div<{
 export interface FileDropInputProps {
   disabled?: boolean;
   accept?: string;
+  multiple?: boolean;
 
   icon?: ReactElement;
   text?: string;
@@ -89,6 +90,7 @@ export interface FileDropInputProps {
 export function FileDropInput({
   disabled = false,
   accept,
+  multiple,
   onDrop,
   icon,
   text,
@@ -153,6 +155,8 @@ export function FileDropInput({
         type="file"
         value={''}
         accept={accept}
+        multiple={multiple}
+        aria-label={text}
         onChange={handleInputChange}
         disabled={disabled}
         aria-label={inputName}

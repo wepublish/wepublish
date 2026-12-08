@@ -1,4 +1,5 @@
 import {
+  Editor,
   EditorContent,
   EditorContext,
   useEditor,
@@ -19,13 +20,13 @@ import { DragHandle } from './editor/drag-handle';
 import { CaretLinkPopover } from './editor/link-popover';
 import { FooterActions } from './editor/footer-actions';
 import { RichtextJSONDocument } from '@wepublish/richtext';
-import { forwardRef, useEffect, useMemo } from 'react';
+import { forwardRef, useEffect, useMemo, useRef } from 'react';
 import { equals } from 'ramda';
 import { useTranslation } from 'react-i18next';
 
 export const RichtextEditorWrapper = styled(Paper)``;
 
-const Editor = styled(EditorContent)`
+const StyledEditorContent = styled(EditorContent)`
   .tiptap {
     padding: ${({ theme }) => theme.spacing(3, 3, 3, 7)};
     outline: none;
@@ -300,6 +301,14 @@ const caretExtensions = ({
   });
 };
 
+const loadContent = (editor: Editor, content: UseEditorOptions['content']) => {
+  editor
+    .chain()
+    .setMeta('addToHistory', false)
+    .setContent(content ?? null, { emitUpdate: false })
+    .run();
+};
+
 type RichtextEditorProps = {
   collaboration?: RichtextCollaboration;
   defaultValue?: UseEditorOptions['content'];
@@ -335,6 +344,7 @@ export const RichtextEditor = forwardRef<HTMLDivElement, RichtextEditorProps>(
     ref
   ) => {
     const { t } = useTranslation();
+    const emitted = useRef<RichtextJSONDocument | null>(null);
     const fragment = collaboration?.fragment;
     const editor = useEditor(
       {
@@ -360,9 +370,12 @@ export const RichtextEditor = forwardRef<HTMLDivElement, RichtextEditorProps>(
             return;
           }
 
+          const json = arg.editor.getJSON() as RichtextJSONDocument;
+          emitted.current = json;
+
           onChange?.({
             html: arg.editor.getHTML(),
-            json: arg.editor.getJSON() as RichtextJSONDocument,
+            json,
           });
         },
       },
@@ -400,19 +413,23 @@ export const RichtextEditor = forwardRef<HTMLDivElement, RichtextEditorProps>(
 
     useEffect(() => {
       if (editorReady && defaultValue && !fragment) {
-        editor.commands.setContent(defaultValue, { emitUpdate: false });
+        loadContent(editor, defaultValue);
       }
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
     useEffect(() => {
       if (
-        editorReady &&
-        !fragment &&
-        value &&
-        !equals(value, editor.getJSON())
+        !editorReady ||
+        fragment ||
+        !value ||
+        equals(value, emitted.current)
       ) {
-        editor.commands.setContent(value, { emitUpdate: false });
+        return;
+      }
+
+      if (!equals(value, editor.getJSON())) {
+        loadContent(editor, value);
       }
     }, [value, editorReady, editor, fragment]);
 
@@ -450,7 +467,7 @@ export const RichtextEditor = forwardRef<HTMLDivElement, RichtextEditorProps>(
           {editorReady && <CaretLinkPopover />}
           {editorReady && <DragHandle />}
 
-          <Editor
+          <StyledEditorContent
             editor={editor}
             ref={ref}
           />

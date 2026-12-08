@@ -551,5 +551,9 @@
       "recipientName": "Nom du destinataire",
       "submit": "Acheter le cadeau pour {amount}"
     }
+  },
+  "collapsible": {
+    "expand": "Déplier",
+    "collapse": "Replier"
   }
 }

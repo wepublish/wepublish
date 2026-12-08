@@ -551,5 +551,9 @@
       "recipientName": "Name der beschenkten Person",
       "submit": "Geschenk-Abo für {amount} kaufen"
     }
+  },
+  "collapsible": {
+    "expand": "Aufklappen",
+    "collapse": "Zuklappen"
   }
 }

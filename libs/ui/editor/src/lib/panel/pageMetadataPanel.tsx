@@ -61,7 +61,7 @@ import { ImageEditPanel } from './imageEditPanel';
 import { ImageSelectPanel } from './imageSelectPanel';
 import { SeoBlockContext } from './seoBlockContext';
 import { getSeoPreviewData, SeoContentType } from './seoPreviewData';
-import { SocialPreviews } from './seoPreviews';
+import { SeoPreviewInfo, SocialPreviews } from './seoPreviews';
 import { SeoTab } from './seoTab';
 import { useTabPanel } from './useTabPanel';
 
@@ -284,6 +284,8 @@ function PageMetadataPanel({
               helperText={t('metadataHints.socialMediaDescriptionFallback')}
               fullWidth
             />
+
+            <SeoPreviewInfo />
 
             <SocialPreviews
               data={getSeoPreviewData(

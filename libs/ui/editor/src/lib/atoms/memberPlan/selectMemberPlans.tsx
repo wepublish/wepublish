@@ -15,7 +15,6 @@ import {
   SortOrder,
 } from '@wepublish/editor/api';
 import { ReactNode, useCallback, useMemo, useState } from 'react';
-import { useTranslation } from 'react-i18next';
 
 import { humanizeError } from '../../humanizeError';
 import { Pagination } from '../../listView/pagination';
@@ -60,7 +59,6 @@ export function SelectMemberPlans({
   'aria-labelledby': ariaLabelledby,
   renderInput,
 }: SelectMemberPlansProps) {
-  const { t } = useTranslation();
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const [cacheData, setCacheData] = useState(

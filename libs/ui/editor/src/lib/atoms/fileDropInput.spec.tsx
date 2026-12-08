@@ -99,4 +99,57 @@ describe('FileDropInput', () => {
       '-1'
     );
   });
+
+  describe('choosing files', () => {
+    const photo = new File(['a'], 'a.jpg', { type: 'image/jpeg' });
+    const scan = new File(['b'], 'b.png', { type: 'image/png' });
+
+    const renderDrop = (props: { multiple?: boolean } = {}) => {
+      const onDrop = vi.fn();
+
+      renderInput(
+        <FileDropInput
+          text="Drop images"
+          onDrop={onDrop}
+          {...props}
+        />
+      );
+
+      return onDrop;
+    };
+
+    it('lets the file chooser pick one file by default', () => {
+      renderDrop();
+
+      expect(screen.getByLabelText('Drop images')).not.toHaveAttribute(
+        'multiple'
+      );
+    });
+
+    it('lets the file chooser pick several files when multiple', () => {
+      renderDrop({ multiple: true });
+
+      expect(screen.getByLabelText('Drop images')).toHaveAttribute('multiple');
+    });
+
+    it('passes every chosen file on', () => {
+      const onDrop = renderDrop({ multiple: true });
+
+      fireEvent.change(screen.getByLabelText('Drop images'), {
+        target: { files: [photo, scan] },
+      });
+
+      expect(onDrop).toHaveBeenCalledWith([photo, scan]);
+    });
+
+    it('passes every dropped file on', () => {
+      const onDrop = renderDrop({ multiple: true });
+
+      fireEvent.drop(screen.getByText('Drop images'), {
+        dataTransfer: { files: [photo, scan], clearData: vi.fn() },
+      });
+
+      expect(onDrop).toHaveBeenCalledWith([photo, scan]);
+    });
+  });
 });

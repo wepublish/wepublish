@@ -25,6 +25,10 @@ import { MailchimpSubscribeResolver } from './mailchimp-form/mailchimp-subscribe
 import { MailchimpSubscribeService } from './mailchimp-form/mailchimp-subscribe.service';
 import { GiftCodeOffersBlockResolver } from './gift-code/gift-code-offers-block.resolver';
 import { GiftCodeOfferDataloader } from '../../../../gift-code/api/src/lib/gift-code-offer.dataloader';
+import { PuckBlockDataLoader } from './puck/puck-block-data.loader';
+import { PuckBlockResolver } from './puck/puck-block.resolver';
+import { PuckBlockStylingResolver } from './puck/puck-block-styling.resolver';
+import { PuckBlocksPreviewResolver } from './puck/puck-blocks-preview.resolver';
 
 @Module({
   imports: [
@@ -54,7 +58,11 @@ import { GiftCodeOfferDataloader } from '../../../../gift-code/api/src/lib/gift-
     MailchimpSubscribeService,
     GiftCodeOffersBlockResolver,
     GiftCodeOfferDataloader,
+    PuckBlockDataLoader,
+    PuckBlockResolver,
+    PuckBlockStylingResolver,
+    PuckBlocksPreviewResolver,
   ],
-  exports: [BlockTreeLoader],
+  exports: [BlockTreeLoader, PuckBlockDataLoader],
 })
 export class BlockContentModule {}

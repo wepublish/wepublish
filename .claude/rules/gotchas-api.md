@@ -375,7 +375,7 @@ one store per cache that reads memory, then Dragonfly, and copies hits back.
 the barrel, so the editor bundle never pulls in `react-dom/server`; and
 `apps/api-example/tsconfig.app.json` sets `jsx: react-jsx`, or the API build
 fails on the lib's TSX. The editor loads
-the newsletter routes with `React.lazy`: Puck's stylesheet `@import`s a font
+the newsletter and `/puck/*` routes with `React.lazy`: Puck's stylesheet `@import`s a font
 from rsms.me, and eagerly bundled it held up every editor page. Mail
 images are asked for as `format: 'jpeg'` (png/gif kept): the media server's
 default WebP is an empty frame in Outlook. `format` is deliberately not in the

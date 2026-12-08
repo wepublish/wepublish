@@ -21,6 +21,7 @@ import { PendingPaymentMethodChangeDataloader } from '../payment-method-change/p
 import { PaymentMethodChangeModule } from '../payment-method-change/payment-method-change.module';
 import { InvoiceDeliveryModule } from '../periodic-job/invoice-delivery.module';
 import { LegacySubscriptionService } from './legacy-subscription.service';
+import { PuckBlockDataSubscriptionsResolver } from './puck-block-data-subscriptions.resolver';
 
 @Module({
   imports: [
@@ -45,6 +46,7 @@ import { LegacySubscriptionService } from './legacy-subscription.service';
     SubscriptionPeriodDataloader,
     PendingPaymentMethodChangeDataloader,
     PublicSubscriptionResolver,
+    PuckBlockDataSubscriptionsResolver,
     SubscriptionService,
     LegacySubscriptionService,
   ],

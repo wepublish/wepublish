@@ -35,6 +35,10 @@ declare global {
 
 let CACHED_CLIENT: ApolloClient;
 
+const puckBlocksByRevision: TypePolicies = {
+  PuckBlock: { keyFields: false },
+};
+
 const isFile = (value: unknown): boolean =>
   Boolean(
     (typeof File !== 'undefined' && value instanceof File) ||
@@ -127,7 +131,10 @@ const createApiClient = (
           absoluteUrlToRelative
         : ({} as TypePolicies),
         mergeDeepRight(
-          mergeDeepRight(flattenBlockTemplates, mergeBlockSelections),
+          mergeDeepRight(
+            mergeDeepRight(flattenBlockTemplates, mergeBlockSelections),
+            puckBlocksByRevision
+          ),
           cacheConfig?.typePolicies ?? ({} as TypePolicies)
         )
       ) as TypePolicies,
