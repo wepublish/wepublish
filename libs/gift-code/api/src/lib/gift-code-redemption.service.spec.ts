@@ -8,6 +8,7 @@ import {
 } from '@prisma/client';
 import { MemberContextService } from '@wepublish/membership/api';
 import { PaymentsService } from '@wepublish/payment/api';
+import { WEBHOOK_SENDER_PROPERTY } from '@wepublish/webhook/api';
 import { GiftCodeAttemptLimiter } from './gift-code-attempt-limiter';
 import { GiftCodeMailService } from './gift-code-mail.service';
 import { GiftCodeOfferService } from './gift-code-offer.service';
@@ -45,6 +46,7 @@ const giftCode = (overrides: Record<string, unknown> = {}) => ({
 const subscription = (overrides: Record<string, unknown> = {}) => ({
   id: 'sub-1',
   createdAt: new Date('2025-01-01T00:00:00.000Z'),
+  startsAt: new Date('2025-01-01T00:00:00.000Z'),
   userID: 'user-1',
   memberPlanID: 'plan-1',
   paymentPeriodicity: PaymentPeriodicity.yearly,
@@ -221,8 +223,16 @@ const setup = () => {
     mails as unknown as GiftCodeMailService
   );
 
-  return { service, prisma, payments, memberContext, attempts, mails };
+  // Nest sets the sender on the service it builds; here it is set by hand.
+  const dispatch = vi.fn().mockResolvedValue(undefined);
+  Object.assign(service, {
+    [WEBHOOK_SENDER_PROPERTY]: { dispatch, prisma },
+  });
+
+  return { service, prisma, payments, memberContext, attempts, mails, dispatch };
 };
+
+const settle = () => new Promise(resolve => setImmediate(resolve));
 
 type Setup = ReturnType<typeof setup>;
 
@@ -886,6 +896,7 @@ describe('GiftCodeRedemptionService.redeem', () => {
         extendable: true,
         properties: [],
         skipMail: true,
+        origin: null,
       });
       expect(ctx.prisma.giftCode.updateMany).toHaveBeenCalledWith({
         where: { id: 'code-1', ...redeemable },
@@ -1196,6 +1207,59 @@ describe('GiftCodeRedemptionService.redeem', () => {
       expect(
         ctx.memberContext.sendMailForSubscriptionEvent
       ).not.toHaveBeenCalled();
+    });
+
+    // The subscription only stays if the claim and the settling succeed;
+    // until then nobody is told that it exists.
+    it('reports the new subscription as created by a gift once the code paid it', async () => {
+      const ctx = setup();
+
+      await ctx.service.redeem('user-1', 'ABCDEFGHJKMN');
+      await settle();
+
+      expect(ctx.dispatch).toHaveBeenCalledExactlyOnceWith(
+        'subscription.created',
+        expect.objectContaining({ subscriptionId: 'sub-new', origin: 'gift' }),
+        { dedupeKey: 'subscription.created:sub-new' }
+      );
+    });
+
+    it('reports no created subscription when the claim is lost or settling fails', async () => {
+      const lostClaim = setup();
+      lostClaim.prisma.giftCode.updateMany.mockResolvedValue({ count: 0 });
+      lostClaim.prisma.invoice.findUnique.mockResolvedValue({
+        id: 'inv-new',
+        paidAt: null,
+        canceledAt: null,
+      });
+      await expectRejected(lostClaim.service.redeem('user-1', 'ABCDEFGHJKMN'));
+
+      const failedSettle = setup();
+      failedSettle.payments.settleSubscriptionInvoiceWithoutCharge.mockRejectedValue(
+        new Error('settling failed')
+      );
+      failedSettle.prisma.invoice.findUnique.mockResolvedValue({
+        id: 'inv-new',
+        paidAt: null,
+        canceledAt: null,
+      });
+      await expect(
+        failedSettle.service.redeem('user-1', 'ABCDEFGHJKMN')
+      ).rejects.toThrow('settling failed');
+      await settle();
+
+      expect(lostClaim.dispatch).not.toHaveBeenCalled();
+      expect(failedSettle.dispatch).not.toHaveBeenCalled();
+    });
+
+    it('reports no created subscription when it paid an existing one', async () => {
+      const ctx = setup();
+      ctx.prisma.subscription.findMany.mockResolvedValue([subscription()]);
+
+      await ctx.service.redeem('user-1', 'ABCDEFGHJKMN');
+      await settle();
+
+      expect(ctx.dispatch).not.toHaveBeenCalled();
     });
 
     it('sends the subscribe mail only after the code paid the new subscription', async () => {

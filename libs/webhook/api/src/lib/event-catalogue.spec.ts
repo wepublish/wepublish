@@ -69,4 +69,107 @@ describe('webhook event catalogue', () => {
       ).toThrow();
     }
   );
+
+  describe('subscription and invoice events', () => {
+    const moneyEvents = [
+      'subscription.created',
+      'subscription.activated',
+      'subscription.renewed',
+      'subscription.cancelled',
+      'subscription.reactivated',
+      'invoice.paid',
+    ] as const;
+
+    it.each(moneyEvents)('knows %s', type => {
+      expect(WEBHOOK_EVENT_TYPES).toContain(type);
+    });
+
+    // The sender adds name and email for `data.userId` for endpoints that
+    // asked for personal data.
+    it.each(moneyEvents)('%s names the user it is about', type => {
+      expect(WEBHOOK_EVENTS[type].example.userId).toEqual(expect.any(String));
+    });
+
+    it('subscription.created says where the subscription came from', () => {
+      const { example } = WEBHOOK_EVENTS['subscription.created'];
+
+      for (const origin of [
+        'checkout',
+        'checkout-confirmation',
+        'staff',
+        'upgrade',
+        'gift',
+      ]) {
+        expect(
+          parseWebhookEventData('subscription.created', { ...example, origin })
+        ).toMatchObject({ origin });
+      }
+
+      expect(() =>
+        parseWebhookEventData('subscription.created', {
+          ...example,
+          origin: 'import',
+        })
+      ).toThrow();
+    });
+
+    it('subscription.cancelled tells an expiry from a cancellation by the user', () => {
+      const { example } = WEBHOOK_EVENTS['subscription.cancelled'];
+
+      for (const reason of [
+        'none',
+        'userSelfDeactivated',
+        'invoiceNotPaid',
+        'userReplacedSubscription',
+        'chargeback',
+        'expired',
+      ]) {
+        expect(
+          parseWebhookEventData('subscription.cancelled', { ...example, reason })
+        ).toMatchObject({ reason });
+      }
+    });
+
+    it('subscription.cancelled carries the day it takes effect and the replacement', () => {
+      expect(
+        parseWebhookEventData('subscription.cancelled', {
+          ...WEBHOOK_EVENTS['subscription.cancelled'].example,
+          effectiveDate: '2027-03-01T00:00:00.000Z',
+          replacedBySubscriptionId: 'subscription-2',
+        })
+      ).toMatchObject({
+        effectiveDate: '2027-03-01T00:00:00.000Z',
+        replacedBySubscriptionId: 'subscription-2',
+      });
+    });
+
+    it('subscription.reactivated says what lifted the cancellation', () => {
+      const { example } = WEBHOOK_EVENTS['subscription.reactivated'];
+
+      for (const reason of ['staff', 'user', 'payment', 'upgrade-reverted']) {
+        expect(
+          parseWebhookEventData('subscription.reactivated', {
+            ...example,
+            reason,
+          })
+        ).toMatchObject({ reason });
+      }
+    });
+
+    it('invoice.paid also covers invoices without a subscription or a known buyer', () => {
+      expect(
+        parseWebhookEventData('invoice.paid', {
+          ...WEBHOOK_EVENTS['invoice.paid'].example,
+          subscriptionId: null,
+          userId: null,
+        })
+      ).toMatchObject({ subscriptionId: null, userId: null });
+    });
+
+    it.each(moneyEvents)('%s carries no amount, address or payment detail', type => {
+      expect(Object.keys(WEBHOOK_EVENTS[type].example).join(' ')).not.toMatch(
+        /amount|mail|address|token|card|iban/i
+      );
+    });
+  });
 });

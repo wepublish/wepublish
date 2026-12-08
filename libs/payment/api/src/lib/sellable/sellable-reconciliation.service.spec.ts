@@ -54,6 +54,8 @@ const setup = ({
     },
   };
   const paymentsService = {
+    applyIntentState: (target: typeof provider, props: unknown) =>
+      target.updatePaymentWithIntentState(props),
     findPaymentProviderByPaymentMethodeId: vi.fn().mockResolvedValue(provider),
   };
   const notifier = { notify: vi.fn().mockResolvedValue(undefined) };

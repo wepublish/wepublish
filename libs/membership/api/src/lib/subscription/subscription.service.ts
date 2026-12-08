@@ -31,10 +31,13 @@ import {
 } from './subscription.model';
 import { MemberContextService } from '../legacy/member-context.service';
 import {
+  InvoicePaidWebhooks,
   InvoiceWithItems,
   PAYMENT_METHOD_CONFIG,
   PaymentMethodConfig,
+  SubscriptionReactivatedWebhook,
 } from '@wepublish/payment/api';
+import { WebhookContext } from '@wepublish/webhook/api';
 import { FeaturesService } from '@wepublish/features/api';
 import { InvoiceDeliveryService } from '../periodic-job/invoice-delivery.service';
 import { SubscriptionWithRelations } from '../legacy/member-context';
@@ -210,7 +213,10 @@ export class SubscriptionService {
   @PrimeDataLoader(SubscriptionDataloader)
   async createSubscription(input: CreatePublicSubscriptionInput) {
     const { subscription, invoice } =
-      await this.memberContext.createSubscription(input);
+      await this.memberContext.createSubscription({
+        ...input,
+        origin: 'staff',
+      });
 
     return (
       (await this.settleWithoutCharge(subscription, invoice)) ?? subscription
@@ -223,7 +229,16 @@ export class SubscriptionService {
    * would be deactivated as unpaid — so it is settled at once, the way the
    * provider settles it for a reader in the checkout. Returns the subscription
    * as paid, or nothing when the provider is one that charges.
+   *
+   * Nothing announces this payment (there is no mail to send), so its
+   * webhooks hang here.
    */
+  @InvoicePaidWebhooks(
+    ({
+      args: [, invoice],
+    }: WebhookContext<[SubscriptionWithRelations, InvoiceWithItems]>) =>
+      invoice.id
+  )
   private async settleWithoutCharge(
     subscription: SubscriptionWithRelations,
     invoice: InvoiceWithItems
@@ -333,8 +348,12 @@ export class SubscriptionService {
     });
   }
 
+  @SubscriptionReactivatedWebhook(
+    ({ args: [id] }: WebhookContext<[string, ('staff' | 'user')?]>) => id,
+    ({ args: [, by] }) => by ?? 'staff'
+  )
   @PrimeDataLoader(SubscriptionDataloader)
-  async reactivateSubscription(id: string) {
+  async reactivateSubscription(id: string, _by: 'staff' | 'user' = 'staff') {
     const subscription = await this.prisma.subscription.findUnique({
       where: { id },
       include: {
