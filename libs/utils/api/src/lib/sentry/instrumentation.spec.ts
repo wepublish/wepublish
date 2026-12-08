@@ -13,6 +13,10 @@ vi.mock('@sentry/profiling-node', () => ({
   nodeProfilingIntegration: () => ({ name: 'ProfilingNode' }),
 }));
 
+vi.mock('@sentry/node-native', () => ({
+  eventLoopBlockIntegration: () => ({ name: 'EventLoopBlock' }),
+}));
+
 const initOptions = async () => {
   await import('./instrumentation');
 
@@ -25,7 +29,7 @@ describe('nestjs sentry instrumentation', () => {
     init.mockClear();
   });
 
-  it('adds profiling and prisma, and drops the redis key spans', async () => {
+  it('adds profiling, prisma and event-loop block detection, and drops the redis key spans', async () => {
     const { integrations } = await initOptions();
     const resolved = (
       integrations as (defaults: Integration[]) => Integration[]
@@ -35,6 +39,7 @@ describe('nestjs sentry instrumentation', () => {
       'Http',
       'ProfilingNode',
       'Prisma',
+      'EventLoopBlock',
     ]);
   });
 

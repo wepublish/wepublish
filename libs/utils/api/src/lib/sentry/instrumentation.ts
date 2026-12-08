@@ -1,4 +1,5 @@
 import * as Sentry from '@sentry/nestjs';
+import { eventLoopBlockIntegration } from '@sentry/node-native';
 import { nodeProfilingIntegration } from '@sentry/profiling-node';
 
 import {
@@ -13,6 +14,7 @@ Sentry.init({
     ...withoutKeySpans(defaults),
     nodeProfilingIntegration(),
     Sentry.prismaIntegration(),
+    eventLoopBlockIntegration(),
   ],
   // `profilesSampleRate` was removed in Sentry 11.
   profileLifecycle: 'trace',

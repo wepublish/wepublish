@@ -93,7 +93,7 @@ and `socket.keepAliveInitialDelay: 5000`.
 ### ⚠️ The Sentry packages must move as one, and must stay on 11+
 
 [package.json](../../package.json) keeps `@sentry/nestjs`, `@sentry/nextjs`,
-`@sentry/react` and `@sentry/profiling-node` on one major; the ones the api and
+`@sentry/react`, `@sentry/profiling-node` and `@sentry/node-native` on one major; the ones the api and
 media images ship are `catalog:` entries in
 [pnpm-workspace.yaml](../../pnpm-workspace.yaml).
 
@@ -107,7 +107,11 @@ mixed set installs two `@sentry/node` copies with separate `__SENTRY__`
 carriers. Bumping only nestjs + profiling-node did not compile: `Type
 'Integration & { name: string; }' is not assignable to type 'Integration'` — a
 v11 integration handed to a v10 `Sentry.init`. Nothing type-checks this; bump
-all four together.
+them all together. `@sentry/node-native` (event-loop block detection) pins
+`@sentry/node` exactly too, and its catalog entry is an exact version: a new
+`^11.10.0` entry resolved to 11.23.0 and installed a second `@sentry/core`
+beside the locked 11.10.0. Its worker thread sends the `EventLoopBlocked`
+event itself, so the main thread's `beforeSend` never sees it.
 
 v11 renames: `beforeSendSpan` gets a streamed span with `attributes`, not
 `data`; `profilesSampleRate` became `profileLifecycle` +
