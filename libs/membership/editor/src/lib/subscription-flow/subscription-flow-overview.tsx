@@ -82,6 +82,13 @@ const Section = styled.section`
   margin-top: ${({ theme }) => theme.spacing(3)};
 `;
 
+// Whom a flow is for has to stay readable: a long list breaks onto more
+// lines instead of being cut off like other cells.
+const Conditions = styled.span`
+  white-space: normal;
+  overflow-wrap: anywhere;
+`;
+
 const Warning = styled.span`
   display: flex;
   align-items: flex-start;
@@ -403,9 +410,11 @@ function FlowTable() {
       width: 380,
       render: row => (
         <>
-          {row.isDefault ?
-            t('subscriptionFlow.overview.defaultApplies')
-          : row.conditions}
+          <Conditions>
+            {row.isDefault ?
+              t('subscriptionFlow.overview.defaultApplies')
+            : row.conditions}
+          </Conditions>
 
           {row.warnings.map(warning => (
             <Warning key={warning}>
