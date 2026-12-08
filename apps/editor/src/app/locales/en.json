@@ -3103,7 +3103,7 @@
         "passwordToken": "How long the e-mail link for resetting a password stays valid, in minutes (60 = 1 hour, 1440 = 1 day).",
         "peerToken": "How long to wait for partner media (peers) when loading their articles, in milliseconds (1000 = 1 second). After that, the request is cancelled.",
         "printExportDefaults": "What a new print issue starts from. Adjustable per issue; every delivery keeps the options it was computed with.",
-        "printBexioKinds": "How the print list recognises orders in bexio. «Period»: the keyword starts the description of the contact link (e.g. «NW Geschenkabo»), the period is in the invoice title (year «2027» or «15.03.2026–14.03.2027»); every linked person receives one copy. «Issue»: the keyword starts an invoice position, followed by the issue (e.g. «Einzelheft 6.26»); the position's quantity counts."
+        "printBexioKinds": "How the print list recognises orders in bexio. «Period»: the keyword starts the description of the contact link (e.g. «NW Geschenkabo»), the period is in the invoice title (year «2027» or «15.03.2026–14.03.2027»); every linked person receives one copy. «Issue»: the keyword starts an invoice position, followed by the issue (e.g. «Einzelheft 6.26»); the position's quantity counts. «Contact group»: the keyword is the name of the payers' bexio contact group (e.g. «NW Broker»); every contact linked to them receives one copy of every issue, with or without an invoice, until the link is deleted. «Contact group with invoice»: the same, while the payer has a non-cancelled invoice from the 12 months before the ship day that bills more than single copies (e.g. «NW Abo Schenker:in»)."
       },
       "printExportDefaults": "Print list: default options",
       "printBexioKinds": "bexio delivery types",
@@ -6283,6 +6283,8 @@
       "refersTo": "Refers to",
       "refersToPeriod": "Period",
       "refersToIssue": "Issue",
+      "refersToGroup": "Contact group",
+      "refersToGroupInvoice": "Contact group with invoice",
       "add": "Add bexio delivery type",
       "delete": "Delete bexio delivery type {{label}}",
       "empty": "No bexio delivery types yet. Without a bexio delivery type nothing is listed from bexio."

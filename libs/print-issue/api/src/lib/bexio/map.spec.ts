@@ -169,4 +169,60 @@ describe('contactToRow', () => {
     expect(row.land).toBe('');
     expect(row.adressnummer).toBe('');
   });
+
+  it('says that a contact of a «group» payer is listed through its link, without an invoice', () => {
+    const row = contactToRow(
+      contact({ contact_type_id: 1, name_1: 'Stadtbibliothek', name_2: null }),
+      selected({
+        invoice: null,
+        period: null,
+        kind: {
+          id: 'broker',
+          label: 'Broker-Abo',
+          word: 'NW Broker',
+          refersTo: 'group',
+        },
+      }),
+      lookups,
+      contact({ id: 50, contact_type_id: 1, name_1: 'Lehmanns Media' })
+    );
+
+    expect(row).toMatchObject({
+      aboTyp: 'Broker-Abo',
+      beginn: '',
+      hinweis: 'über Kontaktverknüpfung · bezahlt von Lehmanns Media',
+    });
+  });
+
+  it('names the invoice that keeps a «groupInvoice» recipient listed', () => {
+    const row = contactToRow(
+      contact(),
+      selected({
+        invoice: {
+          id: 1,
+          title: 'Geschenkabo Max Muster',
+          api_reference: null,
+          contact_id: 50,
+          kb_item_status_id: 8,
+          is_valid_from: '2026-11-19',
+          document_nr: 'RE-18980',
+        },
+        period: null,
+        kind: {
+          id: 'gift',
+          label: 'Geschenkabo',
+          word: 'NW Abo Schenker:in',
+          refersTo: 'groupInvoice',
+        },
+      }),
+      lookups,
+      payer
+    );
+
+    expect(row).toMatchObject({
+      aboTyp: 'Geschenkabo',
+      beginn: '19.11.2026',
+      hinweis: 'Rechnung RE-18980 · bezahlt von Sara Schenker',
+    });
+  });
 });

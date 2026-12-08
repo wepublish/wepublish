@@ -3102,7 +3102,7 @@
         "passwordToken": "Durée de validité, en minutes, du lien envoyé par e-mail pour réinitialiser le mot de passe (60 = 1 heure, 1440 = 1 jour).",
         "peerToken": "Durée d’attente des médias partenaires (peers) lors du chargement de leurs articles, en millisecondes (1000 = 1 seconde). Ensuite, la requête est annulée.",
         "printExportDefaults": "Ce avec quoi un nouveau numéro imprimé démarre. Ajustable par numéro ; chaque livraison conserve les options avec lesquelles elle a été calculée.",
-        "printBexioKinds": "Comment la liste d’impression reconnaît les commandes dans bexio. «Période» : le mot-clé commence la description du lien de contact (p. ex. «NW Geschenkabo»), la période figure dans le titre de la facture (année «2027» ou «15.03.2026–14.03.2027») ; chaque personne liée reçoit un exemplaire. «Numéro» : le mot-clé commence une position de facture, suivi du numéro (p. ex. «Einzelheft 6.26») ; la quantité de la position compte."
+        "printBexioKinds": "Comment la liste d’impression reconnaît les commandes dans bexio. «Période» : le mot-clé commence la description du lien de contact (p. ex. «NW Geschenkabo»), la période figure dans le titre de la facture (année «2027» ou «15.03.2026–14.03.2027») ; chaque personne liée reçoit un exemplaire. «Numéro» : le mot-clé commence une position de facture, suivi du numéro (p. ex. «Einzelheft 6.26») ; la quantité de la position compte. «Groupe de contacts» : le mot-clé est le nom du groupe de contacts bexio des payeurs (p. ex. «NW Broker») ; chaque contact lié à eux reçoit un exemplaire de chaque numéro, avec ou sans facture, jusqu’à la suppression du lien. «Groupe de contacts avec facture» : de même, tant que le payeur a une facture non annulée des 12 mois précédant le jour d’envoi qui facture plus que des numéros à l’unité (p. ex. «NW Abo Schenker:in»)."
       },
       "printExportDefaults": "Liste d’impression : options par défaut",
       "printBexioKinds": "Types de réception bexio",
@@ -6283,6 +6283,8 @@
       "refersTo": "Se rapporte à",
       "refersToPeriod": "Période",
       "refersToIssue": "Numéro",
+      "refersToGroup": "Groupe de contacts",
+      "refersToGroupInvoice": "Groupe de contacts avec facture",
       "add": "Ajouter un type de réception bexio",
       "delete": "Supprimer le type de réception bexio {{label}}",
       "empty": "Pas encore de types de réception bexio. Sans type de réception bexio, rien n’est listé depuis bexio."
