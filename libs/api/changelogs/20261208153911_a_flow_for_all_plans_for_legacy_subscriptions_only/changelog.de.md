@@ -8,4 +8,5 @@ Verfügbar für Medien mit eingeschalteten Altabos.
 - **Genügt für sich allein**: In einem Ablauf für alle Abo-Pläne zählt «Nur Altabos» oder «Ohne Altabos» neu als ausgefülltes Feld. Bisher musste zusätzlich mindestens eines von Zahlungsmethode, Laufzeit und automatischer Verlängerung ausgefüllt sein.
 - **«Alle Abos» zählt nicht**: Ein Ablauf für alle Abo-Pläne, in dem jedes Feld leer ist, würde jedes Abo übernehmen, wie ein zweiter Standard-Ablauf, und wird weiterhin abgelehnt.
 - **Keine zwei Abläufe für dieselben Abos**: Ein Ablauf nur für Altabos kann nicht neben einem anderen Ablauf für alle Abo-Pläne stehen, der Altabos ebenfalls übernimmt. Stellt diesen zuerst auf «Ohne Altabos».
+- **Kriterien vollständig**: Die Spalte «Gilt für» der Ablaufliste schneidet lange Kriterien nicht mehr ab; sie brechen auf weitere Zeilen um.
 - Abläufe eines einzelnen Abo-Plans bleiben unverändert: Sie brauchen Zahlungsmethode, Laufzeit und automatische Verlängerung.
