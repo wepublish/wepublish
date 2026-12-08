@@ -317,8 +317,8 @@ const seedSettings = (prisma: PrismaClient) =>
         },
       },
     }),
-    // Neue Wege's bexio kinds (guide «Auftrag für Broker und Schenker:innen»,
-    // Nov 2026); every other medium starts without any
+    // Neue Wege's bexio kinds, by the contact group of who pays (as bexio is
+    // kept there since Nov 2026); every other medium starts without any
     prisma.setting.upsert({
       where: {
         name: SettingName.PRINT_BEXIO_KINDS,
@@ -330,14 +330,14 @@ const seedSettings = (prisma: PrismaClient) =>
           {
             id: 'nw-geschenkabo',
             label: 'Geschenkabo',
-            word: 'NW Geschenkabo',
-            refersTo: 'period',
+            word: 'NW Abo Schenker:in',
+            refersTo: 'groupInvoice',
           },
           {
             id: 'nw-broker',
             label: 'Broker-Abo',
-            word: 'NW Abo Endkund:in',
-            refersTo: 'period',
+            word: 'NW Broker',
+            refersTo: 'group',
           },
           {
             id: 'nw-einzelheft',

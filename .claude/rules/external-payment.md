@@ -84,6 +84,15 @@ paths:
     this provider's API key (`BexioPrintSourceService`; the key needs
     `kb_invoice_show` and `contact_show`). Without a bexio provider that has a
     key, a run lists we.publish members only and says so in its summary.
+    What it lists is set per medium in the setting `printBexioKinds`
+    (`BexioKind.refersTo` in `bexio/parse.ts`): `period` and `issue` read the
+    wording of links, titles and positions; `group` / `groupInvoice` take the
+    kind's word as the name of the payers' bexio contact group
+    (`/2.0/contact_group`) and list every contact linked to such a payer —
+    `group` without any invoice (stored with `bexioInvoiceId` null, excluded
+    from a Nachlieferung by `link:<contactId>`), `groupInvoice` only while the
+    payer has an invoice of the last 12 months up to the ship day billing more
+    than single copies.
 
 - Simulated (`simulated` type) — no external service: `createIntent` sends the
   customer to a checkout page served by the API at

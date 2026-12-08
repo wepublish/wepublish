@@ -1,5 +1,5 @@
 import type { BexioClient } from '../bexio/client';
-import { contactToRow } from '../bexio/map';
+import { contactGroupIds, contactToRow } from '../bexio/map';
 import type { BexioKind } from '../bexio/parse';
 import {
   type BexioTopUp,
@@ -53,7 +53,7 @@ export type ExportInput = {
   quota?: QuotaConfig;
   /** what earlier batches of the same issue already exported */
   excludeSubscriptionIds?: string[];
-  /** `${invoiceId}:${recipientContactId}` of bexio rows already exported */
+  /** bexio rows already exported: `${invoiceId}:${recipientContactId}`, or `link:${recipientContactId}` for a row without an invoice */
   excludeBexioRecipients?: string[];
   /** copies of delivered lists by `${invoiceId}:${recipientId}:${period.from}`, for bexio copies still owed */
   bexioDelivered?: Record<string, number>;
@@ -308,7 +308,13 @@ export async function runExport(
   const listedKinds: string[] = [];
 
   for (const entry of external.entries) {
-    if (excludedRecipients.has(`${entry.invoiceId}:${entry.contactId}`)) {
+    if (
+      excludedRecipients.has(
+        entry.invoiceId === null ?
+          `link:${entry.contactId}`
+        : `${entry.invoiceId}:${entry.contactId}`
+      )
+    ) {
       counters.alreadyExported++;
       continue;
     }
@@ -386,7 +392,8 @@ export async function runExport(
 
 type ExternalEntry = {
   row: ExportRow;
-  invoiceId: number;
+  /** null for a contact linked to a payer of a contact group: no invoice is needed */
+  invoiceId: number | null;
   /** the recipient */
   contactId: number;
   kindLabel: string;
@@ -440,22 +447,56 @@ async function loadBexio(
     to: string;
   }
 ): Promise<External> {
-  // links are only needed for subscriptions over a period
-  const needsLinks = kinds.some(kind => kind.refersTo === 'period');
-  const [{ invoices, path }, contacts, countries, salutations, links] =
+  // single copies need neither links nor contact groups
+  const groupKinds = kinds.filter(
+    kind =>
+      (kind.refersTo === 'group' || kind.refersTo === 'groupInvoice') &&
+      kind.word.trim()
+  );
+  const needsLinks =
+    groupKinds.length > 0 || kinds.some(kind => kind.refersTo === 'period');
+  const [{ invoices, path }, contacts, countries, salutations, links, groups] =
     await Promise.all([
       bexio.invoicesInWindow(from, to),
       bexio.contacts(),
       bexio.countries(),
       bexio.salutations(),
       needsLinks ? bexio.contactLinks() : Promise.resolve(new Map()),
+      groupKinds.length ?
+        bexio.contactGroups()
+      : Promise.resolve(new Map<number, string>()),
     ]);
+  const payerGroups = new Map<number, string[]>();
+
+  if (groupKinds.length) {
+    for (const contact of contacts.values()) {
+      const names = contactGroupIds(contact)
+        .map(id => groups.get(id))
+        .filter((name): name is string => name !== undefined);
+
+      if (names.length) {
+        payerGroups.set(contact.id, names);
+      }
+    }
+  }
+
+  const groupNames = new Set(
+    [...groups.values()].map(name => name.trim().toLowerCase())
+  );
+  const unknownGroups = groupKinds
+    .filter(kind => !groupNames.has(kind.word.trim().toLowerCase()))
+    .map(
+      kind =>
+        `bexio: Kontaktgruppe «${kind.word.trim()}» (${kind.label}) nicht gefunden – daraus wird nichts gelistet`
+    );
+
   const { selected, stats, warnings } = await selectBexioOrders(invoices, {
     issue,
     numbering,
     shipDay,
     kinds,
     links,
+    payerGroups,
     includeOpen,
     kindIds,
     fetchPositions: id => bexio.positions(id),
@@ -467,7 +508,7 @@ async function loadBexio(
   const entries = selected.map((order): ExternalEntry => {
     const contact = contacts.get(order.recipientId);
     const ids = {
-      invoiceId: order.invoice.id,
+      invoiceId: order.invoice?.id ?? null,
       contactId: order.recipientId,
       kindLabel: order.kind.label,
       period: order.period,
@@ -511,6 +552,7 @@ async function loadBexio(
           'bexio: Suche nach Rechnungsdatum nicht möglich, alle Rechnungen gelesen',
         ]
       : []),
+      ...unknownGroups,
       ...warnings,
     ],
   };
