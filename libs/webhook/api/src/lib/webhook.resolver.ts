@@ -16,10 +16,13 @@ import {
   CreateWebhookEndpointArgs,
   PaginatedWebhookDeliveries,
   UpdateWebhookEndpointArgs,
+  WebhookConnection,
   WebhookDelivery,
   WebhookDeliveryListArgs,
   WebhookEndpoint,
   WebhookEndpointWithSecret,
+  WebhookEventSample,
+  WebhookEventSamplesArgs,
   WebhookEventTypeInfo,
 } from './webhook.model';
 
@@ -89,6 +92,35 @@ export class WebhookResolver {
   @Query(() => WebhookDelivery)
   public webhookDelivery(@Args('id') id: string) {
     return this.service.delivery(id);
+  }
+
+  @Permissions(CanGetWebhooks)
+  @Query(() => WebhookConnection, {
+    description: `Answers only on a We.Publish API with webhooks switched on, to a caller who may read them: the check an integration makes before it stores an API key.`,
+  })
+  public webhookConnection(
+    @CurrentUser() session: AuthSession | undefined
+  ): WebhookConnection {
+    return {
+      instanceName: this.service.instanceName(),
+      keyName:
+        session?.type === AuthSessionType.ApiToken ? session.name : null,
+    };
+  }
+
+  @Permissions(CanGetWebhooks)
+  @Query(() => [WebhookEventSample], {
+    description: `Up to three recent messages of a type, as an endpoint of yours would receive them, or the catalogue's example while none is in the delivery log.`,
+  })
+  public webhookEventSamples(
+    @Args() { type, includePersonalData }: WebhookEventSamplesArgs,
+    @CurrentUser() session: AuthSession | undefined
+  ) {
+    return this.service.eventSamples(
+      type,
+      includePersonalData ?? false,
+      actorOf(session)
+    );
   }
 
   @Permissions(CanManageWebhooks)

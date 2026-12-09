@@ -43,6 +43,24 @@ export const TEST_MESSAGE_PREFIX = 'msg_test_';
 /** More endpoints than an instance may have. */
 const ALL_ENDPOINTS = 1_000;
 
+/** How many past messages `eventSamples` returns. */
+export const EVENT_SAMPLE_COUNT = 3;
+
+/** How far back in the delivery log `eventSamples` looks for them. */
+const SAMPLE_SEARCH_DEPTH = 30;
+
+/** What `eventSamples` shows while no message of a type was sent yet. */
+export const EXAMPLE_MESSAGE_ID = 'msg_example';
+const EXAMPLE_TIMESTAMP = '2026-12-08T09:30:00.000Z';
+
+/** A message body with the id its `webhook-id` header carries. */
+export type WebhookSampleMessage = {
+  id: string;
+  type: string;
+  timestamp: string;
+  data: Record<string, unknown>;
+};
+
 /** What a test event shows an endpoint with personal data. */
 const EXAMPLE_USER = {
   firstName: 'Erika',
@@ -191,6 +209,18 @@ export class WebhookAdminService {
     });
   }
 
+  /**
+   * What an integration calls its connection: the host of the website, which
+   * is how people know the publication.
+   */
+  instanceName(): string {
+    try {
+      return new URL(this.config.get<string>('WEBSITE_URL') ?? '').host;
+    } catch {
+      return 'We.Publish';
+    }
+  }
+
   /** Newest first. */
   async endpoints(): Promise<WebhookEndpoint[]> {
     const stored = await this.stored.list({ limit: ALL_ENDPOINTS });
@@ -302,6 +332,108 @@ export class WebhookAdminService {
     this.changed(id);
 
     return endpoint;
+  }
+
+  /**
+   * For software that registered an endpoint with an API key and now takes
+   * it away again. Anything the key did not register does not exist for it.
+   */
+  async deleteEndpointOfKey(id: string, apiTokenId: string): Promise<void> {
+    const settings = await this.prisma.webhookEndpointSettings.findUnique({
+      where: { id },
+      select: { apiTokenId: true },
+    });
+
+    if (settings?.apiTokenId !== apiTokenId) {
+      throw new NotFoundException(`Webhook endpoint ${id} was not found.`);
+    }
+
+    await this.deleteEndpoint(id);
+  }
+
+  /**
+   * The newest messages of a type, as an endpoint of the caller would get
+   * them: what an integration shows its user to map fields from. They come
+   * from the delivery log, so only what was sent to some endpoint can be
+   * shown; until then it is the catalogue's example.
+   */
+  async eventSamples(
+    eventType: string,
+    includePersonalData: boolean,
+    actor: Pick<WebhookActor, 'permissions'>
+  ): Promise<WebhookSampleMessage[]> {
+    if (!isWebhookEventType(eventType)) {
+      throw new BadRequestException(`Unknown event type: ${eventType}.`);
+    }
+
+    const { permission, example } = WEBHOOK_EVENTS[eventType];
+
+    if (!actor.permissions.includes(permission.id)) {
+      throw new ForbiddenException(
+        `You may not read the data of ${eventType} events yourself (${permission.id}).`
+      );
+    }
+
+    if (includePersonalData) {
+      this.checkPersonalData(actor);
+    }
+
+    const samples: WebhookSampleMessage[] = [];
+    // One fact is two messages when endpoints with and without personal
+    // data listen, and one message has a delivery per endpoint.
+    const shown = new Set<string>();
+
+    for (const { id } of await this.log.list({
+      type: eventType,
+      limit: SAMPLE_SEARCH_DEPTH,
+    })) {
+      const details = await this.log.get(id);
+
+      if (!details || details.message.id.startsWith(TEST_MESSAGE_PREFIX)) {
+        continue;
+      }
+
+      const { timestamp, data } = JSON.parse(details.message.body);
+      const thin = { ...data };
+
+      delete thin.user;
+      const fact = `${timestamp}|${JSON.stringify(thin)}`;
+
+      if (shown.has(fact)) {
+        continue;
+      }
+
+      shown.add(fact);
+      samples.push({
+        id: details.message.id,
+        type: eventType,
+        timestamp,
+        data:
+          !includePersonalData ? thin
+          : details.tenant === PERSONAL_DATA_TENANT ? data
+          : await this.sender.withPersonalData(thin),
+      });
+
+      if (samples.length === EVENT_SAMPLE_COUNT) {
+        break;
+      }
+    }
+
+    return samples.length ? samples : (
+        [
+          {
+            id: EXAMPLE_MESSAGE_ID,
+            type: eventType,
+            timestamp: EXAMPLE_TIMESTAMP,
+            data: {
+              ...example,
+              ...(includePersonalData && 'userId' in example ?
+                { user: EXAMPLE_USER }
+              : {}),
+            },
+          },
+        ]
+      );
   }
 
   /**
@@ -565,7 +697,7 @@ export class WebhookAdminService {
     this.access.forget(endpointId);
   }
 
-  private checkPersonalData(actor: WebhookActor) {
+  private checkPersonalData(actor: Pick<WebhookActor, 'permissions'>) {
     if (!actor.permissions.includes(CanGetUser.id)) {
       throw new ForbiddenException(
         `Names and email addresses can only be added by someone who may read users (${CanGetUser.id}).`

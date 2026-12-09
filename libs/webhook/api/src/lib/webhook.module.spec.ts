@@ -13,6 +13,7 @@ import pino from 'pino';
 import { Webhook } from 'standardwebhooks';
 import { FakeWebhookPrisma } from './testing/fake-webhook-prisma';
 import { PERSONAL_DATA_TENANT } from './webhook-config';
+import { WebhookSubscriptionController } from './webhook-subscription.controller';
 import { Webhook as SendsWebhook, WebhookContext } from './webhook.decorator';
 import { WebhookModule } from './webhook.module';
 
@@ -282,6 +283,12 @@ describe('WebhookModule', () => {
     await expect(
       module.get(WebhookEndpoints).getSecret(endpoint.id)
     ).resolves.toBe(endpoint.secret);
+  });
+
+  it('offers the subscribe API', () => {
+    expect(module.get(WebhookSubscriptionController)).toBeInstanceOf(
+      WebhookSubscriptionController
+    );
   });
 
   it('is available to every module without being imported', async () => {

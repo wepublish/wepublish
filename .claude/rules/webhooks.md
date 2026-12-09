@@ -216,6 +216,23 @@ written and nothing is sent.
   whether there is a next one, and `totalCount` is only what is known so far.
   A redelivery (`WebhookDeliveries.retry`) keeps the message id and the
   attempt log, and is refused while the endpoint is off or deleted.
+- **The subscribe API is REST** (`webhook-subscription.controller.ts`,
+  `POST` / `DELETE /webhooks/subscriptions`, one event type per call): the
+  one REST route that is not a provider callback. It authenticates with
+  `AuthGuard('api-token')`, by name, because `libs/api-token/api` depends on
+  this lib; `apps/api-example/src/nestapp/webhook-subscribe.boot.spec.ts`
+  proves the name finds the real strategy. `@Permissions` and the audit
+  interceptor only see GraphQL, so the controller checks
+  `CAN_MANAGE_WEBHOOKS` and writes the audit entry itself. A key can delete
+  only what it registered (`deleteEndpointOfKey`, 404 otherwise).
+- **`webhookEventSamples` reads the delivery log**: only a message that was
+  sent to some endpoint can be a sample, test events are left out, and one
+  fact that went out with and without personal data is shown once. It needs
+  the event's read permission (and `CAN_GET_USER` for personal data): the
+  samples are real. Until something was sent it returns the catalogue's
+  example (`msg_example`).
+- `webhookConnection` is the integration's auth test; `instanceName` is the
+  host of `WEBSITE_URL`.
 - The editor area is `apps/editor/src/app/routes/webhooks/`; the receiver
   guide is [docs/webhooks/README.md](../../docs/webhooks/README.md).
 | `WEBHOOK_MAX_ENDPOINTS` | 20 | Endpoints per instance |
@@ -224,7 +241,7 @@ written and nothing is sent.
 | `APP_SECRET_KEY` | unset | Seals the signing secrets (shared with the integration credentials) |
 
 Not built yet: the mail to the creator and admins (`WebhookNotifier` logs
-for now), the subscribe API, the Zapier app. Not used yet: the package's receiving side
+for now), the Zapier app. Not used yet: the package's receiving side
 (`@VerifyWebhook`), which could make incoming payment callbacks run exactly
 once.
 

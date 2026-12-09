@@ -6,3 +6,4 @@ export * from './lib/webhook-endpoint-access';
 export * from './lib/event-catalogue';
 export * from './lib/webhook-admin.service';
 export * from './lib/webhook.model';
+export * from './lib/webhook-subscription.controller';

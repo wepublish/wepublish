@@ -54,6 +54,8 @@ const build = () => {
     redeliverFailed: vi.fn(async () => 3),
     deliveries: vi.fn(),
     delivery: vi.fn(),
+    eventSamples: vi.fn(async () => []),
+    instanceName: vi.fn(() => 'example.ch'),
   };
 
   return { service, resolver: new WebhookResolver(service as never) };
@@ -78,6 +80,8 @@ describe('WebhookResolver', () => {
     'webhookEndpoint',
     'webhookDeliveries',
     'webhookDelivery',
+    'webhookConnection',
+    'webhookEventSamples',
   ])('%s needs the right to read webhooks', method => {
     expect(metadata(PERMISSIONS_METADATA_KEY, method)).toEqual([
       CanGetWebhooks,
@@ -112,6 +116,30 @@ describe('WebhookResolver', () => {
       action,
       entity,
     });
+  });
+
+  it('tells a signed-in user which instance they are talking to', () => {
+    const { resolver } = build();
+
+    expect(resolver.webhookConnection(session as never)).toEqual({
+      instanceName: 'example.ch',
+      keyName: null,
+    });
+  });
+
+  it('shows event samples for what the caller may read', async () => {
+    const { resolver, service } = build();
+
+    await resolver.webhookEventSamples(
+      { type: 'article.published', includePersonalData: true },
+      session as never
+    );
+
+    expect(service.eventSamples).toHaveBeenCalledWith(
+      'article.published',
+      true,
+      actor
+    );
   });
 
   it('builds a schema whose endpoint never offers the signing secrets', async () => {

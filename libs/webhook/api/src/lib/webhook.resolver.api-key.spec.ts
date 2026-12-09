@@ -18,6 +18,8 @@ describe('WebhookResolver called with an api key', () => {
     createEndpoint: vi.fn(),
     updateEndpoint: vi.fn(),
     eventTypes: vi.fn(),
+    eventSamples: vi.fn(),
+    instanceName: vi.fn(() => 'example.ch'),
   };
   const resolver = new WebhookResolver(service as never);
   const actor = {
@@ -51,5 +53,27 @@ describe('WebhookResolver called with an api key', () => {
     resolver.webhookEventTypes(apiKey);
 
     expect(service.eventTypes).toHaveBeenCalledWith(actor);
+  });
+
+  // What an integration calls first: it proves the address is a We.Publish
+  // API and the key is good, and gives the connection a name.
+  it('names the instance and the key', () => {
+    expect(resolver.webhookConnection(apiKey)).toEqual({
+      instanceName: 'example.ch',
+      keyName: 'Zapier',
+    });
+  });
+
+  it('shows samples limited to what the key may read', async () => {
+    await resolver.webhookEventSamples(
+      { type: 'article.published', includePersonalData: false },
+      apiKey
+    );
+
+    expect(service.eventSamples).toHaveBeenCalledWith(
+      'article.published',
+      false,
+      actor
+    );
   });
 });

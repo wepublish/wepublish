@@ -312,3 +312,49 @@ export class WebhookDeliveryListArgs {
   @Field(() => Int, { nullable: true, defaultValue: 0 })
   skip?: number;
 }
+
+@ArgsType()
+export class WebhookEventSamplesArgs {
+  @Field(() => String, { description: `From webhookEventTypes.` })
+  type!: string;
+
+  @Field(() => Boolean, {
+    nullable: true,
+    defaultValue: false,
+    description: `Adds name and email as an endpoint with personal data would get them. Needs CAN_GET_USER.`,
+  })
+  includePersonalData?: boolean;
+}
+
+@ObjectType({
+  description: `A message as an endpoint receives it: the request body, plus the id from its webhook-id header.`,
+})
+export class WebhookEventSample {
+  @Field(() => String, {
+    description: `The webhook-id header. "msg_example" marks the catalogue's example, shown while no message of the type is in the delivery log.`,
+  })
+  id!: string;
+
+  @Field(() => String)
+  type!: string;
+
+  @Field(() => String, { description: `When it happened, ISO 8601.` })
+  timestamp!: string;
+
+  @Field(() => GraphQLJSONObject)
+  data!: Record<string, unknown>;
+}
+
+@ObjectType({
+  description: `Who you are talking to, for software that connects with an API key.`,
+})
+export class WebhookConnection {
+  @Field(() => String, { description: `The host of the publication's website.` })
+  instanceName!: string;
+
+  @Field(() => String, {
+    nullable: true,
+    description: `The name of the API key the request was made with; null for a signed-in user.`,
+  })
+  keyName?: string | null;
+}
