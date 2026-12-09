@@ -2584,6 +2584,7 @@ model SettingPaymentProvider {
   bexio_countryId                           Int?
   bexio_invoiceTemplateNewMembership        String?
   bexio_invoiceTemplateRenewalMembership    String?
+  bexio_invoiceTemplateAbroad               String?
   bexio_unitId                              Int?
   bexio_taxId                               Int?
   bexio_accountId                           Int?

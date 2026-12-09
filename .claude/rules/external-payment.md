@@ -70,6 +70,11 @@ paths:
   in the dashboard's Mitteilungen. A new `runNight` step needs a key in
   `periodicJobsLog.steps.*` (and its count names in `periodicJobsLog.counts.*`)
   in the editor locales.
+  **Template abroad:** `bexio_invoiceTemplateAbroad` (optional) takes the
+  place of the new and the renewal template when the bexio contact's
+  `country_id` is not `bexio_countryId` (`invoiceTemplate`,
+  `bexio-invoice-template.ts`): the contact's country decides, because it is
+  what bexio prints; a contact without one keeps the usual template.
   **Test mailbox (test instances only):** a bexio company in its trial only
   emails its own sender address. `bexio_testMailbox` sends invoice mails to
   recipients on the mailbox's domain to the mailbox instead

@@ -173,6 +173,7 @@ const emptyPayment: Omit<PaymentSetting, 'id' | 'name' | 'type'> = {
   bexio_invoiceMailSubjectRenewalMembership: null,
   bexio_invoiceTemplateNewMembership: null,
   bexio_invoiceTemplateRenewalMembership: null,
+  bexio_invoiceTemplateAbroad: null,
   bexio_invoiceTitleNewMembership: null,
   bexio_invoiceTitleRenewalMembership: null,
   bexio_markInvoiceAsOpen: null,
@@ -667,6 +668,13 @@ describe('IntegrationEditView', () => {
       getFieldByLabel('integrations.paymentSettings.bexioUserId'),
       '{Backspace}42'
     );
+    await user.type(
+      formSectionOf('integrations.paymentSettings.bexioInvoice').getByLabelText(
+        /bexioInvoiceTemplateAbroad/,
+        { selector: 'input' }
+      ),
+      'vorlage-ausland'
+    );
     await user.click(screen.getByTestId('saveButton'));
 
     await waitFor(() =>
@@ -681,6 +689,7 @@ describe('IntegrationEditView', () => {
         bexio_accountId: null,
         bexio_invoiceTemplateNewMembership: null,
         bexio_invoiceTemplateRenewalMembership: null,
+        bexio_invoiceTemplateAbroad: 'vorlage-ausland',
         bexio_invoiceTitleNewMembership: 'Rechnung',
         bexio_invoiceTitleRenewalMembership: null,
         bexio_invoiceMailSubjectNewMembership: null,
