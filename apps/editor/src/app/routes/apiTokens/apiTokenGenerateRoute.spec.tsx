@@ -34,7 +34,12 @@ const permission = (granted: Permission) => ({
   ...granted,
 });
 
-const held = [CanCreateApiToken, CanGetApiTokens, CanRevokeApiToken, CanGetArticle];
+const held = [
+  CanCreateApiToken,
+  CanGetApiTokens,
+  CanRevokeApiToken,
+  CanGetArticle,
+];
 
 const session: AuthContextState = {
   session: {
@@ -147,7 +152,9 @@ function ApiTokenRoutes() {
 }
 
 function WithSession({ children }: { children: ReactNode }) {
-  return <AuthContext.Provider value={session}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={session}>{children}</AuthContext.Provider>
+  );
 }
 
 const renderApiTokens = (
@@ -270,12 +277,30 @@ describe('ApiTokenGenerateRoute', () => {
 
     await waitFor(async () =>
       expect(
-        (await screen.findAllByRole('option')).map(option => option.textContent)
+        (await screen.findAllByRole('option'))
+          .map(option => option.textContent)
+          .sort()
       ).toEqual(
-        AllPermissions.filter(granted => held.includes(granted)).map(
-          granted => granted.description
-        )
+        AllPermissions.filter(granted => held.includes(granted))
+          .map(granted => granted.description)
+          .sort()
       )
+    );
+  });
+
+  it('grants every permission its creator holds in one click', async () => {
+    const { user } = renderApiTokens('/api-tokens/generate');
+
+    await user.type(nameInput(), 'Everything');
+    await user.click(
+      within(drawer()).getByRole('button', { name: 'permissionPicker.all' })
+    );
+    await typeExpiry(daysFromNow(60));
+    await user.click(generateButton());
+
+    await waitFor(() => expect(created).toHaveBeenCalledTimes(1));
+    expect([...created.mock.calls[0][0].scopes].sort()).toEqual(
+      held.map(({ id }) => id).sort()
     );
   });
 
@@ -304,7 +329,9 @@ describe('ApiTokenGenerateRoute', () => {
     expect(
       within(drawer()).getByText('apiTokenList.panels.tokenWarning')
     ).toBeInTheDocument();
-    expect(within(drawer()).queryByTestId('saveButton')).not.toBeInTheDocument();
+    expect(
+      within(drawer()).queryByTestId('saveButton')
+    ).not.toBeInTheDocument();
     expect(
       within(drawer()).queryByRole('textbox', {
         name: 'apiTokenList.panels.name*',

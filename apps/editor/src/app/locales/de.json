@@ -6346,6 +6346,13 @@
         "escape": "esc"
       }
     },
+    "permissionPicker": {
+      "all": "Alle",
+      "readOnly": "Nur Leserechte",
+      "none": "Keine",
+      "other": "Weitere",
+      "toggleGroup": "Alle Rechte für {{group}} an- oder abwählen"
+    },
     "apiTokenList": {
       "overview": {
         "apiTokens": "API-Schlüssel",

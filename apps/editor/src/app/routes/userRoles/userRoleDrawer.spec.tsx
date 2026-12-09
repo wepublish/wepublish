@@ -274,7 +274,9 @@ describe('UserRoleDrawer', () => {
   it('opens the create drawer on /userroles/create', () => {
     renderUserRoles('/userroles/create');
 
-    expect(drawerHeading('userRoles.panels.createUserRole')).toBeInTheDocument();
+    expect(
+      drawerHeading('userRoles.panels.createUserRole')
+    ).toBeInTheDocument();
     expect(nameInput()).toHaveValue('');
     expect(descriptionInput()).toHaveValue('');
     expect(
@@ -299,7 +301,9 @@ describe('UserRoleDrawer', () => {
     const options = await screen.findAllByRole('option');
 
     expect(options).toHaveLength(AllPermissions.length);
-    expect(options[0]).toHaveTextContent(AllPermissions[0].description);
+    expect(options.map(option => option.textContent)).toContain(
+      AllPermissions[0].description
+    );
   });
 
   it('creates with exact variables, refetches the list and stays on the new user role', async () => {
@@ -323,6 +327,21 @@ describe('UserRoleDrawer', () => {
     await loaded('Korrektorat');
     expect(drawerHeading('userRoles.panels.editUserRole')).toBeInTheDocument();
     expect(chips()).toEqual(['Allows to publish articles']);
+  });
+
+  it('selects every permission in one click', async () => {
+    const { user } = renderUserRoles('/userroles/create');
+
+    await user.type(nameInput(), 'Alles');
+    await user.click(
+      within(drawer()).getByRole('button', { name: 'permissionPicker.all' })
+    );
+    await user.click(screen.getByTestId('saveButton'));
+
+    await waitFor(() => expect(created).toHaveBeenCalledTimes(1));
+    expect([...created.mock.calls[0][0].permissionIDs].sort()).toEqual(
+      AllPermissions.map(({ id }) => id).sort()
+    );
   });
 
   it('closes after save and close on create', async () => {
@@ -470,6 +489,9 @@ describe('UserRoleDrawer', () => {
     expect(nameInput()).toBeDisabled();
     expect(descriptionInput()).toBeDisabled();
     expect(permissionsInput()).toBeDisabled();
+    expect(
+      within(drawer()).getByRole('button', { name: 'permissionPicker.all' })
+    ).toBeDisabled();
     expect(screen.queryByTestId('saveButton')).not.toBeInTheDocument();
     expect(screen.queryByTestId('saveAndCloseButton')).not.toBeInTheDocument();
   });

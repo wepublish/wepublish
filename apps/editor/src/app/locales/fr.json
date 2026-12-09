@@ -6346,6 +6346,13 @@
         "escape": "échap"
       }
     },
+    "permissionPicker": {
+      "all": "Tous",
+      "readOnly": "Lecture seule",
+      "none": "Aucun",
+      "other": "Autres",
+      "toggleGroup": "Sélectionner ou désélectionner tous les droits pour {{group}}"
+    },
     "apiTokenList": {
       "overview": {
         "apiTokens": "Clés API",
