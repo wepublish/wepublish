@@ -2,8 +2,8 @@ import styled from '@emotion/styled';
 import { BuilderTeaserSlotsBlockProps } from '@wepublish/website/builder';
 import { allPass } from 'ramda';
 
-import { TsriTeaserType } from '../teasers/tsri-base-teaser';
 import { TeaserWrapper } from '../teasers/tsri-teaser';
+import { TsriTeaserType } from '../teasers/tsri-teaser-type';
 import { TsriLayoutType } from './tsri-layout';
 import {
   alignmentForTeaserBlock as alignmentFunc,

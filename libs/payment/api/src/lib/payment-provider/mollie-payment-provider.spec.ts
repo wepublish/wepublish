@@ -58,6 +58,8 @@ const defaultCreatePaymentIntentProps: CreatePaymentIntentProps = {
     manuallySetAsPaidByUserId: null,
     renewalSuccessMailSentAt: null,
     suppressRenewalSuccessMail: false,
+    userID: null,
+    sellableKind: null,
     currency: 'EUR',
     subscriptionID: '1',
   },
@@ -341,7 +343,78 @@ describe('MolliePaymentProvider', () => {
         intentID: 1,
         intentSecret: 'https://mooked.mollie.com/url',
         state: 'processing',
+        awaitsConfirmation: true,
       });
+    });
+  });
+
+  describe('createIntent for a stored customer', () => {
+    it('keeps a recurring charge Mollie is still confirming instead of opening a checkout', async () => {
+      const client = {
+        customers: { create: vi.fn() },
+        payments: { create: vi.fn() },
+        customerPayments: {
+          create: vi.fn().mockResolvedValue({
+            id: 'tr_recurring',
+            status: 'pending',
+            getCheckoutUrl: () => null,
+          }),
+        },
+      };
+      vi.spyOn(mollieOffSession, 'getMollieGateway').mockResolvedValue(
+        client as any
+      );
+
+      const intent = await mollieOffSession.createIntent({
+        ...defaultCreatePaymentIntentProps,
+        saveCustomer: false,
+        customerID: 'cst_1',
+      });
+
+      expect(intent).toMatchObject({
+        intentID: 'tr_recurring',
+        state: PaymentState.processing,
+        awaitsConfirmation: true,
+      });
+      expect(client.payments.create).not.toHaveBeenCalled();
+      expect(client.customers.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('createIntent for a stored customer whose charge fails', () => {
+    it('opens a checkout the reader has to complete', async () => {
+      const client = {
+        customers: { create: vi.fn().mockResolvedValue({ id: 'cst_new' }) },
+        payments: {
+          create: vi.fn().mockResolvedValue({
+            id: 'tr_checkout',
+            status: 'open',
+            getCheckoutUrl: () => 'https://checkout',
+          }),
+        },
+        customerPayments: {
+          create: vi.fn().mockResolvedValue({
+            id: 'tr_recurring',
+            status: 'failed',
+            getCheckoutUrl: () => null,
+          }),
+        },
+      };
+      vi.spyOn(mollieOffSession, 'getMollieGateway').mockResolvedValue(
+        client as any
+      );
+
+      const intent = await mollieOffSession.createIntent({
+        ...defaultCreatePaymentIntentProps,
+        saveCustomer: false,
+        customerID: 'cst_1',
+      });
+
+      expect(intent).toMatchObject({
+        intentID: 'tr_checkout',
+        intentSecret: 'https://checkout',
+      });
+      expect(intent.awaitsConfirmation).toBeFalsy();
     });
   });
 
@@ -357,6 +430,75 @@ describe('MolliePaymentProvider', () => {
         intentSecret: 'https://mooked.mollie.com/url',
         state: 'processing',
       });
+    });
+  });
+
+  describe('createGatewayIntent without saving the customer', () => {
+    const mockClient = () => ({
+      customers: { create: vi.fn().mockResolvedValue({ id: 'cst_1' }) },
+      payments: {
+        create: vi.fn().mockResolvedValue({
+          ...mollieApiPaymentCreate,
+          getCheckoutUrl: mollieApiPaymentCreate.getCheckoutUrl,
+        }),
+      },
+    });
+
+    it('creates a one-off payment without a customer for a one-time purchase in off-session mode', async () => {
+      const client = mockClient();
+      vi.spyOn(mollieOffSession, 'getMollieGateway').mockResolvedValue(
+        client as any
+      );
+
+      await mollieOffSession.createIntent({
+        ...defaultCreatePaymentIntentProps,
+        saveCustomer: false,
+        customerID: undefined,
+      });
+
+      expect(client.customers.create).not.toHaveBeenCalled();
+      expect(client.payments.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          customerId: undefined,
+          sequenceType: 'oneoff',
+        })
+      );
+    });
+
+    it('still sets up a mandate when the customer is saved in off-session mode', async () => {
+      const client = mockClient();
+      vi.spyOn(mollieOffSession, 'getMollieGateway').mockResolvedValue(
+        client as any
+      );
+
+      await mollieOffSession.createGatewayIntent(
+        defaultCreatePaymentIntentProps
+      );
+
+      expect(client.customers.create).toHaveBeenCalled();
+      expect(client.payments.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          customerId: 'cst_1',
+          sequenceType: 'first',
+        })
+      );
+    });
+
+    it('still sets up a mandate for the gateway fallback of a stored customer', async () => {
+      const client = mockClient();
+      vi.spyOn(mollieOffSession, 'getMollieGateway').mockResolvedValue(
+        client as any
+      );
+
+      await mollieOffSession.createGatewayIntent({
+        ...defaultCreatePaymentIntentProps,
+        saveCustomer: false,
+        customerID: 'cst_old',
+      });
+
+      expect(client.payments.create).toHaveBeenCalledWith(
+        expect.objectContaining({ sequenceType: 'first' })
+      );
     });
   });
 

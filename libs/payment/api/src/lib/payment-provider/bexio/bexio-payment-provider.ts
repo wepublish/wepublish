@@ -30,7 +30,7 @@ import {
   InvoiceDeliveryError,
   InvoiceNotFoundError,
   IssuingInvoiceError,
-  NoSubscriptionIdInInvoice,
+  MarkingInvoiceAsSentError,
   ResponseNOK,
   SendingInvoiceError,
   UnknownIntentState,
@@ -43,10 +43,20 @@ import {
 } from './bexio-utils';
 import fetch, { RequestInit } from 'node-fetch';
 import { bexioContactFields, ContactUser } from './bexio-contact-mapping';
+import {
+  BEXIO_REQUEST_TIMEOUT_MS,
+  BexioBreaker,
+  withRequestTimeout,
+} from './bexio-timeout';
 import { BexioCountries, BexioCountry } from './bexio-countries';
+import { invoiceMailRecipient } from './bexio-test-mailbox';
 
 const BEXIO_BASE_URL = 'https://api.bexio.com/2.0';
+const BEXIO_USERS_URL = 'https://api.bexio.com/3.0/users';
 const COUNTRIES_TTL_MS = 24 * 60 * 60 * 1000;
+
+const escapeHtml = (text: string) =>
+  text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 export type SyncContactUser = ContactUser & {
   paymentProviderCustomers: PaymentProviderCustomer[];
@@ -73,6 +83,13 @@ const isNotFound = (error: unknown): boolean => {
 export class BexioPaymentProvider extends BasePaymentProvider {
   // bexio's country list changes rarely; one load serves a whole night.
   private countryList?: { loadedAt: number; countries: BexioCountries };
+  // Every call to this account, so one call bexio did not answer pauses the
+  // rest of the run's calls instead of each waiting out its own timeout.
+  private readonly breaker = new BexioBreaker();
+  // The name that signs the invoices, of the bexio user `bexio_userId`.
+  private signer?: { loadedAt: number; userId: number; name: string };
+
+  override readonly supportsStandaloneInvoices = true;
 
   constructor(props: PaymentProviderProps) {
     super(props);
@@ -83,7 +100,11 @@ export class BexioPaymentProvider extends BasePaymentProvider {
     if (!config.apiKey) {
       throw new Error('Bexio missing api key');
     }
-    return new Bexio(config.apiKey);
+    return withRequestTimeout(
+      new Bexio(config.apiKey),
+      BEXIO_REQUEST_TIMEOUT_MS,
+      this.breaker
+    );
   }
 
   async webhookForPaymentIntent(
@@ -93,19 +114,14 @@ export class BexioPaymentProvider extends BasePaymentProvider {
   }
 
   /**
-   * Creates a payment intent based on the provided invoice details.
-   * If the invoice has an associated subscription ID, it throws an error.
-   * Otherwise, it proceeds to create a payment intent using Bexio's API.
+   * Creates the invoice in Bexio and hands it back as a payment intent. The
+   * invoice goes to the subscriber, or to the buyer of a purchase without a
+   * subscription.
    *
    * @param {CreatePaymentIntentProps} props - The properties required to create the payment intent.
    * @returns {Promise<Intent>} A promise that resolves to the created payment intent object.
-   * @throws {NoSubscriptionIdInInvoice} Throws an error if the invoice contains a subscription ID.
    */
   async createIntent(props: CreatePaymentIntentProps): Promise<Intent> {
-    if (!props.invoice.subscriptionID) {
-      throw new NoSubscriptionIdInInvoice();
-    }
-
     const { intent, deliveryError } = await this.bexioCreate(
       props.invoice.id,
       false,
@@ -121,15 +137,30 @@ export class BexioPaymentProvider extends BasePaymentProvider {
   }
 
   /**
-   * Creates the renewal invoice in Bexio and either has Bexio email it or, for
-   * a reader who gets letters, issues it and hands back its pdf for printing.
-   * The returned intent carries the Bexio invoice id so the payment can be
-   * polled.
+   * Creates the renewal invoice in Bexio and either has Bexio email it or —
+   * for a reader who gets letters, or for every reader when we.publish
+   * delivers the invoices — issues it and hands back its pdf. The returned
+   * intent carries the Bexio invoice id so the payment can be polled.
    */
   override async createRemoteInvoice(
     props: CreateRemoteInvoiceProps
   ): Promise<RemoteInvoiceResult> {
-    return this.bexioCreate(props.invoice.id, true, '', props.channel);
+    return this.bexioCreate(
+      props.invoice.id,
+      true,
+      '',
+      props.channel,
+      !(await this.deliversInvoiceItself())
+    );
+  }
+
+  /**
+   * Bexio emails its invoices unless the medium has we.publish deliver them
+   * (`bexio_invoiceMailByWePublish`). A checkout is emailed by Bexio either
+   * way: it has no invoice-creation mail to carry the pdf.
+   */
+  override async deliversInvoiceItself(): Promise<boolean> {
+    return !(await this.getConfig()).bexio_invoiceMailByWePublish;
   }
 
   /** The pdf of the Bexio invoice behind a payment, for printing it again. */
@@ -144,6 +175,25 @@ export class BexioPaymentProvider extends BasePaymentProvider {
       await this.getBexioGateway(),
       Number(payment.intentID)
     );
+  }
+
+  /**
+   * Sets Bexio's «sent» mark on an invoice we.publish delivered; Bexio sets
+   * it only for the invoices it emails itself.
+   */
+  override async markRemoteInvoiceSent({
+    payment,
+  }: RenderRemoteInvoiceProps): Promise<void> {
+    if (!payment.intentID || !/^\d+$/.test(payment.intentID)) {
+      return;
+    }
+
+    const bexio = await this.getBexioGateway();
+    const marked = await bexio.invoices.markAsSent(Number(payment.intentID));
+
+    if (!marked.success) {
+      throw new MarkingInvoiceAsSentError(marked);
+    }
   }
 
   /**
@@ -247,10 +297,17 @@ export class BexioPaymentProvider extends BasePaymentProvider {
       Authorization: `Bearer ${config.apiKey}`,
     };
 
-    const response = await fetch(`${bexioBaseUrl}/kb_invoice/${intentID}`, {
-      headers,
-      signal: AbortSignal.timeout(30_000) as unknown as RequestInit['signal'],
-    });
+    const response = await this.breaker.call(
+      'GET',
+      `/kb_invoice/${intentID}`,
+      () =>
+        fetch(`${bexioBaseUrl}/kb_invoice/${intentID}`, {
+          headers,
+          signal: AbortSignal.timeout(
+            30_000
+          ) as unknown as RequestInit['signal'],
+        })
+    );
 
     if (response.status !== 200) {
       logger('bexioPaymentProvider').error(
@@ -300,6 +357,7 @@ export class BexioPaymentProvider extends BasePaymentProvider {
    * @param {boolean} isRenewal - Indicates whether the invoice is a renewal or a new invoice.
    * @param {string} successURL - The url the client gets redirected after successful invoice creation
    * @param {MailChannel} channel - Email the invoice (default) or render it for a letter
+   * @param {boolean} renderForWePublish - Render it for we.publish to deliver, whatever the channel
    *
    * @throws {InvoiceNotFoundError} If the invoice or related data cannot be found in the local database.
    * @throws {Error} For any other generic error.
@@ -312,7 +370,8 @@ export class BexioPaymentProvider extends BasePaymentProvider {
     invoiceId: string,
     isRenewal: boolean,
     successURL = '',
-    channel: MailChannel = MailChannel.mail
+    channel: MailChannel = MailChannel.mail,
+    renderForWePublish = false
   ): Promise<RemoteInvoiceResult> {
     let step = 'loading the invoice';
 
@@ -333,18 +392,25 @@ export class BexioPaymentProvider extends BasePaymentProvider {
               },
             },
           },
+          user: {
+            include: {
+              address: true,
+              paymentProviderCustomers: true,
+            },
+          },
           items: true,
         },
       });
 
-      if (!invoice || !invoice.subscription || !invoice.subscription.user) {
+      const user = invoice?.subscription?.user ?? invoice?.user;
+
+      if (!invoice || !user) {
         throw new InvoiceNotFoundError(invoice);
       }
 
       step = 'loading its settings';
       const bexio = await this.getBexioGateway();
       step = 'searching the contact';
-      const user = invoice.subscription.user;
       const storedContactId = user.paymentProviderCustomers.find(
         customer => customer.paymentProviderID === this.id
       )?.customerID;
@@ -360,7 +426,13 @@ export class BexioPaymentProvider extends BasePaymentProvider {
         invoice: newInvoice,
         document,
         deliveryError,
-      } = await this.createInvoice(updatedContact, invoice, isRenewal, channel);
+      } = await this.createInvoice(
+        updatedContact,
+        { ...invoice, user },
+        isRenewal,
+        channel,
+        renderForWePublish
+      );
 
       // The email can differ between we.publish and bexio, so the next
       // invoice finds this contact by its id. Only a convenience: the
@@ -526,19 +598,90 @@ export class BexioPaymentProvider extends BasePaymentProvider {
   }
 
   private async fetchCountries(apiKey: string | null): Promise<BexioCountry[]> {
-    const response = await fetch(`${BEXIO_BASE_URL}/country?limit=500`, {
-      headers: {
-        Accept: 'application/json',
-        Authorization: `Bearer ${apiKey}`,
-      },
-      signal: AbortSignal.timeout(30_000) as unknown as RequestInit['signal'],
-    });
+    const response = await this.breaker.call('GET', '/country', () =>
+      fetch(`${BEXIO_BASE_URL}/country?limit=500`, {
+        headers: {
+          Accept: 'application/json',
+          Authorization: `Bearer ${apiKey}`,
+        },
+        signal: AbortSignal.timeout(30_000) as unknown as RequestInit['signal'],
+      })
+    );
 
     if (response.status !== 200) {
       throw new ResponseNOK(response.status);
     }
 
     return (await response.json()) as BexioCountry[];
+  }
+
+  /**
+   * The invoice's closing, signed by the bexio user the invoices belong to.
+   * Left out, bexio fills in its default text, which names whoever owns the
+   * API token. Without the user's name the invoice still goes out, with that
+   * default.
+   */
+  private async invoiceFooter(
+    apiKey: string | null,
+    userId: number
+  ): Promise<string | undefined> {
+    try {
+      let signer = this.signer;
+
+      if (
+        !signer ||
+        signer.userId !== userId ||
+        Date.now() - signer.loadedAt >= COUNTRIES_TTL_MS
+      ) {
+        signer = {
+          loadedAt: Date.now(),
+          userId,
+          name: await this.fetchUserName(apiKey, userId),
+        };
+        this.signer = signer;
+      }
+
+      return `Sie haben Fragen? Melden Sie sich bei uns.<br/><br/>Freundliche Grüsse<br/>${escapeHtml(signer.name)}`;
+    } catch (error) {
+      logger('bexioPaymentProvider').warn(
+        'Bexio user %s could not be read for the invoice footer, using bexio’s own: %s',
+        userId,
+        describeError(error)
+      );
+
+      return undefined;
+    }
+  }
+
+  private async fetchUserName(
+    apiKey: string | null,
+    userId: number
+  ): Promise<string> {
+    const response = await this.breaker.call('GET', `/users/${userId}`, () =>
+      fetch(`${BEXIO_USERS_URL}/${userId}`, {
+        headers: {
+          Accept: 'application/json',
+          Authorization: `Bearer ${apiKey}`,
+        },
+        signal: AbortSignal.timeout(30_000) as unknown as RequestInit['signal'],
+      })
+    );
+
+    if (response.status !== 200) {
+      throw new ResponseNOK(response.status);
+    }
+
+    const { firstname, lastname } = (await response.json()) as {
+      firstname?: string | null;
+      lastname?: string | null;
+    };
+    const name = [firstname, lastname].filter(Boolean).join(' ').trim();
+
+    if (!name) {
+      throw new Error(`bexio user ${userId} has no name`);
+    }
+
+    return name;
   }
 
   private async contactFields(user: ContactUser) {
@@ -595,31 +738,40 @@ export class BexioPaymentProvider extends BasePaymentProvider {
     invoice: Invoice & {
       items: InvoiceItem[];
       subscription:
-        (Subscription & { memberPlan: MemberPlan; user: User }) | null;
+        (Subscription & { memberPlan: MemberPlan; user?: User }) | null;
+      user?: User | null;
     },
     isRenewal: boolean,
-    channel: MailChannel = MailChannel.mail
+    channel: MailChannel = MailChannel.mail,
+    renderForWePublish = false
   ): Promise<{
     invoice: InvoicesStatic.Invoice;
     document?: RemoteInvoiceDocument;
     deliveryError?: string;
   }> {
-    if (!invoice || !invoice.subscription || !invoice.subscription.user) {
+    const user = invoice?.user ?? invoice?.subscription?.user;
+
+    if (!invoice || !user) {
       throw new InvoiceNotFoundError(invoice);
     }
     const stringReplaceMap = new MappedReplacer();
-    addToStringReplaceMap(
-      stringReplaceMap,
-      'subscription',
-      invoice.subscription
-    );
-    addToStringReplaceMap(stringReplaceMap, 'user', invoice.subscription.user);
-    addToStringReplaceMap(
-      stringReplaceMap,
-      'memberPlan',
-      invoice.subscription.memberPlan
-    );
+    addToStringReplaceMap(stringReplaceMap, 'user', user);
+
+    if (invoice.subscription) {
+      addToStringReplaceMap(
+        stringReplaceMap,
+        'subscription',
+        invoice.subscription
+      );
+      addToStringReplaceMap(
+        stringReplaceMap,
+        'memberPlan',
+        invoice.subscription.memberPlan
+      );
+    }
     const config = await this.getConfig();
+    const userId = this.assertProperty('bexio_userId', config.bexio_userId);
+    const footer = await this.invoiceFooter(config.apiKey, userId);
 
     const bexioInvoice: InvoicesStatic.InvoiceCreate = {
       title:
@@ -627,7 +779,8 @@ export class BexioPaymentProvider extends BasePaymentProvider {
           config.bexio_invoiceTitleRenewalMembership || ''
         : config.bexio_invoiceTitleNewMembership || '',
       contact_id: contact.id,
-      user_id: this.assertProperty('bexio_userId', config.bexio_userId),
+      user_id: userId,
+      ...(footer ? { footer } : {}),
       mwst_type: 0,
       mwst_is_net: false,
       api_reference: invoice.id,
@@ -644,7 +797,9 @@ export class BexioPaymentProvider extends BasePaymentProvider {
             config.bexio_accountId
           ),
           tax_id: this.assertProperty('bexio_taxId', config.bexio_taxId),
-          text: invoice.subscription.memberPlan.name,
+          text:
+            invoice.subscription?.memberPlan.name ??
+            [...new Set(invoice.items.map(({ name }) => name))].join(', '),
           unit_price: `${invoice.items.reduce((total, item) => total + item.amount * item.quantity, 0) / 100}`,
           type: 'KbPositionCustom',
         },
@@ -664,10 +819,10 @@ export class BexioPaymentProvider extends BasePaymentProvider {
     );
 
     try {
-      if (channel === MailChannel.letter) {
+      if (channel === MailChannel.letter || renderForWePublish) {
         return {
           invoice: created,
-          document: await this.renderInvoiceForLetter(
+          document: await this.renderIssuedInvoice(
             bexio,
             created.id,
             markAsOpen
@@ -676,7 +831,10 @@ export class BexioPaymentProvider extends BasePaymentProvider {
       }
 
       const sentInvoice = await bexio.invoices.send(created.id, {
-        recipient_email: contact.mail,
+        recipient_email: invoiceMailRecipient(
+          contact.mail,
+          config.bexio_testMailbox
+        ),
         subject: stringReplaceMap.replace(
           isRenewal ?
             config.bexio_invoiceMailSubjectRenewalMembership || ''
@@ -712,9 +870,9 @@ export class BexioPaymentProvider extends BasePaymentProvider {
 
   /**
    * What emailing does without the email: issue the invoice, as `mark_as_open`
-   * would, and fetch its pdf on Bexio's letterhead for we.publish to print.
+   * would, and fetch its pdf on Bexio's letterhead for we.publish to deliver.
    */
-  private async renderInvoiceForLetter(
+  private async renderIssuedInvoice(
     bexio: Bexio,
     invoiceId: number,
     markAsOpen: boolean

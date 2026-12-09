@@ -5,6 +5,11 @@ and the React/Nest style rules live in
 [code-style.md](../.claude/docs/code-style.md); the schema → codegen flow is in
 [graphql-prisma.md](../.claude/docs/graphql-prisma.md).
 
+- GraphQL is the standard for all API communication; REST only for external
+  CMS connections.
+- `@wepublish/form/*` and its form schemas use the zod 4 API via `zod/v4`;
+  everything else is classic `zod`.
+
 ## NestJS
 
 ### Module shape
@@ -201,12 +206,15 @@ and RFG sizes the icon from the whole "we", leaving it off-centre.
 ### Website shell (header / footer per route)
 
 Every tenant `_app.tsx` renders `NavBar` / `FooterContainer` only when
-`getWebsiteShell(pageProps)` says so. A route hides them by returning
+`useLiveWebsiteShell(pageProps)` says so. A route hides them by returning
 `shell: {showNavigation?, showFooter?}` in its `getStaticProps` props, so
 don't hide them with CSS. Page routes (`[slug].tsx`, `index.tsx`) build
 `shell` from the page's `hideHeader` / `hideFooter` with `getPageShell`
 ([website-shell.ts](../libs/utils/website/src/lib/website-shell.ts)). A new
-tenant has to do the same.
+tenant has to do the same. On a route that returned a `shell`, the flags of
+the page `PageContainer` loaded in the browser win (`usePageShell`): the
+server query is anonymous, so an unpublished page is `null` there and the
+editor preview would otherwise always show header and footer.
 
 ## File naming
 

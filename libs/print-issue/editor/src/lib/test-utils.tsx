@@ -61,6 +61,7 @@ export const summary = (overrides: Record<string, unknown> = {}) => ({
     lapsed: 4,
     exhausted: 0,
     noPrintIssues: 0,
+    beforeFirstIssue: 0,
   },
   bexio: {
     configured: true,
@@ -73,6 +74,7 @@ export const summary = (overrides: Record<string, unknown> = {}) => ({
     skippedOpen: 0,
     excludedKind: 0,
     quantityMismatch: 0,
+    exhausted: 0,
     skippedImported: 0,
     skippedProvider: 0,
     detailFetched: 0,
@@ -95,6 +97,7 @@ export const delivery = (overrides: Record<string, unknown> = {}) => ({
   filename: 'druckliste-1.27-2027-01-15.csv',
   deliveredAt: null,
   deliveredBy: null,
+  deliveredByApiToken: null,
   summary: summary(),
   ...overrides,
 });
@@ -115,6 +118,7 @@ export const issue = (overrides: Record<string, unknown> = {}) => ({
   options: options(),
   closedAt: null,
   closedBy: null,
+  closedByApiToken: null,
   imageId: null,
   image: null,
   deliveries: [] as unknown[],

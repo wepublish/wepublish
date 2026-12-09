@@ -22,6 +22,7 @@ import {
   SensitiveDataUser,
 } from './user.model';
 import { UserService } from './user.service';
+import { MailEmailSegment } from './email-segment';
 import { assertNotManagedByWepublishLogin } from './managed-by-wepublish-login';
 import { Image, ImageDataloaderService } from '@wepublish/image/api';
 import { UserDataloaderService } from './user-dataloader.service';
@@ -34,7 +35,8 @@ import { NotFoundException } from '@nestjs/common';
 import {
   Authenticated,
   CurrentUser,
-  UserSession,
+  AuthSession,
+  requireSessionUser,
 } from '@wepublish/authentication/api';
 import { User as PUser } from '@prisma/client';
 
@@ -53,6 +55,14 @@ export class UserResolver {
   })
   public users(@Args() filter: UserListArgs) {
     return this.service.getUsers(filter);
+  }
+
+  @Permissions(CanGetUsers)
+  @Query(() => [MailEmailSegment], {
+    description: `The email segments the user list can be filtered by, best to worst; placeholder only when a placeholder pattern is configured.`,
+  })
+  public userEmailSegments() {
+    return this.service.getEmailSegments();
   }
 
   @Permissions(CanGetUser)
@@ -104,8 +114,10 @@ export class UserResolver {
   })
   public async updateCurrentUser(
     @Args() input: UpdateCurrentUserInput,
-    @CurrentUser() { user }: UserSession
+    @CurrentUser() session: AuthSession
   ) {
+    const user = requireSessionUser(session);
+
     assertNotManagedByWepublishLogin(user);
 
     return this.service.updateUser({
@@ -138,7 +150,7 @@ export class UserResolver {
   @ResolveField(() => String, { nullable: true })
   public note(
     @Parent() user: PUser,
-    @CurrentUser() session: UserSession | undefined
+    @CurrentUser() session: AuthSession | undefined
   ) {
     if (!hasPermission(CanGetUser, permissionsOf(session))) {
       return null;

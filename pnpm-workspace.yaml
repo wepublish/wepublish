@@ -13,6 +13,7 @@ allowBuilds:
   '@prisma/engines': true
   '@sentry/cli': true
   '@sentry/node-cpu-profiler': true
+  '@sentry/node-native-stacktrace': true
   '@swc/core': true
   esbuild: true
   nx: true
@@ -55,6 +56,7 @@ catalog:
   '@react-email/components': '^1.0.12'
   '@redis/client': '^6.3.0'
   '@sentry/nestjs': '^11.10.0'
+  '@sentry/node-native': 11.10.0
   '@sentry/profiling-node': '^11.10.0'
   '@tiptap/core': '^3.32.0'
   '@tiptap/html': '^3.32.0'

@@ -1,5 +1,5 @@
 import { PrintIssueStatus } from '@wepublish/editor/api';
-import { flowKind, nextIssue } from './common';
+import { actorName, flowKind, nextIssue } from './common';
 
 describe('nextIssue', () => {
   it('suggests the next number of the latest year, whatever the order and status', () => {
@@ -27,6 +27,20 @@ describe('nextIssue', () => {
       number: 1,
       year: new Date().getFullYear(),
     });
+  });
+
+  it('continues after the highest number of any year where numbers run on', () => {
+    const issues = [
+      { number: 2, year: 2030 },
+      { number: 116, numberTo: 117, year: 2029 },
+    ];
+
+    // per year this would be 3 of 2030
+    expect(nextIssue(issues, 'continuous')).toEqual({
+      number: 118,
+      year: new Date().getFullYear(),
+    });
+    expect(nextIssue(issues)).toEqual({ number: 3, year: 2030 });
   });
 });
 
@@ -72,5 +86,28 @@ describe('flowKind', () => {
     expect(
       flowKind({ status: PrintIssueStatus.Historic, deliveries: [] })
     ).toBeNull();
+  });
+});
+
+describe('actorName', () => {
+  const t = ((key: string, values?: { key?: string }) =>
+    values?.key ? `${key}(${values.key})` : key) as never;
+
+  it('is the person‘s name', () => {
+    expect(actorName(t, { firstName: 'Maria', name: 'Muster' })).toBe(
+      'Maria Muster'
+    );
+  });
+
+  it('adds the api key that did it on behalf of that person', () => {
+    expect(
+      actorName(t, { firstName: 'Maria', name: 'Muster' }, { name: 'Import' })
+    ).toBe('Maria Muster · printIssues.viaApiKey(Import)');
+  });
+
+  it('still names the api key when the person is gone', () => {
+    expect(actorName(t, null, { name: 'Import' })).toBe(
+      'printIssues.viaApiKey(Import)'
+    );
   });
 });

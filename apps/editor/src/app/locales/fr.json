@@ -19,9 +19,10 @@
       "mobile": "Mobile",
       "desktop": "Bureau",
       "tablet": "Tablette",
-      "copyUrl": "Copier l’URL d’aperçu",
-      "urlCopied": "URL d’aperçu copiée dans le presse-papiers",
-      "urlCopyFailed": "L’URL d’aperçu n’a pas pu être copiée",
+      "copyUrl": "Copier le lien vers l’aperçu",
+      "urlCopied": "Lien copié. Il ouvre cet aperçu dans l’éditeur.",
+      "urlCopyFailed": "Le lien vers l’aperçu n’a pas pu être copié",
+      "openInNewTab": "Ouvrir l’aperçu dans un nouvel onglet",
       "loading": "Chargement de l’aperçu …"
     },
     "previewHandshake": {
@@ -303,14 +304,15 @@
       },
       "panels": {
         "bioInformation": "Éléments biographiques",
-        "close": "Fermer",
         "createAuthor": "Créer un·e auteur·trice",
         "editAuthor": "Modifier l’auteur·trice",
         "image": "Image",
         "jobTitle": "Fonction",
         "link": "Lien",
         "links": "Liens",
+        "addLink": "Ajouter un lien",
         "name": "Nom",
+        "slugTaken": "L’URL « {{slug}} » issue de ce nom est déjà prise. Veuillez choisir un autre nom.",
         "title": "Titre",
         "tags": "Tags"
       }
@@ -369,15 +371,16 @@
         "showForLoginStatusInfo": "Choisissez quel·le·s visiteur·euse·s voient la bannière, p.ex. uniquement celles et ceux sans abonnement. Si plusieurs bannières actives correspondent, celle avec le public cible le plus précis est affichée.",
         "showOnPagesInfo": "La bannière apparaît sur les pages sélectionnées ici. Laissez vide si elle ne doit apparaître sur aucune page.",
         "ctaInfo": "Courte phrase au-dessus des boutons qui invite les lecteur·trice·s à agir, p.ex. « Soutenez-nous avec un abonnement ».",
-        "htmlInfo": "Optionnel : votre propre code HTML pour la bannière. S’il est renseigné, il remplace le titre, le texte, le call to action et les boutons."
+        "htmlInfo": "Optionnel : votre propre code HTML pour la bannière. S’il est renseigné, il remplace le titre, le texte, le call to action et les boutons.",
+        "customContent": "Code personnalisé",
+        "timing": "Minutage"
       },
       "list": {
         "title": "Bannières",
         "text": "Texte",
         "createNew": "Créer une nouvelle bannière",
         "active": "Actif",
-        "edit": "Modifier",
-        "delete": "Supprimer"
+        "edit": "Modifier"
       },
       "actions": {
         "add": "Ajouter une action",
@@ -524,6 +527,11 @@
         "discountCodesHeading": "Codes de réduction",
         "showGoodies": "Afficher la sélection de goodies",
         "showDiscountCodes": "Afficher le champ de code de réduction",
+        "giftCodeRedemptionHeading": "Codes cadeaux",
+        "showGiftCodeRedemption": "Afficher le lien pour utiliser un code cadeau",
+        "giftCodeRedemptionPage": "Page d’utilisation",
+        "giftCodeRedemptionLinkText": "Texte du lien",
+        "giftCodeRedemptionLinkTextHelp": "Laissez vide pour utiliser le texte par défaut.",
         "goodieMinValue": {
           "label": "Montant minimal pour un goodie",
           "hint": "Les lecteurs qui paient moins ne peuvent pas choisir de goodie. Laisser vide pour aucun minimum."
@@ -656,6 +664,20 @@
         "title": "Titre",
         "preTitle": "Pré-titre"
       },
+      "redeemGiftCode": {
+        "label": "Utiliser un code cadeau"
+      },
+      "giftCodeOffers": {
+        "label": "Vendre des codes cadeaux",
+        "selectOffers": "Offres cadeaux en vente",
+        "selectOffersHint": "Seules les offres actives sont affichées, dans cet ordre.",
+        "displayHeading": "Affichage",
+        "askRecipientName": "Demander le nom du destinataire",
+        "defaultOfferTitle": "Sélectionnée par défaut — cette offre est présélectionnée au chargement de la page.",
+        "orderHeading": "Ordre des offres cadeaux",
+        "orderHelp": "Faites glisser les offres dans l’ordre où elles apparaissent sur le site et choisissez l’offre présélectionnée.",
+        "showDiscountCodes": "Afficher le champ de code de réduction (seulement pour les offres qui l’autorisent)"
+      },
       "mailchimpForm": {
         "label": "Formulaire newsletter",
         "general": "Général",
@@ -782,10 +804,12 @@
       "featured": "En vedette",
       "actions": "Actions",
       "comment": "Texte du commentaire",
+      "sections": {
+        "content": "Commentaire"
+      },
       "commentContextHeader": "Historique des commentaires",
       "goToArticle": "Aller à l’article",
       "lead": "Chapeau",
-      "noOverride": "Ne pas remplacer",
       "ratingOverrides": "Remplacer l’évaluation du commentaire",
       "source": "Source",
       "tags": "Tags",
@@ -794,7 +818,7 @@
       "variousPanelHeader": "Tags et source",
       "featuredHelpText": "Le commentaire apparaît en haut de la liste des commentaires.",
       "sourceInfo": "Affiché sur le site à côté du nom de l’auteur·e, p. ex. la provenance du commentaire. Si vous saisissez une adresse web, elle devient un lien.",
-      "ratingOverridesInfo": "Remplace la note moyenne que les lecteur·trice·s voient pour ce commentaire par une valeur fixe. Choisissez « Ne pas remplacer » pour afficher la note réelle.",
+      "ratingOverridesInfo": "Remplace la note moyenne que les lecteur·trice·s voient pour ce commentaire par une valeur fixe. Choisissez « Aucune sélection » pour afficher la note réelle.",
       "goToPage": "Aller à la page"
     },
     "commentHistory": {
@@ -811,7 +835,6 @@
     },
     "comments": {
       "edit": {
-        "success": "Commentaire mis à jour avec succès",
         "title": "Modifier le commentaire",
         "unnamedTag": "<Tag sans nom>",
         "unnamedPaywall": "<Paywall sans nom>"
@@ -901,14 +924,11 @@
       "deleteBody": "Voulez-vous supprimer définitivement «{{name}}» ? Les choix des utilisateurs disparaissent avec."
     },
     "create": "Créer",
-    "createAndClose": "Créer & fermer",
     "createOrEditUserPassword": {
       "sendLoginLink": "Envoyer le lien de login par e-mail ?",
       "sendLoginLinkContent": "Voulez-vous envoyer un lien à {{email}} avec lequel {{firstName}} {{name}} peut se connecter avec ses autorisations existantes ?"
     },
-    "createOrUpdateUserPassword": {
-      "unexpectedErrorNoUserFound": "Erreur inattendue : aucun·e utilisateur·trice trouvé·e"
-    },
+    "createOrUpdateUserPassword": {},
     "currency": {
       "chf": "chf"
     },
@@ -1156,18 +1176,9 @@
       "invalidUrlErrorMessage": "Veuillez entrer une adresse URL valide",
       "minimalAmountPerMonth": "Le montant minimum / mois est de {{amount}} {{currency}}.",
       "noAmountErrorMessage": "Le montant par défaut sera fixé à 5.00 si le champ est laissé vide",
-      "noCallToActionImageErrorMessage": "Veuillez entrer une image pour l’appel à l’action",
-      "noEmailErrorMessage": "Veuillez entrer une adresse e-mail",
-      "noImageErrorMessage": "Veuillez ajouter une image",
-      "noMemberPlanErrorMessage": "Veuillez sélectionner un plan d’abonnement",
       "noNameErrorMessage": "Veuillez entrer un nom",
       "noPasswordErrorMessage": "Veuillez entrer un mot de passe",
-      "noPaymentMethodErrorMessage": "Veuillez sélectionner une méthode de paiement",
-      "noPaymentPeriodicityErrorMessage": "Veuillez sélectionner une périodicité de paiement",
-      "noPaymentProviderErrorMessage": "Veuillez entrer un fournisseur de paiement",
-      "noTokenErrorMessage": "Veuillez entrer un token",
-      "noUrlErrorMessage": "Veuillez entrer une URL",
-      "noUserErrorMessage": "Veuillez sélectionner un·e utilisateur·trice",
+      "noPaymentPeriodicityErrorMessage": "Veuillez sélectionner un intervalle de paiement",
       "passwordTooShortErrorMessage": "Le mot de passe doit comporter au moins 12 caractères.",
       "passwordCompromisedErrorMessage": "Ce mot de passe est apparu dans une fuite de données. Veuillez choisir un autre mot de passe.",
       "required": "Ce champ est requis",
@@ -1189,7 +1200,6 @@
         "title": "Modifier l’événement"
       },
       "form": {
-        "cancelled": "Annulé",
         "description": "Description",
         "endsAt": "Fin",
         "endsBeforeStart": "La fin ne peut pas précéder le début",
@@ -1198,13 +1208,22 @@
         "location": "Lieu",
         "name": "Nom",
         "lead": "Chapeau",
-        "postponed": "Reporté",
-        "rescheduled": "Reprogrammé",
-        "scheduled": "Prévu",
         "startsAt": "Début",
         "status": "Statut",
         "tags": "Tags",
-        "statusInfo": "Indique aux moteurs de recherche si l’événement a lieu comme prévu ou s’il a été annulé, reporté ou déplacé à une nouvelle date."
+        "statusInfo": "Indique aux moteurs de recherche si l’événement a lieu comme prévu ou s’il a été annulé, reporté ou déplacé à une nouvelle date.",
+        "statuses": {
+          "Scheduled": "Prévu",
+          "Cancelled": "Annulé",
+          "Postponed": "Reporté",
+          "Rescheduled": "Reprogrammé"
+        },
+        "sections": {
+          "details": "Détails",
+          "schedule": "Horaire",
+          "content": "Contenu",
+          "media": "Médias et tags"
+        }
       },
       "list": {
         "create": "Créer un nouvel événement",
@@ -1271,9 +1290,9 @@
         "createdAt": "{{createdAt, ccc PP p}}",
         "deleteDocument": "Supprimer le document ?",
         "description": "Description",
-        "documentUpdated": "Document mis à jour",
         "dropDocument": "Déposez un fichier ici ou cliquez pour sélectionner",
         "editDocument": "Modifier le document",
+        "file": "Fichier",
         "fileSize": "Taille du fichier",
         "fileTooLarge": "Le fichier est trop volumineux. Taille maximale : {{maxSize}} Mo.",
         "filename": "Nom du fichier",
@@ -1281,15 +1300,12 @@
         "maxFileSize": "Taille maximale du fichier : {{maxSize}} Mo",
         "invalidDocument": "Type de fichier non pris en charge. Formats acceptés : PDF, Word, Excel, PowerPoint, OpenDocument, CSV, TXT, JSON, XML, ZIP",
         "linkCopied": "Lien copié dans le presse-papiers",
-        "notFound": "Document introuvable !",
         "publicLink": "Lien public",
         "title": "Titre",
         "untitled": "Sans titre",
         "updated": "Mis à jour",
         "updatedAt": "{{updatedAt, ccc PP p}}",
-        "upload": "Téléverser",
         "uploadDocument": "Téléverser un document",
-        "uploadFailed": "Le téléversement a échoué. Veuillez réessayer.",
         "openOriginal": "Ouvrir l'original",
         "replaceFile": "Choisir un autre fichier"
       }
@@ -1595,14 +1611,63 @@
       "goToLogin": "Aller à la connexion"
     },
     "mailTemplates": {
+      "list": {
+        "attachments": "Pièces jointes",
+        "attachmentsFilter": {
+          "with": "Avec pièce jointe",
+          "without": "Sans pièce jointe"
+        },
+        "search": "Rechercher",
+        "channels": "Canaux de distribution",
+        "letterLayout": "Papier à lettres",
+        "letterLayoutDefault": "Standard",
+        "letterAppendix": "Pages supplémentaires",
+        "letterAppendixNone": "Aucune",
+        "memberPlans": "Plans d’abonnement",
+        "memberPlansHint": "Plans d’abonnement dont le flux de communication envoie ce modèle. Le flux standard et les flux pour tous les plans n’appartiennent à aucun plan et n’apparaissent pas ici.",
+        "noMatch": "Aucun modèle ne correspond aux filtres.",
+        "statuses": {
+          "ok": "Utilisé",
+          "unused": "Non utilisé"
+        }
+      },
       "availableTemplates": "Modèles de message",
       "cancel": "Annuler",
       "content": "Contenu",
       "create": "Créer un modèle",
       "description": "Description",
       "edit": {
-        "createHeader": "Créer un modèle",
-        "editHeader": "Modifier le modèle",
+        "versions": "Versions par canal de distribution",
+        "addVersion": {
+          "mail": "Ajouter la version e-mail",
+          "letter": "Ajouter la version lettre"
+        },
+        "removeVersion": "Supprimer cette version",
+        "letterText": {
+          "label": "Texte",
+          "same": "Comme l’e-mail",
+          "own": "Texte propre",
+          "sameNote": "Cette lettre utilise l’objet et le texte de l’e-mail. Modifiez-les dans l’onglet « E-mail ».",
+          "confirm": {
+            "title": "Abandonner le texte propre de la lettre ?",
+            "text": "La lettre utilisera de nouveau l’objet et le texte de l’e-mail. Son texte propre sera perdu.",
+            "confirm": "Abandonner"
+          }
+        },
+        "removeVersionConfirm": {
+          "title": {
+            "mail": "Supprimer la version e-mail ?",
+            "letter": "Supprimer la version lettre ?"
+          },
+          "text": {
+            "mail": "Le modèle e-mail de ce modèle sera supprimé.",
+            "letter": "Le modèle lettre de ce modèle sera supprimé."
+          },
+          "confirm": "Supprimer"
+        },
+        "letterNotForPurpose": "Cet usage n’a pas de version lettre : le message contient un lien de connexion et part immédiatement par e-mail.",
+        "createHeader": "Créer un modèle de message",
+        "editHeader": "Modifier le modèle de message",
         "saveAndClose": "Enregistrer et fermer",
         "nameRequired": "Le nom est requis.",
         "testSent": "E-mail de test envoyé.",
@@ -1613,12 +1678,12 @@
         "sampleDataFallback": "Données d’exemple (aucun sélectionné)",
         "testRecipient": "Destinataire du test",
         "testRecipientPlaceholder": "Votre e-mail de compte",
-        "preview": "Aperçu",
+        "preview": "Aperçu de l’e-mail",
         "sendTest": "Envoyer un test",
-        "previewLetter": "Aperçu en lettre",
-        "letterAppendix": "Bulletin QR (PDF)",
-        "letterAppendixNone": "Aucun",
-        "letterAppendixHelp": "PDF des «Documents» imprimé après les pages de la lettre, p. ex. un bulletin QR (A4, bulletin au bord inférieur). Uniquement pour les adresses en Suisse ; en impression recto verso, une page blanche est ajoutée si nécessaire pour que le bulletin soit sur un recto.",
+        "previewLetter": "Aperçu de la lettre",
+        "letterAppendix": "Pages supplémentaires (PDF)",
+        "letterAppendixNone": "Aucune",
+        "letterAppendixHelp": "Les pages sont ajoutées à la fin de la lettre. Choisissez parmi les fichiers PDF téléversés sous «Documents».",
         "attachments": "Pièces jointes (Word)",
         "attachmentsHelp": "Documents Word (.docx) des «Documents», 5 au plus et 15 Mo au total. Ils sont complétés avec les mêmes espaces réservés que l'e-mail (dans le texte et les adresses des liens, pas dans les champs), joints en PDF et envoyés dans cet ordre avec chaque e-mail de ce modèle, y compris les e-mails d'abonnement automatiques. Les e-mails système (connexion, mot de passe) ne peuvent pas avoir de pièces jointes. Une lettre les imprime après ses pages (A4). Si une pièce jointe ne peut pas être créée, l'e-mail n'est pas envoyé. Un document personnel est converti pour chaque destinataire, l'un après l'autre, et les PDF joints font plus facilement classer un e-mail comme spam : en joindre peu et de petits. Nécessite Gotenberg comme moteur PDF.",
         "attachmentsNone": "Aucune",
@@ -1628,22 +1693,27 @@
         "selectMailTypePlaceholder": "Choisir une utilisation …",
         "testRecipientHint": "Les e-mails de test sont toujours envoyés à votre propre compte.",
         "generateTextFromHtml": "Générer depuis le HTML",
-        "textContentReadonlyHint": "Généré automatiquement à partir du contenu. Modifiez l’onglet visuel ou HTML pour le changer.",
         "background": "Arrière-plan",
         "contentWidth": "Largeur (px)",
         "purposeHint": "L’utilisation définit dans quelle situation ce modèle est envoyé. Elle détermine les données — et donc les espaces réservés — disponibles : seul un modèle de facture connaît le montant de la facture, par exemple.",
         "descriptionHelp": "Visible uniquement en interne : aide votre équipe à retrouver le modèle dans la liste. N’apparaît pas dans l’e-mail.",
         "sampleSubscriptionHelp": "Choisissez un abonnement existant pour remplir l’aperçu et l’e-mail de test avec ses données réelles. Sans sélection, des données d’exemple fictives sont utilisées. L’e-mail de test n’est envoyé qu’à vous.",
-        "bodyModeHelp": "Visuel : modifiez le contenu comme dans un traitement de texte. HTML : modifiez directement le code source – pour utilisateur·trice·s avancé·e·s. Texte brut : la version texte pour les programmes de messagerie sans HTML ; elle est générée automatiquement.",
+        "textContentGenerated": "Généré automatiquement à partir du contenu HTML / visuel",
+        "bodyModeHints": {
+          "visual": "Modifiez le contenu comme dans un traitement de texte.",
+          "html": "Modifiez directement le code source – pour utilisateur·trice·s avancé·e·s.",
+          "text": "La version texte pour les programmes de messagerie sans HTML. Elle est générée automatiquement à partir du contenu ; modifiez l’onglet visuel ou HTML pour la changer."
+        },
         "backgroundHelp": "Couleur de la surface autour du contenu de l’e-mail.",
         "contentWidthHelp": "Largeur maximale du contenu en pixels. 600 px est une valeur éprouvée qui s’affiche bien dans la plupart des programmes de messagerie. Sur les petits écrans, le contenu se rétrécit automatiquement.",
         "bodyMode": "Mode d’édition",
         "letterLayout": "Papier à lettres",
         "letterLayoutDefault": "Par défaut ({{name}})",
         "letterLayoutNone": "Par défaut (aucun)",
-        "letterLayoutHelp": "En-tête et pied de page lorsque ce modèle est imprimé en lettre. Sans effet pour les e-mails."
+        "letterLayoutHelp": "En-tête et pied de page"
       },
       "editor": {
+        "bandCutOff": "Rien n’est imprimé sous cette ligne",
         "undo": "Annuler",
         "redo": "Rétablir",
         "bold": "Gras",
@@ -1699,7 +1769,7 @@
       "htmlContent": "Contenu HTML",
       "name": "Nom",
       "placeholders": "Espaces réservés",
-      "placeholdersHint": "Cliquer pour insérer dans le champ sélectionné",
+      "placeholdersHint": "Un clic sur un espace réservé l’insère dans le modèle.",
       "placeholderSelectType": "Choisissez une utilisation ci-dessus pour voir ses espaces réservés.",
       "mailTypes": {
         "account": "Compte & connexion",
@@ -1708,7 +1778,9 @@
         "renewal": "Renouvellement",
         "invoiceCreation": "Facture",
         "custom": "E-mail libre (abonné·e)",
-        "customNoSubscription": "E-mail libre (sans abonnement)"
+        "customNoSubscription": "E-mail libre (sans abonnement)",
+        "giftCodePurchase": "Code cadeau acheté",
+        "giftCodeRedemption": "Code cadeau utilisé"
       },
       "rawHtml": "HTML",
       "save": "Enregistrer",
@@ -1724,21 +1796,28 @@
       "textContent": "Contenu en texte brut (repli)",
       "wysiwyg": "Visuel",
       "delete": "Supprimer",
-      "deleteConfirm": "Supprimer ce modèle d’e-mail ?",
+      "deleteConfirm": "Supprimer ce modèle de message ?",
       "importFromProvider": "Importer depuis le fournisseur",
       "importConfirm": "Importer & écraser",
       "importWarning": "Cela importe tous les modèles du fournisseur de messagerie. Les modèles inconnus sont créés, ceux déjà importés voient leur HTML et leur objet écrasés. Les modifications locales seront perdues.",
       "importDone": "{{count}} modèle(s) importé(s) depuis le fournisseur.",
-      "placeholderAlways": "Toujours disponible — dans chaque e-mail",
+      "placeholderAlways": "Toujours disponible",
       "placeholderContextLabel": "Champs supplémentaires pour cette utilisation",
       "placeholderContexts": {
-        "account": "Compte & connexion (création, lien de connexion, réinitialisation du mot de passe)",
+        "account": "Compte & connexion",
         "emailChange": "Changement d’e-mail",
-        "subscription": "Abonnement (nouveau, confirmé, désactivation)",
-        "renewal": "Renouvellement — automatique (succès / échec)",
+        "subscription": "Abonnement",
+        "renewal": "Renouvellement automatique",
         "invoiceCreation": "Facture créée",
         "custom": "E-mail libre à un·e abonné·e",
-        "customNoSubscription": "E-mail libre à un·e non-abonné·e"
+        "customNoSubscription": "E-mail libre à un·e non-abonné·e",
+        "giftCodePurchase": "Code cadeau acheté",
+        "giftCodeRedemption": "Code cadeau utilisé"
+      },
+      "placeholderGroups": {
+        "user": "Utilisateur",
+        "person": "Personne",
+        "general": "Général"
       },
       "placeholderNames": {
         "user_fullName": "Nom complet",
@@ -1758,8 +1837,8 @@
         "optional_subscription_periodAmount": "Montant par période",
         "optional_subscription_periodMonths": "Mois par période",
         "optional_subscription_currency": "Devise",
-        "optional_subscription_paymentPeriodicity": "Périodicité de paiement (code)",
-        "optional_subscription_paymentPeriodicity_display": "Périodicité de paiement",
+        "optional_subscription_paymentPeriodicity": "Intervalle de paiement (code)",
+        "optional_subscription_paymentPeriodicity_display": "Intervalle de paiement",
         "optional_subscription_autoRenew": "Renouvellement automatique",
         "optional_subscription_startsAt": "Commence le",
         "optional_subscription_paidUntil": "Payé jusqu’au",
@@ -1784,7 +1863,16 @@
         "optional_invoice_items_0_name": "Poste de facture 1 — nom",
         "optional_invoice_items_0_amount": "Poste de facture 1 — montant (centimes)",
         "optional_invoices_0_id": "Dernière facture — ID",
-        "optional_invoices_0_description": "Dernière facture — description"
+        "optional_invoices_0_description": "Dernière facture — description",
+        "optional_giftCode_code": "Code cadeau",
+        "optional_giftCode_recipientName": "Nom du·de la destinataire",
+        "optional_giftCode_offer_name": "Offre cadeau",
+        "optional_giftCode_memberPlan_name": "Plan d’abonnement",
+        "optional_giftCode_periodicity": "Durée (valeur brute)",
+        "optional_giftCode_redemptionWindowMonths": "Délai d’utilisation (mois)",
+        "optional_giftCode_issuedAt": "Émis le",
+        "optional_giftCode_expiresAt": "Utilisable jusqu’au",
+        "optional_giftCode_redeemedAt": "Utilisé le"
       },
       "dateFormat": {
         "iso": "ISO",
@@ -1809,9 +1897,11 @@
         "renewal": "Inclut en plus les noms du plan / moyen de paiement et les données de facture.",
         "invoiceCreation": "Attention : ici, les champs d’abonnement utilisent le préfixe optional_subscriptionToCreateInvoice_*.",
         "custom": "Les factures arrivent sous forme de tableau : optional_invoices_0_* (la plus récente en premier).",
-        "customNoSubscription": "Seuls les champs du destinataire sont disponibles — cet e-mail s’adresse à des personnes sans abonnement."
+        "customNoSubscription": "Seuls les champs du destinataire sont disponibles — cet e-mail s’adresse à des personnes sans abonnement.",
+        "giftCodePurchase": "Envoyé à l’acheteur·euse dès que le code cadeau est payé. La facture est celle du code cadeau.",
+        "giftCodeRedemption": "Envoyé à la personne qui a utilisé le code cadeau. L’abonnement et la facture sont ceux que le code a payés."
       },
-      "searchPlaceholders": "Rechercher …",
+      "searchPlaceholders": "Filtrer les espaces réservés …",
       "noPlaceholders": "Aucun espace réservé correspondant.",
       "placeholderExample": "Exemple",
       "purposeDescriptions": {
@@ -1821,7 +1911,9 @@
         "renewal": "Renouvellement automatique — réussi ou échoué. En plus : le nom du plan et du moyen de paiement ainsi que les données de facturation.",
         "invoiceCreation": "Dès qu’une nouvelle facture a été créée. En plus : la facture et l’abonnement correspondant.",
         "custom": "Un e-mail libre aux abonné·e·s, p. ex. une newsletter via « Messages manuels ». En plus : l’abonnement et les dernières factures.",
-        "customNoSubscription": "Un e-mail libre aux personnes sans abonnement, p. ex. une invitation ou une relance. Seuls les champs du destinataire sont disponibles — les champs d’abonnement restent vides."
+        "customNoSubscription": "Un e-mail libre aux personnes sans abonnement, p. ex. une invitation ou une relance. Seuls les champs du destinataire sont disponibles — les champs d’abonnement restent vides.",
+        "giftCodePurchase": "Envoyé à l’acheteur·euse dès qu’un code cadeau est payé ; à choisir dans l’offre cadeau. En plus : le code, l’offre et la facture.",
+        "giftCodeRedemption": "Envoyé à la personne qui a utilisé un code cadeau ; à choisir dans l’offre cadeau. En plus : le code et l’abonnement qu’il a payé."
       },
       "placeholderDescriptions": {
         "user_fullName": "Prénom et nom ensemble (p. ex. pour la formule d’appel).",
@@ -1867,16 +1959,37 @@
         "optional_invoice_items_0_name": "Nom du premier poste de facture (tableau, index 0).",
         "optional_invoice_items_0_amount": "Montant du premier poste de facture en centimes.",
         "optional_invoices_0_id": "ID de la dernière facture (tableau, index 0).",
-        "optional_invoices_0_description": "Description de la dernière facture."
+        "optional_invoices_0_description": "Description de la dernière facture.",
+        "optional_giftCode_code": "Le code qui permet d’utiliser le cadeau.",
+        "optional_giftCode_recipientName": "Nom de la personne à qui le cadeau est destiné, tel que saisi à l’achat. Peut être vide.",
+        "optional_giftCode_offer_name": "Nom de l’offre cadeau.",
+        "optional_giftCode_memberPlan_name": "Plan d’abonnement que le code paie.",
+        "optional_giftCode_periodicity": "Durée que le code paie (valeur brute) : yearly, biannual, quarterly, monthly, biennial.",
+        "optional_giftCode_redemptionWindowMonths": "Mois pendant lesquels le code peut être utilisé. Vide si illimité.",
+        "optional_giftCode_issuedAt": "Émis, c.-à-d. payé, le. Choisir un format.",
+        "optional_giftCode_expiresAt": "Utilisable jusqu’au. Vide si illimité. Choisir un format.",
+        "optional_giftCode_redeemedAt": "Utilisé le. Choisir un format."
       },
       "statusHelp": "Une coche signifie qu’un e-mail automatique utilise ce modèle. « Inutilisé » signifie qu’aucun e-mail automatique ne l’utilise – vous pouvez tout de même l’envoyer manuellement via « Messages manuels ».",
-      "placeholdersInfo": "Les espaces réservés sont remplacés automatiquement à l’envoi par les données de chaque destinataire, p. ex. son prénom. Chaque e-mail devient ainsi personnel.",
-      "searchPlaceholdersLabel": "Rechercher des espaces réservés",
-      "empty": "Aucun modèle d’e-mail pour le moment."
+      "placeholdersInfo": "Les espaces réservés sont remplacés automatiquement à l’envoi par les données correspondantes, p. ex. le prénom du ou de la destinataire.",
+      "searchPlaceholdersLabel": "Filtrer les espaces réservés",
+      "empty": "Aucun modèle de message pour le moment."
     },
     "mailTemplateSelect": {
-      "sendAsLetter": "Aussi par lettre",
-      "sendAsLetterHint": "Les personnes au canal lettre reçoivent ce message imprimé au lieu de l’e-mail.",
+      "chooser": {
+        "title": "Choisir un modèle : {{event}}",
+        "select": "Choisir ce modèle",
+        "selectCurrent": "Choisir ce modèle (déjà choisi)",
+        "none": "Ne pas envoyer de message",
+        "create": "Créer un nouveau modèle",
+        "columns": {
+          "template": "Modèle",
+          "purpose": "Usage"
+        }
+      },
+      "channels": "Canaux de distribution",
+      "noLetterVersion": "Ce modèle n’a pas de version lettre. Ajoutez-la dans le modèle pour que les personnes au canal lettre reçoivent ce message imprimé ; d’ici là, elles reçoivent l’e-mail.",
+      "sendAsLetterHint": "L’e-mail part toujours. Si la lettre est cochée, les personnes au canal lettre reçoivent ce message imprimé au lieu de l’e-mail.",
       "noMailSentSelectNow": "Ne pas envoyer d’e-mail"
     },
     "memberPlanEdit": {
@@ -1889,21 +2002,17 @@
       "amountPerMonthMinZero": "Le montant minimal ne peut pas être inférieur à 0",
       "autoRenewalDescription": "Force le renouvellement automatique de l’abonnement",
       "createMemberPlanHeader": "Créer un plan d’abonnement",
+      "editTitle": "Modifier {{name}}",
       "description": "Description",
       "shortDescription": "Brève description",
-      "editPaymentSetting": "Modifier les modes de paiement & périodicités",
       "forceAutoRenewal": "Forcer le renouvellement automatique",
-      "loadingTitle": "Chargement",
       "name": "Nom",
       "nameRequired": "Nom requis",
-      "noMemberPlanName": "Aucun nom de plan d’abonnement",
       "paymentConfigs": "Paramètres de paiement",
-      "saveAndCloseBtnTitle": "Enregistrer et fermer",
-      "saveBtnTitle": "Enregistrer",
       "slug": "Slug",
       "slugRequired": "Slug requis",
+      "slugTaken": "Un plan d’abonnement avec le slug « {{slug}} » existe déjà.",
       "tags": "Tags",
-      "savedChanges": "Enregistré",
       "successPage": "Redirection vers la page en cas de succès du paiement",
       "failPage": "Redirection vers la page en cas d’erreur de paiement",
       "externalReward": "Lien ou description d’une récompense externe (visible uniquement par les abonnés)",
@@ -1924,7 +2033,7 @@
       "deleteModalTitle": "Supprimer le plan d’abonnement",
       "name": "Nom",
       "paymentMethods": "Méthodes de paiement possibles",
-      "paymentPeriodicities": "Périodicités de paiement",
+      "paymentPeriodicities": "Intervalles de paiement",
       "paymentPeriodicity": {
         "biannual": "Semestriel",
         "monthly": "Mensuel",
@@ -1940,6 +2049,7 @@
       "paymentProviderStatusInfo": "✅ signifie que tous les moyens de paiement de ce plan sont reliés à un prestataire de paiement. ❌ signifie qu’au moins un moyen de paiement n’a pas de prestataire et que les lecteur·rice·s ne peuvent donc pas payer avec."
     },
     "deliveryMode": {
+      "viaApiKey": "via la clé API «{{key}}»",
       "panelTitle": "Canal de distribution",
       "channel": {
         "mail": "E-mail",
@@ -2048,7 +2158,30 @@
           "unresponsive": "Sans réaction depuis le {{date}}",
           "unknown": "Inconnu depuis le {{date}}"
         },
-        "recomputedDaily": "(recalculées automatiquement chaque jour)"
+        "recomputedDaily": "(recalculées automatiquement chaque jour)",
+        "filter": {
+          "reason": "Motif",
+          "emailSince": "Statut e-mail depuis",
+          "created": "Suggérée depuis"
+        },
+        "reasonFilter": {
+          "placeholderEmail": "Adresse fictive",
+          "hardBounce": "Hard bounce",
+          "invalid": "Adresse invalide",
+          "blocked": "Bloquée par le service e-mail",
+          "spamComplaint": "Plainte pour spam",
+          "unsubscribed": "Désabonné auprès du service e-mail",
+          "clicked": "A cliqué sur un lien",
+          "verified": "Adresse vérifiée",
+          "login": "Connecté",
+          "emailVerified": "Adresse e-mail confirmée",
+          "noInteraction": "Aucune réaction",
+          "noEvidence": "Aucun indice",
+          "none": "Aucun statut e-mail"
+        },
+        "confirmAllFiltered": "Appliquer les {{count}} filtrées",
+        "confirmAllFilteredText": "Seules les suggestions correspondant au filtre sont appliquées.",
+        "emptyFiltered": "Aucune suggestion ne correspond au filtre."
       },
       "assign": {
         "steps": {
@@ -2087,7 +2220,7 @@
         "emailUnreachable": "Adresse e-mail injoignable ({{segment}}) – les e-mails ne parviendront pas à cette personne."
       },
       "flows": {
-        "letterHint": "Les messages marqués « Aussi par lettre » parviennent imprimés aux personnes au canal lettre ; les autres reçoivent un e-mail.",
+        "letterHint": "Les messages dont la case « Lettre » est cochée parviennent imprimés aux personnes au canal lettre ; les autres reçoivent un e-mail.",
         "manage": "Gérer les canaux de distribution"
       }
     },
@@ -2121,6 +2254,12 @@
         "system": "Comme le système"
       },
       "logout": "Déconnexion",
+      "websiteLogin": "Ouvrir le site en étant connecté",
+      "logoutConfirm": {
+        "title": "Se déconnecter",
+        "message": "Êtes-vous sûr·e ?",
+        "confirm": "Se déconnecter"
+      },
       "mailTemplates": "Modèles de message",
       "memberPlans": "Plans d’abonnement",
       "navigations": "Menus",
@@ -2133,6 +2272,7 @@
       "peers": "Peers",
       "settings": "Paramètres",
       "subscriptionPlans": "Plans d’abonnement",
+      "gifts": "Cadeaux",
       "subscriptions": "Abonnements",
       "subscriptionSettings": "Messages automatiques",
       "tokens": "Tokens",
@@ -2175,6 +2315,8 @@
       "auditLog": "Journal d’audit",
       "apps": "Applications",
       "externalApp": "Application",
+      "appCreate": "Nouvelle application",
+      "appEdit": "Modifier l’application",
       "articles": "Articles",
       "articleCreate": "Nouvel article",
       "articleEdit": "Modifier l’article",
@@ -2270,16 +2412,21 @@
       "goodies": "Goodies",
       "goodieCreate": "Nouveau goodie",
       "goodieEdit": "Modifier le goodie",
+      "giftCodes": "Codes cadeaux",
+      "giftCodeOffers": "Offres cadeaux",
+      "giftCodeOfferCreate": "Nouvelle offre cadeau",
+      "giftCodeOfferEdit": "Modifier l’offre cadeau",
       "consents": "Consentements",
       "consentCreate": "Nouveau consentement",
       "consentEdit": "Modifier le consentement",
       "userConsents": "Consentements des utilisateur·trice·s",
       "userConsentCreate": "Nouveau consentement d’utilisateur·trice",
       "userConsentEdit": "Modifier le consentement d’utilisateur·trice",
-      "automaticEmails": "E-mails automatiques",
-      "mailTemplates": "Modèles d’e-mail",
-      "mailTemplateCreate": "Nouveau modèle d’e-mail",
-      "mailTemplateEdit": "Modifier le modèle d’e-mail",
+      "automaticEmails": "Messages automatiques",
+      "communicationFlow": "Modifier le flux",
+      "mailTemplates": "Modèles de message",
+      "mailTemplateCreate": "Nouveau modèle de message",
+      "mailTemplateEdit": "Modifier le modèle de message",
       "letterLayouts": "Papier à lettres",
       "letterLayoutCreate": "Nouveau papier à lettres",
       "letterLayoutEdit": "Modifier le papier à lettres",
@@ -2329,7 +2476,15 @@
         "linkTypePage": "Page",
         "linkTypeExternal": "Lien externe",
         "linkType": "Type de lien",
-        "keyInfo": "Nom technique utilisé par votre site pour trouver cette navigation, p.ex. « main » ou « footer ». À modifier uniquement en accord avec les personnes qui développent votre site."
+        "keyInfo": "Nom technique utilisé par votre site pour trouver cette navigation, p.ex. « main » ou « footer ». À modifier uniquement en accord avec les personnes qui développent votre site.",
+        "linkTypes": {
+          "External": "Lien externe",
+          "Page": "Page",
+          "Article": "Article"
+        },
+        "links": "Liens",
+        "addLink": "Ajouter un lien",
+        "keyTaken": "Un menu avec la clé « {{key}} » existe déjà. Veuillez choisir une autre clé."
       }
     },
     "notifications": {
@@ -2475,7 +2630,8 @@
       "name": "Nom",
       "slug": "Slug",
       "title": "Méthodes de paiement",
-      "selectImage": "Choisir l’image d’aperçu",
+      "image": "Image d’aperçu",
+      "payment": "Paiement",
       "providerName": "Fournisseur de paiement",
       "paymentProviderStatusInfo": "✅ signifie que ce moyen de paiement est relié à un prestataire de paiement configuré. ❌ signifie que le prestataire manque et que les lecteur·rice·s ne peuvent donc pas payer avec ce moyen.",
       "slugInfo": "Créé automatiquement à partir du nom. Le site l’utilise pour identifier ce moyen de paiement.",
@@ -2530,30 +2686,28 @@
         "callToActionURL": "URL de l’appel à l’action",
         "cancel": "Annuler",
         "checkOwnPeerProfileHelpBlock": "Prévisualisez votre propre profil peer :",
-        "close": "Fermer",
         "confirm": "Confirmer",
+        "connection": "Connexion",
         "createPeer": "Créer un peer",
         "ctaImageInfo": "Taille recommandée de l’image pour l’appel à l’action : 728x90",
         "deletePeer": "Supprimer le peer",
         "editPeer": "Modifier le peer",
         "editPeerInfo": "Modifier les informations de mon profil peer",
         "getRemote": "Récupérer le profil du peer à distance",
+        "remoteProfile": "Profil du partenaire",
         "image": "Image",
-        "squareImage": "Image carrée",
+        "logo": "Logo",
+        "squareLogo": "Logo carré",
         "information": "Informations",
         "leaveEmpty": "Laissez vide si vous ne voulez pas le modifier",
         "name": "Nom",
-        "peerCreated": "Peer créé",
-        "peerInfoUpdated": "Informations du peer mises à jour",
         "peeringPreviewGuide": "Guide de prévisualisation du profil",
-        "peerUpdated": "Peer mis à jour",
         "text": "Texte",
         "themeColor": "Couleur du thème",
         "themeFontColor": "Couleur du texte",
         "token": "Token",
         "unknown": "Inconnu",
         "unnamed": "Sans nom",
-        "URL": "URL : https://www.url.com",
         "urlInfo": "Adresse de l’API We.Publish du média partenaire. Vous la recevez du partenaire avec le token.",
         "tokenInfo": "Clé d’accès que vous recevez du média partenaire. Elle permet à votre éditeur de charger les articles du partenaire.",
         "themeColorInfo": "La couleur de votre marque. Les médias partenaires la voient avec votre logo et peuvent l’utiliser pour signaler les articles repris de chez vous.",
@@ -2574,7 +2728,61 @@
       "startTime": "Démarré le : {{date, ccc PP p}}",
       "successTime": "Réussi le : {{date, ccc PP p}}",
       "title": "Journaux des jobs périodiques",
-      "tries": "Exécutions : {{tries}}"
+      "tries": "Exécutions : {{tries}}",
+      "counts": {
+        "readers_one": "{{count}} lecteur·rice",
+        "readers_other": "{{count}} lecteur·rices",
+        "pushed_one": "{{count}} transmis",
+        "pushed_other": "{{count}} transmis",
+        "failed_one": "{{count}} échoué",
+        "failed_other": "{{count}} échoués",
+        "created_one": "{{count}} créée",
+        "created_other": "{{count}} créées",
+        "synced_one": "{{count}} audience synchronisée",
+        "synced_other": "{{count}} audiences synchronisées",
+        "checked_one": "{{count}} vérifié",
+        "checked_other": "{{count}} vérifiés",
+        "updated_one": "{{count}} mis à jour",
+        "updated_other": "{{count}} mis à jour",
+        "listed_one": "{{count}} signalé",
+        "listed_other": "{{count}} signalés",
+        "recorded_one": "{{count}} nouveau",
+        "recorded_other": "{{count}} nouveaux",
+        "recomputed_one": "{{count}} réévalué",
+        "recomputed_other": "{{count}} réévalués",
+        "toLetter_one": "{{count}} vers lettre",
+        "toLetter_other": "{{count}} vers lettre",
+        "toMail_one": "{{count}} vers e-mail",
+        "toMail_other": "{{count}} vers e-mail",
+        "removed_one": "{{count}} retiré",
+        "removed_other": "{{count}} retirés"
+      },
+      "stepProblems": "Terminé, mais toutes les étapes ne se sont pas bien passées.",
+      "stepStatus": {
+        "ok": "OK",
+        "warning": "en partie échoué",
+        "error": "échoué",
+        "skipped": "non utilisé"
+      },
+      "steps": {
+        "customMails": "Mails d'abonnement",
+        "invoiceStates": "État des factures ouvertes",
+        "invoiceCreation": "Créer les factures",
+        "invoiceLetters": "Factures encore à remettre",
+        "paymentMethodChanges": "Changements de moyen de paiement",
+        "charging": "Débiter les factures",
+        "deactivationUnpaid": "Terminer les abonnements impayés",
+        "deactivationNotRenewed": "Terminer les abonnements expirés",
+        "bexioContactSync": "Contacts vers bexio",
+        "mailchimpSync": "Synchronisation Mailchimp",
+        "mailLogSync": "États de distribution des mails",
+        "letterLogSync": "États de distribution des lettres",
+        "suppressionSync": "Adresses bloquées",
+        "emailQuality": "Qualité de l'e-mail",
+        "deliverySuggestions": "Suggestions de canal",
+        "sellableReconciliation": "Rapprochement des codes cadeaux vendus"
+      },
+      "stepsLabel": "Étapes de cette nuit"
     },
     "permissions": {
       "contactAdmin": "Veuillez contacter votre administrateur pour ajouter l’une des autorisations suivantes : {{permissions}}",
@@ -2589,27 +2797,30 @@
       "insertYourNewAnswer": "Saisir une nouvelle réponse",
       "urlCopied": "Lien de vote copié dans le presse-papiers.",
       "urlCopyingFailed": "Le lien de vote n’a pas pu être copié.",
-      "votes": "votes",
+      "votes_one": "vote",
+      "votes_other": "votes",
       "answerLabel": "Réponse {{number}}",
       "deleteAnswer": "Supprimer la réponse « {{answer}} »"
     },
     "pollEditView": {
       "addAndSaveNewAnswer": "Ajouter une réponse",
       "answerPanelHeader": "Réponses possibles",
+      "answerLabel": "Réponse {{position}}",
       "closesAtLabel": "Clôture le",
+      "deleteAnswer": "Supprimer la réponse {{position}}",
+      "deleteSource": "Supprimer la source « {{source}} »",
       "infoText": "Texte d’information",
-      "loadingTitle": "Chargement du sondage …",
       "opensAtLabel": "Commence le",
       "pollExternalVotesPanelHeader": "Sources de vote externes",
       "questionPanelHeader": "Question",
-      "questionRequired": "Veuillez saisir votre question.",
-      "saveAndCloseTitle": "Enregistrer et fermer",
-      "savedSuccessfully": "Sondage enregistré.",
-      "saveTitle": "Enregistrer",
-      "toBeOrNotToBe": "Être ou ne pas être ?",
       "closesAtInfo": "À partir de ce moment, plus personne ne peut voter et seul le résultat est affiché. Laissez vide pour que le sondage reste ouvert.",
       "infoTextInfo": "Texte facultatif affiché sous la question sur votre site, p. ex. des informations de contexte sur le sondage.",
-      "pollExternalVotesInfo": "Saisissez les votes recueillis ailleurs, p. ex. lors d’un événement ou sur les réseaux sociaux. Ils s’ajoutent aux votes en ligne dans le résultat."
+      "pollExternalVotesInfo": "Saisissez les votes recueillis ailleurs, p. ex. lors d’un événement ou sur les réseaux sociaux. Ils s’ajoutent aux votes en ligne dans le résultat.",
+      "sections": {
+        "general": "Général",
+        "schedule": "Période de vote"
+      },
+      "title": "Modifier le sondage « {{question}} »"
     },
     "pollExternalVotes": {
       "addSourceBtn": "Ajouter une source",
@@ -2618,8 +2829,6 @@
       "deleteTitle": "Supprimer ?",
       "emptySource": "Veuillez saisir le nom de la source.",
       "newSourcePlaceholder": "Nom de la source du vote (p. ex. Facebook)",
-      "sourceHeaderCell": "Source",
-      "noPollAvailable": "Aucun sondage disponible.",
       "deleteSource": "Supprimer la source « {{source}} »",
       "votesFor": "Votes pour « {{answer}} » de la source {{source}}"
     },
@@ -2741,8 +2950,28 @@
     "save": "Enregistrer",
     "saveAndClose": "Enregistrer et fermer",
     "settingList": {
+      "commentsAndPolls": "Commentaires et sondages",
+      "confirmTitle": "Enregistrer ces paramètres ?",
       "printIssues": "Numéros imprimés",
       "printIssuesPerYear": "Numéros par an (imprimé)",
+      "printIssueNumbering": "Numérotation des numéros",
+      "printIssueNumberingChoice": {
+        "perYear": "Par an : la numérotation recommence à 1 chaque année (6.26)",
+        "continuous": "Continue : les numéros se suivent d’une année à l’autre (#117)"
+      },
+      "printIssueLabelFormat": "Écriture du numéro",
+      "printIssueLabelFormatPreview": "Aperçu",
+      "printIssueLabelFormatError": {
+        "unknownPlaceholder": "Espace réservé inconnu : utilisez {range}, {number}, {yy} et {yyyy}.",
+        "noNumber": "L’écriture a besoin du numéro : {range} ou {number}.",
+        "noYear": "Avec une numérotation par an, l’écriture a besoin de l’année : {yy} ou {yyyy}.",
+        "tooLong": "40 caractères au plus."
+      },
+      "printIssueCounting": "Décompte des numéros imprimés",
+      "printIssueCountingChoice": {
+        "perPeriod": "Par période : chaque numéro pendant la durée, les manquants suivent après la fin",
+        "perCopy": "Par exemplaire : fin dès que la période a reçu son nombre, même si l’abonnement court encore ; les manquants suivent"
+      },
       "issues": "numéros",
       "allowGuestCommentRating": "Autoriser les évaluations anonymes des commentaires",
       "comments": "Commentaires",
@@ -2810,7 +3039,10 @@
       "newArticlePeering": "Les articles nouvellement créés seront partagés par peering par défaut",
       "showPendingWhenNotPublished": "Afficher un article ou une page en attente, même s’ils ne sont pas encore publiés.",
       "info": {
-        "printIssuesPerYear": "Combien de numéros imprimés vaut un abonnement annuel. Les lecteur·trice·s dont la période payée se termine restent dans les exports jusqu’à avoir reçu ce nombre. 0 désactive la règle jusqu’à ce que l’import ait saisi les numéros précédents de l’année.",
+        "printIssuesPerYear": "Combien de numéros imprimés vaut un abonnement annuel. Les lecteur·trice·s dont la période payée se termine restent dans les exports jusqu’à avoir reçu ce nombre. 0 désactive la règle jusqu’à ce que l’import ait saisi les numéros précédents de l’année. Le décompte ci-dessous détermine si une période en cours peut en recevoir davantage.",
+        "printIssueNumbering": "Par an, la numérotation recommence chaque année ; un numéro s’appelle alors p. ex. 6.26. En continu, les numéros se suivent d’une année à l’autre (p. ex. #117) ; l’année d’un numéro découle de sa date de parution.",
+        "printIssueLabelFormat": "Comment un numéro s’écrit dans la liste, les noms de fichiers et bexio. Espaces réservés : {range} = le numéro, «3/4» pour un numéro double ; {number} = le premier numéro seulement ; {yy} = année à deux chiffres ; {yyyy} = année à quatre chiffres. Les commandes de numéros isolés dans bexio doivent nommer le numéro ainsi (p. ex. «Einzelheft #117»).",
+        "printIssueCounting": "Par période, un abonnement reçoit chaque numéro paru pendant sa période payée, même plus que promis. Par exemplaire, chaque exemplaire livré compte : dès que la période en cours a atteint son nombre, l’abonnement ne reçoit plus de numéro jusqu’à sa prochaine période (ignoré comme « Quota reçu »). Dans les deux cas, les exemplaires manquants suivent après la fin de la période. S’applique aussi aux abonnements bexio, et seulement si « Numéros par an » est supérieur à 0.",
         "allowCommentEditing": "Les lecteur·trice·s peuvent encore modifier le texte de leurs propres commentaires après les avoir publiés.",
         "commentCharLimit": "Nombre maximal de caractères qu’un commentaire peut contenir. Les commentaires plus longs ne peuvent pas être envoyés.",
         "subscriptionExtendWindowDays": "Combien de jours avant l’échéance d’un abonnement les lecteur·trice·s voient «Renouveler maintenant» dans leur profil. 30 = comme avant ; 365 = à tout moment, tant qu’aucune facture n’est ouverte.",
@@ -2828,14 +3060,81 @@
         "printBexioKinds": "Comment la liste d’impression reconnaît les commandes dans bexio. «Période» : le mot-clé commence la description du lien de contact (p. ex. «NW Geschenkabo»), la période figure dans le titre de la facture (année «2027» ou «15.03.2026–14.03.2027») ; chaque personne liée reçoit un exemplaire. «Numéro» : le mot-clé commence une position de facture, suivi du numéro (p. ex. «Einzelheft 6.26») ; la quantité de la position compte."
       },
       "printExportDefaults": "Liste d’impression : options par défaut",
-      "printBexioKinds": "Types de réception bexio"
+      "printBexioKinds": "Types de réception bexio",
+      "errors": {
+        "invalid": "Le serveur a refusé cette valeur."
+      },
+      "publicApi": "API de statistiques publique",
+      "publicApiInfo": "Rend les chiffres d’une période choisie disponibles via l’API publique sans connexion, p. ex. pour des chiffres en direct sur votre site. Les données sont anonymisées. Laissez un chiffre désactivé si vous n’en avez pas besoin."
     },
     "automaticMails": {
       "title": "Messages automatiques",
-      "intro": "Définissez ici quel modèle d’e-mail est envoyé automatiquement pour quel événement. Choisissez un modèle par événement – ou laissez « Ne pas envoyer d’e-mail » si rien ne doit partir. L’icône ⓘ explique chaque événement.",
       "example": "Exemple : {{example}}"
     },
     "subscriptionFlow": {
+      "overview": {
+        "back": "Tous les flux et messages automatiques",
+        "title": "Messages des flux d’abonnement",
+        "intro": "Un flux définit quel message est envoyé automatiquement pour quel événement d’abonnement. Le flux standard vaut pour tous les abonnements. Un plan d’abonnement peut avoir ses propres flux pour certains abonnements, et un flux peut valoir pour certains abonnements de tous les plans : un tel flux remplace entièrement le flux standard pour les abonnements concernés. Si plusieurs flux sont définis, ils sont appliqués dans cet ordre : 1. flux propres à un plan d’abonnement → 2. flux valant pour tous les plans → 3. flux standard. Dans le tableau des flux, cela correspond au sens «de bas en haut». Dès qu’un flux correspond à un abonnement, ce flux est appliqué et la recherche s’arrête. Les flux «plus haut» dans la liste ne sont donc jamais appliqués à cet abonnement.",
+        "flow": "Flux pour le plan d’abonnement",
+        "defaultFlow": "Tous → flux par défaut",
+        "appliesTo": "S’applique à",
+        "defaultApplies": "Tous les abonnements sans flux propre",
+        "subscriptions": "Abonnements concernés",
+        "events": "Messages",
+        "eventsValue": "{{sending}} événements sur {{total}}",
+        "letterEvents": "Dont par lettre",
+        "memberPlan": "Plan d’abonnement",
+        "createIntro": "Choisissez le plan d’abonnement – ou « Tous les plans d’abonnement » – et les abonnements auxquels le nouveau flux s’applique. Les messages qu’il envoie se définissent ensuite sur sa page.",
+        "deleteTitle": "Supprimer le flux de « {{memberPlan}} » ?",
+        "renewal": {
+          "true": "avec renouvellement automatique",
+          "false": "sans renouvellement automatique"
+        },
+        "noMemberPlan": "Sans plan d’abonnement",
+        "allMemberPlans": "Tous les plans d’abonnement",
+        "subscriptionsSum": "Abonnements concernés ({{sum}})",
+        "subscriptionsHint": "Abonnements en cours, et abonnements terminés tant que leur flux leur envoie encore un message. Activer ou désactiver un flux peut donc modifier la somme : un abonnement terminé peut passer d’un flux avec des messages ultérieurs à un flux sans.",
+        "active": "Actif",
+        "switchOff": "Désactiver le flux",
+        "switchOn": "Activer le flux",
+        "deactivateTitle": "Désactiver le flux ?",
+        "activateTitle": "Activer le flux ?",
+        "deactivateQuestion": "Les {{count}} abonnements gérés par ce flux seront ensuite gérés par d’autres flux.",
+        "activateQuestion": "Ce flux prendra ensuite en charge {{count}} abonnements d’autres flux.",
+        "tabs": {
+          "flows": "Flux d’abonnement ({{count}})",
+          "account": "Compte et connexion"
+        },
+        "group": {
+          "default": "Standard",
+          "allMemberPlans": "Pour tous les plans d’abonnement",
+          "memberPlan": "Plan d’abonnement « {{memberPlan}} »"
+        },
+        "any": {
+          "paymentMethods": "tout mode de paiement",
+          "periodicities": "toute durée",
+          "renewal": "avec ou sans renouvellement automatique"
+        },
+        "warnings": {
+          "noMemberPlan": "Le plan d’abonnement de ce flux a été supprimé. Tant que ce flux existe, aucun message automatique n’est envoyé – supprimez-le.",
+          "matchesNothing": "Ne s’applique à aucun abonnement : il manque un moyen de paiement, une durée ou un renouvellement.",
+          "notOffered": "N’est plus proposé par le plan d’abonnement : {{values}}. Ce flux ne s’applique plus qu’aux abonnements déjà existants."
+        }
+      },
+      "earliestDay": {
+        "anyTerm": "Au plus tôt {{days}} jours avant la fin de l’abonnement : ce flux s’applique aux abonnements de toute durée, y compris la plus courte. Limitez-le aux durées plus longues pour qu’il puisse commencer plus tôt.",
+        "byConditions": "Au plus tôt {{days}} jours avant la fin de l’abonnement : ce flux s’applique aux abonnements d’une durée « {{periodicity}} ». Une date de facturation encore plus précoce dépasserait la durée de l’abonnement.",
+        "defaultFlow": "Au plus tôt {{days}} jours avant la fin de l’abonnement : le flux standard s’applique à tous les abonnements sans flux propre, y compris ceux de la durée la plus courte. Un flux réservé aux durées plus longues peut commencer plus tôt."
+      },
+      "flow": "Flux",
+      "planFlowDescription": "Ce flux remplace entièrement le flux standard pour les abonnements de son plan qui correspondent aux critères de filtre définis ci-dessous.",
+      "allPlansFlowDescription": "Ce flux remplace entièrement le flux standard pour les abonnements de tous les plans qui correspondent aux critères de filtre définis ci-dessous. Si un plan a son propre flux pour ces abonnements, celui-ci passe en premier.",
+      "inactiveNotice": "Ce flux est désactivé. Ses abonnements reçoivent les messages du prochain flux correspondant.",
+      "openConditionsHint": "Un champ vide ne restreint pas : le flux s’applique alors à toute valeur. Au moins un champ doit être rempli.",
+      "planFlowDescriptionFor": "Ce flux remplace entièrement le flux standard pour les abonnements du plan « {{memberPlan}} » qui correspondent aux critères de filtre définis ci-dessous.",
+      "noFallback": "Les événements sans modèle n’envoient rien – le flux standard ne prend pas le relais.",
+      "notFound": "Ce flux n’existe pas (ou plus).",
       "subscribe": "Abonnement conclu",
       "renewal_success": "Renouvellement réussi",
       "renewal_failed": "Échec du renouvellement",
@@ -2846,15 +3145,21 @@
       "custom": "Événement personnalisé",
       "settings": "Paramètres du flux d’abonnement",
       "edit": "Modifier le flux d’abonnement",
-      "settingsDescription": "Ces paramètres ne valent que pour ce plan d’abonnement et remplacent les e-mails automatiques.",
       "addNew": "Créer un nouveau flux",
       "dayWithNumber": "jour {{day}}",
       "days": "jours",
       "savedChange": "Modification enregistrée avec succès",
       "add": "Ajouter",
       "paymentMethod": "Mode de paiement",
-      "periodicity": "Périodicité",
+      "periodicity": "Durée",
       "autoRenewal": "Renouvellement automatique ?",
+      "legacy": "Anciens abonnements",
+      "legacyHint": "Ancien abonnement : importé et pas encore payé ici. Un flux réservé aux anciens abonnements doit définir chaque message lui-même ; le flux par défaut ne complète pas ceux qui manquent.",
+      "legacyFilter": {
+        "all": "Tous les abonnements",
+        "only": "Anciens abonnements uniquement",
+        "none": "Sans les anciens abonnements"
+      },
       "booleanFilter": {
         "true": "Oui",
         "false": "Non"
@@ -2863,7 +3168,7 @@
       "deletePermanently": "Supprimer définitivement",
       "dropHere": "Déposer ici",
       "filters": "Filtres",
-      "filtersDescription": "Définit à quels abonnements ce flux s’applique : plan d’abonnement, mode de paiement, périodicité et renouvellement automatique.",
+      "filtersDescription": "Définit à quels abonnements ce flux s’applique : plan d’abonnement, mode de paiement, durée et renouvellement automatique.",
       "filtersExample": "Uniquement les abonnements annuels payés par carte de crédit.",
       "subscriptionEvents": "Événements d’abonnement",
       "subscriptionEventsDescription": "E-mails envoyés immédiatement lorsqu’il se passe quelque chose dans l’abonnement. Ils ne dépendent d’aucune date.",
@@ -2876,8 +3181,7 @@
       "addMail": "Ajouter un e-mail",
       "deleteMail": "Retirer l’e-mail",
       "defaultFlow": "Flux par défaut",
-      "defaultFlowDescription": "S’applique à tous les abonnements auxquels aucun autre flux ne correspond. Les modifications s’appliquent aussi sous « Messages automatiques ».",
-      "flowNumber": "Flux {{number}}",
+      "defaultFlowDescription": "S’applique à tous les abonnements auxquels aucun autre flux ne correspond.",
       "newFlow": "Nouveau flux",
       "newDayTitle": "Nouveau jour dans la chronologie",
       "newDayHint": "Nombre négatif = avant la fin de l’abonnement, nombre positif = après.",
@@ -2923,7 +3227,7 @@
         "reasonUserSelfDeactivated": "Par l’utilisateur·trice",
         "reasonChargeback": "Rétrofacturation",
         "reset": "Réinitialiser le filtre",
-        "searchPlaceholder": "Recherche par prénom, nom, e-mail, adresse, code postal, lieu"
+        "searchPlaceholder": "Recherche par prénom, nom, e-mail, adresse, code postal, lieu, pays"
       },
       "overview": {
         "createdAt": "Créé",
@@ -2961,6 +3265,14 @@
         "colorInfo": "Certains designs de site utilisent cette couleur pour mettre le tag en évidence, p. ex. comme fond de l’étiquette.",
         "descriptionInfo": "Affichée en haut de la page du tag sur votre site, qui liste tous les contenus avec ce tag. Les moteurs de recherche l’utilisent aussi.",
         "markAsMainInfo": "Les tags principaux représentent un thème. Certains designs de site les affichent en évidence, p. ex. comme label de thème au-dessus d’un article."
+      },
+      "form": {
+        "sections": {
+          "details": "Détails",
+          "display": "Affichage sur le site"
+        },
+        "titleCreate": "Créer un tag",
+        "uniqueConstraint": "Un tag « {{tag}} » existe déjà ici."
       }
     },
     "tokenList": {
@@ -2971,14 +3283,16 @@
       },
       "panels": {
         "cancel": "Annuler",
-        "close": "Fermer",
         "confirm": "Confirmer",
+        "copy": "Copier le token",
+        "copied": "Token copié",
         "creationSuccess": "Token créé avec succès",
         "deleteToken": "Supprimer le token ?",
         "deleteTokenText": "Voulez-vous supprimer {{name}} ?",
         "generate": "Générer",
         "generateToken": "Générer un token",
         "name": "Nom",
+        "nameTaken": "Un token « {{name}} » existe déjà.",
         "tokenWarning": "Les tokens ne peuvent pas être récupérés ultérieurement. Il est recommandé de copier et d’enregistrer votre token dans un endroit sûr."
       }
     },
@@ -2994,7 +3308,13 @@
       "value": "Valeur",
       "uniqueConstraint": "Un consentement d’utilisateur avec le slug « {{slug}} » existe déjà. Veuillez choisir un autre slug.",
       "deleteTitle": "Supprimer le consentement de l’utilisateur ?",
-      "deleteBody": "Voulez-vous supprimer définitivement le consentement «{{name}}» de {{user}} ?"
+      "deleteBody": "Voulez-vous supprimer définitivement le consentement «{{name}}» de {{user}} ?",
+      "sections": {
+        "assignment": "Attribution",
+        "assignmentInfo": "L’utilisateur·trice et le consentement ne peuvent plus être modifiés après la création.",
+        "decision": "Décision"
+      },
+      "alreadyExists": "Cette personne a déjà répondu à ce consentement."
     },
     "userCreateOrEditView": {
       "active": "Actif",
@@ -3004,10 +3324,10 @@
       "confirm": "Confirmer",
       "country": "Pays",
       "createNewUser": "Créer un·e nouvel·le utilisateur·trice",
+      "editTitle": "Modifier {{name}}",
       "emailQuality": "Statut e-mail : {{level}} – {{reason}}, depuis {{since}}",
       "deleteUser": "Supprimer l’utilisateur·trice ?",
       "email": "E-mail",
-      "errorCreatingUser": "L’utilisateur·trice n’a pas pu être créé·e. Erreur inattendue : {{error}}",
       "errorOnUpdate": "Erreur lors de la mise à jour de l’utilisateur·trice : {{error}}",
       "firstName": "Prénom",
       "flair": "Flair",
@@ -3033,7 +3353,6 @@
       "streetAddress2": "Rue 2",
       "streetAddress2Number": "Numéro de maison",
       "subscriptionsHeader": "Abonnements",
-      "successfullyCreatedUser": "Utilisateur·trice créé·e avec succès",
       "successfullyUpdatedUser": "Utilisateur·trice mis·e à jour avec succès",
       "Unknown": "Inconnu",
       "userDataTitle": "Données de l’utilisateur·trice",
@@ -3044,6 +3363,7 @@
       "noteHelpText": "Non visible pour l’utilisateur.",
       "sendWebsiteLoginFailureMessage": "Le lien de connexion n’a pas pu être envoyé : {{error}}",
       "properties": "Propriétés",
+      "addProperty": "Ajouter une propriété",
       "activeInfo": "Les utilisateur·trice·s inactif·ve·s ne peuvent plus se connecter, ni sur le site web ni dans l’éditeur.",
       "flairInfo": "Brève description de la fonction, p. ex. « Rédactrice en chef ». Elle s’affiche à côté du nom dans les commentaires sur le site web.",
       "propertiesInfo": "Données supplémentaires sous forme de clé et de valeur, p. ex. issues d’importations. Les propriétés publiques peuvent aussi être lues par le site web, les privées uniquement dans l’éditeur.",
@@ -3055,6 +3375,17 @@
         "amountOfSubscriptions": "{{amount}} abonnements",
         "createdAt": "Créé",
         "createdAtDate": "{{createdAtDate, ccc PP p}}",
+        "emailQuality": "Statut e-mail",
+        "emailQualitySince": "Statut e-mail depuis",
+        "emailQualitySinceDate": "{{emailQualitySinceDate, PP}}",
+        "emailSegments": {
+          "active": "Active",
+          "unknown": "Inconnu",
+          "unresponsive": "Sans réaction",
+          "dead": "Non distribuable",
+          "placeholder": "Substitution",
+          "deadHint": "Rebond, adresse invalide, plainte pour spam ou désabonnement chez le fournisseur"
+        },
         "firstName": "Prénom",
         "subscriptionStatus": {
           "Active": "Actif",
@@ -3064,6 +3395,8 @@
           "Expired": "Expiré"
         },
         "subscriptionWithStatus": "{{name}} – {{status}}",
+        "subscriptionWithStatusAndIssues": "{{name}} – {{status}} ({{received}} / {{entitled}} numéros)",
+        "printIssuesOwed": "Numéros dus",
         "modifiedAt": "Dernière modification",
         "modifiedAtDate": "{{modifiedAtDate, ccc PP p}}",
         "name": "Nom",
@@ -3092,15 +3425,16 @@
       },
       "panels": {
         "cancel": "Annuler",
-        "close": "Fermer",
         "confirm": "Confirmer",
         "createUserRole": "Créer un rôle d’utilisateur·trice",
         "deleteUserRole": "Supprimer le rôle d’utilisateur·trice ?",
         "description": "Description",
         "editUserRole": "Modifier le rôle d’utilisateur·trice",
         "name": "Nom",
+        "nameTaken": "Un rôle d’utilisateur·trice « {{name}} » existe déjà.",
         "permissions": "Autorisations",
-        "systemRole": "est un rôle système et ne peut être modifié",
+        "selectPermissions": "Sélectionner les autorisations",
+        "systemRole": "Ceci est un rôle système et ne peut pas être modifié.",
         "Unknown": "Inconnu"
       }
     },
@@ -3123,7 +3457,6 @@
         "date": "Date de désactivation",
         "help": "Les abonnements désactivés peuvent encore être utilisés jusqu’à la date « payée jusqu’à ». Mais ils ne seront pas renouvelés automatiquement, même si l’option de renouvellement automatique est activée. Une désactivation peut être annulée dans l’éditeur.",
         "cancellation": "Date d’annulation",
-        "isDeactivated": "L’abonnement est désactivé depuis {{date, ccc PP p}} et ne peut plus être modifié. Raison : {{reason}}. Il peut être réactivé ou un nouvel abonnement peut être souscrit.",
         "modalMessage": {
           "activated": "Voulez-vous désactiver l’abonnement de « {{userName}} » avec l’adresse e-mail « {{userEmail}} » ?"
         },
@@ -3138,8 +3471,11 @@
         "reasonChargeback": "Rétrofacturation",
         "title": {
           "activated": "Désactiver l’abonnement"
-        },
-        "willBeDeactivated": "L’abonnement sera désactivé le {{date, ccc PP p}}"
+        }
+      },
+      "imported": {
+        "legacy": "Ancien abonnement : importé le {{date, PP}} et pas encore payé ici.",
+        "paidHere": "Importé le {{date, PP}} ; payé ici depuis."
       },
       "revertUpgrade": {
         "title": "Annuler le changement",
@@ -3170,9 +3506,17 @@
       "startsAt": "Début de l’abonnement",
       "uniqueSubscription": "Abonnement unique",
       "uniqueSubscriptionHelpText": "Un utilisateur ne peut souscrire qu’un seul abonnement par plan d’abonnement unique. Le renouvellement manuel par l’utilisateur n’est pas possible. Le renouvellement automatique est possible.",
-      "paidUntilInfo": "Défini automatiquement dès qu’une facture est payée. L’abonnement est payé jusqu’à cette date."
+      "paidUntilInfo": "Défini automatiquement dès qu’une facture est payée. L’abonnement est payé jusqu’à cette date.",
+      "firstPrintIssueFrom": "Premier numéro imprimé dès le",
+      "firstPrintIssueFromInfo": "«Abo-Start» : le premier numéro imprimé est le premier paru ce jour-là ou après. Défini lors de l’abonnement sur le site (numéro actuel : sa date de parution ; prochain : le lendemain). Vide : chaque numéro dès le début de l’abonnement."
     },
     "userSubscriptionList": {
+      "printIssuesReceived": "{{received}} / {{entitled}} numéros",
+      "printIssue": "{{label}} · {{date}} · {{batch}}, remise le {{deliveredAt}}",
+      "printList": "Liste d'impression",
+      "printSupplement": "Envoi complémentaire {{number}}",
+      "printIssueCountsAs": "compte {{count}}×",
+      "printIssues": "Numéros imprimés reçus",
       "periodRange": "Période",
       "table": {
         "active": "Actif",
@@ -3211,13 +3555,14 @@
       "invoiceNr": "N° de facture {{invoiceId}}",
       "invoicePaid": "payée",
       "invoiceUnpaid": "non payée",
+      "invoiceCanceled": "annulée",
       "confirmed": "confirmé",
       "unconfirmed": "non confirmé",
       "monthlyAmount": "Montant mensuel : {{monthlyAmount}} {{currency}}",
       "noAutoRenew": "L’abonnement expire, pas de renouvellement automatique",
       "noDeactivation": "Pas de désactivation.",
       "paidUntil": "Payé jusqu’au {{date}}",
-      "paymentPeriodicity": "Périodicité des paiements : {{paymentPeriodicity}}",
+      "paymentPeriodicity": "Intervalle de paiement : {{paymentPeriodicity}}",
       "periodAmount": "Montant : {{amount}} {{currency}}",
       "periodCreatedAt": "Créé le {{date}}",
       "periodEndsAt": "jusqu’au {{date}}",
@@ -3355,7 +3700,14 @@
       "amountPerMonthMinHelpText": "Le montant mensuel minimum est le prix effectif de l’abonnement qui doit être payé au minimum. Les utilisateur·trice·s peuvent toutefois payer volontairement davantage lors de la souscription.",
       "amountPerMonthTargetHelpText": "Le montant mensuel cible définit le prix d’abonnement souhaité que les utilisateur·trice·s devraient payer. Il doit être supérieur au montant minimum et définit typiquement la valeur par défaut dans le formulaire de paiement.",
       "configureTrialHelp": "Configure le plan comme abonnement d’essai : non prolongeable et souscriptible une seule fois par personne. Vous pouvez encore ajuster ces deux réglages ensuite.",
-      "periodicityPricingCustomHelp": "Désactivé : les prix sont calculés à partir du prix mensuel. Activé : vous définissez vos propres prix pour cet intervalle de paiement, p. ex. pour un rabais annuel."
+      "periodicityPricingCustomHelp": "Désactivé : les prix sont calculés à partir du prix mensuel. Activé : vous définissez vos propres prix pour cet intervalle de paiement, p. ex. pour un rabais annuel.",
+      "sections": {
+        "general": "Général",
+        "texts": "Textes",
+        "media": "Image et tags"
+      },
+      "image": "Image",
+      "addPaymentMethods": "Ajouter un réglage de paiement"
     },
     "subscriptionEditView": {
       "trialSubscriptionConfigured": "Cet abonnement est configuré comme un abonnement d’essai.",
@@ -3366,10 +3718,15 @@
       "extendModalTitle": "Renouveler l’abonnement plus tôt ?",
       "extendModalBody": "L’abonnement sera prolongé de manière anticipée pour la prochaine période possible. Une facture sera établie.",
       "detailsTitle": "Offre et paiement",
+      "openUser": "Ouvrir l’utilisateur·trice",
+      "openMemberPlan": "Ouvrir le plan d’abonnement",
       "renewalTitle": "Durée et renouvellement"
     },
     "subscriptionListFilter": {
-      "extendable": "Extensible"
+      "extendable": "Extensible",
+      "legacy": "Ancien abonnement",
+      "legacyHint": "Importé et pas encore payé ici",
+      "legacyAll": "Tous"
     },
     "resources": {
       "teaserType": {
@@ -3385,7 +3742,7 @@
       }
     },
     "authorEditPanel": {
-      "hideAuthor": "Masquer les auteurs",
+      "hideAuthor": "Masquer l’auteur·trice",
       "hideOnTeam": "Masquer sur la page de l’équipe",
       "hideOnArticle": "Masquer sur les articles",
       "hideOnTeaser": "Masquer sur les teasers"
@@ -3426,10 +3783,13 @@
         "revenue": "Déjà CHF {{revenue}} financé",
         "goals": "Objectifs",
         "subscriptions": "Déjà {{subscriptions}} abonnés",
+        "progress": "Progression",
         "crowdfunding": "Crowdfunding",
         "goalType": "Type d’objectif",
-        "goalType_Revenue": "Revenus",
-        "goalType_Subscription": "Nombre d’abonnements",
+        "goalTypes": {
+          "Revenue": "Revenus",
+          "Subscription": "Nombre d’abonnements"
+        },
         "additionalRevenueInfo": "Argent récolté en dehors de We.Publish, p.ex. par virement bancaire direct. Il est ajouté aux revenus de la barre de progression.",
         "additionalSubscriptionsInfo": "Abonnements vendus en dehors de We.Publish, p.ex. payés par virement bancaire direct. Ils sont ajoutés au nombre de la barre de progression.",
         "memberPlansInfo": "Seuls les abonnements des plans sélectionnés comptent pour le crowdfunding. Vous pouvez affiner la période avec les dates ci-dessous.",
@@ -3441,7 +3801,6 @@
         "description": "Description",
         "amount": "Montant cible",
         "amountSubscriptions": "Nombre d’abonnements cible",
-        "remove": "Supprimer",
         "add": "Ajouter un objectif"
       }
     },
@@ -3583,18 +3942,26 @@
         "bypasses": "Contournements",
         "bypassToken": "Token de contournement",
         "newBypassToken": "Créer un nouveau token de contournement",
-        "addBypass": "Ajouter",
+        "addBypass": "Ajouter un token de contournement",
         "qrCodeTitle": "Code QR pour le token de contournement",
         "downloadSvg": "Télécharger SVG",
         "baseUrl": "URL du site web (baseurl). P. ex. https://wepublish.ch",
         "upgrade": "Textes lorsque le paywall permet et prend en charge la mise à niveau",
+        "upgradeDescription": "Texte de mise à niveau (visible par l’utilisateur)",
+        "upgradeCircumventDescription": "Texte de mise à niveau lorsque le contenu de l’article n’est pas masqué (visible par l’utilisateur)",
+        "nameTaken": "Un paywall « {{name}} » existe déjà.",
         "display": "Options d’affichage",
         "hideContentAfter": "Masquer le contenu après X blocs",
         "fadeout": "Fondu des blocs masqués",
         "fadeoutHelpText": "Le fondu permet d’afficher un aperçu du reste du contenu.",
         "bypassesInfo": "Codes secrets permettant de lire les articles derrière ce paywall sans abonnement, p. ex. pour une campagne imprimée ou un événement. Partagez le lien ou le code QR : toute personne qui l’ouvre obtient un accès libre pendant quelques heures.",
         "showQrCode": "Afficher le code QR",
-        "hideContentAfterInfo": "Nombre de blocs de l’article (p. ex. titre, chapeau, paragraphes) que les lecteur·rice·s sans accès voient encore avant que le reste ne soit masqué. Par défaut : 3."
+        "hideContentAfterInfo": "Nombre de blocs de l’article (p. ex. titre, chapeau, paragraphes) que les lecteur·rice·s sans accès voient encore avant que le reste ne soit masqué. Par défaut : 3.",
+        "sections": {
+          "general": "Général",
+          "texts": "Textes du paywall",
+          "access": "Accès"
+        }
       },
       "overview": {
         "areYouSure": "Êtes-vous sûr·e ?",
@@ -3620,7 +3987,13 @@
         "memberPlan": "Plan d’abonnement",
         "codeInfo": "Les lecteur·rice·s saisissent ce code lors de la souscription d’un abonnement pour obtenir la réduction.",
         "discountPercentInfo": "Pourcentage déduit du prix de la première période de paiement lorsque le code est utilisé.",
-        "memberPlanInfo": "Le code n’est valable que pour ce plan d’abonnement."
+        "memberPlanInfo": "Le code n’est valable que pour ce plan d’abonnement.",
+        "validToBeforeValidFrom": "« Valable jusqu’au » ne peut pas précéder « Valable dès le »",
+        "codeTaken": "Le code « {{code}} » existe déjà pour ce plan d’abonnement.",
+        "sections": {
+          "discount": "Réduction",
+          "validity": "Validité"
+        }
       },
       "overview": {
         "title": "Codes de réduction",
@@ -3670,7 +4043,12 @@
         "stockInfo": "Nombre total de pièces que vous pouvez offrir. Une fois toutes attribuées, le goodie n’est plus proposé. Laissez vide pour un nombre illimité.",
         "memberPlansInfo": "Le goodie n’est proposé qu’avec ces plans d’abonnement.",
         "paymentPeriodicities": "Périodicités de paiement",
-        "paymentPeriodicitiesInfo": "Le goodie n’est proposé qu’avec ces périodicités de paiement, p. ex. uniquement avec un abonnement de 2 ans. Laissez vide pour le proposer avec chaque périodicité du plan d’abonnement."
+        "paymentPeriodicitiesInfo": "Le goodie n’est proposé qu’avec ces périodicités de paiement, p. ex. uniquement avec un abonnement de 2 ans. Laissez vide pour le proposer avec chaque périodicité du plan d’abonnement.",
+        "sections": {
+          "details": "Détails",
+          "availability": "Disponibilité",
+          "media": "Médias"
+        }
       },
       "overview": {
         "title": "Goodies",
@@ -3686,6 +4064,159 @@
         "areYouSureBody": "Le goodie « {{ goodie }} » sera définitivement supprimé et cette action est irréversible.",
         "areYouSureConfirmation": "Supprimer le goodie",
         "availableStockInfo": "Nombre de pièces encore disponibles : le stock moins les goodies déjà choisis par les abonné·e·s. ∞ signifie illimité."
+      }
+    },
+    "giftCodeOffer": {
+      "navbar": "Offres cadeaux",
+      "form": {
+        "createTitle": "Créer une offre cadeau",
+        "editTitle": "Modifier l’offre cadeau « {{ offer }} »",
+        "name": "Nom",
+        "description": "Description",
+        "image": "Image",
+        "active": "Active",
+        "memberPlan": "Plan d’abonnement",
+        "periodicity": "Durée",
+        "periodicityHelp": "Seules les durées pour lesquelles le plan d’abonnement a un prix peuvent être choisies.",
+        "price": "Prix",
+        "priceHelp": "Ce que l’acheteur·euse paie pour le cadeau",
+        "priceSameAsPlan": "Même prix que l’abonnement",
+        "priceBelowPlan": "Moins cher que l’abonnement (prix de l’abonnement {{ price }})",
+        "priceAbovePlan": "Plus cher que l’abonnement (prix de l’abonnement {{ price }})",
+        "priceInvalid": "Saisissez un prix supérieur à 0",
+        "redemptionWindowMonths": "Utilisable pendant (mois)",
+        "redemptionWindowMonthsHelp": "Compté à partir du paiement. Laissez vide pour que le code puisse être utilisé à tout moment.",
+        "redemptionWindowMonthsInvalid": "Saisissez un nombre entier d’au moins 1",
+        "paymentMethods": "Méthodes de paiement",
+        "paymentMethodsHelp": "Les acheteur·euse·s peuvent payer le cadeau avec ces méthodes. Tous les fournisseurs de paiement ne prennent pas en charge les achats uniques.",
+        "paymentMethodsRequired": "Choisissez au moins une méthode de paiement",
+        "allowDiscountCodes": "Autoriser les codes de réduction",
+        "allowDiscountCodesHelp": "Les acheteur·euse·s peuvent saisir un code de réduction de cet abonnement lors de l’achat du cadeau.",
+        "autoRenew": "Renouveler automatiquement",
+        "autoRenewHelp": "L’abonnement démarré avec un code se renouvelle automatiquement à la fin de la période offerte.",
+        "autoRenewNotExtendable": "Cet abonnement ne peut pas être prolongé, il ne peut donc pas se renouveler automatiquement.",
+        "renewalPaymentMethod": "Méthode de paiement pour le renouvellement",
+        "renewalPaymentMethodHelp": "Les méthodes de paiement de l’abonnement pour cette durée.",
+        "renewalPaymentMethodRequired": "Choisissez la méthode de paiement pour le renouvellement",
+        "sections": {
+          "details": "Offre",
+          "sale": "Vente",
+          "mails": "E-mails",
+          "mailsDescription": "Sans modèle, aucun e-mail n’est envoyé. Les documents joints au modèle sont remplis comme l’e-mail lui-même."
+        },
+        "purchaseMailTemplate": "E-mail après l’achat",
+        "purchaseMailTemplateHelp": "Envoyé avec le code à l’acheteur·euse dès que le paiement est confirmé.",
+        "redemptionMailTemplate": "E-mail après l’utilisation",
+        "redemptionMailTemplateHelp": "Envoyé à la personne qui a utilisé le code."
+      },
+      "overview": {
+        "title": "Offres cadeaux",
+        "createOffer": "Nouvelle offre cadeau",
+        "active": "Active",
+        "name": "Nom",
+        "memberPlan": "Plan d’abonnement",
+        "periodicity": "Durée",
+        "price": "Prix",
+        "redemptionWindow": "Utilisable pendant",
+        "months_one": "{{ count }} mois",
+        "months_other": "{{ count }} mois",
+        "unlimited": "Illimité",
+        "allowDiscountCodes": "Codes de réduction",
+        "autoRenew": "Renouvellement automatique",
+        "paymentMethods": "Méthodes de paiement",
+        "modifiedAt": "Dernière modification",
+        "modifiedAtDate": "{{modifiedAt, ccc PP p}}",
+        "areYouSure": "Supprimer l’offre cadeau ?",
+        "areYouSureBody": "L’offre cadeau « {{ offer }} » sera supprimée définitivement. Les offres qui ont déjà des codes ne peuvent pas être supprimées ; désactivez-les plutôt.",
+        "areYouSureConfirmation": "Supprimer l’offre cadeau"
+      }
+    },
+    "giftCode": {
+      "navbar": "Codes cadeaux",
+      "list": {
+        "title": "Codes cadeaux",
+        "code": "Code",
+        "noCodeYet": "Pas encore émis",
+        "status": "Statut",
+        "unpaid": "Non payé",
+        "paid": "Payé",
+        "buyer": "Acheteur·euse",
+        "redeemedBy": "Utilisé par",
+        "paidInvoice": "Facture payée",
+        "paidInvoiceLink": "Facture du {{date, PP}}",
+        "source": "Origine",
+        "createdBy": "Créateur·rice",
+        "recipientName": "Nom du destinataire",
+        "offer": "Offre",
+        "amount": "Montant",
+        "createdAt": "Créé",
+        "issuedAt": "Émis",
+        "expiresAt": "Expire",
+        "redeemedAt": "Utilisé",
+        "canceledAt": "Annulé",
+        "date": "{{date, PP}}"
+      },
+      "filters": {
+        "search": "Code, destinataire ou e-mail de l’acheteur·euse",
+        "status": "Statut",
+        "payment": "Paiement",
+        "allPayments": "Tous",
+        "paid": "Payé",
+        "unpaid": "Non payé",
+        "offer": "Offre",
+        "memberPlan": "Plan d’abonnement",
+        "source": "Origine",
+        "allSources": "Toutes",
+        "createdAt": "Créé entre"
+      },
+      "status": {
+        "ordered": "Commandé",
+        "issued": "Émis",
+        "redeemed": "Utilisé",
+        "expired": "Expiré",
+        "canceled": "Annulé"
+      },
+      "source": {
+        "purchase": "Achat",
+        "admin": "Créé par un·e admin"
+      },
+      "create": {
+        "open": "Créer des codes",
+        "title": "Créer des codes cadeaux",
+        "body": "Les codes sont émis immédiatement, sans facture ni paiement, p.ex. pour les distribuer lors d’événements.",
+        "offer": "Offre",
+        "offerRequired": "Choisissez une offre",
+        "inactiveOffer": "inactive",
+        "count": "Nombre de codes",
+        "countHelp": "1 à 500 codes",
+        "countInvalid": "Saisissez un nombre entier de 1 à 500",
+        "recipientName": "Nom du destinataire (facultatif)",
+        "recipientNameHelp": "Enregistré sur chaque code. Laissez vide pour des codes sans nom.",
+        "recipientNameTooLong": "{{maximum}} caractères au maximum",
+        "submit": "Créer les codes",
+        "createdTitle_one": "{{count}} code cadeau créé",
+        "createdTitle_other": "{{count}} codes cadeaux créés",
+        "createdBody": "Les codes sont émis. Vous les retrouvez aussi dans la liste.",
+        "copy": "Copier les codes",
+        "copied": "Codes copiés dans le presse-papiers",
+        "close": "Terminé"
+      },
+      "cancellationReason": {
+        "manual": "Annulé par la rédaction",
+        "invoiceCanceled": "Pas payé à temps",
+        "chargeback": "Paiement contesté"
+      },
+      "actions": {
+        "cancel": "Annuler le code cadeau",
+        "markAsPaid": "Marquer comme payé"
+      },
+      "dialogs": {
+        "cancelTitle": "Annuler le code cadeau ?",
+        "cancelBody": "Le code cadeau pour {{ giftCode }} ne pourra plus être utilisé. Les remboursements se font auprès du fournisseur de paiement.",
+        "cancelConfirm": "Annuler le code cadeau",
+        "markAsPaidTitle": "Marquer comme payé ?",
+        "markAsPaidBody": "La facture pour {{ giftCode }} est marquée comme payée. Si le code n’a pas encore été émis, il l’est maintenant. Ne le faites qu’une fois l’argent reçu.",
+        "markAsPaidConfirm": "Marquer comme payé"
       }
     },
     "paymentMethodEditPanel": {
@@ -3720,6 +4251,7 @@
       "updateError": "Échec de la mise à jour des paramètres",
       "noSettingsFound": "Aucun paramètre trouvé",
       "lastLoaded": "Dernier chargement",
+      "editSetting": "Modifier {{name}}",
       "aiSettings": {
         "apiKey": "Clé API",
         "systemPrompt": "Invite système (System Prompt)",
@@ -3746,6 +4278,10 @@
         "vatRate": "Taux de TVA",
         "declineRenewals": "Refuser les renouvellements (simuler des paiements récurrents échoués)",
         "webhookEndpointSecret": "Secret du point de terminaison du webhook",
+        "credentials": "Identifiants",
+        "provider": "Paramètres du prestataire",
+        "bexioAccounting": "Comptabilité Bexio",
+        "bexioInvoice": "Facture Bexio",
         "bexioUserId": "ID utilisateur Bexio",
         "bexioCountryId": "ID pays Bexio",
         "bexioUnitId": "ID unité Bexio",
@@ -3780,7 +4316,11 @@
         "bexioInvoiceMailSubjectInfo": "L’objet de l’e-mail avec lequel Bexio envoie la facture. Les espaces réservés comme :user.firstName: ou :memberPlan.name: sont remplacés automatiquement.",
         "bexioInvoiceMailBodyInfo": "Le texte de l’e-mail avec lequel Bexio envoie la facture ; le PDF est joint. Les espaces réservés comme :user.firstName: ou :memberPlan.name: sont remplacés automatiquement. Bexio exige l’espace réservé [Network Link] dans le texte.",
         "bexioMarkInvoiceAsOpenInfo": "Si activé, Bexio passe la facture à « ouverte » après l’envoi, au lieu de la laisser en brouillon.",
+        "bexioInvoiceMailByWePublish": "We.Publish envoie les factures Bexio",
+        "bexioInvoiceMailByWePublishInfo": "Si activé, Bexio n’envoie plus lui-même les factures de renouvellement, il se contente de les émettre. We.Publish joint le pdf de Bexio au mail « facture créée » du parcours d’abonnement, ou l’imprime après la lettre. Adaptez ce modèle s’il mentionne un mail séparé de Bexio. Bexio n’affiche aucun historique d’e-mail pour ces factures. À utiliser avec « Marquer la facture comme ouverte », sinon le pdf est un brouillon. Les factures du checkout restent envoyées par Bexio.",
         "bexioContactSyncInfo": "Si activé, We.Publish transmet chaque nuit le nom, l’entreprise, l’e-mail et l’adresse des lecteurs modifiés à leur contact Bexio et crée les contacts manquants pour les abonnements payés via Bexio. Les groupes, le téléphone et tout le reste du contact restent tels qu’ils sont dans Bexio.",
+        "bexioTestMailbox": "Boîte de test (instances de test uniquement)",
+        "bexioTestMailboxInfo": "Les entreprises Bexio en période d'essai n'envoient les e-mails de facture qu'à leur propre adresse d'expéditeur. Les e-mails de facture adressés au domaine de cette boîte lui sont envoyés à la place, p. ex. bexio@<id>.resend.app pour les lecteurs·rices nw-00001@<id>.resend.app. Non disponible en production.",
         "bexioContactSyncNeverRan": "N’a pas encore tourné.",
         "bexioContactSyncLastRun": "Dernière exécution : {{date}}, sans erreur.",
         "bexioContactSyncLastRunFailed": "Dernière exécution : {{date}}. Erreur : {{error}}"
@@ -3873,7 +4413,10 @@
         "plausibleUrl": "URL de Plausible",
         "plausibleUrlInfo": "Uniquement pour un Plausible auto-hébergé, p. ex. https://plausible.example.com. Laissez vide pour utiliser plausible.io.",
         "umamiUrl": "URL de l’API Umami",
-        "umamiUrlInfo": "Uniquement pour un Umami auto-hébergé, p. ex. https://umami.example.com/api. Laissez vide pour utiliser Umami Cloud."
+        "umamiUrlInfo": "Uniquement pour un Umami auto-hébergé, p. ex. https://umami.example.com/api. Laissez vide pour utiliser Umami Cloud.",
+        "url": "URL",
+        "plausibleSiteIdPlaceholder": "example.com",
+        "umamiWebsiteIdPlaceholder": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
       },
       "mailchimpSync": "Mailchimp Sync",
       "mailchimpSyncSettings": {
@@ -3898,10 +4441,12 @@
         "mergeFieldExpression": "Expression (p. ex. user.firstName)",
         "addMergeField": "Ajouter un champ de fusion",
         "interestGroupMappings": "Correspondances des groupes d’intérêt",
-        "interestGroupHelp": "Détermine si un contact est attribué à un groupe d’intérêt Mailchimp en fonction de son abonnement. Pour les groupes toujours actifs, utilisez les groupes d’intérêt par défaut ci-dessous.\n\nExpressions disponibles :\n• slug:equals:valeur – actif en cas de correspondance exacte du slug d’abonnement\n• slug:contains:valeur – actif si le slug d’abonnement contient « valeur »\n• slug:contains_any:v1,v2 – actif si l’une des valeurs est contenue",
+        "interestGroupHelp": "Détermine si un contact est attribué à un groupe d’intérêt Mailchimp en fonction de son abonnement. Pour les groupes toujours actifs, utilisez les groupes d’intérêt par défaut ci-dessous.\n\nExpressions disponibles :\n• slug:equals:valeur – actif en cas de correspondance exacte du slug d’abonnement\n• slug:contains:valeur – actif si le slug d’abonnement contient « valeur »\n• slug:contains_any:v1,v2 – actif si l’une des valeurs est contenue\n\nL’ajout auto attribue le groupe dès qu’un nouvel abonnement correspondant commence ; le retrait auto le retire une fois tous les abonnements correspondants terminés. Décochez l’une des options pour gérer ce sens manuellement dans Mailchimp.",
         "interestGroupId": "ID du groupe d’intérêt",
         "interestGroupExpression": "Expression (p. ex. always)",
         "addInterestGroup": "Ajouter un groupe d’intérêt",
+        "interestGroupAutoAdd": "Ajout auto",
+        "interestGroupAutoRemove": "Retrait auto",
         "defaultInterestGroups": "Groupes d’intérêt par défaut",
         "op_contains": "Slug contient",
         "op_equals": "Slug est égal à",
@@ -4010,6 +4555,7 @@
         "organisationId": "ID d’organisation",
         "webhookSigningKey": "Clé de signature du webhook",
         "autoSend": "Envoyer les lettres automatiquement",
+        "autoSendInfo": "Activé : le prestataire d'impression imprime et expédie chaque lettre dès qu'elle lui est remise. S'il retient une lettre à cause d'un problème, We.Publish la remplace lui-même la nuit suivante, si personne ne s'en est occupé d'ici là. Désactivé : chaque lettre attend chez le prestataire jusqu'à ce que quelqu'un la valide ; une lettre retenue y reste jusqu'à ce que quelqu'un s'en occupe.",
         "placeholderEmailContains": "L’e-mail de substitution contient",
         "defaultAddressPosition": "Fenêtre d’adresse (lettres automatiques)",
         "defaultDeliveryProduct": "Distribution (lettres automatiques)",
@@ -4037,28 +4583,42 @@
           "gtm": "<url>Google Tag Manager</url> est un outil de Google qui vous permet de gérer les scripts de suivi et de marketing sur votre site sans modifier le code à chaque fois.",
           "gtmLocator": "Vous le trouverez dans le <url>tableau de bord admin</url> sous Balise Google",
           "gaInvalid": "Doit être un ID GA valide (p. ex. G-XXXXXXXXXX ou UA-XXXXXXXX-X)",
-          "gtmInvalid": "Doit être un ID GTM valide (p. ex. GTM-XXXXXXX)"
+          "gtmInvalid": "Doit être un ID GTM valide (p. ex. GTM-XXXXXXX)",
+          "gaId": "ID Google Analytics",
+          "gaPlaceholder": "G-XXXXXXXXXX",
+          "gtmId": "ID Google Tag Manager",
+          "gtmPlaceholder": "GTM-XXXXXXX"
         },
         "plausible": {
           "title": "Plausible",
           "enable": "Activer Plausible",
           "pa": "<url>Plausible Analytics</url> est une alternative respectueuse de la vie privée à Google Analytics.",
           "paLocator": "Vous le trouverez dans les <url>paramètres du site</url> de votre tableau de bord admin",
-          "paInvalid": "Doit être un ID PA valide (p. ex. pa-XXXXXXXXXXXXXXXXXXXX)"
+          "paInvalid": "Doit être un ID PA valide (p. ex. pa-XXXXXXXXXXXXXXXXXXXX)",
+          "paId": "ID Plausible",
+          "paPlaceholder": "pa-XXXXXXXXXXXXXXXXXXXXX"
         },
         "piwik": {
           "title": "Piwik PRO",
           "enable": "Activer Piwik PRO",
           "pro": "<url>Piwik PRO</url> est une plateforme d’analyse respectueuse de la vie privée et une alternative à Google Analytics.",
-          "proLocator": "Tu le trouves dans le Menu > Administration > Site > ID de ton panneau d’administration",
-          "proInvalid": "Doit être un ID Piwik valide (p. ex. xxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx)"
+          "proLocator": "Vous le trouverez dans Menu > Administration > Site > ID de votre panneau d’administration",
+          "proId": "ID Piwik PRO",
+          "proPlaceholder": "xxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
         },
         "umami": {
           "title": "Umami",
           "enable": "Activer Umami",
           "um": "<url>Umami</url> est une alternative open source et respectueuse de la vie privée à Google Analytics.",
+          "umId": "ID de site Umami",
+          "umPlaceholder": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
           "umLocator": "Vous le trouverez dans les <url>paramètres du site</url> de votre tableau de bord Umami",
-          "umInvalid": "Doit être un ID de site valide (p. ex. xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx)"
+          "umInvalid": "Doit être un ID de site valide (p. ex. xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx)",
+          "advanced": "Avancé",
+          "excludedSearchParams": "Paramètres d’URL exclus",
+          "excludedSearchParamsHelp": "Ces paramètres d’URL sont retirés de l’URL de la page et du référent avant d’être envoyés à Umami, p. ex. les données personnelles qu’une newsletter ajoute à ses liens (mail, firstName). Tous les autres paramètres, comme les paramètres utm, sont conservés. La casse ne compte pas.",
+          "excludedSearchParam": "Nom du paramètre",
+          "addExcludedSearchParam": "Ajouter un paramètre"
         }
       },
       "ads": {
@@ -4066,9 +4626,11 @@
         "sparkLoop": {
           "title": "SparkLoop",
           "enable": "Activer SparkLoop",
-          "sparkLoop": "<url>SparkLoop</url> est une plateforme de recommandation et de parrainage de newsletters qui t’aide à développer ton audience.",
+          "sparkLoop": "<url>SparkLoop</url> est une plateforme de recommandation et de parrainage de newsletters qui vous aide à développer votre audience.",
           "idLocator": "Vous trouverez votre ID dans la <url>section script</url> de votre tableau de bord SparkLoop.",
-          "idInvalid": "Doit être un ID SparkLoop valide (p. ex. pub_xxxxxxxxxxxx)"
+          "idInvalid": "Doit être un ID SparkLoop valide (p. ex. pub_xxxxxxxxxxxx)",
+          "id": "ID SparkLoop",
+          "idPlaceholder": "pub_xxxxxxxxxxxx"
         }
       },
       "theme": {
@@ -4229,8 +4791,10 @@
         "title": "Polices",
         "addFont": "Ajouter une police",
         "default": "Par défaut",
-        "description": "Utilise <Link>Google Fonts</Link>. La recherche d’une police idéale se fait mieux directement là-bas.",
-        "searchPlaceholder": "Rechercher dans Google Fonts …"
+        "description": "Utilise <url>Google Fonts</url>. La recherche d’une police idéale se fait mieux directement là-bas.",
+        "searchPlaceholder": "Rechercher dans Google Fonts …",
+        "googleFonts": "Google Fonts",
+        "font": "Police"
       },
       "saveSuccess": "Les paramètres du site ont été enregistrés avec succès"
     },
@@ -4242,34 +4806,30 @@
       },
       "apps": "Applications",
       "noAppsFound": "Aucune application externe configurée.",
+      "createNew": "Nouvelle application",
       "notFound": "Application externe introuvable",
       "appsInfo": "Raccourcis vers des outils externes qui apparaissent sur le tableau de bord sous « We.Publish Apps ». « Cible » détermine si une app s’ouvre dans un nouvel onglet du navigateur ou directement dans l’éditeur. Certains sites ne peuvent pas être affichés dans l’éditeur – ouvrez-les dans un nouvel onglet."
     },
     "externalAppForm": {
       "apiKey": "Clé API",
       "apiKeyOption": "{{name}} ({{prefix}}…)",
-      "noApiKey": "Aucune clé API",
       "apiKeyHelp": "La clé API avec laquelle l’app lit l’API We.Publish. L’éditeur indique alors quand elle expire ou a été révoquée. La clé elle-même est enregistrée dans l’app.",
       "apiKeyDetails": "{{prefix}}… · {{scopes}} autorisations · expire le {{expiresAt, PP}}",
-      "create": "Créer",
-      "update": "Mettre à jour",
       "delete": "Supprimer",
       "name": "Nom",
       "description": "Description",
       "url": "URL",
       "target": "Cible",
-      "successUpdate": "Application externe mise à jour avec succès",
-      "errorUpdate": "Échec de la mise à jour de l’application externe",
-      "successCreate": "Application externe créée avec succès",
-      "errorCreate": "Échec de la création de l’application externe",
       "successDelete": "Application externe supprimée avec succès",
-      "errorDelete": "Échec de la suppression de l’application externe",
       "deleteConfirmationTitle": "Supprimer l’application externe",
       "deleteConfirmationText": "Êtes-vous sûr·e de vouloir supprimer cette application externe ? Cette action est irréversible.",
-      "icon": "URL de l’icône",
-      "targetBlank": "Nouvel onglet du navigateur",
-      "targetIframe": "Dans l’éditeur",
-      "selectIcon": "Choisir une icône"
+      "icon": "Icône",
+      "targets": {
+        "BLANK": "Nouvel onglet du navigateur",
+        "IFRAME": "Dans l’éditeur"
+      },
+      "createTitle": "Créer une application",
+      "editTitle": "Modifier l’application"
     },
     "networkContentDashboard": {
       "errorLoading": "Impossible de charger les articles du réseau.",
@@ -4378,11 +4938,16 @@
       "reset": "Réinitialiser les colonnes"
     },
     "systemMails": {
-      "title": "Compte et connexion",
+      "title": "Messages liés au compte et à la connexion",
       "sectionDescription": "E-mails liés au compte utilisateur. Ils sont déclenchés par une action de la personne, qu’elle ait un abonnement ou non.",
       "sectionExample": "Quelqu’un s’inscrit → l’e-mail de bienvenue part immédiatement.",
-      "sendTest": "M’envoyer un test",
+      "sendTest": "M’envoyer un e-mail de test",
       "testSent": "E-mail de test envoyé",
+      "columns": {
+        "event": "Type d’événement",
+        "userAction": "Action de l’utilisateur",
+        "template": "Modèle de message"
+      },
       "events": {
         "account_creation": "Inscription",
         "login_link": "Lien de connexion",
@@ -4392,27 +4957,27 @@
       },
       "eventInfo": {
         "account_creation": {
-          "short": "Un nouveau compte a été créé.",
+          "userAction": "S’inscrit ou reçoit un compte lors de l’achat d’un abonnement",
           "description": "Part dès qu’une personne s’inscrit ou obtient un compte lors de l’achat d’un abonnement.",
           "example": "« Bienvenue – votre compte est prêt. »"
         },
         "login_link": {
-          "short": "Se connecter sans mot de passe.",
+          "userAction": "Demande un lien de connexion",
           "description": "Part lorsqu’une personne souhaite se connecter par lien au lieu de saisir un mot de passe. L’e-mail doit contenir le lien de connexion.",
           "example": "« Connectez-vous en un clic. »"
         },
         "password_reset": {
-          "short": "Mot de passe oublié.",
-          "description": "Part lorsqu’une personne clique sur « Mot de passe oublié ». L’e-mail doit contenir le lien pour définir un nouveau mot de passe.",
+          "userAction": "Un·e admin ou auteur·rice clique sur « Mot de passe oublié » dans la connexion de l’éditeur",
+          "description": "Envoyé lorsque quelqu’un clique sur « Mot de passe oublié » dans la connexion de l’éditeur – cette fonction n’existe que là, pas sur le site web. Elle concerne donc les admins, auteur·rice·s et autres utilisateur·rice·s de l’éditeur. L’e-mail doit contenir le lien pour définir un nouveau mot de passe.",
           "example": "« Définissez ici un nouveau mot de passe. »"
         },
         "email_change": {
-          "short": "Confirmer la nouvelle adresse.",
+          "userAction": "Modifie son adresse e-mail",
           "description": "Part à la nouvelle adresse lorsque quelqu’un modifie son adresse e-mail. Le changement n’est effectif qu’après confirmation.",
           "example": "« Merci de confirmer votre nouvelle adresse e-mail. »"
         },
         "test_mail": {
-          "short": "Uniquement pour vos tests.",
+          "userAction": "Aucune – uniquement pour vos tests",
           "description": "N’est jamais envoyé automatiquement aux lectrices et lecteurs. Utilisez ce modèle pour tester vous-même l’envoi.",
           "example": "« E-mail de test – si vous lisez ceci, l’envoi fonctionne. »"
         }
@@ -4425,8 +4990,8 @@
           "description": "Public cible et filtres"
         },
         "content": {
-          "title": "Contenu et canal de distribution",
-          "description": "Modèle, e-mail ou lettre"
+          "title": "Canal de distribution et contenu",
+          "description": "E-mail ou lettre, modèle"
         },
         "send": {
           "title": "Envoyer",
@@ -4502,7 +5067,6 @@
         "cancelled": "Annulé"
       },
       "missingPlaceholders": "Attention : ces champs ne seront pas remplis pour ces destinataires : {{placeholders}}",
-      "createTemplate": "Nouveau modèle",
       "attachments_one": "Chaque e-mail contient {{count}} pièce jointe en PDF : {{names}}",
       "attachments_other": "Chaque e-mail contient {{count}} pièces jointes en PDF : {{names}}",
       "editTemplate": "Modifier le modèle",
@@ -4528,6 +5092,7 @@
         "unknown": "Inconnu",
         "active": "Active",
         "hint": "Plusieurs statuts signifient « l’un ou l’autre ». « Sans réaction » : des e-mails ont été remis, mais aucune connexion ni aucun clic depuis longtemps (réglage « Qualité des e-mails »). À atteindre par courrier : substitution + injoignable.",
+        "hintWithoutPlaceholder": "Plusieurs statuts signifient « l’un ou l’autre ». « Sans réaction » : des e-mails ont été remis, mais aucune connexion ni aucun clic depuis longtemps (réglage « Qualité des e-mails »).",
         "overview": "Personnes de cette audience par statut e-mail (indépendamment de la sélection)",
         "refresh": "Actualiser les statuts",
         "refreshing": "Actualisation des statuts …",
@@ -4541,8 +5106,7 @@
       },
       "endedWindow": {
         "label": "Période de désactivation de l’abonnement",
-        "relative": "Derniers … jours",
-        "period": "Période fixe",
+        "window": "Désactivé",
         "days": "jours",
         "periodPlaceholder": "Choisir du – au",
         "periodHint": "Uniquement les abonnements désactivés entre ces deux dates.",
@@ -4566,6 +5130,8 @@
       "isCanceledHint": "Inclut aussi les résiliations qui ne prennent effet que plus tard.",
       "hasReplacedSubscription": "A remplacé un autre abonnement (p. ex. mise à niveau)",
       "hasReplacedSubscriptionHint": "Inclut aussi les rétrogradations et les changements de plan ; les modifications manuelles ou importées ne sont pas détectées.",
+      "isLegacy": "Ancien abonnement",
+      "isLegacyHint": "Importé de l’ancien système et pas encore payé ici. Le premier paiement enregistré ici met fin à ce statut.",
       "startsAt": "Début de l’abonnement",
       "endsAt": "Fin de l’abonnement",
       "from": "À partir du",
@@ -4578,7 +5144,11 @@
         "label": "Canal de distribution",
         "mail": "E-mail",
         "letter": "Lettre",
-        "withoutAddress": "{{count}} des destinataires n’ont pas d’adresse postale utilisable et seront ignoré·e·s."
+        "withoutAddress": "{{count}} des destinataires n’ont pas d’adresse postale utilisable et seront ignoré·e·s.",
+        "templateDropped": {
+          "mail": "« {{template}} » n’a pas de version e-mail et a donc été désélectionné. Choisissez un modèle pour l’e-mail.",
+          "letter": "« {{template}} » n’a pas de version lettre et a donc été désélectionné. Choisissez un modèle pour la lettre."
+        }
       },
       "print": {
         "addressPosition": {
@@ -4605,6 +5175,56 @@
           "color": "En couleur"
         }
       },
+      "savedFilters": {
+        "title": "Filtres enregistrés",
+        "intro": "Visibles par toute l’équipe. Disponibles dans les messages manuels et dans l’attribution du canal de distribution.",
+        "save": "Enregistrer le filtre actuel",
+        "empty": "Aucun filtre enregistré pour l’instant.",
+        "name": "Nom",
+        "description": "Description",
+        "load": "Charger",
+        "overwrite": "Remplacer par le filtre actuel",
+        "edit": "Modifier le nom et la description",
+        "delete": "Supprimer",
+        "saveTitle": "Enregistrer le filtre",
+        "editTitle": "Modifier le filtre enregistré",
+        "confirmSave": "Enregistrer",
+        "nameRequired": "Veuillez saisir un nom.",
+        "nameTaken": "Ce nom existe déjà.",
+        "overwriteTitle": "Remplacer le filtre ?",
+        "overwriteQuestion": "« {{name}} » est remplacé par le filtre actuel.",
+        "overwriteConfirm": "Remplacer",
+        "deleteTitle": "Supprimer le filtre ?",
+        "deleteQuestion": "« {{name}} » est supprimé. Les envois déjà lancés ne sont pas concernés.",
+        "deleteConfirm": "Supprimer",
+        "loaded": "« {{name}} » chargé.",
+        "droppedIntro": "N’existent plus et ont été omis :",
+        "dropped": {
+          "memberPlans": "Plans d’abonnement : {{count}}",
+          "paymentMethods": "Moyens de paiement : {{count}}",
+          "templates": "Modèles : {{count}}"
+        },
+        "saved": "Filtre enregistré",
+        "updated": "Filtre mis à jour",
+        "deleted": "Filtre supprimé"
+      },
+      "dateWindow": {
+        "mode": "{{label}} : dates fixes ou glissantes",
+        "fixed": "Dates fixes",
+        "rolling": "Glissant",
+        "days": "Nombre de jours",
+        "quick": "{{days}} jours",
+        "kinds": {
+          "lastDays": "durant les derniers",
+          "olderThanDays": "il y a plus de",
+          "nextDays": "durant les prochains"
+        },
+        "unit": {
+          "lastDays": "jours",
+          "olderThanDays": "jours",
+          "nextDays": "jours"
+        }
+      },
       "mailHistory": {
         "label": "Messages reçus",
         "hint": "Seules les personnes ayant (ou n’ayant pas) reçu un modèle donné – au besoin via un seul canal.",
@@ -4618,6 +5238,11 @@
         "channel": "Canal de distribution",
         "anyChannel": "Indifférent",
         "sentBetween": "Envoyé entre",
+        "minCount": "Au moins",
+        "times": "fois",
+        "onSubscription": "Uniquement les messages concernant précisément cet abonnement",
+        "onlyOpenInvoice": "Uniquement les messages concernant une facture encore ouverte",
+        "triggerHint": "L’abonnement et la facture d’un message ne sont enregistrés que depuis peu. Les messages plus anciens ne remplissent jamais cette condition.",
         "match": {
           "all": "Toutes les conditions doivent être remplies",
           "any": "Une condition suffit"
@@ -4631,7 +5256,8 @@
           "rejected": "Refusé",
           "dispatched": "Posté",
           "undeliverable": "Non distribuable",
-          "canceled": "Annulé"
+          "canceled": "Annulé",
+          "actionRequired": "Action requise"
         }
       },
       "audienceSummary": {
@@ -4642,6 +5268,14 @@
         "mailHistory": "Messages",
         "received": "reçu",
         "notReceived": "non reçu",
+        "minCount": "au moins {{count}} fois",
+        "rolling": {
+          "lastDays": "au cours des {{days}} derniers jours",
+          "olderThanDays": "il y a plus de {{days}} jours",
+          "nextDays": "au cours des {{days}} prochains jours"
+        },
+        "onSubscription": "concernant cet abonnement",
+        "onlyOpenInvoice": "facture encore ouverte",
         "between": "{{from}} – {{to}}",
         "from": "dès le {{from}}",
         "to": "jusqu’au {{to}}",
@@ -4649,7 +5283,11 @@
         "matchAll": "toutes les conditions",
         "more": "{{count}} autres filtres"
       },
-      "deliveryChannelHandOff": "Changer durablement le canal de distribution de ce groupe d’utilisateurs …"
+      "deliveryChannelHandOff": "Changer durablement le canal de distribution de ce groupe d’utilisateurs …",
+      "templateFor": {
+        "mail": "Message manuel par e-mail",
+        "letter": "Message manuel par lettre"
+      }
     },
     "mailLog": {
       "title": "Messages envoyés",
@@ -4657,6 +5295,9 @@
       "sentDate": "Date",
       "template": "Modèle",
       "subject": "Objet",
+      "trigger": "Concerne",
+      "triggerSubscription": "Abonnement",
+      "triggerInvoice": "Facture",
       "state": "État",
       "type": "Déclenché par",
       "recipient": "Destinataire",
@@ -4667,8 +5308,6 @@
         "job": "Envoi",
         "jobAll": "Tous les envois",
         "all": "Tous",
-        "title": "Filtres",
-        "reset": "Réinitialiser les filtres",
         "typeHint": "Ce qui a déclenché l’envoi.",
         "jobHelp": "Un envoi regroupe tous les e-mails envoyés en un clic via « Messages manuels ». Sélectionnez-en un pour ne voir que ses e-mails.",
         "channel": "Envoi"
@@ -4677,14 +5316,16 @@
         "subscriptionFlow": "Mailing d’abonnement",
         "userFlow": "E-mail d’événement",
         "systemMail": "E-mail système",
-        "manual": "Manuel"
+        "manual": "Manuel",
+        "giftCode": "Code cadeau"
       },
       "error": "Erreur",
       "typeDescriptions": {
         "manual": "Envoyé à la main via « Messages manuels » ou « Envoyer un test ». Exemple : newsletter à tou·te·s les abonné·e·s.",
         "subscriptionFlow": "Programmé depuis « Messages automatiques », calculé à partir de la date d’abonnement. Exemples : rappel 14 jours avant la fin, relance après une facture impayée.",
         "userFlow": "Déclenché immédiatement par une action ou un événement précis. Exemples : lien de connexion demandé, adresse e-mail modifiée, échec du paiement de renouvellement.",
-        "systemMail": "E-mails de compte, configurés sous « Messages automatiques », section « Compte et connexion ». Exemples : e-mail de bienvenue après l’inscription, réinitialisation du mot de passe."
+        "systemMail": "E-mails de compte, configurés sous « Messages automatiques », section « Compte et connexion ». Exemples : e-mail de bienvenue après l’inscription, réinitialisation du mot de passe.",
+        "giftCode": "Lors de l’achat ou de l’utilisation d’un code cadeau, avec les modèles choisis dans l’offre cadeau."
       },
       "errorHelp": {
         "causeTitle": "Que s’est-il passé ?",
@@ -4726,6 +5367,18 @@
           "cause": "Le modèle d’envoi utilisé n’existe plus.",
           "fix": "Choisissez un modèle existant sous « Modèles de message » ou recréez-le, puis relancez l’envoi."
         },
+        "mailboxGone": {
+          "cause": "Le serveur de messagerie du destinataire a refusé le message, car la boîte ou le domaine n’existe pas. L’adresse est donc considérée comme injoignable.",
+          "fix": "1. Vérifiez l’adresse e-mail de la personne et corrigez les fautes de frappe.\n2. Si aucune adresse valable n’est connue, passez la personne au courrier postal : elle est proposée sous le canal de distribution des messages automatiques, pour autant qu’une adresse postale soit enregistrée."
+        },
+        "mailboxFull": {
+          "cause": "La boîte du destinataire est pleine. Le message n’est pas arrivé ; l’adresse reste considérée comme joignable.",
+          "fix": "1. Renvoyez le message plus tard.\n2. Si la boîte reste pleine, contactez la personne par un autre moyen."
+        },
+        "bounce": {
+          "cause": "Le serveur de messagerie du destinataire n’a pas accepté le message. Sa réponse figure ci-dessous.",
+          "fix": "1. Lisez le message d’origine : il indique la raison, p. ex. une panne passagère, une boîte bloquée ou un soupçon de spam.\n2. En cas de panne passagère, renvoyez le message plus tard.\n3. Si l’adresse rebondit à répétition, vérifiez-la avec la personne."
+        },
         "generic": {
           "cause": "Le serveur a refusé l’envoi avec le message ci-dessous.",
           "fix": "1. Vérifiez la configuration sous Paramètres › Intégrations › Fournisseur de messagerie.\n2. Consultez le journal du serveur pour l’erreur complète.\n3. Envoyez un e-mail de test depuis le modèle pour vérifier la connexion."
@@ -4738,13 +5391,16 @@
       "sync": {
         "action": "Actualiser les statuts",
         "hint": "Demande au fournisseur de messagerie le statut de livraison actuel de tous les e-mails encore en cours.",
-        "done": "{{checked}} e-mail(s) en cours vérifié(s) chez le fournisseur, {{updated}} mis à jour."
+        "done": "{{checked}} e-mail(s) en cours vérifié(s) chez le fournisseur, {{updated}} mis à jour.",
+        "hintWithLetters": "Demande au fournisseur de messagerie et au fournisseur de lettres le statut de livraison actuel de tous les e-mails et lettres encore en cours.",
+        "doneWithLetters": "{{checked}} e-mail(s) en cours vérifié(s), {{updated}} mis à jour. {{lettersChecked}} lettre(s) en cours vérifiée(s), {{lettersUpdated}} mise(s) à jour."
       },
       "stateHelp": {
         "nextTitle": "Ce que vous pouvez faire",
         "legendTitle": "Signification des statuts",
         "legendIntro": "Le statut indique jusqu’où un e-mail est allé sur le chemin du destinataire. Il est communiqué par le fournisseur de messagerie, pas par We.Publish.",
         "legendFooter": "Les statuts arrivent normalement du fournisseur par webhook. Si aucun webhook n’est configuré – ou si l’installation est locale et donc inaccessible au fournisseur – le statut reste sur « submitted ». « Actualiser les statuts » va alors le chercher directement chez le fournisseur.\nSMTP et Slack ne communiquent aucun statut de livraison : ces e-mails restent sur « submitted ».",
+        "legendFooterLetters": "Il en va de même pour les lettres : leur statut arrive du fournisseur de lettres par webhook ; sinon « Actualiser les statuts » et le traitement nocturne vont le chercher directement chez lui. Une lettre remise à la poste (« dispatched ») est encore vérifiée pendant 30 jours, car les retours sont signalés tardivement.",
         "submitted": {
           "name": "submitted — Transmis",
           "meaning": "We.Publish a remis l’e-mail au fournisseur de messagerie, qui l’a accepté. Il est en file d’attente chez lui. Ce statut ne dit encore rien de la boîte du destinataire.",
@@ -4789,6 +5445,11 @@
           "name": "Annulée",
           "meaning": "La lettre a été retirée avant d’être imprimée.",
           "next": "Rien à faire. Rien n’a été imprimé ni facturé."
+        },
+        "actionRequired": {
+          "name": "Action requise",
+          "meaning": "Le prestataire d'impression a accepté la lettre mais ne l'imprime pas : il la retient jusqu'à ce que quelqu'un s'en occupe chez lui, par exemple parce que sa vérification du PDF a échoué. La lettre se trouve chez le prestataire ; la colonne « Erreur » en indique la raison.",
+          "next": "Ouvrir la lettre chez le prestataire d'impression et l'y corriger, la valider ou la supprimer. Le statut suit ici de lui-même. Ne pas la renvoyer : cela crée un doublon chez le prestataire. Lorsque les lettres sont envoyées automatiquement, We.Publish remplace lui-même une lettre de facture la nuit suivante, si personne ne s'en est occupé d'ici là."
         }
       },
       "channel": "Envoi",
@@ -5112,6 +5773,7 @@
         "failed": "Échoué",
         "filterBySession": "Filtrer par cette session",
         "tokenActor": "Jeton API : {{name}}",
+        "tokenActorOnBehalf": "Clé API : {{name}} · {{user}}",
         "impersonatedActor": "{{impersonator}} en tant que {{actor}}",
         "unknownActor": "Inconnu",
         "notSupported": "Cette installation ne tient pas de journal d’audit. Les entrées apparaîtront une fois la migration appliquée.",
@@ -5255,6 +5917,7 @@
       "create": "Créer un papier à lettres",
       "createHeader": "Créer un papier à lettres",
       "editHeader": "Modifier le papier à lettres",
+      "back": "Retour à la vue d’ensemble",
       "name": "Nom",
       "nameRequired": "Veuillez saisir un nom.",
       "isDefault": "Papier par défaut",
@@ -5265,8 +5928,8 @@
       "headerHeight": "Hauteur de l’en-tête (mm)",
       "footerHeight": "Hauteur du pied de page (mm)",
       "headerHeightHint": "Au maximum 40 mm, pour que l’en-tête n’empiète pas sur la zone d’affranchissement. Il se répète sur chaque page ; 0 mm le supprime.",
-      "footerHeightHint": "Au maximum 40 mm. Le texte de la lettre garde cet espace par rapport au bord inférieur. Le pied de page se répète sur chaque page ; 0 mm le supprime.",
-      "htmlHint": "HTML avec des variables comme {{user_firstName}}. Indiquez les tailles en mm et donnez aux images une largeur et une hauteur fixes.",
+      "footerHeightHint": "Au maximum 40 mm. Le texte de la lettre garde cet espace par rapport au bord inférieur, et jamais moins de 20 mm. Le pied de page se répète sur chaque page ; 0 mm le supprime.",
+      "htmlHint": "Modifiez en mode visuel ou en HTML, tous deux avec des variables comme {{user_firstName}}. Ce qui se trouve sous la ligne rouge n’est pas imprimé. En HTML, indiquez les tailles en mm et donnez aux images une largeur et une hauteur fixes.",
       "insertImage": "Insérer une image",
       "preview": "Aperçu",
       "previewTitle": "Lettre type sur ce papier",
@@ -5277,6 +5940,7 @@
       "noLayouts": "Pas encore de papier à lettres. Créez-en un pour que les lettres aient un en-tête et un pied de page."
     },
     "printIssues": {
+      "viaApiKey": "via la clé API «{{key}}»",
       "title": "Numéros imprimés",
       "intro": "Chaque numéro imprimé avec ses listes d’impression : qui reçoit un exemplaire se décide à la date de parution – depuis we.publish et bexio. Chaque liste d’impression livrée à l’imprimerie compte dans les numéros payés par les lecteur·trice·s.",
       "create": "Nouveau numéro",
@@ -5294,7 +5958,8 @@
       "issueDateRequired": "Veuillez indiquer la date de parution.",
       "drawer": {
         "createTitle": "Nouveau numéro",
-        "editTitle": "Numéro {{label}}"
+        "editTitle": "Numéro {{label}}",
+        "labelPreview": "Écriture"
       },
       "fields": {
         "issue": "Numéro",
@@ -5496,7 +6161,8 @@
           "deactivated": "Désactivé",
           "lapsed": "Échu",
           "exhausted": "Quota reçu",
-          "noPrintIssues": "Aucun numéro imprimé (0 dans le plan)"
+          "noPrintIssues": "Aucun numéro imprimé (0 dans le plan)",
+          "beforeFirstIssue": "L’abonnement commence plus tard (premier numéro choisi)"
         },
         "bexio": {
           "title": "bexio",
@@ -5513,7 +6179,8 @@
           "skippedOpen": "Impayées, ignorées",
           "noValidPeriod": "Sans indication valable",
           "excludedKind": "Type de réception non choisi",
-          "quantityMismatch": "Quantité ≠ liens"
+          "quantityMismatch": "Quantité ≠ liens",
+          "exhausted": "Quota reçu (période en cours)"
         }
       },
       "rowsTable": {
@@ -5665,7 +6332,7 @@
         "subscription": "Créer un abonnement",
         "consent": "Créer un consentement",
         "userConsent": "Créer un consentement utilisateur",
-        "mailTemplate": "Créer un modèle d'e-mail",
+        "mailTemplate": "Créer un modèle de message",
         "letterLayout": "Créer un papier à lettres",
         "memberPlan": "Créer un plan d'abonnement",
         "paymentMethod": "Créer un moyen de paiement",
@@ -5674,12 +6341,23 @@
         "peer": "Créer un peer",
         "userRole": "Créer un rôle utilisateur",
         "token": "Générer un token",
-        "apiToken": "Générer une clé API"
+        "apiToken": "Générer une clé API",
+        "app": "Créer une application",
+        "giftCodeOffer": "Créer une offre cadeau"
       },
       "trigger": "Rechercher ou aller à…",
       "keys": {
         "escape": "échap"
       }
+    },
+    "permissionPicker": {
+      "add": "Ajouter des droits",
+      "access": "Accès",
+      "read": "Lecture seule",
+      "write": "Lecture et écriture",
+      "custom": "Personnalisé",
+      "other": "Autres",
+      "remove": "Retirer les droits pour {{group}}"
     },
     "apiTokenList": {
       "overview": {
@@ -5694,6 +6372,15 @@
         "lastUsed": "Dernière utilisation",
         "never": "Jamais utilisée",
         "status": "Statut",
+        "blocked": "Bloquée",
+        "blockedReason": {
+          "CreatorMissing": "La personne qui a créé cette clé n’existe plus. La clé ne fonctionne plus ; créez-en une nouvelle.",
+          "CreatorInactive": "La personne qui a créé cette clé est désactivée. La clé ne fonctionne pas tant qu’elle le reste.",
+          "CreatorMayNotCreateApiTokens": "La personne qui a créé cette clé ne peut plus créer de clés API. La clé ne fonctionne pas tant que c’est le cas."
+        },
+        "missingScopes_one": "{{count}} droit manquant",
+        "missingScopes_other": "{{count}} droits manquants",
+        "missingScopesHelp": "La personne qui a créé cette clé n’a plus ces droits. Les appels qui en ont besoin sont refusés : {{scopes}}",
         "active": "Active",
         "revoked": "Révoquée",
         "revoke": "Révoquer",
@@ -5704,26 +6391,24 @@
         "expiresInDays_other": "Expire dans {{count}} jours",
         "expiresDate": "{{expiresDate, ccc PP p}}",
         "owner": "Propriétaire",
-        "ownerUnknown": "Personne supprimée",
+        "ownerUnknown": "Utilisateur supprimé",
         "filterByOwner": "Filtrer par propriétaire",
         "anyStatus": "Tout statut"
       },
       "panels": {
         "generateToken": "Créer une clé API",
         "generate": "Créer",
-        "close": "Fermer",
         "name": "Nom",
         "scopes": "Droits",
         "scopesHelp": "Vous ne pouvez accorder que les droits que vous possédez vous-même.",
         "creationSuccess": "Votre clé API a été créée.",
         "copy": "Copier la clé",
         "copied": "Clé copiée",
-        "tokenWarning": "Copiez cette clé maintenant. Elle n'est affichée qu'une fois et ne peut pas être récupérée — si vous la perdez, créez-en une nouvelle.",
+        "tokenWarning": "Copiez cette clé maintenant. Elle n’est affichée qu’une fois et ne peut pas être récupérée — si vous la perdez, créez-en une nouvelle.",
         "revokeToken": "Révoquer la clé API",
         "revokeTokenText": "Révoquer « {{name}} » ? Tout ce qui utilise cette clé cessera immédiatement de fonctionner.",
         "cancel": "Annuler",
         "confirm": "Révoquer",
-        "noScopes": "Choisissez au moins une autorisation.",
         "expiresAt": "Expire le",
         "expiresAtHelp": "Trois ans au maximum à partir d’aujourd’hui.",
         "expiresInThePast": "Cette date est déjà passée.",
@@ -5731,7 +6416,6 @@
         "in90Days": "90 jours",
         "inAYear": "Un an",
         "in3Years": "3 ans",
-        "expiresRequired": "Choisissez une date. Une clé doit expirer.",
         "expiresTooLate": "Une clé ne peut pas durer plus de trois ans.",
         "longLivedWarning": "Une clé valable plus d’un an n’est pas recommandée. Plus elle existe longtemps, plus une clé divulguée reste utilisable."
       }

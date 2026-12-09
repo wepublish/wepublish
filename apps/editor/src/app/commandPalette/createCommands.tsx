@@ -11,6 +11,7 @@ import {
   CanCreateAudio,
   CanCreateDocument,
   CanCreateEvent,
+  CanCreateExternalApp,
   CanCreateGoodie,
   CanCreateImage,
   CanCreateMailTemplates,
@@ -28,6 +29,7 @@ import {
   CanCreateUserConsent,
   CanCreateUserRole,
   CanCreateVideo,
+  CanUpdateGiftCodes,
 } from '@wepublish/permissions';
 import {
   MdAccountCircle,
@@ -43,6 +45,7 @@ import {
   MdAudiotrack,
   MdDescription,
   MdEvent,
+  MdExtension,
   MdFactCheck,
   MdGroup,
   MdKey,
@@ -53,6 +56,7 @@ import {
   MdPayment,
   MdPersonAddAlt1,
   MdPhoto,
+  MdRedeem,
   MdSell,
   MdSignpost,
   MdVpnKey,
@@ -276,6 +280,14 @@ export const CREATE_COMMANDS: CommandDefinition[] = [
     perform: ({ navigate }) => navigate('/goodies/create'),
   },
   {
+    id: 'createGiftCodeOffer',
+    titleKey: 'commandPalette.create.giftCodeOffer',
+    icon: <MdRedeem />,
+    permissions: [CanUpdateGiftCodes.id],
+    feature: 'gift-codes',
+    perform: ({ navigate }) => navigate('/gift-codes/offers/create'),
+  },
+  {
     id: 'createPeer',
     titleKey: 'commandPalette.create.peer',
     icon: <MdPersonAddAlt1 />,
@@ -302,5 +314,12 @@ export const CREATE_COMMANDS: CommandDefinition[] = [
     icon: <MdKey />,
     permissions: [CanCreateApiToken.id],
     perform: ({ navigate }) => navigate('/api-tokens/generate'),
+  },
+  {
+    id: 'createApp',
+    titleKey: 'commandPalette.create.app',
+    icon: <MdExtension />,
+    permissions: [CanCreateExternalApp.id],
+    perform: ({ navigate }) => navigate('/dashboard/apps/create'),
   },
 ];

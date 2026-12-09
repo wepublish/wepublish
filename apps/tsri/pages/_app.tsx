@@ -14,7 +14,8 @@ import { withPaywallBypassToken } from '@wepublish/paywall/website';
 import { tsriTenant } from '@wepublish/tenant/tsri';
 import {
   authLink,
-  getWebsiteShell,
+  getWebsiteShellRows,
+  useLiveWebsiteShell,
   initWePublishTranslator,
   WebsiteShellProps,
   withJwtHandler,
@@ -49,10 +50,12 @@ initWePublishTranslator(
 );
 z.setErrorMap(zodI18nMap);
 
-const Spacer = styled('div')`
+const Spacer = styled('div', {
+  shouldForwardProp: prop => prop !== 'rows',
+})<{ rows: string }>`
   display: grid;
   align-items: flex-start;
-  grid-template-rows: min-content 1fr min-content;
+  grid-template-rows: ${({ rows }) => rows};
   gap: ${({ theme }) => theme.spacing(3)};
   min-height: 100vh;
 `;
@@ -107,7 +110,7 @@ function CustomApp({
       (window.PUBLIC_ENV as typeof publicEnv)
     : undefined);
 
-  const shell = getWebsiteShell(pageProps);
+  const shell = useLiveWebsiteShell(pageProps);
 
   return (
     <PlausibleProvider
@@ -136,7 +139,7 @@ function CustomApp({
             />
           </Head>
 
-          <Spacer>
+          <Spacer rows={getWebsiteShellRows(shell)}>
             {shell.showNavigation && (
               <NavbarContainer
                 categorySlugs={[['about-us', 'categories', 'main']]}

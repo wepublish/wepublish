@@ -1,5 +1,7 @@
+import type { TFunction } from 'i18next';
 import { PrintIssueRunMode, PrintIssueStatus } from '@wepublish/editor/api';
 import { enqueueSnackbar, humanizeError } from '@wepublish/ui/editor';
+import type { IssueCounting } from '@wepublish/utils';
 
 export const PRINT_ISSUES_PATH = '/print-issues';
 export const printIssueCreatePath = () => `${PRINT_ISSUES_PATH}/create`;
@@ -47,18 +49,41 @@ export const personName = (
   person?: { firstName?: string | null; name: string } | null
 ) => [person?.firstName, person?.name].filter(Boolean).join(' ');
 
+/** Who did it, with the API key that acted on that person's behalf, if one did. */
+export const actorName = (
+  t: TFunction,
+  person?: { firstName?: string | null; name: string } | null,
+  apiToken?: { name: string } | null
+) =>
+  [
+    personName(person),
+    apiToken && t('printIssues.viaApiKey', { key: apiToken.name }),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
 export type IssueNumber = { number: number; year: number };
 
 /**
  * What a new issue is called: the next number of the latest year, the way a
- * duplicate is numbered; after the double issue 3/4 comes 5. A medium without
- * issues starts at 1 of this year.
+ * duplicate is numbered; after the double issue 3/4 comes 5. Where numbers
+ * run on, the next after the highest of any year (its year follows the ship
+ * day). A medium without issues starts at 1 of this year.
  */
 export const nextIssue = (
-  issues: (IssueNumber & { numberTo?: number | null })[]
+  issues: (IssueNumber & { numberTo?: number | null })[],
+  counting: IssueCounting = 'perYear'
 ): IssueNumber => {
   if (!issues.length) {
     return { number: 1, year: new Date().getFullYear() };
+  }
+
+  if (counting === 'continuous') {
+    return {
+      number:
+        Math.max(...issues.map(issue => issue.numberTo ?? issue.number)) + 1,
+      year: new Date().getFullYear(),
+    };
   }
 
   const year = Math.max(...issues.map(issue => issue.year));

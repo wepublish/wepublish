@@ -48,6 +48,11 @@ fragment TinyUser on SensitiveDataUser {
   modifiedAt
   name
   firstName
+  address {
+    zipCode
+    city
+    country
+  }
   active
   lastLogin
   email
@@ -61,6 +66,17 @@ fragment TinyUser on SensitiveDataUser {
     id
     memberPlanName
     status
+  }
+  emailQuality {
+    level
+    since
+  }
+  printIssuesOwed
+  printIssueProgress {
+    subscriptionId
+    received
+    entitled
+    relevant
   }
 }
 
@@ -223,4 +239,8 @@ mutation DeleteUser($id: String!) {
   deleteUser(id: $id) {
     ...FullUser
   }
+}
+
+query UserEmailSegments {
+  userEmailSegments
 }

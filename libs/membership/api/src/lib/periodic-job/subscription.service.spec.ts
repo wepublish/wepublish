@@ -21,6 +21,7 @@ import {
 } from '../testing/module-registrars';
 import { SubscriptionService } from './subscription.service';
 import type { Mock } from 'vitest';
+import { FeaturesService } from '@wepublish/features/api';
 
 const { loggerError } = vi.hoisted(() => ({ loggerError: vi.fn() }));
 
@@ -133,6 +134,10 @@ describe('SubscriptionPaymentsService', () => {
       ],
       providers: [
         SubscriptionFlowService,
+        {
+          provide: FeaturesService,
+          useValue: { isEnabled: async () => false },
+        },
         SubscriptionService,
         {
           provide: PrismaClient,
@@ -951,6 +956,75 @@ describe('SubscriptionPaymentsService', () => {
       '401 Unauthorized'
     );
     expect(status.errorCode).toBe('payment-provider-error');
+  });
+
+  describe('off-session charge the provider has not settled yet', () => {
+    const renewalFailed: Action = {
+      type: SubscriptionEvent.RENEWAL_FAILED,
+      daysAwayFromEnding: null,
+      mailTemplateId: 'failed-template',
+    };
+
+    const charge = (intent: object) => {
+      prismaMock.payment.create = vi.fn().mockResolvedValue({
+        id: 'pay-1',
+        paymentMethodID: 'mollie-method',
+        invoiceID: 'invoice-1',
+      });
+      prismaMock.payment.update = vi.fn();
+
+      return subscriptionService['offSessionPayment'](
+        {
+          id: 'invoice-1',
+          paidAt: null,
+          canceledAt: null,
+          currency: Currency.CHF,
+          subscription: {
+            id: 'sub-1',
+            memberPlan: mockMemberPlan,
+            paymentMethod: {
+              id: 'mollie-method',
+              paymentProviderID: 'mollie',
+            },
+            user: {
+              ...mockUser,
+              paymentProviderCustomers: [
+                { paymentProviderID: 'mollie', customerID: 'cst_1' },
+              ],
+            },
+          },
+        } as never,
+        {
+          createIntent: vi.fn().mockResolvedValue({
+            intentID: 'tr_1',
+            intentSecret: '',
+            intentData: '{}',
+            ...intent,
+          }),
+        } as never,
+        [renewalFailed]
+      );
+    };
+
+    it('sends no mail while the provider only has to confirm the charge', async () => {
+      const status = await charge({
+        state: 'processing',
+        awaitsConfirmation: true,
+      });
+
+      expect(status.action).toBeUndefined();
+      expect(prismaMock.invoice.update).not.toHaveBeenCalled();
+    });
+
+    it('still sends renewal failed when the reader has to complete a checkout', async () => {
+      const status = await charge({
+        state: 'processing',
+        intentSecret: 'https://checkout',
+      });
+
+      expect(status.action).toBe(renewalFailed);
+      expect(status.errorCode).toBe('user-action-required');
+    });
   });
 
   it('checkInvoiceState notifies that the invoice is paid after checking its payments', async () => {

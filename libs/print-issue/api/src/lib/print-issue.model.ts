@@ -18,6 +18,11 @@ import type {
   PrintIssueWithDeliveries,
 } from './print-issue.service';
 import { dbDateToYmd } from './rules/dates';
+import {
+  DEFAULT_ISSUE_NUMBERING,
+  type IssueCounting,
+  type IssueNumberingConfig,
+} from '@wepublish/utils';
 import { issueLabel } from './rules/issue';
 
 export const PrintIssueRunModeEnum = {
@@ -37,6 +42,18 @@ registerEnumType(PrintIssueStatus, {
   description:
     'open: lists can be computed, exported and handed over; closed: no more Nachlieferungen expected (reversible); historic: shipped before the export tracked issues (imported).',
 });
+
+@ObjectType({
+  description:
+    'The API key that did something on behalf of the user named next to it.',
+})
+export class PrintIssueApiToken {
+  @Field()
+  id!: string;
+
+  @Field()
+  name!: string;
+}
 
 @ObjectType()
 export class PrintIssueUser {
@@ -160,6 +177,12 @@ export class PrintIssueSkipped {
       "Plan sets 0 printed issues for the subscription's periodicity.",
   })
   noPrintIssues!: number;
+
+  @Field(() => Int, {
+    description:
+      'Shipped before the first issue the reader chose when subscribing («Abo-Start»).',
+  })
+  beforeFirstIssue!: number;
 }
 
 @ObjectType()
@@ -221,6 +244,12 @@ export class PrintIssueBexioStats {
       'Invoices whose billed quantity differs from the linked recipients.',
   })
   quantityMismatch!: number;
+
+  @Field(() => Int, {
+    description:
+      'Counting per copy: recipients whose running period already received its number.',
+  })
+  exhausted!: number;
 }
 
 @ObjectType({ description: 'What one run of the export found.' })
@@ -321,6 +350,12 @@ export class PrintIssueDeliveryModel {
   @Field(() => PrintIssueUser, { nullable: true })
   createdBy!: PrintIssueUser | null;
 
+  @Field(() => PrintIssueApiToken, {
+    nullable: true,
+    description: 'Set when an API key did it on behalf of `createdBy`.',
+  })
+  createdByApiToken!: PrintIssueApiToken | null;
+
   @Field(() => Int, {
     description: '0 = the export, n = the n-th Nachlieferung.',
   })
@@ -351,6 +386,12 @@ export class PrintIssueDeliveryModel {
 
   @Field(() => PrintIssueUser, { nullable: true })
   deliveredBy!: PrintIssueUser | null;
+
+  @Field(() => PrintIssueApiToken, {
+    nullable: true,
+    description: 'Set when an API key did it on behalf of `deliveredBy`.',
+  })
+  deliveredByApiToken!: PrintIssueApiToken | null;
 }
 
 @ObjectType('PrintIssue', {
@@ -409,6 +450,12 @@ export class PrintIssueModel extends HasImageLc {
 
   @Field(() => PrintIssueUser, { nullable: true })
   closedBy!: PrintIssueUser | null;
+
+  @Field(() => PrintIssueApiToken, {
+    nullable: true,
+    description: 'Set when an API key did it on behalf of `closedBy`.',
+  })
+  closedByApiToken!: PrintIssueApiToken | null;
 
   @Field(() => [PrintIssueDeliveryModel], { description: 'In batch order.' })
   deliveries!: PrintIssueDeliveryModel[];
@@ -520,6 +567,12 @@ export class PrintIssueRun {
   @Field(() => PrintIssueUser, { nullable: true })
   computedBy!: PrintIssueUser | null;
 
+  @Field(() => PrintIssueApiToken, {
+    nullable: true,
+    description: 'Set when an API key did it on behalf of `computedBy`.',
+  })
+  computedByApiToken!: PrintIssueApiToken | null;
+
   @Field(() => [PrintIssueRow])
   rows!: PrintIssueRow[];
 
@@ -554,6 +607,32 @@ export class PrintBexioKind {
       '«period»: a year or a date range follows the word; «issue»: an issue.',
   })
   refersTo!: string;
+}
+
+export const PrintIssueCountingEnum = {
+  perYear: 'perYear',
+  continuous: 'continuous',
+} as const satisfies Record<IssueCounting, IssueCounting>;
+
+registerEnumType(PrintIssueCountingEnum, {
+  name: 'PrintIssueCounting',
+  description:
+    'perYear: numbers restart every year («6.26»). continuous: they run on («#117»).',
+});
+
+@ObjectType({
+  description:
+    'How the medium numbers its print issues (settings printIssueNumbering and printIssueLabelFormat).',
+})
+export class PrintIssueNumbering {
+  @Field(() => PrintIssueCountingEnum)
+  counting!: IssueCounting;
+
+  @Field({
+    description:
+      'The label template: {range}, {number}, {yy}, {yyyy}, e.g. «{range}.{yy}» or «#{range}».',
+  })
+  format!: string;
 }
 
 @ObjectType({ description: 'What the options can do on this medium.' })
@@ -600,6 +679,7 @@ const NO_SKIPS: PrintIssueSkipped = {
   lapsed: 0,
   exhausted: 0,
   noPrintIssues: 0,
+  beforeFirstIssue: 0,
 };
 
 export const toSummaryModel = (summary: Summary): PrintIssueSummary => ({
@@ -611,6 +691,7 @@ export const toSummaryModel = (summary: Summary): PrintIssueSummary => ({
     excludedKind: 0,
     skippedOpen: 0,
     quantityMismatch: 0,
+    exhausted: 0,
     noValidPeriod:
       (summary.bexio as { einzelheftOhneAusgabe?: number } | undefined)
         ?.einzelheftOhneAusgabe ?? 0,
@@ -630,10 +711,11 @@ export const toDeliveryModel = (
 });
 
 export const toPrintIssueModel = (
-  issue: PrintIssueWithDeliveries
+  issue: PrintIssueWithDeliveries,
+  numbering: IssueNumberingConfig = DEFAULT_ISSUE_NUMBERING
 ): PrintIssueModel => ({
   ...issue,
-  label: issueLabel(issue),
+  label: issueLabel(issue, numbering),
   issueDate: dbDateToYmd(issue.issueDate),
   options: optionsOf(issue.options),
   deliveries: issue.deliveries.map(toDeliveryModel),

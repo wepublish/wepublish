@@ -14,8 +14,7 @@ import { withPaywallBypassToken } from '@wepublish/paywall/website';
 import { wepublishSiteTenant } from '@wepublish/tenant/wepublish-site';
 import {
   authLink,
-  getWebsiteShell,
-  initWePublishTranslator,
+  useLiveWebsiteShell,
   WebsiteShellProps,
   withJwtHandler,
   withSessionProvider,
@@ -33,6 +32,7 @@ import {
   createWithApiClient,
 } from '@wepublish/website/api';
 import { setDefaultOptions } from 'date-fns';
+import i18next from 'i18next';
 import { AppProps } from 'next/app';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
@@ -42,16 +42,14 @@ import { z } from 'zod';
 import { zodI18nMap } from 'zod-i18n-map';
 
 import { localizeSlug } from '../src/localize-slug';
+import { setUpTranslations, syncPageLanguage } from '../src/page-language';
 
 setDefaultOptions({
   locale: wepublishSiteTenant.dateLocale,
 });
 
-initWePublishTranslator(
-  wepublishSiteTenant.translations.overrides?.[
-    wepublishSiteTenant.translations.lng
-  ]
-);
+// The texts of both languages, the page shows those of its own (see below)
+void setUpTranslations(wepublishSiteTenant.translations.overrides ?? {});
 z.setErrorMap(zodI18nMap);
 
 const Spacer = styled('div')`
@@ -98,6 +96,8 @@ function CustomApp({
   const router = useRouter();
   const { locale } = router;
 
+  syncPageLanguage(i18next, locale);
+
   const cache = emotionCache ?? createEmotionCache();
   cache.compat = true;
 
@@ -105,7 +105,7 @@ function CustomApp({
     websiteSettings ??
     (typeof window !== 'undefined' ? window.WEBSITE_SETTINGS : undefined);
 
-  const shell = getWebsiteShell(pageProps);
+  const shell = useLiveWebsiteShell(pageProps);
 
   return (
     <PlausibleProvider
@@ -131,8 +131,8 @@ function CustomApp({
           <Spacer>
             {shell.showNavigation && (
               <NavBar
-                categorySlugs={[[localizeSlug('main-header', locale)]]}
-                slug={localizeSlug('main', locale)}
+                categorySlugs={[]}
+                slug={localizeSlug('main-header', locale)}
                 headerSlug={localizeSlug('header', locale)}
                 iconSlug={localizeSlug('icons', locale)}
                 profileBtn={null}
@@ -149,16 +149,17 @@ function CustomApp({
 
             {shell.showFooter && (
               <FooterContainer
-                slug={localizeSlug('footer', locale)}
+                slug={localizeSlug('footer-services', locale)}
                 categorySlugs={[
                   [
-                    localizeSlug('main-footer', locale),
-                    localizeSlug('categories', locale),
-                    localizeSlug('ueber-uns', locale),
-                    `sprachwahl`,
+                    localizeSlug('footer-offers', locale),
+                    localizeSlug('footer-network', locale),
+                    localizeSlug('footer-wepublish', locale),
+                    localizeSlug('footer-tech', locale),
+                    localizeSlug('footer-contact', locale),
                   ],
                 ]}
-                iconSlug={localizeSlug('icons', locale)}
+                iconSlug={localizeSlug('footer-icons', locale)}
               />
             )}
           </Spacer>

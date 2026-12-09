@@ -47,7 +47,7 @@ import { APP_FILTER } from '@nestjs/core';
             secretAccessKey: config.getOrThrow('S3_SECRET_KEY'),
           },
           // One bounded dispatcher for both disks, so the socket cap covers
-          // the whole R2 origin. See gotchas.md.
+          // the whole R2 origin. See .claude/rules/gotchas-media.md.
           fetch: createStorageFetch(),
         };
 

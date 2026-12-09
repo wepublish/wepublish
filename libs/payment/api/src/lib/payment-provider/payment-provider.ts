@@ -20,6 +20,10 @@ import { sub } from 'date-fns';
 import { NamespacedCache, NamespaceResets } from '@wepublish/kv-ttl-cache/api';
 import { SESSION_CACHE_NAMESPACE } from '@wepublish/authentication/api';
 import { SecretCrypto } from '@wepublish/settings/api';
+import {
+  isSellableInvoice,
+  settleSellableInvoice,
+} from '../sellable/sellable-invoice';
 
 export type InvoiceWithItems = Invoice & {
   items: InvoiceItem[];
@@ -123,6 +127,7 @@ export interface Intent {
   intentData?: string;
   paymentData?: string;
   errorCode?: string;
+  awaitsConfirmation?: boolean;
 }
 
 /**
@@ -186,6 +191,12 @@ export type WebhookResponse = {
 export interface PaymentProvider {
   id: string;
   remoteManagedSubscription: boolean;
+  readonly supportsStandaloneInvoices: boolean;
+  /**
+   * The provider answers every payment with «paid» and never takes money (free
+   * subscriptions). An invoice on it is settled as soon as it exists.
+   */
+  settlesWithoutCharge?: boolean;
 
   incomingRequestHandler: NextHandleFunction;
 
@@ -215,6 +226,19 @@ export interface PaymentProvider {
   renderRemoteInvoice(
     props: RenderRemoteInvoiceProps
   ): Promise<RemoteInvoiceDocument | undefined>;
+
+  /**
+   * Records with the provider that we.publish sent the reader an invoice the
+   * provider created earlier, for a provider that keeps track of this.
+   */
+  markRemoteInvoiceSent(props: RenderRemoteInvoiceProps): Promise<void>;
+
+  /**
+   * Whether the provider sends the renewal invoices it creates to the reader
+   * itself. When not, it hands back each invoice's pdf and we.publish
+   * delivers it, by mail or letter; without a pdf there is nothing to send.
+   */
+  deliversInvoiceItself(): Promise<boolean>;
 
   getConfig(): Promise<SettingPaymentProvider | null>;
 
@@ -254,6 +278,8 @@ export abstract class BasePaymentProvider implements PaymentProvider {
   readonly kv: NamespacedCache;
   readonly resets: Pick<NamespaceResets, 'reset'>;
   readonly remoteManagedSubscription: boolean = false;
+  readonly supportsStandaloneInvoices: boolean = false;
+  readonly settlesWithoutCharge: boolean = false;
 
   readonly incomingRequestHandler: NextHandleFunction;
 
@@ -357,6 +383,14 @@ export abstract class BasePaymentProvider implements PaymentProvider {
     return undefined;
   }
 
+  async markRemoteInvoiceSent(props: RenderRemoteInvoiceProps): Promise<void> {
+    return;
+  }
+
+  async deliversInvoiceItself(): Promise<boolean> {
+    return true;
+  }
+
   supportsAuthorization(): boolean {
     return false;
   }
@@ -410,6 +444,11 @@ export abstract class BasePaymentProvider implements PaymentProvider {
     const invoice = await this.prisma.invoice.findUnique({
       where: { id: payment.invoiceID },
     });
+
+    if (invoice && isSellableInvoice(invoice)) {
+      await settleSellableInvoice(this.prisma, invoice.id, intentState.state);
+      return updatedPayment;
+    }
 
     if (!invoice || !invoice.subscriptionID) {
       throw new Error(`Invoice with ID ${payment.invoiceID} does not exist`);

@@ -1,6 +1,9 @@
 import { PaymentProviderType } from '@wepublish/editor/api';
 
-import { creatablePaymentProviderTypes } from './paymentIntegrationForm';
+import {
+  creatablePaymentProviderTypes,
+  isTestEnvironment,
+} from './paymentIntegrationForm';
 
 describe('creatablePaymentProviderTypes', () => {
   it('offers the simulated provider outside of production', () => {
@@ -20,5 +23,19 @@ describe('creatablePaymentProviderTypes', () => {
     expect(creatablePaymentProviderTypes('')).not.toContain(
       PaymentProviderType.Simulated
     );
+  });
+});
+
+describe('isTestEnvironment', () => {
+  it('offers the test mailbox outside of production', () => {
+    expect(isTestEnvironment('review')).toBe(true);
+  });
+
+  it('hides the test mailbox on production', () => {
+    expect(isTestEnvironment('production')).toBe(false);
+  });
+
+  it('hides the test mailbox when the environment is not declared', () => {
+    expect(isTestEnvironment('')).toBe(false);
   });
 });
