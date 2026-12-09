@@ -19,7 +19,7 @@ exports[`BannerResolver > maps an announcement onto the banner type older websit
     },
   ],
   "active": true,
-  "collapsible": true,
+  "collapsible": false,
   "cta": "Read on",
   "delay": 5,
   "embedUrl": null,

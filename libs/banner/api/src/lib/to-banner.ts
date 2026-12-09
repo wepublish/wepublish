@@ -63,7 +63,7 @@ export const toBanner = (
   html: stage.html,
   embedUrl: stage.embedUrl,
   active: rule.active,
-  collapsible: stage.dismissible,
+  collapsible: stage.collapsible,
   delay: stage.delaySeconds,
   hideForMinutes: stage.hideForMinutes,
   showOnArticles: rule.showOnArticles,
