@@ -7904,6 +7904,11 @@ type Query {
   videos(cursorId: String, filter: VideoFilter, order: SortOrder = Descending, skip: Int = 0, sort: VideoSort = ModifiedAt, take: Int = 10): PaginatedVideos!
 
   """
+  Answers only on a We.Publish API with webhooks switched on, to a caller who may read them: the check an integration makes before it stores an API key.
+  """
+  webhookConnection: WebhookConnection!
+
+  """
   The delivery log, newest first. It goes back as far as deliveries are kept (30 days by default).
   """
   webhookDeliveries(endpointId: String, eventType: String, skip: Int = 0, status: WebhookDeliveryStatus, take: Int = 10): PaginatedWebhookDeliveries!
@@ -7912,6 +7917,19 @@ type Query {
 
   """All webhook endpoints, newest first. Secrets are never included."""
   webhookEndpoints: [WebhookEndpoint!]!
+
+  """
+  Up to three recent messages of a type, as an endpoint of yours would receive them, or the catalogue's example while none is in the delivery log.
+  """
+  webhookEventSamples(
+    """
+    Adds name and email as an endpoint with personal data would get them. Needs CAN_GET_USER.
+    """
+    includePersonalData: Boolean = false
+
+    """From webhookEventTypes."""
+    type: String!
+  ): [WebhookEventSample!]!
 
   """
   Every event a webhook can carry, with an example, and whether you may subscribe an endpoint to it.
@@ -9741,6 +9759,17 @@ type WebhookAttempt {
   startedAt: DateTime!
 }
 
+"""Who you are talking to, for software that connects with an API key."""
+type WebhookConnection {
+  """The host of the publication's website."""
+  instanceName: String!
+
+  """
+  The name of the API key the request was made with; null for a signed-in user.
+  """
+  keyName: String
+}
+
 """One message for one endpoint."""
 type WebhookDelivery {
   """Requests made in the current run; starts over on a redelivery."""
@@ -9863,6 +9892,22 @@ type WebhookEvent {
   The message's data as it is sent, with the user's name and email for an endpoint that asked for personal data.
   """
   payload: JSONObject!
+  type: String!
+}
+
+"""
+A message as an endpoint receives it: the request body, plus the id from its webhook-id header.
+"""
+type WebhookEventSample {
+  data: JSONObject!
+
+  """
+  The webhook-id header. "msg_example" marks the catalogue's example, shown while no message of the type is in the delivery log.
+  """
+  id: String!
+
+  """When it happened, ISO 8601."""
+  timestamp: String!
   type: String!
 }
 

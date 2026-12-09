@@ -6,7 +6,11 @@ and the React/Nest style rules live in
 [graphql-prisma.md](../.claude/docs/graphql-prisma.md).
 
 - GraphQL is the standard for all API communication; REST only for external
-  CMS connections.
+  CMS connections. One deliberate exception: `POST` / `DELETE
+  /webhooks/subscriptions` (`libs/webhook/api`), because REST Hooks is what
+  Zapier and similar tools speak. A REST route gets neither `@Permissions`
+  nor the audit log from the framework; that controller shows how to do both
+  by hand.
 - `@wepublish/form/*` and its form schemas use the zod 4 API via `zod/v4`;
   everything else is classic `zod`.
 

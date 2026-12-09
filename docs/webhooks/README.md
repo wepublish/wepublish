@@ -129,3 +129,65 @@ ask the API. The events tell you when to ask.
 address, signed like any message. The ids in it do not exist. Nothing in the
 message marks it as a test, so point a test webhook at a system that does not
 act on it.
+
+## Registering an endpoint from software
+
+An integration that sets up its own webhook (Zapier does) needs no editor to
+do it. It needs an API key with the permission `CAN_MANAGE_WEBHOOKS`, the
+read permission of each event it wants (`CAN_GET_ARTICLE` for
+`article.published`, and so on; the Events page lists them), and
+`CAN_GET_USER` if messages should carry names and email addresses. Keys are
+created in the editor under **Settings → API Keys**.
+
+```http
+POST /webhooks/subscriptions HTTP/1.1
+Host: api.example.ch
+Authorization: Bearer wep_…
+Content-Type: application/json
+
+{"targetUrl":"https://hooks.example.com/abc","eventType":"article.published","includePersonalData":false}
+```
+
+```http
+HTTP/1.1 201 Created
+
+{"id":"ep_0193a1c2…","secret":"whsec_…"}
+```
+
+- One subscription carries one event type. Subscribe once per type.
+- `secret` is the signing secret. It is returned here and never again.
+- `DELETE /webhooks/subscriptions/<id>` removes the subscription and answers
+  `204`. A key can only remove what it registered itself; anything else is
+  a `404`.
+- `401`: no key, or one that is unknown, expired, revoked or blocked. `403`:
+  the key lacks a permission, or webhooks are switched off for this
+  publication. `400`: the body or the address is not acceptable; `message`
+  says why.
+- The subscription sends for the key. When the key expires or is revoked, or
+  loses a permission the subscription needs, sending is paused until someone
+  resumes it in the editor. Nothing is kept for it in the meantime.
+
+Two GraphQL queries on the same API, with the same key, help an integration
+set itself up. Both need `CAN_GET_WEBHOOKS`.
+
+```graphql
+query {
+  webhookConnection { instanceName keyName }
+}
+```
+
+answers only on a We.Publish API where webhooks are on, so it is the check to
+make before storing a key; the two names label the connection.
+
+```graphql
+query {
+  webhookEventSamples(type: "article.published", includePersonalData: false) {
+    id type timestamp data
+  }
+}
+```
+
+returns up to three recent messages of a type as a subscription of this key
+would receive them (`id` is the `webhook-id` header), for mapping fields
+against real data. Only messages that were sent to some webhook can be shown:
+until then it returns one example with the id `msg_example`.

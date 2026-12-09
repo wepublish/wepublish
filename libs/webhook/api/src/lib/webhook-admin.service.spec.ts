@@ -823,6 +823,215 @@ describe('WebhookAdminService', () => {
     });
   });
 
+  describe('instanceName', () => {
+    it.each([
+      ['https://www.example.ch/', 'www.example.ch'],
+      ['https://example.ch:8443/path', 'example.ch:8443'],
+      ['not an address', 'We.Publish'],
+      ['', 'We.Publish'],
+    ])('reads %s as %s', async (websiteUrl, name) => {
+      await boot({ WEBSITE_URL: websiteUrl });
+
+      expect(service.instanceName()).toBe(name);
+    });
+  });
+
+  describe('deleteEndpointOfKey', () => {
+    const ofKey = (apiTokenId: string | null) =>
+      create({}, { ...admin, apiTokenId });
+
+    it('removes an endpoint the key registered', async () => {
+      const { endpoint } = await ofKey('key-1');
+
+      await service.deleteEndpointOfKey(endpoint.id, 'key-1');
+
+      await expect(service.endpoints()).resolves.toEqual([]);
+      expect(db.webhookEndpointSettings.rows).toEqual([]);
+    });
+
+    it.each([
+      ['another key', 'key-2'],
+      ['a person in the editor', null],
+    ])('does not know an endpoint set up by %s', async (_who, apiTokenId) => {
+      const { endpoint } = await ofKey(apiTokenId);
+
+      await expect(
+        service.deleteEndpointOfKey(endpoint.id, 'key-1')
+      ).rejects.toThrow(NotFoundException);
+      await expect(service.endpoints()).resolves.toHaveLength(1);
+    });
+
+    it('does not know an endpoint that is gone', async () => {
+      await expect(
+        service.deleteEndpointOfKey('ep_missing', 'key-1')
+      ).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('eventSamples', () => {
+    /** A real message of the type, sent to every endpoint that listens. */
+    const happen = async (
+      type: 'article.published' | 'user.created',
+      data: Record<string, unknown>,
+      key: string
+    ) =>
+      module
+        .get(WebhookSender)
+        .dispatch(type, data as never, { dedupeKey: `${type}:${key}` });
+
+    const article = (articleId: string) => ({
+      ...WEBHOOK_EVENTS['article.published'].example,
+      articleId,
+    });
+    const signedUp = {
+      ...WEBHOOK_EVENTS['user.created'].example,
+      userId: 'reader',
+    };
+
+    it('returns the three newest messages of the type as they were sent, without test events', async () => {
+      const { endpoint } = await create({
+        eventTypes: ['article.published', 'page.published'],
+      });
+
+      for (const [index, id] of ['a1', 'a2', 'a3', 'a4'].entries()) {
+        await happen('article.published', article(id), id);
+        await settled(endpoint.id, index + 1);
+      }
+
+      await service.sendTestEvent(endpoint.id, 'article.published');
+      await service.sendTestEvent(endpoint.id, 'page.published');
+      await settled(endpoint.id, 6);
+
+      const samples = await service.eventSamples(
+        'article.published',
+        false,
+        editor
+      );
+
+      expect(samples.map(({ data }) => data['articleId'])).toEqual([
+        'a4',
+        'a3',
+        'a2',
+      ]);
+      expect(samples[0]).toEqual({
+        id: received[3].headers['webhook-id'],
+        type: 'article.published',
+        timestamp: JSON.parse(received[3].body).timestamp,
+        data: article('a4'),
+      });
+    });
+
+    it('falls back to the catalogue example while nothing was sent', async () => {
+      await expect(
+        service.eventSamples('article.published', false, editor)
+      ).resolves.toEqual([
+        {
+          id: 'msg_example',
+          type: 'article.published',
+          timestamp: expect.stringMatching(/^\d{4}-\d\d-\d\dT.*Z$/),
+          data: WEBHOOK_EVENTS['article.published'].example,
+        },
+      ]);
+    });
+
+    describe('with personal data', () => {
+      const reader = {
+        firstName: 'Ada',
+        name: 'Lovelace',
+        email: 'ada@example.test',
+      };
+
+      beforeEach(() => {
+        db.user.add({ id: 'reader', ...reader });
+      });
+
+      it('shows one fact once, though it went out in both forms', async () => {
+        const thin = await create({ eventTypes: ['user.created'] });
+        const personal = await create({
+          url: `${base}/personal`,
+          eventTypes: ['user.created'],
+          includePersonalData: true,
+        });
+
+        await happen('user.created', signedUp, 'reader');
+        await settled(thin.endpoint.id);
+        await settled(personal.endpoint.id);
+
+        const withData = await service.eventSamples('user.created', true, admin);
+        const without = await service.eventSamples(
+          'user.created',
+          false,
+          admin
+        );
+
+        expect(withData.map(({ data }) => data)).toEqual([
+          { ...signedUp, user: reader },
+        ]);
+        expect(without.map(({ data }) => data)).toEqual([signedUp]);
+      });
+
+      it('adds name and email to a message that went out without them', async () => {
+        const { endpoint } = await create({ eventTypes: ['user.created'] });
+
+        await happen('user.created', signedUp, 'reader');
+        await settled(endpoint.id);
+
+        const [sample] = await service.eventSamples('user.created', true, admin);
+
+        expect(sample.data).toEqual({ ...signedUp, user: reader });
+      });
+
+      it('leaves name and email out of a message that went out with them', async () => {
+        const { endpoint } = await create({
+          eventTypes: ['user.created'],
+          includePersonalData: true,
+        });
+
+        await happen('user.created', signedUp, 'reader');
+        await settled(endpoint.id);
+
+        const [sample] = await service.eventSamples(
+          'user.created',
+          false,
+          admin
+        );
+
+        expect(sample.data).toEqual(signedUp);
+      });
+
+      it('shows the personal fields in the fallback example too', async () => {
+        const [sample] = await service.eventSamples('user.created', true, admin);
+
+        expect(sample.data).toEqual({
+          ...WEBHOOK_EVENTS['user.created'].example,
+          user: {
+            firstName: expect.any(String),
+            name: expect.any(String),
+            email: expect.stringContaining('@'),
+          },
+        });
+      });
+    });
+
+    it('refuses a type the caller may not read', async () => {
+      await expect(
+        service.eventSamples('subscription.created', false, editor)
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('refuses personal data to a caller who may not read users', async () => {
+      await expect(
+        service.eventSamples('article.published', true, editor)
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('refuses a type that does not exist', async () => {
+      await expect(
+        service.eventSamples('article.exploded', false, admin)
+      ).rejects.toThrow(BadRequestException);
+    });
+  });
+
   describe('endpoints', () => {
     it('lists the newest first', async () => {
       const first = await create();

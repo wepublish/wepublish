@@ -152,7 +152,7 @@ export class WebhookSender {
    * Name and email of the user the event is about. Stored with the message
    * for as long as the delivery log keeps it (`WEBHOOK_RETENTION_DAYS`).
    */
-  private async withPersonalData(data: Record<string, unknown>) {
+  async withPersonalData(data: Record<string, unknown>) {
     return typeof data['userId'] === 'string' ?
         {
           ...data,

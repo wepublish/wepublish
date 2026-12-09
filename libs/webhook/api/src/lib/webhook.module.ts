@@ -5,6 +5,7 @@ import { fromPrisma, PostgresOutboxStore } from '@nestjs/outbox/postgres';
 import { WebhooksModule, WebhooksStorage } from '@nestjs/webhooks';
 import { PostgresWebhookStore } from '@nestjs/webhooks/postgres';
 import { PrismaClient } from '@prisma/client';
+import { AuditLogModule } from '@wepublish/audit-log/api';
 import { PrismaModule } from '@wepublish/nest-modules';
 import { WebhookAccessTransport } from './webhook-access.transport';
 import { WebhookAdminService } from './webhook-admin.service';
@@ -13,6 +14,10 @@ import { WebhookEndpointAccess } from './webhook-endpoint-access';
 import { WebhookNotifier } from './webhook-notifier';
 import { WebhookRetentionService } from './webhook-retention.service';
 import { WebhookSender } from './webhook-sender';
+import {
+  WebhookApiKeyGuard,
+  WebhookSubscriptionController,
+} from './webhook-subscription.controller';
 import { WebhookResolver } from './webhook.resolver';
 
 /** What the transport injects; `WebhooksModule` imports it for that. */
@@ -48,6 +53,7 @@ class WebhookAccessModule {}
   imports: [
     PrismaModule,
     ConfigModule,
+    AuditLogModule,
     WebhookAccessModule,
     OutboxModule.forRootAsync({
       useFactory: () => ({ allowInMemoryStorage: inMemoryStorage() }),
@@ -58,7 +64,9 @@ class WebhookAccessModule {}
       useFactory: () => webhooksOptions(),
     }),
   ],
+  controllers: [WebhookSubscriptionController],
   providers: [
+    WebhookApiKeyGuard,
     WebhookSender,
     WebhookRetentionService,
     WebhookAdminService,
