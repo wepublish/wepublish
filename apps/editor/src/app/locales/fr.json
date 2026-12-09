@@ -1171,6 +1171,7 @@
       },
       "collab": {
         "editing": "{{names}} modifie ce champ",
+        "more": "Afficher {{count}} de plus",
         "present": "Modifient aussi : {{names}}",
         "unavailable": "Collaboration en direct indisponible"
       }

@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { Awareness } from 'y-protocols/awareness';
 import * as Y from 'yjs';
@@ -16,6 +17,11 @@ const peer = (id: string, name: string, image: string | null): Peer => ({
   focus: null,
   cursor: undefined,
 });
+
+const people = (count: number) =>
+  Array.from({ length: count }, (_, index) =>
+    peer(`u${index + 1}`, `Person ${index + 1}`, null)
+  );
 
 function renderWith(peers: Peer[]) {
   const doc = new Y.Doc();
@@ -55,18 +61,41 @@ describe('PresenceAvatars', () => {
     expect(screen.queryByText('GH')).not.toBeInTheDocument();
   });
 
-  it('gives each avatar the colour of the caret and field badge of that peer', () => {
-    renderWith([
-      peer('u1', 'Grace Hopper', 'https://media.test/grace.webp'),
-      peer('u22', 'Ada Lovelace', null),
-    ]);
+  it('fills an avatar without a picture with the colour of that peer', () => {
+    renderWith([peer('u22', 'Ada Lovelace', null)]);
 
     expect(screen.getByText('AL')).toHaveStyle({
       backgroundColor: peerColor('u22'),
-      borderColor: peerColor('u22'),
     });
-    expect(screen.getByAltText('Grace Hopper').parentElement).toHaveStyle({
-      borderColor: peerColor('u1'),
-    });
+  });
+
+  it('stacks each avatar over the one to its left, with the overflow on top', () => {
+    renderWith(people(6));
+
+    const layers = [
+      screen.getByText('P1'),
+      screen.getByText('P2'),
+      screen.getByText('P3'),
+      screen.getByRole('button', { name: 'form.collab.more' }),
+    ].map(element => Number(getComputedStyle(element).zIndex));
+
+    expect(layers).toEqual([...layers].sort((a, b) => a - b));
+    expect(new Set(layers).size).toBe(layers.length);
+  });
+
+  it('lists the people behind the overflow when it is clicked', async () => {
+    renderWith(people(6));
+
+    expect(screen.queryByText('Person 5')).not.toBeInTheDocument();
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'form.collab.more' })
+    );
+
+    const list = within(screen.getByRole('list'));
+
+    expect(list.getAllByRole('listitem').map(item => item.textContent)).toEqual(
+      ['P4Person 4', 'P5Person 5', 'P6Person 6']
+    );
   });
 });

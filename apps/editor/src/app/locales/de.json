@@ -1171,6 +1171,7 @@
       },
       "collab": {
         "editing": "{{names}} bearbeitet dieses Feld",
+        "more": "{{count}} weitere anzeigen",
         "present": "Ebenfalls am Bearbeiten: {{names}}",
         "unavailable": "Live-Zusammenarbeit nicht verfügbar"
       }
