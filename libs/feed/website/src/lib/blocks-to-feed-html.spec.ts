@@ -5,15 +5,28 @@ import {
   mockImage,
   mockImageBlock,
   mockQuoteBlock,
+  mockRichTextAllNodes,
   mockRichTextBlock,
   mockRichTextParagraph,
   mockTitleBlock,
 } from '@wepublish/mocks/website';
+import type { RichtextJSONDocument } from '@wepublish/richtext';
 
 import { blocksToFeedHtml } from './blocks-to-feed-html';
 
 const richText = (text: string) =>
   mockRichTextBlock({ richText: mockRichTextParagraph(text) });
+
+const paragraph = (
+  attrs: Record<string, unknown>,
+  ...content: Array<Record<string, unknown>>
+) =>
+  mockRichTextBlock({
+    richText: {
+      type: 'doc',
+      content: [{ type: 'paragraph', attrs, content }],
+    } as RichtextJSONDocument,
+  });
 
 const image = mockImage({
   m: 'https://media.test/800.webp',
@@ -95,6 +108,86 @@ describe('blocksToFeedHtml', () => {
     expect(
       await blocksToFeedHtml([mockImageBlock({ image: null, caption: null })])
     ).toBe('');
+  });
+
+  it('serialises every node the editor can write', async () => {
+    const allNodes = mockRichTextAllNodes();
+    const editorNodes = {
+      ...allNodes,
+      content: allNodes.content?.filter(node => node.type !== 'image'),
+    } as RichtextJSONDocument;
+
+    expect(
+      await blocksToFeedHtml([mockRichTextBlock({ richText: editorNodes })])
+    ).toBe(
+      '<h2 data-id="all-nodes">Every node</h2>' +
+        '<p>First line<br>Second line</p>' +
+        '<ul><li><p>Bullet one</p></li><li><p>Bullet two</p></li></ul>' +
+        '<ol><li><p>Step one</p></li><li><p>Step two</p></li></ol>' +
+        '<blockquote><p>A quote</p></blockquote>' +
+        '<pre><code>const answer = 42;</code></pre>' +
+        '<table style="min-width: 50px;"><colgroup><col style="min-width: 25px;"><col style="min-width: 25px;"></colgroup>' +
+        '<tbody><tr><th><p>Name</p></th><th><p>Value</p></th></tr>' +
+        '<tr><td><p>Answer</p></td><td><p>42</p></td></tr></tbody></table>'
+    );
+  });
+
+  it('keeps a mark open across the text pieces it spans', async () => {
+    expect(
+      await blocksToFeedHtml([
+        paragraph(
+          { textAlign: null },
+          { type: 'text', text: 'bold ', marks: [{ type: 'bold' }] },
+          {
+            type: 'text',
+            text: 'both',
+            marks: [{ type: 'bold' }, { type: 'italic' }],
+          },
+          { type: 'text', text: ' plain' }
+        ),
+      ])
+    ).toBe('<p><strong>bold <em>both</em></strong> plain</p>');
+  });
+
+  it('writes inline styles the way a browser does', async () => {
+    expect(
+      await blocksToFeedHtml([
+        paragraph(
+          { textAlign: 'center' },
+          {
+            type: 'text',
+            text: 'red',
+            marks: [{ type: 'textStyle', attrs: { color: '#ff0000' } }],
+          }
+        ),
+      ])
+    ).toBe(
+      '<p style="text-align: center;"><span style="color: #ff0000;">red</span></p>'
+    );
+  });
+
+  it('escapes the text and attributes of rich text', async () => {
+    expect(
+      await blocksToFeedHtml([
+        paragraph(
+          { textAlign: null },
+          { type: 'text', text: 'Tom & <b>Jerry</b>\u00a0' },
+          {
+            type: 'text',
+            text: 'link',
+            marks: [
+              {
+                type: 'link',
+                attrs: { href: 'https://example.com/?a=1&b="<2>"' },
+              },
+            ],
+          }
+        ),
+      ])
+    ).toBe(
+      '<p>Tom &amp; &lt;b&gt;Jerry&lt;/b&gt;&nbsp;' +
+        '<a target="_blank" rel="noopener noreferrer nofollow" href="https://example.com/?a=1&amp;b=&quot;<2>&quot;">link</a></p>'
+    );
   });
 
   it('escapes text it writes itself', async () => {

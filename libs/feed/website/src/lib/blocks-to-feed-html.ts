@@ -1,33 +1,35 @@
-import { generateHTML } from '@tiptap/html';
+import { getSchema } from '@tiptap/core';
+import { DOMSerializer, Node } from '@tiptap/pm/model';
 import type { RichtextJSONDocument } from '@wepublish/richtext';
 import { FeedArticleFragment, FeedImageFragment } from '@wepublish/website/api';
+import { htmlStringDocument } from './html-string-document';
 
 export type FeedBlock = FeedArticleFragment['latest']['blocks'][number];
 type FeedFlexBlock = Extract<FeedBlock, { __typename: 'FlexBlock' }>;
 type NestedFeedBlock = FeedFlexBlock['blocks'][number]['block'];
 type AnyFeedBlock = FeedBlock | NonNullable<NestedFeedBlock>;
 
-const nextTurn = () => new Promise<void>(resolve => setImmediate(resolve));
+let renderer: Promise<(document: RichtextJSONDocument) => string> | undefined;
 
-let renderQueue: Promise<void> = Promise.resolve();
+const createRenderer = async () => {
+  const { editorConfig } = await import('@wepublish/richtext/editor/config');
+  const schema = getSchema(editorConfig.extensions ?? []);
+  const serializer = DOMSerializer.fromSchema(schema);
 
-/**
- * `generateHTML` opens a happy-dom window per call and releases it only on a
- * later turn of the event loop. A feed serialises a few hundred documents, so
- * rendering them together keeps every window alive at once and exhausts the
- * heap of a website pod. One process-wide queue renders a document at a time
- * and waits a turn in between, across all feeds being built.
- */
-export const toHtml = (document: RichtextJSONDocument): Promise<string> => {
-  const html = renderQueue.then(async () => {
-    const { editorConfig } = await import('@wepublish/richtext/editor/config');
+  return (json: RichtextJSONDocument) =>
+    String(
+      serializer.serializeFragment(Node.fromJSON(schema, json).content, {
+        document: htmlStringDocument as unknown as Document,
+      })
+    );
+};
 
-    return generateHTML(document, editorConfig.extensions ?? []);
-  });
+export const toHtml = async (
+  document: RichtextJSONDocument
+): Promise<string> => {
+  renderer ??= createRenderer();
 
-  renderQueue = html.then(nextTurn, nextTurn);
-
-  return html;
+  return (await renderer)(document);
 };
 
 const HTML_ENTITIES: Record<string, string> = {

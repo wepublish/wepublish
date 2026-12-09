@@ -2,30 +2,25 @@ import {
   mockRichTextBlock,
   mockRichTextParagraph,
 } from '@wepublish/mocks/website';
+import type { RichtextJSONDocument } from '@wepublish/richtext';
 
 import { blocksToFeedHtml, toHtml } from './blocks-to-feed-html';
 
-/**
- * Stands in for `@tiptap/html`, which opens a happy-dom window per call and
- * only lets go of it on a later turn of the event loop.
- */
-const windows = vi.hoisted(() => ({ open: 0, mostOpen: 0, fail: false }));
+const windows = vi.hoisted(() => ({ opened: 0 }));
 
-vi.mock('@tiptap/html', () => ({
-  generateHTML: () => {
-    windows.open += 1;
-    windows.mostOpen = Math.max(windows.mostOpen, windows.open);
-    setImmediate(() => {
-      windows.open -= 1;
-    });
+vi.mock('happy-dom', async importOriginal => {
+  const actual = await importOriginal<typeof import('happy-dom')>();
 
-    if (windows.fail) {
-      throw new Error('cannot serialise');
-    }
-
-    return '<p>rendered</p>';
-  },
-}));
+  return {
+    ...actual,
+    Window: class extends actual.Window {
+      constructor(...args: ConstructorParameters<typeof actual.Window>) {
+        super(...args);
+        windows.opened += 1;
+      }
+    },
+  };
+});
 
 const article = (richTextBlocks: number) =>
   Array.from({ length: richTextBlocks }, (_, index) =>
@@ -33,42 +28,30 @@ const article = (richTextBlocks: number) =>
   );
 
 describe('blocksToFeedHtml windows', () => {
-  beforeEach(async () => {
-    // The last window of the previous test closes a turn after it resolved.
-    await new Promise(resolve => setImmediate(resolve));
-
-    windows.open = 0;
-    windows.mostOpen = 0;
-    windows.fail = false;
-  });
-
-  it('lets each rich text window close before it opens the next', async () => {
-    const html = await blocksToFeedHtml(article(5));
-
-    expect(html).toBe('<p>rendered</p>'.repeat(5));
-    expect(windows.mostOpen).toBe(1);
-  });
-
-  it('keeps a single window open across feeds rendered at the same time', async () => {
-    await Promise.all([
+  it('renders every document of every feed without a browser window', async () => {
+    const feeds = await Promise.all([
       blocksToFeedHtml(article(4)),
       blocksToFeedHtml(article(4)),
       blocksToFeedHtml(article(4)),
     ]);
 
-    expect(windows.mostOpen).toBe(1);
+    expect(feeds).toEqual(
+      Array(3).fill('<p>Block 0</p><p>Block 1</p><p>Block 2</p><p>Block 3</p>')
+    );
+    expect(windows.opened).toBe(0);
   });
 
   it('keeps rendering after a document that cannot be serialised', async () => {
-    windows.fail = true;
-    await expect(toHtml(mockRichTextParagraph('Broken'))).rejects.toThrow(
-      'cannot serialise'
-    );
+    await expect(
+      toHtml({
+        type: 'doc',
+        content: [{ type: 'no-such-node' }],
+      } as unknown as RichtextJSONDocument)
+    ).rejects.toThrow('no-such-node');
 
-    windows.fail = false;
     expect(await blocksToFeedHtml(article(2))).toBe(
-      '<p>rendered</p>'.repeat(2)
+      '<p>Block 0</p><p>Block 1</p>'
     );
-    expect(windows.mostOpen).toBe(1);
+    expect(windows.opened).toBe(0);
   });
 });
