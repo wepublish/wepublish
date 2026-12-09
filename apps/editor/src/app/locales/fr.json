@@ -1,5 +1,20 @@
 {
   "translation": {
+    "ruleBuilder": {
+      "group": "Groupe de règles",
+      "condition": "Condition",
+      "combinator": "Combinaison",
+      "allOf": "Toutes les conditions",
+      "anyOf": "Au moins une condition",
+      "noneOf": "Aucune des conditions",
+      "field": "Champ",
+      "operator": "Comparaison",
+      "values": "Valeurs",
+      "addCondition": "Ajouter une condition",
+      "addGroup": "Ajouter un groupe",
+      "removeCondition": "Supprimer la condition",
+      "removeGroup": "Supprimer le groupe"
+    },
     "send": "Envoyer",
     "ok": "OK",
     "actionMail": {
@@ -424,6 +439,16 @@
         "chooseComments": "Choisir des commentaires"
       },
       "teaserList": {
+        "rules": {
+          "label": "Règles supplémentaires",
+          "info": "Les teasers doivent respecter ces règles en plus des tags ci-dessus.",
+          "tags": "Tags",
+          "article": "Article",
+          "hasAnyOf": "a au moins un de",
+          "hasNoneOf": "n’a aucun de",
+          "isOneOf": "est l’un de",
+          "isNotOneOf": "n’est aucun de"
+        },
         "label": "Liste de teasers",
         "teasers": "Teasers chargés : {{count}}",
         "teaserType": "Chargement des teasers de type {{teaserType}}",

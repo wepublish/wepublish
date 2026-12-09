@@ -2451,6 +2451,13 @@ input IFrameBlockInput {
   width: Int
 }
 
+"""Compares an id. A subset of Prisma's StringFilter."""
+input IdFilter {
+  equals: String
+  in: [String!]
+  notIn: [String!]
+}
+
 type Image implements HasOptionalPeerLc {
   createdAt: DateTime!
   description: String
@@ -7864,6 +7871,22 @@ type Registration {
   user: SensitiveDataUser!
 }
 
+"""Compares the id of a related record."""
+input RelatedIdWhere {
+  id: IdFilter!
+}
+
+"""
+Filters on a list of related records. A subset of Prisma's ListRelationFilter.
+"""
+input RelatedIdsFilter {
+  """No related record matches."""
+  none: RelatedIdWhere
+
+  """At least one related record matches."""
+  some: RelatedIdWhere
+}
+
 type RemotePeerProfile {
   callToActionImage: PeerImage
   callToActionImageID: String
@@ -8922,10 +8945,20 @@ type TeaserListBlock implements BaseBlock {
 type TeaserListBlockFilter {
   tagObjects: [Tag!]!
   tags: [String!]
+
+  """
+  Rules in the shape of TeaserWhereInput. They must hold together with tags. Only teaser lists of articles have them.
+  """
+  where: JSONObject
 }
 
 input TeaserListBlockFilterInput {
   tags: [String!] = []
+
+  """
+  Rules that must hold together with tags. Only teaser lists of articles accept them.
+  """
+  where: TeaserWhereInput
 }
 
 input TeaserListBlockInput {
@@ -9031,6 +9064,23 @@ enum TeaserType {
   Custom
   Event
   Page
+}
+
+input TeaserWhereInput {
+  """All of these conditions must match."""
+  AND: [TeaserWhereInput!]
+
+  """None of these conditions may match."""
+  NOT: [TeaserWhereInput!]
+
+  """At least one of these conditions must match."""
+  OR: [TeaserWhereInput!]
+
+  """The id of the article."""
+  id: IdFilter
+
+  """The tags of the article."""
+  tags: RelatedIdsFilter
 }
 
 type TikTokVideoBlock implements BaseBlock {

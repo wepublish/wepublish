@@ -138,6 +138,14 @@ export class ArticleListArgs {
 }
 ```
 
+Filter rules with `AND`/`OR`/`NOT` are built from `@wepublish/utils/api`:
+`LogicalWhere(Fields, 'XWhereInput')` for the input type, `defineWhere(fields,
+{ nothing: { id: { in: [] } } })` to compile it to Prisma (`IdFilter`,
+`RelatedIdsFilter` for fields). They read like Prisma's (empty `OR` or `in`
+match nothing), never emit `{}` into an `AND`/`OR` list, and leave out `every`.
+So far only article teaser lists take them (`TeaserWhereInput`; `ArticleFilter.where`
+is not on the public `articles` query), and `mapBlockUnionMap` refuses them elsewhere.
+
 ## React
 
 Styling, forms, i18n and Website Builder rules are in

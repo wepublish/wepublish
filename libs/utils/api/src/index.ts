@@ -22,3 +22,7 @@ export * from './lib/graphql/date-comparison';
 export * from './lib/graphql/slug';
 export * from './lib/graphql/color.scalar';
 export * from './lib/graphql/node-apollo.driver';
+export * from './lib/graphql/where/define-where';
+export * from './lib/graphql/where/id-filter';
+export * from './lib/graphql/where/related-ids-filter';
+export * from './lib/graphql/where/logical-where';

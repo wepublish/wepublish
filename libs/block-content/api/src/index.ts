@@ -36,6 +36,7 @@ export * from './lib/timing/displayed-blocks';
 export * from './lib/teaser/teaser-flex.model';
 export * from './lib/teaser/teaser-grid.model';
 export * from './lib/teaser/teaser-list.model';
+export * from './lib/teaser/teaser-where.model';
 export * from './lib/teaser/teaser.model';
 export * from './lib/block-tree/block-tree-loader';
 
