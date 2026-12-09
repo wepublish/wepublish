@@ -36,3 +36,64 @@ describe('mapBlockUnionMap', () => {
     ).toThrow(BadRequestException);
   });
 });
+
+describe('mapBlockUnionMap filter rules', () => {
+  const where = { tags: { some: { id: { in: ['tag-1'] } } } };
+  const tooDeep = {
+    AND: [{ OR: [{ NOT: [{ AND: [{ id: { in: ['item-1'] } }] }] }] }],
+  };
+  const teaserList = (rules: unknown, teaserType = 'article') =>
+    ({
+      teaserList: {
+        teaserType,
+        filter: { tags: [], where: rules },
+      },
+    }) as unknown as BlockContentInput;
+  const teaserSlots = (rules: unknown) =>
+    ({
+      teaserSlots: {
+        slots: [],
+        autofillConfig: {
+          enabled: true,
+          teaserType: 'article',
+          filter: { tags: [], where: rules },
+        },
+      },
+    }) as unknown as BlockContentInput;
+
+  it('keeps the rules of a teaser list', () => {
+    expect(mapBlockUnionMap(teaserList(where))).toMatchObject({
+      filter: { where },
+    });
+  });
+
+  it('rejects teaser list rules beyond the limits', () => {
+    expect(() => mapBlockUnionMap(teaserList(tooDeep))).toThrow(
+      BadRequestException
+    );
+  });
+
+  it('accepts teaser lists of other types as long as they have no rules', () => {
+    expect(mapBlockUnionMap(teaserList(null, 'page'))).toMatchObject({
+      teaserType: 'page',
+    });
+  });
+
+  it('rejects rules on teaser lists of pages and events, which do not apply them yet', () => {
+    expect(() => mapBlockUnionMap(teaserList(where, 'page'))).toThrow(
+      'Filter rules only apply to teaser lists of articles.'
+    );
+    expect(() => mapBlockUnionMap(teaserList(where, 'event'))).toThrow(
+      BadRequestException
+    );
+  });
+
+  it('rejects rules on teaser slot autofill, which does not apply them yet', () => {
+    expect(mapBlockUnionMap(teaserSlots(null))).toMatchObject({
+      autofillConfig: { enabled: true },
+    });
+    expect(() => mapBlockUnionMap(teaserSlots(where))).toThrow(
+      'Filter rules only apply to teaser lists of articles.'
+    );
+  });
+});

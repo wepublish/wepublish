@@ -220,6 +220,49 @@ describe('ArticleService', () => {
         ],
       });
     });
+
+    it('should add the where rules so that they must hold together with the other filters', () => {
+      expect(
+        createArticleFilter({
+          tags: ['tag-1'],
+          where: {
+            OR: [
+              { tags: { some: { id: { in: ['tag-2'] } } } },
+              { id: { in: ['article-1'] } },
+            ],
+            NOT: [{ tags: { some: { id: { equals: 'tag-3' } } } }],
+          },
+        })
+      ).toEqual({
+        AND: [
+          { tags: { some: { tagId: { in: ['tag-1'] } } } },
+          {
+            AND: [
+              {
+                OR: [
+                  { tags: { some: { tagId: { in: ['tag-2'] } } } },
+                  { id: { in: ['article-1'] } },
+                ],
+              },
+              { NOT: [{ tags: { some: { tagId: { equals: 'tag-3' } } } }] },
+            ],
+          },
+          { hidden: false },
+        ],
+      });
+    });
+
+    it('should ignore where rules without conditions', () => {
+      expect(createArticleFilter({ where: { AND: [{}], NOT: [] } })).toEqual({
+        AND: [{ hidden: false }],
+      });
+    });
+
+    it('should match no article for an empty OR, like Prisma', () => {
+      expect(createArticleFilter({ where: { OR: [] } })).toEqual({
+        AND: [{ id: { in: [] } }, { hidden: false }],
+      });
+    });
   });
 
   it('should query articles based on full text search', async () => {

@@ -23,6 +23,7 @@ import {
   TeaserSlotsAutofillConfigInput,
   TeaserSlotType,
   TeaserType,
+  TeaserWhereInput,
 } from '@wepublish/editor/api';
 import type { RichtextJSONDocument } from '@wepublish/richtext';
 import nanoid from 'nanoid';
@@ -415,6 +416,7 @@ export interface TeaserListBlockValue extends BaseBlockValue {
   filter: {
     tags?: string[] | null;
     tagObjects: Pick<FullTagFragment, 'id' | 'tag'>[];
+    where?: TeaserWhereInput | null;
   };
   teaserType: TeaserType;
   skip: number;
@@ -969,6 +971,9 @@ function mapBlockValueToContentInput(block: BlockValue): BlockContentInput {
           title: block.value.title,
           filter: {
             tags: block.value.filter.tags || [],
+            ...(block.value.filter.where && {
+              where: block.value.filter.where,
+            }),
           },
           take: block.value.take,
           skip: block.value.skip,
@@ -1511,7 +1516,10 @@ function mapQueryBlockToBlockValue(
           title: block.title,
           disabled: block.disabled,
           blockStyle: block.blockStyle,
-          filter: block.filter,
+          filter: {
+            ...block.filter,
+            where: block.filter.where as TeaserWhereInput | null | undefined,
+          },
           skip: block.skip ?? 0,
           take: block.take ?? 6,
           sort: block.sort,
