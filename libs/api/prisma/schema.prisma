@@ -1308,10 +1308,16 @@ model Subscription {
   monthlyAmount      Float
   autoRenew          Boolean
   startsAt           DateTime                  @db.Timestamptz(3)
-  /// The first printed issue is the first one shipped on or after this Zurich
-  /// day («Abo-Start»): the ship day of the issue the reader chose, or the day
-  /// after it for the next one. Null: no choice, every issue from startsAt.
+  /// Deprecated, no longer read or written: «Abo-Start» as a day. Replaced by
+  /// firstPrintIssue; dropped once every instance runs the new code.
   firstPrintIssueFrom DateTime?                @db.Date
+  /// «Abo-Start»: the printed issue the subscription starts with, or with
+  /// firstPrintIssueAfter the one it follows (the reader chose the upcoming
+  /// issue before staff created it). Null: no choice, every issue from startsAt.
+  firstPrintIssue      PrintIssue?             @relation("SubscriptionFirstPrintIssue", fields: [firstPrintIssueId], references: [id], onDelete: Restrict)
+  firstPrintIssueId    String?
+  /// The subscription starts with the issue shipped after firstPrintIssue.
+  firstPrintIssueAfter Boolean                 @default(false)
   paidUntil          DateTime?                 @db.Timestamptz(3)
   periods            SubscriptionPeriod[]
   properties         Json                      @default("[]")
@@ -1349,6 +1355,7 @@ model Subscription {
 
   @@index([userID])
   @@index([memberPlanID, createdAt, id])
+  @@index([firstPrintIssueId])
   @@map("subscriptions")
 }
 
@@ -1802,6 +1809,9 @@ model SubscriptionInterval {
   mailTemplateId     String?
   /// Users in letter mode get this event printed; everyone else still gets the mail.
   sendAsLetter       Boolean           @default(false)
+  /// RENEWAL_FAILED only: a failed renewal is charged again every night; the message about it is repeated every so many days on this channel. Null sends it once per invoice.
+  mailRepeatDays     Int?              @db.SmallInt
+  letterRepeatDays   Int?              @db.SmallInt
 
   subscriptionFlow   SubscriptionFlow @relation(fields: [subscriptionFlowId], references: [id], onDelete: Cascade)
   subscriptionFlowId String
@@ -1856,11 +1866,6 @@ model MailTemplate {
   letterAppendixId String?
   letterAppendix   Document? @relation(fields: [letterAppendixId], references: [id], onDelete: SetNull)
 
-  // Word documents filled in with the same placeholders, converted to pdf and
-  // attached to every mail sent from this template, or printed after the
-  // letter pages.
-  attachments MailTemplateAttachment[]
-
   subscriptionIntervals SubscriptionInterval[]
 
   userFlowMails UserFlowMail[]
@@ -1901,32 +1906,46 @@ model MailTemplateVariant {
   textContent String?
 
   // Letter only: the letter says what the email says. Subject and body are
-  // then read from the mail variant; layout and appendix stay the letter's.
+  // then read from the mail variant; the layout stays the letter's.
   sameAsMail Boolean @default(false)
 
   // Letter only. Stationery the letter is set on; null means the default.
   letterLayout   LetterLayout? @relation(fields: [letterLayoutId], references: [id])
   letterLayoutId String?
 
-  // Letter only. Uploaded pdf printed after the letter pages (e.g. a static QR-bill).
+  // The single pdf a letter printed after its pages before a version had a
+  // list of documents. No code reads or writes it any more: the migration
+  // that introduced the list moved it there, and a follow-up migration drops
+  // it.
   letterAppendix   Document? @relation(fields: [letterAppendixId], references: [id], onDelete: SetNull)
   letterAppendixId String?
+
+  // Uploaded documents that go with this version, in their order: an email
+  // carries them as attachments, a letter prints them after its pages. A
+  // Word document is filled in with the placeholders and converted to pdf, a
+  // pdf goes as it is.
+  attachments MailTemplateAttachment[]
+
+  // Letter only, and only read while `sameAsMail`: the letter keeps its own
+  // documents. Without it a letter that says what the email says also prints
+  // what the email attaches.
+  ownAttachments Boolean @default(false)
 
   @@unique([templateId, channel])
   @@map("mail_templates.variants")
 }
 
-// One Word document attached to a mail template, at its place in the list.
-// A document still attached cannot be deleted: a mail would otherwise lose
-// it without anyone noticing.
+// One document that goes with a version of a mail template, at its place in
+// the list. A document still attached cannot be deleted: a mail or a letter
+// would otherwise lose it without anyone noticing.
 model MailTemplateAttachment {
-  mailTemplateId String
-  mailTemplate   MailTemplate @relation(fields: [mailTemplateId], references: [id], onDelete: Cascade)
-  documentId     String
-  document       Document     @relation(fields: [documentId], references: [id], onDelete: Restrict)
-  position       Int
+  variantId  String
+  variant    MailTemplateVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  documentId String
+  document   Document            @relation(fields: [documentId], references: [id], onDelete: Restrict)
+  position   Int
 
-  @@id([mailTemplateId, documentId])
+  @@id([variantId, documentId])
   @@index([documentId])
   @@map("mail_template_attachments")
 }
@@ -2565,6 +2584,7 @@ model SettingPaymentProvider {
   bexio_countryId                           Int?
   bexio_invoiceTemplateNewMembership        String?
   bexio_invoiceTemplateRenewalMembership    String?
+  bexio_invoiceTemplateAbroad               String?
   bexio_unitId                              Int?
   bexio_taxId                               Int?
   bexio_accountId                           Int?
@@ -3045,6 +3065,9 @@ enum DeliveryPreferenceOrigin {
   manual
   /// Set by confirming a suggestion; may be suggested back.
   suggestion
+  /// The person asked for this channel; final like `manual`, and a bulk
+  /// switch leaves it alone.
+  userChoice
 }
 
 /// How automated subscription mails reach this user. No row means mail.
@@ -3085,6 +3108,8 @@ model DeliveryModeBulkChange {
   userCount             Int
   changed               Int
   skippedWithoutAddress Int
+  /// People left on the channel they asked for themselves.
+  skippedUserChoice     Int @default(0)
 
   changedByUserId String?
   changedBy       User?   @relation("DeliveryModeBulkChangedBy", fields: [changedByUserId], references: [id], onDelete: SetNull)
@@ -3216,6 +3241,8 @@ model PrintIssue {
 
   deliveries PrintIssueDelivery[]
   recipients PrintIssueRecipient[]
+  /// the subscriptions that start with this issue («Abo-Start»)
+  firstOfSubscriptions Subscription[] @relation("SubscriptionFirstPrintIssue")
 
   @@unique([year, number])
   @@index([issueDate])

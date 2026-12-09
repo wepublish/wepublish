@@ -155,6 +155,8 @@ const makePrisma = () => {
       deleteMany: vi.fn(async () => ({ count: 0 })),
     },
     setting: { findUnique: vi.fn(async () => null) },
+    // the subscriptions that start with an issue («Abo-Start»)
+    subscription: { count: vi.fn(async () => 0) },
     $transaction: vi.fn(async (run: (tx: unknown) => unknown) => run(prisma)),
   };
 
@@ -509,6 +511,19 @@ describe('PrintIssueService', () => {
       ).not.toHaveProperty('pendingRun');
     });
 
+    it('keeps an issue subscriptions start with', async () => {
+      const { service, prisma } = makeService();
+      prisma.subscription.count.mockResolvedValue(2 as never);
+
+      await expect(service.delete('issue-1')).rejects.toThrow(
+        '2 subscriptions start with this issue'
+      );
+      expect(prisma.subscription.count).toHaveBeenCalledWith({
+        where: { firstPrintIssueId: 'issue-1' },
+      });
+      expect(prisma.printIssue.delete).not.toHaveBeenCalled();
+    });
+
     it('deletes an issue only while no list was handed over', async () => {
       const { service, prisma } = makeService();
       prisma.printIssue.findUnique.mockResolvedValue(
@@ -779,6 +794,8 @@ describe('PrintIssueService', () => {
       prisma.printIssueRecipient.findMany.mockResolvedValue([
         { subscriptionId: 's0', bexioInvoiceId: null, bexioContactId: null },
         { subscriptionId: null, bexioInvoiceId: 42, bexioContactId: 7 },
+        // a contact linked to a payer of a contact group: no invoice
+        { subscriptionId: null, bexioInvoiceId: null, bexioContactId: 9 },
       ] as never);
       exporter.compute.mockResolvedValue(exportResult(['Late']));
 
@@ -798,7 +815,7 @@ describe('PrintIssueService', () => {
         evaluateAt: '2027-01-15',
         excludeSubscriptionIds: ['s0'],
         // per invoice and recipient: another recipient of invoice 42 is still due
-        excludeBexioRecipients: ['42:7'],
+        excludeBexioRecipients: ['42:7', 'link:9'],
       });
       expect(run).toMatchObject({
         mode: 'supplement',

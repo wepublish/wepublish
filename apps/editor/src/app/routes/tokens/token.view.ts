@@ -1,4 +1,9 @@
-import { formView, uniqueConstraint } from '@wepublish/form/editor';
+import {
+  bindComponent,
+  formView,
+  MultiSelectField,
+  uniqueConstraint,
+} from '@wepublish/form/editor';
 
 import { tokenSchema } from './token.schema';
 
@@ -8,7 +13,8 @@ export const tokenRoutes = {
 } as const;
 
 export const tokenView = formView(tokenSchema, {
-  sections: [{ fields: ['name'] }],
+  sections: [{ fields: ['name', 'roleIds'] }],
+  fields: { roleIds: { component: bindComponent(MultiSelectField) } },
   serverErrors: [
     {
       match: uniqueConstraint('name'),

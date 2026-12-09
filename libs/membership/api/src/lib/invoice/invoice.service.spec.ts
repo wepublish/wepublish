@@ -386,6 +386,12 @@ async function setupWrite(sellableKind: SellableKind | null) {
       delete: vi.fn().mockResolvedValue({ id: 'inv-1' }),
       update: vi.fn().mockResolvedValue({ id: 'inv-1', items: [] }),
     },
+    // A delete takes the invoice's periods and items along, in one transaction.
+    subscriptionPeriod: { deleteMany: vi.fn().mockResolvedValue({}) },
+    invoiceItem: { deleteMany: vi.fn().mockResolvedValue({}) },
+    $transaction: vi.fn(async (operations: Promise<unknown>[]) =>
+      Promise.all(operations)
+    ),
   };
 
   const module: TestingModule = await Test.createTestingModule({
@@ -420,6 +426,12 @@ describe('InvoiceService.deleteInvoice', () => {
 
     await service.deleteInvoice('inv-1');
 
+    expect(prisma.subscriptionPeriod.deleteMany).toHaveBeenCalledWith({
+      where: { invoiceID: 'inv-1' },
+    });
+    expect(prisma.invoiceItem.deleteMany).toHaveBeenCalledWith({
+      where: { invoiceId: 'inv-1' },
+    });
     expect(prisma.invoice.delete).toHaveBeenCalledWith({
       where: { id: 'inv-1' },
     });

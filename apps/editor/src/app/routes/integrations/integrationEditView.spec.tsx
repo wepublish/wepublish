@@ -173,6 +173,7 @@ const emptyPayment: Omit<PaymentSetting, 'id' | 'name' | 'type'> = {
   bexio_invoiceMailSubjectRenewalMembership: null,
   bexio_invoiceTemplateNewMembership: null,
   bexio_invoiceTemplateRenewalMembership: null,
+  bexio_invoiceTemplateAbroad: null,
   bexio_invoiceTitleNewMembership: null,
   bexio_invoiceTitleRenewalMembership: null,
   bexio_markInvoiceAsOpen: null,
@@ -386,7 +387,9 @@ describe('IntegrationEditView', () => {
 
     await waitFor(() =>
       expect(
-        getFieldByLabel('integrations.trackingPixelSettings.prolitterisPassword')
+        getFieldByLabel(
+          'integrations.trackingPixelSettings.prolitterisPassword'
+        )
       ).toHaveAttribute('placeholder', 'integrations.secretStored')
     );
   });
@@ -432,13 +435,18 @@ describe('IntegrationEditView', () => {
 
     await waitFor(() =>
       expect(updated).toHaveBeenCalledWith(
-        expect.objectContaining({ id: 'google-analytics', hotAndTrending: true })
+        expect.objectContaining({
+          id: 'google-analytics',
+          hotAndTrending: true,
+        })
       )
     );
   });
 
   it('asks a Plausible setting for its site, API key and URL instead of credentials', async () => {
-    const { user } = renderIntegration('/integrations/analytics/edit/plausible');
+    const { user } = renderIntegration(
+      '/integrations/analytics/edit/plausible'
+    );
 
     await waitFor(() =>
       expect(
@@ -498,7 +506,9 @@ describe('IntegrationEditView', () => {
     );
 
     await loaded('integrations.analyticsSettings.property', '123');
-    await user.clear(getFieldByLabel('integrations.analyticsSettings.property'));
+    await user.clear(
+      getFieldByLabel('integrations.analyticsSettings.property')
+    );
     await user.type(
       getFieldByLabel('integrations.analyticsSettings.property'),
       '456'
@@ -548,7 +558,9 @@ describe('IntegrationEditView', () => {
   });
 
   it('saves the challenge keys', async () => {
-    const { user } = renderIntegration('/integrations/challenge/edit/turnstile');
+    const { user } = renderIntegration(
+      '/integrations/challenge/edit/turnstile'
+    );
 
     await loaded('name', 'Turnstile');
     await user.type(
@@ -573,7 +585,9 @@ describe('IntegrationEditView', () => {
   });
 
   it('asks before a new challenge type deletes the stored keys', async () => {
-    const { user } = renderIntegration('/integrations/challenge/edit/turnstile');
+    const { user } = renderIntegration(
+      '/integrations/challenge/edit/turnstile'
+    );
 
     await loaded('name', 'Turnstile');
     await user.click(
@@ -582,7 +596,9 @@ describe('IntegrationEditView', () => {
       })
     );
     await user.click(
-      await screen.findByRole('option', { name: ChallengeProviderType.Hcaptcha })
+      await screen.findByRole('option', {
+        name: ChallengeProviderType.Hcaptcha,
+      })
     );
     await user.click(screen.getByTestId('saveButton'));
 
@@ -652,6 +668,13 @@ describe('IntegrationEditView', () => {
       getFieldByLabel('integrations.paymentSettings.bexioUserId'),
       '{Backspace}42'
     );
+    await user.type(
+      formSectionOf('integrations.paymentSettings.bexioInvoice').getByLabelText(
+        /bexioInvoiceTemplateAbroad/,
+        { selector: 'input' }
+      ),
+      'vorlage-ausland'
+    );
     await user.click(screen.getByTestId('saveButton'));
 
     await waitFor(() =>
@@ -666,6 +689,7 @@ describe('IntegrationEditView', () => {
         bexio_accountId: null,
         bexio_invoiceTemplateNewMembership: null,
         bexio_invoiceTemplateRenewalMembership: null,
+        bexio_invoiceTemplateAbroad: 'vorlage-ausland',
         bexio_invoiceTitleNewMembership: 'Rechnung',
         bexio_invoiceTitleRenewalMembership: null,
         bexio_invoiceMailSubjectNewMembership: null,

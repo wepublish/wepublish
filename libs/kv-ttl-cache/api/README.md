@@ -72,7 +72,9 @@ cached. Data that looks like the serializer's tags is escaped.
 its namespace constants); a `settings:*` namespace or a duplicate throws at
 boot.
 An unlisted namespace stays in process memory, so a new integration is safe by
-default. Sessions (`auth:sessions`, 5 min) are deliberately local: they decide
+default. A value over the 262 144-character share limit stays local even in a
+shared namespace, so `events-import` stores each feed as an id list plus one
+key per event (`loadFeedEvents`). Sessions (`auth:sessions`, 5 min) are deliberately local: they decide
 logins and carry readers' personal data, and website pods use the same
 Dragonfly user.
 

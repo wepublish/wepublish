@@ -15,6 +15,8 @@ import { ExternalAppsDashboard } from '../dashboard/externalAppsDashboard';
 vi.mock('@apollo/client/react', async importOriginal => ({
   ...(await importOriginal<typeof import('@apollo/client/react')>()),
   useQuery: vi.fn(),
+  // The dashboard mints a token when an app is opened; not part of these specs.
+  useMutation: () => [vi.fn(), { loading: false, error: undefined }],
 }));
 
 vi.mock('react-i18next', () => ({

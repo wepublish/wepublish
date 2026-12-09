@@ -298,6 +298,17 @@ export class PrintIssueService {
       );
     }
 
+    // «Abo-Start»: the subscriptions name the issue they start with
+    const starting = await this.prisma.subscription.count({
+      where: { firstPrintIssueId: id },
+    });
+
+    if (starting > 0) {
+      throw new BadRequestException(
+        `${starting} subscriptions start with this issue («Abo-Start»); choose another first issue for them before deleting it.`
+      );
+    }
+
     await this.prisma.printIssue.delete({ where: { id } });
 
     return issue;
@@ -738,9 +749,14 @@ export class PrintIssueService {
       excludeSubscriptionIds: recorded
         .map(row => row.subscriptionId)
         .filter((value): value is string => value !== null),
+      // a contact linked to a payer of a contact group is listed without an invoice
       excludeBexioRecipients: recorded
-        .filter(row => row.bexioInvoiceId !== null)
-        .map(row => `${row.bexioInvoiceId}:${row.bexioContactId}`),
+        .filter(row => row.bexioContactId !== null)
+        .map(row =>
+          row.bexioInvoiceId !== null ?
+            `${row.bexioInvoiceId}:${row.bexioContactId}`
+          : `link:${row.bexioContactId}`
+        ),
     });
     const marker = `Nachlieferung ${batch}`;
 

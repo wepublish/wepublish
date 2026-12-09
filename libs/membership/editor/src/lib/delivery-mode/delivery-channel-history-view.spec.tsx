@@ -162,6 +162,30 @@ describe('DeliveryChannelHistoryView', () => {
     expect(screen.getByText('2')).toBeTruthy();
   });
 
+  it('counts those left on the channel they asked for among the skipped', () => {
+    queries.mockImplementation(name =>
+      name === 'DeliveryModeBulkChanges' ?
+        {
+          data: {
+            deliveryModeBulkChanges: {
+              nodes: [{ ...change, skippedUserChoice: 3 }],
+              totalCount: 1,
+            },
+          },
+          loading: false,
+        }
+      : {}
+    );
+    renderView();
+
+    expect(screen.getByText('5')).toBeTruthy();
+    expect(
+      screen.getByText(
+        'deliveryMode.bulk.history.skippedUserChoice:{"count":3}'
+      )
+    ).toBeTruthy();
+  });
+
   it('pages twenty at a time, newest first', () => {
     totalCount = 45;
     renderView();

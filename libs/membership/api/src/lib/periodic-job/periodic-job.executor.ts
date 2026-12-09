@@ -17,7 +17,10 @@ import {
   BexioContactSyncService,
   SellableReconciliationService,
 } from '@wepublish/payment/api';
-import { describeError } from '@wepublish/utils/api';
+import {
+  describeError,
+  ProviderNotConfiguredError,
+} from '@wepublish/utils/api';
 import { LetterLogSyncService } from '@wepublish/letter/api';
 import type { MailchimpSyncRunResult } from '../mailchimp-sync/mailchimp-sync.service';
 
@@ -231,8 +234,15 @@ export class PeriodicJobExecutor {
         )
       );
     } catch (error) {
-      this.logger.error(`${key} failed during periodic job:`, error);
-      outcome = { status: 'error', error: describeError(error) };
+      if (error instanceof ProviderNotConfiguredError) {
+        // The medium has no such integration, so the step has nothing to do.
+        // A feature a medium does not use must not make its night look bad.
+        this.logger.log(`${key} skipped: ${error.message}`);
+        outcome = { status: 'skipped' };
+      } else {
+        this.logger.error(`${key} failed during periodic job:`, error);
+        outcome = { status: 'error', error: describeError(error) };
+      }
     }
 
     try {

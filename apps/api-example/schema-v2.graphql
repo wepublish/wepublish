@@ -614,6 +614,9 @@ interface BaseToken {
   id: String!
   modifiedAt: DateTime!
   name: String!
+
+  """The user roles whose permissions a request with this token gets."""
+  roleIDs: [String!]!
 }
 
 interface BaseUser {
@@ -1415,6 +1418,11 @@ type DeliveryModeAudiencePreview {
   """How the people split by email segment."""
   segments: [MailSegmentCount!]!
 
+  """
+  People who asked for another channel themselves; a bulk switch leaves them alone.
+  """
+  userChoiceCount: Int!
+
   """People in the audience."""
   userCount: Int!
 
@@ -1438,6 +1446,9 @@ type DeliveryModeBulkChangeModel {
   channel: MailChannel!
   createdAt: DateTime!
   id: String!
+
+  """People left on the channel they asked for themselves."""
+  skippedUserChoice: Int!
   skippedWithoutAddress: Int!
 
   """People the filter matched."""
@@ -1446,6 +1457,9 @@ type DeliveryModeBulkChangeModel {
 
 type DeliveryModeBulkResult {
   changed: Int!
+
+  """People left on the channel they asked for themselves."""
+  skippedUserChoice: Int!
   skippedWithoutAddress: Int!
 }
 
@@ -1455,6 +1469,7 @@ manual: set by an admin, final until an admin changes it. suggestion: set by con
 enum DeliveryPreferenceOrigin {
   manual
   suggestion
+  userChoice
 }
 
 type DeliverySuggestionConfirmAllResult {
@@ -2582,6 +2597,20 @@ input ImportArticleOptions {
   importTags: Boolean
 }
 
+input ImportSubscriptionPeriodInput {
+  """Period amount in cents."""
+  amount: Int!
+  endsAt: DateTime!
+  invoiceDescription: String
+
+  """Whether the invoice for this period was paid."""
+  paid: Boolean!
+
+  """Payment date for a paid period; defaults to the period start."""
+  paidAt: DateTime
+  startsAt: DateTime!
+}
+
 input ImportedEventFilter {
   from: String
   location: String
@@ -3374,10 +3403,6 @@ enum MailTemplateContext {
 }
 
 input MailTemplateInput {
-  """
-  Word documents (.docx) filled in with the same placeholders, converted to pdf and attached to every mail sent from this template, in this order. A printed letter carries them after its pages. Left out, the attachments stay as they are.
-  """
-  attachmentIds: [String!]
   context: MailTemplateContext
   description: String
   name: String!
@@ -3401,14 +3426,14 @@ type MailTemplateMemberPlanModel {
 
 type MailTemplateModel {
   """
-  Word documents (.docx) filled in with the same placeholders, converted to pdf and attached to every mail sent from this template, in this order. A printed letter carries them after its pages.
+  The documents a send of the template on this channel carries, in their order: the version's own, or the email's for a letter that says what the email says and has none of its own.
   """
-  attachmentIds: [String!]!
+  attachmentIds(channel: MailChannel! = mail): [String!]!
 
   """
-  Title, or else the filename, of each attached document, in their order. For the template table.
+  Title, or else the filename, of each document a send on this channel carries, in their order. For the template table.
   """
-  attachmentNames: [String!]!
+  attachmentNames(channel: MailChannel! = mail): [String!]!
 
   """The channels this template is written for, the email first."""
   channels: [MailChannel!]!
@@ -3416,12 +3441,6 @@ type MailTemplateModel {
   description: String
   htmlContent: String! @deprecated(reason: "Use `variants`: a template has a body per channel.")
   id: String!
-  letterAppendixId: String @deprecated(reason: "Use the letter entry of `variants`.")
-
-  """
-  Title, or else the filename, of the pdf printed after the letter pages. Null without one.
-  """
-  letterAppendixName: String
   letterLayoutId: String @deprecated(reason: "Use the letter entry of `variants`.")
 
   """
@@ -3449,15 +3468,14 @@ type MailTemplateModel {
 }
 
 input MailTemplatePreviewInput {
-  """Attachments chosen on the draft, possibly not saved yet."""
+  """
+  Documents chosen on the draft, possibly not saved yet: attached to the email, printed after the letter.
+  """
   attachmentIds: [String!]
 
   """Mail type / context id, e.g. "renewal"."""
   contextId: String!
   htmlContent: String!
-
-  """Uploaded pdf printed after the letter pages, e.g. a QR-bill."""
-  letterAppendixId: String
 
   """Stationery to show a letter preview on; null for the default."""
   letterLayoutId: String
@@ -3469,6 +3487,8 @@ input MailTemplatePreviewInput {
 }
 
 type MailTemplatePreviewModel {
+  """The draft's attachments, in their order."""
+  attachments: [MailSendPreviewAttachment!]!
   html: String!
   subject: String!
   text: String
@@ -3485,12 +3505,18 @@ type MailTemplateSubscriptionOption {
 }
 
 input MailTemplateVariantInput {
+  """
+  Uploaded documents that go with every send of this version, in this order: attached to an email, printed after the pages of a letter. A Word document (.docx) is filled in with the same placeholders and converted to pdf, a pdf goes as it is. Left out, the version's documents stay as they are.
+  """
+  attachmentIds: [String!]
   channel: MailChannel!
   htmlContent: String!
-
-  """Uploaded pdf printed after the letter pages, e.g. a QR-bill."""
-  letterAppendixId: String
   letterLayoutId: String
+
+  """
+  Letter only, with `sameAsMail`: print the documents handed in here instead of the email's. Without it such a letter keeps none of its own.
+  """
+  ownAttachments: Boolean
 
   """
   Letter only: take subject and body from the email version, which the template must have. The subject and body handed in are ignored.
@@ -3502,17 +3528,21 @@ input MailTemplateVariantInput {
 
 """What a template says on one channel."""
 type MailTemplateVariantModel {
+  """
+  This version's own documents, in their order. What a send carries is the template's `attachmentIds` for the channel: a letter that says what the email says takes the email's unless `ownAttachments` is set.
+  """
+  attachmentIds: [String!]!
   channel: MailChannel!
   htmlContent: String!
   id: String!
 
-  """
-  Letter only: uploaded pdf printed after the letter pages, e.g. a QR-bill.
-  """
-  letterAppendixId: String
-
   """Letter only: stationery the letter is set on; null means the default."""
   letterLayoutId: String
+
+  """
+  Letter only, and only read with `sameAsMail`: the letter prints its own documents instead of the email's.
+  """
+  ownAttachments: Boolean!
 
   """
   Letter only: the letter says what the email says. Its own subject and body are empty then; sends read the email version.
@@ -4161,6 +4191,25 @@ type Mutation {
   """
   confirmNotification(itemId: String!, source: NotificationSource!): NotificationConfirmation!
 
+  """
+  Data correction: gives the latest, paid period of a running subscription the periodicity and end it should have had (e.g. a trial that runs as a year), and the subscription the same periodicity. The price of the period stays; paidUntil follows when it was that period's end. Creates, cancels and sends nothing; refuses a subscription with an open invoice.
+  """
+  correctSubscriptionPeriod(
+    """The last day the period really covers."""
+    endsAt: DateTime!
+
+    """
+    The periodicity the period was really sold with. The subscription gets it too.
+    """
+    paymentPeriodicity: PaymentPeriodicity!
+
+    """
+    The period to correct. It has to be the latest one of the subscription.
+    """
+    periodId: String!
+    subscriptionId: String!
+  ): PublicSubscription!
+
   """Creates a new AI provider setting."""
   createAISetting(apiKey: String, id: String!, name: String, systemPrompt: String, type: AIProviderType!, webhookEndpointSecret: String): SettingAIProvider!
 
@@ -4180,6 +4229,11 @@ type Mutation {
     """Base url of the API, used for self hosted instances."""
     url: String
   ): SettingAnalyticsProvider!
+
+  """
+  Runs the invoice creation and charging steps of the daily periodic job on demand, without affecting the job run log. Requires an editor session and is additionally password protected.
+  """
+  createAndChargeInvoices(password: String!): Boolean!
 
   """
   Creates an api token and returns its secret. The secret is shown once and cannot be retrieved again.
@@ -4355,7 +4409,7 @@ type Mutation {
   createPaymentMethod(active: Boolean!, description: String!, gracePeriod: Int!, imageId: String, name: String!, paymentProviderID: String!, slug: Slug!): PaymentMethod!
 
   """Creates a new payment provider setting."""
-  createPaymentProviderSetting(apiKey: String, bexio_accountId: Float, bexio_contactSync: Boolean, bexio_countryId: Float, bexio_invoiceMailBodyNewMembership: String, bexio_invoiceMailBodyRenewalMembership: String, bexio_invoiceMailByWePublish: Boolean, bexio_invoiceMailSubjectNewMembership: String, bexio_invoiceMailSubjectRenewalMembership: String, bexio_invoiceTemplateNewMembership: String, bexio_invoiceTemplateRenewalMembership: String, bexio_invoiceTitleNewMembership: String, bexio_invoiceTitleRenewalMembership: String, bexio_markInvoiceAsOpen: Boolean, bexio_taxId: Float, bexio_testMailbox: String, bexio_unitId: Float, bexio_userId: Float, id: String!, mollie_apiBaseUrl: String, mollie_methods: [PaymentMethodMollie!], name: String, offSessionPayments: Boolean, payrexx_instancename: String, payrexx_pm: [PayrexxPM!], payrexx_psp: [PayrexxPSP!], payrexx_vatrate: String, simulated_declineRenewals: Boolean, stripe_methods: [StripePaymentMethod!], type: PaymentProviderType!, webhookEndpointSecret: String): SettingPaymentProvider!
+  createPaymentProviderSetting(apiKey: String, bexio_accountId: Float, bexio_contactSync: Boolean, bexio_countryId: Float, bexio_invoiceMailBodyNewMembership: String, bexio_invoiceMailBodyRenewalMembership: String, bexio_invoiceMailByWePublish: Boolean, bexio_invoiceMailSubjectNewMembership: String, bexio_invoiceMailSubjectRenewalMembership: String, bexio_invoiceTemplateAbroad: String, bexio_invoiceTemplateNewMembership: String, bexio_invoiceTemplateRenewalMembership: String, bexio_invoiceTitleNewMembership: String, bexio_invoiceTitleRenewalMembership: String, bexio_markInvoiceAsOpen: Boolean, bexio_taxId: Float, bexio_testMailbox: String, bexio_unitId: Float, bexio_userId: Float, id: String!, mollie_apiBaseUrl: String, mollie_methods: [PaymentMethodMollie!], name: String, offSessionPayments: Boolean, payrexx_instancename: String, payrexx_pm: [PayrexxPM!], payrexx_psp: [PayrexxPSP!], payrexx_vatrate: String, simulated_declineRenewals: Boolean, stripe_methods: [StripePaymentMethod!], type: PaymentProviderType!, webhookEndpointSecret: String): SettingPaymentProvider!
 
   """Creates a paywall."""
   createPaywall(active: Boolean!, alternativeSubscribeUrl: String, anyMemberPlan: Boolean!, bypassTokens: [String!]!, circumventDescription: RichText, description: RichText, fadeout: Boolean!, hideContentAfter: Int!, memberPlanIds: [String!]!, name: String, upgradeCircumventDescription: RichText, upgradeDescription: RichText): Paywall!
@@ -4402,9 +4456,14 @@ type Mutation {
     extendable: Boolean!
 
     """
-    «Abo-Start»: the first printed issue is the first one shipped on or after this day.
+    The subscription starts with the issue shipped after firstPrintIssueId: the reader chose the upcoming issue before it was created.
     """
-    firstPrintIssueFrom: DateTime
+    firstPrintIssueAfter: Boolean
+
+    """
+    «Abo-Start»: the printed issue the subscription starts with, or with firstPrintIssueAfter the one it follows.
+    """
+    firstPrintIssueId: String
     memberPlanID: String!
     monthlyAmount: Float!
     paidUntil: DateTime
@@ -4440,7 +4499,23 @@ type Mutation {
   ): [SubscriptionFlowModel!]!
 
   """Create a subscription interval"""
-  createSubscriptionInterval(daysAwayFromEnding: Int, event: SubscriptionEvent!, mailTemplateId: String, sendAsLetter: Boolean, subscriptionFlowId: String!): [SubscriptionFlowModel!]!
+  createSubscriptionInterval(
+    daysAwayFromEnding: Int
+    event: SubscriptionEvent!
+
+    """
+    RENEWAL_FAILED only. Days between two letters about the same failed renewal; null for once only. Left out, a new event starts at once only and an update leaves the value.
+    """
+    letterRepeatDays: Int
+
+    """
+    RENEWAL_FAILED only. Days between two emails about the same failed renewal; null for once only. Left out, a new event starts at 1 and an update leaves the value.
+    """
+    mailRepeatDays: Int
+    mailTemplateId: String
+    sendAsLetter: Boolean
+    subscriptionFlowId: String!
+  ): [SubscriptionFlowModel!]!
 
   """Sets up the sync provider. Only possible while none is configured."""
   createSyncProviderSetting(enabled: Boolean, id: String!, mailchimp_apiKey: String, mailchimp_defaultInterestGroupIds: [String!], mailchimp_extensions: JSONObject, mailchimp_interestGroupMappings: [JSONObject!], mailchimp_listId: String, mailchimp_mergeFieldMappings: [JSONObject!], name: String, type: SyncProviderType!): SettingSyncProvider!
@@ -4449,7 +4524,12 @@ type Mutation {
   createTag(color: Color, description: RichText, main: Boolean! = false, tag: String, type: TagType!): Tag!
 
   """Creates a token and returns it's secret once."""
-  createToken(name: String!): TokenWithSecret!
+  createToken(
+    name: String!
+
+    """User roles for the token. Without roles a token has no permissions."""
+    roleIDs: [String!]
+  ): TokenWithSecret!
 
   """Creates a new tracking pixel setting."""
   createTrackingPixelSetting(id: String!, name: String, prolitteris_memberNr: String, prolitteris_onlyPaidContentAccess: Boolean, prolitteris_password: String, prolitteris_publisherInternalKeyDomain: String, prolitteris_usePublisherInternalKey: Boolean, prolitteris_username: String, type: TrackingPixelProviderType!): SettingTrackingPixelProvider!
@@ -4546,8 +4626,10 @@ type Mutation {
   """Deletes an existing image."""
   deleteImage(id: String!): String!
 
-  """Deletes an existing invoice."""
-  deleteInvoice(id: String!): Invoice!
+  """
+  Deletes an existing invoice. A PAID invoice is billing history and is only deleted with cascade: true (removes its billing period and items along).
+  """
+  deleteInvoice(cascade: Boolean, id: String!): Invoice!
 
   """
   Delete a letter layout. Refused while a mail template still prints on it.
@@ -4728,21 +4810,36 @@ type Mutation {
   """Imports a subscription."""
   importSubscription(
     autoRenew: Boolean!
+
+    """
+    Import the subscription as already cancelled: a deactivation with this reason is created directly (date = paidUntil when in the future, else now) — no mail, no payment-provider call.
+    """
+    deactivationReason: SubscriptionDeactivationReason
     extendable: Boolean!
 
     """
-    «Abo-Start»: the first printed issue is the first one shipped on or after this day.
+    The subscription starts with the issue shipped after firstPrintIssueId: the reader chose the upcoming issue before it was created.
     """
-    firstPrintIssueFrom: DateTime
+    firstPrintIssueAfter: Boolean
+
+    """
+    «Abo-Start»: the printed issue the subscription starts with, or with firstPrintIssueAfter the one it follows.
+    """
+    firstPrintIssueId: String
     memberPlanID: String!
     monthlyAmount: Float!
     paidUntil: DateTime
     paymentMethodID: String!
     paymentPeriodicity: PaymentPeriodicity!
+
+    """
+    Historical periods to import: one invoice + one subscription period is created per entry (paid entries with a back-dated paidAt). When given, replaces the single synthesized invoice/period.
+    """
+    periods: [ImportSubscriptionPeriodInput!]
     properties: [PropertyInput!]!
 
     """
-    When true, suppress the subscribe mail to the user, e.g. when an editor chose not to mail the reader or for bulk imports.
+    When true, suppress any subscription / invoice mail dispatched as part of this import. Useful for bulk migrations.
     """
     skipMail: Boolean
     startsAt: DateTime!
@@ -4893,8 +4990,15 @@ type Mutation {
   """
   sendJWTLogin(email: String!): String!
 
-  """Manually send a mail template to a single user"""
-  sendMailTemplateToUser(templateId: String!, userId: String!): MailSendJobModel!
+  """
+  Manually send a mail template to a single user, as an email or a letter
+  """
+  sendMailTemplateToUser(
+    """The channel to send on; an email when left out"""
+    channel: MailChannel
+    templateId: String!
+    userId: String!
+  ): MailSendJobModel!
 
   """
   Sends a password reset email with a scoped JWT token. Always returns the email to prevent enumeration.
@@ -4910,7 +5014,7 @@ type Mutation {
   sendWebsiteLogin(email: String!): String!
 
   """
-  Switch everyone in an audience; letters skip people without a usable address
+  Switch everyone in an audience; people who asked for another channel themselves are skipped, and letters skip people without a usable address
   """
   setDeliveryModeForAudience(audience: MailAudienceInput!, channel: MailChannel!): DeliveryModeBulkResult!
 
@@ -4925,12 +5029,26 @@ type Mutation {
   setSubscriptionFlowActive(active: Boolean!, id: String!): [SubscriptionFlowModel!]!
 
   """Switch a user between mailed and printed subscription mails"""
-  setUserDeliveryMode(channel: MailChannel!, reason: String, userId: String!): UserDeliveryPreferenceModel!
+  setUserDeliveryMode(
+    channel: MailChannel!
+    reason: String
+
+    """
+    Whether the person asked for this channel themselves; such a channel is never suggested away and a bulk switch leaves it alone
+    """
+    userChoice: Boolean
+    userId: String!
+  ): UserDeliveryPreferenceModel!
 
   """
   Ask the mail provider and the letter provider for the current delivery state of mails and letters that are still open. Complements the provider webhooks, which are not reachable in local development.
   """
   syncMailLogStates(limit: Int): MailAndLetterLogSyncModel!
+
+  """
+  Checks all open invoices against their payment providers and updates the local payment state. Requires an editor session and is additionally password protected.
+  """
+  syncOpenInvoiceStates(password: String!): Boolean!
 
   """Sends a test email for the given event"""
   testSystemMail(event: UserEvent!): Boolean!
@@ -5133,7 +5251,7 @@ type Mutation {
   updatePaymentMethod(active: Boolean, description: String, gracePeriod: Int, id: String!, imageId: String, name: String, paymentProviderID: String, slug: Slug): PaymentMethod!
 
   """Updates an existing payment provider setting."""
-  updatePaymentProviderSetting(apiKey: String, bexio_accountId: Float, bexio_contactSync: Boolean, bexio_countryId: Float, bexio_invoiceMailBodyNewMembership: String, bexio_invoiceMailBodyRenewalMembership: String, bexio_invoiceMailByWePublish: Boolean, bexio_invoiceMailSubjectNewMembership: String, bexio_invoiceMailSubjectRenewalMembership: String, bexio_invoiceTemplateNewMembership: String, bexio_invoiceTemplateRenewalMembership: String, bexio_invoiceTitleNewMembership: String, bexio_invoiceTitleRenewalMembership: String, bexio_markInvoiceAsOpen: Boolean, bexio_taxId: Float, bexio_testMailbox: String, bexio_unitId: Float, bexio_userId: Float, id: String, mollie_apiBaseUrl: String, mollie_methods: [PaymentMethodMollie!], name: String, offSessionPayments: Boolean, payrexx_instancename: String, payrexx_pm: [PayrexxPM!], payrexx_psp: [PayrexxPSP!], payrexx_vatrate: String, simulated_declineRenewals: Boolean, stripe_methods: [StripePaymentMethod!], webhookEndpointSecret: String): SettingPaymentProvider!
+  updatePaymentProviderSetting(apiKey: String, bexio_accountId: Float, bexio_contactSync: Boolean, bexio_countryId: Float, bexio_invoiceMailBodyNewMembership: String, bexio_invoiceMailBodyRenewalMembership: String, bexio_invoiceMailByWePublish: Boolean, bexio_invoiceMailSubjectNewMembership: String, bexio_invoiceMailSubjectRenewalMembership: String, bexio_invoiceTemplateAbroad: String, bexio_invoiceTemplateNewMembership: String, bexio_invoiceTemplateRenewalMembership: String, bexio_invoiceTitleNewMembership: String, bexio_invoiceTitleRenewalMembership: String, bexio_markInvoiceAsOpen: Boolean, bexio_taxId: Float, bexio_testMailbox: String, bexio_unitId: Float, bexio_userId: Float, id: String, mollie_apiBaseUrl: String, mollie_methods: [PaymentMethodMollie!], name: String, offSessionPayments: Boolean, payrexx_instancename: String, payrexx_pm: [PayrexxPM!], payrexx_psp: [PayrexxPSP!], payrexx_vatrate: String, simulated_declineRenewals: Boolean, stripe_methods: [StripePaymentMethod!], webhookEndpointSecret: String): SettingPaymentProvider!
 
   """Updates a paywall."""
   updatePaywall(active: Boolean, alternativeSubscribeUrl: String, anyMemberPlan: Boolean, bypassTokens: [String!], circumventDescription: RichText, description: RichText, fadeout: Boolean, hideContentAfter: Int, id: String!, memberPlanIds: [String!], name: String, upgradeCircumventDescription: RichText, upgradeDescription: RichText): Paywall!
@@ -5177,9 +5295,14 @@ type Mutation {
     extendable: Boolean
 
     """
-    «Abo-Start»: the first printed issue is the first one shipped on or after this day.
+    The subscription starts with the issue shipped after firstPrintIssueId: the reader chose the upcoming issue before it was created.
     """
-    firstPrintIssueFrom: DateTime
+    firstPrintIssueAfter: Boolean
+
+    """
+    «Abo-Start»: the printed issue the subscription starts with, or with firstPrintIssueAfter the one it follows.
+    """
+    firstPrintIssueId: String
     id: String!
     memberPlanID: String
     monthlyAmount: Float
@@ -5205,7 +5328,34 @@ type Mutation {
   ): [SubscriptionFlowModel!]!
 
   """Update an existing subscription interval"""
-  updateSubscriptionInterval(daysAwayFromEnding: Int, id: String!, mailTemplateId: String, sendAsLetter: Boolean): [SubscriptionFlowModel!]!
+  updateSubscriptionInterval(
+    daysAwayFromEnding: Int
+    id: String!
+
+    """
+    RENEWAL_FAILED only. Days between two letters about the same failed renewal; null for once only. Left out, a new event starts at once only and an update leaves the value.
+    """
+    letterRepeatDays: Int
+
+    """
+    RENEWAL_FAILED only. Days between two emails about the same failed renewal; null for once only. Left out, a new event starts at 1 and an update leaves the value.
+    """
+    mailRepeatDays: Int
+    mailTemplateId: String
+    sendAsLetter: Boolean
+  ): [SubscriptionFlowModel!]!
+
+  """
+  Data correction: moves a subscription that is still on fromPaymentMethodId to toPaymentMethodId and changes nothing else. Unlike updateSubscription it also takes deactivated subscriptions and never touches invoices, periods or the payment provider. Returns whether it moved the subscription; swap the payment methods to undo it.
+  """
+  updateSubscriptionPaymentMethod(
+    """
+    The payment method the subscription is expected to be on; it is only moved while it still is.
+    """
+    fromPaymentMethodId: String!
+    subscriptionId: String!
+    toPaymentMethodId: String!
+  ): Boolean!
 
   """Updates an existing sync provider setting."""
   updateSyncProviderSetting(enabled: Boolean, id: String!, mailchimp_apiKey: String, mailchimp_defaultInterestGroupIds: [String!], mailchimp_extensions: JSONObject, mailchimp_interestGroupMappings: [JSONObject!], mailchimp_listId: String, mailchimp_mergeFieldMappings: [JSONObject!], name: String): SettingSyncProvider!
@@ -5220,6 +5370,17 @@ type Mutation {
 
   """Updates an existing tag."""
   updateTag(color: Color, description: RichText, id: String!, main: Boolean = false, tag: String, type: TagType): Tag!
+
+  """
+  Renames a token or replaces its roles. Cached sessions of the token are cleared, so new roles apply at once.
+  """
+  updateToken(
+    id: String!
+    name: String
+
+    """User roles for the token. Without roles a token has no permissions."""
+    roleIDs: [String!]
+  ): Token!
 
   """Updates an existing tracking pixel setting."""
   updateTrackingPixelSetting(id: String, name: String, prolitteris_memberNr: String, prolitteris_onlyPaidContentAccess: Boolean, prolitteris_password: String, prolitteris_publisherInternalKeyDomain: String, prolitteris_usePublisherInternalKey: Boolean, prolitteris_username: String): SettingTrackingPixelProvider!
@@ -5909,6 +6070,11 @@ enum PaymentPeriodicity {
 type PaymentProvider {
   id: String!
   name: String
+
+  """
+  Renewals are charged to the saved means of payment without the subscriber. Only then is there a charge that can fail, and with it the RENEWAL_FAILED message of a subscription flow.
+  """
+  offSessionPayments: Boolean!
 }
 
 type PaymentProviderCustomer {
@@ -6847,9 +7013,24 @@ type PublicSubscription implements HasMemberPlan & HasPaymentMethod & HasUser {
   externalReward: String
 
   """
-  «Abo-Start»: the first printed issue is the first one shipped on or after this day.
+  The printed issue the subscription starts with; null without a chosen «Abo-Start» or without print issues.
   """
-  firstPrintIssueFrom: DateTime
+  firstPrintIssue: SubscriptionFirstPrintIssue
+
+  """
+  The subscription starts with the issue shipped after firstPrintIssueId: the reader chose the upcoming issue before it was created.
+  """
+  firstPrintIssueAfter: Boolean
+
+  """
+  The day the printed issues of the subscription count from: the ship day of its first issue.
+  """
+  firstPrintIssueFrom: DateTime @deprecated(reason: "Use firstPrintIssue: the subscription stores the issue, this is the day read from it.")
+
+  """
+  «Abo-Start»: the printed issue the subscription starts with, or with firstPrintIssueAfter the one it follows.
+  """
+  firstPrintIssueId: String
   goodie: Goodie
   id: String!
 
@@ -8234,6 +8415,7 @@ type SettingPaymentProvider implements SettingProvider {
   bexio_invoiceMailByWePublish: Boolean
   bexio_invoiceMailSubjectNewMembership: String
   bexio_invoiceMailSubjectRenewalMembership: String
+  bexio_invoiceTemplateAbroad: String
   bexio_invoiceTemplateNewMembership: String
   bexio_invoiceTemplateRenewalMembership: String
   bexio_invoiceTitleNewMembership: String
@@ -8657,6 +8839,19 @@ input SubscriptionFilter {
   userIDs: [String!]
 }
 
+"""The printed issue a subscription starts with («Abo-Start»)."""
+type SubscriptionFirstPrintIssue {
+  """
+  While that issue does not exist yet: the issue the subscription starts after.
+  """
+  after: PublicPrintIssue
+
+  """
+  The first issue; null while the reader chose the upcoming issue and staff have not created it.
+  """
+  issue: PublicPrintIssue
+}
+
 """
 What a list of flows is narrowed by. Each given field narrows the count of every flow to the subscriptions with one of its values.
 """
@@ -8719,6 +8914,16 @@ type SubscriptionInterval {
   daysAwayFromEnding: Int
   event: SubscriptionEvent!
   id: String!
+
+  """
+  RENEWAL_FAILED only: the letter about a renewal that keeps failing is repeated every so many days. Null sends it once per invoice.
+  """
+  letterRepeatDays: Int
+
+  """
+  RENEWAL_FAILED only: the email about a renewal that keeps failing is repeated every so many days. Null sends it once per invoice.
+  """
+  mailRepeatDays: Int
   mailTemplate: MailTemplateRef
 
   """Users in letter mode get this event printed instead of mailed."""
@@ -9078,6 +9283,9 @@ type Token implements BaseToken {
   id: String!
   modifiedAt: DateTime!
   name: String!
+
+  """The user roles whose permissions a request with this token gets."""
+  roleIDs: [String!]!
 }
 
 type TokenWithSecret implements BaseToken {
@@ -9085,6 +9293,9 @@ type TokenWithSecret implements BaseToken {
   id: String!
   modifiedAt: DateTime!
   name: String!
+
+  """The user roles whose permissions a request with this token gets."""
+  roleIDs: [String!]!
   token: String!
 }
 

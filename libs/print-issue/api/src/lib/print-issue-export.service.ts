@@ -3,7 +3,7 @@ import { PrismaClient } from '@prisma/client';
 import { BexioPrintSourceService } from './bexio/bexio-print-source.service';
 import { runExport, type ExportResult } from './export/run';
 import { loadMembers } from './members/load';
-import type { BexioKind } from './bexio/parse';
+import { BEXIO_KIND_REFERS_TO, type BexioKind } from './bexio/parse';
 import type { PrintExportOptions } from './options';
 import { dbDateToYmd } from './rules/dates';
 import { readIssueNumbering } from './numbering-setting';
@@ -26,7 +26,7 @@ const isKind = (value: unknown): value is BexioKind => {
     typeof kind.id === 'string' &&
     typeof kind.label === 'string' &&
     typeof kind.word === 'string' &&
-    (kind.refersTo === 'period' || kind.refersTo === 'issue')
+    BEXIO_KIND_REFERS_TO.includes(kind.refersTo as BexioKind['refersTo'])
   );
 };
 
@@ -48,7 +48,7 @@ export type ComputeInput = {
   evaluateAt?: string;
   /** what other deliveries of the same issue already exported */
   excludeSubscriptionIds?: string[];
-  /** `${invoiceId}:${recipientContactId}` */
+  /** `${invoiceId}:${recipientContactId}`, or `link:${recipientContactId}` for a row without an invoice */
   excludeBexioRecipients?: string[];
 };
 

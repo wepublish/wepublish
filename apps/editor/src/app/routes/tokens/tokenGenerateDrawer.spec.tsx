@@ -9,6 +9,7 @@ import {
   CreateTokenDocument,
   possibleTypes,
   TokenListDocument,
+  UserRoleListDocument,
 } from '@wepublish/editor/api';
 import { drawerClosed, renderFormRoutes } from '@wepublish/form/editor/testing';
 import {
@@ -57,7 +58,14 @@ const listMock: MockLink.MockedResponse = {
 
     const data: TokenListQuery = {
       __typename: 'Query',
-      tokens: [{ __typename: 'Token', id: 'token-1', name: 'Partnerverlag' }],
+      tokens: [
+        {
+          __typename: 'Token',
+          id: 'token-1',
+          name: 'Partnerverlag',
+          roleIDs: [],
+        },
+      ],
     };
 
     return { data };
@@ -76,6 +84,7 @@ const createMock: MockLink.MockedResponse = {
         __typename: 'TokenWithSecret',
         id: 'token-2',
         name: variables.name,
+        roleIDs: [variables.roleIDs ?? []].flat(),
         token: 'peering-secret',
       },
     };
@@ -101,16 +110,46 @@ const failingCreateMock = {
   result: { errors: [{ message: 'Token service offline' }] },
 } as MockLink.MockedResponse;
 
+// The roles a token can act with are the user roles.
+const rolesMock: MockLink.MockedResponse = {
+  request: { query: UserRoleListDocument, variables: () => true },
+  maxUsageCount: Number.POSITIVE_INFINITY,
+  result: {
+    data: {
+      __typename: 'Query',
+      userRoles: {
+        __typename: 'PaginatedUserRoles',
+        nodes: [
+          {
+            __typename: 'UserRole',
+            id: 'role-import',
+            name: 'Importer',
+            description: null,
+            systemRole: false,
+            permissions: [],
+          },
+        ],
+        pageInfo: {
+          __typename: 'PageInfo',
+          startCursor: null,
+          endCursor: null,
+          hasNextPage: false,
+          hasPreviousPage: false,
+        },
+        totalCount: 1,
+      },
+    },
+  },
+};
+
 const defaultMocks = () => [listMock, createMock];
 
 const withApi =
   (mocks: MockLink.MockedResponse[]) =>
   ({ children }: { children: ReactNode }) => (
     <MockedProvider
-      mocks={mocks}
-      cache={
-        new InMemoryCache({ possibleTypes: possibleTypes.possibleTypes })
-      }
+      mocks={[...mocks, rolesMock]}
+      cache={new InMemoryCache({ possibleTypes: possibleTypes.possibleTypes })}
     >
       <AuthContext.Provider value={session}>{children}</AuthContext.Provider>
     </MockedProvider>
@@ -213,6 +252,7 @@ describe('TokenGenerateDrawer', () => {
     await waitFor(() => expect(created).toHaveBeenCalledTimes(1));
     expect(created.mock.calls[0][0]).toStrictEqual({
       name: 'Partnerverlag Thun',
+      roleIDs: [],
     });
     await waitFor(() => expect(listRequests).toHaveBeenCalledTimes(2));
 
@@ -227,9 +267,31 @@ describe('TokenGenerateDrawer', () => {
     expect(
       within(drawer()).getByText('tokenList.panels.tokenWarning')
     ).toBeInTheDocument();
-    expect(within(drawer()).queryByTestId('saveButton')).not.toBeInTheDocument();
+    expect(
+      within(drawer()).queryByTestId('saveButton')
+    ).not.toBeInTheDocument();
     expect(within(drawer()).queryByRole('textbox')).not.toBeInTheDocument();
     expect(currentPath()).toBe('/tokens/generate');
+  });
+
+  it('creates the token with the roles picked for it', async () => {
+    const { user } = renderTokens('/tokens/generate');
+
+    expect(
+      within(drawer()).getByText('tokenList.panels.noRolesWarning')
+    ).toBeInTheDocument();
+
+    await user.click(
+      within(drawer()).getByRole('combobox', { name: 'tokenList.panels.roles' })
+    );
+    await user.click(await screen.findByRole('option', { name: 'Importer' }));
+    await generate(user, 'Import Neue Wege');
+
+    await waitFor(() => expect(created).toHaveBeenCalledTimes(1));
+    expect(created.mock.calls[0][0]).toStrictEqual({
+      name: 'Import Neue Wege',
+      roleIDs: ['role-import'],
+    });
   });
 
   it('copies the token to the clipboard', async () => {
@@ -243,7 +305,9 @@ describe('TokenGenerateDrawer', () => {
     );
 
     expect(await navigator.clipboard.readText()).toBe('peering-secret');
-    expect(await screen.findByText('tokenList.panels.copied')).toBeInTheDocument();
+    expect(
+      await screen.findByText('tokenList.panels.copied')
+    ).toBeInTheDocument();
   });
 
   it('opens empty again after the token was shown and the drawer closed', async () => {
@@ -273,7 +337,9 @@ describe('TokenGenerateDrawer', () => {
 
     await generate(user, 'Partnerverlag Thun');
 
-    expect(await screen.findByText('Token service offline')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Token service offline')
+    ).toBeInTheDocument();
     expect(
       within(drawer()).getByText('form.errors.server')
     ).toBeInTheDocument();

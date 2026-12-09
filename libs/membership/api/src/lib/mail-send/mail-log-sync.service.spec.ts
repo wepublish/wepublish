@@ -16,7 +16,7 @@ interface LogRow {
 const makeService = (
   logs: LogRow[],
   getMessageStates: Mock,
-  providerPresent = true
+  providerPresent: boolean | 'unloaded' = true
 ) => {
   const findMany = vi.fn(async () => logs);
   const update = vi.fn(async (args: any) => args);
@@ -28,7 +28,19 @@ const makeService = (
   const recordMailSignals = vi.fn(async () => undefined);
   const mailContext = {
     mailProvider:
-      providerPresent ?
+      // What the provider registry hands out while no integration is set up:
+      // truthy, answers `in` with false and throws on any use.
+      providerPresent === 'unloaded' ?
+        new Proxy(
+          {},
+          {
+            get() {
+              throw new Error('No mail provider is configured.');
+            },
+            has: () => false,
+          }
+        )
+      : providerPresent ?
         { id: 'mailchimp', getMessageStates, getName: async () => 'Mailchimp' }
       : undefined,
     emailQualityRecorder: {
@@ -234,8 +246,25 @@ describe('MailLogSyncService', () => {
     await expect(service.syncOpenStates()).resolves.toEqual({
       checked: 0,
       updated: 0,
+      skipped: true,
     });
     expect(findMany).not.toHaveBeenCalled();
+  });
+
+  it('is a no-op while the registry has no mail provider loaded', async () => {
+    const { service, findMany, noteProvider } = makeService(
+      [],
+      vi.fn(async () => []),
+      'unloaded'
+    );
+
+    await expect(service.syncOpenStates()).resolves.toEqual({
+      checked: 0,
+      updated: 0,
+      skipped: true,
+    });
+    expect(findMany).not.toHaveBeenCalled();
+    expect(noteProvider).not.toHaveBeenCalled();
   });
 
   it('caps how many mails one call looks at', async () => {
