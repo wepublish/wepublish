@@ -9,11 +9,7 @@ import {
   CreateApiTokenDocument,
   ApiTokenCreatorStateKind,
 } from '@wepublish/editor/api';
-import {
-  autocompleteOf,
-  drawerClosed,
-  renderFormRoutes,
-} from '@wepublish/form/editor/testing';
+import { drawerClosed, renderFormRoutes } from '@wepublish/form/editor/testing';
 import {
   type Permission,
   AllPermissions,
@@ -288,20 +284,12 @@ describe('ApiTokenGenerateRoute', () => {
     );
   });
 
-  it('grants every permission its creator holds in one click', async () => {
-    const { user } = renderApiTokens('/api-tokens/generate');
+  it('offers no way to grant every permission at once', () => {
+    renderApiTokens('/api-tokens/generate');
 
-    await user.type(nameInput(), 'Everything');
-    await user.click(
-      within(drawer()).getByRole('button', { name: 'permissionPicker.all' })
-    );
-    await typeExpiry(daysFromNow(60));
-    await user.click(generateButton());
-
-    await waitFor(() => expect(created).toHaveBeenCalledTimes(1));
-    expect([...created.mock.calls[0][0].scopes].sort()).toEqual(
-      held.map(({ id }) => id).sort()
-    );
+    expect(
+      within(drawer()).queryByRole('button', { name: /all/i })
+    ).not.toBeInTheDocument();
   });
 
   it('creates with exact variables, refetches the list and shows the key once', async () => {
@@ -525,15 +513,18 @@ describe('ApiTokenGenerateRoute', () => {
     expect(created).not.toHaveBeenCalled();
   });
 
-  it('removes a permission with Backspace', async () => {
+  it('removes a granted group', async () => {
     const { user } = renderApiTokens('/api-tokens/generate');
 
     await pickScope(user, CanGetArticle.description);
-    await user.click(scopesInput());
-    await user.keyboard('{Backspace}');
+    await user.click(
+      within(drawer()).getByRole('button', { name: 'permissionPicker.remove' })
+    );
 
     expect(
-      autocompleteOf(scopesInput()).querySelectorAll('.MuiChip-root')
-    ).toHaveLength(0);
+      within(drawer()).queryByRole('combobox', {
+        name: 'permissionPicker.access',
+      })
+    ).not.toBeInTheDocument();
   });
 });

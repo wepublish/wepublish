@@ -66,12 +66,30 @@ function View({
 
 const scopesInput = () => screen.getByRole('combobox', { name: /^scopes/ });
 
-const chipTexts = () =>
-  [
-    ...(scopesInput()
-      .closest('.MuiAutocomplete-root')
-      ?.querySelectorAll('.MuiChip-label') ?? []),
-  ].map(chip => chip.textContent);
+const row = (group: string) =>
+  screen
+    .getByText(new RegExp(`^${group} \\(`))
+    .closest('.MuiPaper-root') as HTMLElement;
+
+const rowTitles = () =>
+  [...document.querySelectorAll('.MuiPaper-root > .MuiStack-root > p')].map(
+    title => title.textContent
+  );
+
+const chooseAccess = async (
+  user: ReturnType<typeof renderEditorForm>['user'],
+  group: string,
+  access: 'read' | 'write' | 'custom'
+) => {
+  await user.click(
+    within(row(group)).getByRole('combobox', {
+      name: 'permissionPicker.access',
+    })
+  );
+  await user.click(
+    screen.getByRole('option', { name: `permissionPicker.${access}` })
+  );
+};
 
 const submitted = async (
   user: ReturnType<typeof renderEditorForm>['user'],
@@ -116,24 +134,40 @@ describe('groupPermissions', () => {
 });
 
 describe('PermissionField', () => {
-  it('selects all permissions at once', async () => {
-    const onSubmit = vi.fn();
-    const { user } = renderEditorForm(<View onSubmit={onSubmit} />);
+  it('offers no way to select every permission at once', () => {
+    renderEditorForm(<View />);
 
-    await user.click(
-      screen.getByRole('button', { name: 'permissionPicker.all' })
-    );
-
-    expect(await submitted(user, onSubmit)).toEqual([...ids].sort());
+    expect(screen.queryByRole('button', { name: /all/i })).toBeNull();
+    expect(screen.queryByRole('checkbox')).toBeNull();
   });
 
-  it('selects only the read permissions', async () => {
-    const onSubmit = vi.fn();
-    const { user } = renderEditorForm(<View onSubmit={onSubmit} />);
+  it('adds a group through the search and lists the groups, OTHER last', async () => {
+    const { user } = renderEditorForm(<View />);
 
-    await user.click(
-      screen.getByRole('button', { name: 'permissionPicker.readOnly' })
+    await user.click(scopesInput());
+    await user.click(screen.getByRole('option', { name: /preview/ }));
+    await user.click(scopesInput());
+    await user.click(screen.getByRole('option', { name: /delete page/ }));
+    await user.click(scopesInput());
+    await user.click(screen.getByRole('option', { name: /publish article/ }));
+
+    expect(rowTitles()).toEqual([
+      'Article (1/3)',
+      'Page (1/2)',
+      'permissionPicker.other (1/1)',
+    ]);
+  });
+
+  it('grants a group read only', async () => {
+    const onSubmit = vi.fn();
+    const { user } = renderEditorForm(
+      <View
+        scopes={['CAN_PUBLISH_ARTICLE', 'CAN_GET_PAGE']}
+        onSubmit={onSubmit}
+      />
     );
+
+    await chooseAccess(user, 'Article', 'read');
 
     expect(await submitted(user, onSubmit)).toEqual([
       'CAN_GET_ARTICLE',
@@ -142,29 +176,7 @@ describe('PermissionField', () => {
     ]);
   });
 
-  it('clears the selection', async () => {
-    const { user } = renderEditorForm(<View scopes={['CAN_GET_PAGE']} />);
-
-    await user.click(
-      screen.getByRole('button', { name: 'permissionPicker.none' })
-    );
-
-    expect(chipTexts()).toEqual([]);
-  });
-
-  it('lists the groups with OTHER last', async () => {
-    const { user } = renderEditorForm(<View />);
-
-    await user.click(scopesInput());
-
-    expect(
-      within(screen.getByRole('listbox'))
-        .getAllByRole('checkbox', { name: 'permissionPicker.toggleGroup' })
-        .map(box => box.closest('.MuiListSubheader-root')?.textContent)
-    ).toEqual(['Article (0/3)', 'Page (0/2)', 'permissionPicker.other (0/1)']);
-  });
-
-  it('selects a whole group, keeping what was selected elsewhere', async () => {
+  it('grants a group read and write', async () => {
     const onSubmit = vi.fn();
     const { user } = renderEditorForm(
       <View
@@ -173,68 +185,78 @@ describe('PermissionField', () => {
       />
     );
 
-    await user.click(scopesInput());
-    await user.click(
-      screen.getAllByRole('checkbox', {
-        name: 'permissionPicker.toggleGroup',
-      })[0]
-    );
+    await chooseAccess(user, 'Page', 'write');
 
     expect(await submitted(user, onSubmit)).toEqual([
-      'CAN_GET_ARTICLE',
-      'CAN_GET_ARTICLES',
+      'CAN_DELETE_PAGE',
       'CAN_GET_PAGE',
-      'CAN_PUBLISH_ARTICLE',
     ]);
   });
 
-  it('deselects a fully selected group', async () => {
+  it('picks single permissions of a group when custom', async () => {
     const onSubmit = vi.fn();
     const { user } = renderEditorForm(
       <View
-        scopes={[
-          'CAN_GET_ARTICLE',
-          'CAN_GET_ARTICLES',
-          'CAN_PUBLISH_ARTICLE',
-          'CAN_GET_PAGE',
-        ]}
+        scopes={['CAN_GET_ARTICLE', 'CAN_GET_ARTICLES']}
         onSubmit={onSubmit}
       />
     );
 
-    await user.click(scopesInput());
+    expect(
+      within(row('Article')).getByRole('combobox', {
+        name: 'permissionPicker.access',
+      })
+    ).toHaveTextContent('permissionPicker.read');
+
+    await chooseAccess(user, 'Article', 'custom');
+    await user.click(screen.getByRole('checkbox', { name: /get articles/ }));
+    await user.click(screen.getByRole('checkbox', { name: /publish article/ }));
+
+    expect(await submitted(user, onSubmit)).toEqual([
+      'CAN_GET_ARTICLE',
+      'CAN_PUBLISH_ARTICLE',
+    ]);
+  });
+
+  it('removes a whole group', async () => {
+    const onSubmit = vi.fn();
+    const { user } = renderEditorForm(
+      <View
+        scopes={['CAN_GET_ARTICLE', 'CAN_PUBLISH_ARTICLE', 'CAN_GET_PAGE']}
+        onSubmit={onSubmit}
+      />
+    );
+
     await user.click(
-      screen.getAllByRole('checkbox', {
-        name: 'permissionPicker.toggleGroup',
-      })[0]
+      within(row('Article')).getByRole('button', {
+        name: 'permissionPicker.remove',
+      })
     );
 
     expect(await submitted(user, onSubmit)).toEqual(['CAN_GET_PAGE']);
   });
 
-  it('still picks single permissions', async () => {
-    const onSubmit = vi.fn();
-    const { user } = renderEditorForm(<View onSubmit={onSubmit} />);
-
-    await user.click(scopesInput());
-    await user.click(screen.getByRole('option', { name: /delete page/ }));
-
-    expect(await submitted(user, onSubmit)).toEqual(['CAN_DELETE_PAGE']);
-  });
-
-  it('locks the bulk selection when read only and shows every permission', () => {
+  it('locks every control when read only and shows the custom picks', () => {
     renderEditorForm(
       <View
         readOnly
-        scopes={[...ids]}
+        scopes={['CAN_GET_ARTICLE', 'CAN_GET_PAGE', 'CAN_DELETE_PAGE']}
       />
     );
 
-    for (const name of ['all', 'readOnly', 'none']) {
-      expect(
-        screen.getByRole('button', { name: `permissionPicker.${name}` })
-      ).toBeDisabled();
+    expect(
+      screen.queryByRole('button', { name: 'permissionPicker.remove' })
+    ).toBeNull();
+    for (const select of screen.getAllByRole('combobox', {
+      name: 'permissionPicker.access',
+    })) {
+      expect(select).toHaveAttribute('aria-disabled', 'true');
     }
-    expect(chipTexts()).toHaveLength(ids.length);
+    expect(
+      screen.getByRole('checkbox', { name: /get article$/ })
+    ).toBeChecked();
+    expect(
+      screen.getByRole('checkbox', { name: /get article$/ })
+    ).toBeDisabled();
   });
 });

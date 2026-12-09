@@ -6347,11 +6347,13 @@
       }
     },
     "permissionPicker": {
-      "all": "Alle",
-      "readOnly": "Nur Leserechte",
-      "none": "Keine",
+      "add": "Rechte hinzufügen",
+      "access": "Zugriff",
+      "read": "Nur lesen",
+      "write": "Lesen und schreiben",
+      "custom": "Individuell",
       "other": "Weitere",
-      "toggleGroup": "Alle Rechte für {{group}} an- oder abwählen"
+      "remove": "Rechte für {{group}} entfernen"
     },
     "apiTokenList": {
       "overview": {

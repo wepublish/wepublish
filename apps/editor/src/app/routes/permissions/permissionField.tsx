@@ -1,17 +1,22 @@
 import {
   Autocomplete,
-  Button,
   Checkbox,
-  ListSubheader,
+  FormControlLabel,
+  MenuItem,
+  Paper,
   Stack,
   TextField,
+  Typography,
 } from '@mui/material';
 import {
   type FieldOptionItem,
   type OptionValue,
   useField,
 } from '@wepublish/form/editor';
+import { IconButton, IconButtonTooltip } from '@wepublish/ui/editor';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { MdClose } from 'react-icons/md';
 
 export const OTHER_PERMISSION_GROUP = 'OTHER';
 
@@ -69,25 +74,26 @@ const optionText = (option: FieldOptionItem) =>
   typeof option.label === 'string' ? option.label : String(option.value);
 
 type PermissionValue = readonly OptionValue[] | null | undefined;
+type Access = 'read' | 'write' | 'custom';
+
+const sameIds = (a: string[], b: string[]) =>
+  a.length === b.length && a.every(id => b.includes(id));
 
 /**
- * The multi-select for permission ids, with bulk actions (all, read only,
- * none) and one checkbox per group on top of picking single permissions.
+ * Permissions picked like GitHub's fine-grained tokens: a group is added
+ * through a search, then gets read-only, read and write, or a custom pick of
+ * its single permissions. Deliberately no "select all", so every grant is a
+ * conscious choice per group.
  */
 export function PermissionField() {
   const { t } = useTranslation();
   const { ref, ...field } = useField<PermissionValue>();
+  // groups switched to custom whose selection still matches a level
+  const [custom, setCustom] = useState<string[]>([]);
 
   const value = (field.value ?? []).map(String);
-  const ids = field.options.map(option => String(option.value));
-  const groupOf = groupPermissions(ids);
+  const groupOf = groupPermissions(field.options.map(o => String(o.value)));
   const groupOfId = (id: string) => groupOf.get(id) ?? OTHER_PERMISSION_GROUP;
-
-  const membersOf = new Map<string, string[]>();
-  for (const id of ids) {
-    const group = groupOfId(id);
-    membersOf.set(group, [...(membersOf.get(group) ?? []), id]);
-  }
 
   const compareGroups = (a: string, b: string) =>
     Number(a === OTHER_PERMISSION_GROUP) -
@@ -100,14 +106,13 @@ export function PermissionField() {
       optionText(a).localeCompare(optionText(b))
   );
 
-  const selected = value.map(
-    id =>
-      sorted.find(option => String(option.value) === id) ?? {
-        value: id,
-        label: id,
-      }
-  );
+  const membersOf = new Map<string, FieldOptionItem[]>();
+  for (const option of sorted) {
+    const group = groupOfId(String(option.value));
+    membersOf.set(group, [...(membersOf.get(group) ?? []), option]);
+  }
 
+  const shownGroups = [...new Set(value.map(groupOfId))].sort(compareGroups);
   const locked = field.disabled || field.readOnly;
 
   const groupLabel = (group: string) =>
@@ -115,17 +120,8 @@ export function PermissionField() {
       t('permissionPicker.other')
     : capitalize(group);
 
-  const toggleGroup = (members: string[], allSelected: boolean) => {
-    if (locked) {
-      return;
-    }
-
-    field.onChange(
-      allSelected ?
-        value.filter(id => !members.includes(id))
-      : [...new Set([...value, ...members])]
-    );
-  };
+  const setGroup = (members: string[], next: string[]) =>
+    field.onChange([...value.filter(id => !members.includes(id)), ...next]);
 
   const helperText = field.invalid ? field.error : field.helperText;
   const label =
@@ -135,131 +131,32 @@ export function PermissionField() {
 
   return (
     <Stack spacing={1}>
-      <Stack
-        direction="row"
-        spacing={1}
-      >
-        <Button
-          size="small"
-          variant="outlined"
-          disabled={locked}
-          onClick={() => field.onChange(ids)}
-        >
-          {t('permissionPicker.all')}
-        </Button>
-
-        <Button
-          size="small"
-          variant="outlined"
-          disabled={locked}
-          onClick={() => field.onChange(ids.filter(isReadPermission))}
-        >
-          {t('permissionPicker.readOnly')}
-        </Button>
-
-        <Button
-          size="small"
-          variant="outlined"
-          disabled={locked || !value.length}
-          onClick={() => field.onChange([])}
-        >
-          {t('permissionPicker.none')}
-        </Button>
-      </Stack>
-
       <Autocomplete
-        multiple
-        disableCloseOnSelect
         id={field.id}
-        options={sorted}
-        value={selected}
-        onChange={(_event, next) =>
-          field.onChange(next.map(option => option.value))
+        options={sorted.filter(option => !value.includes(String(option.value)))}
+        value={null}
+        blurOnSelect
+        onChange={(_event, option) =>
+          option && field.onChange([...value, String(option.value)])
         }
-        groupBy={option => groupOfId(String(option.value))}
+        groupBy={option => groupLabel(groupOfId(String(option.value)))}
         getOptionLabel={optionText}
         getOptionKey={option => String(option.value)}
-        isOptionEqualToValue={(option, current) =>
-          option.value === current.value
-        }
         disabled={field.disabled}
         readOnly={field.readOnly}
-        // a locked selection is only read, so show all of it
-        limitTags={locked ? -1 : 5}
         fullWidth
         noOptionsText={t('form.autocomplete.noOptions')}
-        clearText={t('form.autocomplete.clear')}
         openText={t('form.autocomplete.open')}
         closeText={t('form.autocomplete.close')}
-        slotProps={{
-          chip: {
-            ...(locked && { onDelete: undefined }),
-            sx: {
-              height: 'auto',
-              '& .MuiChip-label': { whiteSpace: 'normal' },
-            },
-          },
-        }}
-        renderGroup={({ key, group, children }) => {
-          const members = membersOf.get(group) ?? [];
-          const count = members.filter(id => value.includes(id)).length;
-          const allSelected = count === members.length;
-
-          return (
-            <li key={key}>
-              <ListSubheader
-                component="label"
-                sx={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  cursor: 'pointer',
-                }}
-                // keep the list open and the input focused
-                onMouseDown={event => event.preventDefault()}
-              >
-                <Checkbox
-                  size="small"
-                  tabIndex={-1}
-                  disableRipple
-                  checked={allSelected}
-                  indeterminate={count > 0 && !allSelected}
-                  disabled={locked}
-                  onChange={() => toggleGroup(members, allSelected)}
-                  slotProps={{
-                    input: {
-                      'aria-label': t('permissionPicker.toggleGroup', {
-                        group: groupLabel(group),
-                      }),
-                    },
-                  }}
-                />
-                {groupLabel(group)} ({count}/{members.length})
-              </ListSubheader>
-
-              <ul style={{ padding: 0 }}>{children}</ul>
-            </li>
-          );
-        }}
-        renderOption={({ key, ...props }, option) => (
-          <li
-            key={key}
-            {...props}
-          >
-            {option.label}
-          </li>
-        )}
         renderInput={params => (
           <TextField
-            id={params.id}
-            disabled={params.disabled}
-            fullWidth={params.fullWidth}
-            size={params.size}
+            {...params}
             name={field.name}
             label={field.hideLabel ? undefined : label}
             helperText={helperText}
             error={field.invalid}
             required={field.required}
-            placeholder={field.placeholder}
+            placeholder={t('permissionPicker.add')}
             inputRef={ref}
             onBlur={field.onBlur}
             slotProps={{
@@ -276,6 +173,118 @@ export function PermissionField() {
           />
         )}
       />
+
+      {shownGroups.map(group => {
+        const members = membersOf.get(group) ?? [];
+        const memberIds = members.map(option => String(option.value));
+        const reads = memberIds.filter(isReadPermission);
+        const picked = value.filter(id => groupOfId(id) === group);
+
+        const access: Access =
+          custom.includes(group) ? 'custom'
+          : reads.length && sameIds(picked, reads) ? 'read'
+          : sameIds(picked, memberIds) ? 'write'
+          : 'custom';
+
+        const choose = (next: Access) => {
+          setCustom(groups =>
+            next === 'custom' ?
+              [...groups, group]
+            : groups.filter(g => g !== group)
+          );
+
+          if (next !== 'custom') {
+            setGroup(memberIds, next === 'read' ? reads : memberIds);
+          }
+        };
+
+        return (
+          <Paper
+            key={group}
+            variant="outlined"
+            sx={{ p: 1.5 }}
+          >
+            <Stack
+              direction="row"
+              spacing={1}
+              sx={{ alignItems: 'center' }}
+            >
+              <Typography sx={{ flex: 1 }}>
+                {groupLabel(group)} ({picked.length}/{memberIds.length})
+              </Typography>
+
+              <TextField
+                select
+                size="small"
+                label={t('permissionPicker.access')}
+                value={access}
+                disabled={locked}
+                onChange={event => choose(event.target.value as Access)}
+                sx={{ minWidth: 180 }}
+              >
+                <MenuItem
+                  value="read"
+                  disabled={!reads.length}
+                >
+                  {t('permissionPicker.read')}
+                </MenuItem>
+                <MenuItem value="write">{t('permissionPicker.write')}</MenuItem>
+                <MenuItem value="custom">
+                  {t('permissionPicker.custom')}
+                </MenuItem>
+              </TextField>
+
+              {!locked && (
+                <IconButtonTooltip
+                  caption={t('permissionPicker.remove', {
+                    group: groupLabel(group),
+                  })}
+                >
+                  <IconButton
+                    size="small"
+                    aria-label={t('permissionPicker.remove', {
+                      group: groupLabel(group),
+                    })}
+                    onClick={() => setGroup(memberIds, [])}
+                  >
+                    <MdClose />
+                  </IconButton>
+                </IconButtonTooltip>
+              )}
+            </Stack>
+
+            {access === 'custom' && (
+              <Stack sx={{ pl: 1, pt: 1 }}>
+                {members.map(option => {
+                  const id = String(option.value);
+
+                  return (
+                    <FormControlLabel
+                      key={id}
+                      label={option.label}
+                      disabled={locked}
+                      control={
+                        <Checkbox
+                          size="small"
+                          checked={picked.includes(id)}
+                          onChange={(_event, checked) =>
+                            setGroup(
+                              memberIds,
+                              checked ?
+                                [...picked, id]
+                              : picked.filter(p => p !== id)
+                            )
+                          }
+                        />
+                      }
+                    />
+                  );
+                })}
+              </Stack>
+            )}
+          </Paper>
+        );
+      })}
     </Stack>
   );
 }
