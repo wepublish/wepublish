@@ -99,6 +99,39 @@ describe('CollabAuthService', () => {
     });
   });
 
+  it('hands out the small square variant of the profile picture', async () => {
+    const body = user(['CAN_LOGIN_EDITOR', 'CAN_UPDATE_TAG']);
+    fetchMock.mockResolvedValue(
+      reply({
+        ...body,
+        data: {
+          ...body.data,
+          me: {
+            ...body.data.me,
+            image: { xxsSquare: 'https://media.test/ada-200x200.webp' },
+          },
+        },
+      })
+    );
+
+    expect(await service.admit('test', request())).toMatchObject({
+      identity: {
+        id: 'user-1',
+        name: 'Ada Lovelace',
+        image: 'https://media.test/ada-200x200.webp',
+      },
+    });
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).query).toContain(
+      'image { xxsSquare: transformURL(input: { width: 200, height: 200 }) }'
+    );
+  });
+
+  it('leaves the picture out when the user has none', async () => {
+    const result = await service.admit('test', request());
+
+    expect(result.ok && 'image' in result.identity).toBe(false);
+  });
+
   it('falls back to the email when the user has no name', async () => {
     const body = user(['CAN_LOGIN_EDITOR', 'CAN_UPDATE_TAG']);
     body.data.me.firstName = null as unknown as string;

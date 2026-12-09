@@ -4,6 +4,7 @@ export type Peer = {
   readonly clientId: number;
   readonly id: string;
   readonly name: string;
+  readonly image: string | null;
   readonly focus: string | null;
   readonly cursor: unknown;
 };
@@ -14,7 +15,7 @@ export type PresenceStore = {
   readonly destroy: () => void;
 };
 
-type User = { id: string; name: string };
+type User = { id: string; name: string; image?: unknown };
 
 const isUser = (value: unknown): value is User =>
   typeof value === 'object' &&
@@ -36,6 +37,7 @@ function peersOf(awareness: Awareness): Peer[] {
         clientId,
         id: user.id,
         name: user.name,
+        image: typeof user.image === 'string' ? user.image : null,
         focus: typeof focus === 'string' ? focus : null,
         cursor: state['cursor'],
       });

@@ -8,7 +8,7 @@ import { IncomingHttpHeaders } from 'http';
 import { CloseCode, COLLAB_PROTOCOL } from './close-codes';
 import { CollabApi } from './collab-api';
 
-export type CollabIdentity = { id: string; name: string };
+export type CollabIdentity = { id: string; name: string; image?: string };
 
 export type CollabDenial = { ok: false; code: number };
 
@@ -30,6 +30,7 @@ type SessionAnswer = {
       name?: string | null;
       email: string;
       permissions: string[];
+      image?: { xxsSquare?: string | null } | null;
     } | null;
     currentSession?: { expiresAt?: string | null } | null;
   } | null;
@@ -37,7 +38,10 @@ type SessionAnswer = {
 };
 
 const SESSION_QUERY = `query CollabSession {
-  me { id firstName name email permissions }
+  me {
+    id firstName name email permissions
+    image { xxsSquare: transformURL(input: { width: 200, height: 200 }) }
+  }
   currentSession { expiresAt }
 }`;
 
@@ -187,6 +191,7 @@ export class CollabAuthService {
       identity: {
         id: me.id,
         name: [me.firstName, me.name].filter(Boolean).join(' ') || me.email,
+        ...(me.image?.xxsSquare ? { image: me.image.xxsSquare } : {}),
       },
       expiresAt: expiresAt ? new Date(expiresAt) : null,
     };

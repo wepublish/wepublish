@@ -46,6 +46,8 @@ export function PresenceAvatars() {
           title={peer.name}
         >
           <Avatar
+            src={peer.image ?? undefined}
+            alt={peer.name}
             sx={{ bgcolor: 'primary.main', color: 'primary.contrastText' }}
           >
             {initialsOf(peer.name)}
