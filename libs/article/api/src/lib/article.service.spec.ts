@@ -263,6 +263,26 @@ describe('ArticleService', () => {
         AND: [{ id: { in: [] } }, { hidden: false }],
       });
     });
+
+    // Every teaser list stored before rules existed reaches the filter
+    // like this, so its articles must not change with the deploy.
+    it.each([
+      ['saved before rules existed', {}],
+      ['saved again without rules', { where: null }],
+    ])(
+      'should build the same query as before for a teaser list %s',
+      (_, rules) => {
+        expect(
+          createArticleFilter({ tags: ['tag-1'], published: true, ...rules })
+        ).toStrictEqual({
+          AND: [
+            { tags: { some: { tagId: { in: ['tag-1'] } } } },
+            { hidden: false },
+            { OR: [{ publishedAt: { lte: expect.any(Date) } }] },
+          ],
+        });
+      }
+    );
   });
 
   it('should query articles based on full text search', async () => {
