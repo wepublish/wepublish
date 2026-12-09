@@ -2,7 +2,11 @@ import { Agent, request } from 'undici';
 import { HostLookup, resolveTarget } from './outgoing-request-guard';
 
 export const MAX_RESPONSE_BYTES = 64 * 1024;
-export const DEFAULT_TIMEOUT_MS = 15_000;
+/**
+ * How long a receiver has to answer, from connecting to the last byte read.
+ * The one timeout of a webhook request.
+ */
+export const WEBHOOK_TIMEOUT_MS = 15_000;
 
 const USER_AGENT = 'We.Publish-Webhooks/1.0 (+https://wepublish.ch)';
 
@@ -10,12 +14,11 @@ export type WebhookHttpResponse = {
   status: number;
   /** At most {@link MAX_RESPONSE_BYTES}, as text. */
   body: string;
-  retryAfter: string | null;
 };
 
 export type WebhookHttpClientOptions = {
   allowPrivateTargets: boolean;
-  /** For the whole exchange, from connecting to the last byte read. */
+  /** Instead of {@link WEBHOOK_TIMEOUT_MS}, for specs. */
   timeoutMs?: number;
   lookup?: HostLookup;
 };
@@ -34,7 +37,7 @@ export class WebhookHttpClient {
     headers: Record<string, string>,
     body: string
   ): Promise<WebhookHttpResponse> {
-    const timeoutMs = this.options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+    const timeoutMs = this.options.timeoutMs ?? WEBHOOK_TIMEOUT_MS;
     const target = await resolveTarget(url, this.options);
 
     const agent = new Agent({
@@ -68,13 +71,9 @@ export class WebhookHttpClient {
         body,
       });
 
-      const retryAfter = response.headers['retry-after'];
-
       return {
         status: response.statusCode,
         body: await readCapped(response.body),
-        retryAfter:
-          (Array.isArray(retryAfter) ? retryAfter[0] : retryAfter) ?? null,
       };
     } catch (error) {
       if (signal.aborted) {

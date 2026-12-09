@@ -76,7 +76,7 @@ export const FEATURES = [
   {
     key: 'webhooks',
     description:
-      'Outgoing webhooks: signed event notifications to other software, with retries and a delivery log',
+      'Outgoing webhooks: signed event notifications to other software, with a delivery log',
     stage: 'alpha',
   },
 ] as const satisfies readonly Feature[];

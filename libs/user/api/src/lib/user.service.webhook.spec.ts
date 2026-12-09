@@ -4,7 +4,7 @@ import { PrismaClient } from '@prisma/client';
 import { SessionCacheInvalidator } from '@wepublish/authentication/api';
 import { PublicContentCacheInvalidator } from '@wepublish/public-content-cache/api';
 import { MailContext, MailchimpContactService } from '@wepublish/mail/api';
-import { WebhookEmitter } from '@wepublish/webhook/api';
+import { WebhookSender } from '@wepublish/webhook/api';
 import { CreateUserInput } from './user.model';
 import { UserService } from './user.service';
 import { HibpService } from './hibp.service';
@@ -26,12 +26,12 @@ const input = {
 
 describe('UserService webhooks', () => {
   let service: UserService;
-  let emit: Mock;
+  let dispatch: Mock;
   let create: Mock;
   let sendMail: Mock;
 
   beforeEach(async () => {
-    emit = vi.fn().mockResolvedValue(undefined);
+    dispatch = vi.fn().mockResolvedValue(undefined);
     create = vi.fn().mockResolvedValue(created);
     sendMail = vi.fn().mockResolvedValue(undefined);
 
@@ -59,20 +59,24 @@ describe('UserService webhooks', () => {
         { provide: UserDataloaderService, useValue: { prime: vi.fn() } },
         { provide: SessionCacheInvalidator, useValue: {} },
         { provide: PublicContentCacheInvalidator, useValue: {} },
-        { provide: WebhookEmitter, useValue: { emit } },
+        { provide: WebhookSender, useValue: { dispatch, prisma: {} } },
       ],
     }).compile();
 
     service = module.get(UserService);
   });
 
+  /** Lets what the decorator started and did not wait for finish. */
+  const settle = () => new Promise(resolve => setImmediate(resolve));
+
   it.each(['signup', 'sso', 'staff'] as const)(
-    'emits user.created with the origin "%s"',
+    'sends user.created with the origin "%s"',
     async origin => {
       await service.createUser(input, origin);
+      await settle();
 
-      expect(emit).toHaveBeenCalledTimes(1);
-      expect(emit).toHaveBeenCalledWith(
+      expect(dispatch).toHaveBeenCalledTimes(1);
+      expect(dispatch).toHaveBeenCalledWith(
         'user.created',
         {
           userId: 'user-1',
@@ -88,29 +92,29 @@ describe('UserService webhooks', () => {
   );
 
   // Thin payload: who the user is stays in We.Publish unless an endpoint
-  // opted in, and then the dispatcher adds it, not the emit.
+  // opted in, and then the sender adds it, not the event.
   it('puts neither name nor email into the event', async () => {
     await service.createUser(input, 'signup');
+    await settle();
 
-    expect(JSON.stringify(emit.mock.calls[0])).not.toContain('example.com');
-    expect(JSON.stringify(emit.mock.calls[0])).not.toContain('Reader');
+    expect(JSON.stringify(dispatch.mock.calls[0])).not.toContain('example.com');
+    expect(JSON.stringify(dispatch.mock.calls[0])).not.toContain('Reader');
   });
 
-  it('emits even when the welcome mail fails: the user exists', async () => {
+  // The decorator reports a method that did its work. One that throws has
+  // not, as far as its caller can tell, even if the user row exists.
+  it('sends nothing when creating the user ends in an error', async () => {
     sendMail.mockRejectedValue(new Error('mail provider down'));
 
     await expect(service.createUser(input, 'signup')).rejects.toThrow(
       'mail provider down'
     );
 
-    expect(emit).toHaveBeenCalledTimes(1);
-  });
-
-  it('emits nothing when the user was not created', async () => {
     create.mockRejectedValue(new Error('unique constraint'));
 
     await expect(service.createUser(input, 'signup')).rejects.toThrow();
+    await settle();
 
-    expect(emit).not.toHaveBeenCalled();
+    expect(dispatch).not.toHaveBeenCalled();
   });
 });

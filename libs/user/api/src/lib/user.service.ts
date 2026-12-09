@@ -11,6 +11,7 @@ import {
   Prisma,
   PrismaClient,
   UserEvent,
+  User,
 } from '@prisma/client';
 import { hash as argon2Hash } from '@node-rs/argon2';
 import { Validator } from '@wepublish/user';
@@ -22,7 +23,11 @@ import {
   PrimeDataLoader,
   SortOrder,
 } from '@wepublish/utils/api';
-import { WebhookEmitter, WebhookEventData } from '@wepublish/webhook/api';
+import {
+  Webhook,
+  WebhookContext,
+  WebhookEventData,
+} from '@wepublish/webhook/api';
 import { UserDataloaderService } from './user-dataloader.service';
 import {
   CreateUserInput,
@@ -70,7 +75,6 @@ export class UserService {
     private mailchimpContactService: MailchimpContactService,
     private sessionCache: SessionCacheInvalidator,
     private publicContentCache: PublicContentCacheInvalidator,
-    private webhooks: WebhookEmitter,
     @Optional()
     @Inject(USER_LIST_ORDER)
     private listOrders: UserListOrder[] = []
@@ -213,12 +217,27 @@ export class UserService {
     }
   }
 
-  @PrimeDataLoader(UserDataloaderService)
   /**
    * `origin` says how the account came to be. It goes out with the
    * `user.created` webhook, so receivers can tell a reader who signed up
    * from an account staff created.
    */
+  @Webhook('user.created', {
+    after: ({
+      result,
+      args: [, origin],
+    }: WebhookContext<
+      [CreateUserInput, UserCreatedOrigin],
+      Pick<User, 'id' | 'createdAt'>
+    >) => ({
+      userId: result.id,
+      origin,
+      createdAt: result.createdAt.toISOString(),
+    }),
+    dedupeKey: ({ userId }) => `user.created:${userId}`,
+    subject: ({ userId }) => ({ type: 'user', id: userId }),
+  })
+  @PrimeDataLoader(UserDataloaderService)
   async createUser(
     { password, address, properties, skipMail, ...input }: CreateUserInput,
     origin: UserCreatedOrigin
@@ -254,19 +273,6 @@ export class UserService {
       },
       include: { address: true, paymentProviderCustomers: true },
     });
-
-    await this.webhooks.emit(
-      'user.created',
-      {
-        userId: recipient.id,
-        origin,
-        createdAt: recipient.createdAt.toISOString(),
-      },
-      {
-        dedupeKey: `user.created:${recipient.id}`,
-        subject: { type: 'user', id: recipient.id },
-      }
-    );
 
     if (!skipMail) {
       const mailTemplateId = await this.mailContext.getUserTemplateId(

@@ -115,13 +115,13 @@ describe('WebhookHttpClient', () => {
     expect(received).toHaveLength(1);
   });
 
-  it('returns the status and Retry-After of a refusal', async () => {
+  it('returns the status and body of a refusal', async () => {
     handler = (_, res) =>
       res.writeHead(429, { 'retry-after': '120' }).end('slow down');
 
     await expect(
       relaxed().post(`http://127.0.0.1:${port}/in`, {}, '{}')
-    ).resolves.toEqual({ status: 429, body: 'slow down', retryAfter: '120' });
+    ).resolves.toEqual({ status: 429, body: 'slow down' });
   });
 
   it('keeps no more than 64 KB of a response', async () => {

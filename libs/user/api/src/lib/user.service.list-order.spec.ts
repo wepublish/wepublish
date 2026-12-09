@@ -9,7 +9,6 @@ import { HibpService } from './hibp.service';
 import { UserDataloaderService } from './user-dataloader.service';
 import { USER_LIST_ORDER, type UserListOrder } from './user-list-order';
 import { UserSort } from './user.model';
-import { WebhookEmitter } from '@wepublish/webhook/api';
 import { UserService } from './user.service';
 
 const user = (id: string) => ({ id, name: id });
@@ -27,7 +26,6 @@ const build = async (orders?: UserListOrder[]) => {
   const module = await Test.createTestingModule({
     providers: [
       UserService,
-      { provide: WebhookEmitter, useValue: {} },
       { provide: PrismaClient, useValue: prisma },
       { provide: MailContext, useValue: {} },
       { provide: HibpService, useValue: {} },

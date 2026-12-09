@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, WebhookDeliveryStatus } from '@prisma/client';
 import { DistributedClaims } from '@wepublish/dragonfly/api';
 import { logger } from '@wepublish/utils/api';
 
@@ -14,8 +14,15 @@ const NIGHT_CLAIM_MS = 12 * 60 * 60 * 1000;
 const CLAIM_RETRY_FOR_MS = 60_000;
 
 /**
- * Deletes old events every night. Their deliveries and attempts go with them
- * through the foreign keys' `ON DELETE CASCADE`.
+ * A delivery still `pending` after this long was cut off by a restart: a
+ * request has 15 seconds, and even a full lane is through long before.
+ */
+export const INTERRUPTED_AFTER_MS = 60 * 60 * 1000;
+
+/**
+ * Keeps the delivery log tidy every night: deletes old events (their
+ * deliveries and attempts go with them through `ON DELETE CASCADE`) and
+ * closes deliveries that a restart left unsent.
  */
 @Injectable()
 export class WebhookRetentionService {
@@ -42,7 +49,49 @@ export class WebhookRetentionService {
     );
 
     // Without Dragonfly every replica prunes; deleting twice is harmless.
-    return claimed === 'taken' ? 0 : this.pruneExpiredEvents();
+    if (claimed === 'taken') {
+      return 0;
+    }
+
+    await this.failInterrupted();
+
+    return this.pruneExpiredEvents();
+  }
+
+  /**
+   * Sending happens in memory, so a restart loses what was waiting. Nothing
+   * sends it again; the log should say so instead of "pending" for ever.
+   */
+  async failInterrupted() {
+    const interrupted = await this.prisma.webhookDelivery.findMany({
+      where: {
+        status: WebhookDeliveryStatus.pending,
+        modifiedAt: { lt: new Date(Date.now() - INTERRUPTED_AFTER_MS) },
+      },
+      select: { id: true },
+      take: RETENTION_BATCH_SIZE,
+    });
+
+    for (const { id } of interrupted) {
+      // The `where` leaves a delivery alone that was sent in the meantime.
+      const { count } = await this.prisma.webhookDelivery.updateMany({
+        where: { id, status: WebhookDeliveryStatus.pending },
+        data: { status: WebhookDeliveryStatus.failed },
+      });
+
+      if (count) {
+        await this.prisma.webhookAttempt.create({
+          data: {
+            deliveryId: id,
+            startedAt: new Date(),
+            durationMs: 0,
+            error: 'Not sent: a restart of the API interrupted it.',
+          },
+        });
+      }
+    }
+
+    return interrupted.length;
   }
 
   async pruneExpiredEvents(batchSize = RETENTION_BATCH_SIZE) {

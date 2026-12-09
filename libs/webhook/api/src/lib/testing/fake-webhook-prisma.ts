@@ -110,8 +110,8 @@ class Table {
     return found ? this.pick(found, select) : null;
   }
 
-  async create({ data }: Row) {
-    return this.read(this.add(data));
+  async create({ data, select }: Row) {
+    return this.pick(this.add(data), select);
   }
 
   async createMany({ data, skipDuplicates }: Row) {
@@ -140,7 +140,23 @@ class Table {
     return { count };
   }
 
-  async update({ where, data }: Row) {
+  async createManyAndReturn({ data, skipDuplicates, select }: Row) {
+    const created: Row[] = [];
+
+    for (const row of data as Row[]) {
+      const before = this.rows.length;
+
+      await this.createMany({ data: [row], skipDuplicates });
+
+      if (this.rows.length > before) {
+        created.push(this.pick(this.rows[this.rows.length - 1], select));
+      }
+    }
+
+    return created;
+  }
+
+  async update({ where, data, select }: Row) {
     const found = this.rows.find(row => matches(row, where));
 
     if (!found) {
@@ -149,7 +165,7 @@ class Table {
 
     apply(found, data);
 
-    return this.read(found);
+    return this.pick(found, select);
   }
 
   // No await before the rows change: like the single SQL statement it stands
@@ -169,7 +185,7 @@ class Table {
   }
 }
 
-/** Deliveries are read with their event and endpoint, as the executor asks. */
+/** Deliveries are read with their event and endpoint, as the sender asks. */
 class DeliveryTable extends Table {
   constructor(private db: FakeWebhookPrisma) {
     super(
@@ -177,9 +193,6 @@ class DeliveryTable extends Table {
       () => ({
         createdAt: new Date(),
         status: 'pending',
-        attemptCount: 0,
-        nextAttemptAt: null,
-        claimedAt: null,
       }),
       ['eventId', 'endpointId']
     );
@@ -197,9 +210,9 @@ class DeliveryTable extends Table {
 }
 
 /**
- * Just enough of Prisma, in memory, for the webhook specs: the claims are
- * `updateMany` calls whose `where` has to hold, and a mock that returns a
- * canned count cannot show that two replicas do not both win one.
+ * Just enough of Prisma, in memory, for the webhook specs. Rows change as
+ * they would in the database (unique keys, `updateMany` with its `where`),
+ * so a spec can assert on what was stored, not on which call was made.
  */
 export class FakeWebhookPrisma {
   webhookEndpoint = new Table('endpoint', () => ({
@@ -224,8 +237,6 @@ export class FakeWebhookPrisma {
       subjectType: null,
       subjectId: null,
       dedupeKey: null,
-      availableAt: new Date(),
-      fannedOutAt: null,
     }),
     ['dedupeKey']
   );

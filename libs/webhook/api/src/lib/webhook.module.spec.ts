@@ -1,28 +1,42 @@
 import { createServer, IncomingMessage, Server } from 'http';
 import { AddressInfo } from 'net';
+import { Injectable } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { ScheduleModule, SchedulerRegistry } from '@nestjs/schedule';
 import { Test, TestingModule } from '@nestjs/testing';
 import { PrismaClient } from '@prisma/client';
-import {
-  DistributedClaims,
-  DistributedCounters,
-} from '@wepublish/dragonfly/api';
+import { DistributedClaims } from '@wepublish/dragonfly/api';
 import { FeaturesService } from '@wepublish/features/api';
 import { Webhook } from 'standardwebhooks';
 import { FakeWebhookPrisma } from './testing/fake-webhook-prisma';
-import { WebhookDispatcher } from './webhook-dispatcher.service';
-import { WebhookEmitter } from './webhook-emitter';
 import { WebhookSecrets } from './webhook-secrets';
 import { generateWebhookSecret } from './webhook-signer';
+import { WebhookSender } from './webhook-sender';
+import { Webhook as SendsWebhook, WebhookContext } from './webhook.decorator';
 import { WebhookModule } from './webhook.module';
 
 type Received = { headers: IncomingMessage['headers']; body: string };
 
+/** A business service as a domain lib writes it. */
+@Injectable()
+class Accounts {
+  @SendsWebhook('user.created', {
+    after: ({ result }: WebhookContext<[], { id: string }>) => ({
+      userId: result.id,
+      origin: 'signup' as const,
+      createdAt: '2026-12-08T09:30:00.000Z',
+    }),
+    dedupeKey: data => `user.created:${data.userId}`,
+  })
+  async signUp() {
+    return { id: 'user-1' };
+  }
+}
+
 /**
- * The whole path once, through the real module: a business action emits,
- * the dispatcher fans out and sends over HTTP, the receiver verifies the
- * signature with the reference library, fails once, and gets the retry.
+ * The whole path once, through the real module: a decorated business method
+ * runs, the sender posts over HTTP, and the receiver verifies the signature
+ * with the reference library.
  */
 describe('WebhookModule', () => {
   let server: Server;
@@ -72,12 +86,9 @@ describe('WebhookModule', () => {
         ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true }),
         WebhookModule,
       ],
+      providers: [Accounts],
     })
       .useMocker(token => {
-        if (token === DistributedCounters) {
-          return { increment: async () => ({ status: 'not-configured' }) };
-        }
-
         if (token === DistributedClaims) {
           return { claim: async () => 'not-configured' };
         }
@@ -109,20 +120,15 @@ describe('WebhookModule', () => {
     vi.useRealTimers();
   });
 
-  const emitUserCreated = () =>
-    module.get(WebhookEmitter).emit(
-      'user.created',
-      {
-        userId: 'user-1',
-        origin: 'signup',
-        createdAt: '2026-12-08T09:30:00.000Z',
-      },
-      { dedupeKey: 'user.created:user-1' }
-    );
+  /** Runs the business method and waits until its webhook was sent. */
+  const signUp = async () => {
+    await module.get(Accounts).signUp();
+    await new Promise(resolve => setImmediate(resolve));
+    await module.get(WebhookSender).idle();
+  };
 
-  it('delivers an emitted event to the receiver, signed', async () => {
-    await emitUserCreated();
-    await module.get(WebhookDispatcher).tick();
+  it('delivers the webhook of a decorated method to the receiver, signed', async () => {
+    await signUp();
 
     expect(received).toHaveLength(1);
     expect(
@@ -142,48 +148,35 @@ describe('WebhookModule', () => {
     expect(db.webhookDelivery.rows[0].status).toBe('delivered');
   });
 
-  it('retries a failed delivery with the same message id', async () => {
+  it('logs a refused message as failed and does not send it again', async () => {
     statuses = [500];
 
-    await emitUserCreated();
-    await module.get(WebhookDispatcher).tick();
+    await signUp();
 
-    expect(db.webhookDelivery.rows[0]).toMatchObject({
-      status: 'pending',
-      attemptCount: 1,
-    });
-
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(db.webhookDelivery.rows[0].nextAttemptAt);
-    await module.get(WebhookDispatcher).tick();
-
-    expect(received).toHaveLength(2);
-    expect(received[1].headers['webhook-id']).toBe(
-      received[0].headers['webhook-id']
-    );
-    expect(db.webhookDelivery.rows[0]).toMatchObject({
-      status: 'delivered',
-      attemptCount: 2,
-    });
+    expect(received).toHaveLength(1);
+    expect(db.webhookDelivery.rows[0].status).toBe('failed');
     expect(db.webhookAttempt.rows.map(row => row.responseStatus)).toEqual([
-      500, 200,
+      500,
     ]);
   });
 
-  it('keeps the event and sends nothing while the feature is off', async () => {
+  it('records and sends nothing while the feature is off', async () => {
     enabled = false;
 
-    await emitUserCreated();
-    await module.get(WebhookDispatcher).tick();
+    await signUp();
 
     expect(received).toEqual([]);
-    expect(db.webhookEvent.rows).toHaveLength(1);
+    expect(db.webhookEvent.rows).toEqual([]);
   });
 
-  it('registers the dispatch interval and the nightly retention', () => {
+  it('is available to every module without being imported', async () => {
+    expect(Reflect.getMetadata('__module:global__', WebhookModule)).toBe(true);
+  });
+
+  it('registers the nightly retention and no other schedule', () => {
     const scheduler = module.get(SchedulerRegistry);
 
-    expect(scheduler.getIntervals()).toContain('webhookDispatch');
+    expect(scheduler.getIntervals()).toEqual([]);
     expect([...scheduler.getCronJobs().keys()]).toContain('webhookRetention');
   });
 });

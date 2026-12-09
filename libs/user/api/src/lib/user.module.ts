@@ -5,7 +5,6 @@ import { MailchimpContactModule } from '@wepublish/mail/api';
 import { PrismaModule } from '@wepublish/nest-modules';
 import { SessionCacheModule } from '@wepublish/authentication/api';
 import { PublicContentInvalidatorModule } from '@wepublish/public-content-cache/api';
-import { WebhookModule } from '@wepublish/webhook/api';
 import { UserDataloaderService } from './user-dataloader.service';
 import {
   HasOptionalUserLcResolver,
@@ -41,7 +40,6 @@ import { UserEmailQualityDataloader } from './user-email-quality.dataloader';
     HttpModule,
     MailchimpContactModule,
     SessionCacheModule,
-    WebhookModule,
   ],
   providers: [
     HibpService,

@@ -98,4 +98,43 @@ describe('WebhookRetentionService', () => {
       await expect(service.pruneNightly()).resolves.toBe(1);
     }
   );
+
+  // A restart cuts off what was being sent; nothing picks it up again.
+  it('marks deliveries a restart left unsent as failed', async () => {
+    const hoursAgo = (hours: number) =>
+      new Date(NOW.getTime() - hours * 60 * 60 * 1000);
+    const event = db.webhookEvent.add({ type: 'user.created' });
+    const lost = db.webhookDelivery.add({
+      eventId: event.id,
+      endpointId: 'endpoint-1',
+      modifiedAt: hoursAgo(2),
+    });
+    const onItsWay = db.webhookDelivery.add({
+      eventId: event.id,
+      endpointId: 'endpoint-2',
+      modifiedAt: hoursAgo(0.1),
+    });
+    const delivered = db.webhookDelivery.add({
+      eventId: event.id,
+      endpointId: 'endpoint-3',
+      status: 'delivered',
+      modifiedAt: hoursAgo(2),
+    });
+
+    await service.pruneNightly();
+
+    expect(
+      db.webhookDelivery.rows.map(({ id, status }) => [id, status])
+    ).toEqual([
+      [lost.id, 'failed'],
+      [onItsWay.id, 'pending'],
+      [delivered.id, 'delivered'],
+    ]);
+    expect(db.webhookAttempt.rows).toEqual([
+      expect.objectContaining({
+        deliveryId: lost.id,
+        error: expect.stringContaining('restart'),
+      }),
+    ]);
+  });
 });

@@ -2,7 +2,7 @@
 CREATE TYPE "WebhookEndpointStatus" AS ENUM ('active', 'paused', 'disabled');
 
 -- CreateEnum
-CREATE TYPE "WebhookDeliveryStatus" AS ENUM ('pending', 'sending', 'delivered', 'failed', 'held', 'cancelled');
+CREATE TYPE "WebhookDeliveryStatus" AS ENUM ('pending', 'delivered', 'failed');
 
 -- CreateTable
 CREATE TABLE "webhooks.endpoints" (
@@ -35,8 +35,6 @@ CREATE TABLE "webhooks.events" (
     "subjectId" TEXT,
     "payload" JSONB NOT NULL,
     "dedupeKey" TEXT,
-    "availableAt" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "fannedOutAt" TIMESTAMPTZ(3),
 
     CONSTRAINT "webhooks.events_pkey" PRIMARY KEY ("id")
 );
@@ -49,9 +47,6 @@ CREATE TABLE "webhooks.deliveries" (
     "eventId" TEXT NOT NULL,
     "endpointId" TEXT NOT NULL,
     "status" "WebhookDeliveryStatus" NOT NULL DEFAULT 'pending',
-    "attemptCount" INTEGER NOT NULL DEFAULT 0,
-    "nextAttemptAt" TIMESTAMPTZ(3),
-    "claimedAt" TIMESTAMPTZ(3),
 
     CONSTRAINT "webhooks.deliveries_pkey" PRIMARY KEY ("id")
 );
@@ -76,16 +71,13 @@ CREATE INDEX "webhooks.endpoints_status_idx" ON "webhooks.endpoints"("status");
 CREATE UNIQUE INDEX "webhooks.events_dedupeKey_key" ON "webhooks.events"("dedupeKey");
 
 -- CreateIndex
-CREATE INDEX "webhooks.events_fannedOutAt_availableAt_idx" ON "webhooks.events"("fannedOutAt", "availableAt");
-
--- CreateIndex
 CREATE INDEX "webhooks.events_createdAt_idx" ON "webhooks.events"("createdAt");
 
 -- CreateIndex
 CREATE INDEX "webhooks.events_type_createdAt_idx" ON "webhooks.events"("type", "createdAt");
 
 -- CreateIndex
-CREATE INDEX "webhooks.deliveries_status_nextAttemptAt_idx" ON "webhooks.deliveries"("status", "nextAttemptAt");
+CREATE INDEX "webhooks.deliveries_status_modifiedAt_idx" ON "webhooks.deliveries"("status", "modifiedAt");
 
 -- CreateIndex
 CREATE INDEX "webhooks.deliveries_endpointId_createdAt_idx" ON "webhooks.deliveries"("endpointId", "createdAt");

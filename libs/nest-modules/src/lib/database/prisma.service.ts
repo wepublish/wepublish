@@ -25,8 +25,8 @@ export class PrismaService
       // by name: the login lookup with `omit: { password: false }`, the TOTP
       // check with an explicit `select`.
       //
-      // A webhook endpoint's signing secrets likewise: only the dispatcher,
-      // which signs with them, selects them by name.
+      // A webhook endpoint's signing secrets likewise: only the sender, which
+      // signs with them, selects them by name.
       omit: {
         user: { password: true, totpSecret: true },
         webhookEndpoint: { secret: true, previousSecret: true },

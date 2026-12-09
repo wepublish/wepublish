@@ -3398,19 +3398,18 @@ model GiftCode {
 
 enum WebhookEndpointStatus {
   active   @map("active")
-  // Nothing is sent, but events are kept as held deliveries for a later replay.
+  // Switched off by a person, or because its creator may no longer read what
+  // it sends. Nothing is sent and nothing is kept for it.
   paused   @map("paused")
-  // Nothing is sent and nothing is recorded for it.
+  // Switched off because the receiver is gone or kept failing.
   disabled @map("disabled")
 }
 
 enum WebhookDeliveryStatus {
+  // Being sent, or waiting its turn in the sending process's memory.
   pending   @map("pending")
-  sending   @map("sending")
   delivered @map("delivered")
   failed    @map("failed")
-  held      @map("held")
-  cancelled @map("cancelled")
 }
 
 // A receiver of outgoing webhooks (Standard Webhooks).
@@ -3452,7 +3451,8 @@ model WebhookEndpoint {
   @@map("webhooks.endpoints")
 }
 
-// The outbox: one row per thing that happened, whatever the number of receivers.
+// The delivery log: one row per thing that happened and was sent to at least
+// one receiver. Written before sending; nothing reads it to send later.
 model WebhookEvent {
   id        String   @id @default(dbgenerated("uuidv7()"))
   createdAt DateTime @default(now()) @db.Timestamptz(3)
@@ -3465,22 +3465,17 @@ model WebhookEvent {
   // Opaque: read back whole, never queried per element.
   payload Json
 
-  // Makes a repeated emit for the same fact a no-op.
+  // Makes a repeated report of the same fact a no-op.
   dedupeKey String? @unique
-
-  // Not handed to endpoints before this moment (scheduled publication).
-  availableAt DateTime  @default(now()) @db.Timestamptz(3)
-  fannedOutAt DateTime? @db.Timestamptz(3)
 
   deliveries WebhookDelivery[]
 
-  @@index([fannedOutAt, availableAt])
   @@index([createdAt])
   @@index([type, createdAt])
   @@map("webhooks.events")
 }
 
-// One event for one endpoint, with its retry state.
+// One event for one endpoint. Sent once; staff can send it again.
 model WebhookDelivery {
   id         String   @id @default(dbgenerated("uuidv7()"))
   createdAt  DateTime @default(now()) @db.Timestamptz(3)
@@ -3492,16 +3487,12 @@ model WebhookDelivery {
   endpointId String
   endpoint   WebhookEndpoint @relation(fields: [endpointId], references: [id], onDelete: Cascade)
 
-  status        WebhookDeliveryStatus @default(pending)
-  attemptCount  Int                   @default(0)
-  nextAttemptAt DateTime?             @db.Timestamptz(3)
-  // Set while a replica is sending; a stale value marks an interrupted send.
-  claimedAt     DateTime?             @db.Timestamptz(3)
+  status WebhookDeliveryStatus @default(pending)
 
   attempts WebhookAttempt[]
 
   @@unique([eventId, endpointId])
-  @@index([status, nextAttemptAt])
+  @@index([status, modifiedAt])
   @@index([endpointId, createdAt])
   @@map("webhooks.deliveries")
 }
