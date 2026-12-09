@@ -6346,6 +6346,15 @@
         "escape": "échap"
       }
     },
+    "permissionPicker": {
+      "add": "Ajouter des droits",
+      "access": "Accès",
+      "read": "Lecture seule",
+      "write": "Lecture et écriture",
+      "custom": "Personnalisé",
+      "other": "Autres",
+      "remove": "Retirer les droits pour {{group}}"
+    },
     "apiTokenList": {
       "overview": {
         "apiTokens": "Clés API",
