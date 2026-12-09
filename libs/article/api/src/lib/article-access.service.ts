@@ -20,6 +20,7 @@ import {
   PaywallMemberPlansDataloader,
   PaywallService,
 } from '@wepublish/paywall/api';
+import { SettingName, SettingsService } from '@wepublish/settings/api';
 import { ArticleDataloaderService } from './article-dataloader.service';
 import {
   AccessPaywall,
@@ -52,8 +53,37 @@ export class ArticleAccessService {
     private readers: ReaderContextService,
     private rules: EngagementRuleService,
     private meters: MeterService,
-    private signups: NewsletterSignupService
+    private signups: NewsletterSignupService,
+    private settings: SettingsService
   ) {}
+
+  /**
+   * How many blocks RSS, Atom and JSON feeds publish, all when undefined.
+   * Anyone can ask for feed blocks, so never more than the feedPaywalledContent
+   * setting puts into the public feeds. Metered rules never cut feeds.
+   */
+  async feedBlockLimit(articleId: string): Promise<number | undefined> {
+    const article = await this.articles.load(articleId);
+    const paywall =
+      article?.paywallId ? await this.paywalls.load(article.paywallId) : null;
+
+    if (!paywall?.active) {
+      return undefined;
+    }
+
+    const setting = await this.settings
+      .settingByName(SettingName.FEED_PAYWALLED_CONTENT)
+      .catch(() => null);
+
+    switch (setting?.value) {
+      case 'full':
+        return undefined;
+      case 'visible':
+        return paywall.hideContentAfter;
+      default:
+        return 0;
+    }
+  }
 
   /**
    * Access for `ArticleRevision.blocks` without `viewArticle`: server

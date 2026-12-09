@@ -20,8 +20,9 @@ Without `viewArticle` (server rendering, API consumers) an anonymous request
 counts as having read nothing, so only stages that restrict from the first
 article cut it; a logged-in reader's server-side meter counts. `viewArticle`
 leaves its decision on the request for the blocks it returns. Feeds pass
-`blocks(forFeed: true)` and are never cut (a product decision: they apply
-`feedPaywalledContent` themselves). Editors, previews and peers always get
+`blocks(forFeed: true)`: metered rules never cut them (a product decision),
+but since anyone can pass it, a paywalled article only gets what the
+`feedPaywalledContent` setting publishes (`feedBlockLimit`). Editors, previews and peers always get
 every block.
 
 Do not "fix" missing blocks by hiding the cut with CSS: the point is that

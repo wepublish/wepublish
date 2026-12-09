@@ -128,7 +128,8 @@ describe('viewArticle', () => {
       {
         statusOf: (token?: string) =>
           token === 'signed-up' ? 'subscribed' : undefined,
-      } as never
+      } as never,
+      {} as never
     );
 
   const visit = async (
