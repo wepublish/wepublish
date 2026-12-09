@@ -17,6 +17,19 @@ export const getWebsiteShell = (
   ...pageProps?.shell,
 });
 
+/**
+ * Grid rows for a navigation / content / footer shell. Only rows for what is
+ * rendered: a fixed three-row template leaves an empty row plus its gap below
+ * the footer when a page hides its header.
+ */
+export const getWebsiteShellRows = ({
+  showNavigation,
+  showFooter,
+}: WebsiteShell): string =>
+  [showNavigation && 'min-content', '1fr', showFooter && 'min-content']
+    .filter(Boolean)
+    .join(' ');
+
 export const getPageShell = (
   page:
     | { hideHeader?: boolean | null; hideFooter?: boolean | null }
