@@ -3226,7 +3226,7 @@
         "reasonUserSelfDeactivated": "By user",
         "reasonChargeback": "Chargeback",
         "reset": "Reset Filter",
-        "searchPlaceholder": "Search by first name, last name, email, address, zip, city"
+        "searchPlaceholder": "Search by first name, last name, email, address, zip, city, country"
       },
       "overview": {
         "createdAt": "Created",
@@ -6345,6 +6345,15 @@
       "keys": {
         "escape": "esc"
       }
+    },
+    "permissionPicker": {
+      "add": "Add permissions",
+      "access": "Access",
+      "read": "Read-only",
+      "write": "Read and write",
+      "custom": "Custom",
+      "other": "Other",
+      "remove": "Remove permissions for {{group}}"
     },
     "apiTokenList": {
       "overview": {

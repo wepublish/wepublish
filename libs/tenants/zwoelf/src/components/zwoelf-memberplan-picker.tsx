@@ -17,6 +17,8 @@ import { partition } from 'ramda';
 import { useCallback, useEffect, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { ZwoelfPlanName } from './zwoelf-plan-name';
+
 /** Member plans carrying this tag are grouped as "Supporter-Abos". */
 export const ZWOELF_SUPPORTER_TAG = 'supporter';
 
@@ -151,6 +153,7 @@ export const ZwoelfMemberPlanPicker = ({
           }}
           disabled={isUnavailable(memberPlan)}
           name={memberPlan.name}
+          displayName={<ZwoelfPlanName name={memberPlan.name} />}
           currency={memberPlan.currency}
           periodicityPricing={memberPlan.periodicityPricing}
           availablePaymentMethods={memberPlan.availablePaymentMethods}

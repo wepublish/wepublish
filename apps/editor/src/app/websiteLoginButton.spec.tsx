@@ -44,7 +44,7 @@ const renderButton = () =>
 describe('WebsiteLoginButton', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    (useMutation as unknown as Mock).mockReturnValue([createJWT]);
+    (useMutation as Mock).mockReturnValue([createJWT]);
     (useQuery as unknown as Mock).mockReturnValue({
       data: { peerProfile: { websiteURL: 'https://example.ch' } },
     });

@@ -1,4 +1,10 @@
-import { formView, uniqueConstraint } from '@wepublish/form/editor';
+import {
+  bindComponent,
+  formView,
+  uniqueConstraint,
+} from '@wepublish/form/editor';
+
+import { PermissionField } from '../permissions/permissionField';
 
 import { SystemRoleNotice } from './systemRoleNotice';
 import { permissionOptions, userRoleSchema } from './userRole.schema';
@@ -19,7 +25,11 @@ export const userRoleView = formView(userRoleSchema, {
     { title: 'userRoles.panels.permissions', fields: ['permissions'] },
   ],
   fields: {
-    permissions: { hideLabel: true, options: permissionOptions },
+    permissions: {
+      hideLabel: true,
+      options: permissionOptions,
+      component: bindComponent(PermissionField),
+    },
   },
   serverErrors: [
     {

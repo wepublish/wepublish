@@ -3225,7 +3225,7 @@
         "reasonUserSelfDeactivated": "Par l’utilisateur·trice",
         "reasonChargeback": "Rétrofacturation",
         "reset": "Réinitialiser le filtre",
-        "searchPlaceholder": "Recherche par prénom, nom, e-mail, adresse, code postal, lieu"
+        "searchPlaceholder": "Recherche par prénom, nom, e-mail, adresse, code postal, lieu, pays"
       },
       "overview": {
         "createdAt": "Créé",
@@ -6345,6 +6345,15 @@
       "keys": {
         "escape": "échap"
       }
+    },
+    "permissionPicker": {
+      "add": "Ajouter des droits",
+      "access": "Accès",
+      "read": "Lecture seule",
+      "write": "Lecture et écriture",
+      "custom": "Personnalisé",
+      "other": "Autres",
+      "remove": "Retirer les droits pour {{group}}"
     },
     "apiTokenList": {
       "overview": {
