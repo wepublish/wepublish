@@ -76,41 +76,4 @@ spec:
                 port:
                   name: http
 {{- end }}
----
-apiVersion: networking.k8s.io/v1
-kind: Ingress
-metadata:
-  name: {{ $fullName }}-collab
-  labels:
-    app.kubernetes.io/name: {{ include "helm.name" . }}
-    helm.sh/chart: {{ include "helm.chart" . }}
-    app.kubernetes.io/instance: {{ .Release.Name }}
-    app.kubernetes.io/managed-by: {{ .Release.Service }}
-    app.kubernetes.io/component: collab
-    {{- with .Values.labels }}
-      {{- toYaml . | nindent 4 }}
-    {{- end }}
-  annotations:
-    {{- $timeouts := dict "nginx.ingress.kubernetes.io/proxy-read-timeout" "3600" "nginx.ingress.kubernetes.io/proxy-send-timeout" "3600" }}
-    {{- merge (deepCopy (.Values.routing.ingress.annotations | default dict)) $timeouts | toYaml | nindent 4 }}
-spec:
-  {{- if .Values.routing.ingress.className }}
-  ingressClassName: {{ .Values.routing.ingress.className }}
-  {{- end }}
-  {{- if .Values.routing.ingress.tls }}
-  tls:
-    {{- toYaml .Values.routing.ingress.tls | nindent 4 }}
-  {{- end }}
-  rules:
-    {{- $collabUrl := urlParse .Values.deployment.env.COLLAB_URL }}
-    - host: {{ $collabUrl.host }}
-      http:
-        paths:
-          - path: {{ $collabUrl.path | default "/" }}
-            pathType: ImplementationSpecific
-            backend:
-              service:
-                name: {{ $fullName }}-collab
-                port:
-                  name: http
 {{- end }}

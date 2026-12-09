@@ -41,8 +41,6 @@ jobs:
         ghcr.io/wepublish/editor:production-${{ needs.get-tag.outputs.project }}-${{ needs.get-tag.outputs.version }}
       media_tags: |
         ghcr.io/wepublish/media:production-${{ needs.get-tag.outputs.project }}-${{ needs.get-tag.outputs.version }}
-      collab_tags: |
-        ghcr.io/wepublish/collab:production-${{ needs.get-tag.outputs.project }}-${{ needs.get-tag.outputs.version }}
     secrets: inherit
 
   check-if-website-deployment:

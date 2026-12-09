@@ -1,0 +1,4 @@
+apiVersion: v1
+description: WePublish collaboration server, shared by all tenants
+name: wepublish-collab
+version: 1.0.0

@@ -931,7 +931,8 @@ In-app navigation is not blocked (see [Out of scope](#out-of-scope-and-known-lim
 
 Edit and singleton forms with a `collab` room are edited live together. The
 editor connects to the separate `apps/collab` server (`COLLAB_URL` in the
-settings blob, dev fallback `ws://localhost:4300`) through y-websocket,
+settings blob, `wss://<collab host>/<tenant>`, dev fallback
+`ws://localhost:4300/local`) through y-websocket,
 sending the session token as the second `Sec-WebSocket-Protocol`. The server
 admits only users with the resource's write permission, so a read-only form
 does not connect at all.
@@ -1379,5 +1380,5 @@ Known limits of what is built:
   first page (no default label hints).
 - `FormDrawerPanel` ignores the controller's `subtitle`; only `FormPage`
   renders it.
-- Collaboration runs on one collab pod with rooms in memory; drafts die with
-  the last client. Create forms are not collaborative.
+- Collaboration runs on one collab pod per environment with rooms in memory;
+  drafts die with the last client. Create forms are not collaborative.

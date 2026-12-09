@@ -57,14 +57,16 @@ describe('the backend publish workflow', () => {
     expect(PUBLISH).toContain('${{ inputs.collab_tags }}');
   });
 
-  it.each([
-    'on-master-publish-master-artifacts.yml',
-    'on-pr-label-deploy-review.yml',
-    'on-tag-deploy-production.yml',
-  ])('is asked for a collab image wherever %s asks for media', file => {
-    const caller = read(`${WORKFLOWS}/${file}`);
+  it('is asked for the shared collab image on master', () => {
+    const caller = read(`${WORKFLOWS}/on-master-publish-master-artifacts.yml`);
 
-    expect(caller).toContain('media_tags:');
     expect(caller).toMatch(/collab_tags: \|\n\s+ghcr\.io\/wepublish\/collab:/);
   });
+
+  it.each(['on-pr-label-deploy-review.yml', 'on-tag-deploy-production.yml'])(
+    'is not asked for a per-tenant collab image in %s',
+    file => {
+      expect(read(`${WORKFLOWS}/${file}`)).not.toContain('collab_tags');
+    }
+  );
 });

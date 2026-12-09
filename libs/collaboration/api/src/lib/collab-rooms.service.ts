@@ -7,6 +7,7 @@ import * as Y from 'yjs';
 import { CollabIdentity } from './collab-auth.service';
 import { CloseCode } from './close-codes';
 import { sanitizeCursor } from './collab-cursor';
+import { adjust, count } from './counts';
 
 export const MessageType = {
   Sync: 0,
@@ -15,6 +16,8 @@ export const MessageType = {
 } as const;
 
 export const CollabLimits = {
+  roomsPerTenant: 100,
+  connectionsPerTenant: 250,
   connectionsPerRoom: 50,
   connectionsPerUser: 10,
   clientIdsPerConnection: 4,
@@ -31,6 +34,7 @@ export type CollabSocket = {
 
 export type CollabConnection = {
   socket: CollabSocket;
+  tenant: string;
   room: string;
   identity: CollabIdentity;
 };
@@ -59,10 +63,15 @@ const frame = (type: number, write: (encoder: encoding.Encoder) => void) => {
   return encoding.toUint8Array(encoder);
 };
 
+const roomKey = (conn: CollabConnection) => `${conn.tenant}/${conn.room}`;
+
 @Injectable()
 export class CollabRooms implements OnApplicationShutdown {
   private readonly rooms = new Map<string, Room>();
   private readonly userConnections = new Map<string, number>();
+  private readonly tenantRooms = new Map<string, number>();
+  private readonly tenantConnections = new Map<string, number>();
+  readonly tenantAdmissions = new Map<string, number>();
   admitting = 0;
 
   get size() {
@@ -70,13 +79,24 @@ export class CollabRooms implements OnApplicationShutdown {
   }
 
   join(conn: CollabConnection): number | undefined {
-    const userCount = this.userConnections.get(conn.identity.id) ?? 0;
+    const user = `${conn.tenant}/${conn.identity.id}`;
+    const userCount = this.userConnections.get(user) ?? 0;
+    const key = roomKey(conn);
 
     if (userCount >= CollabLimits.connectionsPerUser) {
       return CloseCode.TooMany;
     }
 
-    const room = this.rooms.get(conn.room) ?? this.createRoom(conn.room);
+    if (
+      count(this.tenantConnections, conn.tenant) >=
+        CollabLimits.connectionsPerTenant ||
+      (!this.rooms.has(key) &&
+        count(this.tenantRooms, conn.tenant) >= CollabLimits.roomsPerTenant)
+    ) {
+      return CloseCode.TryAgainLater;
+    }
+
+    const room = this.rooms.get(key) ?? this.createRoom(conn.tenant, key);
 
     if (room.peers.size >= CollabLimits.connectionsPerRoom) {
       return CloseCode.TooMany;
@@ -89,7 +109,8 @@ export class CollabRooms implements OnApplicationShutdown {
       closed: false,
       stateSentAt: -Infinity,
     });
-    this.userConnections.set(conn.identity.id, userCount + 1);
+    this.userConnections.set(user, userCount + 1);
+    adjust(this.tenantConnections, conn.tenant, 1);
 
     conn.socket.send(
       frame(MessageType.Sync, encoder =>
@@ -105,7 +126,7 @@ export class CollabRooms implements OnApplicationShutdown {
   }
 
   receive(conn: CollabConnection, data: Uint8Array) {
-    const room = this.rooms.get(conn.room);
+    const room = this.rooms.get(roomKey(conn));
     const peer = room?.peers.get(conn);
 
     if (!room || !peer || peer.closed) {
@@ -143,7 +164,8 @@ export class CollabRooms implements OnApplicationShutdown {
   }
 
   leave(conn: CollabConnection) {
-    const room = this.rooms.get(conn.room);
+    const key = roomKey(conn);
+    const room = this.rooms.get(key);
     const peer = room?.peers.get(conn);
 
     if (!room || !peer) {
@@ -151,13 +173,8 @@ export class CollabRooms implements OnApplicationShutdown {
     }
 
     room.peers.delete(conn);
-    const userCount = (this.userConnections.get(conn.identity.id) ?? 1) - 1;
-
-    if (userCount > 0) {
-      this.userConnections.set(conn.identity.id, userCount);
-    } else {
-      this.userConnections.delete(conn.identity.id);
-    }
+    adjust(this.userConnections, `${conn.tenant}/${conn.identity.id}`, -1);
+    adjust(this.tenantConnections, conn.tenant, -1);
 
     for (const clientId of peer.clientIds) {
       room.owners.delete(clientId);
@@ -165,7 +182,8 @@ export class CollabRooms implements OnApplicationShutdown {
 
     if (room.peers.size === 0) {
       room.doc.destroy();
-      this.rooms.delete(conn.room);
+      this.rooms.delete(key);
+      adjust(this.tenantRooms, conn.tenant, -1);
       return;
     }
 
@@ -183,9 +201,11 @@ export class CollabRooms implements OnApplicationShutdown {
 
     this.rooms.clear();
     this.userConnections.clear();
+    this.tenantRooms.clear();
+    this.tenantConnections.clear();
   }
 
-  private createRoom(name: string) {
+  private createRoom(tenant: string, key: string) {
     const doc = new Y.Doc();
     const awareness = new awarenessProtocol.Awareness(doc);
     awareness.setLocalState(null);
@@ -232,7 +252,8 @@ export class CollabRooms implements OnApplicationShutdown {
       }
     );
 
-    this.rooms.set(name, room);
+    this.rooms.set(key, room);
+    adjust(this.tenantRooms, tenant, 1);
 
     return room;
   }

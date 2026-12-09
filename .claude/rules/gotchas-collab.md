@@ -35,8 +35,20 @@ Load-bearing constraints that only matter when working on live form collaboratio
   do not drop it, and keep it above `CollabLimits.documentBytes`. A frame over
   `maxPayload` closes with 1009, which y-websocket retries forever, while an
   oversized document must reach the room's terminal 4413.
-- **Only one collab pod per tenant.** Rooms are in memory and room names carry
-  no tenant; see [infrastructure.md](infrastructure.md).
+- **Only one collab pod per environment.** Rooms are in memory (keyed
+  `<tenant>/<room>`); see [infrastructure.md](infrastructure.md).
+- **Bad paths and unknown tenants are accepted, then closed with 4404.**
+  y-websocket only stops retrying on 4400–4499; an HTTP refusal or
+  `socket.destroy()` at upgrade reaches the browser as 1006 and loops forever.
+  That covers unmatched paths (`/v1/collab` from a tenantless `COLLAB_URL`),
+  non-slug tenants (no fetch: the slug is the SSRF guard) and tenants whose API
+  404s or does not resolve, at admission only: the 60 s recheck ignores a 404
+  or unknown host like a 1011, or a DNS blip would end every live session of
+  the tenant for good. Stock `WsAdapter` matches paths exactly, so
+  `/:tenant/v1/collab` needs `CollabWsAdapter`.
+- **Per-tenant caps close with 1013, not 4429.** Tenant room, connection and
+  admission caps free up over time, so the client must retry; 4429 is terminal
+  and stays for the per-user and per-room limits.
 
 Pinned by `apps/collab/src/bootstrap.spec.ts` (a real WsAdapter app on port 0).
 The version lockstep is unguarded.

@@ -1,12 +1,12 @@
 import { INestApplication, NestApplicationOptions } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { NodeAdapter } from '@nestjs/platform-node';
-import { WsAdapter } from '@nestjs/platform-ws';
+import { CollabWsAdapter } from '@wepublish/collaboration/api';
 import { AppModule } from './app/app.module';
 
 export function configureApp(app: INestApplication) {
   app.useWebSocketAdapter(
-    new WsAdapter(app, { messageParser: () => undefined })
+    new CollabWsAdapter(app, { messageParser: () => undefined })
   );
   app.enableShutdownHooks();
 }
@@ -17,6 +17,7 @@ export async function bootstrap(
 ) {
   const app = await NestFactory.create(AppModule, new NodeAdapter(), {
     logger,
+    abortOnError: false,
   });
   configureApp(app);
   await app.listen(port);

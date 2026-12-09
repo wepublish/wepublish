@@ -61,12 +61,13 @@ function connect(
   rooms: CollabRooms,
   identity = { id: 'user-a', name: 'Ada' },
   room = 'tag:abc',
-  doc = new Y.Doc()
+  doc = new Y.Doc(),
+  tenant = 'test'
 ) {
   const socket = new FakeSocket();
   const awareness = new awarenessProtocol.Awareness(doc);
   awareness.setLocalState(null);
-  const conn: CollabConnection = { socket, room, identity };
+  const conn: CollabConnection = { socket, tenant, room, identity };
   const send = (data: Uint8Array) => {
     if (socket.closed === undefined) {
       rooms.receive(conn, data);
@@ -180,6 +181,18 @@ describe('CollabRooms', () => {
     a.doc.getMap('draft').set('title', '"one"');
 
     expect(b.doc.getMap('draft').get('title')).toBeUndefined();
+  });
+
+  it('keeps the same room in two tenants apart', () => {
+    const a = connect(rooms, undefined, undefined, undefined, 'bajour');
+    const b = connect(rooms, undefined, undefined, undefined, 'tsri');
+
+    a.doc.getMap('draft').set('title', '"one"');
+    a.awareness.setLocalState({ focus: 'title' });
+
+    expect(rooms.size).toBe(2);
+    expect(b.doc.getMap('draft').get('title')).toBeUndefined();
+    expect(remoteStates(b.awareness)).toEqual([]);
   });
 
   it('stamps the session user over whatever the client claims', () => {
@@ -616,5 +629,66 @@ describe('CollabRooms', () => {
 
     rooms.leave(conns[0].conn);
     expect(connect(rooms, undefined, 'tag:extra').code).toBeUndefined();
+  });
+
+  it('counts sockets per user separately in every tenant', () => {
+    for (let i = 0; i < CollabLimits.connectionsPerUser; i++) {
+      expect(connect(rooms, undefined, `tag:${i}`).code).toBeUndefined();
+    }
+
+    expect(
+      connect(rooms, undefined, 'tag:abc', undefined, 'other').code
+    ).toBeUndefined();
+  });
+
+  it('asks for more rooms per tenant than allowed to come back later and frees them on leave', () => {
+    const conns = Array.from({ length: CollabLimits.roomsPerTenant }, (_, i) =>
+      connect(rooms, { id: `user-${i}`, name: `U${i}` }, `tag:${i}`)
+    );
+    expect(conns.every(({ code }) => code === undefined)).toBe(true);
+
+    expect(connect(rooms, { id: 'x', name: 'X' }, 'tag:extra').code).toBe(
+      CloseCode.TryAgainLater
+    );
+    expect(rooms.size).toBe(CollabLimits.roomsPerTenant);
+    expect(
+      connect(rooms, { id: 'y', name: 'Y' }, 'tag:0').code
+    ).toBeUndefined();
+    expect(
+      connect(rooms, { id: 'x', name: 'X' }, 'tag:extra', undefined, 'other')
+        .code
+    ).toBeUndefined();
+
+    rooms.leave(conns[1].conn);
+    expect(
+      connect(rooms, { id: 'x', name: 'X' }, 'tag:extra').code
+    ).toBeUndefined();
+  });
+
+  it('asks for more connections per tenant than allowed to come back later and frees them on leave', () => {
+    const perRoom = CollabLimits.connectionsPerRoom;
+    const conns = Array.from(
+      { length: CollabLimits.connectionsPerTenant },
+      (_, i) =>
+        connect(
+          rooms,
+          { id: `user-${i}`, name: `U${i}` },
+          `tag:${Math.floor(i / perRoom)}`
+        )
+    );
+    expect(conns.every(({ code }) => code === undefined)).toBe(true);
+
+    expect(connect(rooms, { id: 'x', name: 'X' }, 'tag:extra').code).toBe(
+      CloseCode.TryAgainLater
+    );
+    expect(
+      connect(rooms, { id: 'x', name: 'X' }, 'tag:extra', undefined, 'other')
+        .code
+    ).toBeUndefined();
+
+    rooms.leave(conns[0].conn);
+    expect(
+      connect(rooms, { id: 'x', name: 'X' }, 'tag:extra').code
+    ).toBeUndefined();
   });
 });

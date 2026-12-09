@@ -1,6 +1,5 @@
 import { Logger } from '@nestjs/common';
 import { OnGatewayConnection, WebSocketGateway } from '@nestjs/websockets';
-import { IncomingMessage } from 'http';
 import { CollabAdmission, CollabAuthService } from './collab-auth.service';
 import {
   CollabConnection,
@@ -8,7 +7,10 @@ import {
   CollabRooms,
   CollabSocket,
 } from './collab-rooms.service';
+import { CollabApi } from './collab-api';
+import { RoutedRequest } from './collab-ws-adapter';
 import { CloseCode, COLLAB_PROTOCOL } from './close-codes';
+import { adjust, count } from './counts';
 
 const OPEN = 1;
 const MAX_TIMEOUT = 2 ** 31 - 1;
@@ -16,6 +18,7 @@ const MAX_TIMEOUT = 2 ** 31 - 1;
 export const CollabGatewayLimits = {
   pendingBytes: 256 * 1024,
   pendingAdmissions: 100,
+  pendingAdmissionsPerTenant: 25,
 } as const;
 
 export const CollabTimings = {
@@ -35,7 +38,7 @@ const toBytes = (data: Buffer | Buffer[]) =>
   Array.isArray(data) ? Buffer.concat(data) : data;
 
 @WebSocketGateway({
-  path: '/v1/collab',
+  path: '/:tenant/v1/collab',
   maxPayload: CollabLimits.documentBytes * 2,
   handleProtocols: (protocols: Set<string>) =>
     protocols.has(COLLAB_PROTOCOL) ? COLLAB_PROTOCOL : false,
@@ -45,11 +48,22 @@ export class CollabGateway implements OnGatewayConnection {
 
   constructor(
     private readonly auth: CollabAuthService,
-    private readonly rooms: CollabRooms
+    private readonly rooms: CollabRooms,
+    private readonly api: CollabApi
   ) {}
 
-  handleConnection(client: CollabClient, req: IncomingMessage) {
-    if (this.rooms.admitting >= CollabGatewayLimits.pendingAdmissions) {
+  handleConnection(client: CollabClient, req: RoutedRequest) {
+    const tenant = req.params?.['tenant'] ?? '';
+
+    if (!this.api.url(tenant)) {
+      return client.close(CloseCode.NotFound);
+    }
+
+    if (
+      this.rooms.admitting >= CollabGatewayLimits.pendingAdmissions ||
+      count(this.rooms.tenantAdmissions, tenant) >=
+        CollabGatewayLimits.pendingAdmissionsPerTenant
+    ) {
       return client.close(CloseCode.TryAgainLater);
     }
 
@@ -99,15 +113,19 @@ export class CollabGateway implements OnGatewayConnection {
 
     const start = async () => {
       this.rooms.admitting++;
+      adjust(this.rooms.tenantAdmissions, tenant, 1);
       const admission = await this.auth
-        .admit(req)
+        .admit(tenant, req)
         .catch((error: unknown): CollabAdmission => {
           this.logger.error(
-            `Admission failed: ${error instanceof Error ? error.message : 'unknown error'}`
+            `[${tenant}] Admission failed: ${error instanceof Error ? error.message : 'unknown error'}`
           );
           return { ok: false, code: CloseCode.InternalError };
         })
-        .finally(() => this.rooms.admitting--);
+        .finally(() => {
+          this.rooms.admitting--;
+          adjust(this.rooms.tenantAdmissions, tenant, -1);
+        });
 
       if (client.readyState !== OPEN || refused) {
         return;
@@ -118,7 +136,7 @@ export class CollabGateway implements OnGatewayConnection {
       }
 
       const { room, resource, token, identity, expiresAt } = admission;
-      const joining = { socket: client, room, identity };
+      const joining = { socket: client, tenant, room, identity };
       const code = this.rooms.join(joining);
 
       if (code !== undefined) {
@@ -142,13 +160,17 @@ export class CollabGateway implements OnGatewayConnection {
       timers.push(
         setInterval(async () => {
           const result = await this.auth
-            .authorize(token, resource)
+            .authorize(tenant, token, resource)
             .catch(() => ({
               ok: false as const,
               code: CloseCode.InternalError,
             }));
 
-          if (!result.ok && result.code !== CloseCode.InternalError) {
+          if (
+            !result.ok &&
+            result.code !== CloseCode.InternalError &&
+            result.code !== CloseCode.NotFound
+          ) {
             client.close(result.code);
           }
         }, CollabTimings.recheck),

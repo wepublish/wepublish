@@ -6,6 +6,7 @@ import {
 } from '@wepublish/permissions';
 import { IncomingHttpHeaders } from 'http';
 import { CloseCode, COLLAB_PROTOCOL } from './close-codes';
+import { CollabApi } from './collab-api';
 
 export type CollabIdentity = { id: string; name: string };
 
@@ -46,14 +47,27 @@ const API_TIMEOUT = 10_000;
 
 const deny = (code: number): CollabDenial => ({ ok: false, code });
 
+const isUnknownHost = (error: unknown) =>
+  error instanceof Error &&
+  (error.cause as { code?: string } | undefined)?.code === 'ENOTFOUND';
+
 @Injectable()
 export class CollabAuthService {
   private readonly logger = new Logger(CollabAuthService.name);
 
-  async admit(req: {
-    url?: string;
-    headers: IncomingHttpHeaders;
-  }): Promise<CollabAdmission> {
+  constructor(private readonly api: CollabApi) {}
+
+  async admit(
+    tenant: string,
+    req: {
+      url?: string;
+      headers: IncomingHttpHeaders;
+    }
+  ): Promise<CollabAdmission> {
+    if (!this.api.url(tenant)) {
+      return deny(CloseCode.NotFound);
+    }
+
     const room =
       new URL(req.url ?? '/', 'ws://collab').searchParams.get('room') ?? '';
     const resource = ROOM_PATTERN.exec(room)?.[1];
@@ -80,7 +94,11 @@ export class CollabAuthService {
       return deny(CloseCode.Unauthorized);
     }
 
-    const result = await this.authorize(token, resource as CollabResource);
+    const result = await this.authorize(
+      tenant,
+      token,
+      resource as CollabResource
+    );
 
     return result.ok ?
         { ...result, room, resource: resource as CollabResource, token }
@@ -88,14 +106,14 @@ export class CollabAuthService {
   }
 
   async authorize(
+    tenant: string,
     token: string,
     resource: CollabResource
   ): Promise<CollabGrant | CollabDenial> {
-    const apiURL = process.env['API_URL'];
+    const apiURL = this.api.url(tenant);
 
     if (!apiURL) {
-      this.logger.error('API_URL is not set, cannot authenticate users');
-      return deny(CloseCode.InternalError);
+      return deny(CloseCode.NotFound);
     }
 
     let answer: SessionAnswer;
@@ -115,15 +133,25 @@ export class CollabAuthService {
         return deny(CloseCode.Unauthorized);
       }
 
+      if (res.status === 404) {
+        return deny(CloseCode.NotFound);
+      }
+
       if (!res.ok) {
-        this.logger.error(`Session lookup failed with HTTP ${res.status}`);
+        this.logger.error(
+          `[${tenant}] Session lookup failed with HTTP ${res.status}`
+        );
         return deny(CloseCode.InternalError);
       }
 
       answer = await res.json();
     } catch (error) {
+      if (isUnknownHost(error)) {
+        return deny(CloseCode.NotFound);
+      }
+
       this.logger.error(
-        `Session lookup failed: ${error instanceof Error ? error.message : 'unknown error'}`
+        `[${tenant}] Session lookup failed: ${error instanceof Error ? error.message : 'unknown error'}`
       );
       return deny(CloseCode.InternalError);
     }
@@ -137,7 +165,7 @@ export class CollabAuthService {
 
       if (failed) {
         this.logger.error(
-          `Session lookup failed with ${failed.extensions?.code ?? 'an unknown GraphQL error'}`
+          `[${tenant}] Session lookup failed with ${failed.extensions?.code ?? 'an unknown GraphQL error'}`
         );
         return deny(CloseCode.InternalError);
       }

@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { CollabAuthService } from './collab-auth.service';
 import { CloseCode } from './close-codes';
+import { CollabApi } from './collab-api';
 
 const TOKEN = 'secret-session-token';
 
@@ -38,7 +39,7 @@ describe('CollabAuthService', () => {
 
   beforeEach(() => {
     vi.stubGlobal('fetch', fetchMock);
-    vi.stubEnv('API_URL', 'http://api.test');
+    vi.stubEnv('API_URL', 'http://{tenant}.api.test');
     fetchMock.mockReset();
     fetchMock.mockResolvedValue(
       reply(user(['CAN_LOGIN_EDITOR', 'CAN_UPDATE_TAG']))
@@ -50,7 +51,7 @@ describe('CollabAuthService', () => {
     vi.spyOn(Logger.prototype, 'warn').mockImplementation((...args) => {
       logged.push(args.map(String).join(' '));
     });
-    service = new CollabAuthService();
+    service = new CollabAuthService(new CollabApi());
   });
 
   afterEach(() => {
@@ -60,7 +61,7 @@ describe('CollabAuthService', () => {
   });
 
   it('admits an editor with write permission', async () => {
-    const result = await service.admit(request());
+    const result = await service.admit('test', request());
 
     expect(result).toEqual({
       ok: true,
@@ -73,10 +74,10 @@ describe('CollabAuthService', () => {
   });
 
   it('asks the API for the session user with the bearer token', async () => {
-    await service.admit(request());
+    await service.admit('test', request());
 
     const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe('http://api.test/v1');
+    expect(url).toBe('http://test.api.test/v1');
     expect(init.method).toBe('POST');
     expect(init.headers).toMatchObject({
       'content-type': 'application/json',
@@ -91,7 +92,7 @@ describe('CollabAuthService', () => {
       reply(user(['CAN_LOGIN_EDITOR', 'CAN_UPDATE_SETTINGS']))
     );
 
-    expect(await service.admit(request('settings'))).toMatchObject({
+    expect(await service.admit('test', request('settings'))).toMatchObject({
       ok: true,
       room: 'settings',
       resource: 'settings',
@@ -104,7 +105,7 @@ describe('CollabAuthService', () => {
     body.data.me.name = '';
     fetchMock.mockResolvedValue(reply(body));
 
-    expect(await service.admit(request())).toMatchObject({
+    expect(await service.admit('test', request())).toMatchObject({
       identity: { id: 'user-1', name: 'ada@example.com' },
     });
   });
@@ -118,7 +119,7 @@ describe('CollabAuthService', () => {
     '1tag',
     'tag:' + 'a'.repeat(65),
   ])('rejects the room %s with 4400', async room => {
-    expect(await service.admit(request(room))).toEqual({
+    expect(await service.admit('test', request(room))).toEqual({
       ok: false,
       code: CloseCode.BadRequest,
     });
@@ -128,7 +129,7 @@ describe('CollabAuthService', () => {
   it.each(['unknown:abc', 'toString', 'constructor:x'])(
     'rejects the unknown resource %s with 4404',
     async room => {
-      expect(await service.admit(request(room))).toEqual({
+      expect(await service.admit('test', request(room))).toEqual({
         ok: false,
         code: CloseCode.NotFound,
       });
@@ -144,7 +145,7 @@ describe('CollabAuthService', () => {
     `wepublish-collab, ${TOKEN}, extra`,
     'wepublish-collab, wep_apikey',
   ])('rejects the protocols %s with 4401 without asking the API', async p => {
-    expect(await service.admit(request('tag:abc', p))).toEqual({
+    expect(await service.admit('test', request('tag:abc', p))).toEqual({
       ok: false,
       code: CloseCode.Unauthorized,
     });
@@ -161,7 +162,7 @@ describe('CollabAuthService', () => {
       })
     );
 
-    expect(await service.admit(request())).toEqual({
+    expect(await service.admit('test', request())).toEqual({
       ok: false,
       code: CloseCode.Unauthorized,
     });
@@ -177,7 +178,7 @@ describe('CollabAuthService', () => {
       })
     );
 
-    expect(await service.admit(request())).toMatchObject({
+    expect(await service.admit('test', request())).toMatchObject({
       code: CloseCode.Unauthorized,
     });
   });
@@ -187,7 +188,7 @@ describe('CollabAuthService', () => {
       reply({ data: { me: null, currentSession: { expiresAt: null } } })
     );
 
-    expect(await service.admit(request())).toMatchObject({
+    expect(await service.admit('test', request())).toMatchObject({
       code: CloseCode.Unauthorized,
     });
   });
@@ -195,7 +196,7 @@ describe('CollabAuthService', () => {
   it('rejects an HTTP 401 with 4401', async () => {
     fetchMock.mockResolvedValue(reply({}, 401));
 
-    expect(await service.admit(request())).toMatchObject({
+    expect(await service.admit('test', request())).toMatchObject({
       code: CloseCode.Unauthorized,
     });
   });
@@ -203,7 +204,7 @@ describe('CollabAuthService', () => {
   it('rejects a user who cannot log into the editor with 4403', async () => {
     fetchMock.mockResolvedValue(reply(user(['CAN_UPDATE_TAG'])));
 
-    expect(await service.admit(request())).toEqual({
+    expect(await service.admit('test', request())).toEqual({
       ok: false,
       code: CloseCode.Forbidden,
     });
@@ -214,7 +215,7 @@ describe('CollabAuthService', () => {
       reply(user(['CAN_LOGIN_EDITOR', 'CAN_GET_TAGS']))
     );
 
-    expect(await service.admit(request())).toEqual({
+    expect(await service.admit('test', request())).toEqual({
       ok: false,
       code: CloseCode.Forbidden,
     });
@@ -223,6 +224,17 @@ describe('CollabAuthService', () => {
   it.each([
     ['a 5xx', () => Promise.resolve(reply({}, 502))],
     ['a network error', () => Promise.reject(new TypeError('fetch failed'))],
+    [
+      'a refused connection',
+      () =>
+        Promise.reject(
+          new TypeError('fetch failed', {
+            cause: Object.assign(new Error('connect ECONNREFUSED'), {
+              code: 'ECONNREFUSED',
+            }),
+          })
+        ),
+    ],
     [
       'an internal GraphQL error',
       () =>
@@ -242,7 +254,7 @@ describe('CollabAuthService', () => {
   ])('answers %s with 1011 and never logs the token', async (_, impl) => {
     fetchMock.mockImplementation(impl);
 
-    expect(await service.admit(request())).toEqual({
+    expect(await service.admit('test', request())).toEqual({
       ok: false,
       code: CloseCode.InternalError,
     });
@@ -250,20 +262,68 @@ describe('CollabAuthService', () => {
     expect(logged.join('\n')).not.toContain(TOKEN);
   });
 
-  it('fails with 1011 when API_URL is not configured', async () => {
-    vi.stubEnv('API_URL', '');
+  it('asks the API of the tenant the socket connected to', async () => {
+    expect(await service.admit('other', request())).toMatchObject({ ok: true });
 
-    expect(await service.admit(request())).toMatchObject({
-      code: CloseCode.InternalError,
-    });
+    expect(fetchMock.mock.calls[0][0]).toBe('http://other.api.test/v1');
+  });
+
+  it('rejects a tenant that is no slug with 4404 without asking any API', async () => {
+    for (const tenant of ['', 'TEST', 'a.b', 'a@evil.com']) {
+      expect(await service.admit(tenant, request())).toEqual({
+        ok: false,
+        code: CloseCode.NotFound,
+      });
+      expect(await service.authorize(tenant, TOKEN, 'tag')).toEqual({
+        ok: false,
+        code: CloseCode.NotFound,
+      });
+    }
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['an HTTP 404', () => Promise.resolve(reply({}, 404))],
+    [
+      'an unknown API host',
+      () =>
+        Promise.reject(
+          new TypeError('fetch failed', {
+            cause: Object.assign(
+              new Error('getaddrinfo ENOTFOUND nope.api.test'),
+              { code: 'ENOTFOUND' }
+            ),
+          })
+        ),
+    ],
+  ])('rejects a tenant whose API answers %s with 4404', async (_, impl) => {
+    fetchMock.mockImplementation(impl);
+
+    expect(await service.admit('nope', request())).toEqual({
+      ok: false,
+      code: CloseCode.NotFound,
+    });
+    expect(await service.authorize('nope', TOKEN, 'tag')).toEqual({
+      ok: false,
+      code: CloseCode.NotFound,
+    });
+  });
+
+  it('names the tenant when a session lookup fails', async () => {
+    fetchMock.mockResolvedValue(reply({}, 502));
+
+    await service.admit('other', request());
+
+    expect(logged.join('\n')).toContain('[other]');
+  });
+
   it('rechecks a session through the same call', async () => {
-    expect(await service.authorize(TOKEN, 'tag')).toMatchObject({ ok: true });
+    expect(await service.authorize('test', TOKEN, 'tag')).toMatchObject({
+      ok: true,
+    });
 
     fetchMock.mockResolvedValue(reply(user(['CAN_LOGIN_EDITOR'])));
-    expect(await service.authorize(TOKEN, 'tag')).toEqual({
+    expect(await service.authorize('test', TOKEN, 'tag')).toEqual({
       ok: false,
       code: CloseCode.Forbidden,
     });
@@ -274,7 +334,7 @@ describe('CollabAuthService', () => {
         data: null,
       })
     );
-    expect(await service.authorize(TOKEN, 'tag')).toEqual({
+    expect(await service.authorize('test', TOKEN, 'tag')).toEqual({
       ok: false,
       code: CloseCode.Unauthorized,
     });
@@ -285,7 +345,7 @@ describe('CollabAuthService', () => {
     (body.data.currentSession as { expiresAt: string | null }).expiresAt = null;
     fetchMock.mockResolvedValue(reply(body));
 
-    expect(await service.admit(request())).toMatchObject({
+    expect(await service.admit('test', request())).toMatchObject({
       ok: true,
       expiresAt: null,
     });

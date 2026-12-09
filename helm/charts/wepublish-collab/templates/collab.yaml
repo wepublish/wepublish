@@ -2,9 +2,9 @@
 apiVersion: v1
 kind: Service
 metadata:
-  name: {{ include "helm.fullname" . }}-collab
+  name: {{ include "helm.fullname" . }}
   labels:
-    app.kubernetes.io/name: {{ include "helm.fullname" . }}-collab
+    app.kubernetes.io/name: {{ include "helm.fullname" . }}
     helm.sh/chart: {{ include "helm.chart" . }}
     app.kubernetes.io/instance: {{ .Release.Name }}
     app.kubernetes.io/managed-by: {{ .Release.Service }}
@@ -19,7 +19,7 @@ spec:
       protocol: TCP
       name: http
   selector:
-    app.kubernetes.io/name: {{ include "helm.name" . }}-collab
+    app.kubernetes.io/name: {{ include "helm.name" . }}
     app.kubernetes.io/instance: {{ .Release.Name }}
 
 
@@ -27,9 +27,9 @@ spec:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ include "helm.fullname" . }}-collab
+  name: {{ include "helm.fullname" . }}
   labels:
-    app.kubernetes.io/name: {{ include "helm.name" . }}-collab
+    app.kubernetes.io/name: {{ include "helm.name" . }}
     helm.sh/chart: {{ include "helm.chart" . }}
     app.kubernetes.io/instance: {{ .Release.Name }}
     app.kubernetes.io/managed-by: {{ .Release.Service }}
@@ -42,14 +42,14 @@ spec:
     type: Recreate
   selector:
     matchLabels:
-      app.kubernetes.io/name: {{ include "helm.name" . }}-collab
+      app.kubernetes.io/name: {{ include "helm.name" . }}
       app.kubernetes.io/instance: {{ .Release.Name }}
   template:
     metadata:
       annotations:
-        checksum/env: {{ merge (deepCopy .Values.collab.env) .Values.deployment.env | toYaml | sha256sum }}
+        checksum/env: {{ .Values.collab.env | toYaml | sha256sum }}
       labels:
-        app.kubernetes.io/name: {{ include "helm.name" . }}-collab
+        app.kubernetes.io/name: {{ include "helm.name" . }}
         app.kubernetes.io/instance: {{ .Release.Name }}
     spec:
       {{- if .Values.deployment.imagePullSecret }}
@@ -86,18 +86,16 @@ spec:
             - name: http
               containerPort: 4300
               protocol: TCP
+          {{- if .Values.collab.dynamicEnv }}
           env:
-            - name: API_URL
-              value: http://{{ include "helm.fullname" . }}-api
-            {{- if .Values.collab.dynamicEnv }}
             {{- range $key, $value := .Values.collab.dynamicEnv }}
             - name: {{ $key }}
               {{- toYaml $value | nindent 14 }}
             {{- end }}
-            {{- end }}
+          {{- end }}
           envFrom:
             - secretRef:
-                name: {{ include "helm.fullname" . }}-collab-environment
+                name: {{ include "helm.fullname" . }}-environment
             {{- if .Values.collab.envFromSecretRefName }}
             - secretRef:
                 name: {{ .Values.collab.envFromSecretRefName }}
@@ -138,9 +136,9 @@ spec:
 apiVersion: v1
 kind: Secret
 metadata:
-  name: {{ include "helm.fullname" . }}-collab-environment
+  name: {{ include "helm.fullname" . }}-environment
   labels:
-    app.kubernetes.io/name: {{ include "helm.fullname" . }}-collab-environment
+    app.kubernetes.io/name: {{ include "helm.fullname" . }}-environment
     helm.sh/chart: {{ include "helm.chart" . }}
     app.kubernetes.io/instance: {{ .Release.Name }}
     app.kubernetes.io/managed-by: {{ .Release.Service }}
@@ -149,6 +147,9 @@ metadata:
     {{- end }}
 type: Opaque
 data:
-  {{- range $name, $value := merge .Values.collab.env .Values.deployment.env }}
+  {{- if not .Values.collab.envFromSecretRefName }}
+  {{- $_ := required "collab.env.API_URL is required" .Values.collab.env.API_URL }}
+  {{- end }}
+  {{- range $name, $value := .Values.collab.env }}
   {{ $name }}: "{{ $value | b64enc }}"
   {{- end }}

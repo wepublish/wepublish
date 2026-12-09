@@ -18,12 +18,12 @@ not add `renderToString` there expecting the app to hydrate.
 
 **Collaborative forms.** Edit and singleton forms built with the form builder
 open a Y.js websocket (`y-websocket` client) to `collab` at
-`<COLLAB_URL>/v1/collab?room=<resource>[:<id>]`; `COLLAB_URL` is the base
-websocket URL without `/v1`. When the editor has no `collabURL` (deployed without `COLLAB_URL`), or
+`<COLLAB_URL>/v1/collab?room=<resource>[:<id>]`; `COLLAB_URL` is
+`wss://<collab host>/<tenant>` (one collab server serves every tenant). When the editor has no `collabURL` (deployed without `COLLAB_URL`), or
 the form is read-only, the form does not connect. `collab` admits a
 connection only for a user holding `CanLoginEditor` plus the write permissions
 of the resource in `CollabResources` (`@wepublish/permissions`), which it
-learns by querying the API's GraphQL (`me`, `currentSession`) with the
+learns by querying that tenant's API GraphQL (`me`, `currentSession`) with the
 user's token. It never touches the database. Rooms hold the unsaved shared
 draft and presence in memory and die with their last client. In the Y doc,
 plain string and textarea leaves live in the `shared` map as `Y.Text` and

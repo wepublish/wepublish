@@ -6,7 +6,6 @@ deployment:
     EDITOR_URL: https://editor
     WEBSITE_URL: https://website
     MEDIA_SERVER_URL: https://media
-    COLLAB_URL: wss://collab
 
 # Routing configuration
 # Set routingType to "ingress" (default) or "route" (for OpenShift)
@@ -200,20 +199,6 @@ media:
   resources:
     requests:
       cpu: 50m
-      memory: 128Mi
-    limits:
-      cpu: 300m
-      memory: 256Mi
-
-collab:
-  image: ghcr.io/wepublish/collab
-  env: {}
-  dynamicEnv: {}
-  envFromSecretRefName:
-  properties: {}
-  resources:
-    requests:
-      cpu: 25m
       memory: 128Mi
     limits:
       cpu: 300m

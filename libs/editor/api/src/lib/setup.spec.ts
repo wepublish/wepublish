@@ -77,6 +77,6 @@ describe('getSettings', () => {
 
     const { getSettings } = await importSetup();
 
-    expect(getSettings().collabURL).toBe('ws://localhost:4300');
+    expect(getSettings().collabURL).toBe('ws://localhost:4300/local');
   });
 });
