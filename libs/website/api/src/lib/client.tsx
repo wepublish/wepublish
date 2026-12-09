@@ -118,6 +118,7 @@ const createApiClient = (
 
     cache: new InMemoryCache({
       possibleTypes: possibleTypes.possibleTypes,
+      resultCaching: typeof window !== 'undefined',
       ...cacheConfig,
       typePolicies: mergeDeepRight(
         (
