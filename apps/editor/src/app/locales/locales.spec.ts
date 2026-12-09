@@ -34,7 +34,7 @@ const usesFormLibrary = /from\s+['"]@wepublish\/form\//;
 const usesZodV4 = /from\s+['"]zod\/v4['"]/;
 const formSchemaFile = /\.schema\.tsx?$/;
 const formMetaKey =
-  /(?<![\w-])(?:label|addLabel|description|helperText|placeholder|error|title|unit|successToast)\s*[:=]\s*\{?\s*['"]([\w.-]+)['"]/g;
+  /(?<![\w-])(?:label|addLabel|description|helperText|placeholder|error|title|unit|successToast|submitLabel)\s*[:=]\s*\{?\s*['"]([\w.-]+)['"]/g;
 const formMetaPrefix =
   /(?<![\w-])optionLabelPrefix\s*[:=]\s*\{?\s*['"]([\w.-]+)['"]/g;
 const fieldErrorKey =
@@ -335,6 +335,7 @@ export const useDemo = () =>
   useCreateForm(demoView, {
     title: 'demo.titleCreate',
     successToast: 'demo.saved',
+    submitLabel: 'demo.generate',
     save: async () => undefined,
   });
 `;
@@ -346,6 +347,7 @@ export const useDemo = () =>
         'form.units.days',
         'demo.titleCreate',
         'demo.saved',
+        'demo.generate',
       ])
     );
   });
@@ -363,5 +365,36 @@ export const useDemo = () =>
       keys: [],
       prefixes: [],
     });
+  });
+
+  it('finds the keys of the migrated forms', () => {
+    expect(usedKeys()).toEqual(
+      expect.arrayContaining([
+        'consents.slugInfo',
+        'userConsents.alreadyExists',
+        'event.form.endsBeforeStart',
+        'event.form.sections.media',
+        'navigation.panels.keyTaken',
+        'navigation.panels.addLink',
+        'paywall.form.nameTaken',
+        'paywall.form.sections.access',
+        'tags.form.uniqueConstraint',
+        'tags.form.sections.display',
+        'discountCode.form.codeTaken',
+        'discountCode.form.sections.validity',
+        'event.create.title',
+        'settingList.publicApi',
+        'websiteSettings.analytics.plausible.paPlaceholder',
+        'websiteSettings.analytics.google.title',
+        'form.errors.required',
+        'form.color.invalid',
+      ])
+    );
+    expect(usedPrefixes()).toEqual(
+      expect.arrayContaining([
+        'event.form.statuses.',
+        'navigation.panels.linkTypes.',
+      ])
+    );
   });
 });

@@ -118,6 +118,29 @@ describe('formView', () => {
     });
   });
 
+  it('rejects a section below the columns in the cards layout', () => {
+    formView(schema, {
+      layout: 'cards',
+      sections: [
+        { fields: ['name', 'slug', 'seo', 'links', 'days'] },
+        {
+          // @ts-expect-error the cards layout has no columns to sit below
+          placement: 'below',
+          fields: ['visible'],
+        },
+      ],
+    });
+  });
+
+  it('accepts a section below the columns', () => {
+    formView(schema, {
+      sections: [
+        { fields: ['name', 'slug', 'seo', 'links', 'days'] },
+        { placement: 'below', fields: ['visible'] },
+      ],
+    });
+  });
+
   it('rejects a span outside the cards layout', () => {
     formView(schema, {
       sections: [

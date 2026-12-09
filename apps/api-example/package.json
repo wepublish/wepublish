@@ -28,6 +28,7 @@
     "@react-email/components": "catalog:",
     "@redis/client": "catalog:",
     "@sentry/nestjs": "catalog:",
+    "@sentry/node-native": "catalog:",
     "@sentry/profiling-node": "catalog:",
     "@tiptap/core": "catalog:",
     "@tiptap/html": "catalog:",

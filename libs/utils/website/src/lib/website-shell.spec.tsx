@@ -5,8 +5,35 @@ import {
   getLiveWebsiteShell,
   getPageShell,
   getWebsiteShell,
+  getWebsiteShellRows,
   useLiveWebsiteShell,
 } from './website-shell';
+
+describe('getWebsiteShellRows', () => {
+  it('has a row for navigation, content and footer by default', () => {
+    expect(
+      getWebsiteShellRows({ showNavigation: true, showFooter: true })
+    ).toBe('min-content 1fr min-content');
+  });
+
+  it('drops the navigation row when the navigation is hidden', () => {
+    expect(
+      getWebsiteShellRows({ showNavigation: false, showFooter: true })
+    ).toBe('1fr min-content');
+  });
+
+  it('drops the footer row when the footer is hidden', () => {
+    expect(
+      getWebsiteShellRows({ showNavigation: true, showFooter: false })
+    ).toBe('min-content 1fr');
+  });
+
+  it('keeps only the content row when both are hidden', () => {
+    expect(
+      getWebsiteShellRows({ showNavigation: false, showFooter: false })
+    ).toBe('1fr');
+  });
+});
 
 describe('getWebsiteShell', () => {
   it('shows navigation and footer by default', () => {

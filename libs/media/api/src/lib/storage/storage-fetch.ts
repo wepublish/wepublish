@@ -8,7 +8,7 @@ import { Agent, fetch } from 'undici';
  * Enough of those wedged the pod — it stopped answering `/health`, readiness
  * dropped it (a 502 from the route) and liveness killed it (exit 137).
  *
- * See `gotchas.md` "⚠️ The R2 client must bound its sockets".
+ * See `.claude/rules/gotchas-media.md` "⚠️ The R2 client must bound its sockets".
  */
 
 /**
