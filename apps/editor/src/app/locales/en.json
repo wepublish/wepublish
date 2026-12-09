@@ -6446,6 +6446,15 @@
         "escape": "esc"
       }
     },
+    "permissionPicker": {
+      "add": "Add permissions",
+      "access": "Access",
+      "read": "Read-only",
+      "write": "Read and write",
+      "custom": "Custom",
+      "other": "Other",
+      "remove": "Remove permissions for {{group}}"
+    },
     "apiTokenList": {
       "overview": {
         "apiTokens": "API Keys",

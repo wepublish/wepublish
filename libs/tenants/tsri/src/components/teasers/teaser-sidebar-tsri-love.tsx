@@ -5,7 +5,6 @@ import { BuilderTeaserProps } from '@wepublish/website/builder';
 import { allPass } from 'ramda';
 
 import { sidebarTsriLoveTheme } from '../../theme';
-import { TsriTeaserType } from './tsri-base-teaser';
 import {
   TeaserAuthorImageWrapper,
   TeaserContentWrapper,
@@ -14,6 +13,7 @@ import {
   TeaserPreTitleWrapper,
   TsriTeaser,
 } from './tsri-teaser';
+import { TsriTeaserType } from './tsri-teaser-type';
 
 export const isTeaserTsriLove = allPass([
   ({ blockStyle }: BuilderTeaserProps) =>
