@@ -46,6 +46,33 @@ const renderTenantPage = (blocks: FullBlockFragment[] = []) =>
 
 const theme = bajourTenant.createTheme();
 
+const declarationsFor = (element?: Element | null): string => {
+  if (!element) {
+    return '';
+  }
+
+  const collect = (rules: CSSRuleList): string[] =>
+    Array.from(rules).flatMap(rule => {
+      if (rule instanceof CSSMediaRule) {
+        return collect(rule.cssRules);
+      }
+
+      if (!(rule instanceof CSSStyleRule)) {
+        return [];
+      }
+
+      try {
+        return element.matches(rule.selectorText) ? [rule.cssText] : [];
+      } catch {
+        return [];
+      }
+    });
+
+  return Array.from(document.styleSheets)
+    .flatMap(sheet => collect(sheet.cssRules))
+    .join('\n');
+};
+
 const backgroundsOf = (element: HTMLElement | null): string[] =>
   element ?
     [
@@ -183,6 +210,28 @@ describe('bajour tenant', () => {
 
     expect(gridColumnOf('Breites Embed')).toBe('2/12');
     expect(gridColumnOf('Schmales Embed')).toBe('4/10');
+  });
+
+  it('spreads unstyled teaser lists over the full width instead of one column', () => {
+    renderTenantPage([
+      mockTeaserListBlock({
+        teasers: [
+          mockArticleTeaser({ title: 'Gemeindeportal' }),
+          mockArticleTeaser({ title: 'Velonetz' }),
+          mockArticleTeaser({ title: 'Grossratswahlen' }),
+        ],
+      }),
+    ]);
+
+    const teaser = screen.getByText('Gemeindeportal').closest('article');
+    const teasers = teaser?.parentElement;
+    const list = teasers?.parentElement;
+
+    expect(list?.tagName).toBe('SECTION');
+    expect(declarationsFor(list)).not.toContain('grid-template-columns');
+    expect(declarationsFor(teasers)).toContain(
+      `column-gap: ${theme.spacing(4)}`
+    );
   });
 
   it('renders unstyled teaser lists without the teaser rendering itself', () => {
