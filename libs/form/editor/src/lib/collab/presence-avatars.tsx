@@ -4,6 +4,7 @@ import { useContext } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { CollabContext, usePeers } from './collab-context';
+import { peerColor } from './peer-color';
 import { uniquePeers } from './presence-store';
 
 export function PresenceAvatars() {
@@ -48,7 +49,11 @@ export function PresenceAvatars() {
           <Avatar
             src={peer.image ?? undefined}
             alt={peer.name}
-            sx={{ bgcolor: 'primary.main', color: 'primary.contrastText' }}
+            sx={{
+              bgcolor: peerColor(peer.id),
+              '&&': { borderColor: peerColor(peer.id) },
+              color: 'common.white',
+            }}
           >
             {initialsOf(peer.name)}
           </Avatar>

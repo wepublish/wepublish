@@ -4,6 +4,7 @@ import { Awareness } from 'y-protocols/awareness';
 import * as Y from 'yjs';
 
 import { CollabContext, type CollabState } from './collab-context';
+import { peerColor } from './peer-color';
 import { PresenceAvatars } from './presence-avatars';
 import type { Peer, PresenceStore } from './presence-store';
 
@@ -52,5 +53,20 @@ describe('PresenceAvatars', () => {
     );
     expect(screen.getByText('AL')).toBeInTheDocument();
     expect(screen.queryByText('GH')).not.toBeInTheDocument();
+  });
+
+  it('gives each avatar the colour of the caret and field badge of that peer', () => {
+    renderWith([
+      peer('u1', 'Grace Hopper', 'https://media.test/grace.webp'),
+      peer('u22', 'Ada Lovelace', null),
+    ]);
+
+    expect(screen.getByText('AL')).toHaveStyle({
+      backgroundColor: peerColor('u22'),
+      borderColor: peerColor('u22'),
+    });
+    expect(screen.getByAltText('Grace Hopper').parentElement).toHaveStyle({
+      borderColor: peerColor('u1'),
+    });
   });
 });
