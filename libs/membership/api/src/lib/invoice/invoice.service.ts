@@ -136,18 +136,42 @@ export class InvoiceService {
     });
   }
 
-  async deleteInvoice(id: string) {
+  async deleteInvoice(id: string, cascade = false) {
     if (await this.sellsProducts(id)) {
       throw new BadRequestException(
         'Invoices that sell products cannot be deleted. Cancel them instead.'
       );
     }
 
-    return this.prisma.invoice.delete({
-      where: {
-        id,
-      },
-    });
+    // A paid invoice is billing history: without its period the subscription
+    // would still claim to be paid for a time nothing accounts for. Only a
+    // caller that says so (the reset of a bulk import) deletes one.
+    if (!cascade) {
+      const invoice = await this.prisma.invoice.findUnique({
+        where: { id },
+        select: { paidAt: true },
+      });
+
+      if (invoice?.paidAt) {
+        throw new BadRequestException(
+          'A paid invoice is billing history. Pass cascade: true to delete it together with its billing period.'
+        );
+      }
+    }
+
+    // The billing period points to its invoice and would block the delete;
+    // the items would stay behind without an invoice.
+    const [, , invoice] = await this.prisma.$transaction([
+      this.prisma.subscriptionPeriod.deleteMany({ where: { invoiceID: id } }),
+      this.prisma.invoiceItem.deleteMany({ where: { invoiceId: id } }),
+      this.prisma.invoice.delete({
+        where: {
+          id,
+        },
+      }),
+    ]);
+
+    return invoice;
   }
 
   private async sellsProducts(invoiceId: string) {

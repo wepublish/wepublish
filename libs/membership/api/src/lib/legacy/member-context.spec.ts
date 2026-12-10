@@ -137,6 +137,312 @@ describe('MemberContext.importSubscription', () => {
       })
     );
   });
+
+  // A migration brings the reader's billing history along: every period that
+  // was paid in the old system becomes an invoice and a period here.
+  describe('with periods', () => {
+    const first = {
+      startsAt: new Date('2024-03-01T00:00:00Z'),
+      endsAt: new Date('2025-02-28T00:00:00Z'),
+      amount: 5900,
+      paid: true,
+      paidAt: new Date('2024-03-20T00:00:00Z'),
+      invoiceDescription: 'Basic 2024 (Rg 4711)',
+    };
+    const second = {
+      startsAt: new Date('2025-03-01T00:00:00Z'),
+      endsAt: new Date('2026-02-28T00:00:00Z'),
+      amount: 6100,
+      paid: true,
+    };
+    const open = {
+      startsAt: new Date('2026-03-01T00:00:00Z'),
+      endsAt: new Date('2027-02-28T00:00:00Z'),
+      amount: 6100,
+      paid: false,
+    };
+
+    const setupPeriods = () => {
+      const base = setup();
+      const invoices = {
+        create: vi
+          .fn()
+          .mockImplementation(({ data }) =>
+            Promise.resolve({ id: `invoice-${data.dueAt.toISOString()}`, items: [] })
+          ),
+        updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+      };
+      Object.assign(base.prisma, { invoice: invoices });
+
+      return { ...base, invoices };
+    };
+
+    it('creates one invoice per period, oldest first', async () => {
+      const { context, invoices } = setupPeriods();
+
+      await context.importSubscription({
+        ...createInput,
+        startsAt: first.startsAt,
+        periods: [second, first],
+      });
+
+      expect(invoices.create.mock.calls.map(([args]) => args.data)).toEqual([
+        expect.objectContaining({
+          subscriptionID: 'subscription-1',
+          description: 'Basic 2024 (Rg 4711)',
+          dueAt: first.startsAt,
+          scheduledDeactivationAt: first.endsAt,
+          paidAt: first.paidAt,
+          items: { create: expect.objectContaining({ amount: 5900 }) },
+        }),
+        expect.objectContaining({
+          dueAt: second.startsAt,
+          items: { create: expect.objectContaining({ amount: 6100 }) },
+        }),
+      ]);
+    });
+
+    it('creates the period of each invoice', async () => {
+      const { context, prisma } = setupPeriods();
+
+      await context.importSubscription({
+        ...createInput,
+        startsAt: first.startsAt,
+        periods: [first, second],
+      });
+
+      expect(
+        prisma.subscription.update.mock.calls.map(
+          ([args]) => args.data.periods.create
+        )
+      ).toEqual([
+        {
+          startsAt: first.startsAt,
+          endsAt: first.endsAt,
+          amount: 5900,
+          paymentPeriodicity: PaymentPeriodicity.yearly,
+          invoiceID: `invoice-${first.startsAt.toISOString()}`,
+        },
+        expect.objectContaining({
+          startsAt: second.startsAt,
+          invoiceID: `invoice-${second.startsAt.toISOString()}`,
+        }),
+      ]);
+    });
+
+    it('dates a paid period without a payment day to its start', async () => {
+      const { context, invoices } = setupPeriods();
+
+      await context.importSubscription({
+        ...createInput,
+        startsAt: second.startsAt,
+        periods: [second],
+      });
+
+      expect(invoices.create.mock.calls[0][0].data.paidAt).toEqual(
+        second.startsAt
+      );
+    });
+
+    it('leaves the invoice of an unpaid period open', async () => {
+      const { context, invoices } = setupPeriods();
+
+      await context.importSubscription({
+        ...createInput,
+        startsAt: open.startsAt,
+        periods: [open],
+      });
+
+      expect(invoices.create.mock.calls[0][0].data).not.toHaveProperty(
+        'paidAt'
+      );
+    });
+
+    it('is paid until the end of the last paid period', async () => {
+      const { context, prisma } = setupPeriods();
+
+      await context.importSubscription({
+        ...createInput,
+        startsAt: first.startsAt,
+        periods: [first, second, open],
+      });
+
+      expect(prisma.subscription.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ paidUntil: second.endsAt }),
+        })
+      );
+    });
+
+    it('keeps a paidUntil that was given', async () => {
+      const { context, prisma } = setupPeriods();
+      const paidUntil = new Date('2026-06-30T00:00:00Z');
+
+      await context.importSubscription({
+        ...createInput,
+        startsAt: first.startsAt,
+        paidUntil,
+        periods: [first, second],
+      });
+
+      expect(prisma.subscription.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ paidUntil }),
+        })
+      );
+    });
+
+    it('sends no mail and starts no renewal', async () => {
+      const { context, mailContext } = setupPeriods();
+
+      await context.importSubscription({
+        ...createInput,
+        startsAt: first.startsAt,
+        periods: [first],
+      });
+
+      expect(mailContext.sendMail).not.toHaveBeenCalled();
+      expect(context.renewSubscriptionForUser).not.toHaveBeenCalled();
+    });
+  });
+
+  // A subscription that ended in the old system arrives ended: no mail to the
+  // reader and no call to a payment provider that never knew it.
+  describe('with a deactivation reason', () => {
+    const period = {
+      startsAt: new Date('2020-03-01T00:00:00Z'),
+      endsAt: new Date('2021-02-28T00:00:00Z'),
+      amount: 5900,
+      paid: true,
+    };
+
+    const setupDeactivation = () => {
+      const base = setup();
+      const invoices = {
+        create: vi.fn().mockResolvedValue({ id: 'invoice-1', items: [] }),
+        updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+      };
+      Object.assign(base.prisma, { invoice: invoices });
+
+      return { ...base, invoices };
+    };
+
+    it('deactivates an expired subscription as of now', async () => {
+      const { context, prisma } = setupDeactivation();
+
+      await context.importSubscription({
+        ...createInput,
+        autoRenew: false,
+        extendable: false,
+        startsAt: period.startsAt,
+        periods: [period],
+        deactivationReason: SubscriptionDeactivationReason.userSelfDeactivated,
+      });
+
+      expect(prisma.subscription.update).toHaveBeenLastCalledWith({
+        where: { id: 'subscription-1' },
+        data: {
+          deactivation: {
+            create: {
+              date: NOW,
+              reason: SubscriptionDeactivationReason.userSelfDeactivated,
+            },
+          },
+        },
+      });
+    });
+
+    it('deactivates a subscription that is still paid for at its paid-until day', async () => {
+      const { context, prisma } = setupDeactivation();
+      const running = {
+        ...period,
+        startsAt: new Date('2026-03-01T00:00:00Z'),
+        endsAt: new Date('2027-02-28T00:00:00Z'),
+      };
+
+      await context.importSubscription({
+        ...createInput,
+        autoRenew: false,
+        extendable: false,
+        startsAt: running.startsAt,
+        periods: [running],
+        deactivationReason: SubscriptionDeactivationReason.userSelfDeactivated,
+      });
+
+      expect(prisma.subscription.update).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          data: {
+            deactivation: {
+              create: expect.objectContaining({ date: running.endsAt }),
+            },
+          },
+        })
+      );
+    });
+
+    it('cancels the invoices that are still open', async () => {
+      const { context, invoices } = setupDeactivation();
+
+      await context.importSubscription({
+        ...createInput,
+        autoRenew: false,
+        extendable: false,
+        startsAt: period.startsAt,
+        periods: [period],
+        deactivationReason: SubscriptionDeactivationReason.userSelfDeactivated,
+      });
+
+      expect(invoices.updateMany).toHaveBeenCalledWith({
+        where: {
+          subscriptionID: 'subscription-1',
+          paidAt: null,
+          canceledAt: null,
+        },
+        data: { canceledAt: NOW },
+      });
+    });
+
+    it('sends no deactivation mail', async () => {
+      const { context, mailContext } = setupDeactivation();
+
+      await context.importSubscription({
+        ...createInput,
+        autoRenew: false,
+        extendable: false,
+        startsAt: period.startsAt,
+        periods: [period],
+        deactivationReason: SubscriptionDeactivationReason.userSelfDeactivated,
+      });
+
+      expect(mailContext.sendMail).not.toHaveBeenCalled();
+    });
+
+    it('also ends a subscription imported without periods', async () => {
+      const { context, prisma } = setupDeactivation();
+
+      await context.importSubscription({
+        ...createInput,
+        autoRenew: false,
+        extendable: false,
+        startsAt: period.startsAt,
+        paidUntil: period.endsAt,
+        deactivationReason: SubscriptionDeactivationReason.invoiceNotPaid,
+      });
+
+      expect(prisma.subscription.update).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          data: {
+            deactivation: {
+              create: {
+                date: NOW,
+                reason: SubscriptionDeactivationReason.invoiceNotPaid,
+              },
+            },
+          },
+        })
+      );
+    });
+  });
 });
 
 describe('MemberContext.createSubscription marker', () => {

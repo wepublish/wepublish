@@ -111,10 +111,13 @@ export class InvoiceResolver {
 
   @Permissions(CanDeleteInvoice)
   @Mutation(returns => Invoice, {
-    description: `Deletes an existing invoice.`,
+    description: `Deletes an existing invoice with its billing period and items. A paid invoice is billing history and is only deleted with cascade: true, as the reset of a bulk import needs it.`,
   })
-  public deleteInvoice(@Args('id') id: string) {
-    return this.service.deleteInvoice(id);
+  public deleteInvoice(
+    @Args('id') id: string,
+    @Args('cascade', { nullable: true }) cascade?: boolean
+  ) {
+    return this.service.deleteInvoice(id, cascade ?? false);
   }
 
   @Permissions(CanCreateInvoice)
