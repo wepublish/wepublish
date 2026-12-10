@@ -53,8 +53,6 @@ export type WebhookHooks<
   after: WebhookAfterHook<Type, Args, Result, Before>;
   /** Names the fact; a second report with the same key sends nothing. */
   dedupeKey?: (data: WebhookEventData<Type>) => string;
-  /** The record the event is about, for the delivery log. */
-  subject?: (data: WebhookEventData<Type>) => { type: string; id: string };
 };
 
 type DecoratedMethod<Args extends unknown[], Result> = {
@@ -91,7 +89,7 @@ export function Webhook<
     | WebhookAfterHook<Type, Args, Result, Before>
     | WebhookHooks<Type, Args, Result, Before>
 ) {
-  const { before, after, dedupeKey, subject } =
+  const { before, after, dedupeKey } =
     typeof hooks === 'function' ?
       ({ after: hooks } as WebhookHooks<Type, Args, Result, Before>)
     : hooks;
@@ -151,10 +149,6 @@ export function Webhook<
 
           if (dedupeKey) {
             options.dedupeKey = dedupeKey(data);
-          }
-
-          if (subject) {
-            options.subject = subject(data);
           }
 
           await sender.dispatch(type, data, options);

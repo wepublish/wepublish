@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PrismaClient, WebhookEndpoint } from '@prisma/client';
+import { PrismaClient, WebhookEndpointSettings } from '@prisma/client';
 import { CanCreateApiToken, CanGetUser } from '@wepublish/permissions';
 import {
   addPredefinedPermissions,
@@ -13,7 +13,7 @@ export type WebhookAccessVerdict =
   { allowed: true } | { allowed: false; reason: string };
 
 type AccessEndpoint = Pick<
-  WebhookEndpoint,
+  WebhookEndpointSettings,
   'id' | 'createdById' | 'apiTokenId' | 'includePersonalData'
 >;
 

@@ -28,13 +28,4 @@ describe('PrismaService', () => {
       omit: { user: { password: true, totpSecret: true } },
     });
   });
-
-  // The signing secrets are only read where a request is signed, by name.
-  it('leaves the signing secrets out of every webhook endpoint query', () => {
-    new PrismaService();
-
-    expect(clientOptions[0]).toMatchObject({
-      omit: { webhookEndpoint: { secret: true, previousSecret: true } },
-    });
-  });
 });

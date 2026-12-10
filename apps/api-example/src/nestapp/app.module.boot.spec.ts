@@ -34,6 +34,8 @@ const ENV = {
   JWT_PRIVATE_KEY: keys.privateKey,
   JWT_PUBLIC_KEY: keys.publicKey,
   REDIS_URL: '',
+  // No database here: @nestjs/webhooks keeps its rows in memory.
+  WEBHOOK_STORAGE: 'memory',
 };
 
 const LIFECYCLE_HOOKS = [

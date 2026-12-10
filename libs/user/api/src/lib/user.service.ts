@@ -235,7 +235,6 @@ export class UserService {
       createdAt: result.createdAt.toISOString(),
     }),
     dedupeKey: ({ userId }) => `user.created:${userId}`,
-    subject: ({ userId }) => ({ type: 'user', id: userId }),
   })
   @PrimeDataLoader(UserDataloaderService)
   async createUser(

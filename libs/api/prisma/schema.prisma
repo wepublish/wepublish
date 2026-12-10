@@ -339,7 +339,7 @@ model ApiToken {
   externalApps ExternalApps[]
 
   // Endpoints a client registered for itself with this key (REST Hooks).
-  webhookEndpoints WebhookEndpoint[]
+  webhookEndpoints WebhookEndpointSettings[]
 
   // What this key did on behalf of its creator; the user is on the same row.
   paidInvoices                 Invoice[]                @relation("InvoicePaidByApiToken")
@@ -1506,7 +1506,7 @@ model User {
   savedAudienceFilters      SavedAudienceFilter[]    @relation("SavedAudienceFilterCreatedBy")
   seoChecklistItems         SeoChecklistItem[]
   apiTokens                 ApiToken[]
-  webhookEndpoints          WebhookEndpoint[]
+  webhookEndpoints          WebhookEndpointSettings[]
   invoices                  Invoice[]                  @relation("InvoiceBuyer")
   boughtGiftCodes           GiftCode[]                 @relation("GiftCodeBuyer")
   redeemedGiftCodes         GiftCode[]                 @relation("GiftCodeRedeemer")
@@ -3396,121 +3396,29 @@ model GiftCode {
   @@map("gift-codes")
 }
 
-enum WebhookEndpointStatus {
-  active   @map("active")
-  // Switched off by a person, or because its creator may no longer read what
-  // it sends. Nothing is sent and nothing is kept for it.
-  paused   @map("paused")
-  // Switched off because the receiver is gone or kept failing.
-  disabled @map("disabled")
-}
-
-enum WebhookDeliveryStatus {
-  // Being sent, or waiting its turn in the sending process's memory.
-  pending   @map("pending")
-  delivered @map("delivered")
-  failed    @map("failed")
-}
-
-// A receiver of outgoing webhooks (Standard Webhooks).
-model WebhookEndpoint {
-  id         String   @id @default(dbgenerated("uuidv7()"))
+// What We.Publish keeps about a webhook endpoint. The endpoint itself (URL,
+// event types, signing secrets, state) and its messages and deliveries are
+// stored by @nestjs/webhooks in the schema "nest_webhooks", which Prisma does
+// not model; `id` is that endpoint's id (`ep_…`).
+model WebhookEndpointSettings {
+  id         String   @id
   createdAt  DateTime @default(now()) @db.Timestamptz(3)
   modifiedAt DateTime @updatedAt @db.Timestamptz(3)
 
-  url         String
-  description String   @default("")
-  eventTypes  String[]
-
-  // Thin payloads by default; switched on, the name and email of the user an
-  // event is about are added when it is sent.
+  // Thin payloads by default; switched on, the endpoint gets messages that
+  // carry the name and email of the user an event is about.
   includePersonalData Boolean @default(false)
 
-  // Signing secrets (`whsec_…`), encrypted with SecretCrypto. Both are left
-  // out of every query result by the Prisma client's global `omit`.
-  secret                  String
-  previousSecret          String?
-  previousSecretExpiresAt DateTime? @db.Timestamptz(3)
-
-  status       WebhookEndpointStatus @default(active)
-  statusReason String?
-
+  // The endpoint sends on behalf of its creator, and no longer than the
+  // creator may read the data.
   createdById String?
   createdBy   User?   @relation(fields: [createdById], references: [id], onDelete: SetNull)
 
   apiTokenId String?
   apiToken   ApiToken? @relation(fields: [apiTokenId], references: [id], onDelete: SetNull)
 
-  lastSuccessAt DateTime? @db.Timestamptz(3)
-  // Start of the current run of failures; cleared by the next success.
-  failingSince  DateTime? @db.Timestamptz(3)
+  // Set when the endpoint was switched off because its creator lost access.
+  pausedReason String?
 
-  deliveries WebhookDelivery[]
-
-  @@index([status])
-  @@map("webhooks.endpoints")
-}
-
-// The delivery log: one row per thing that happened and was sent to at least
-// one receiver. Written before sending; nothing reads it to send later.
-model WebhookEvent {
-  id        String   @id @default(dbgenerated("uuidv7()"))
-  createdAt DateTime @default(now()) @db.Timestamptz(3)
-
-  type        String
-  subjectType String?
-  subjectId   String?
-
-  // The `data` of the message as it is delivered, without personal data.
-  // Opaque: read back whole, never queried per element.
-  payload Json
-
-  // Makes a repeated report of the same fact a no-op.
-  dedupeKey String? @unique
-
-  deliveries WebhookDelivery[]
-
-  @@index([createdAt])
-  @@index([type, createdAt])
-  @@map("webhooks.events")
-}
-
-// One event for one endpoint. Sent once; staff can send it again.
-model WebhookDelivery {
-  id         String   @id @default(dbgenerated("uuidv7()"))
-  createdAt  DateTime @default(now()) @db.Timestamptz(3)
-  modifiedAt DateTime @updatedAt @db.Timestamptz(3)
-
-  eventId String
-  event   WebhookEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
-
-  endpointId String
-  endpoint   WebhookEndpoint @relation(fields: [endpointId], references: [id], onDelete: Cascade)
-
-  status WebhookDeliveryStatus @default(pending)
-
-  attempts WebhookAttempt[]
-
-  @@unique([eventId, endpointId])
-  @@index([status, modifiedAt])
-  @@index([endpointId, createdAt])
-  @@map("webhooks.deliveries")
-}
-
-// One HTTP request of a delivery.
-model WebhookAttempt {
-  id String @id @default(dbgenerated("uuidv7()"))
-
-  deliveryId String
-  delivery   WebhookDelivery @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
-
-  startedAt      DateTime @db.Timestamptz(3)
-  durationMs     Int
-  responseStatus Int?
-  // Truncated; kept as text for the delivery log.
-  responseBody   String?
-  error          String?
-
-  @@index([deliveryId, startedAt])
-  @@map("webhooks.attempts")
+  @@map("webhooks.endpoint_settings")
 }

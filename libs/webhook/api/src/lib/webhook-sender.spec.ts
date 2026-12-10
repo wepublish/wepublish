@@ -1,448 +1,226 @@
+import type { Mock } from 'vitest';
+import { PrismaClient } from '@prisma/client';
+import { WebhookEndpoints, Webhooks } from '@nestjs/webhooks';
 import { FeaturesService } from '@wepublish/features/api';
 import { setLogger } from '@wepublish/utils/api';
 import pino from 'pino';
-import { Webhook as Verifier } from 'standardwebhooks';
-import { FakeWebhookPrisma } from './testing/fake-webhook-prisma';
-import { WebhookEndpointAccess } from './webhook-endpoint-access';
-import { WebhookHttpClient, WebhookHttpResponse } from './webhook-http-client';
-import { WebhookNotifier } from './webhook-notifier';
-import { WebhookSecrets } from './webhook-secrets';
-import {
-  FAILING_ENDPOINT_DISABLED_AFTER_MS,
-  MAX_CONCURRENT_PER_ENDPOINT,
-  WebhookSender,
-} from './webhook-sender';
-
-const SECRET = 'whsec_c2VjcmV0c2VjcmV0c2VjcmV0c2VjcmV0c2VjcmV0MTI=';
-const OLD_SECRET = 'whsec_b2xkb2xkb2xkb2xkb2xkb2xkb2xkb2xkb2xkb2xkb2w=';
-const NOW = new Date('2026-12-08T10:00:00.000Z');
-
-const ok: WebhookHttpResponse = { status: 200, body: 'ok' };
-const answer = (status: number): WebhookHttpResponse => ({
-  status,
-  body: `answer ${status}`,
-});
+import { PERSONAL_DATA_TENANT } from './webhook-config';
+import { SUBSCRIPTIONS_CACHE_MS, WebhookSender } from './webhook-sender';
 
 const data = {
   userId: 'user-1',
   origin: 'signup' as const,
-  createdAt: '2026-12-08T09:59:00.000Z',
+  createdAt: '2026-12-08T09:30:00.000Z',
 };
+const user = { firstName: 'Ada', name: 'Lovelace', email: 'ada@example.test' };
+const endpoint = (change: Record<string, unknown> = {}) => ({
+  id: 'ep_1',
+  tenant: null,
+  eventTypes: ['user.created'],
+  enabled: true,
+  ...change,
+});
 
 describe('WebhookSender', () => {
   beforeAll(() => setLogger(pino({ level: 'silent' })));
   afterAll(() => setLogger(undefined));
 
-  let db: FakeWebhookPrisma;
-  let post: ReturnType<typeof vi.fn>;
-  let check: ReturnType<typeof vi.fn>;
-  let forget: ReturnType<typeof vi.fn>;
-  let notifier: { [key in keyof WebhookNotifier]: ReturnType<typeof vi.fn> };
-  let enabled: boolean;
   let sender: WebhookSender;
-
-  const addEndpoint = (row: Record<string, unknown> = {}) =>
-    db.webhookEndpoint.add({
-      url: 'https://hooks.example.com/in',
-      eventTypes: ['user.created'],
-      ...row,
-    });
-
-  const delivery = (index = 0) => db.webhookDelivery.rows[index];
-  const endpoint = (index = 0) => db.webhookEndpoint.rows[index];
-
-  /** Records the event and waits until everything it started was sent. */
-  const dispatch = async (
-    options: Parameters<WebhookSender['dispatch']>[2] = {}
-  ) => {
-    await sender.dispatch('user.created', data, options);
-    await sender.idle();
-  };
+  let dispatch: Mock;
+  let notify: Mock;
+  let list: Mock;
+  let transaction: Mock;
+  let findUser: Mock;
+  let enabled: boolean;
+  const tx = { the: 'transaction' };
 
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(NOW);
+    vi.setSystemTime(new Date('2026-12-10T10:00:00Z'));
 
-    db = new FakeWebhookPrisma();
-    post = vi.fn().mockResolvedValue(ok);
-    check = vi.fn().mockResolvedValue({ allowed: true });
-    forget = vi.fn();
-    notifier = { endpointPaused: vi.fn(), endpointDisabled: vi.fn() };
     enabled = true;
+    dispatch = vi.fn().mockResolvedValue([]);
+    notify = vi.fn();
+    list = vi.fn().mockResolvedValue([endpoint()]);
+    transaction = vi.fn(async (work: (tx: unknown) => unknown) => work(tx));
+    findUser = vi.fn().mockResolvedValue(user);
     sender = new WebhookSender(
-      db.asPrisma(),
-      { post } as unknown as WebhookHttpClient,
-      { check, forget } as unknown as WebhookEndpointAccess,
-      notifier as unknown as WebhookNotifier,
       {
-        encrypt: (plain: string) => `encrypted:${plain}`,
-        decrypt: (stored: string) => stored.replace(/^encrypted:/, ''),
-      } as WebhookSecrets,
+        $transaction: transaction,
+        user: { findUnique: findUser },
+      } as unknown as PrismaClient,
+      { dispatch, notify } as unknown as Webhooks,
+      { list } as unknown as WebhookEndpoints,
       { isEnabled: async () => enabled } as unknown as FeaturesService
     );
   });
 
   afterEach(() => vi.useRealTimers());
 
-  describe('who gets a message', () => {
-    it('sends to every active endpoint that subscribes to the type', async () => {
-      const subscribed = addEndpoint();
-      addEndpoint({ eventTypes: ['article.published'] });
+  const messages = () => dispatch.mock.calls[0][1];
 
-      await dispatch({ subject: { type: 'user', id: 'user-1' } });
+  it('writes the message to the outbox in a transaction of its own and wakes the worker', async () => {
+    await sender.dispatch('user.created', data);
 
-      expect(db.webhookEvent.rows).toEqual([
-        expect.objectContaining({
-          type: 'user.created',
-          payload: data,
-          subjectType: 'user',
-          subjectId: 'user-1',
-        }),
-      ]);
-      expect(db.webhookDelivery.rows).toEqual([
-        expect.objectContaining({
-          eventId: db.webhookEvent.rows[0].id,
-          endpointId: subscribed.id,
-          status: 'delivered',
-        }),
-      ]);
-      expect(post).toHaveBeenCalledTimes(1);
-    });
-
-    it('records nothing while nobody subscribes to the type', async () => {
-      addEndpoint({ eventTypes: ['article.published'] });
-
-      await dispatch();
-
-      expect(db.webhookEvent.rows).toEqual([]);
-      expect(post).not.toHaveBeenCalled();
-    });
-
-    it.each(['paused', 'disabled'])(
-      'sends nothing to a %s endpoint and keeps nothing for it',
-      async status => {
-        addEndpoint({ status });
-
-        await dispatch();
-
-        expect(db.webhookEvent.rows).toEqual([]);
-        expect(db.webhookDelivery.rows).toEqual([]);
-        expect(post).not.toHaveBeenCalled();
-      }
+    expect(dispatch).toHaveBeenCalledTimes(1);
+    expect(dispatch).toHaveBeenCalledWith(tx, [{ type: 'user.created', data }]);
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(transaction.mock.invocationCallOrder[0]).toBeLessThan(
+      notify.mock.invocationCallOrder[0]
     );
+  });
 
-    it('records and sends nothing while the feature is off', async () => {
-      addEndpoint();
-      enabled = false;
+  it('does nothing while the feature is off', async () => {
+    enabled = false;
 
-      await dispatch();
+    await sender.dispatch('user.created', data);
 
-      expect(db.webhookEvent.rows).toEqual([]);
-      expect(post).not.toHaveBeenCalled();
+    expect(list).not.toHaveBeenCalled();
+    expect(transaction).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['there is no endpoint', []],
+    ['no endpoint wants the type', [endpoint({ eventTypes: ['page.gone'] })]],
+    ['the only endpoint is switched off', [endpoint({ enabled: false })]],
+  ])('writes nothing when %s', async (_, endpoints) => {
+    list.mockResolvedValue(endpoints);
+
+    await sender.dispatch('user.created', data);
+
+    expect(transaction).not.toHaveBeenCalled();
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it('counts an endpoint that subscribes to every type', async () => {
+    list.mockResolvedValue([endpoint({ eventTypes: ['*'] })]);
+
+    await sender.dispatch('user.created', data);
+
+    expect(dispatch).toHaveBeenCalledTimes(1);
+  });
+
+  describe('the dedupe key', () => {
+    it('becomes the message id, in the letters the package accepts', async () => {
+      await sender.dispatch('user.created', data, {
+        dedupeKey: 'user.created:user-1',
+      });
+
+      expect(messages()[0].id).toMatch(/^msg_[0-9a-f]{64}$/);
     });
 
-    it('sends a fact once, however often it is reported', async () => {
-      addEndpoint();
+    it('gives the same id for the same key and another for another key', async () => {
+      await sender.dispatch('user.created', data, { dedupeKey: 'a:1' });
+      await sender.dispatch('user.created', data, { dedupeKey: 'a:1' });
+      await sender.dispatch('user.created', data, { dedupeKey: 'a:2' });
 
-      await dispatch({ dedupeKey: 'user.created:user-1' });
-      await dispatch({ dedupeKey: 'user.created:user-1' });
+      const [first, second, third] = dispatch.mock.calls.map(
+        call => call[1][0].id
+      );
 
-      expect(db.webhookEvent.rows).toHaveLength(1);
-      expect(post).toHaveBeenCalledTimes(1);
+      expect(second).toBe(first);
+      expect(third).not.toBe(first);
     });
 
-    it('refuses data that does not fit the event, and never throws', async () => {
-      addEndpoint();
+    it('lets the package choose the id when there is no key', async () => {
+      await sender.dispatch('user.created', data);
+
+      expect(messages()[0]).not.toHaveProperty('id');
+    });
+
+    // The outbox refuses a second message with the id of one it still holds.
+    it('is quiet when the fact was reported before', async () => {
+      transaction.mockRejectedValue(
+        Object.assign(
+          new Error(
+            'Raw query failed. Code: `23505`. Message: `duplicate key value violates unique constraint "messages_id_key"`'
+          ),
+          { code: 'P2010' }
+        )
+      );
 
       await expect(
-        sender.dispatch('user.created', { ...data, email: 'a@b.c' } as never)
+        sender.dispatch('user.created', data, { dedupeKey: 'a:1' })
       ).resolves.toBeUndefined();
-      await sender.idle();
-
-      expect(db.webhookEvent.rows).toEqual([]);
-      expect(post).not.toHaveBeenCalled();
-    });
-
-    it('picks up an endpoint created in this process at once', async () => {
-      await dispatch();
-      addEndpoint();
-
-      await dispatch();
-      expect(post).not.toHaveBeenCalled();
-
-      sender.forgetSubscriptions();
-      await dispatch();
-      expect(post).toHaveBeenCalledTimes(1);
+      expect(notify).not.toHaveBeenCalled();
     });
   });
 
-  describe('the request', () => {
-    it('is signed, carries the event id as message id, and is logged', async () => {
-      addEndpoint();
+  describe('endpoints that asked for personal data', () => {
+    const personal = endpoint({ id: 'ep_2', tenant: PERSONAL_DATA_TENANT });
 
-      await dispatch();
+    it('get a message of their own with the name and email of the user', async () => {
+      list.mockResolvedValue([endpoint(), personal]);
 
-      const [url, headers, body] = post.mock.calls[0];
-      const eventId = db.webhookEvent.rows[0].id;
+      await sender.dispatch('user.created', data, { dedupeKey: 'a:1' });
 
-      expect(url).toBe('https://hooks.example.com/in');
-      expect(headers['webhook-id']).toBe(`msg_${eventId}`);
-      expect(JSON.parse(body)).toEqual({
-        type: 'user.created',
-        timestamp: NOW.toISOString(),
-        data,
-      });
-      expect(() => new Verifier(SECRET).verify(body, headers)).not.toThrow();
-      expect(db.webhookAttempt.rows).toEqual([
-        expect.objectContaining({
-          deliveryId: delivery().id,
-          startedAt: NOW,
-          responseStatus: 200,
-          responseBody: 'ok',
-          error: null,
-        }),
+      expect(messages()).toEqual([
+        { id: expect.any(String), type: 'user.created', data },
+        {
+          id: expect.any(String),
+          type: 'user.created',
+          tenant: PERSONAL_DATA_TENANT,
+          data: { ...data, user },
+        },
       ]);
-      expect(endpoint().lastSuccessAt).toEqual(NOW);
-    });
-
-    it('is signed with both secrets while a rotation overlaps', async () => {
-      addEndpoint({
-        previousSecret: `encrypted:${OLD_SECRET}`,
-        previousSecretExpiresAt: new Date(NOW.getTime() + 60_000),
+      expect(messages()[0].id).not.toBe(messages()[1].id);
+      expect(findUser).toHaveBeenCalledWith({
+        where: { id: 'user-1' },
+        select: { firstName: true, name: true, email: true },
       });
-
-      await dispatch();
-
-      const [, headers, body] = post.mock.calls[0];
-
-      expect(() => new Verifier(SECRET).verify(body, headers)).not.toThrow();
-      expect(() =>
-        new Verifier(OLD_SECRET).verify(body, headers)
-      ).not.toThrow();
     });
 
-    it('adds name and email only for an endpoint that asked for them', async () => {
-      db.user.add({
-        id: 'user-1',
-        firstName: 'Ada',
-        name: 'Lovelace',
-        email: 'ada@example.test',
-        password: 'hash',
-      });
-      addEndpoint({ includePersonalData: true });
-      addEndpoint();
-
-      await dispatch();
-
-      const bodies = post.mock.calls.map(([, , body]) => JSON.parse(body).data);
-
-      expect(bodies).toEqual(
-        expect.arrayContaining([
-          {
-            ...data,
-            user: {
-              firstName: 'Ada',
-              name: 'Lovelace',
-              email: 'ada@example.test',
-            },
-          },
-          data,
-        ])
-      );
-      expect(db.webhookEvent.rows[0].payload).toEqual(data);
-    });
-  });
-
-  describe('a failed send', () => {
-    it.each([
-      ['an error answer', () => post.mockResolvedValue(answer(500)), 500, null],
-      [
-        'no answer in time',
-        () => post.mockRejectedValue(new Error('The request timed out.')),
-        null,
-        'The request timed out.',
-      ],
-    ])(
-      'after %s is logged as failed and not sent again',
-      async (_what, fail, status, error) => {
-        addEndpoint();
-        fail();
-
-        await dispatch();
-
-        expect(post).toHaveBeenCalledTimes(1);
-        expect(delivery().status).toBe('failed');
-        expect(db.webhookAttempt.rows).toEqual([
-          expect.objectContaining({ responseStatus: status, error }),
-        ]);
-        expect(endpoint()).toMatchObject({
-          status: 'active',
-          failingSince: NOW,
-        });
-      }
-    );
-
-    it('does not keep the next message from going out', async () => {
-      addEndpoint();
-      post.mockResolvedValueOnce(answer(503)).mockResolvedValueOnce(ok);
-
-      await dispatch();
-      await dispatch();
-
-      expect(db.webhookDelivery.rows.map(({ status }) => status)).toEqual([
-        'failed',
-        'delivered',
-      ]);
-      expect(endpoint().failingSince).toBeNull();
-    });
-
-    it('switches an endpoint off that answers 410 Gone', async () => {
-      addEndpoint();
-      post.mockResolvedValue(answer(410));
-
-      await dispatch();
-
-      expect(endpoint()).toMatchObject({
-        status: 'disabled',
-        statusReason: expect.stringContaining('410'),
-      });
-      expect(notifier.endpointDisabled).toHaveBeenCalledTimes(1);
-
-      await dispatch();
-      expect(post).toHaveBeenCalledTimes(1);
-    });
-
-    it('switches an endpoint off that has failed for five days', async () => {
-      addEndpoint({
-        failingSince: new Date(
-          NOW.getTime() - FAILING_ENDPOINT_DISABLED_AFTER_MS - 1
-        ),
-      });
-      post.mockResolvedValue(answer(500));
-
-      await dispatch();
-
-      expect(endpoint().status).toBe('disabled');
-      expect(notifier.endpointDisabled).toHaveBeenCalledTimes(1);
-    });
-
-    it('keeps an endpoint that has failed for less than five days', async () => {
-      addEndpoint({
-        failingSince: new Date(
-          NOW.getTime() - FAILING_ENDPOINT_DISABLED_AFTER_MS + 60_000
-        ),
-      });
-      post.mockResolvedValue(answer(500));
-
-      await dispatch();
-
-      expect(endpoint().status).toBe('active');
-      expect(notifier.endpointDisabled).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('an endpoint whose creator may no longer read the data', () => {
-    it('is paused, gets nothing, and its owner is told once', async () => {
-      addEndpoint();
-      check.mockResolvedValue({ allowed: false, reason: 'No permission.' });
-
-      await dispatch();
-      await dispatch();
-
-      expect(post).not.toHaveBeenCalled();
-      expect(db.webhookDelivery.rows).toEqual([]);
-      expect(endpoint()).toMatchObject({
-        status: 'paused',
-        statusReason: 'No permission.',
-      });
-      expect(notifier.endpointPaused).toHaveBeenCalledTimes(1);
-    });
-
-    it('does not keep other endpoints from getting the message', async () => {
-      const refused = addEndpoint();
-      addEndpoint();
-      check.mockImplementation(async ({ id }) =>
-        id === refused.id ?
-          { allowed: false, reason: 'No permission.' }
-        : { allowed: true }
-      );
-
-      await dispatch();
-
-      expect(post).toHaveBeenCalledTimes(1);
-    });
-  });
-
-  describe('load', () => {
-    it('does not wait for the receiver: dispatch returns while the request is open', async () => {
-      addEndpoint();
-      let answerNow = (_response: WebhookHttpResponse) => undefined as void;
-      post.mockReturnValue(
-        new Promise<WebhookHttpResponse>(resolve => {
-          answerNow = resolve;
-        })
-      );
+    it('are the only ones written for when nobody else listens', async () => {
+      list.mockResolvedValue([personal]);
 
       await sender.dispatch('user.created', data);
 
-      expect(delivery().status).toBe('pending');
-
-      answerNow(ok);
-      await sender.idle();
-
-      expect(delivery().status).toBe('delivered');
+      expect(messages()).toEqual([
+        {
+          type: 'user.created',
+          tenant: PERSONAL_DATA_TENANT,
+          data: { ...data, user },
+        },
+      ]);
     });
 
-    it('keeps at most four requests to one endpoint open at a time', async () => {
-      addEndpoint();
-      let open = 0;
-      let most = 0;
-      post.mockImplementation(async () => {
-        most = Math.max(most, ++open);
-        await new Promise(resolve => setImmediate(resolve));
-        open--;
-
-        return ok;
-      });
-
-      await Promise.all(
-        Array.from({ length: 12 }, () => sender.dispatch('user.created', data))
-      );
-      await sender.idle();
-
-      expect(post).toHaveBeenCalledTimes(12);
-      expect(most).toBe(MAX_CONCURRENT_PER_ENDPOINT);
-    });
-
-    it('lets what is on its way finish when the application stops', async () => {
-      addEndpoint();
-      post.mockImplementation(async () => {
-        await new Promise(resolve => setImmediate(resolve));
-
-        return ok;
-      });
-
+    it('do not make anyone read the user when none of them listens', async () => {
       await sender.dispatch('user.created', data);
-      await sender.onModuleDestroy();
 
-      expect(delivery().status).toBe('delivered');
+      expect(findUser).not.toHaveBeenCalled();
     });
   });
 
-  describe('sending a logged delivery again', () => {
-    it('sends it with the message id it had and adds an attempt', async () => {
-      addEndpoint();
-      post.mockResolvedValueOnce(answer(500)).mockResolvedValueOnce(ok);
-      await dispatch();
+  it('never throws: a payload that does not fit the catalogue is logged and dropped', async () => {
+    await expect(
+      sender.dispatch('user.created', { userId: 'user-1' } as never)
+    ).resolves.toBeUndefined();
 
-      await sender.resend(delivery().id);
-      await sender.idle();
+    expect(transaction).not.toHaveBeenCalled();
+  });
 
-      const ids = post.mock.calls.map(([, headers]) => headers['webhook-id']);
+  it('never throws when the database is away', async () => {
+    transaction.mockRejectedValue(new Error('connection lost'));
 
-      expect(ids[0]).toBe(ids[1]);
-      expect(db.webhookAttempt.rows).toHaveLength(2);
-      expect(delivery().status).toBe('delivered');
-    });
+    await expect(
+      sender.dispatch('user.created', data)
+    ).resolves.toBeUndefined();
+  });
+
+  it('remembers who listens for ten seconds, unless told to forget', async () => {
+    await sender.dispatch('user.created', data);
+    await sender.dispatch('user.created', data);
+
+    expect(list).toHaveBeenCalledTimes(1);
+
+    sender.forgetSubscriptions();
+    await sender.dispatch('user.created', data);
+
+    expect(list).toHaveBeenCalledTimes(2);
+
+    vi.setSystemTime(Date.now() + SUBSCRIPTIONS_CACHE_MS + 1);
+    await sender.dispatch('user.created', data);
+
+    expect(list).toHaveBeenCalledTimes(3);
   });
 });

@@ -48,7 +48,6 @@ class Accounts {
         createdAt: result.createdAt.toISOString(),
       },
     dedupeKey: data => `user.created:${data.userId}`,
-    subject: data => ({ type: 'user', id: data.userId }),
   })
   async maybeCreate(email: string): Promise<Account | null> {
     return email ? account : null;
@@ -185,17 +184,14 @@ describe('@Webhook', () => {
     expect(dispatch).not.toHaveBeenCalled();
   });
 
-  it('names the fact and its subject from the payload', async () => {
+  it('names the fact from the payload', async () => {
     await accounts.maybeCreate('a@example.test');
     await settle();
 
     expect(dispatch).toHaveBeenCalledWith(
       'user.created',
       expect.objectContaining({ userId: 'user-1' }),
-      {
-        dedupeKey: 'user.created:user-1',
-        subject: { type: 'user', id: 'user-1' },
-      }
+      { dedupeKey: 'user.created:user-1' }
     );
   });
 

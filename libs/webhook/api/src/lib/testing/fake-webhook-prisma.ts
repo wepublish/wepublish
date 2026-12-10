@@ -185,68 +185,23 @@ class Table {
   }
 }
 
-/** Deliveries are read with their event and endpoint, as the sender asks. */
-class DeliveryTable extends Table {
-  constructor(private db: FakeWebhookPrisma) {
-    super(
-      'delivery',
-      () => ({
-        createdAt: new Date(),
-        status: 'pending',
-      }),
-      ['eventId', 'endpointId']
-    );
-  }
-
-  protected override read(row: Row) {
-    return structuredClone({
-      ...row,
-      event: this.db.webhookEvent.rows.find(({ id }) => id === row.eventId),
-      endpoint: this.db.webhookEndpoint.rows.find(
-        ({ id }) => id === row.endpointId
-      ),
-    });
-  }
-}
-
 /**
- * Just enough of Prisma, in memory, for the webhook specs. Rows change as
- * they would in the database (unique keys, `updateMany` with its `where`),
- * so a spec can assert on what was stored, not on which call was made.
+ * Just enough of Prisma, in memory, for the webhook specs: what We.Publish
+ * itself stores about an endpoint, and the users, roles and API keys the
+ * access rule reads. Messages and deliveries live in the stores of
+ * `@nestjs/webhooks`, which has in-memory ones of its own.
  */
 export class FakeWebhookPrisma {
-  webhookEndpoint = new Table('endpoint', () => ({
-    description: '',
-    eventTypes: [],
+  webhookEndpointSettings = new Table('settings', () => ({
     includePersonalData: false,
-    secret: 'encrypted:whsec_c2VjcmV0c2VjcmV0c2VjcmV0c2VjcmV0c2VjcmV0MTI=',
-    previousSecret: null,
-    previousSecretExpiresAt: null,
-    status: 'active',
-    statusReason: null,
     createdById: 'admin',
     apiTokenId: null,
-    lastSuccessAt: null,
-    failingSince: null,
+    pausedReason: null,
   }));
 
-  webhookEvent = new Table(
-    'event',
-    () => ({
-      createdAt: new Date(),
-      subjectType: null,
-      subjectId: null,
-      dedupeKey: null,
-    }),
-    ['dedupeKey']
-  );
-
-  webhookAttempt = new Table('attempt');
   user = new Table('user');
   userRole = new Table('role');
   apiToken = new Table('token');
-
-  webhookDelivery = new DeliveryTable(this);
 
   async $transaction<Result>(run: (tx: this) => Promise<Result>) {
     return run(this);

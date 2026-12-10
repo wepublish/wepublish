@@ -83,10 +83,7 @@ describe('UserService webhooks', () => {
           origin,
           createdAt: '2026-12-08T09:30:00.000Z',
         },
-        {
-          dedupeKey: 'user.created:user-1',
-          subject: { type: 'user', id: 'user-1' },
-        }
+        { dedupeKey: 'user.created:user-1' }
       );
     }
   );

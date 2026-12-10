@@ -44,11 +44,13 @@ catalog:
   '@nestjs/config': '^12.0.1'
   '@nestjs/core': '^12.2.0'
   '@nestjs/graphql': '^14.0.3'
+  '@nestjs/outbox': '^1.0.0'
   '@nestjs/passport': '^12.0.0'
   '@nestjs/platform-node': '^12.3.2'
   '@nestjs/resilience': '^0.0.3'
   '@nestjs/schedule': '^12.0.2'
   '@nestjs/terminus': '^12.1.0'
+  '@nestjs/webhooks': '^1.0.0'
   '@node-rs/argon2': '^2.2.2'
   '@node-rs/bcrypt': '^1.10.9'
   '@prisma/adapter-pg': 7.10.1
