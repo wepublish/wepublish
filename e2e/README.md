@@ -157,7 +157,9 @@ What stays behind on purpose:
 Proves a tenant renders 1:1 after a migration (Next.js → TanStack Start):
 `@visual` screenshots every page in `visual/urls/<app>.json` (committed; the
 contract of what gets compared) at the MUI breakpoints 375–1920px and diffs
-them against a named baseline set (`E2E_SCREENSHOT_DIR`, gitignored).
+them against a named baseline set (`E2E_SCREENSHOT_DIR`, gitignored), plus the
+homepage with the navigation paper (the burger menu) open. Each page is scrolled
+through first so lazy images are loaded.
 
 ```sh
 pnpm tsx e2e/visual/discover.ts tsri --environment production      # record the url list

@@ -18,8 +18,6 @@ describe('subscribePlanOf', () => {
 });
 
 describe('localDevServers', () => {
-  // The @visual runs point BASE_URL at a server of their own and must not
-  // start (or migrate for) the local stack.
   it('starts nothing for an overridden website URL when only the website is selected', () => {
     const target = resolveTarget({
       E2E_APP: 'tsri',
