@@ -5309,7 +5309,7 @@
     },
     "mailLog": {
       "title": "Sent messages",
-      "empty": "No emails found.",
+      "empty": "No sent messages found.",
       "sentDate": "Date",
       "template": "Template",
       "subject": "Subject",
@@ -5481,8 +5481,14 @@
       "logTitle": "Sent messages",
       "customOnlyHint": "Only custom templates can be sent to a single user.",
       "selectTemplate": "Select template",
-      "send": "Send",
-      "sent": "Email sent",
+      "sendOn": {
+        "mail": "Send email",
+        "letter": "Send letter"
+      },
+      "sentOn": {
+        "mail": "Email sent",
+        "letter": "Letter handed over"
+      },
       "title": "Emails",
       "titleWithLetters": "Messages"
     },
