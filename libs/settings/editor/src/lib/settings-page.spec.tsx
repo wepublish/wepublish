@@ -32,7 +32,6 @@ const storedSettings: Record<SettingName, unknown> = {
   [SettingName.EmailQualityEvidenceWarnAfterDays]: 14,
   [SettingName.EmailQualityMinMailsForUnresponsive]: 1,
   [SettingName.EmailQualityUnresponsiveAfterDays]: 180,
-  [SettingName.FeedPaywalledContent]: 'lead',
   [SettingName.MailProviderName]: 'mailgun',
   [SettingName.MakeActiveSubscribersApiPublic]: false,
   [SettingName.MakeExpectedRevenueApiPublic]: false,
@@ -307,7 +306,6 @@ describe('SettingList', () => {
       'settingList.subscriptionPlans',
       'settingList.peering',
       'settingList.emailQuality',
-      'settingList.feeds',
       'settingList.publicApi',
     ].map(region);
 
@@ -496,32 +494,31 @@ describe('SettingList', () => {
     expect(sent).toEqual([SettingName.NewArticlePaywall]);
   });
 
-  it('saves the email quality and the feed settings', async () => {
+  it('saves the email quality settings', async () => {
     const { sent, mocks } = updateMocks({
       [SettingName.EmailQualityUnresponsiveAfterDays]: 90,
-      [SettingName.FeedPaywalledContent]: 'full',
     });
     const { user } = renderSettings({ mocks });
 
     await loaded();
     await retype(user, 'settingList.emailQualityUnresponsiveAfterDays', '90');
-    await user.click(
-      screen.getByRole('combobox', {
-        name: startsWith('settingList.feedPaywalledContent'),
-      })
-    );
-    await user.click(
-      await screen.findByRole('option', {
-        name: 'settingList.feedPaywalledContentChoice.full',
-      })
-    );
     await confirmSave(user);
 
     expect(await screen.findByText('toast.updatedSuccess')).toBeInTheDocument();
-    expect([...sent].sort()).toEqual([
-      SettingName.EmailQualityUnresponsiveAfterDays,
-      SettingName.FeedPaywalledContent,
-    ]);
+    expect(sent).toEqual([SettingName.EmailQualityUnresponsiveAfterDays]);
+  });
+
+  it('offers no choice of what the feeds carry', async () => {
+    renderSettings();
+
+    await loaded();
+
+    expect(
+      screen.queryByRole('region', { name: 'settingList.feeds' })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(startsWith('settingList.feedPaywalledContent'))
+    ).not.toBeInTheDocument();
   });
 
   it('keeps the print issue settings away without the print export feature', async () => {
@@ -608,7 +605,9 @@ describe('SettingList', () => {
     await user.click(screen.getByTestId('saveButton'));
 
     expect(
-      await screen.findAllByText('settingList.printIssueLabelFormatError.noYear')
+      await screen.findAllByText(
+        'settingList.printIssueLabelFormatError.noYear'
+      )
     ).not.toHaveLength(0);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(sent).toEqual([]);
