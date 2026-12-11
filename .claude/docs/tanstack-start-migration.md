@@ -319,6 +319,53 @@ index shifts by one.
 rule on a wrapper that also contains a `<Head>` has the same problem — check
 the DOM (`[...document.querySelector('article').children]`), not the JSX.
 
+### 6.21 Redirects and caching that `next.config.js` did for free
+
+Found porting tsri (2026-12), all invisible to `nx build` and the specs, all
+shown by `tanstack-route-diff.mjs` or the redirect feature:
+
+- **Trailing slashes.** Next answers `/a/` and `//x` with a 308 before any
+  rule; TanStack canonicalises with a 307. tsri's `src/redirects.ts` does it
+  in the request middleware, ahead of the `next.config.js` table.
+- **The query string.** Next passes it on to every redirect destination.
+  `redirectRoute` now throws with `search: true`; a middleware table appends
+  `url.search` itself.
+- **`?jwt=` that the API refuses.** Next's `handleJwtLogin` answered 302 to
+  `/login?error=…`; the TanStack one returned 200 and left it to the client.
+  It now throws that redirect too (TOTP still falls through to the client).
+- **`public/` files.** nitro sends no `cache-control` for them; Next's
+  `/:path*` header gave them the 59 s window. `routeRules` per file in
+  `vite.config.mts`, built from `readdirSync('public')`.
+- **A CMS page Next sent `no-store`** (`/mitmachen` once its Next route was
+  deleted): served by `$slug` the content loader's header wins over the
+  middleware (§6.19), so it needs its own route whose loader queries the
+  router client directly.
+- **Two `<link rel="canonical">`** on a paginated tag page: `next/head`
+  kept the last per `key`, React 19 hoists both (like §6.9). `TagSEO` takes
+  the paginated `canonicalUrl` now.
+
+### 6.22 A rule that never applied on Next applies now
+
+Every tsri article came out 24 px shorter. `TsriArticle` had
+`& :is(${SidebarContentWrapper}) + * { margin-top: -24px }`; Next's SWC
+emotion transform minifies `& :is(` to `&:is(` (the space is the descendant
+combinator), so production compiled it to a selector that never matches.
+`@emotion/babel-plugin` keeps the space, so on TanStack the rule finally
+worked. The baseline is what readers see: the rule was deleted, not "fixed".
+Before porting a tenant, `git grep -nE '(&|\}) +:' libs/tenants/<tenant>`
+and look each hit up in the Next build's CSS: where the space is gone, the
+rule never applied in production. (`& :` is confirmed; bajour and hauptstadt
+have `${X} :is(` rules still to check.)
+
+### 6.23 A small SVG background disappears
+
+Vite inlines assets under 4 KB as data URIs, and an SVG one is
+`data:image/svg+xml,%3csvg … xmlns='http://…'` — with single quotes. Next
+served the same import as a file URL, so `url(${staticImageSrc(icon)})`
+worked unquoted there; with the quotes inside it is invalid CSS and the
+browser drops the declaration (tsri's footer heart). Quote it:
+`url("${…}")`. `git grep -n 'url(\${' libs/tenants/<tenant>` finds them.
+
 ### 6.1 "it worked last time" — master drifted
 
 Run `node tools/tanstack-preflight.mjs` first. On the most recent replay it
