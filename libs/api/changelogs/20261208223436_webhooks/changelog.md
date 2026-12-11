@@ -22,3 +22,5 @@ may manage webhooks.
 - **Events** lists everything a webhook can report, with an example.
 - You can pause a webhook, send a test event and replace its signing secret;
   the old secret stays valid for 24 hours.
+- **You get an email when a webhook stops sending**, because it was paused or
+  switched off. Per webhook you can choose who else should get it.

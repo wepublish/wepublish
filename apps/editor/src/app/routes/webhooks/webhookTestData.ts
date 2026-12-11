@@ -54,6 +54,8 @@ export const endpoint = (
   apiTokenId: null,
   createdById: 'user-1',
   createdBy: { __typename: 'User', id: 'user-1', name: 'Ada Lovelace' },
+  notifyUserIds: [],
+  notifyUsers: [],
   ...change,
 });
 

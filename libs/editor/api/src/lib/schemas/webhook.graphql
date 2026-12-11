@@ -20,6 +20,13 @@ fragment FullWebhookEndpoint on WebhookEndpoint {
     id
     name
   }
+
+  notifyUserIds
+
+  notifyUsers {
+    id
+    name
+  }
 }
 
 fragment FullWebhookAttempt on WebhookAttempt {
@@ -77,6 +84,13 @@ query WebhookEndpoint($id: String!) {
   }
 }
 
+query WebhookNotifiableUsers {
+  webhookNotifiableUsers {
+    id
+    name
+  }
+}
+
 query WebhookEventTypes {
   webhookEventTypes {
     type
@@ -121,12 +135,14 @@ mutation CreateWebhookEndpoint(
   $description: String
   $eventTypes: [String!]!
   $includePersonalData: Boolean
+  $notifyUserIds: [String!]
 ) {
   createWebhookEndpoint(
     url: $url
     description: $description
     eventTypes: $eventTypes
     includePersonalData: $includePersonalData
+    notifyUserIds: $notifyUserIds
   ) {
     secret
 
@@ -141,12 +157,14 @@ mutation UpdateWebhookEndpoint(
   $url: String
   $description: String
   $eventTypes: [String!]
+  $notifyUserIds: [String!]
 ) {
   updateWebhookEndpoint(
     id: $id
     url: $url
     description: $description
     eventTypes: $eventTypes
+    notifyUserIds: $notifyUserIds
   ) {
     ...FullWebhookEndpoint
   }

@@ -80,6 +80,15 @@ written and nothing is sent.
   endpoint that answers `410` or has accepted nothing for five days
   (`WebhookNotifier` hears it through `WebhooksEvents`). A disabled endpoint
   gets nothing and nothing is kept for it.
+- **A pause or switch-off is mailed** by `WebhookNotifier`: to the creator
+  (for an endpoint an integration registered, the creator of the API key)
+  and to the users in `WebhookEndpointSettings.notifyUserIds`, chosen in the
+  editor from `webhookNotifiableUsers`. Chosen users count only while active
+  and holding `CAN_GET_WEBHOOKS` (`activeUsersWhoMay`); with nobody left,
+  everyone with `CAN_MANAGE_WEBHOOKS` gets it. The text is fixed and
+  English, sent with `MailContext.sendComposedContent`, no template and no
+  mail log entry. It never throws. The notifier reaches `WebhookEndpoints`
+  through `ModuleRef`, because the package's module imports its module.
 - **One timeout:** `WEBHOOK_TIMEOUT_MS` (15 s, `webhook-config.ts`), from
   resolving the name to the last byte read. The package accepts https to
   public addresses only, pins the checked address and follows no redirect.
@@ -240,8 +249,7 @@ written and nothing is sent.
 | `WEBHOOK_STORAGE` | Postgres | `memory` keeps everything in the process: for specs that boot the app without a database, never for a deployment |
 | `APP_SECRET_KEY` | unset | Seals the signing secrets (shared with the integration credentials) |
 
-Not built yet: the mail to the creator and admins (`WebhookNotifier` logs
-for now), the Zapier app. Not used yet: the package's receiving side
+Not built yet: the Zapier app. Not used yet: the package's receiving side
 (`@VerifyWebhook`), which could make incoming payment callbacks run exactly
 once.
 

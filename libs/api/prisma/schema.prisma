@@ -3475,5 +3475,10 @@ model WebhookEndpointSettings {
   // Set when the endpoint was switched off because its creator lost access.
   pausedReason String?
 
+  // Users who get a mail, besides the creator, when the endpoint is paused or
+  // switched off. Not a relation: who still counts is checked when the mail
+  // is sent.
+  notifyUserIds String[] @default([])
+
   @@map("webhooks.endpoint_settings")
 }

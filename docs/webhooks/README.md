@@ -95,6 +95,10 @@ ones of a webhook at once.
   An editor can switch it on again and send again what failed.
 - While a webhook is paused or switched off, nothing is sent and nothing is
   kept for it: what happens in that time does not reach you later.
+- When a webhook is paused or switched off by the system, its creator gets
+  an email, and so does everyone chosen for it under "Who is told" in the
+  editor. If none of them is around any more, everyone who may manage
+  webhooks gets it.
 
 Deliveries are kept for 30 days by default; within that time an editor can
 send any of them again.
