@@ -16,7 +16,10 @@ import {
 
 import { getApiUrl } from '../lib/api-url';
 import { ssrAuthLink } from '../lib/auth-link';
-import { contentCacheHeaders } from './content-cache-control';
+import {
+  contentCacheHeaders,
+  ERROR_CACHE_HEADERS,
+} from './content-cache-control';
 import { createRouterApolloClient, SerializedApolloState } from './apollo';
 
 /**
@@ -253,9 +256,15 @@ export const runContentQueries = async (
   const result = await run(client);
   const { content, errors } = toContent(result);
 
-  for (const [name, value] of Object.entries(
-    contentCacheHeaders(content, errors)
-  )) {
+  // `null` is a loader that found nothing (`prefetchTag`): a 404, never
+  // stored. A query result with no content keeps its window — the editor
+  // preview needs an unpublished page answered, see gotchas-website.md.
+  const headers =
+    result === null ? ERROR_CACHE_HEADERS : (
+      contentCacheHeaders(content, errors)
+    );
+
+  for (const [name, value] of Object.entries(headers)) {
     setResponseHeader(name, value);
   }
 

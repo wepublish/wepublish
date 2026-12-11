@@ -286,6 +286,39 @@ a flag read with `useWebsiteFeature` needs `FeaturesDocument` fetched on the
 server, or SSR renders the "off" state.
 
 
+### 6.19 A content 404 leaves with `public, max-age=59`
+
+`tanstack-route-diff.mjs` shows every unknown slug (`/a/nope`, `/author/nope`,
+`/signup` on a tenant without one) as
+`next="private, no-store, max-age=0" tanstack="public, max-age=59, …"`, while
+the splat route (`/deep/unknown/path`) and plain 404s come out right.
+
+The request middleware in `start.ts` does set `no-store` for `status >= 400`
+— but a content loader's headers (`runContentQueries` → `setResponseHeader`)
+are applied to the response *after* that middleware ran, so the loader's
+59 s window wins over the middleware's error rule. Every TanStack tenant
+shipped this; Cloudflare keeps a 404 for a minute, and the page cache stores
+it, which Next never did (`error-no-store.ts`).
+
+`contentCacheHeaders` therefore answers a `status: 404` error with
+`ERROR_CACHE_CONTROL` + `revalidate` 1 itself (zwoelf, 2026-12). Do not fix it
+in the middleware — it cannot see the header that is set later.
+
+### 6.20 The paywall hides one block too many
+
+A paywalled article is one block shorter than on the Next build, at every
+width; `tanstack-route-diff.mjs` sees nothing because the block *is* in the
+HTML. The `ArticleWrapper` hides content with
+`> :nth-child(n + hideContentAfter + 1)`, and on a TanStack tenant the
+article element's first child is the SEO's `<script type="application/ld+json">`:
+`next/head` moved it into `<head>`, React 19 hoists `<title>`, `<meta>` and
+`<link>` but leaves an inline `<script>` where it is rendered. Every block
+index shifts by one.
+
+`Article` now renders `ArticleSEO` before the wrapper. Any other `nth-child`
+rule on a wrapper that also contains a `<Head>` has the same problem — check
+the DOM (`[...document.querySelector('article').children]`), not the JSX.
+
 ### 6.1 "it worked last time" — master drifted
 
 Run `node tools/tanstack-preflight.mjs` first. On the most recent replay it

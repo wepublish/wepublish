@@ -90,47 +90,49 @@ export function Article({
   const article = data?.article;
 
   return (
-    <ArticleWrapper
-      className={className}
-      hideContent={hideContent}
-      hideContentAfter={article?.paywall?.hideContentAfter}
-      fadeout={article?.paywall?.fadeout}
-    >
-      {!article && !loading && <ContentUnavailable />}
-      {article && <PreviewStatusBanner />}
-
+    <>
       {article && <ArticleSEO article={article} />}
 
-      {article && (
-        <Blocks
-          key={article.id}
-          blocks={article.latest.blocks ?? []}
-          type="Article"
-        />
-      )}
+      <ArticleWrapper
+        className={className}
+        hideContent={hideContent}
+        hideContentAfter={article?.paywall?.hideContentAfter}
+        fadeout={article?.paywall?.fadeout}
+      >
+        {!article && !loading && <ContentUnavailable />}
+        {article && <PreviewStatusBanner />}
 
-      <ArticleInfoWrapper>
-        {article && <ArticleAuthors article={article} />}
-        {article && <ArticleMeta article={article} />}
-
-        {data?.article?.peer && (
-          <PeerInformation
-            {...data.article.peer}
-            originUrl={data.article.latest.canonicalUrl ?? undefined}
+        {article && (
+          <Blocks
+            key={article.id}
+            blocks={article.latest.blocks ?? []}
+            type="Article"
           />
         )}
-      </ArticleInfoWrapper>
 
-      {showPaywall && article?.paywall && (
-        <Paywall
-          {...article.paywall}
-          hideContent={hideContent}
-        />
-      )}
+        <ArticleInfoWrapper>
+          {article && <ArticleAuthors article={article} />}
+          {article && <ArticleMeta article={article} />}
 
-      {children}
+          {data?.article?.peer && (
+            <PeerInformation
+              {...data.article.peer}
+              originUrl={data.article.latest.canonicalUrl ?? undefined}
+            />
+          )}
+        </ArticleInfoWrapper>
 
-      <ArticleTrackingPixels trackingPixels={article?.trackingPixels} />
-    </ArticleWrapper>
+        {showPaywall && article?.paywall && (
+          <Paywall
+            {...article.paywall}
+            hideContent={hideContent}
+          />
+        )}
+
+        {children}
+
+        <ArticleTrackingPixels trackingPixels={article?.trackingPixels} />
+      </ArticleWrapper>
+    </>
   );
 }

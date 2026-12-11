@@ -1,0 +1,131 @@
+{
+  "app": "zwoelf",
+  "source": "https://www.zwoelf.ch",
+  "discoveredAt": "2026-12-11T02:09:44.799Z",
+  "pages": [
+    {
+      "path": "/",
+      "kind": "home"
+    },
+    {
+      "path": "/mitmachen",
+      "kind": "nav"
+    },
+    {
+      "path": "/das-ist-zwoelf",
+      "kind": "nav"
+    },
+    {
+      "path": "/bisherige-ausgaben",
+      "kind": "nav"
+    },
+    {
+      "path": "/nummer-zwoelf",
+      "kind": "nav"
+    },
+    {
+      "path": "/adressaenderung",
+      "kind": "nav"
+    },
+    {
+      "path": "/impressum",
+      "kind": "nav"
+    },
+    {
+      "path": "/datenschutz",
+      "kind": "nav"
+    },
+    {
+      "path": "/kontakt",
+      "kind": "nav"
+    },
+    {
+      "path": "/mediadaten",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/zwoelf-117",
+      "kind": "article"
+    },
+    {
+      "path": "/a/ramon-vega-fifa-praesident",
+      "kind": "article"
+    },
+    {
+      "path": "/a/maerchen-mit-schattenseiten",
+      "kind": "article"
+    },
+    {
+      "path": "/a/auslaenderinnen-in-der-women-s-super-league",
+      "kind": "article"
+    },
+    {
+      "path": "/a/zwoelf-116",
+      "kind": "article"
+    },
+    {
+      "path": "/a/zwoelf-115",
+      "kind": "article"
+    },
+    {
+      "path": "/a/zwoelf-114",
+      "kind": "article"
+    },
+    {
+      "path": "/a/zwoelf-113",
+      "kind": "article"
+    },
+    {
+      "path": "/a/zwoelf-112",
+      "kind": "article"
+    },
+    {
+      "path": "/a/zwoelf-111",
+      "kind": "article"
+    },
+    {
+      "path": "/a",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/tag/Archiv",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/id/64dee1cc-b108-465a-9cb0-c31f3aa990b7",
+      "kind": "nav"
+    },
+    {
+      "path": "/id/cm7j6efhs0000zh07iig7z4h3",
+      "kind": "nav"
+    },
+    {
+      "path": "/author",
+      "kind": "nav"
+    },
+    {
+      "path": "/author/maemae-sykora",
+      "kind": "nav"
+    },
+    {
+      "path": "/event",
+      "kind": "nav"
+    },
+    {
+      "path": "/search?q=Fussball",
+      "kind": "nav"
+    },
+    {
+      "path": "/login",
+      "kind": "nav"
+    },
+    {
+      "path": "/profile",
+      "kind": "nav"
+    },
+    {
+      "path": "/this-page-does-not-exist",
+      "kind": "nav"
+    }
+  ]
+}
