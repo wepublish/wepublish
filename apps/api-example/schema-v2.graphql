@@ -3374,10 +3374,6 @@ enum MailTemplateContext {
 }
 
 input MailTemplateInput {
-  """
-  Word documents (.docx) filled in with the same placeholders, converted to pdf and attached to every mail sent from this template, in this order. A printed letter carries them after its pages. Left out, the attachments stay as they are.
-  """
-  attachmentIds: [String!]
   context: MailTemplateContext
   description: String
   name: String!
@@ -3401,14 +3397,14 @@ type MailTemplateMemberPlanModel {
 
 type MailTemplateModel {
   """
-  Word documents (.docx) filled in with the same placeholders, converted to pdf and attached to every mail sent from this template, in this order. A printed letter carries them after its pages.
+  The documents a send of the template on this channel carries, in their order: the version's own, or the email's for a letter that says what the email says and has none of its own.
   """
-  attachmentIds: [String!]!
+  attachmentIds(channel: MailChannel! = mail): [String!]!
 
   """
-  Title, or else the filename, of each attached document, in their order. For the template table.
+  Title, or else the filename, of each document a send on this channel carries, in their order. For the template table.
   """
-  attachmentNames: [String!]!
+  attachmentNames(channel: MailChannel! = mail): [String!]!
 
   """The channels this template is written for, the email first."""
   channels: [MailChannel!]!
@@ -3416,12 +3412,6 @@ type MailTemplateModel {
   description: String
   htmlContent: String! @deprecated(reason: "Use `variants`: a template has a body per channel.")
   id: String!
-  letterAppendixId: String @deprecated(reason: "Use the letter entry of `variants`.")
-
-  """
-  Title, or else the filename, of the pdf printed after the letter pages. Null without one.
-  """
-  letterAppendixName: String
   letterLayoutId: String @deprecated(reason: "Use the letter entry of `variants`.")
 
   """
@@ -3449,15 +3439,14 @@ type MailTemplateModel {
 }
 
 input MailTemplatePreviewInput {
-  """Attachments chosen on the draft, possibly not saved yet."""
+  """
+  Documents chosen on the draft, possibly not saved yet: attached to the email, printed after the letter.
+  """
   attachmentIds: [String!]
 
   """Mail type / context id, e.g. "renewal"."""
   contextId: String!
   htmlContent: String!
-
-  """Uploaded pdf printed after the letter pages, e.g. a QR-bill."""
-  letterAppendixId: String
 
   """Stationery to show a letter preview on; null for the default."""
   letterLayoutId: String
@@ -3487,12 +3476,18 @@ type MailTemplateSubscriptionOption {
 }
 
 input MailTemplateVariantInput {
+  """
+  Uploaded documents that go with every send of this version, in this order: attached to an email, printed after the pages of a letter. A Word document (.docx) is filled in with the same placeholders and converted to pdf, a pdf goes as it is. Left out, the version's documents stay as they are.
+  """
+  attachmentIds: [String!]
   channel: MailChannel!
   htmlContent: String!
-
-  """Uploaded pdf printed after the letter pages, e.g. a QR-bill."""
-  letterAppendixId: String
   letterLayoutId: String
+
+  """
+  Letter only, with `sameAsMail`: print the documents handed in here instead of the email's. Without it such a letter keeps none of its own.
+  """
+  ownAttachments: Boolean
 
   """
   Letter only: take subject and body from the email version, which the template must have. The subject and body handed in are ignored.
@@ -3504,17 +3499,21 @@ input MailTemplateVariantInput {
 
 """What a template says on one channel."""
 type MailTemplateVariantModel {
+  """
+  This version's own documents, in their order. What a send carries is the template's `attachmentIds` for the channel: a letter that says what the email says takes the email's unless `ownAttachments` is set.
+  """
+  attachmentIds: [String!]!
   channel: MailChannel!
   htmlContent: String!
   id: String!
 
-  """
-  Letter only: uploaded pdf printed after the letter pages, e.g. a QR-bill.
-  """
-  letterAppendixId: String
-
   """Letter only: stationery the letter is set on; null means the default."""
   letterLayoutId: String
+
+  """
+  Letter only, and only read with `sameAsMail`: the letter prints its own documents instead of the email's.
+  """
+  ownAttachments: Boolean!
 
   """
   Letter only: the letter says what the email says. Its own subject and body are empty then; sends read the email version.
