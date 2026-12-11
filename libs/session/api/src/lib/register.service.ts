@@ -16,14 +16,17 @@ export class RegisterService {
     password,
     ...input
   }: Omit<RegisterUserInput, 'challengeAnswer'>) {
-    const user = await this.userService.createUser({
-      ...input,
-      email,
-      password,
-      active: true,
-      properties: [],
-      roleIDs: [],
-    });
+    const user = await this.userService.createUser(
+      {
+        ...input,
+        email,
+        password,
+        active: true,
+        properties: [],
+        roleIDs: [],
+      },
+      'signup'
+    );
 
     const session = await this.sessionService.createUserSession(user);
 

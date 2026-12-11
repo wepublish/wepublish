@@ -32,6 +32,7 @@ exports[`UpgradeSubscriptionService > happy path > should upgrade a subscription
       "goodieId": undefined,
       "memberPlanID": "memberPlanId",
       "monthlyAmount": 80,
+      "origin": "upgrade",
       "paymentMethodID": "paymentMethodId",
       "paymentPeriodicity": "yearly",
       "properties": [],

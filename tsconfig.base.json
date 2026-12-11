@@ -18,6 +18,12 @@
     "skipDefaultLibCheck": true,
     "baseUrl": ".",
     "paths": {
+      "@nestjs/outbox/postgres": [
+        "node_modules/@nestjs/outbox/dist/postgres/index"
+      ],
+      "@nestjs/webhooks/postgres": [
+        "node_modules/@nestjs/webhooks/dist/postgres/index"
+      ],
       "@wepublish/action/api": ["libs/action/api/src/index.ts"],
       "@wepublish/ai/api": ["libs/ai/api/src/index.ts"],
       "@wepublish/ai/editor": ["libs/ai/editor/src/index.ts"],
@@ -225,6 +231,7 @@
       "@wepublish/versionInformation/api": [
         "libs/versionInformation/api/src/index.ts"
       ],
+      "@wepublish/webhook/api": ["libs/webhook/api/src/index.ts"],
       "@wepublish/website": ["libs/website/src/index.ts"],
       "@wepublish/website-revalidation/api": [
         "libs/website-revalidation/api/src/index.ts"

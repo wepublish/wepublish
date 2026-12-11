@@ -338,6 +338,9 @@ model ApiToken {
 
   externalApps ExternalApps[]
 
+  // Endpoints a client registered for itself with this key (REST Hooks).
+  webhookEndpoints WebhookEndpointSettings[]
+
   // What this key did on behalf of its creator; the user is on the same row.
   paidInvoices                 Invoice[]                @relation("InvoicePaidByApiToken")
   deliveryPreferenceChanges    UserDeliveryPreference[] @relation("DeliveryPreferenceChangedByApiToken")
@@ -1503,6 +1506,7 @@ model User {
   savedAudienceFilters      SavedAudienceFilter[]    @relation("SavedAudienceFilterCreatedBy")
   seoChecklistItems         SeoChecklistItem[]
   apiTokens                 ApiToken[]
+  webhookEndpoints          WebhookEndpointSettings[]
   invoices                  Invoice[]                  @relation("InvoiceBuyer")
   boughtGiftCodes           GiftCode[]                 @relation("GiftCodeBuyer")
   redeemedGiftCodes         GiftCode[]                 @relation("GiftCodeRedeemer")
@@ -3390,4 +3394,36 @@ model GiftCode {
   @@index([issuedAt])
   @@index([redeemedSubscriptionId])
   @@map("gift-codes")
+}
+
+// What We.Publish keeps about a webhook endpoint. The endpoint itself (URL,
+// event types, signing secrets, state) and its messages and deliveries are
+// stored by @nestjs/webhooks in the schema "nest_webhooks", which Prisma does
+// not model; `id` is that endpoint's id (`ep_…`).
+model WebhookEndpointSettings {
+  id         String   @id
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  modifiedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  // Thin payloads by default; switched on, the endpoint gets messages that
+  // carry the name and email of the user an event is about.
+  includePersonalData Boolean @default(false)
+
+  // The endpoint sends on behalf of its creator, and no longer than the
+  // creator may read the data.
+  createdById String?
+  createdBy   User?   @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  apiTokenId String?
+  apiToken   ApiToken? @relation(fields: [apiTokenId], references: [id], onDelete: SetNull)
+
+  // Set when the endpoint was switched off because its creator lost access.
+  pausedReason String?
+
+  // Users who get a mail, besides the creator, when the endpoint is paused or
+  // switched off. Not a relation: who still counts is checked when the mail
+  // is sent.
+  notifyUserIds String[] @default([])
+
+  @@map("webhooks.endpoint_settings")
 }

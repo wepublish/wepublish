@@ -3904,6 +3904,8 @@ export type Mutation = {
   createUserSubscription: Payment;
   /** Allows guests and authenticated users to create additional subscriptions */
   createUserSubscriptionWithConfirmation: Scalars['Boolean']['output'];
+  /** Creates an endpoint that sends what you may read, and returns its signing secret. The secret is shown once. */
+  createWebhookEndpoint: WebhookEndpointWithSecret;
   /** Lets a We.Publish supporter open the website as the given user for an hour. Needs a We.Publish login with the impersonate-cms role. */
   createWebsiteImpersonation: WebsiteImpersonation;
   /** Deletes all sync errors for a config so all contacts will be retried. */
@@ -4015,6 +4017,8 @@ export type Mutation = {
   deleteUserRole: UserRole;
   /** Deletes an existing video. */
   deleteVideo: Scalars['String']['output'];
+  /** Deletes an endpoint. Its deliveries stay in the log until they are as old as the retention. */
+  deleteWebhookEndpoint: WebhookEndpoint;
   /** «Übergeben»: the file went to the printshop. The delivery is immutable from then on and its copies count for the readers' quota. Reversible with undeliverPrintIssueDelivery while no later list was built on it. */
   deliverPrintIssueDelivery: PrintIssue;
   /** Discards the current draft and reverts to the latest published revision. */
@@ -4064,6 +4068,8 @@ export type Mutation = {
   markInvoiceAsPaid: Invoice;
   /** Marks a notification as read for the current user. Requires authentication. */
   markNotificationRead: NotificationRead;
+  /** Stops sending. What happens while the endpoint is paused is not kept for it. */
+  pauseWebhookEndpoint: WebhookEndpoint;
   /** Starts a new payment for an unpaid gift code. */
   payGiftCode: Payment;
   /** Publishes an article at the given time. */
@@ -4083,6 +4089,10 @@ export type Mutation = {
   recomputeDeliverySuggestions: DeliverySuggestionRecomputeResult;
   /** Redeems a gift code for your own subscriptions. It pays the open invoice of a subscription with the same member plan and payment periodicity, pays the next period of such a subscription, or starts a new subscription. */
   redeemGiftCode: GiftCodeRedemption;
+  /** Sends every failed delivery of an endpoint created since the given moment again. Returns how many. */
+  redeliverFailedWebhookDeliveries: Scalars['Int']['output'];
+  /** Sends a delivery again, with the same message id. */
+  redeliverWebhookDelivery: WebhookDelivery;
   /** Pull late delivery states from the mail provider, then re-evaluate everyone's email quality. The nightly job does the same; this is for looking at a campaign's result now. */
   refreshEmailQuality: EmailQualityRefreshModel;
   /** Registers (or renews) the audience webhook at Mailchimp, so cleaned and unsubscribed members reach the email quality as they happen. */
@@ -4113,6 +4123,8 @@ export type Mutation = {
   restorePageRevision: Page;
   /** Continue a send job that stopped early. Recipients already sent are skipped. */
   resumeMailSendJob: MailSendJobModel;
+  /** Switches a paused or switched-off endpoint on again. */
+  resumeWebhookEndpoint: WebhookEndpoint;
   /** Retries the failed periodic job and then catches up every run up to today. Answers once the failed run is taken over; the runs go on in the background. Refused while a run is going on. */
   retryPeriodicJob: PeriodicJob;
   /** Undoes an upgrade of a subscription as long as the new subscription has not been paid for. */
@@ -4123,6 +4135,8 @@ export type Mutation = {
   revokeActiveSession: Scalars['Boolean']['output'];
   /** Revokes one of your api tokens, or anyone's with CAN_REVOKE_ALL_API_TOKENS. The token stops working immediately. */
   revokeApiToken: ApiToken;
+  /** Replaces the signing secret and returns the new one, once. Messages are signed with both for 24 hours. */
+  rotateWebhookEndpointSecret: WebhookEndpointWithSecret;
   /** Runs today's periodic job again now, also when it already ran tonight. For load tests: only on review, development and local instances. Answers once the run has started; it goes on in the background. Refused while a run is going on. */
   runPeriodicJobNow: PeriodicJob;
   /** This mutation sends a login link to the email if the user exists. Method will always return email address */
@@ -4133,6 +4147,8 @@ export type Mutation = {
   sendPasswordResetEmail: Scalars['String']['output'];
   /** Send a test mail for a draft template */
   sendTestMailTemplate?: Maybe<Scalars['Boolean']['output']>;
+  /** Sends the example of one of the endpoint's event types to it. The receiver gets it like any message; the ids in it do not exist. */
+  sendWebhookTestEvent: WebhookDelivery;
   /** This mutation sends a login link to the email if the user exists. Method will always return email address */
   sendWebsiteLogin: Scalars['String']['output'];
   /** Switch everyone in an audience; letters skip people without a usable address */
@@ -4277,6 +4293,8 @@ export type Mutation = {
   updateUserSubscription?: Maybe<PublicSubscription>;
   /** Updates an existing video. */
   updateVideo: Video;
+  /** Changes an endpoint. It keeps sending on behalf of its creator; you can only add event types you may read yourself. Whether it gets personal data is fixed when it is created. */
+  updateWebhookEndpoint: WebhookEndpoint;
   /** Updates the website settings. */
   updateWebsiteSettings: WebsiteSettings;
   upgradeUserSubscription: Payment;
@@ -5020,6 +5038,15 @@ export type MutationCreateUserSubscriptionWithConfirmationArgs = {
 };
 
 
+export type MutationCreateWebhookEndpointArgs = {
+  description?: InputMaybe<Scalars['String']['input']>;
+  eventTypes: Array<Scalars['String']['input']>;
+  includePersonalData?: InputMaybe<Scalars['Boolean']['input']>;
+  notifyUserIds?: InputMaybe<Array<Scalars['String']['input']>>;
+  url: Scalars['String']['input'];
+};
+
+
 export type MutationCreateWebsiteImpersonationArgs = {
   reason: Scalars['String']['input'];
   userId: Scalars['String']['input'];
@@ -5282,6 +5309,11 @@ export type MutationDeleteVideoArgs = {
 };
 
 
+export type MutationDeleteWebhookEndpointArgs = {
+  id: Scalars['String']['input'];
+};
+
+
 export type MutationDeliverPrintIssueDeliveryArgs = {
   id: Scalars['String']['input'];
 };
@@ -5408,6 +5440,11 @@ export type MutationMarkNotificationReadArgs = {
 };
 
 
+export type MutationPauseWebhookEndpointArgs = {
+  id: Scalars['String']['input'];
+};
+
+
 export type MutationPayGiftCodeArgs = {
   failureURL?: InputMaybe<Scalars['String']['input']>;
   id: Scalars['String']['input'];
@@ -5464,6 +5501,17 @@ export type MutationReactivateUserSubscriptionArgs = {
 
 export type MutationRedeemGiftCodeArgs = {
   code: Scalars['String']['input'];
+};
+
+
+export type MutationRedeliverFailedWebhookDeliveriesArgs = {
+  id: Scalars['String']['input'];
+  since: Scalars['DateTime']['input'];
+};
+
+
+export type MutationRedeliverWebhookDeliveryArgs = {
+  id: Scalars['String']['input'];
 };
 
 
@@ -5546,6 +5594,11 @@ export type MutationResumeMailSendJobArgs = {
 };
 
 
+export type MutationResumeWebhookEndpointArgs = {
+  id: Scalars['String']['input'];
+};
+
+
 export type MutationRevertSubscriptionUpgradeArgs = {
   id: Scalars['String']['input'];
 };
@@ -5557,6 +5610,11 @@ export type MutationRevertUserSubscriptionUpgradeArgs = {
 
 
 export type MutationRevokeApiTokenArgs = {
+  id: Scalars['String']['input'];
+};
+
+
+export type MutationRotateWebhookEndpointSecretArgs = {
   id: Scalars['String']['input'];
 };
 
@@ -5579,6 +5637,12 @@ export type MutationSendPasswordResetEmailArgs = {
 
 export type MutationSendTestMailTemplateArgs = {
   input: SendTestMailTemplateInput;
+};
+
+
+export type MutationSendWebhookTestEventArgs = {
+  eventType: Scalars['String']['input'];
+  id: Scalars['String']['input'];
 };
 
 
@@ -6286,6 +6350,15 @@ export type MutationUpdateVideoArgs = {
 };
 
 
+export type MutationUpdateWebhookEndpointArgs = {
+  description?: InputMaybe<Scalars['String']['input']>;
+  eventTypes?: InputMaybe<Array<Scalars['String']['input']>>;
+  id: Scalars['String']['input'];
+  notifyUserIds?: InputMaybe<Array<Scalars['String']['input']>>;
+  url?: InputMaybe<Scalars['String']['input']>;
+};
+
+
 export type MutationUpdateWebsiteSettingsArgs = {
   ads?: InputMaybe<WebsiteAdsInput>;
   analytics?: InputMaybe<WebsiteAnalyticsInput>;
@@ -6934,6 +7007,14 @@ export type PaginatedVideos = {
   __typename?: 'PaginatedVideos';
   nodes: Array<Video>;
   pageInfo: PageInfo;
+  totalCount: Scalars['Int']['output'];
+};
+
+export type PaginatedWebhookDeliveries = {
+  __typename?: 'PaginatedWebhookDeliveries';
+  nodes: Array<WebhookDelivery>;
+  pageInfo: PageInfo;
+  /** The log is not counted. This is how many deliveries are known to exist up to here: one more than this page ends at when there is a next page. */
   totalCount: Scalars['Int']['output'];
 };
 
@@ -8388,6 +8469,20 @@ export type Query = {
   videoStorageUsage: VideoStorageUsage;
   /** Returns a paginated list of videos based on the filters given. */
   videos: PaginatedVideos;
+  /** Answers only on a We.Publish API with webhooks switched on, to a caller who may read them: the check an integration makes before it stores an API key. */
+  webhookConnection: WebhookConnection;
+  /** The delivery log, newest first. It goes back as far as deliveries are kept (30 days by default). */
+  webhookDeliveries: PaginatedWebhookDeliveries;
+  webhookDelivery: WebhookDelivery;
+  webhookEndpoint: WebhookEndpoint;
+  /** All webhook endpoints, newest first. Secrets are never included. */
+  webhookEndpoints: Array<WebhookEndpoint>;
+  /** Up to three recent messages of a type, as an endpoint of yours would receive them, or the catalogue's example while none is in the delivery log. */
+  webhookEventSamples: Array<WebhookEventSample>;
+  /** Every event a webhook can carry, with an example, and whether you may subscribe an endpoint to it. */
+  webhookEventTypes: Array<WebhookEventTypeInfo>;
+  /** The users who can be chosen to get a mail when a webhook endpoint is paused or switched off: active, and permitted to see webhooks. */
+  webhookNotifiableUsers: Array<User>;
   /** Returns the website settings, requires authentication to get sensitive settings. */
   websiteSettings: WebsiteSettings;
   /** How the editor starts the We.Publish login, or null where it is off. */
@@ -9404,6 +9499,31 @@ export type QueryVideosArgs = {
   skip?: InputMaybe<Scalars['Int']['input']>;
   sort?: InputMaybe<VideoSort>;
   take?: InputMaybe<Scalars['Int']['input']>;
+};
+
+
+export type QueryWebhookDeliveriesArgs = {
+  endpointId?: InputMaybe<Scalars['String']['input']>;
+  eventType?: InputMaybe<Scalars['String']['input']>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  status?: InputMaybe<WebhookDeliveryStatus>;
+  take?: InputMaybe<Scalars['Int']['input']>;
+};
+
+
+export type QueryWebhookDeliveryArgs = {
+  id: Scalars['String']['input'];
+};
+
+
+export type QueryWebhookEndpointArgs = {
+  id: Scalars['String']['input'];
+};
+
+
+export type QueryWebhookEventSamplesArgs = {
+  includePersonalData?: InputMaybe<Scalars['Boolean']['input']>;
+  type: Scalars['String']['input'];
 };
 
 export type QuoteBlock = BaseBlock & HasImage & {
@@ -10969,6 +11089,146 @@ export type VimeoVideoBlockInput = {
   /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
   timing?: InputMaybe<BlockTimingInput>;
   videoID?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** One HTTP request of a delivery. */
+export type WebhookAttempt = {
+  __typename?: 'WebhookAttempt';
+  durationMs: Scalars['Int']['output'];
+  /** Why no answer came, e.g. a timeout or a refused address. */
+  error?: Maybe<Scalars['String']['output']>;
+  id: Scalars['String']['output'];
+  /** The start of the receiver's answer. */
+  responseBody?: Maybe<Scalars['String']['output']>;
+  responseStatus?: Maybe<Scalars['Int']['output']>;
+  startedAt: Scalars['DateTime']['output'];
+};
+
+/** Who you are talking to, for software that connects with an API key. */
+export type WebhookConnection = {
+  __typename?: 'WebhookConnection';
+  /** The host of the publication's website. */
+  instanceName: Scalars['String']['output'];
+  /** The name of the API key the request was made with; null for a signed-in user. */
+  keyName?: Maybe<Scalars['String']['output']>;
+};
+
+/** One message for one endpoint. */
+export type WebhookDelivery = {
+  __typename?: 'WebhookDelivery';
+  /** Requests made in the current run; starts over on a redelivery. */
+  attemptCount: Scalars['Int']['output'];
+  /** Every request ever made for this delivery, oldest first. */
+  attempts: Array<WebhookAttempt>;
+  /** When it succeeded or failed; null while it is pending. */
+  completedAt?: Maybe<Scalars['DateTime']['output']>;
+  createdAt: Scalars['DateTime']['output'];
+  /** Null once the endpoint is deleted; its deliveries stay in the log. */
+  endpoint?: Maybe<WebhookEndpoint>;
+  endpointId: Scalars['String']['output'];
+  event: WebhookEvent;
+  failureReason?: Maybe<WebhookDeliveryFailureReason>;
+  id: Scalars['String']['output'];
+  /** What went wrong last, also when no request was made. */
+  lastError?: Maybe<Scalars['String']['output']>;
+  /** The webhook-id header of every request of this delivery; receivers de-duplicate by it. */
+  messageId: Scalars['String']['output'];
+  nextAttemptAt?: Maybe<Scalars['DateTime']['output']>;
+  status: WebhookDeliveryStatus;
+};
+
+/** Exhausted: the receiver did not accept it. Rejected: it was refused before or by the receiver for good, e.g. the creator lost access. EndpointDisabled / endpointDeleted: the endpoint was switched off or deleted before the message's turn came. */
+export enum WebhookDeliveryFailureReason {
+  EndpointDeleted = 'endpointDeleted',
+  EndpointDisabled = 'endpointDisabled',
+  Exhausted = 'exhausted',
+  Rejected = 'rejected'
+}
+
+/** Pending is on its way; succeeded and failed have ended and can be sent again. */
+export enum WebhookDeliveryStatus {
+  Failed = 'failed',
+  Pending = 'pending',
+  Succeeded = 'succeeded'
+}
+
+/** A receiver of webhooks. Its signing secret is returned once, when it is created or rotated, and never here. */
+export type WebhookEndpoint = {
+  __typename?: 'WebhookEndpoint';
+  /** The API key the endpoint was registered with, if it was. */
+  apiTokenId?: Maybe<Scalars['String']['output']>;
+  createdAt: Scalars['DateTime']['output'];
+  /** The user the endpoint sends on behalf of. Null once that user is deleted. */
+  createdBy?: Maybe<User>;
+  /** The user the endpoint sends on behalf of: it receives what this user may read. */
+  createdById?: Maybe<Scalars['String']['output']>;
+  description: Scalars['String']['output'];
+  eventTypes: Array<Scalars['String']['output']>;
+  /** Since when no message has been accepted. After five days the endpoint is switched off. */
+  failingSince?: Maybe<Scalars['DateTime']['output']>;
+  id: Scalars['String']['output'];
+  /** Adds the name and email of the user an event is about to each message. Chosen when the endpoint is created; it cannot be changed afterwards. */
+  includePersonalData: Scalars['Boolean']['output'];
+  modifiedAt: Scalars['DateTime']['output'];
+  /** Users who get a mail, besides the creator, when the endpoint is paused or switched off. */
+  notifyUserIds: Array<Scalars['String']['output']>;
+  /** The users who get a mail, besides the creator, when the endpoint is paused or switched off. */
+  notifyUsers: Array<User>;
+  status: WebhookEndpointStatus;
+  /** Why the endpoint was paused or switched off, when the system did it. */
+  statusReason?: Maybe<Scalars['String']['output']>;
+  url: Scalars['String']['output'];
+};
+
+/** Active: messages are sent. Paused: switched off by a person, or because its creator may no longer read what it sends. Disabled: switched off because the receiver answered 410 Gone or accepted nothing for five days. While an endpoint is not active nothing is sent to it and nothing is kept for it. */
+export enum WebhookEndpointStatus {
+  Active = 'active',
+  Disabled = 'disabled',
+  Paused = 'paused'
+}
+
+/** An endpoint with its signing secret. The secret is returned exactly once and cannot be retrieved again. */
+export type WebhookEndpointWithSecret = {
+  __typename?: 'WebhookEndpointWithSecret';
+  endpoint: WebhookEndpoint;
+  /** The signing secret (whsec_…) the receiver verifies messages with. */
+  secret: Scalars['String']['output'];
+};
+
+/** The message of a delivery. */
+export type WebhookEvent = {
+  __typename?: 'WebhookEvent';
+  createdAt: Scalars['DateTime']['output'];
+  /** The webhook-id header of every request that carries this message; receivers de-duplicate by it. */
+  id: Scalars['String']['output'];
+  /** Sent with sendWebhookTestEvent; nothing happened. */
+  isTest: Scalars['Boolean']['output'];
+  /** The message's data as it is sent, with the user's name and email for an endpoint that asked for personal data. */
+  payload: Scalars['JSONObject']['output'];
+  type: Scalars['String']['output'];
+};
+
+/** A message as an endpoint receives it: the request body, plus the id from its webhook-id header. */
+export type WebhookEventSample = {
+  __typename?: 'WebhookEventSample';
+  data: Scalars['JSONObject']['output'];
+  /** The webhook-id header. "msg_example" marks the catalogue's example, shown while no message of the type is in the delivery log. */
+  id: Scalars['String']['output'];
+  /** When it happened, ISO 8601. */
+  timestamp: Scalars['String']['output'];
+  type: Scalars['String']['output'];
+};
+
+export type WebhookEventTypeInfo = {
+  __typename?: 'WebhookEventTypeInfo';
+  description: Scalars['String']['output'];
+  /** An example of the message's data. */
+  example: Scalars['JSONObject']['output'];
+  /** The permission an endpoint's creator needs for this event to be sent. */
+  permission: Scalars['String']['output'];
+  /** Whether you hold that permission, and so may subscribe an endpoint to it. */
+  permitted: Scalars['Boolean']['output'];
+  type: Scalars['String']['output'];
 };
 
 export type WebsiteAds = {

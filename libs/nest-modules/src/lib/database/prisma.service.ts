@@ -24,7 +24,9 @@ export class PrismaService
       // nested relations included. The two places that need them ask for them
       // by name: the login lookup with `omit: { password: false }`, the TOTP
       // check with an explicit `select`.
-      omit: { user: { password: true, totpSecret: true } },
+      omit: {
+        user: { password: true, totpSecret: true },
+      },
     });
   }
 

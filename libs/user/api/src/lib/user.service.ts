@@ -11,6 +11,7 @@ import {
   Prisma,
   PrismaClient,
   UserEvent,
+  User,
 } from '@prisma/client';
 import { hash as argon2Hash } from '@node-rs/argon2';
 import { Validator } from '@wepublish/user';
@@ -22,6 +23,11 @@ import {
   PrimeDataLoader,
   SortOrder,
 } from '@wepublish/utils/api';
+import {
+  Webhook,
+  WebhookContext,
+  WebhookEventData,
+} from '@wepublish/webhook/api';
 import { UserDataloaderService } from './user-dataloader.service';
 import {
   CreateUserInput,
@@ -57,6 +63,8 @@ const COMMENT_AUTHOR_FIELDS = [
   'flair',
   'userImageID',
 ] as const;
+
+export type UserCreatedOrigin = WebhookEventData<'user.created'>['origin'];
 
 @Injectable()
 export class UserService {
@@ -209,14 +217,30 @@ export class UserService {
     }
   }
 
+  /**
+   * `origin` says how the account came to be. It goes out with the
+   * `user.created` webhook, so receivers can tell a reader who signed up
+   * from an account staff created.
+   */
+  @Webhook('user.created', {
+    after: ({
+      result,
+      args: [, origin],
+    }: WebhookContext<
+      [CreateUserInput, UserCreatedOrigin],
+      Pick<User, 'id' | 'createdAt'>
+    >) => ({
+      userId: result.id,
+      origin,
+      createdAt: result.createdAt.toISOString(),
+    }),
+    dedupeKey: ({ userId }) => `user.created:${userId}`,
+  })
   @PrimeDataLoader(UserDataloaderService)
-  async createUser({
-    password,
-    address,
-    properties,
-    skipMail,
-    ...input
-  }: CreateUserInput) {
+  async createUser(
+    { password, address, properties, skipMail, ...input }: CreateUserInput,
+    origin: UserCreatedOrigin
+  ) {
     if (password) {
       await this.validatePassword(password);
     }

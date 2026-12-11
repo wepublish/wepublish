@@ -103,6 +103,24 @@ export type ApiKey = {
   creator: Reader;
 };
 
+/** A webhook endpoint and the user it sends on behalf of. */
+export type Webhook = {
+  kind: 'webhook';
+  id: string;
+  creator: Reader;
+};
+
+export type WebhookState = {
+  status: string;
+  statusReason: string | null;
+  deliveries: {
+    status: string;
+    eventType: string;
+    isTest: boolean;
+    attempts: { responseStatus: number | null; error: string | null }[];
+  }[];
+};
+
 export type AuditLogEntry = {
   mutation: string;
   tokenName: string | null;
@@ -111,7 +129,7 @@ export type AuditLogEntry = {
   success: boolean;
 };
 
-export type Entity = Reader | Article | Paywall | ApiKey;
+export type Entity = Reader | Article | Paywall | ApiKey | Webhook;
 
 export type PeriodicJobRun = {
   id: string;
@@ -433,6 +451,83 @@ export class TestData {
       token: createApiToken.token,
       creator,
     } satisfies ApiKey);
+  }
+
+  /**
+   * A webhook the user sets up for themself, as in the editor. Its address is
+   * under `.invalid`, which never resolves: every attempt is made and fails,
+   * so a journey needs no receiver and nothing leaves the target.
+   */
+  async createWebhook(alias: string, creator: Reader, eventTypes: string[]) {
+    const asCreator = await (await this.api()).as(creator.email, creator.password);
+    const { createWebhookEndpoint } = await asCreator.gql<{
+      createWebhookEndpoint: { secret: string; endpoint: { id: string } };
+    }>(
+      `mutation CreateWebhook($url: String!, $description: String, $eventTypes: [String!]!) {
+        createWebhookEndpoint(url: $url, description: $description, eventTypes: $eventTypes) {
+          secret
+          endpoint { id }
+        }
+      }`,
+      {
+        url: `https://webhook-receiver.invalid/hooks/${this.runId()}`,
+        description: `${alias} ${this.runId()}`,
+        eventTypes,
+      }
+    );
+    const id = createWebhookEndpoint.endpoint.id;
+
+    this.onCleanup(`webhook ${alias}`, async () =>
+      (await this.api()).gql(`mutation { deleteWebhookEndpoint(id: "${id}") { id } }`)
+    );
+
+    return this.remember(alias, { kind: 'webhook', id, creator } satisfies Webhook);
+  }
+
+  /** «Send test event» in the editor, by the webhook's creator. */
+  async sendWebhookTestEvent(webhook: Webhook, eventType: string) {
+    const { creator } = webhook;
+    const asCreator = await (await this.api()).as(creator.email, creator.password);
+
+    await asCreator.gql(
+      `mutation Test($id: String!, $eventType: String!) {
+        sendWebhookTestEvent(id: $id, eventType: $eventType) { id }
+      }`,
+      { id: webhook.id, eventType }
+    );
+  }
+
+  /** What the editor's webhook list and delivery log show for the webhook. */
+  async webhookState(webhook: Webhook): Promise<WebhookState> {
+    const api = await this.api();
+    const { webhookEndpoint, webhookDeliveries } = await api.gql<{
+      webhookEndpoint: { status: string; statusReason: string | null };
+      webhookDeliveries: {
+        nodes: {
+          status: string;
+          event: { type: string; isTest: boolean };
+          attempts: { responseStatus: number | null; error: string | null }[];
+        }[];
+      };
+    }>(
+      `query Webhook($id: String!) {
+        webhookEndpoint(id: $id) { status statusReason }
+        webhookDeliveries(endpointId: $id, take: 50) {
+          nodes { status event { type isTest } attempts { responseStatus error } }
+        }
+      }`,
+      { id: webhook.id }
+    );
+
+    return {
+      ...webhookEndpoint,
+      deliveries: webhookDeliveries.nodes.map(({ status, event, attempts }) => ({
+        status,
+        eventType: event.type,
+        isTest: event.isTest,
+        attempts,
+      })),
+    };
   }
 
   /** A client that authenticates with the API key, as an integration would. */

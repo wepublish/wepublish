@@ -213,7 +213,12 @@ started (nor migrated) for a URL you override (`BASE_URL`, `E2E_EDITOR_URL`,
   them create a key, then take the role's permissions, the account's active
   flag and finally the account away. The key acts for the person who created
   it, so the `E2E_API_TOKEN` key also stops working if its own creator is
-  deleted, deactivated or loses `CAN_CREATE_API_TOKEN`.
+  deleted, deactivated or loses `CAN_CREATE_API_TOKEN`. The webhook journey
+  (`webhooks.feature`) needs the feature `webhooks` on the target (it skips
+  without) and, next to the two role permissions, `CAN_GET_WEBHOOKS` and
+  `CAN_MANAGE_WEBHOOKS`. Its webhook points at a `.invalid` address, which
+  never resolves: attempts are made and logged as failed, and no receiver is
+  needed.
   The bexio renewal journey also
   needs `CAN_CREATE_INVOICE` (`markInvoiceAsPaid`),
   `CAN_GET_PAYMENT_PROVIDER_SETTINGS`, `CAN_UPDATE_PAYMENT_PROVIDER_SETTINGS`,
