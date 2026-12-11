@@ -24,3 +24,6 @@ Webhooks**, sofern Ihre Rolle Webhooks verwalten darf.
 - **Ereignisse** zeigt alles, was ein Webhook melden kann, mit einem Beispiel.
 - Sie können einen Webhook pausieren, ein Testereignis senden und den
   Signaturschlüssel ersetzen; der alte bleibt 24 Stunden gültig.
+- **Sie erhalten eine E-Mail, wenn ein Webhook nicht mehr sendet**, weil er
+  pausiert oder abgeschaltet wurde. Pro Webhook können Sie wählen, wer sie
+  zusätzlich erhalten soll.

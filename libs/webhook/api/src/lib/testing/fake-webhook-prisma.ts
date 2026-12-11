@@ -27,6 +27,10 @@ const matches = (row: Row, where: Where = {}): boolean =>
           return (operand as unknown[]).includes(value);
         case 'has':
           return (value as unknown[]).includes(operand);
+        case 'hasSome':
+          return (operand as unknown[]).some(one =>
+            (value as unknown[]).includes(one)
+          );
         case 'not':
           return !same(value, operand);
         case 'lte':
@@ -197,6 +201,7 @@ export class FakeWebhookPrisma {
     createdById: 'admin',
     apiTokenId: null,
     pausedReason: null,
+    notifyUserIds: [],
   }));
 
   user = new Table('user');

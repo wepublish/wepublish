@@ -7,6 +7,7 @@ import { WebhookEndpointStatus } from '@wepublish/editor/api';
 import {
   eventTypeOptions,
   fromWebhookEndpoint,
+  notifyUserOptions,
   toWebhookEndpointChanges,
   toWebhookEndpointVariables,
   webhookEndpointSchema,
@@ -17,6 +18,7 @@ const valid = {
   description: 'Newsletter tool',
   eventTypes: ['article.published'],
   includePersonalData: false,
+  notifyUserIds: ['user-2'],
 };
 
 const eventType = (
@@ -34,6 +36,12 @@ const eventType = (
 describe('webhookEndpointSchema', () => {
   it('accepts an https address with at least one event type', () => {
     expect(webhookEndpointSchema.safeParse(valid).success).toBe(true);
+  });
+
+  it('needs nobody to be told besides the creator', () => {
+    expect(
+      webhookEndpointSchema.safeParse({ ...valid, notifyUserIds: [] }).success
+    ).toBe(true);
   });
 
   it.each([
@@ -76,6 +84,31 @@ describe('eventTypeOptions', () => {
   });
 });
 
+describe('notifyUserOptions', () => {
+  const user = (id: string, name: string) => ({
+    __typename: 'User' as const,
+    id,
+    name,
+  });
+
+  it('offers who can be chosen, by name, and keeps who the endpoint has', () => {
+    expect(
+      notifyUserOptions(
+        [user('user-1', 'Ada Lovelace'), user('user-2', 'Grace Hopper')],
+        [user('user-2', 'Grace Hopper'), user('user-3', 'Alan Turing')]
+      )
+    ).toEqual([
+      { value: 'user-1', label: 'Ada Lovelace' },
+      { value: 'user-2', label: 'Grace Hopper' },
+      { value: 'user-3', label: 'Alan Turing' },
+    ]);
+  });
+
+  it('offers nobody while the list is loading', () => {
+    expect(notifyUserOptions(undefined)).toEqual([]);
+  });
+});
+
 describe('mapping', () => {
   it('fills the form from an endpoint and sends it back unchanged', () => {
     const endpoint: FullWebhookEndpointFragment = {
@@ -91,6 +124,7 @@ describe('mapping', () => {
       apiTokenId: null,
       createdById: 'user-1',
       createdBy: null,
+      notifyUsers: [{ __typename: 'User', id: 'user-2', name: 'Grace Hopper' }],
     };
 
     const values = fromWebhookEndpoint(endpoint);

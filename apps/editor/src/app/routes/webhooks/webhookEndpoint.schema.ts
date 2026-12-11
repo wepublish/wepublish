@@ -3,6 +3,7 @@ import type {
   FullWebhookEndpointFragment,
   UpdateWebhookEndpointMutationVariables,
   WebhookEventTypesQuery,
+  WebhookNotifiableUsersQuery,
 } from '@wepublish/editor/api';
 import { withKind } from '@wepublish/form/core';
 import {
@@ -42,6 +43,12 @@ export const webhookEndpointSchema = z.object({
     label: 'webhooks.panels.includePersonalData',
     helperText: 'webhooks.panels.includePersonalDataHelp',
   }),
+  // Who can be chosen comes from the API; nobody is fine, the creator is
+  // told either way.
+  notifyUserIds: withKind(z.array(z.string()), 'enumArray').meta({
+    label: 'webhooks.panels.notifyUsers',
+    helperText: 'webhooks.panels.notifyUsersHelp',
+  }),
 });
 
 type EventTypes = WebhookEventTypesQuery['webhookEventTypes'];
@@ -65,11 +72,29 @@ export const eventTypeOptions = (
   }));
 };
 
+type NotifiableUsers = WebhookNotifiableUsersQuery['webhookNotifiableUsers'];
+
+/**
+ * People the endpoint already has stay selectable although they can no
+ * longer be chosen: the API keeps them too, until someone removes them.
+ */
+export const notifyUserOptions = (
+  users: NotifiableUsers | undefined,
+  current: FullWebhookEndpointFragment['notifyUsers'] = []
+) => {
+  const names = new Map(
+    [...(users ?? []), ...current].map(({ id, name }) => [id, name])
+  );
+
+  return [...names].map(([value, label]) => ({ value, label }));
+};
+
 export const fromWebhookEndpoint = ({
   url,
   description,
   eventTypes,
   includePersonalData,
+  notifyUserIds,
 }: FullWebhookEndpointFragment): FormDefaultValues<
   typeof webhookEndpointSchema
 > => ({
@@ -77,6 +102,7 @@ export const fromWebhookEndpoint = ({
   description,
   eventTypes,
   includePersonalData,
+  notifyUserIds,
 });
 
 export const toWebhookEndpointVariables = ({
@@ -84,6 +110,7 @@ export const toWebhookEndpointVariables = ({
   description,
   eventTypes,
   includePersonalData,
+  notifyUserIds,
 }: FormOutput<
   typeof webhookEndpointSchema
 >): CreateWebhookEndpointMutationVariables => ({
@@ -91,6 +118,7 @@ export const toWebhookEndpointVariables = ({
   description,
   eventTypes,
   includePersonalData,
+  notifyUserIds,
 });
 
 /** Whether an endpoint gets personal data is fixed when it is created. */
@@ -98,6 +126,7 @@ export const toWebhookEndpointChanges = ({
   url,
   description,
   eventTypes,
+  notifyUserIds,
 }: FormOutput<typeof webhookEndpointSchema>): Omit<
   UpdateWebhookEndpointMutationVariables,
   'id'
@@ -105,4 +134,5 @@ export const toWebhookEndpointChanges = ({
   url,
   description,
   eventTypes,
+  notifyUserIds,
 });
