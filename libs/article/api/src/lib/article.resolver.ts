@@ -15,6 +15,8 @@ import {
   CreateArticleInput,
   PaginatedArticleRevisions,
   PaginatedArticles,
+  SitemapArticle,
+  SitemapArticleListArgs,
   UpdateArticleInput,
 } from './article.model';
 import { ArticleTagDataloader, Tag } from '@wepublish/tag/api';
@@ -129,6 +131,21 @@ export class ArticleResolver {
     }
 
     return this.articleService.getArticles(args);
+  }
+
+  @Public()
+  @Query(() => [SitemapArticle], {
+    description: `Returns the published articles of a time range with only what a sitemap entry needs.`,
+  })
+  public async sitemapArticles(@Args() args: SitemapArticleListArgs) {
+    const articles = await this.articleService.getSitemapArticles(args);
+
+    return Promise.all(
+      articles.map(async article => ({
+        ...article,
+        url: await this.urlAdapter.getArticleUrl(article),
+      }))
+    );
   }
 
   @Permissions(CanCreateArticle)

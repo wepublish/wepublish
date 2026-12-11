@@ -44,8 +44,6 @@ export enum SettingName {
   PRINT_ISSUE_COUNTING = 'printIssueCounting',
   PRINT_EXPORT_DEFAULTS = 'printExportDefaults',
   PRINT_BEXIO_KINDS = 'printBexioKinds',
-
-  FEED_PAYWALLED_CONTENT = 'feedPaywalledContent',
 }
 
 export type CreateSettingArgs<T> = Omit<Setting<T>, 'id'>;

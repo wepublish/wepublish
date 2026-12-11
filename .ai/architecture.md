@@ -27,7 +27,9 @@ of the current year in `index` mode) through
 (`mode: 'single' | 'index'`, `pageUrls`, `homepageSlug`, `filterArticle`,
 `filterPage`, url hooks) live in `apps/<app>/src/sitemap.ts`. Fetch with the lean `Sitemap*`
 documents (`libs/website/api/src/lib/schemas/sitemap.graphql`), never
-`ArticleList`, and leave peered articles out. `<loc>` urls are percent-encoded
+`ArticleList`, and leave peered articles out. Articles come from the api's
+`sitemapArticles` query, one call per sitemap file that reads titles and dates
+only; `articles` loads every revision in full and stalls the api at that size. `<loc>` urls are percent-encoded
 in `xml.ts`, because the API returns page and article urls with raw slugs. `generateSitemap` is deprecated.
 
 **llms.txt:** every website serves `/llms.txt` from the same `src/sitemap.ts`
@@ -49,15 +51,9 @@ oversized bodies) so they do not reach Sentry.
 `api: { bodyParser: false }` in `config`); TanStack tenants use `feedHandler`
 from `@wepublish/utils/website/tanstack/server`. Both answer a failed feed query with
 an uncached 502 and report the error to Sentry instead of throwing.
-Every `apps/<app>/src/feed.ts` loads its items with `queryFeed`
-(`FeedArticleList`, `libs/website/api/src/lib/schemas/feed.graphql`), never
-`ArticleList`: the feed items carry the article body — rich text, subtitles,
-quotes and images with captions, flex blocks inlined — as `content:encoded` /
-Atom `content` / `content_html`. Free articles go out in full, peered articles
-with their lead only; for an active paywall the medium's `feedPaywalledContent`
-setting (editor Settings → Feeds: `lead` (default), `visible` =
-`paywall.hideContentAfter` blocks, `full`) decides. The Schweizer
-Mediendatenbank ingests online sources from these feeds.
+Feed items carry the article's lead only (`content:encoded` / Atom `content` /
+`content_html`), never its body, whatever the query loaded. That is deliberate:
+the full text shipped in #3365 and was taken back, so don't "fix" it.
 
 ## Sellable products
 

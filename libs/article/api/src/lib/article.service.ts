@@ -10,6 +10,8 @@ import {
   ArticleRevisionListArgs,
   ArticleSort,
   CreateArticleInput,
+  MAX_SITEMAP_ARTICLES,
+  SitemapArticleListArgs,
   UpdateArticleInput,
 } from './article.model';
 import { ArticleDataloaderService } from './article-dataloader.service';
@@ -92,6 +94,47 @@ export class ArticleService {
       () => this.loadArticles(args),
       CONTENT_CACHE_TTL_SECONDS
     );
+  }
+
+  /**
+   * Published articles with only what a sitemap entry needs.
+   */
+  async getSitemapArticles({
+    publishedFrom,
+    publishedTo,
+    order = SortOrder.Descending,
+    take = MAX_SITEMAP_ARTICLES,
+  }: SitemapArticleListArgs) {
+    const articles = await this.prisma.article.findMany({
+      where: {
+        hidden: false,
+        publishedAt: { lte: new Date(), gte: publishedFrom, lt: publishedTo },
+        ArticleRevisionPublished: { isNot: null },
+      },
+      orderBy: { publishedAt: graphQLSortOrderToPrisma(order) },
+      take: Math.min(take, MAX_SITEMAP_ARTICLES),
+      include: {
+        tags: { select: { tag: { select: { id: true, tag: true } } } },
+        ArticleRevisionPublished: {
+          select: {
+            articleRevision: {
+              select: {
+                publishedAt: true,
+                title: true,
+                seoTitle: true,
+                socialMediaTitle: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    return articles.map(({ tags, ArticleRevisionPublished, ...article }) => ({
+      ...article,
+      tags: tags.map(({ tag }) => tag),
+      latest: ArticleRevisionPublished?.articleRevision,
+    }));
   }
 
   private async loadArticles({
