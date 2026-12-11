@@ -25,6 +25,7 @@ export const PollEditForm = ({ id }: PollEditFormProps) => {
   const [updatePoll] = useMutation(UpdatePollDocument);
   const poll = useEditForm(pollView, {
     title: 'pollEditView.title',
+    collab: { resource: 'poll', id },
     titleParams: pollTitleParams,
     load,
     save: values =>

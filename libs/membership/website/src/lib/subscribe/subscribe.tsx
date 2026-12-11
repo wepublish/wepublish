@@ -685,6 +685,31 @@ export const Subscribe = <T extends Exclude<BuilderUserFormFields, 'flair'>>({
     );
   }, [amountDefaultKey, selectedMemberPlan, amountPeriodicity, setValue]);
 
+  // On a statically generated page the query string (e.g. `?mail=…`) is only
+  // known after hydration, when `useForm` has already taken its defaults.
+  // Late contact defaults are filled in unless the reader has typed there.
+  const {
+    email: defaultEmail,
+    firstName: defaultFirstName,
+    name: defaultName,
+  } = defaults ?? {};
+
+  useEffect(() => {
+    const contactDefaults = {
+      email: defaultEmail,
+      firstName: defaultFirstName,
+      name: defaultName,
+    };
+
+    for (const [key, value] of Object.entries(contactDefaults)) {
+      const name = key as 'email';
+
+      if (value && !form.getFieldState(name).isDirty) {
+        setValue(name, value);
+      }
+    }
+  }, [defaultEmail, defaultFirstName, defaultName, form, setValue]);
+
   useEffect(() => {
     if (challenge.data?.challenge.challengeID) {
       setValue<'challengeAnswer.challengeID'>(

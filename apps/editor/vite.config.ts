@@ -35,6 +35,7 @@ export default defineConfig(({ mode }) => ({
   define: {
     'process.env.WEP_ONE_URL': JSON.stringify(process.env.WEP_ONE_URL || ''),
     'process.env.API_URL': JSON.stringify(process.env.API_URL || ''),
+    'process.env.COLLAB_URL': JSON.stringify(process.env.COLLAB_URL || ''),
     'process.env.APP_NAME': JSON.stringify(process.env.APP_NAME || ''),
     'process.env.APP_RELEASE_ID': JSON.stringify(
       process.env.APP_RELEASE_ID || ''

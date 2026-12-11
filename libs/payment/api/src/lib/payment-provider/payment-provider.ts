@@ -127,6 +127,7 @@ export interface Intent {
   intentData?: string;
   paymentData?: string;
   errorCode?: string;
+  awaitsConfirmation?: boolean;
 }
 
 /**

@@ -28,6 +28,7 @@ export const EditCrowdfundingView = ({
   const [updateCrowdfunding] = useMutation(UpdateCrowdfundingDocument);
   const crowdfunding = useEditForm(crowdfundingView, {
     title: 'crowdfunding.edit.title',
+    collab: { resource: 'crowdfunding', id: crowdfundingId },
     titleParams: editTitleParams,
     load,
     save: values =>

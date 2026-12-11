@@ -79,6 +79,10 @@ export class SettingPaymentProvider extends SettingProvider {
   @Field({ nullable: true })
   bexio_invoiceTemplateRenewalMembership?: string;
 
+  // Takes the place of both for a contact outside `bexio_countryId`.
+  @Field(type => String, { nullable: true })
+  bexio_invoiceTemplateAbroad?: string | null;
+
   @Field(type => Number, { nullable: true })
   bexio_unitId?: number;
 

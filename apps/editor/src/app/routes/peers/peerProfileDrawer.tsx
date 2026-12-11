@@ -27,6 +27,7 @@ export function PeerProfileForm() {
   });
   const profile = useSingletonForm(peerProfileView, {
     title: 'peerList.panels.editPeerInfo',
+    collab: { resource: 'peerProfile' },
     writePermissions,
     load,
     save: values =>

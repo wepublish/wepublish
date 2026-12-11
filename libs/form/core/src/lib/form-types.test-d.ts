@@ -969,6 +969,7 @@ describe('CreatedForm can be implemented without casts', () => {
           loadError: undefined,
           reloading: false,
           retry: () => undefined,
+          loadDefaults: () => Promise.resolve(form.getValues()),
         };
       };
       const Form = <S extends AnyFormSchema>(

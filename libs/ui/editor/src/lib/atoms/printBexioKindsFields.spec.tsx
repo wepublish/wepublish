@@ -64,6 +64,39 @@ describe('PrintBexioKindsFields', () => {
     ).toHaveTextContent('printBexioKinds.refersToIssue');
   });
 
+  it('offers the contact group of the payer as what a word refers to', () => {
+    const onChange = vi.fn();
+    render(
+      <PrintBexioKindsFields
+        value={[GIFT]}
+        onChange={onChange}
+      />
+    );
+
+    fireEvent.mouseDown(
+      screen.getByRole('combobox', { name: /printBexioKinds\.refersTo/ })
+    );
+
+    expect(
+      screen.getAllByRole('option').map(option => option.textContent)
+    ).toEqual([
+      'printBexioKinds.refersToPeriod',
+      'printBexioKinds.refersToIssue',
+      'printBexioKinds.refersToGroup',
+      'printBexioKinds.refersToGroupInvoice',
+    ]);
+
+    fireEvent.click(
+      screen.getByRole('option', {
+        name: 'printBexioKinds.refersToGroupInvoice',
+      })
+    );
+
+    expect(onChange).toHaveBeenCalledWith([
+      { ...GIFT, refersTo: 'groupInvoice' },
+    ]);
+  });
+
   it('says so while no kind is configured', () => {
     render(
       <PrintBexioKindsFields
@@ -140,6 +173,16 @@ describe('PrintBexioKindsFields', () => {
 describe('printBexioKindsOf', () => {
   it('keeps complete kinds and drops anything else', () => {
     expect(printBexioKindsOf([GIFT, { id: 1 }, 'x', null])).toEqual([GIFT]);
+    expect(
+      printBexioKindsOf([
+        { ...GIFT, refersTo: 'group' },
+        { ...GIFT, refersTo: 'groupInvoice' },
+        { ...GIFT, refersTo: 'contact' },
+      ])
+    ).toEqual([
+      { ...GIFT, refersTo: 'group' },
+      { ...GIFT, refersTo: 'groupInvoice' },
+    ]);
     expect(printBexioKindsOf(undefined)).toEqual([]);
   });
 });

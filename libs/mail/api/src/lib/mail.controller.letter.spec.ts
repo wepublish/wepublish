@@ -2,6 +2,7 @@ import { MailChannel, MailLogType } from '@prisma/client';
 import type { Mock } from 'vitest';
 import { LetterDeliveryError, LetterSender } from './letter-sender';
 import { MailContext } from './mail-context';
+import { EMPTY_PURL_DATA } from './mail-data';
 import {
   MailController,
   MailControllerConfig,
@@ -74,13 +75,20 @@ function setup({
     },
     userDeliveryPreference: { findUnique: vi.fn(async () => preference) },
     mailTemplateVariant: {
-      findUnique: vi.fn(async () => ({ id: 'variant-1' })),
+      // Shows the login link, so the data carries a token.
+      findUnique: vi.fn(async () => ({
+        id: 'variant-1',
+        htmlContent: '<a href="/login?jwt={{jwt}}">Login</a>',
+      })),
     },
   };
 
   const mailContext = {
     mailProvider: { id: 'mailgun' },
     jwtGenerator: vi.fn(async () => 'jwt-1'),
+    isPlaceholderEmail: vi.fn(async () => false),
+    purlProvider: { purlFor: vi.fn(async () => EMPTY_PURL_DATA) },
+    buildMailData: MailContext.prototype.buildMailData,
     sendComposedMail: vi.fn(async () => ({
       subject: 'S',
       providerMessageID: 'msg-1',

@@ -66,6 +66,7 @@ export function PaymentSettingForm({ setting }: { setting: PaymentSetting }) {
   const [updateSetting] = useMutation(UpdatePaymentProviderSettingDocument);
   const controller = useEditForm(paymentSettingView, {
     title: 'integrations.editSetting',
+    collab: { resource: 'paymentSetting', id: setting.id },
     titleParams: () => ({ name: settingName(setting) }),
     writePermissions,
     fields: {

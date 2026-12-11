@@ -2835,6 +2835,17 @@ input ListicleItemInput {
   title: String
 }
 
+"""
+Attribute printed on the letter that a restricted session must confirm before it can claim the account with a real email address.
+"""
+enum LoginCodeSecondFactor {
+  city
+  firstName
+  lastName
+  none
+  postalCode
+}
+
 enum LoginStatus {
   ALL
   LOGGED_IN
@@ -3374,10 +3385,6 @@ enum MailTemplateContext {
 }
 
 input MailTemplateInput {
-  """
-  Word documents (.docx) filled in with the same placeholders, converted to pdf and attached to every mail sent from this template, in this order. A printed letter carries them after its pages. Left out, the attachments stay as they are.
-  """
-  attachmentIds: [String!]
   context: MailTemplateContext
   description: String
   name: String!
@@ -3401,14 +3408,14 @@ type MailTemplateMemberPlanModel {
 
 type MailTemplateModel {
   """
-  Word documents (.docx) filled in with the same placeholders, converted to pdf and attached to every mail sent from this template, in this order. A printed letter carries them after its pages.
+  The documents a send of the template on this channel carries, in their order: the version's own, or the email's for a letter that says what the email says and has none of its own.
   """
-  attachmentIds: [String!]!
+  attachmentIds(channel: MailChannel! = mail): [String!]!
 
   """
-  Title, or else the filename, of each attached document, in their order. For the template table.
+  Title, or else the filename, of each document a send on this channel carries, in their order. For the template table.
   """
-  attachmentNames: [String!]!
+  attachmentNames(channel: MailChannel! = mail): [String!]!
 
   """The channels this template is written for, the email first."""
   channels: [MailChannel!]!
@@ -3416,12 +3423,6 @@ type MailTemplateModel {
   description: String
   htmlContent: String! @deprecated(reason: "Use `variants`: a template has a body per channel.")
   id: String!
-  letterAppendixId: String @deprecated(reason: "Use the letter entry of `variants`.")
-
-  """
-  Title, or else the filename, of the pdf printed after the letter pages. Null without one.
-  """
-  letterAppendixName: String
   letterLayoutId: String @deprecated(reason: "Use the letter entry of `variants`.")
 
   """
@@ -3449,15 +3450,14 @@ type MailTemplateModel {
 }
 
 input MailTemplatePreviewInput {
-  """Attachments chosen on the draft, possibly not saved yet."""
+  """
+  Documents chosen on the draft, possibly not saved yet: attached to the email, printed after the letter.
+  """
   attachmentIds: [String!]
 
   """Mail type / context id, e.g. "renewal"."""
   contextId: String!
   htmlContent: String!
-
-  """Uploaded pdf printed after the letter pages, e.g. a QR-bill."""
-  letterAppendixId: String
 
   """Stationery to show a letter preview on; null for the default."""
   letterLayoutId: String
@@ -3469,6 +3469,8 @@ input MailTemplatePreviewInput {
 }
 
 type MailTemplatePreviewModel {
+  """The draft's attachments, in their order."""
+  attachments: [MailSendPreviewAttachment!]!
   html: String!
   subject: String!
   text: String
@@ -3485,12 +3487,18 @@ type MailTemplateSubscriptionOption {
 }
 
 input MailTemplateVariantInput {
+  """
+  Uploaded documents that go with every send of this version, in this order: attached to an email, printed after the pages of a letter. A Word document (.docx) is filled in with the same placeholders and converted to pdf, a pdf goes as it is. Left out, the version's documents stay as they are.
+  """
+  attachmentIds: [String!]
   channel: MailChannel!
   htmlContent: String!
-
-  """Uploaded pdf printed after the letter pages, e.g. a QR-bill."""
-  letterAppendixId: String
   letterLayoutId: String
+
+  """
+  Letter only, with `sameAsMail`: print the documents handed in here instead of the email's. Without it such a letter keeps none of its own.
+  """
+  ownAttachments: Boolean
 
   """
   Letter only: take subject and body from the email version, which the template must have. The subject and body handed in are ignored.
@@ -3502,17 +3510,21 @@ input MailTemplateVariantInput {
 
 """What a template says on one channel."""
 type MailTemplateVariantModel {
+  """
+  This version's own documents, in their order. What a send carries is the template's `attachmentIds` for the channel: a letter that says what the email says takes the email's unless `ownAttachments` is set.
+  """
+  attachmentIds: [String!]!
   channel: MailChannel!
   htmlContent: String!
   id: String!
 
-  """
-  Letter only: uploaded pdf printed after the letter pages, e.g. a QR-bill.
-  """
-  letterAppendixId: String
-
   """Letter only: stationery the letter is set on; null means the default."""
   letterLayoutId: String
+
+  """
+  Letter only, and only read with `sameAsMail`: the letter prints its own documents instead of the email's.
+  """
+  ownAttachments: Boolean!
 
   """
   Letter only: the letter says what the email says. Its own subject and body are empty then; sends read the email version.
@@ -4153,8 +4165,10 @@ type Mutation {
   """Apply one suggestion; refused when it no longer holds"""
   confirmDeliverySuggestion(id: String!): Boolean!
 
-  """Confirms a pending email change for the logged-in user."""
-  confirmEmailChange(newEmail: String!): SensitiveDataUser!
+  """
+  Confirms a pending email change with the token from the confirmation email. A session from a login code only becomes a full session when it asked for the confirmation and opens the link itself; the other login-code sessions of the account end.
+  """
+  confirmEmailChange(token: String!): SensitiveDataUser!
 
   """
   Confirms a notification for the whole instance, recording who confirmed it. Requires authentication.
@@ -4355,7 +4369,7 @@ type Mutation {
   createPaymentMethod(active: Boolean!, description: String!, gracePeriod: Int!, imageId: String, name: String!, paymentProviderID: String!, slug: Slug!): PaymentMethod!
 
   """Creates a new payment provider setting."""
-  createPaymentProviderSetting(apiKey: String, bexio_accountId: Float, bexio_contactSync: Boolean, bexio_countryId: Float, bexio_invoiceMailBodyNewMembership: String, bexio_invoiceMailBodyRenewalMembership: String, bexio_invoiceMailByWePublish: Boolean, bexio_invoiceMailSubjectNewMembership: String, bexio_invoiceMailSubjectRenewalMembership: String, bexio_invoiceTemplateNewMembership: String, bexio_invoiceTemplateRenewalMembership: String, bexio_invoiceTitleNewMembership: String, bexio_invoiceTitleRenewalMembership: String, bexio_markInvoiceAsOpen: Boolean, bexio_taxId: Float, bexio_testMailbox: String, bexio_unitId: Float, bexio_userId: Float, id: String!, mollie_apiBaseUrl: String, mollie_methods: [PaymentMethodMollie!], name: String, offSessionPayments: Boolean, payrexx_instancename: String, payrexx_pm: [PayrexxPM!], payrexx_psp: [PayrexxPSP!], payrexx_vatrate: String, simulated_declineRenewals: Boolean, stripe_methods: [StripePaymentMethod!], type: PaymentProviderType!, webhookEndpointSecret: String): SettingPaymentProvider!
+  createPaymentProviderSetting(apiKey: String, bexio_accountId: Float, bexio_contactSync: Boolean, bexio_countryId: Float, bexio_invoiceMailBodyNewMembership: String, bexio_invoiceMailBodyRenewalMembership: String, bexio_invoiceMailByWePublish: Boolean, bexio_invoiceMailSubjectNewMembership: String, bexio_invoiceMailSubjectRenewalMembership: String, bexio_invoiceTemplateAbroad: String, bexio_invoiceTemplateNewMembership: String, bexio_invoiceTemplateRenewalMembership: String, bexio_invoiceTitleNewMembership: String, bexio_invoiceTitleRenewalMembership: String, bexio_markInvoiceAsOpen: Boolean, bexio_taxId: Float, bexio_testMailbox: String, bexio_unitId: Float, bexio_userId: Float, id: String!, mollie_apiBaseUrl: String, mollie_methods: [PaymentMethodMollie!], name: String, offSessionPayments: Boolean, payrexx_instancename: String, payrexx_pm: [PayrexxPM!], payrexx_psp: [PayrexxPSP!], payrexx_vatrate: String, simulated_declineRenewals: Boolean, stripe_methods: [StripePaymentMethod!], type: PaymentProviderType!, webhookEndpointSecret: String): SettingPaymentProvider!
 
   """Creates a paywall."""
   createPaywall(active: Boolean!, alternativeSubscribeUrl: String, anyMemberPlan: Boolean!, bypassTokens: [String!]!, circumventDescription: RichText, description: RichText, fadeout: Boolean!, hideContentAfter: Int!, memberPlanIds: [String!]!, name: String, upgradeCircumventDescription: RichText, upgradeDescription: RichText): Paywall!
@@ -4385,6 +4399,11 @@ type Mutation {
   createSavedAudienceFilter(input: CreateSavedAudienceFilterInput!): SavedAudienceFilterModel!
   createSession(email: String!, password: String!, totpToken: String): SessionWithToken!
   createSessionWithJWT(jwt: String!, totpToken: String): SessionWithToken!
+
+  """
+  Logs in with a personal login code (PURL). Limited uses, expiring and revocable; rate limited per client.
+  """
+  createSessionWithLoginCode(challengeAnswer: ChallengeInput, code: String!, totpToken: String): SessionWithToken!
 
   """
   Signs a We.Publish admin in with the code auth.wepublish.cloud returned: as the account connected to that We.Publish identity, else the one with its email, else a new one. The account becomes an admin with the names from We.Publish and can only sign in this way from then on.
@@ -4440,7 +4459,23 @@ type Mutation {
   ): [SubscriptionFlowModel!]!
 
   """Create a subscription interval"""
-  createSubscriptionInterval(daysAwayFromEnding: Int, event: SubscriptionEvent!, mailTemplateId: String, sendAsLetter: Boolean, subscriptionFlowId: String!): [SubscriptionFlowModel!]!
+  createSubscriptionInterval(
+    daysAwayFromEnding: Int
+    event: SubscriptionEvent!
+
+    """
+    RENEWAL_FAILED only. Days between two letters about the same failed renewal; null for once only. Left out, a new event starts at once only and an update leaves the value.
+    """
+    letterRepeatDays: Int
+
+    """
+    RENEWAL_FAILED only. Days between two emails about the same failed renewal; null for once only. Left out, a new event starts at 1 and an update leaves the value.
+    """
+    mailRepeatDays: Int
+    mailTemplateId: String
+    sendAsLetter: Boolean
+    subscriptionFlowId: String!
+  ): [SubscriptionFlowModel!]!
 
   """Sets up the sync provider. Only possible while none is configured."""
   createSyncProviderSetting(enabled: Boolean, id: String!, mailchimp_apiKey: String, mailchimp_defaultInterestGroupIds: [String!], mailchimp_extensions: JSONObject, mailchimp_interestGroupMappings: [JSONObject!], mailchimp_listId: String, mailchimp_mergeFieldMappings: [JSONObject!], name: String, type: SyncProviderType!): SettingSyncProvider!
@@ -4814,6 +4849,11 @@ type Mutation {
   """
   registerMember(address: UserAddressInput, birthday: DateTime, challengeAnswer: ChallengeInput!, email: String!, firstName: String, flair: String, name: String!, password: String): Registration!
 
+  """
+  Revokes existing personal login links of a user and issues a new one. The code is returned exactly once.
+  """
+  reissueUserLoginCode(userId: String!): UserLoginCodeIssue!
+
   """Rejects a comment"""
   rejectComment(id: String!, rejectionReason: CommentRejectionReason!): Comment!
 
@@ -4832,9 +4872,12 @@ type Mutation {
   requestChangesOnComment(id: String!, rejectionReason: CommentRejectionReason!): Comment!
 
   """
-  Requests an email change. A confirmation link is sent to the current email address.
+  Requests an email change. A confirmation link is sent to the new email address. A restricted session must also confirm the configured second factor from the letter; without one it may only replace a placeholder address.
   """
-  requestEmailChange(newEmail: String!): Boolean!
+  requestEmailChange(newEmail: String!, secondFactor: String): Boolean!
+
+  """Sends a confirmation link to the current email address to verify it."""
+  requestEmailVerification: Boolean!
 
   """Resets the password of a user."""
   resetPassword(id: String!, password: String): SensitiveDataUser!
@@ -4883,6 +4926,9 @@ type Mutation {
   """
   revokeApiToken(id: String!): ApiToken!
 
+  """Revokes all personal login links of a user."""
+  revokeUserLoginCode(userId: String!): Boolean!
+
   """
   Runs today's periodic job again now, also when it already ran tonight. For load tests: only on review, development and local instances. Answers once the run has started; it goes on in the background. Refused while a run is going on.
   """
@@ -4893,8 +4939,15 @@ type Mutation {
   """
   sendJWTLogin(email: String!): String!
 
-  """Manually send a mail template to a single user"""
-  sendMailTemplateToUser(templateId: String!, userId: String!): MailSendJobModel!
+  """
+  Manually send a mail template to a single user, as an email or a letter
+  """
+  sendMailTemplateToUser(
+    """The channel to send on; an email when left out"""
+    channel: MailChannel
+    templateId: String!
+    userId: String!
+  ): MailSendJobModel!
 
   """
   Sends a password reset email with a scoped JWT token. Always returns the email to prevent enumeration.
@@ -5133,7 +5186,7 @@ type Mutation {
   updatePaymentMethod(active: Boolean, description: String, gracePeriod: Int, id: String!, imageId: String, name: String, paymentProviderID: String, slug: Slug): PaymentMethod!
 
   """Updates an existing payment provider setting."""
-  updatePaymentProviderSetting(apiKey: String, bexio_accountId: Float, bexio_contactSync: Boolean, bexio_countryId: Float, bexio_invoiceMailBodyNewMembership: String, bexio_invoiceMailBodyRenewalMembership: String, bexio_invoiceMailByWePublish: Boolean, bexio_invoiceMailSubjectNewMembership: String, bexio_invoiceMailSubjectRenewalMembership: String, bexio_invoiceTemplateNewMembership: String, bexio_invoiceTemplateRenewalMembership: String, bexio_invoiceTitleNewMembership: String, bexio_invoiceTitleRenewalMembership: String, bexio_markInvoiceAsOpen: Boolean, bexio_taxId: Float, bexio_testMailbox: String, bexio_unitId: Float, bexio_userId: Float, id: String, mollie_apiBaseUrl: String, mollie_methods: [PaymentMethodMollie!], name: String, offSessionPayments: Boolean, payrexx_instancename: String, payrexx_pm: [PayrexxPM!], payrexx_psp: [PayrexxPSP!], payrexx_vatrate: String, simulated_declineRenewals: Boolean, stripe_methods: [StripePaymentMethod!], webhookEndpointSecret: String): SettingPaymentProvider!
+  updatePaymentProviderSetting(apiKey: String, bexio_accountId: Float, bexio_contactSync: Boolean, bexio_countryId: Float, bexio_invoiceMailBodyNewMembership: String, bexio_invoiceMailBodyRenewalMembership: String, bexio_invoiceMailByWePublish: Boolean, bexio_invoiceMailSubjectNewMembership: String, bexio_invoiceMailSubjectRenewalMembership: String, bexio_invoiceTemplateAbroad: String, bexio_invoiceTemplateNewMembership: String, bexio_invoiceTemplateRenewalMembership: String, bexio_invoiceTitleNewMembership: String, bexio_invoiceTitleRenewalMembership: String, bexio_markInvoiceAsOpen: Boolean, bexio_taxId: Float, bexio_testMailbox: String, bexio_unitId: Float, bexio_userId: Float, id: String, mollie_apiBaseUrl: String, mollie_methods: [PaymentMethodMollie!], name: String, offSessionPayments: Boolean, payrexx_instancename: String, payrexx_pm: [PayrexxPM!], payrexx_psp: [PayrexxPSP!], payrexx_vatrate: String, simulated_declineRenewals: Boolean, stripe_methods: [StripePaymentMethod!], webhookEndpointSecret: String): SettingPaymentProvider!
 
   """Updates a paywall."""
   updatePaywall(active: Boolean, alternativeSubscribeUrl: String, anyMemberPlan: Boolean, bypassTokens: [String!], circumventDescription: RichText, description: RichText, fadeout: Boolean, hideContentAfter: Int, id: String!, memberPlanIds: [String!], name: String, upgradeCircumventDescription: RichText, upgradeDescription: RichText): Paywall!
@@ -5205,7 +5258,22 @@ type Mutation {
   ): [SubscriptionFlowModel!]!
 
   """Update an existing subscription interval"""
-  updateSubscriptionInterval(daysAwayFromEnding: Int, id: String!, mailTemplateId: String, sendAsLetter: Boolean): [SubscriptionFlowModel!]!
+  updateSubscriptionInterval(
+    daysAwayFromEnding: Int
+    id: String!
+
+    """
+    RENEWAL_FAILED only. Days between two letters about the same failed renewal; null for once only. Left out, a new event starts at once only and an update leaves the value.
+    """
+    letterRepeatDays: Int
+
+    """
+    RENEWAL_FAILED only. Days between two emails about the same failed renewal; null for once only. Left out, a new event starts at 1 and an update leaves the value.
+    """
+    mailRepeatDays: Int
+    mailTemplateId: String
+    sendAsLetter: Boolean
+  ): [SubscriptionFlowModel!]!
 
   """Updates an existing sync provider setting."""
   updateSyncProviderSetting(enabled: Boolean, id: String!, mailchimp_apiKey: String, mailchimp_defaultInterestGroupIds: [String!], mailchimp_extensions: JSONObject, mailchimp_interestGroupMappings: [JSONObject!], mailchimp_listId: String, mailchimp_mergeFieldMappings: [JSONObject!], name: String): SettingSyncProvider!
@@ -5909,6 +5977,11 @@ enum PaymentPeriodicity {
 type PaymentProvider {
   id: String!
   name: String
+
+  """
+  Renewals are charged to the saved means of payment without the subscriber. Only then is there a charge that can fail, and with it the RENEWAL_FAILED message of a subscription flow.
+  """
+  offSessionPayments: Boolean!
 }
 
 type PaymentProviderCustomer {
@@ -7572,6 +7645,11 @@ type Query {
   """Returns a checklist of the SEO setup of the website."""
   seoChecklist: SeoChecklist!
 
+  """
+  Origin and restriction state of the current session. Restricted sessions may only complete onboarding.
+  """
+  sessionInfo: SessionInfo!
+
   "\n      Returns a single setting by name.\n    "
   setting(name: String!): Setting!
 
@@ -7580,6 +7658,20 @@ type Query {
 
   "\n      Returns all settings.\n    "
   settings(filter: SettingFilter): [Setting!]!
+
+  """
+  Returns the published articles of a time range with only what a sitemap entry needs.
+  """
+  sitemapArticles(
+    order: SortOrder = Descending
+
+    """Published at or after this date."""
+    publishedFrom: DateTime
+
+    """Published before this date."""
+    publishedTo: DateTime
+    take: Int = 50000
+  ): [SitemapArticle!]!
   stats: Stats
 
   """Returns a subscription by id."""
@@ -7701,6 +7793,9 @@ type Query {
 
   """Get all invoices for the authenticated user"""
   userInvoices: [Invoice!]!
+
+  """The current personal login link of a user, without the code itself."""
+  userLoginCode(userId: String!): UserLoginCodeStatus
   userPollVote(pollId: String!): String
 
   """Returns a userrole by id."""
@@ -8010,6 +8105,32 @@ type SeoChecklistItem {
   itemId: String!
 }
 
+type SessionInfo {
+  """
+  Whether a restricted session may replace the address on file, instead of having to confirm it first.
+  """
+  canReplaceEmail: Boolean!
+  createdAt: DateTime!
+  expiresAt: DateTime!
+  origin: SessionOrigin!
+  placeholderEmail: Boolean!
+  restricted: Boolean!
+
+  """
+  Attribute from the letter a restricted session must confirm when it claims the account with a real email address.
+  """
+  secondFactor: LoginCodeSecondFactor!
+}
+
+enum SessionOrigin {
+  impersonation
+  jwt
+  password
+  preview
+  purl
+  register
+}
+
 type SessionWithToken {
   createdAt: DateTime!
   expiresAt: DateTime!
@@ -8018,6 +8139,14 @@ type SessionWithToken {
   Whether this session was created by redeeming an impersonation grant from the One dashboard. Clients must never treat an ordinary JWT login as impersonation.
   """
   impersonated: Boolean!
+
+  """How this session was created."""
+  origin: SessionOrigin!
+
+  """
+  Whether this session is limited to onboarding until a real email address has been confirmed.
+  """
+  restricted: Boolean!
   token: String!
 
   """
@@ -8197,7 +8326,10 @@ enum SettingName {
   EMAIL_QUALITY_EVIDENCE_WARN_AFTER_DAYS
   EMAIL_QUALITY_MIN_MAILS_FOR_UNRESPONSIVE
   EMAIL_QUALITY_UNRESPONSIVE_AFTER_DAYS
-  FEED_PAYWALLED_CONTENT
+  LOGIN_CODE_ENABLED
+  LOGIN_CODE_MAX_USES
+  LOGIN_CODE_SECOND_FACTOR
+  LOGIN_CODE_VALID_DAYS
   MAIL_PROVIDER_NAME
   MAKE_ACTIVE_SUBSCRIBERS_API_PUBLIC
   MAKE_EXPECTED_REVENUE_API_PUBLIC
@@ -8209,6 +8341,7 @@ enum SettingName {
   NEW_ARTICLE_PEERING
   PAYMENT_METHOD_CHANGE_EXPIRY_DAYS
   PEERING_TIMEOUT_MS
+  PLACEHOLDER_EMAIL_PATTERNS
   PRINT_BEXIO_KINDS
   PRINT_EXPORT_DEFAULTS
   PRINT_ISSUES_PER_YEAR
@@ -8234,6 +8367,7 @@ type SettingPaymentProvider implements SettingProvider {
   bexio_invoiceMailByWePublish: Boolean
   bexio_invoiceMailSubjectNewMembership: String
   bexio_invoiceMailSubjectRenewalMembership: String
+  bexio_invoiceTemplateAbroad: String
   bexio_invoiceTemplateNewMembership: String
   bexio_invoiceTemplateRenewalMembership: String
   bexio_invoiceTitleNewMembership: String
@@ -8370,6 +8504,28 @@ type SettingTrackingPixelProvider implements SettingProvider {
 input SingleEventFilter {
   id: String!
   source: String!
+}
+
+type SitemapArticle {
+  id: String!
+  latest: SitemapArticleRevision!
+  peerId: String
+  publishedAt: DateTime
+  slug: String
+  tags: [SitemapTag!]!
+  url: String!
+}
+
+type SitemapArticleRevision {
+  publishedAt: DateTime
+  seoTitle: String
+  socialMediaTitle: String
+  title: String
+}
+
+type SitemapTag {
+  id: String!
+  tag: String
 }
 
 scalar Slug
@@ -8719,6 +8875,16 @@ type SubscriptionInterval {
   daysAwayFromEnding: Int
   event: SubscriptionEvent!
   id: String!
+
+  """
+  RENEWAL_FAILED only: the letter about a renewal that keeps failing is repeated every so many days. Null sends it once per invoice.
+  """
+  letterRepeatDays: Int
+
+  """
+  RENEWAL_FAILED only: the email about a renewal that keeps failing is repeated every so many days. Null sends it once per invoice.
+  """
+  mailRepeatDays: Int
   mailTemplate: MailTemplateRef
 
   """Users in letter mode get this event printed instead of mailed."""
@@ -9323,6 +9489,7 @@ type UserEmailQualityModel {
 enum UserEvent {
   ACCOUNT_CREATION
   EMAIL_CHANGE
+  EMAIL_VERIFICATION
   LOGIN_LINK
   PASSWORD_RESET
   TEST_MAIL
@@ -9336,6 +9503,29 @@ input UserFilter {
   name: String
   text: String
   userRole: [String!]
+}
+
+type UserLoginCodeIssue {
+  code: String!
+  purl: String!
+  status: UserLoginCodeStatus!
+}
+
+type UserLoginCodeStatus {
+  createdAt: DateTime!
+  expiresAt: DateTime!
+  id: String!
+  issuedBy: String
+  lastUsedAt: DateTime
+  maxUses: Float!
+  revokedAt: DateTime
+  secondFactor: LoginCodeSecondFactor!
+
+  """
+  Whether the user record holds the attribute the configured second factor asks for.
+  """
+  secondFactorAvailable: Boolean!
+  usesRemaining: Float!
 }
 
 type UserRole {

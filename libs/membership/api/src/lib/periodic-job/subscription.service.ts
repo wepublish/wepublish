@@ -673,6 +673,10 @@ export class SubscriptionService {
         };
       }
 
+      if (intent.awaitsConfirmation) {
+        return { action: undefined, errorCode: '' };
+      }
+
       return {
         action: renewalFailedAction,
         errorCode: 'user-action-required',

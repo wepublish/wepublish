@@ -43,7 +43,7 @@ export const formFields = {
         .nullish()
         .transform(value => value || undefined),
       'secret'
-    ),
+    ).meta({ secret: true }),
   color: (params?: ColorKindParams) =>
     withKind(
       z.string().regex(colorPattern(params), { error: colorError }),

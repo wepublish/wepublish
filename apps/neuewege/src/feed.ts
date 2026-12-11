@@ -1,6 +1,11 @@
-import { generateFeed, queryFeed } from '@wepublish/feed/website';
+import { generateFeed } from '@wepublish/feed/website';
 import { getApiUrl } from '@wepublish/utils/website';
-import { ArticleSort, SortOrder, getApiClient } from '@wepublish/website/api';
+import {
+  ArticleListDocument,
+  ArticleSort,
+  SortOrder,
+  getApiClient,
+} from '@wepublish/website/api';
 import { NextApiRequest } from 'next';
 import process from 'node:process';
 
@@ -10,9 +15,9 @@ export const getFeed = async (req: NextApiRequest) => {
   const generate = await generateFeed({
     id: `${siteUrl + req.url}`,
     link: siteUrl,
-    title: 'We.Publish',
+    title: 'Neue Wege',
     ttl: 10, // in minutes
-    copyright: 'We.Publish',
+    copyright: 'Neue Wege',
     categories: ['OSS', 'CMS', 'Journalism'],
     updated: new Date(),
     feedLinks: {
@@ -25,11 +30,14 @@ export const getFeed = async (req: NextApiRequest) => {
     typePolicies: {},
   });
 
-  const { articles, options } = await queryFeed(client, {
-    take: 50,
-    sort: ArticleSort.PublishedAt,
-    order: SortOrder.Descending,
+  const { data } = await client.query({
+    query: ArticleListDocument,
+    variables: {
+      take: 50,
+      sort: ArticleSort.PublishedAt,
+      order: SortOrder.Descending,
+    },
   });
 
-  return generate(articles, options);
+  return generate(data?.articles.nodes ?? []);
 };

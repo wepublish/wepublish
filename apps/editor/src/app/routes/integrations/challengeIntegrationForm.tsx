@@ -43,19 +43,17 @@ export function ChallengeSettingForm({
   setting: ChallengeSetting;
 }) {
   const [askTypeChange, typeChangeDialog] = useTypeChangeQuestion();
-  const load = useQueryLoader(
-    SettingsIntegrationsChallengeDocument,
-    {},
-    data =>
-      fromChallengeSetting(
-        findSetting(data.challengeProviderSettings, setting.id)
-      )
+  const load = useQueryLoader(SettingsIntegrationsChallengeDocument, {}, data =>
+    fromChallengeSetting(
+      findSetting(data.challengeProviderSettings, setting.id)
+    )
   );
   const [updateSetting] = useMutation(
     UpdateSettingsIntegrationsChallengeDocument
   );
   const controller = useEditForm(challengeSettingView, {
     title: 'integrations.editSetting',
+    collab: { resource: 'challengeSetting', id: setting.id },
     titleParams: () => ({ name: settingName(setting) }),
     writePermissions,
     fields: { secret: { placeholder: secretPlaceholder(setting.isSecretSet) } },
