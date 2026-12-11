@@ -26,6 +26,19 @@ export default defineConfig({
   // A retry of the load test would renew another 1500 subscriptions.
   retries: isCI && !process.env.E2E_LOAD_READERS ? 1 : 0,
   outputDir: 'test-results/artifacts',
+  // Relative to this directory; no platform, project or test title in the
+  // path, so a baseline recorded from one target (E2E_SCREENSHOT_DIR) can be
+  // compared against another. See "Visual regression" in README.md.
+  snapshotPathTemplate: `${process.env.E2E_SCREENSHOT_DIR || '__screenshots__'}/{arg}{ext}`,
+  // A compare run must never write the compared target into the baseline.
+  updateSnapshots: 'none',
+  expect: {
+    toHaveScreenshot: {
+      animations: 'disabled',
+      caret: 'hide',
+      maxDiffPixelRatio: Number(process.env.E2E_VISUAL_MAX_DIFF ?? 0.01),
+    },
+  },
   reporter: [
     [isCI ? 'github' : 'list'],
     ['html', { outputFolder: 'playwright-report', open: 'never' }],

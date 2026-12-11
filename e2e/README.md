@@ -152,6 +152,29 @@ What stays behind on purpose:
   paid: the API cannot delete subscription periods, which block invoice
   deletion. Find them by mail `e2e+`.
 
+## Visual regression
+
+Proves a tenant renders 1:1 after a migration (Next.js → TanStack Start):
+`@visual` screenshots every page in `visual/urls/<app>.json` (committed; the
+contract of what gets compared) at the MUI breakpoints 375–1920px and diffs
+them against a named baseline set (`E2E_SCREENSHOT_DIR`, gitignored).
+
+```sh
+pnpm tsx e2e/visual/discover.ts tsri --environment production      # record the url list
+E2E_SCREENSHOT_DIR=visual/shots/tsri-production pnpm run e2e tsri --environment production --grep @visual --update-snapshots --workers=3
+BASE_URL=http://localhost:4299 E2E_SCREENSHOT_DIR=visual/shots/tsri-production pnpm run e2e tsri --grep @visual --workers=3
+```
+
+Record a second baseline from a locally built Next server the same way, then
+compare the TanStack build against both. `E2E_VISUAL_MAX_DIFF` (default 0.01)
+is the accepted ratio of differing pixels; diff images land in
+`e2e/test-results` (`pnpm run e2e:report`). Pages taller than 15000px are
+clipped to their first 15000px (Chromium cannot capture beyond ~16384px).
+A `BASE_URL` with only the website selected starts nothing locally.
+Screenshots do not cover signing in: `pnpm run e2e hauptstadt --grep password`
+(local stack) proves hauptstadt's password login still writes its HttpOnly
+session cookie through `/api/cookie` and survives a reload (`auth.feature`).
+
 ## Local stack
 
 ```sh

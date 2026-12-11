@@ -28,3 +28,25 @@ Then('the response status is {int}', async ({ ctx }, status: number) => {
   expect(ctx.response, 'no request was made in this scenario').toBeDefined();
   expect(ctx.response.status()).toBe(status);
 });
+
+When(
+  'I request {string} without following redirects',
+  async ({ request, ctx }, path: string) => {
+    ctx.response = await request.get(path, { maxRedirects: 0 });
+  }
+);
+
+Then(
+  'I am redirected to {string} with status {int}',
+  async ({ ctx, baseURL }, destination: string, status: number) => {
+    expect(ctx.response, 'no request was made in this scenario').toBeDefined();
+    expect(ctx.response.status()).toBe(status);
+
+    const location = new URL(ctx.response.headers()['location'] ?? '', baseURL);
+    const expected = new URL(destination, baseURL);
+
+    expect(`${location.pathname}${location.search}`).toBe(
+      `${expected.pathname}${expected.search}`
+    );
+  }
+);

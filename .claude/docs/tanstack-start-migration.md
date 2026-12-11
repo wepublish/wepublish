@@ -217,6 +217,13 @@ Run `node tools/tanstack-shell-parity.mjs <tenant>` — it diffs
 `src/routes/index.tsx` and names what went missing. It would have caught five
 of the six below.
 
+Then run both builds locally against the same API and
+`node tools/tanstack-route-diff.mjs <tenant> --next http://localhost:4301 --tanstack http://localhost:4401`
+(`--self-test` checks the tool itself). It replays every URL in
+`e2e/visual/urls/<tenant>.json` plus the system routes against both servers
+and reports every difference in status, redirect target, headers (cache-control
+byte for byte), head metadata, visible text, images and internal links.
+
 | What was lost | Symptom | Caught by |
 | --- | --- | --- |
 | `settingsTheme` on `TenantProviders` | the CMS palette does not apply; MUI's default pink shows up | shell parity |
