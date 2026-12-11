@@ -244,6 +244,24 @@ describe('MailchimpFormBlock', () => {
     );
   });
 
+  it('should edit the title and lead', () => {
+    const latest = renderBlock();
+
+    fireEvent.change(
+      screen.getByRole('textbox', { name: 'blocks.mailchimpForm.title' }),
+      { target: { value: 'Newsletter abonnieren' } }
+    );
+    fireEvent.change(
+      screen.getByRole('textbox', { name: 'blocks.mailchimpForm.lead' }),
+      { target: { value: 'Zwei Mal im Monat' } }
+    );
+
+    expect(latest.value).toMatchObject({
+      title: 'Newsletter abonnieren',
+      lead: 'Zwei Mal im Monat',
+    });
+  });
+
   it('should not offer selecting multiple lists', () => {
     renderBlock();
 

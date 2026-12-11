@@ -663,6 +663,21 @@ export function MailchimpFormBlock({
       <BlockSection>
         <BlockSectionHeader title={t('blocks.mailchimpForm.general')} />
 
+        <TextField
+          label={t('blocks.mailchimpForm.title')}
+          disabled={disabled}
+          value={value.title ?? ''}
+          onChange={event => update({ title: event.target.value })}
+        />
+
+        <TextField
+          label={t('blocks.mailchimpForm.lead')}
+          disabled={disabled}
+          value={value.lead ?? ''}
+          onChange={event => update({ lead: event.target.value })}
+          multiline
+        />
+
         <FieldGrid>
           <Autocomplete
             options={providerOptions}

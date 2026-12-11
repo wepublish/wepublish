@@ -167,6 +167,12 @@ export class MailchimpFormBlock extends BaseBlock<
   typeof BlockType.MailchimpForm
 > {
   @Field({ nullable: true })
+  title?: string;
+
+  @Field({ nullable: true })
+  lead?: string;
+
+  @Field({ nullable: true })
   syncProviderId?: string;
 
   @Field({ nullable: true })

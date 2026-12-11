@@ -3247,6 +3247,7 @@ export type MailchimpFormBlock = BaseBlock & {
   disabled?: Maybe<Scalars['Boolean']['output']>;
   doubleOptIn?: Maybe<Scalars['Boolean']['output']>;
   interests: Array<Scalars['String']['output']>;
+  lead?: Maybe<Scalars['String']['output']>;
   listId?: Maybe<Scalars['String']['output']>;
   /** Whether the block should display. */
   shouldDisplay: Scalars['Boolean']['output'];
@@ -3257,6 +3258,7 @@ export type MailchimpFormBlock = BaseBlock & {
   syncProviderId?: Maybe<Scalars['String']['output']>;
   /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
   timing?: Maybe<BlockTiming>;
+  title?: Maybe<Scalars['String']['output']>;
   type: BlockType;
 };
 
@@ -3269,6 +3271,7 @@ export type MailchimpFormBlockInput = {
   disabled?: InputMaybe<Scalars['Boolean']['input']>;
   doubleOptIn?: InputMaybe<Scalars['Boolean']['input']>;
   interests?: Array<Scalars['String']['input']>;
+  lead?: InputMaybe<Scalars['String']['input']>;
   listId?: InputMaybe<Scalars['String']['input']>;
   steps?: Array<MailchimpFormStepInput>;
   submitButtonLabel?: InputMaybe<Scalars['String']['input']>;
@@ -3277,6 +3280,7 @@ export type MailchimpFormBlockInput = {
   syncProviderId?: InputMaybe<Scalars['String']['input']>;
   /** The window during which the block is displayed. Every part of it has to apply at once; without a window the block always shows. */
   timing?: InputMaybe<BlockTimingInput>;
+  title?: InputMaybe<Scalars['String']['input']>;
 };
 
 export type MailchimpFormFieldConfig = {

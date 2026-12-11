@@ -197,6 +197,8 @@ export interface MailchimpFormBlockValue extends BaseBlockValue {
   buttonColor?: string | null;
   buttonFontColor?: string | null;
   submitButtonLabel?: string | null;
+  title?: string | null;
+  lead?: string | null;
   steps: MailchimpFormStepValue[];
   successUrl?: string | null;
   successPage?: MailchimpFormSuccessPageValue | null;
@@ -713,6 +715,8 @@ function mapBlockValueToContentInput(block: BlockValue): BlockContentInput {
           buttonColor: block.value.buttonColor,
           buttonFontColor: block.value.buttonFontColor,
           submitButtonLabel: block.value.submitButtonLabel,
+          title: block.value.title,
+          lead: block.value.lead,
           successUrl: block.value.successUrl,
           steps: block.value.steps.map(step => ({
             skipIfFieldsFilled: step.skipIfFieldsFilled ?? [],
@@ -1463,6 +1467,8 @@ function mapQueryBlockToBlockValue(
           buttonColor: block.buttonColor ?? null,
           buttonFontColor: block.buttonFontColor ?? null,
           submitButtonLabel: block.submitButtonLabel ?? null,
+          title: block.title ?? null,
+          lead: block.lead ?? null,
           successUrl: block.successUrl ?? null,
           steps: (block.steps ?? []).map(step => ({
             skipIfFieldsFilled: step.skipIfFieldsFilled ?? [],

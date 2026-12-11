@@ -712,6 +712,8 @@ export const mockMailchimpFormBlock = ({
   buttonColor: null,
   buttonFontColor: null,
   submitButtonLabel: null,
+  title: null,
+  lead: null,
   successUrl: null,
   successPage: null,
   steps,

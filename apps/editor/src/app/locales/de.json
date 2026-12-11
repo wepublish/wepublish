@@ -690,6 +690,8 @@
         "interestsPlaceholder": "Interessen auswählen",
         "autoFocus": "Automatischer Fokus",
         "doubleOptIn": "Double-Opt-In",
+        "title": "Titel",
+        "lead": "Text",
         "submitButtonLabel": "Beschriftung Anmelde-Button",
         "buttonColor": "Button-Farbe",
         "buttonFontColor": "Button-Schriftfarbe",
