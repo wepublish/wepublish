@@ -1,7 +1,4 @@
 import {
-  ArticleFilter,
-  DateFilter,
-  DateFilterComparison,
   SitemapArticleFragment,
   SitemapArticlesDocument,
   SitemapHomepageDocument,
@@ -27,7 +24,7 @@ const article = (
   publishedAt: string,
   extra: Partial<SitemapArticleFragment> = {}
 ): SitemapArticleFragment => ({
-  __typename: 'Article',
+  __typename: 'SitemapArticle',
   id,
   slug: id,
   url: `${siteUrl}/a/${id}`,
@@ -35,7 +32,7 @@ const article = (
   publishedAt,
   tags: [],
   latest: {
-    __typename: 'ArticleRevision',
+    __typename: 'SitemapArticleRevision',
     publishedAt,
     title: `Title ${id}`,
     seoTitle: null,
@@ -53,59 +50,56 @@ const page = (slug: string, publishedAt: string): SitemapPageFragment => ({
   latest: { __typename: 'PageRevision', publishedAt },
 });
 
-const matchesDate = (value: string, filter: DateFilter | null | undefined) => {
-  if (!filter?.date) {
-    return true;
-  }
-
-  const date = new Date(value).getTime();
-  const bound = new Date(filter.date).getTime();
-
-  switch (filter.comparison) {
-    case DateFilterComparison.GreaterThanOrEqual:
-      return date >= bound;
-    case DateFilterComparison.LowerThan:
-      return date < bound;
-    default:
-      throw new Error(`unexpected comparison ${filter.comparison}`);
-  }
-};
+const byDate = <T extends { publishedAt?: string | null }>(
+  nodes: T[],
+  order?: SortOrder
+) =>
+  [...nodes].sort(
+    (a, b) =>
+      (order === SortOrder.Ascending ? 1 : -1) *
+      (new Date(a.publishedAt!).getTime() - new Date(b.publishedAt!).getTime())
+  );
 
 const fakeClient = ({
   articles = [] as SitemapArticleFragment[],
   pages = [] as SitemapPageFragment[],
   homepageBlocks = [] as unknown[],
 }) => {
-  const list = <T extends { publishedAt?: string | null }>(
-    nodes: T[],
-    variables: {
-      filter?: Pick<ArticleFilter, 'publicationDateFrom' | 'publicationDateTo'>;
-      take?: number;
-      skip?: number;
-      order?: SortOrder;
-    }
-  ) => {
-    const take = Math.min(variables.take ?? 10, 100);
-    const skip = variables.skip ?? 0;
-    const matching = nodes
-      .filter(
-        node =>
-          matchesDate(
-            node.publishedAt!,
-            variables.filter?.publicationDateFrom
-          ) &&
-          matchesDate(node.publishedAt!, variables.filter?.publicationDateTo)
-      )
-      .sort(
-        (a, b) =>
-          (variables.order === SortOrder.Ascending ? 1 : -1) *
-          (new Date(a.publishedAt!).getTime() -
-            new Date(b.publishedAt!).getTime())
-      );
+  const sitemapArticles = ({
+    publishedFrom,
+    publishedTo,
+    order,
+    take,
+  }: {
+    publishedFrom?: string;
+    publishedTo?: string;
+    order?: SortOrder;
+    take?: number;
+  }) =>
+    byDate(
+      articles.filter(
+        ({ publishedAt }) =>
+          (!publishedFrom ||
+            new Date(publishedAt!) >= new Date(publishedFrom)) &&
+          (!publishedTo || new Date(publishedAt!) < new Date(publishedTo))
+      ),
+      order
+    ).slice(0, take ?? 50_000);
+
+  const pageList = ({
+    take = 10,
+    skip = 0,
+    order,
+  }: {
+    take?: number;
+    skip?: number;
+    order?: SortOrder;
+  }) => {
+    const capped = Math.min(take, 100);
 
     return {
-      nodes: matching.slice(skip, skip + take),
-      pageInfo: { hasNextPage: skip + take < matching.length },
+      nodes: byDate(pages, order).slice(skip, skip + capped),
+      pageInfo: { hasNextPage: skip + capped < pages.length },
     };
   };
 
@@ -118,11 +112,11 @@ const fakeClient = ({
       variables?: Record<string, unknown>;
     }) => {
       if (query === SitemapArticlesDocument) {
-        return { data: { articles: list(articles, variables ?? {}) } };
+        return { data: { sitemapArticles: sitemapArticles(variables ?? {}) } };
       }
 
       if (query === SitemapPagesDocument) {
-        return { data: { pages: list(pages, variables ?? {}) } };
+        return { data: { pages: pageList(variables ?? {}) } };
       }
 
       if (query === SitemapHomepageDocument) {
@@ -219,7 +213,7 @@ describe('single mode', () => {
     ]);
   });
 
-  it('pages through the API up to maxArticles', async () => {
+  it('lists the newest articles up to maxArticles', async () => {
     const client = fakeClient({
       articles: Array.from({ length: 250 }, (_, i) =>
         article(`a${i}`, hoursAgo(1000 + i))
@@ -253,7 +247,7 @@ describe('single mode', () => {
         article('own', hoursAgo(5)),
         article('peered', hoursAgo(5), { peerId: 'peer-1' }),
         article('archived', hoursAgo(5), {
-          tags: [{ __typename: 'Tag', id: 't1', tag: 'archiviert' }],
+          tags: [{ __typename: 'SitemapTag', id: 't1', tag: 'archiviert' }],
         }),
       ],
     });
@@ -379,7 +373,7 @@ describe('index mode', () => {
     expect(locs(xml)).toEqual([`${siteUrl}/a/2025b`, `${siteUrl}/a/2025a`]);
   });
 
-  it('lists every article of a month, and only those', async () => {
+  it('lists every article of a month, and only those, in one call', async () => {
     const client = fakeClient({
       articles: [
         ...Array.from({ length: 230 }, (_, i) =>
@@ -400,6 +394,11 @@ describe('index mode', () => {
     );
 
     expect(locs(xml)).toHaveLength(230);
+    expect(
+      client.query.mock.calls.filter(
+        ([{ query }]) => query === SitemapArticlesDocument
+      )
+    ).toHaveLength(1);
     expect(locs(xml)).not.toContain(`${siteUrl}/a/aug`);
     expect(locs(xml)).not.toContain(`${siteUrl}/a/oct`);
     expect(xml).not.toContain('news:');

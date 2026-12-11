@@ -46,7 +46,7 @@ beforeEach(() => {
 
 describe('ImpersonationBar', () => {
   it('stays hidden in an ordinary session', () => {
-    (useQuery as Mock).mockReturnValue({
+    (useQuery as unknown as Mock).mockReturnValue({
       data: { currentSession: { impersonatedBy: null } },
     });
 
@@ -56,7 +56,7 @@ describe('ImpersonationBar', () => {
   });
 
   it('says whose session this is and who opened it', () => {
-    (useQuery as Mock).mockReturnValue({
+    (useQuery as unknown as Mock).mockReturnValue({
       data: { currentSession: { impersonatedBy: 'jane@wepublish.ch' } },
     });
 
@@ -70,7 +70,7 @@ describe('ImpersonationBar', () => {
   });
 
   it('ends the session and goes back to the supporter', async () => {
-    (useQuery as Mock).mockReturnValue({
+    (useQuery as unknown as Mock).mockReturnValue({
       data: { currentSession: { impersonatedBy: 'jane@wepublish.ch' } },
     });
 
@@ -82,7 +82,7 @@ describe('ImpersonationBar', () => {
   });
 
   it('goes back even when the session already ran out', async () => {
-    (useQuery as Mock).mockReturnValue({
+    (useQuery as unknown as Mock).mockReturnValue({
       data: { currentSession: { impersonatedBy: 'jane@wepublish.ch' } },
     });
     endImpersonation.mockRejectedValue(new Error('expired'));

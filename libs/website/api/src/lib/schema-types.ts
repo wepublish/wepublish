@@ -8353,6 +8353,8 @@ export type Query = {
    *
    */
   settings: Array<Setting>;
+  /** Returns the published articles of a time range with only what a sitemap entry needs. */
+  sitemapArticles: Array<SitemapArticle>;
   stats?: Maybe<Stats>;
   /** Returns a subscription by id. */
   subscription: PublicSubscription;
@@ -9257,6 +9259,14 @@ export type QuerySettingsArgs = {
 };
 
 
+export type QuerySitemapArticlesArgs = {
+  order?: InputMaybe<SortOrder>;
+  publishedFrom?: InputMaybe<Scalars['DateTime']['input']>;
+  publishedTo?: InputMaybe<Scalars['DateTime']['input']>;
+  take?: InputMaybe<Scalars['Int']['input']>;
+};
+
+
 export type QuerySubscriptionArgs = {
   id: Scalars['String']['input'];
 };
@@ -9867,7 +9877,6 @@ export enum SettingName {
   EmailQualityEvidenceWarnAfterDays = 'EMAIL_QUALITY_EVIDENCE_WARN_AFTER_DAYS',
   EmailQualityMinMailsForUnresponsive = 'EMAIL_QUALITY_MIN_MAILS_FOR_UNRESPONSIVE',
   EmailQualityUnresponsiveAfterDays = 'EMAIL_QUALITY_UNRESPONSIVE_AFTER_DAYS',
-  FeedPaywalledContent = 'FEED_PAYWALLED_CONTENT',
   LoginCodeEnabled = 'LOGIN_CODE_ENABLED',
   LoginCodeMaxUses = 'LOGIN_CODE_MAX_USES',
   LoginCodeSecondFactor = 'LOGIN_CODE_SECOND_FACTOR',
@@ -10042,6 +10051,31 @@ export type SettingTrackingPixelProvider = SettingProvider & {
 export type SingleEventFilter = {
   id: Scalars['String']['input'];
   source: Scalars['String']['input'];
+};
+
+export type SitemapArticle = {
+  __typename: 'SitemapArticle';
+  id: Scalars['String']['output'];
+  latest: SitemapArticleRevision;
+  peerId?: Maybe<Scalars['String']['output']>;
+  publishedAt?: Maybe<Scalars['DateTime']['output']>;
+  slug?: Maybe<Scalars['String']['output']>;
+  tags: Array<SitemapTag>;
+  url: Scalars['String']['output'];
+};
+
+export type SitemapArticleRevision = {
+  __typename: 'SitemapArticleRevision';
+  publishedAt?: Maybe<Scalars['DateTime']['output']>;
+  seoTitle?: Maybe<Scalars['String']['output']>;
+  socialMediaTitle?: Maybe<Scalars['String']['output']>;
+  title?: Maybe<Scalars['String']['output']>;
+};
+
+export type SitemapTag = {
+  __typename: 'SitemapTag';
+  id: Scalars['String']['output'];
+  tag?: Maybe<Scalars['String']['output']>;
 };
 
 export enum SortOrder {

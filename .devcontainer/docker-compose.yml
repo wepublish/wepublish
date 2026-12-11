@@ -8,6 +8,7 @@ services:
 
     volumes:
       - ../..:/workspaces:cached
+      - claude-config:/home/node/.claude
 
     # Overrides default command so things don't shut down after the process ends.
     command: sleep infinity
@@ -36,7 +37,7 @@ services:
     # (Adding the "ports" property to this file will not forward from a Codespace.)
 
   storage:
-    image: minio/minio:latest
+    image: pgsty/minio:latest
     environment:
       - MINIO_ROOT_USER=root
       - MINIO_ROOT_PASSWORD=password
@@ -86,3 +87,5 @@ services:
 volumes:
   database_data:
   storage_data:
+  claude-config:
+    name: wepublish-devcontainer-claude

@@ -7614,6 +7614,20 @@ type Query {
 
   "\n      Returns all settings.\n    "
   settings(filter: SettingFilter): [Setting!]!
+
+  """
+  Returns the published articles of a time range with only what a sitemap entry needs.
+  """
+  sitemapArticles(
+    order: SortOrder = Descending
+
+    """Published at or after this date."""
+    publishedFrom: DateTime
+
+    """Published before this date."""
+    publishedTo: DateTime
+    take: Int = 50000
+  ): [SitemapArticle!]!
   stats: Stats
 
   """Returns a subscription by id."""
@@ -8268,7 +8282,6 @@ enum SettingName {
   EMAIL_QUALITY_EVIDENCE_WARN_AFTER_DAYS
   EMAIL_QUALITY_MIN_MAILS_FOR_UNRESPONSIVE
   EMAIL_QUALITY_UNRESPONSIVE_AFTER_DAYS
-  FEED_PAYWALLED_CONTENT
   LOGIN_CODE_ENABLED
   LOGIN_CODE_MAX_USES
   LOGIN_CODE_SECOND_FACTOR
@@ -8446,6 +8459,28 @@ type SettingTrackingPixelProvider implements SettingProvider {
 input SingleEventFilter {
   id: String!
   source: String!
+}
+
+type SitemapArticle {
+  id: String!
+  latest: SitemapArticleRevision!
+  peerId: String
+  publishedAt: DateTime
+  slug: String
+  tags: [SitemapTag!]!
+  url: String!
+}
+
+type SitemapArticleRevision {
+  publishedAt: DateTime
+  seoTitle: String
+  socialMediaTitle: String
+  title: String
+}
+
+type SitemapTag {
+  id: String!
+  tag: String
 }
 
 scalar Slug

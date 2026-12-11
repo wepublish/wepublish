@@ -179,8 +179,6 @@ const SEND_RETRY_DELAYS_MS = [5_000, 15_000, 45_000];
 
 @Injectable()
 export class MailContext implements MailContextInterface {
-  private logger = new Logger('MailContext');
-
   mailProvider: BaseMailProvider;
   prisma: PrismaClient;
   kv: NamespacedCache;

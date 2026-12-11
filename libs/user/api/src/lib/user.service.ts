@@ -948,6 +948,12 @@ const createTextFilter = (
                   mode: 'insensitive',
                 },
               },
+              {
+                country: {
+                  contains: filter.text,
+                  mode: 'insensitive',
+                },
+              },
             ],
           },
         },
