@@ -1989,6 +1989,20 @@
       },
       "channels": "Zustellkanäle",
       "noLetterVersion": "Diese Vorlage hat keine Brief-Version. Füge sie in der Vorlage hinzu, damit Personen mit Zustellkanal Brief diese Mitteilung gedruckt bekommen; bis dahin erhalten sie die E-Mail.",
+      "repeat": {
+        "group": "Wiederholung der Mitteilung",
+        "mode": "Einmal oder wiederholt",
+        "once": "Nur einmal",
+        "repeated": "Wiederholen",
+        "every": "alle",
+        "days": "Tage",
+        "daysLabel": "Tage zwischen zwei Mitteilungen",
+        "hint": "Die Abbuchung wird jede Nacht erneut versucht, bis die Rechnung bezahlt oder das Abo deaktiviert ist. Hier legst du pro Zustellkanal fest, in welchem Abstand die Mitteilung dazu erneut rausgeht. «Nur einmal» heisst: eine Mitteilung pro Rechnung. «Alle 1 Tage» heisst: jede Nacht."
+      },
+      "autoCharge": {
+        "none": "Wird in diesem Ablauf nie verschickt: Keine seiner Zahlungsmethoden bucht Verlängerungen automatisch ab. Das steuert der Schalter «Off-Session-Zahlungen» beim Zahlungsanbieter (Integrationen).",
+        "some": "Geht nur an Abos mit automatischer Abbuchung (d. h. «Off-Session-Zahlungen» beim Zahlungsanbieter aktiviert)."
+      },
       "sendAsLetterHint": "Die E-Mail geht immer raus. Ist Brief angewählt, bekommen Personen mit Zustellkanal Brief diese Mitteilung gedruckt statt per E-Mail.",
       "noMailSentSelectNow": "Keine E-Mail senden"
     },
@@ -3000,7 +3014,6 @@
         "guestCommenting": "Erlaube Gastbesuchern (nicht eingeloggt), Kommentare zu schreiben und zu veröffentlichen.",
         "guestCommentRating": "Erlaube (nicht eingeloggten) Gastbesuchern, die Kommentare anderer Personen zu bewerten.",
         "guestPollVote": "Erlaube Gastbesuchern (nicht eingeloggt), an Umfragen teilzunehmen.",
-        "invoiceReminders": "Wie oft der Benutzer daran erinnert wird, das Abonnement zu bezahlen (einmal pro Tag).",
         "newArticlePeering": "Hat keinen Einfluss auf bereits erstellte Artikel",
         "newArticlePaywall": "Hat keinen Einfluss auf bereits erstellte Artikel",
         "subscriptionUpgradeModel": "Wenn aktiviert, wird bei einem Upgrade immer die Differenz zwischen dem neuen und dem aktuellen Plan-Preis verrechnet, unabhängig davon, wie viel Zeit in der aktuellen Periode noch verbleibt. Wenn deaktiviert, wird nur das ungenutzte (anteilige) Restguthaben der aktuellen Periode angerechnet.",
@@ -3197,7 +3210,7 @@
         },
         "renewal_failed": {
           "short": "Abbuchung hat nicht geklappt.",
-          "description": "Geht raus, wenn die automatische Abbuchung bei der Verlängerung nicht klappt – etwa bei abgelaufener Kreditkarte, fehlenden Zahlungsdaten oder wenn die Zahlung eine Bestätigung der Person braucht.",
+          "description": "Geht raus, wenn die automatische Abbuchung bei der Verlängerung nicht klappt – etwa bei abgelaufener Kreditkarte, fehlenden Zahlungsdaten oder wenn die Zahlung eine Bestätigung der Person braucht. Betrifft nur Zahlungsmethoden, deren Zahlungsanbieter «Off-Session-Zahlungen» aktiviert hat; bei allen anderen (etwa Rechnung) wird nie abgebucht und diese Mitteilung nie verschickt. Die Abbuchung wird jede Nacht erneut versucht; wie oft die Mitteilung dabei wiederholt wird, stellst du pro Zustellkanal ein.",
           "example": "«Deine Zahlung hat nicht funktioniert – bitte prüfe dein Zahlungsmittel.»"
         },
         "deactivation_by_user": {
@@ -4299,7 +4312,7 @@
         "bexioInvoiceTitleNewMembership": "Rechnungstitel (Neue Mitgliedschaft)",
         "bexioInvoiceTitleRenewalMembership": "Rechnungstitel (Mitgliedschafts-Erneuerung)",
         "typeInfo": "Der Zahlungsdienst, mit dem diese Integration verbunden ist. Er wird beim Anlegen festgelegt und lässt sich nicht ändern.",
-        "offSessionPaymentsInfo": "Wenn aktiv, bucht We.Publish Abo-Verlängerungen automatisch über die gespeicherte Zahlungsart ab, ohne dass erneut bezahlt werden muss. Nur aktivieren, wenn der Anbieter wiederkehrende Zahlungen unterstützt.",
+        "offSessionPaymentsInfo": "Wenn aktiv, bucht We.Publish Abo-Verlängerungen automatisch über die gespeicherte Zahlungsart ab, ohne dass erneut bezahlt werden muss. Nur aktivieren, wenn der Anbieter wiederkehrende Zahlungen unterstützt. Nur mit diesem Schalter gibt es eine Abbuchung, die fehlschlagen kann: Die Mitteilung «Verlängerung fehlgeschlagen» der Abo-Abläufe geht ausschliesslich bei Zahlungsmethoden eines Anbieters raus, bei dem er aktiv ist.",
         "apiKeyInfo": "Der geheime API-Schlüssel aus deinem Konto beim Zahlungsanbieter, z. B. im Stripe-Dashboard unter «Entwickler» → «API-Schlüssel». Ein gespeicherter Schlüssel wird aus Sicherheitsgründen nicht mehr angezeigt.",
         "webhookEndpointSecretInfo": "Bestätigt, dass Zahlungsmeldungen (Webhooks) wirklich vom Anbieter kommen. Bei Stripe kopierst du das Signing Secret (whsec_…) deines Webhook-Endpunkts. Bei Payrexx und Mollie wählst du ein zufälliges Passwort; bei Payrexx hängst du es zusätzlich als ?key=… an die Webhook-URL an.",
         "methodsInfo": "Welche Zahlungsarten beim Bezahlen zur Auswahl stehen. Wähle nur Zahlungsarten, die in deinem Konto beim Anbieter auch freigeschaltet sind.",

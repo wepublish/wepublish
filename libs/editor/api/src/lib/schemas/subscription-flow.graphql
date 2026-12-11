@@ -77,12 +77,16 @@ mutation UpdateSubscriptionInterval(
   $daysAwayFromEnding: Int
   $mailTemplateId: String
   $sendAsLetter: Boolean
+  $mailRepeatDays: Int
+  $letterRepeatDays: Int
 ) {
   updateSubscriptionInterval(
     id: $id
     daysAwayFromEnding: $daysAwayFromEnding
     mailTemplateId: $mailTemplateId
     sendAsLetter: $sendAsLetter
+    mailRepeatDays: $mailRepeatDays
+    letterRepeatDays: $letterRepeatDays
   ) {
     ...SubscriptionFlow
   }
@@ -129,6 +133,8 @@ fragment SubscriptionInterval on SubscriptionInterval {
   daysAwayFromEnding
   event
   sendAsLetter
+  mailRepeatDays
+  letterRepeatDays
   mailTemplate {
     ...MailTemplateRef
   }

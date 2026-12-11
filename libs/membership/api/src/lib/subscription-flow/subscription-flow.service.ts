@@ -35,6 +35,8 @@ import {
 } from '../subscription/legacy-subscription';
 
 const SUBSCRIPTION_EVENT_MAX_DAYS_AFTER = 90;
+// The longest pause between two messages about the same failed renewal.
+const MAX_REPEAT_DAYS = 365;
 
 /** A flow as far as the subscriptions it applies to go. */
 type FlowConditions = {
@@ -604,6 +606,14 @@ export class SubscriptionFlowService {
       data: {
         daysAwayFromEnding: interval.daysAwayFromEnding,
         sendAsLetter: interval.sendAsLetter ?? false,
+        // A failed renewal went out every night before it could be set, and
+        // the email still does unless told otherwise; a letter every night
+        // is nobody's wish.
+        mailRepeatDays:
+          interval.mailRepeatDays !== undefined ? interval.mailRepeatDays
+          : interval.event === SubscriptionEvent.RENEWAL_FAILED ? 1
+          : null,
+        letterRepeatDays: interval.letterRepeatDays ?? null,
         subscriptionFlow: {
           connect: {
             id: interval.subscriptionFlowId,
@@ -692,6 +702,14 @@ export class SubscriptionFlowService {
           {}
         : { sendAsLetter: interval.sendAsLetter }),
         ...(dropsLetter ? { sendAsLetter: false } : {}),
+        // Null is a value here, once only; an update that leaves the days
+        // out leaves them as they are.
+        ...(interval.mailRepeatDays === undefined ?
+          {}
+        : { mailRepeatDays: interval.mailRepeatDays }),
+        ...(interval.letterRepeatDays === undefined ?
+          {}
+        : { letterRepeatDays: interval.letterRepeatDays }),
       },
     });
 
@@ -925,6 +943,26 @@ export class SubscriptionFlowService {
       throw new BadRequestException(
         `For event ${interval.event} daysAwayFromEnding needs to be null!`
       );
+    }
+
+    for (const days of [interval.mailRepeatDays, interval.letterRepeatDays]) {
+      if (days === null || days === undefined) {
+        continue;
+      }
+
+      // Only the failed renewal comes back every night; every other event
+      // happens once.
+      if (interval.event !== SubscriptionEvent.RENEWAL_FAILED) {
+        throw new BadRequestException(
+          `Event ${interval.event} is sent once and cannot be repeated.`
+        );
+      }
+
+      if (!Number.isInteger(days) || days < 1 || days > MAX_REPEAT_DAYS) {
+        throw new BadRequestException(
+          `A message is repeated every 1 to ${MAX_REPEAT_DAYS} days, or sent once only.`
+        );
+      }
     }
 
     if (

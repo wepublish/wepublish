@@ -1778,4 +1778,157 @@ describe('SubscriptionFlowService', () => {
       });
     });
   });
+
+  describe('how often a failed renewal is repeated', () => {
+    const flow = {
+      id: 'flow-1',
+      default: false,
+      memberPlanId: 'plan-1',
+      periodicities: [PaymentPeriodicity.monthly],
+      autoRenewal: [true],
+      intervals: [],
+      paymentMethods: [],
+      createdAt: new Date(),
+      modifiedAt: new Date(),
+    };
+
+    const renewalFailed = {
+      id: 'interval-failed',
+      event: SubscriptionEvent.RENEWAL_FAILED,
+      mailTemplateId: mockMailTemplate.id,
+      daysAwayFromEnding: null,
+      sendAsLetter: true,
+      mailRepeatDays: 1,
+      letterRepeatDays: null,
+      subscriptionFlowId: flow.id,
+      createdAt: new Date(),
+      modifiedAt: new Date(),
+    };
+
+    const createdData = () =>
+      prismaMock.subscriptionInterval.create!.mock.calls[0][0].data;
+    const updatedData = () =>
+      prismaMock.subscriptionInterval.update!.mock.calls[0][0].data;
+
+    beforeEach(() => {
+      prismaMock.subscriptionFlow.findUnique!.mockResolvedValue(flow);
+      prismaMock.subscriptionFlow.findMany!.mockResolvedValue([flow]);
+      prismaMock.subscriptionInterval.findUnique!.mockResolvedValue(
+        renewalFailed
+      );
+      prismaMock.subscriptionInterval.findMany!.mockResolvedValue([]);
+      prismaMock.subscriptionInterval.create!.mockResolvedValue(renewalFailed);
+      prismaMock.subscriptionInterval.update!.mockResolvedValue(renewalFailed);
+    });
+
+    it('starts daily by email and once only by letter', async () => {
+      await service.createInterval({
+        subscriptionFlowId: flow.id,
+        mailTemplateId: mockMailTemplate.id,
+        event: SubscriptionEvent.RENEWAL_FAILED,
+      });
+
+      expect(createdData()).toMatchObject({
+        mailRepeatDays: 1,
+        letterRepeatDays: null,
+      });
+    });
+
+    it('stores the days given for each channel', async () => {
+      await service.createInterval({
+        subscriptionFlowId: flow.id,
+        mailTemplateId: mockMailTemplate.id,
+        event: SubscriptionEvent.RENEWAL_FAILED,
+        mailRepeatDays: 7,
+        letterRepeatDays: 30,
+      });
+
+      expect(createdData()).toMatchObject({
+        mailRepeatDays: 7,
+        letterRepeatDays: 30,
+      });
+    });
+
+    it('takes once only for the email of a new event', async () => {
+      await service.createInterval({
+        subscriptionFlowId: flow.id,
+        mailTemplateId: mockMailTemplate.id,
+        event: SubscriptionEvent.RENEWAL_FAILED,
+        mailRepeatDays: null as any,
+      });
+
+      expect(createdData()).toMatchObject({ mailRepeatDays: null });
+    });
+
+    it('gives the other events no repetition', async () => {
+      await service.createInterval({
+        subscriptionFlowId: flow.id,
+        mailTemplateId: mockMailTemplate.id,
+        event: SubscriptionEvent.SUBSCRIBE,
+      });
+
+      expect(createdData()).toMatchObject({
+        mailRepeatDays: null,
+        letterRepeatDays: null,
+      });
+    });
+
+    it('changes the days of one channel and leaves the other', async () => {
+      await service.updateInterval({
+        id: renewalFailed.id,
+        letterRepeatDays: 14,
+      });
+
+      expect(updatedData()).toMatchObject({ letterRepeatDays: 14 });
+      expect(updatedData()).not.toHaveProperty('mailRepeatDays');
+    });
+
+    it('sets a channel to once only', async () => {
+      await service.updateInterval({
+        id: renewalFailed.id,
+        mailRepeatDays: null as any,
+      });
+
+      expect(updatedData()).toMatchObject({ mailRepeatDays: null });
+    });
+
+    it('leaves both alone when an update does not mention them', async () => {
+      await service.updateInterval({
+        id: renewalFailed.id,
+        sendAsLetter: false,
+      });
+
+      expect(updatedData()).not.toHaveProperty('mailRepeatDays');
+      expect(updatedData()).not.toHaveProperty('letterRepeatDays');
+    });
+
+    it.each([0, -3, 366, 1.5])('refuses %s days', async days => {
+      await expect(
+        service.updateInterval({ id: renewalFailed.id, mailRepeatDays: days })
+      ).rejects.toThrow(BadRequestException);
+      await expect(
+        service.updateInterval({ id: renewalFailed.id, letterRepeatDays: days })
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('refuses a repetition on any other event: only a failed renewal comes back every night', async () => {
+      await expect(
+        service.createInterval({
+          subscriptionFlowId: flow.id,
+          mailTemplateId: mockMailTemplate.id,
+          event: SubscriptionEvent.SUBSCRIBE,
+          mailRepeatDays: 7,
+        })
+      ).rejects.toThrow(BadRequestException);
+
+      prismaMock.subscriptionInterval.findUnique!.mockResolvedValue({
+        ...renewalFailed,
+        event: SubscriptionEvent.RENEWAL_SUCCESS,
+      });
+
+      await expect(
+        service.updateInterval({ id: renewalFailed.id, letterRepeatDays: 7 })
+      ).rejects.toThrow(BadRequestException);
+    });
+  });
 });
