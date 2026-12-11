@@ -25,11 +25,14 @@ export interface LayoutTokens {
   radius: { card: number; pill: number };
   /** px */
   borderWidth: { thin: number; thick: number };
+  /** px, the width of the 10 content columns from xxxl (lg below) */
+  wideContentWidth: number;
 }
 
 declare module '@mui/material/styles' {
   interface BreakpointOverrides {
     xxl: true;
+    xxxl: true;
   }
 
   interface Palette {

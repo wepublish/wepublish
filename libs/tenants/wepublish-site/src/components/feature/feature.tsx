@@ -16,7 +16,7 @@ import { allPass } from 'ramda';
 
 import { WepBlockStyles } from '../block-styles/wep-block-styles';
 import { BreakContent, BreakTitle } from '../break-blocks/break-content';
-import { fullGridBleed } from '../page-columns';
+import { contentMaxWidth, fullGridBleed } from '../page-columns';
 
 export const isFeature = (
   block: Partial<Pick<FullBlockFragment, '__typename'>>
@@ -66,7 +66,7 @@ export const FeatureWrapper = styled('section', {
       [theme.breakpoints.up('md')]: {
         gridTemplateColumns: 'minmax(0, 1fr)',
         width: '100%',
-        maxWidth: `calc(min(100%, ${theme.breakpoints.values.lg}px) * ${theme.layout.columns.text})`,
+        maxWidth: `calc(min(100%, ${contentMaxWidth(theme)}) * ${theme.layout.columns.text})`,
         marginInline: 'auto',
       },
     }
