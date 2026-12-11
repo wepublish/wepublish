@@ -67,3 +67,46 @@ describe('ImageUploadService.replaceImage', () => {
     expect(mediaAdapter.deleteImage).not.toHaveBeenCalledWith('image-1');
   });
 });
+
+describe('ImageUploadService.uploadImageFromArrayBuffer', () => {
+  it('stores a downloaded image with its details and clears the draft cache', async () => {
+    const prisma = {
+      image: { create: vi.fn(async ({ data }) => data) },
+    };
+    const mediaAdapter = {
+      uploadImageFromArrayBuffer: vi.fn().mockResolvedValue({
+        id: 'image-3',
+        filename: 'photo',
+        mimeType: 'image/jpeg',
+        width: 10,
+        height: 20,
+      }),
+    };
+    const publicContentCache = { invalidateDraft: vi.fn() };
+    const service = Object.assign(
+      new ImageUploadService(
+        prisma as any,
+        mediaAdapter as any,
+        publicContentCache as any
+      ),
+      { __DATALOADER__ImageDataloaderService: { prime: vi.fn() } }
+    );
+    const download = {
+      filename: 'photo.jpg',
+      mimetype: 'image/jpeg',
+      arrayBuffer: new ArrayBuffer(4),
+    };
+
+    const created = await service.uploadImageFromArrayBuffer(download, {
+      title: 'Photo',
+    });
+
+    expect(await mediaAdapter.uploadImageFromArrayBuffer.mock.calls[0][0]).toBe(
+      download
+    );
+    expect(created).toEqual(
+      expect.objectContaining({ id: 'image-3', title: 'Photo', width: 10 })
+    );
+    expect(publicContentCache.invalidateDraft).toHaveBeenCalledWith('images');
+  });
+});

@@ -1,6 +1,6 @@
 import { PublicContentCacheInvalidator } from '@wepublish/public-content-cache/api';
 import { Injectable } from '@nestjs/common';
-import { MediaAdapter } from './media-adapter';
+import { ArrayBufferUpload, MediaAdapter } from './media-adapter';
 import { PrismaClient } from '@prisma/client';
 import { UploadImageInput } from './image.model';
 import { ImageDataloaderService } from './image-dataloader.service';
@@ -30,6 +30,28 @@ export class ImageUploadService {
   @PrimeDataLoader(ImageDataloaderService)
   async uploadImage({ file, ...input }: UploadImageInput): Promise<Image> {
     const { id, ...image } = await this.mediaAdapter.uploadImage(file);
+
+    const created = await this.prisma.image.create({
+      data: {
+        id,
+        ...input,
+        ...image,
+        filename: input.filename ?? image.filename,
+      },
+    });
+    await this.publicContentCache.invalidateDraft('images');
+
+    return created;
+  }
+
+  @PrimeDataLoader(ImageDataloaderService)
+  async uploadImageFromArrayBuffer(
+    upload: ArrayBufferUpload,
+    input: Omit<UploadImageInput, 'file'>
+  ): Promise<Image> {
+    const { id, ...image } = await this.mediaAdapter.uploadImageFromArrayBuffer(
+      Promise.resolve(upload)
+    );
 
     const created = await this.prisma.image.create({
       data: {

@@ -1,9 +1,13 @@
 import { All, Controller, Req, Res } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { puckHandler } from '@puckeditor/cloud-client';
-import { Authenticated } from '@wepublish/authentication/api';
+import { Authenticated, type AuthSession } from '@wepublish/authentication/api';
+import { WebsiteSettingsService } from '@wepublish/settings/api';
 import type { Request, Response } from 'express';
 import { Readable } from 'node:stream';
+
+import { puckAiContext, puckAiDesignInstructions } from './puck-ai-context';
+import { PuckAiToolsService } from './puck-ai-tools.service';
 
 export const PUCK_API_PATH_PREFIX = 'api/puck';
 
@@ -11,7 +15,11 @@ const bodyMethods = new Set(['PATCH', 'POST', 'PUT']);
 
 @Controller(PUCK_API_PATH_PREFIX)
 export class PuckAiController {
-  constructor(private readonly config: ConfigService) {}
+  constructor(
+    private readonly config: ConfigService,
+    private readonly websiteSettings: WebsiteSettingsService,
+    private readonly tools: PuckAiToolsService
+  ) {}
 
   @Authenticated()
   @All()
@@ -26,6 +34,8 @@ export class PuckAiController {
   }
 
   private async handle(req: Request, res: Response) {
+    const session = (req as Request & { user?: AuthSession }).user;
+    const settings = await this.websiteSettings.getSettings();
     const response = await puckHandler(this.toWebRequest(req), {
       apiKey: this.config.get<string>('PUCK_API_KEY'),
       host: this.config.get<string>(
@@ -33,11 +43,12 @@ export class PuckAiController {
         'https://cloud-next.puckeditor.com/api'
       ),
       ai: {
-        context:
-          'You are We.Publish, the CMS for independent local media in Switzerland.',
+        context: puckAiContext(settings),
+        tools: this.tools.toolsFor(session),
         designMode: {
           allowed: true,
           scripts: true,
+          instructions: puckAiDesignInstructions(settings),
         },
       },
     });

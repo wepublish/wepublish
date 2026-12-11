@@ -108,3 +108,15 @@ the last synced state, never against the room, or they delete blocks a peer
 added meanwhile. Remote data waits while the local user drags. Create routes
 pass no `collab`, and a restore rejoins with `reset: true` so the restored
 revision replaces the room.
+
+### ⚠️ The Puck AI fetches images server-side; keep the address guard on every hop
+
+`PuckAiController` (`libs/puck-content/api`) passes Puck Cloud the website
+theme and fonts on every request (`puck-ai-context.ts`) and two server-side
+tools: `searchImages` and, for users with `CanCreateImage`, `uploadImageFromUrl`.
+The model picks that URL, partly from text it read, so `downloadImage`
+(`puck-ai-image-url.ts`) only fetches http(s), resolves the host and refuses
+private, loopback and link-local addresses, follows redirects by hand and
+checks every hop, and accepts only `image/*` up to 15 MB. Do not swap it for
+`ImageFetcherService`, which follows redirects unchecked. DNS rebinding between
+the check and the fetch is not covered.

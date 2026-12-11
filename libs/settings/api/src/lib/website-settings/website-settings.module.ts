@@ -6,5 +6,6 @@ import { WebsiteSettingsService } from './website-settings.service';
 @Module({
   imports: [PrismaModule],
   providers: [WebsiteSettingsService, WebsiteSettingsResolver],
+  exports: [WebsiteSettingsService],
 })
 export class WebsiteSettingsModule {}
