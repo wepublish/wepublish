@@ -1,3 +1,5 @@
+import { ProviderNotConfiguredError } from '@wepublish/utils/api';
+
 // Nest, its explorers and the runtime probe every provider at boot: `await`
 // reads `then`, lifecycle hooks are looked up, explorers read every method of
 // the prototype (`toString`, `hasOwnProperty`, ...), JSON.stringify reads
@@ -31,7 +33,7 @@ export const createSwappableProvider = <T extends object>(
           return Reflect.get(target, property);
         }
 
-        throw new Error(`No ${label} is configured.`);
+        throw new ProviderNotConfiguredError(label);
       }
 
       const value = Reflect.get(current, property, current);
