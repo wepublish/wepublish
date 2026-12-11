@@ -36,3 +36,4 @@ export * from './lib/website-token';
 export * from './lib/revalidate-for';
 export * from './lib/use-website-feature';
 export * from './lib/umami-before-send';
+export * from './lib/page-for-tag';
