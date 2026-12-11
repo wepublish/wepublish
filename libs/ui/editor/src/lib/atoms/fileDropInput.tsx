@@ -156,7 +156,6 @@ export function FileDropInput({
         value={''}
         accept={accept}
         multiple={multiple}
-        aria-label={text}
         onChange={handleInputChange}
         disabled={disabled}
         aria-label={inputName}

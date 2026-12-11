@@ -92,3 +92,19 @@ around the block. Normalised by `id`, one revision's blocks overwrite
 another's in the cache, so both clients set `PuckBlock: {keyFields: false}`
 (`client.tsx`, `setup.tsx`). Pinned by "keeps puck blocks apart that share an
 id across revisions" in `client.spec.ts` and `setup.spec.ts`.
+
+### ⚠️ Puck collaboration flattens the document; slots and rich text live apart
+
+`libs/puck-content/editor/src/lib/collab/` syncs Puck `Data` through the
+form collab server (room `<resource>:<id>`, resources in
+`libs/permissions/src/lib/collab-resources.ts`). The Y doc holds one JSON
+record per block in `blocks` (last writer wins per block), one `Y.Array` of
+child ids per slot in `zones` keyed like Puck's zones (`id:content`,
+`id:items[0].content`, root `root:default-zone`), and every rich-text prop as
+a `Y.XmlFragment` in `shared` under `<block id>:<prop path>`. A slot is any
+non-empty array of `{type, props: {id}}`, rich text any `{type: 'doc'}`, so
+a new block or field type needs no registration. Local pushes diff against
+the last synced state, never against the room, or they delete blocks a peer
+added meanwhile. Remote data waits while the local user drags. Create routes
+pass no `collab`, and a restore rejoins with `reset: true` so the restored
+revision replaces the room.

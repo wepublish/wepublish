@@ -175,6 +175,18 @@ beforeEach(() => {
 });
 
 describe('PuckPageTemplateEditor', () => {
+  it('shares a live room with everyone editing the same pageTemplate', () => {
+    renderEditor('/puck/templates/pages/edit/page-template-1');
+
+    expect(editor.props.collab).toEqual(
+      expect.objectContaining({
+        resource: 'pageTemplate',
+        id: 'page-template-1',
+        reset: false,
+      })
+    );
+  });
+
   it('loads the template into the page editor as a template', () => {
     renderEditor('/puck/templates/pages/edit/page-template-1');
 

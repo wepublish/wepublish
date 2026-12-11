@@ -223,6 +223,24 @@ beforeEach(() => {
 });
 
 describe('PuckArticleTemplateEditor', () => {
+  it('shares a live room with everyone editing the same articleTemplate', () => {
+    renderEditor('/puck/templates/articles/edit/article-template-1');
+
+    expect(editor.props.collab).toEqual(
+      expect.objectContaining({
+        resource: 'articleTemplate',
+        id: 'article-template-1',
+        reset: false,
+      })
+    );
+  });
+
+  it('edits a new articleTemplate without a live room', () => {
+    renderEditor('/puck/templates/articles/create');
+
+    expect(editor.props.collab).toBeUndefined();
+  });
+
   it('loads the template into the article editor with its name', () => {
     renderEditor('/puck/templates/articles/edit/article-template-1');
 

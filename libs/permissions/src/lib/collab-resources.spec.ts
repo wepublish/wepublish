@@ -1,7 +1,12 @@
 import { CollabResource, CollabResources } from './collab-resources';
 import {
   AllPermissions,
+  CanCreateArticle,
+  CanCreatePage,
   CanCreateUser,
+  CanUpdateArticleTemplate,
+  CanUpdateBlockTemplate,
+  CanUpdatePageTemplate,
   CanUpdateSettings,
   CanUpdateTag,
   CanUpdateWebsiteSettings,
@@ -32,6 +37,18 @@ describe('CollabResources', () => {
     expect(CollabResources.settings.write).toEqual([CanUpdateSettings]);
     expect(CollabResources.websiteTheme.write).toEqual([
       CanUpdateWebsiteSettings,
+    ]);
+  });
+
+  it('lets the Puck editors share a room for every document they edit', () => {
+    expect(CollabResources.page.write).toEqual([CanCreatePage]);
+    expect(CollabResources.article.write).toEqual([CanCreateArticle]);
+    expect(CollabResources.pageTemplate.write).toEqual([CanUpdatePageTemplate]);
+    expect(CollabResources.articleTemplate.write).toEqual([
+      CanUpdateArticleTemplate,
+    ]);
+    expect(CollabResources.blockTemplate.write).toEqual([
+      CanUpdateBlockTemplate,
     ]);
   });
 });

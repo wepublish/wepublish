@@ -408,6 +408,16 @@ function PageEditor() {
       kind="page"
       data={initialData}
       controller={controller}
+      collab={
+        id ?
+          {
+            resource: 'page',
+            id,
+            reset: restoreCount > 0,
+            onRemoteSave: () => void refetch(),
+          }
+        : undefined
+      }
       publishDialogOf={rootProps => pagePublishDialog(t, page, rootProps)}
       revisionHistory={revisionHistory}
       initialPlugin={restoreCount ? RevisionHistoryPlugin.name : undefined}

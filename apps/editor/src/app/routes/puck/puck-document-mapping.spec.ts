@@ -149,6 +149,7 @@ const flatBlock = (
   puckSlot: null,
   position: 0,
   locked: null,
+  grouped: null,
   props: {},
   visibility: null,
   styling: null,

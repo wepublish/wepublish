@@ -52,6 +52,11 @@ export * from './lib/styling/styling';
 export * from './lib/styling/styling.field';
 export * from './lib/bottom-bar/bottom-bar';
 export * from './lib/lock/lock';
+export * from './lib/collab/collab';
+export {
+  PuckCollabRoomContext,
+  type PuckCollabRoom,
+} from './lib/collab/collab.helpers';
 export * from './lib/group/group';
 export * from './lib/group/group.plugin';
 export * from './lib/block-library/block-labels';

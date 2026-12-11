@@ -7,10 +7,11 @@ import {
   PuckData,
   PuckDocumentController,
 } from '@wepublish/puck-content/editor';
+import { createCollabHub } from '@wepublish/form/editor/testing';
 import { createInstance } from 'i18next';
 import { I18nextProvider, initReactI18next } from 'react-i18next';
 import { PropsWithChildren, ReactNode } from 'react';
-import { MemoryRouter } from 'react-router-dom';
+import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 
 import { PuckDocumentEditor, PuckDocumentEditorProps } from './puck-editor';
 
@@ -57,14 +58,21 @@ const renderEditor = (
     wrap(
       <MockedProvider>
         <ThemeProvider theme={theme}>
-          <MemoryRouter>
-            <PuckDocumentEditor
-              kind="article"
-              data={data}
-              controller={controller}
-              {...props}
-            />
-          </MemoryRouter>
+          <RouterProvider
+            router={createMemoryRouter([
+              {
+                path: '*',
+                element: (
+                  <PuckDocumentEditor
+                    kind="article"
+                    data={data}
+                    controller={controller}
+                    {...props}
+                  />
+                ),
+              },
+            ])}
+          />
         </ThemeProvider>
       </MockedProvider>
     )
@@ -241,5 +249,48 @@ describe('PuckDocumentEditor', () => {
     expect(
       screen.getByRole('status', { name: 'Block data' })
     ).toBeInTheDocument();
+  });
+});
+
+describe('PuckDocumentEditor collaboration', () => {
+  const room = { resource: 'article', id: 'a1' };
+
+  const renderPeers = () => {
+    const hub = createCollabHub();
+    const Alice = hub.as({ id: 'alice', name: 'Alice' });
+    const Bob = hub.as({ id: 'bob', name: 'Bob' });
+
+    return {
+      hub,
+      alice: renderEditor({ collab: room }, children => (
+        <Alice>{children}</Alice>
+      )),
+      bob: renderEditor({ collab: room }, children => <Bob>{children}</Bob>),
+    };
+  };
+
+  it('shows a change to the document to everyone else in the room', async () => {
+    const { hub, alice, bob } = renderPeers();
+    const [title] = await within(alice.container).findAllByDisplayValue(
+      'Hello'
+    );
+
+    fireEvent.change(title, { target: { value: 'Changed' } });
+
+    expect(
+      await within(bob.container).findAllByDisplayValue('Changed')
+    ).not.toHaveLength(0);
+    hub.close();
+  });
+
+  it('shows who else is in the room', async () => {
+    const { hub, bob } = renderPeers();
+
+    expect(
+      await within(bob.container).findByRole('group', {
+        name: 'form.collab.present',
+      })
+    ).toBeInTheDocument();
+    hub.close();
   });
 });

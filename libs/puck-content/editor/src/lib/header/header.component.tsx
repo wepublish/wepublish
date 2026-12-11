@@ -6,6 +6,7 @@ import {
   Tooltip,
 } from '@mui/material';
 import { createUsePuck, Data, useGetPuck } from '@puckeditor/core';
+import { PresenceAvatars } from '@wepublish/form/editor';
 import {
   EditorHeader,
   EditorHeaderButton,
@@ -34,6 +35,7 @@ import {
 } from 'react-icons/md';
 import { Link as RouterLink } from 'react-router-dom';
 
+import { usePuckCollab } from '../collab/collab.helpers';
 import {
   dynamicConfigOf,
   isDynamicConfigStreaming,
@@ -49,7 +51,11 @@ import {
   usePuckDocumentDirty,
   useSaveShortcut,
 } from './header.helpers';
-import { PuckHeaderAutosaveLabel, PuckHeaderBadge } from './header.styles';
+import {
+  PuckHeaderAutosaveLabel,
+  PuckHeaderBadge,
+  PuckHeaderStatusActions,
+} from './header.styles';
 
 const usePuck = createUsePuck();
 
@@ -175,27 +181,30 @@ export function PuckDocumentHeaderView({
           </Tooltip>
         }
         statusAction={
-          autosave && (
-            <Tooltip
-              describeChild
-              title={t(
-                'autosave.description',
-                'Save the draft every 30 seconds while you work'
-              )}
-            >
-              <PuckHeaderAutosaveLabel
-                control={
-                  <Switch
-                    size="small"
-                    checked={autosave.enabled}
-                    disabled={isNew || disabled}
-                    onChange={(_event, checked) => autosave.onToggle(checked)}
-                  />
-                }
-                label={t('autosave.label', 'Autosave')}
-              />
-            </Tooltip>
-          )
+          <PuckHeaderStatusActions>
+            <PresenceAvatars />
+            {autosave && (
+              <Tooltip
+                describeChild
+                title={t(
+                  'autosave.description',
+                  'Save the draft every 30 seconds while you work'
+                )}
+              >
+                <PuckHeaderAutosaveLabel
+                  control={
+                    <Switch
+                      size="small"
+                      checked={autosave.enabled}
+                      disabled={isNew || disabled}
+                      onChange={(_event, checked) => autosave.onToggle(checked)}
+                    />
+                  }
+                  label={t('autosave.label', 'Autosave')}
+                />
+              </Tooltip>
+            )}
+          </PuckHeaderStatusActions>
         }
         menuActions={actions}
         secondaryActions={
@@ -332,6 +341,7 @@ function ConnectedPuckDocumentHeader({
     isDynamicConfigStreaming(dynamicConfigOf(puck.appState.data.root.props))
   );
   const { dirty, markSaved } = usePuckDocumentDirty();
+  const collab = usePuckCollab();
   const [saving, setSaving] = useState(false);
   const blocked = saving || !!controller.busy;
 
@@ -340,7 +350,10 @@ function ConnectedPuckDocumentHeader({
 
     setSaving(true);
     await task(data).then(
-      () => markSaved(data),
+      () => {
+        markSaved(data);
+        collab?.binding.saved();
+      },
       () => undefined
     );
     setSaving(false);
@@ -371,7 +384,7 @@ function ConnectedPuckDocumentHeader({
       controller.canSave &&
       !blocked &&
       !designStreaming,
-    hasChanged: dirty,
+    hasChanged: dirty && (!collab || collab.binding.hasLocalEdits()),
     onAutosave: save,
     savedAt: controller.lastSavedAt,
   });

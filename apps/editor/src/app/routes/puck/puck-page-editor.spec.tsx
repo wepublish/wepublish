@@ -247,6 +247,14 @@ beforeEach(() => {
 });
 
 describe('PuckPageEditor', () => {
+  it('shares a live room with everyone editing the same page', () => {
+    renderEditor('/puck/pages/edit/page-1');
+
+    expect(editor.props.collab).toEqual(
+      expect.objectContaining({ resource: 'page', id: 'page-1', reset: false })
+    );
+  });
+
   it('loads the page into the page editor', () => {
     renderEditor('/puck/pages/edit/page-1');
 

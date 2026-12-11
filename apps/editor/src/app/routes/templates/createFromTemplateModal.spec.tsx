@@ -233,6 +233,7 @@ describe('CreateFromTemplateModal', () => {
           listDocument={ArticleTemplateListDocument}
           selectTemplates={data => data?.articleTemplates.nodes}
           createPath="/things/create"
+          puckCreatePath="/puck/things/create"
           i18nPrefix="things.createModal"
           open={open}
           onClose={vi.fn()}
@@ -256,6 +257,7 @@ describe('CreateFromTemplateModal', () => {
           listDocument={ArticleTemplateListDocument}
           selectTemplates={data => data?.articleTemplates.nodes}
           createPath="/things/create"
+          puckCreatePath="/puck/things/create"
           i18nPrefix="things.createModal"
           open={false}
           onClose={vi.fn()}

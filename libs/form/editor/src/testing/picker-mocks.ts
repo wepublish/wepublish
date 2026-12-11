@@ -20,7 +20,6 @@ import {
   PageListDocument,
   type PageListQuery,
   type PageListQueryVariables,
-  type PageWithoutBlocksFragment,
   PaywallListDocument,
   type PaywallListQuery,
   ProductType,
@@ -215,10 +214,9 @@ export function tagMock(tag: FullTagFragment): Mock {
   };
 }
 
-export function pageFixture(
-  id: string,
-  title: string
-): PageWithoutBlocksFragment {
+export type PageListNode = PageListQuery['pages']['nodes'][number];
+
+export function pageFixture(id: string, title: string): PageListNode {
   return {
     __typename: 'Page',
     id,
@@ -247,6 +245,7 @@ export function pageFixture(
       image: null,
       socialMediaImage: null,
       properties: [],
+      puckBlocks: null,
     },
     draft: null,
     pending: null,
@@ -259,7 +258,7 @@ export function pageFixture(
 }
 
 export function pageListMock(
-  pages: PageWithoutBlocksFragment[],
+  pages: PageListNode[],
   onRequest: (variables: PageListQueryVariables) => void = () => undefined
 ): Mock {
   return {
@@ -330,6 +329,7 @@ export function articleFixture(
       socialMediaTitle: null,
       socialMediaDescription: null,
       authors: [],
+      puckBlocks: null,
       socialMediaAuthors: [],
       image: null,
       socialMediaImage: null,

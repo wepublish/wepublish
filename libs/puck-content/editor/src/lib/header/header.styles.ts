@@ -9,6 +9,14 @@ export const PuckHeaderBadge = styled(Badge)`
   }
 `;
 
+export const PuckHeaderStatusActions = styled.div`
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: ${({ theme }) => theme.spacing(2)};
+`;
+
 export const PuckHeaderAutosaveLabel = styled(FormControlLabel)`
   flex-shrink: 0;
   gap: ${({ theme }) => theme.spacing(0.75)};

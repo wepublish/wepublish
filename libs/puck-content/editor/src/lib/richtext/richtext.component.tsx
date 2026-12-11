@@ -1,6 +1,7 @@
 import { FieldLabel, FieldProps } from '@puckeditor/core';
 import { RichtextEditor } from '@wepublish/richtext/editor';
 
+import { usePuckRichCollaboration } from '../collab/collab.hooks';
 import { RichtextField, RichtextValue } from './richtext.field';
 
 export type RichtextFieldRenderProps = FieldProps<
@@ -15,7 +16,10 @@ export const RichtextFieldRender = ({
   value,
   onChange,
   readOnly,
+  name,
 }: RichtextFieldRenderProps) => {
+  const collaboration = usePuckRichCollaboration(name);
+
   return (
     <FieldLabel
       label={field.label ?? 'Richtext'}
@@ -24,6 +28,7 @@ export const RichtextFieldRender = ({
     >
       <RichtextEditor
         autofocus={false}
+        collaboration={collaboration}
         value={value}
         onChange={({ json }) => onChange(json)}
       />

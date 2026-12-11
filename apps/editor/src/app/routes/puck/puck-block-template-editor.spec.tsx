@@ -142,6 +142,24 @@ beforeEach(() => {
 });
 
 describe('PuckBlockTemplateEditor', () => {
+  it('shares a live room with everyone editing the same blockTemplate', () => {
+    renderEditor('/puck/templates/blocks/edit/block-template-1');
+
+    expect(editor.props.collab).toEqual(
+      expect.objectContaining({
+        resource: 'blockTemplate',
+        id: 'block-template-1',
+        reset: false,
+      })
+    );
+  });
+
+  it('edits a new blockTemplate without a live room', () => {
+    renderEditor('/puck/templates/blocks/create');
+
+    expect(editor.props.collab).toBeUndefined();
+  });
+
   it('loads the block template without document settings', () => {
     renderEditor('/puck/templates/blocks/edit/block-template-1');
 
@@ -243,7 +261,7 @@ describe('PuckBlockTemplateEditor', () => {
         editor.props.controller.onSave({
           root: { props: { templateName: 'Rubric header' } },
           content: [],
-        })
+        } as unknown as PuckData<'page'>)
       )
     ).rejects.toThrow();
     expect(enqueueSnackbar).toHaveBeenCalledWith(

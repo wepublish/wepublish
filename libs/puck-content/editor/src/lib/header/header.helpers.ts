@@ -2,6 +2,7 @@ import { createUsePuck, Data } from '@puckeditor/core';
 import { StateColor } from '@wepublish/ui/editor';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { usePuckCollab } from '../collab/collab.helpers';
 import { PuckDocumentStatus } from './header.context';
 import { listenToEditorDocuments, usePuckFrameDocument } from './header.frame';
 import { serializeDocument } from './header.serialize';
@@ -26,9 +27,17 @@ export const usePuckDocumentDirty = () => {
   const latestSnapshot = useRef(snapshot);
   const [baseline, setBaseline] = useState<string | null>(null);
 
+  const remoteSaves = usePuckCollab()?.remoteSaves ?? 0;
+
   useEffect(() => {
     latestSnapshot.current = snapshot;
   }, [snapshot]);
+
+  useEffect(() => {
+    if (remoteSaves) {
+      setBaseline(latestSnapshot.current);
+    }
+  }, [remoteSaves]);
 
   useEffect(() => {
     if (baseline !== null) {

@@ -50,7 +50,7 @@ describe('RevisionHistory', () => {
     expect(screen.getByText('versionHistory.subtitle:0')).toBeInTheDocument();
     expect(screen.getByText('versionHistory.empty')).toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: 'versionHistory.restore' })
+      screen.queryByRole('button', { name: /^versionHistory\.restore/ })
     ).not.toBeInTheDocument();
   });
 
@@ -76,7 +76,7 @@ describe('RevisionHistory', () => {
     );
 
     fireEvent.click(
-      screen.getByRole('button', { name: 'versionHistory.restore' })
+      screen.getByRole('button', { name: /^versionHistory\.restore/ })
     );
     fireEvent.click(
       within(screen.getByRole('dialog')).getByRole('button', {

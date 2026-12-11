@@ -424,6 +424,16 @@ function ArticleEditor() {
       kind="article"
       data={initialData}
       controller={controller}
+      collab={
+        id ?
+          {
+            resource: 'article',
+            id,
+            reset: restoreCount > 0,
+            onRemoteSave: () => void refetch(),
+          }
+        : undefined
+      }
       publishDialogOf={rootProps => articlePublishDialog(t, article, rootProps)}
       revisionHistory={revisionHistory}
       initialPlugin={restoreCount ? RevisionHistoryPlugin.name : undefined}

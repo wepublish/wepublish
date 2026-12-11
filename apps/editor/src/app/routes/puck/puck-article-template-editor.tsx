@@ -184,6 +184,16 @@ function ArticleTemplateEditor() {
       key={id ?? 'new'}
       kind="article"
       data={initialData}
+      collab={
+        id ?
+          {
+            resource: 'articleTemplate',
+            id,
+            reset: false,
+            onRemoteSave: () => void refetch(),
+          }
+        : undefined
+      }
       templateNameLabel={t('puck.templates.name')}
       controller={puckTemplateController(t, {
         backTo,

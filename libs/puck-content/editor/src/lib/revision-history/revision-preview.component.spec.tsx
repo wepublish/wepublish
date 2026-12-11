@@ -116,7 +116,7 @@ const renderEditor = (value: PuckRevisionHistory, children?: ReactNode) =>
   );
 
 const previewButton = () =>
-  screen.getByRole('button', { name: 'versionHistory.preview' });
+  screen.getByRole('button', { name: /^versionHistory\.preview/ });
 
 const banner = () =>
   screen.getByRole('region', { name: 'puck.revisionPreview.label' });
@@ -292,7 +292,7 @@ describe('Revision preview', () => {
     renderEditor(value);
 
     const [oldPreview, archivedPreview] = screen.getAllByRole('button', {
-      name: 'versionHistory.preview',
+      name: /^versionHistory\.preview/,
     });
     fireEvent.click(oldPreview);
     fireEvent.click(archivedPreview);
@@ -309,10 +309,10 @@ describe('Revision preview', () => {
     renderEditor(history({ loadRevision: undefined }));
 
     expect(
-      screen.queryByRole('button', { name: 'versionHistory.preview' })
+      screen.queryByRole('button', { name: /^versionHistory\.preview/ })
     ).toBeNull();
     expect(
-      screen.getByRole('button', { name: 'versionHistory.restore' })
+      screen.getByRole('button', { name: /^versionHistory\.restore/ })
     ).toBeInTheDocument();
   });
 });

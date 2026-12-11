@@ -75,6 +75,13 @@ export const SubscribeConfig: ComponentConfig<{
           'Whether a goodie the reader already received is hidden when upgrading.'
         ),
       },
+      showGiftCodeRedemption: {
+        type: 'switch',
+        label: 'Show gift code redemption',
+        ai: switchFieldAi(
+          'Whether the form lets the reader redeem a gift code instead of paying.'
+        ),
+      },
     },
     defaultProps: {
       fields: [],
@@ -82,6 +89,7 @@ export const SubscribeConfig: ComponentConfig<{
       showDiscountCodes: false,
       goodieMinValueAppliesToUpgrade: false,
       hideRepeatGoodieOnUpgrade: false,
+      showGiftCodeRedemption: false,
     },
     render: editorRender(SubscribeRender, { decorate: decorateOwnForm }),
   },

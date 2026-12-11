@@ -360,7 +360,7 @@ describe('VersionHistoryTimeline', () => {
     expect(screen.getByText('Old archived version')).toBeTruthy();
 
     fireEvent.click(
-      screen.getAllByRole('button', { name: 'versionHistory.restore' })[0]
+      screen.getAllByRole('button', { name: /^versionHistory\.restore/ })[0]
     );
     fireEvent.click(
       within(screen.getByRole('dialog')).getByText(
@@ -386,7 +386,7 @@ describe('VersionHistoryTimeline', () => {
     );
 
     const [publishedPreview, archivedPreview] = screen.getAllByRole('button', {
-      name: 'versionHistory.preview',
+      name: /^versionHistory\.preview/,
     });
 
     expect(publishedPreview.getAttribute('aria-pressed')).toBe('false');

@@ -163,6 +163,16 @@ function BlockTemplateEditor() {
         kind="page"
         data={initialData}
         blockTemplate
+        collab={
+          id ?
+            {
+              resource: 'blockTemplate',
+              id,
+              reset: false,
+              onRemoteSave: () => void refetch(),
+            }
+          : undefined
+        }
         templateNameLabel={t('puck.templates.name')}
         controller={puckTemplateController(t, {
           backTo,

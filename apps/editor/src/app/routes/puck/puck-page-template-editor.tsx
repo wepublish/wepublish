@@ -179,6 +179,16 @@ function PageTemplateEditor() {
       key={id ?? 'new'}
       kind="page"
       data={initialData}
+      collab={
+        id ?
+          {
+            resource: 'pageTemplate',
+            id,
+            reset: false,
+            onRemoteSave: () => void refetch(),
+          }
+        : undefined
+      }
       templateNameLabel={t('puck.templates.name')}
       controller={puckTemplateController(t, {
         backTo,

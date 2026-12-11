@@ -17,6 +17,7 @@ import {
   borderPlugin,
   breakpointsPlugin,
   colorPlugin,
+  collabPlugin,
   columnsPlugin,
   createAIPlugin,
   datasourcePlugin,
@@ -59,6 +60,8 @@ import {
   WebsiteThemeContext,
   websiteThemePlugin,
   WebsiteTranslationsPlugin,
+  PuckCollabRoom,
+  PuckCollabRoomContext,
 } from '@wepublish/puck-content/editor';
 import { PuckDocumentKind } from '@wepublish/puck-content/website';
 import { minimalTheme } from '@wepublish/ui';
@@ -137,6 +140,7 @@ export type PuckDocumentEditorProps<K extends PuckDocumentKind> = {
   onPluginChange?: (plugin: string | null) => void;
   templateNameLabel?: string;
   blockTemplate?: boolean;
+  collab?: PuckCollabRoom;
 };
 
 export function PuckDocumentEditor<K extends PuckDocumentKind>({
@@ -149,6 +153,7 @@ export function PuckDocumentEditor<K extends PuckDocumentKind>({
   onPluginChange,
   templateNameLabel,
   blockTemplate,
+  collab,
 }: PuckDocumentEditorProps<K>) {
   const { t } = useTranslation();
   const { data: settings } = useQuery(WebsiteSettingsDocument);
@@ -214,6 +219,7 @@ export function PuckDocumentEditor<K extends PuckDocumentKind>({
       documentHeaderPlugin,
       revisionPreviewHeaderPlugin,
       documentControllerPlugin,
+      collabPlugin,
       savedBlocksPlugin,
       puckBlockDataPlugin,
       viewportSelectionPlugin,
@@ -280,24 +286,26 @@ export function PuckDocumentEditor<K extends PuckDocumentKind>({
               <PuckBlockTemplateDocumentContext.Provider
                 value={!!blockTemplate}
               >
-                <PuckDocumentControllerContext.Provider value={controller}>
-                  <PuckDocumentEditorEventsContext.Provider value={events}>
-                    <PuckRevisionHistoryContext.Provider
-                      value={revisionHistory ?? null}
-                    >
-                      <Puck
-                        dnd={{ behavior: 'static', enableDragHandle: true }}
-                        iframe={{ syncHostStyles: false }}
-                        config={config}
-                        data={initialData}
-                        onChange={refreshConfig}
-                        plugins={plugins}
-                        ui={ui}
-                        viewports={viewports}
-                      />
-                    </PuckRevisionHistoryContext.Provider>
-                  </PuckDocumentEditorEventsContext.Provider>
-                </PuckDocumentControllerContext.Provider>
+                <PuckCollabRoomContext.Provider value={collab ?? null}>
+                  <PuckDocumentControllerContext.Provider value={controller}>
+                    <PuckDocumentEditorEventsContext.Provider value={events}>
+                      <PuckRevisionHistoryContext.Provider
+                        value={revisionHistory ?? null}
+                      >
+                        <Puck
+                          dnd={{ behavior: 'static', enableDragHandle: true }}
+                          iframe={{ syncHostStyles: false }}
+                          config={config}
+                          data={initialData}
+                          onChange={refreshConfig}
+                          plugins={plugins}
+                          ui={ui}
+                          viewports={viewports}
+                        />
+                      </PuckRevisionHistoryContext.Provider>
+                    </PuckDocumentEditorEventsContext.Provider>
+                  </PuckDocumentControllerContext.Provider>
+                </PuckCollabRoomContext.Provider>
               </PuckBlockTemplateDocumentContext.Provider>
             </PuckDocumentKindContext.Provider>
           </SessionTokenContext.Provider>

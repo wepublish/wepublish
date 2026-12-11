@@ -37,11 +37,22 @@ export type {
   UseObjectFieldReturn,
   UseUnionFieldReturn,
 } from '@wepublish/form/core';
-export { CollabTransportContext } from './lib/collab/collab-context';
+export {
+  CollabContext,
+  CollabTransportContext,
+  usePeers,
+} from './lib/collab/collab-context';
 export type {
   CollabConnection,
+  CollabState,
   CollabTransport,
 } from './lib/collab/collab-context';
+export { peerColor } from './lib/collab/peer-color';
+export { PresenceAvatars } from './lib/collab/presence-avatars';
+export { createPresenceStore, uniquePeers } from './lib/collab/presence-store';
+export type { Peer, PresenceStore } from './lib/collab/presence-store';
+export { readRich, sameRichText } from './lib/collab/rich-value';
+export { SEED, SHARED, seedRich } from './lib/collab/seed';
 export { websocketTransport } from './lib/collab/websocket-transport';
 export { components } from './lib/components';
 export type { EditorComponents } from './lib/components';

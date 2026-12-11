@@ -291,6 +291,24 @@ beforeEach(() => {
 });
 
 describe('PuckArticleEditor', () => {
+  it('shares a live room with everyone editing the same article', () => {
+    renderEditor('/puck/articles/edit/article-1');
+
+    expect(editor.props.collab).toEqual(
+      expect.objectContaining({
+        resource: 'article',
+        id: 'article-1',
+        reset: false,
+      })
+    );
+  });
+
+  it('edits a new article without a live room', () => {
+    renderEditor('/puck/articles/create');
+
+    expect(editor.props.collab).toBeUndefined();
+  });
+
   it('loads the article into the article editor', () => {
     renderEditor('/puck/articles/edit/article-1');
 
@@ -501,7 +519,7 @@ describe('PuckArticleEditor', () => {
       editor.props.controller.onSave({
         root: { props: { title: 'From template', authorIds: ['author-3'] } },
         content: [],
-      })
+      } as PuckData<'article'>)
     );
 
     expect(apollo.createArticle.mock.calls[0][0].variables).toEqual(
