@@ -21,6 +21,7 @@ import {
   flattenMailData,
   MailContext,
   MailTemplateContent,
+  SAMPLE_PURL_DATA,
 } from '@wepublish/mail/api';
 import {
   ATTACHABLE_MIME_TYPES,
@@ -575,7 +576,7 @@ export class MailTemplateService {
       : SAMPLE_JWT;
 
     if (!subscriptionId) {
-      return { ...assembleSampleMailData(contextId), jwt };
+      return { ...assembleSampleMailData(contextId), jwt, ...SAMPLE_PURL_DATA };
     }
 
     const subscription = await this.prisma.subscription.findUnique({

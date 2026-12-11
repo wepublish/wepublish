@@ -1,4 +1,8 @@
-import { SettingName, type SettingsListQuery } from '@wepublish/editor/api';
+import {
+  LoginCodeSecondFactor,
+  SettingName,
+  type SettingsListQuery,
+} from '@wepublish/editor/api';
 import {
   crossField,
   formFields,
@@ -93,6 +97,27 @@ const settingsFields = z.object({
     label: 'settingList.passwordToken',
     description: 'settingList.info.passwordToken',
   }),
+  [SettingName.LoginCodeEnabled]: z.boolean().meta({
+    label: 'settingList.loginCodeEnabled',
+    description: 'settingList.warnings.loginCodeEnabled',
+  }),
+  [SettingName.LoginCodeMaxUses]: z.int().min(1).max(100).meta({
+    label: 'settingList.loginCodeMaxUses',
+    description: 'settingList.warnings.loginCodeMaxUses',
+  }),
+  [SettingName.LoginCodeValidDays]: z.int().min(1).max(365).meta({
+    label: 'settingList.loginCodeValidDays',
+    description: 'settingList.warnings.loginCodeValidDays',
+  }),
+  [SettingName.LoginCodeSecondFactor]: z.enum(LoginCodeSecondFactor).meta({
+    label: 'settingList.loginCodeSecondFactor',
+    description: 'settingList.warnings.loginCodeSecondFactor',
+    optionLabelPrefix: 'settingList.loginCodeSecondFactorOptions.',
+  }),
+  [SettingName.PlaceholderEmailPatterns]: z.string().max(1000).meta({
+    label: 'settingList.placeholderEmailPatterns',
+    description: 'settingList.warnings.placeholderEmailPatterns',
+  }),
   [SettingName.PeeringTimeoutMs]: z.int().min(1000).max(10000).meta({
     label: 'settingList.peerToken',
     description: 'settingList.info.peerToken',
@@ -181,6 +206,11 @@ const defaults = {
   [SettingName.PrintIssueLabelFormat]: DEFAULT_ISSUE_NUMBERING.format,
   [SettingName.PrintBexioKinds]: [],
   [SettingName.PrintExportDefaults]: DEFAULT_PRINT_EXPORT_OPTIONS,
+  [SettingName.LoginCodeEnabled]: false,
+  [SettingName.LoginCodeMaxUses]: 5,
+  [SettingName.LoginCodeValidDays]: 90,
+  [SettingName.LoginCodeSecondFactor]: LoginCodeSecondFactor.None,
+  [SettingName.PlaceholderEmailPatterns]: '',
 } as const;
 
 export const fromSettings = ({

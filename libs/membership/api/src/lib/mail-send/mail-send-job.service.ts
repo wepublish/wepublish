@@ -25,6 +25,8 @@ import {
   MailAttachmentError,
   MailContext,
   mailLogType,
+  templateUsesJwt,
+  templateUsesPurl,
 } from '@wepublish/mail/api';
 import {
   canReceiveLetters,
@@ -634,10 +636,25 @@ export class MailSendJobService {
       const optionalData = await this.buildOptionalData(template, recipient);
 
       if (isLetter) {
+        // The words printed are the letter variant's (the template's own
+        // content columns are a stale pre-variant copy).
+        const variant = await findTemplateVariant(
+          this.prisma,
+          template.id,
+          MailChannel.letter
+        );
+
         await this.letterContext.sendLetter({
           mailTemplateId: template.id,
           recipient: recipient.user,
-          data: { user: recipient.user, optional: optionalData },
+          data: await this.mailContext.buildMailData({
+            recipient: recipient.user,
+            optionalData,
+            mode: 'send',
+            purlOrigin: 'letter',
+            mintJwt: !!variant && templateUsesJwt(variant),
+            mintPurl: !!variant && templateUsesPurl(variant),
+          }),
           print: {
             addressPosition: job.addressPosition,
             deliveryProduct: job.deliveryProduct,
@@ -854,7 +871,12 @@ export class MailSendJobService {
         layout: await this.letterContext.resolveLayout(variant.letterLayoutId),
         addressPosition: print.addressPosition,
         printMode: print.printMode,
-        data: { user: recipient.user, optional: optionalData },
+        data: await this.mailContext.buildMailData({
+          recipient: recipient.user,
+          optionalData,
+          mode: 'preview',
+          purlOrigin: 'letter',
+        }),
         recipient: toLetterAddress(recipient.user),
       });
 
@@ -867,12 +889,11 @@ export class MailSendJobService {
       };
     }
 
-    const data = {
-      user: recipient.user,
-      optional: optionalData,
-      jwt: await this.mailContext.jwtGenerator(recipient.user.id),
-      currentDate: new Date(),
-    };
+    const data = await this.mailContext.buildMailData({
+      recipient: recipient.user,
+      optionalData,
+      mode: 'preview',
+    });
     const composed = composeMail(
       {
         subject: variant.subject,
