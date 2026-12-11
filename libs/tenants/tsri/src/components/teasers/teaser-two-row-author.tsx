@@ -3,7 +3,6 @@ import { hasBlockStyle } from '@wepublish/block-content/website';
 import { BuilderTeaserProps } from '@wepublish/website/builder';
 import { allPass } from 'ramda';
 
-import { TsriTeaserType } from './tsri-base-teaser';
 import {
   TeaserAuthorImageWrapper,
   TeaserAuthors,
@@ -20,6 +19,7 @@ import {
   TeaserTitle,
   TsriTeaser,
 } from './tsri-teaser';
+import { TsriTeaserType } from './tsri-teaser-type';
 
 export const isTeaserTwoRowAuthor = allPass([
   ({ blockStyle }: BuilderTeaserProps) =>

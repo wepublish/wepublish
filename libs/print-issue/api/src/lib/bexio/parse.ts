@@ -6,15 +6,29 @@ import {
 
 /**
  * A bexio kind as the medium configures it (setting `printBexioKinds`): what
- * the lists call it, the word that marks it in bexio, and what must follow the
- * word — a period (a year or a date range) or one issue.
+ * the lists call it, the word that marks it in bexio, and what the word refers
+ * to:
+ * - `period`: the word starts a contact link's description, the invoice title
+ *   names the period (a year or a date range);
+ * - `issue`: the word starts an invoice position, the issue follows;
+ * - `group`: the word is the name of a bexio contact group; every contact
+ *   linked to a payer of that group receives each issue, invoice or not;
+ * - `groupInvoice`: the same, while the payer has an invoice of the last 12
+ *   months that bills more than single copies.
  */
 export type BexioKind = {
   id: string;
   label: string;
   word: string;
-  refersTo: 'period' | 'issue';
+  refersTo: 'period' | 'issue' | 'group' | 'groupInvoice';
 };
+
+export const BEXIO_KIND_REFERS_TO: BexioKind['refersTo'][] = [
+  'period',
+  'issue',
+  'group',
+  'groupInvoice',
+];
 
 /** Both ends included, as calendar days (YYYY-MM-DD). */
 export type BexioPeriod = { from: string; to: string };

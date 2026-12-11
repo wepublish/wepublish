@@ -3087,8 +3087,6 @@ export enum MailTemplateContext {
 }
 
 export type MailTemplateInput = {
-  /** Word documents (.docx) filled in with the same placeholders, converted to pdf and attached to every mail sent from this template, in this order. A printed letter carries them after its pages. Left out, the attachments stay as they are. */
-  attachmentIds?: InputMaybe<Array<Scalars['String']['input']>>;
   context?: InputMaybe<MailTemplateContext>;
   description?: InputMaybe<Scalars['String']['input']>;
   name: Scalars['String']['input'];
@@ -3111,9 +3109,9 @@ export type MailTemplateMemberPlanModel = {
 
 export type MailTemplateModel = {
   __typename?: 'MailTemplateModel';
-  /** Word documents (.docx) filled in with the same placeholders, converted to pdf and attached to every mail sent from this template, in this order. A printed letter carries them after its pages. */
+  /** The documents a send of the template on this channel carries, in their order: the version's own, or the email's for a letter that says what the email says and has none of its own. */
   attachmentIds: Array<Scalars['String']['output']>;
-  /** Title, or else the filename, of each attached document, in their order. For the template table. */
+  /** Title, or else the filename, of each document a send on this channel carries, in their order. For the template table. */
   attachmentNames: Array<Scalars['String']['output']>;
   /** The channels this template is written for, the email first. */
   channels: Array<MailChannel>;
@@ -3122,10 +3120,6 @@ export type MailTemplateModel = {
   /** @deprecated Use `variants`: a template has a body per channel. */
   htmlContent: Scalars['String']['output'];
   id: Scalars['String']['output'];
-  /** @deprecated Use the letter entry of `variants`. */
-  letterAppendixId?: Maybe<Scalars['String']['output']>;
-  /** Title, or else the filename, of the pdf printed after the letter pages. Null without one. */
-  letterAppendixName?: Maybe<Scalars['String']['output']>;
   /** @deprecated Use the letter entry of `variants`. */
   letterLayoutId?: Maybe<Scalars['String']['output']>;
   /** Name of the stationery the letter version is set on. Null for the default stationery and for a template without a letter version. */
@@ -3142,14 +3136,22 @@ export type MailTemplateModel = {
   variants: Array<MailTemplateVariantModel>;
 };
 
+
+export type MailTemplateModelAttachmentIdsArgs = {
+  channel?: MailChannel;
+};
+
+
+export type MailTemplateModelAttachmentNamesArgs = {
+  channel?: MailChannel;
+};
+
 export type MailTemplatePreviewInput = {
-  /** Attachments chosen on the draft, possibly not saved yet. */
+  /** Documents chosen on the draft, possibly not saved yet: attached to the email, printed after the letter. */
   attachmentIds?: InputMaybe<Array<Scalars['String']['input']>>;
   /** Mail type / context id, e.g. "renewal". */
   contextId: Scalars['String']['input'];
   htmlContent: Scalars['String']['input'];
-  /** Uploaded pdf printed after the letter pages, e.g. a QR-bill. */
-  letterAppendixId?: InputMaybe<Scalars['String']['input']>;
   /** Stationery to show a letter preview on; null for the default. */
   letterLayoutId?: InputMaybe<Scalars['String']['input']>;
   subject: Scalars['String']['input'];
@@ -3160,6 +3162,8 @@ export type MailTemplatePreviewInput = {
 
 export type MailTemplatePreviewModel = {
   __typename?: 'MailTemplatePreviewModel';
+  /** The draft's attachments, in their order. */
+  attachments: Array<MailSendPreviewAttachment>;
   html: Scalars['String']['output'];
   subject: Scalars['String']['output'];
   text?: Maybe<Scalars['String']['output']>;
@@ -3178,11 +3182,13 @@ export type MailTemplateSubscriptionOption = {
 };
 
 export type MailTemplateVariantInput = {
+  /** Uploaded documents that go with every send of this version, in this order: attached to an email, printed after the pages of a letter. A Word document (.docx) is filled in with the same placeholders and converted to pdf, a pdf goes as it is. Left out, the version's documents stay as they are. */
+  attachmentIds?: InputMaybe<Array<Scalars['String']['input']>>;
   channel: MailChannel;
   htmlContent: Scalars['String']['input'];
-  /** Uploaded pdf printed after the letter pages, e.g. a QR-bill. */
-  letterAppendixId?: InputMaybe<Scalars['String']['input']>;
   letterLayoutId?: InputMaybe<Scalars['String']['input']>;
+  /** Letter only, with `sameAsMail`: print the documents handed in here instead of the email's. Without it such a letter keeps none of its own. */
+  ownAttachments?: InputMaybe<Scalars['Boolean']['input']>;
   /** Letter only: take subject and body from the email version, which the template must have. The subject and body handed in are ignored. */
   sameAsMail?: InputMaybe<Scalars['Boolean']['input']>;
   subject: Scalars['String']['input'];
@@ -3192,13 +3198,15 @@ export type MailTemplateVariantInput = {
 /** What a template says on one channel. */
 export type MailTemplateVariantModel = {
   __typename?: 'MailTemplateVariantModel';
+  /** This version's own documents, in their order. What a send carries is the template's `attachmentIds` for the channel: a letter that says what the email says takes the email's unless `ownAttachments` is set. */
+  attachmentIds: Array<Scalars['String']['output']>;
   channel: MailChannel;
   htmlContent: Scalars['String']['output'];
   id: Scalars['String']['output'];
-  /** Letter only: uploaded pdf printed after the letter pages, e.g. a QR-bill. */
-  letterAppendixId?: Maybe<Scalars['String']['output']>;
   /** Letter only: stationery the letter is set on; null means the default. */
   letterLayoutId?: Maybe<Scalars['String']['output']>;
+  /** Letter only, and only read with `sameAsMail`: the letter prints its own documents instead of the email's. */
+  ownAttachments: Scalars['Boolean']['output'];
   /** Letter only: the letter says what the email says. Its own subject and body are empty then; sends read the email version. */
   sameAsMail: Scalars['Boolean']['output'];
   /** The email's subject line; for a letter the title its log entry carries. */
@@ -4127,7 +4135,7 @@ export type Mutation = {
   runPeriodicJobNow: PeriodicJob;
   /** This mutation sends a login link to the email if the user exists. Method will always return email address */
   sendJWTLogin: Scalars['String']['output'];
-  /** Manually send a mail template to a single user */
+  /** Manually send a mail template to a single user, as an email or a letter */
   sendMailTemplateToUser: MailSendJobModel;
   /** Sends a password reset email with a scoped JWT token. Always returns the email to prevent enumeration. */
   sendPasswordResetEmail: Scalars['String']['output'];
@@ -4757,6 +4765,7 @@ export type MutationCreatePaymentProviderSettingArgs = {
   bexio_invoiceMailByWePublish?: InputMaybe<Scalars['Boolean']['input']>;
   bexio_invoiceMailSubjectNewMembership?: InputMaybe<Scalars['String']['input']>;
   bexio_invoiceMailSubjectRenewalMembership?: InputMaybe<Scalars['String']['input']>;
+  bexio_invoiceTemplateAbroad?: InputMaybe<Scalars['String']['input']>;
   bexio_invoiceTemplateNewMembership?: InputMaybe<Scalars['String']['input']>;
   bexio_invoiceTemplateRenewalMembership?: InputMaybe<Scalars['String']['input']>;
   bexio_invoiceTitleNewMembership?: InputMaybe<Scalars['String']['input']>;
@@ -4906,6 +4915,8 @@ export type MutationCreateSubscriptionFlowArgs = {
 export type MutationCreateSubscriptionIntervalArgs = {
   daysAwayFromEnding?: InputMaybe<Scalars['Int']['input']>;
   event: SubscriptionEvent;
+  letterRepeatDays?: InputMaybe<Scalars['Int']['input']>;
+  mailRepeatDays?: InputMaybe<Scalars['Int']['input']>;
   mailTemplateId?: InputMaybe<Scalars['String']['input']>;
   sendAsLetter?: InputMaybe<Scalars['Boolean']['input']>;
   subscriptionFlowId: Scalars['String']['input'];
@@ -5567,6 +5578,7 @@ export type MutationSendJwtLoginArgs = {
 
 
 export type MutationSendMailTemplateToUserArgs = {
+  channel?: InputMaybe<MailChannel>;
   templateId: Scalars['String']['input'];
   userId: Scalars['String']['input'];
 };
@@ -6036,6 +6048,7 @@ export type MutationUpdatePaymentProviderSettingArgs = {
   bexio_invoiceMailByWePublish?: InputMaybe<Scalars['Boolean']['input']>;
   bexio_invoiceMailSubjectNewMembership?: InputMaybe<Scalars['String']['input']>;
   bexio_invoiceMailSubjectRenewalMembership?: InputMaybe<Scalars['String']['input']>;
+  bexio_invoiceTemplateAbroad?: InputMaybe<Scalars['String']['input']>;
   bexio_invoiceTemplateNewMembership?: InputMaybe<Scalars['String']['input']>;
   bexio_invoiceTemplateRenewalMembership?: InputMaybe<Scalars['String']['input']>;
   bexio_invoiceTitleNewMembership?: InputMaybe<Scalars['String']['input']>;
@@ -6184,6 +6197,8 @@ export type MutationUpdateSubscriptionFlowArgs = {
 export type MutationUpdateSubscriptionIntervalArgs = {
   daysAwayFromEnding?: InputMaybe<Scalars['Int']['input']>;
   id: Scalars['String']['input'];
+  letterRepeatDays?: InputMaybe<Scalars['Int']['input']>;
+  mailRepeatDays?: InputMaybe<Scalars['Int']['input']>;
   mailTemplateId?: InputMaybe<Scalars['String']['input']>;
   sendAsLetter?: InputMaybe<Scalars['Boolean']['input']>;
 };
@@ -7032,6 +7047,8 @@ export type PaymentProvider = {
   __typename?: 'PaymentProvider';
   id: Scalars['String']['output'];
   name?: Maybe<Scalars['String']['output']>;
+  /** Renewals are charged to the saved means of payment without the subscriber. Only then is there a charge that can fail, and with it the RENEWAL_FAILED message of a subscription flow. */
+  offSessionPayments: Scalars['Boolean']['output'];
 };
 
 export type PaymentProviderCustomer = {
@@ -8316,6 +8333,8 @@ export type Query = {
    *
    */
   settings: Array<Setting>;
+  /** Returns the published articles of a time range with only what a sitemap entry needs, in one cheap query. */
+  sitemapArticles: Array<SitemapArticle>;
   stats?: Maybe<Stats>;
   /** Returns a subscription by id. */
   subscription: PublicSubscription;
@@ -9218,6 +9237,14 @@ export type QuerySettingsArgs = {
 };
 
 
+export type QuerySitemapArticlesArgs = {
+  order?: InputMaybe<SortOrder>;
+  publishedFrom?: InputMaybe<Scalars['DateTime']['input']>;
+  publishedTo?: InputMaybe<Scalars['DateTime']['input']>;
+  take?: InputMaybe<Scalars['Int']['input']>;
+};
+
+
 export type QuerySubscriptionArgs = {
   id: Scalars['String']['input'];
 };
@@ -9797,7 +9824,6 @@ export enum SettingName {
   EmailQualityEvidenceWarnAfterDays = 'EMAIL_QUALITY_EVIDENCE_WARN_AFTER_DAYS',
   EmailQualityMinMailsForUnresponsive = 'EMAIL_QUALITY_MIN_MAILS_FOR_UNRESPONSIVE',
   EmailQualityUnresponsiveAfterDays = 'EMAIL_QUALITY_UNRESPONSIVE_AFTER_DAYS',
-  FeedPaywalledContent = 'FEED_PAYWALLED_CONTENT',
   MailProviderName = 'MAIL_PROVIDER_NAME',
   MakeActiveSubscribersApiPublic = 'MAKE_ACTIVE_SUBSCRIBERS_API_PUBLIC',
   MakeExpectedRevenueApiPublic = 'MAKE_EXPECTED_REVENUE_API_PUBLIC',
@@ -9835,6 +9861,7 @@ export type SettingPaymentProvider = SettingProvider & {
   bexio_invoiceMailByWePublish?: Maybe<Scalars['Boolean']['output']>;
   bexio_invoiceMailSubjectNewMembership?: Maybe<Scalars['String']['output']>;
   bexio_invoiceMailSubjectRenewalMembership?: Maybe<Scalars['String']['output']>;
+  bexio_invoiceTemplateAbroad?: Maybe<Scalars['String']['output']>;
   bexio_invoiceTemplateNewMembership?: Maybe<Scalars['String']['output']>;
   bexio_invoiceTemplateRenewalMembership?: Maybe<Scalars['String']['output']>;
   bexio_invoiceTitleNewMembership?: Maybe<Scalars['String']['output']>;
@@ -9967,6 +9994,31 @@ export type SettingTrackingPixelProvider = SettingProvider & {
 export type SingleEventFilter = {
   id: Scalars['String']['input'];
   source: Scalars['String']['input'];
+};
+
+export type SitemapArticle = {
+  __typename?: 'SitemapArticle';
+  id: Scalars['String']['output'];
+  latest: SitemapArticleRevision;
+  peerId?: Maybe<Scalars['String']['output']>;
+  publishedAt?: Maybe<Scalars['DateTime']['output']>;
+  slug?: Maybe<Scalars['String']['output']>;
+  tags: Array<SitemapTag>;
+  url: Scalars['String']['output'];
+};
+
+export type SitemapArticleRevision = {
+  __typename?: 'SitemapArticleRevision';
+  publishedAt?: Maybe<Scalars['DateTime']['output']>;
+  seoTitle?: Maybe<Scalars['String']['output']>;
+  socialMediaTitle?: Maybe<Scalars['String']['output']>;
+  title?: Maybe<Scalars['String']['output']>;
+};
+
+export type SitemapTag = {
+  __typename?: 'SitemapTag';
+  id: Scalars['String']['output'];
+  tag?: Maybe<Scalars['String']['output']>;
 };
 
 export enum SortOrder {
@@ -10291,6 +10343,10 @@ export type SubscriptionInterval = {
   daysAwayFromEnding?: Maybe<Scalars['Int']['output']>;
   event: SubscriptionEvent;
   id: Scalars['String']['output'];
+  /** RENEWAL_FAILED only: the letter about a renewal that keeps failing is repeated every so many days. Null sends it once per invoice. */
+  letterRepeatDays?: Maybe<Scalars['Int']['output']>;
+  /** RENEWAL_FAILED only: the email about a renewal that keeps failing is repeated every so many days. Null sends it once per invoice. */
+  mailRepeatDays?: Maybe<Scalars['Int']['output']>;
   mailTemplate?: Maybe<MailTemplateRef>;
   /** Users in letter mode get this event printed instead of mailed. */
   sendAsLetter: Scalars['Boolean']['output'];

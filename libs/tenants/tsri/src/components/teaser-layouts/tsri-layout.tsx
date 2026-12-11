@@ -35,6 +35,7 @@ export enum TsriLayoutType {
 
   // dossier layouts
   Dossier = 'Dossier',
+  DossierImages = 'DossierImages',
 }
 
 export const TeaserLayoutWrapper = styled('div')`

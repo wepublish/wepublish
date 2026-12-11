@@ -9,6 +9,7 @@ query PaymentProviderSettings {
     bexio_invoiceMailSubjectRenewalMembership
     bexio_invoiceTemplateNewMembership
     bexio_invoiceTemplateRenewalMembership
+    bexio_invoiceTemplateAbroad
     bexio_invoiceTitleNewMembership
     bexio_invoiceTitleRenewalMembership
     bexio_markInvoiceAsOpen
@@ -51,6 +52,7 @@ mutation UpdatePaymentProviderSetting(
   $bexio_invoiceMailSubjectRenewalMembership: String
   $bexio_invoiceTemplateNewMembership: String
   $bexio_invoiceTemplateRenewalMembership: String
+  $bexio_invoiceTemplateAbroad: String
   $bexio_invoiceTitleNewMembership: String
   $bexio_invoiceTitleRenewalMembership: String
   $bexio_markInvoiceAsOpen: Boolean
@@ -83,6 +85,7 @@ mutation UpdatePaymentProviderSetting(
     bexio_invoiceMailSubjectRenewalMembership: $bexio_invoiceMailSubjectRenewalMembership
     bexio_invoiceTemplateNewMembership: $bexio_invoiceTemplateNewMembership
     bexio_invoiceTemplateRenewalMembership: $bexio_invoiceTemplateRenewalMembership
+    bexio_invoiceTemplateAbroad: $bexio_invoiceTemplateAbroad
     bexio_invoiceTitleNewMembership: $bexio_invoiceTitleNewMembership
     bexio_invoiceTitleRenewalMembership: $bexio_invoiceTitleRenewalMembership
     bexio_markInvoiceAsOpen: $bexio_markInvoiceAsOpen
@@ -112,6 +115,7 @@ mutation UpdatePaymentProviderSetting(
     bexio_invoiceMailSubjectRenewalMembership
     bexio_invoiceTemplateNewMembership
     bexio_invoiceTemplateRenewalMembership
+    bexio_invoiceTemplateAbroad
     bexio_invoiceTitleNewMembership
     bexio_invoiceTitleRenewalMembership
     bexio_markInvoiceAsOpen

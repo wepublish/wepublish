@@ -67,10 +67,6 @@ const settingsOptions = (
       ],
     },
     {
-      title: 'settingList.feeds',
-      fields: [SettingName.FeedPaywalledContent],
-    },
-    {
       title: 'settingList.printIssues',
       span: 'full',
       hidden: !printExport,

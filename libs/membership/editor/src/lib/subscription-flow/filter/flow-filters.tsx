@@ -219,13 +219,6 @@ export function FlowFilters({
         />
       </Field>
 
-      {/* A flow for all plans may leave conditions open. */}
-      {!memberPlan && (
-        <OpenConditionsHint>
-          {t('subscriptionFlow.openConditionsHint')}
-        </OpenConditionsHint>
-      )}
-
       {legacyFilter && (
         <Field>
           <FieldLabel id={legacyLabelId}>
@@ -254,6 +247,15 @@ export function FlowFilters({
           </TextField>
           <FormHelperText>{t('subscriptionFlow.legacyHint')}</FormHelperText>
         </Field>
+      )}
+
+      {/* A flow for all plans may leave conditions open; after the legacy
+          field, which the hint speaks of too. */}
+      {!memberPlan && (
+        <OpenConditionsHint>
+          {t('subscriptionFlow.openConditionsHint')}
+          {legacyFilter && ` ${t('subscriptionFlow.openConditionsLegacyHint')}`}
+        </OpenConditionsHint>
       )}
 
       {createNewFlow && (

@@ -42,6 +42,7 @@ export function UserEditForm({ userId }: UserEditFormProps) {
     ];
   const user = useEditForm(view, {
     title: 'userCreateOrEditView.editTitle',
+    collab: { resource: 'user', id: userId },
     titleParams: userTitleParams,
     subtitle:
       managed ? t('userCreateOrEditView.managedByWepublishLogin') : undefined,

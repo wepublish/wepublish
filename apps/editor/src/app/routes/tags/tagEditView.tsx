@@ -33,6 +33,7 @@ export const TagEditForm = ({ id, type }: TagEditFormProps) => {
   const [updateTag] = useMutation(UpdateTagDocument);
   const tag = useEditForm(tagView, {
     title: 'tags.overview.editTag',
+    collab: { resource: 'tag', id },
     titleParams: tagTitleParams,
     paths: tagPaths(type),
     writePermissions: WRITE_PERMISSIONS,

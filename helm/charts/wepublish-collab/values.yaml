@@ -1,0 +1,40 @@
+deployment:
+  imagePullPolicy: Always
+  imagePullSecret:
+
+host: ""
+
+# Routing configuration
+# Set routingType to "ingress" (default) or "route" (for OpenShift)
+routing:
+  type: ingress  # Options: "ingress" or "route"
+  ingress:
+    enabled: true
+    className: ""
+    annotations: {}
+    tls: []
+  route:
+    enabled: false
+    annotations: {}
+    tls:
+      enabled: true
+      termination: edge  # Options: edge, passthrough, reencrypt
+      insecureEdgeTerminationPolicy: Redirect  # Options: Redirect, Allow, None
+
+collab:
+  image: ghcr.io/wepublish/collab:master
+  # API_URL (required, here or in envFromSecretRefName): API base URL, {tenant} is replaced by the path's tenant
+  # e.g. API_URL: 'http://{tenant}-app-wepublish-api'
+  env: {}
+  dynamicEnv: {}
+  envFromSecretRefName:
+  properties: {}
+  resources:
+    requests:
+      cpu: 25m
+      memory: 128Mi
+    limits:
+      cpu: 300m
+      memory: 256Mi
+
+labels: {}

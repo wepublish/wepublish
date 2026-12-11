@@ -49,6 +49,7 @@ the schema and generated types flow downstream from it.
 | `api-example` | The GraphQL API deployable. **`apps/api-example/schema-v2.graphql` is the generated schema** that codegen reads. |
 | `editor` | The admin SPA (React Router v6) |
 | `media` | Media/image server |
+| `collab` | Websocket server for collaborative editor forms (Y.js rooms, presence); logic in `libs/collaboration/api` |
 | `website-example` | Reference tenant site |
 | ~20 tenant sites | `bajour`, `tsri`, `hauptstadt`, `onlinereports`, `zwoelf`, … — Next.js 16 (Pages Router) sites. Pages, `_app`, feeds and `public/` live here; the tenant's look lives in `libs/tenants/<tenant>` |
 | TanStack Start tenants | `cultur`, `factuel`, `fazetten`, `flimmer`, `ganzgraz`, `glocal`, `gruppetto`, `mannschaft`, `munotgloeggli`, `website-example`, `wnti` — Vite + nitro, `src/routes/`; recognisable by `vite.config.mts`. Both frameworks coexist; see [tanstack-start-migration.md](tanstack-start-migration.md). |

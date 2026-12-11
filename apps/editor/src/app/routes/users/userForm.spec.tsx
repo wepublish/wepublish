@@ -217,10 +217,7 @@ const routes = {
   '/users/edit/:id': <UserEditView />,
 };
 
-const renderEdit = (
-  user: FullUserFragment = stored,
-  features: string[] = []
-) =>
+const renderEdit = (user: FullUserFragment = stored, features: string[] = []) =>
   renderFormRoutes(routes, {
     route: `/users/edit/${user.id}`,
     wrapper: Admin,
@@ -393,8 +390,9 @@ describe('user form', () => {
       })
     ).toBeInTheDocument();
     expect(
-      formSectionOf('userMail.title').getByRole('combobox', {
-        name: 'userMail.selectTemplate',
+      // The template chooser: a field that opens the template table.
+      formSectionOf('userMail.title').getByRole('button', {
+        name: 'mailSend.templateFor.mail: userMail.selectTemplate',
       })
     ).toBeInTheDocument();
 
@@ -414,6 +412,25 @@ describe('user form', () => {
     expect(
       access.queryByLabelText(/^userCreateOrEditView\.password/)
     ).not.toBeInTheDocument();
+  });
+
+  it('gives the subscriptions and the mails the whole page below the columns', async () => {
+    renderEdit();
+
+    await waitFor(() => expect(name()).toHaveValue('Muster'));
+
+    const userData = screen.getByRole('region', {
+      name: 'userCreateOrEditView.userDataTitle',
+    });
+    const subscriptions = screen.getByRole('region', {
+      name: 'userCreateOrEditView.subscriptionsHeader',
+    });
+    const mails = screen.getByRole('region', { name: 'userMail.title' });
+    const below = subscriptions.closest('[data-placement="below"]');
+
+    expect(below).not.toBeNull();
+    expect(mails.closest('[data-placement="below"]')).toBe(below);
+    expect(userData.closest('[data-placement="below"]')).toBeNull();
   });
 
   it('shows an account managed by the We.Publish login read-only, without access and roles', async () => {
@@ -485,7 +502,9 @@ describe('user form', () => {
     renderCreate();
 
     expect(
-      screen.getByRole('heading', { name: 'userCreateOrEditView.createNewUser' })
+      screen.getByRole('heading', {
+        name: 'userCreateOrEditView.createNewUser',
+      })
     ).toBeInTheDocument();
     expect(
       screen.getByRole('checkbox', { name: /^userCreateOrEditView\.active/ })

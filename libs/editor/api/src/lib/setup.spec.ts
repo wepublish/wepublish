@@ -16,9 +16,11 @@ const withSettingsElement = (settings: Record<string, unknown>) => {
 
 describe('getSettings', () => {
   const originalApiUrl = process.env.API_URL;
+  const originalCollabUrl = process.env.COLLAB_URL;
 
   afterEach(() => {
     process.env.API_URL = originalApiUrl;
+    process.env.COLLAB_URL = originalCollabUrl;
     document.getElementById('settings')?.remove();
   });
 
@@ -48,5 +50,33 @@ describe('getSettings', () => {
     const { getSettings } = await importSetup();
 
     expect(getSettings().apiURL).toBe('http://localhost:4000');
+  });
+
+  it('reads the collaboration server from the page', async () => {
+    const remove = withSettingsElement({
+      apiURL: 'https://api.example.org',
+      collabURL: 'wss://collab.example.org',
+    });
+
+    const { getSettings } = await importSetup();
+
+    expect(getSettings().collabURL).toBe('wss://collab.example.org');
+    remove();
+  });
+
+  it('falls back to the collaboration server of the dev server', async () => {
+    process.env.COLLAB_URL = 'ws://localhost:4301';
+
+    const { getSettings } = await importSetup();
+
+    expect(getSettings().collabURL).toBe('ws://localhost:4301');
+  });
+
+  it('falls back to the local collaboration server', async () => {
+    delete process.env.COLLAB_URL;
+
+    const { getSettings } = await importSetup();
+
+    expect(getSettings().collabURL).toBe('ws://localhost:4300/local');
   });
 });

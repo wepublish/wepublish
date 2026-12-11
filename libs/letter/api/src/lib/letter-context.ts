@@ -44,9 +44,7 @@ export interface LetterContextProps {
   letterProvider: BaseLetterProvider;
   prisma: PrismaClient;
   pdfRenderer: PdfRenderer;
-  /** Where an uploaded document can be downloaded, for letter appendices. */
-  documentUrl?: (documentId: string) => Promise<string>;
-  /** Renders the Word documents attached to a template. */
+  /** Renders the documents attached to a version of a template. */
   attachmentRenderer?: MailAttachmentRenderer;
 }
 
@@ -59,11 +57,11 @@ export interface RenderLetterProps {
   recipient: LetterAddress;
   /** Stationery to print on; none prints the bare sheet. */
   layout?: LetterLayoutContent | null;
-  /** Duplex printing needs the appendix to start on an odd page. */
+  /** Duplex printing starts every document on a sheet of its own. */
   printMode?: LetterPrintMode;
   /**
-   * A document printed after the letter, e.g. the payment provider's invoice
-   * with its payment slip. Takes the place of the template's static appendix.
+   * A document printed last, after the letter and the template's own
+   * documents, e.g. the payment provider's invoice with its payment slip.
    */
   attachment?: LetterAttachment;
 }
@@ -114,17 +112,12 @@ export class LetterContext implements LetterSender {
   letterProvider: BaseLetterProvider;
   prisma: PrismaClient;
   pdfRenderer: PdfRenderer;
-  private readonly documentUrl?: LetterContextProps['documentUrl'];
   private readonly attachmentRenderer?: MailAttachmentRenderer;
-  // Uploaded documents never change under their id, so one download serves
-  // every letter of a send job.
-  private readonly appendices = new Map<string, Promise<Buffer>>();
 
   constructor(props: LetterContextProps) {
     this.letterProvider = props.letterProvider;
     this.prisma = props.prisma;
     this.pdfRenderer = props.pdfRenderer;
-    this.documentUrl = props.documentUrl;
     this.attachmentRenderer = props.attachmentRenderer;
   }
 
@@ -264,7 +257,6 @@ export class LetterContext implements LetterSender {
         layout,
       })
     );
-    const appendixId = template.letterAppendixId;
 
     for (const document of await this.renderAttachments(
       template.attachmentIds ?? [],
@@ -278,35 +270,21 @@ export class LetterContext implements LetterSender {
       });
     }
 
-    if (!attachment && !appendixId) {
+    if (!attachment) {
       return letter;
     }
 
-    // Both carry a payment slip, which is only posted within Switzerland.
+    // The provider's document carries a payment slip, which is only posted
+    // within Switzerland. The template's own documents go everywhere.
     if (recipient.country !== PAYMENT_SLIP_COUNTRY) {
       this.logger.warn(
-        `${
-          attachment ?
-            `Document <${attachment.name}>`
-          : `Letter appendix <${appendixId}>`
-        } left out for a recipient in ${recipient.country}`
+        `Document <${attachment.name}> left out for a recipient in ${recipient.country}`
       );
 
       return letter;
     }
 
-    // The provider's own document, with its per-invoice payment slip, takes
-    // the place of the static one.
-    const appendix =
-      attachment ? attachment.content
-      : appendixId ? await this.loadAppendix(appendixId)
-      : null;
-
-    if (!appendix) {
-      return letter;
-    }
-
-    return appendPdf(letter, appendix, {
+    return appendPdf(letter, attachment.content, {
       padToOddPage: printMode === LetterPrintMode.duplex,
     });
   }
@@ -326,42 +304,6 @@ export class LetterContext implements LetterSender {
     }
 
     return this.attachmentRenderer.render(documentIds, data);
-  }
-
-  private loadAppendix(documentId: string): Promise<Buffer> {
-    let appendix = this.appendices.get(documentId);
-
-    if (!appendix) {
-      appendix = this.downloadAppendix(documentId);
-      // A failed download is retried by the next letter, not cached.
-      appendix.catch(() => this.appendices.delete(documentId));
-      this.appendices.set(documentId, appendix);
-    }
-
-    return appendix;
-  }
-
-  private async downloadAppendix(documentId: string): Promise<Buffer> {
-    if (!this.documentUrl) {
-      throw new Error('Letter appendices need a document storage');
-    }
-
-    const url = await this.documentUrl(documentId);
-    const response = await fetch(url);
-
-    if (!response.ok) {
-      throw new Error(
-        `Letter appendix <${documentId}> could not be downloaded: ${response.status}`
-      );
-    }
-
-    const file = Buffer.from(await response.arrayBuffer());
-
-    if (file.subarray(0, 5).toString() !== '%PDF-') {
-      throw new Error(`Letter appendix <${documentId}> is not a pdf`);
-    }
-
-    return file;
   }
 
   /**
@@ -422,8 +364,7 @@ export class LetterContext implements LetterSender {
     const print = props.print ?? (await this.resolvePrintDefaults());
 
     // The words on paper are the letter variant's; the email of the same
-    // template is another text. The attachments are the template's, shared
-    // by both.
+    // template is another text, with documents of its own.
     const template = await requireTemplateVariant(
       this.prisma,
       props.mailTemplateId,
@@ -434,10 +375,10 @@ export class LetterContext implements LetterSender {
       const file = await this.renderLetter({
         template: {
           htmlContent: template.htmlContent,
-          letterAppendixId: template.letterAppendixId,
           attachmentIds: await loadAttachmentIds(
             this.prisma,
-            props.mailTemplateId
+            props.mailTemplateId,
+            MailChannel.letter
           ),
         },
         addressPosition: print.addressPosition,
