@@ -9,8 +9,7 @@ describe('testMailInput', () => {
         subject: 'Test-E-Mail',
         htmlContent: '<p>Hallo</p>',
         textContent: 'Hallo',
-        letterLayoutId: null,
-        letterAppendixId: 'qr-bill',
+        letterLayoutId: 'layout-1',
       })
     ).toEqual({
       contextId: 'account',

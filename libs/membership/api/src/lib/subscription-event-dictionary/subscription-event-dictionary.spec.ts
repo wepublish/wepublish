@@ -781,6 +781,44 @@ describe('SubscriptionEventDictionary', () => {
       ).toBe(false);
     });
 
+    it('carries how often a failed renewal is repeated on each channel', async () => {
+      prismaMock.subscriptionFlow.findMany!.mockResolvedValue([
+        {
+          ...defaultFlow,
+          intervals: [
+            {
+              id: 'default-interval-3',
+              event: SubscriptionEvent.RENEWAL_FAILED,
+              daysAwayFromEnding: null,
+              mailTemplate: { id: 'default-RENEWAL_FAILED' },
+              sendAsLetter: true,
+              mailRepeatDays: 7,
+              letterRepeatDays: null,
+            },
+          ],
+        },
+      ]);
+
+      const actions = await new SubscriptionEventDictionary(
+        prismaMock as any
+      ).getActionsForSubscriptions({
+        memberplanId: 'plan-1',
+        periodicity: PaymentPeriodicity.monthly,
+        paymentMethodId: 'payrexx',
+        autorenwal: true,
+        legacy: false,
+        events: [SubscriptionEvent.RENEWAL_FAILED],
+      });
+
+      expect(actions).toEqual([
+        expect.objectContaining({
+          type: SubscriptionEvent.RENEWAL_FAILED,
+          mailRepeatDays: 7,
+          letterRepeatDays: null,
+        }),
+      ]);
+    });
+
     it('tells which template an event uses and whether it prints', async () => {
       prismaMock.subscriptionFlow
         .findFirst!.mockResolvedValueOnce(null)

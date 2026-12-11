@@ -21,6 +21,7 @@ const invoice: FullPaymentMethodFragment = {
     __typename: 'PaymentProvider',
     id: 'bexio',
     name: 'Bexio',
+    offSessionPayments: false,
   },
   description: 'Pay by invoice',
   active: true,

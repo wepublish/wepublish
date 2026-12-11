@@ -60,6 +60,7 @@ export const paymentSettingView = formView(paymentSettingSchema, {
           'bexio_invoiceTemplateNewMembership',
           'bexio_invoiceTemplateRenewalMembership',
         ],
+        'bexio_invoiceTemplateAbroad',
         [
           'bexio_invoiceTitleNewMembership',
           'bexio_invoiceTitleRenewalMembership',

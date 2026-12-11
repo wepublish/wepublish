@@ -15,6 +15,8 @@ export type BexioClient = {
   contacts(): Promise<Map<number, BexioContact>>;
   countries(): Promise<Map<number, string>>;
   salutations(): Promise<Map<number, string>>;
+  /** the contact groups («Kontaktgruppen») by id; empty without the right to read them */
+  contactGroups(): Promise<Map<number, string>>;
 };
 
 export type BexioPosition = {
@@ -258,5 +260,6 @@ export function createBexioClient({
 
     countries: () => lookup('/2.0/country'),
     salutations: () => lookup('/2.0/salutation'),
+    contactGroups: () => lookup('/2.0/contact_group'),
   };
 }

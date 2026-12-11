@@ -92,11 +92,9 @@ describe('MailController', () => {
         update: vi.fn(),
         count: vi.fn(),
       },
-      mailTemplate: {
-        findUnique: vi.fn(async () => ({ attachments: [] })),
-      },
       mailTemplateVariant: {
         findUnique: vi.fn(),
+        findMany: vi.fn(async () => []),
       },
       user: {
         findUnique: vi.fn(),

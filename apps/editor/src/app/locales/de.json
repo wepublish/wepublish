@@ -1681,13 +1681,18 @@
         "preview": "Email Vorschau",
         "sendTest": "Test senden",
         "previewLetter": "Brief Vorschau",
-        "letterAppendix": "Zusatzseiten (PDF)",
-        "letterAppendixNone": "Keine",
-        "letterAppendixHelp": "Die Seiten werden dem Brief am Ende hinzugefügt. Wähle aus den PDF-Dateien, die unter «Dokumente» hochgeladen wurden.",
-        "attachments": "Anhänge (Word)",
-        "attachmentsHelp": "Word-Dokumente (.docx) aus «Dokumente», höchstens 5 und zusammen 15 MB. Sie werden mit denselben Platzhaltern wie die E-Mail ausgefüllt (im Text und in Link-Adressen, nicht in Feldfunktionen), als PDF angehängt und in dieser Reihenfolge mit jeder E-Mail dieser Vorlage versandt, auch mit automatischen Abo-E-Mails. System-E-Mails (Login, Passwort) können keine Anhänge haben. Ein Brief druckt sie nach seinen Seiten (A4). Lässt sich ein Anhang nicht erstellen, wird die E-Mail nicht versandt. Ein persönliches Dokument wird für jeden Empfänger einzeln umgewandelt, und PDF-Anhänge lassen E-Mails eher im Spam landen: lieber wenige und kleine. Benötigt Gotenberg als PDF-Renderer.",
+        "attachments": "Anhänge",
+        "attachmentsHelp": "Word-Dokumente (.docx) und PDF aus «Dokumente», höchstens 5 und zusammen 15 MB. Sie werden in dieser Reihenfolge mit jeder E-Mail dieser Vorlage versandt, auch mit automatischen Abo-E-Mails. Ein Word-Dokument wird mit denselben Platzhaltern wie die E-Mail ausgefüllt (im Text und in Link-Adressen, nicht in Feldfunktionen) und als PDF angehängt; dafür braucht es Gotenberg als PDF-Renderer. Ein PDF wird unverändert angehängt. System-E-Mails (Login, Passwort) können keine Anhänge haben. Lässt sich ein Anhang nicht erstellen, wird die E-Mail nicht versandt. Ein persönliches Dokument wird für jeden Empfänger einzeln umgewandelt, und PDF-Anhänge lassen E-Mails eher im Spam landen: lieber wenige und kleine.",
         "attachmentsNone": "Keine",
-        "attachmentsNoDocuments": "Keine Word-Dokumente (.docx) unter «Dokumente»",
+        "attachmentsNoDocuments": "Keine Word-Dokumente (.docx) oder PDF unter «Dokumente»",
+        "attachmentTypes": {
+          "word": "Word",
+          "pdf": "PDF"
+        },
+        "letterPages": "Zusatzseiten",
+        "letterPagesHelp": "Word-Dokumente (.docx) und PDF aus «Dokumente», höchstens 5 und zusammen 15 MB. Der Brief druckt sie in dieser Reihenfolge nach seinen Seiten (A4), an jede Adresse, auch im Ausland. Ein Word-Dokument wird mit denselben Platzhaltern wie der Brief ausgefüllt; dafür braucht es Gotenberg als PDF-Renderer. Ein PDF wird unverändert gedruckt. Lässt sich eine Zusatzseite nicht erstellen, wird der Brief nicht versandt.",
+        "letterPagesOwn": "Eigene Zusatzseiten",
+        "letterPagesFromMail": "Der Brief druckt die Anhänge der E-Mail. Mit «Eigene Zusatzseiten» erhält er andere, oder keine.",
         "letterPreviewTitle": "Briefvorschau",
         "selectMailType": "Bitte zuerst einen Verwendungszweck wählen.",
         "selectMailTypePlaceholder": "Verwendungszweck wählen …",
@@ -1992,6 +1997,20 @@
       },
       "channels": "Zustellkanäle",
       "noLetterVersion": "Diese Vorlage hat keine Brief-Version. Füge sie in der Vorlage hinzu, damit Personen mit Zustellkanal Brief diese Mitteilung gedruckt bekommen; bis dahin erhalten sie die E-Mail.",
+      "repeat": {
+        "group": "Wiederholung der Mitteilung",
+        "mode": "Einmal oder wiederholt",
+        "once": "Nur einmal",
+        "repeated": "Wiederholen",
+        "every": "alle",
+        "days": "Tage",
+        "daysLabel": "Tage zwischen zwei Mitteilungen",
+        "hint": "Die Abbuchung wird jede Nacht erneut versucht, bis die Rechnung bezahlt oder das Abo deaktiviert ist. Hier legst du pro Zustellkanal fest, in welchem Abstand die Mitteilung dazu erneut rausgeht. «Nur einmal» heisst: eine Mitteilung pro Rechnung. «Alle 1 Tage» heisst: jede Nacht."
+      },
+      "autoCharge": {
+        "none": "Wird in diesem Ablauf nie verschickt: Keine seiner Zahlungsmethoden bucht Verlängerungen automatisch ab. Das steuert der Schalter «Off-Session-Zahlungen» beim Zahlungsanbieter (Integrationen).",
+        "some": "Geht nur an Abos mit automatischer Abbuchung (d. h. «Off-Session-Zahlungen» beim Zahlungsanbieter aktiviert)."
+      },
       "sendAsLetterHint": "Die E-Mail geht immer raus. Ist Brief angewählt, bekommen Personen mit Zustellkanal Brief diese Mitteilung gedruckt statt per E-Mail.",
       "noMailSentSelectNow": "Keine E-Mail senden"
     },
@@ -2756,7 +2775,13 @@
         "toMail_one": "{{count}} zu E-Mail",
         "toMail_other": "{{count}} zu E-Mail",
         "removed_one": "{{count}} entfernt",
-        "removed_other": "{{count}} entfernt"
+        "removed_other": "{{count}} entfernt",
+        "polled_one": "{{count}} abgefragt",
+        "polled_other": "{{count}} abgefragt",
+        "canceled_one": "{{count}} storniert",
+        "canceled_other": "{{count}} storniert",
+        "resynced_one": "{{count}} neu abgeglichen",
+        "resynced_other": "{{count}} neu abgeglichen"
       },
       "stepProblems": "Erledigt, aber nicht jeder Schritt lief rund.",
       "stepStatus": {
@@ -3016,7 +3041,6 @@
         "guestCommenting": "Erlaube Gastbesuchern (nicht eingeloggt), Kommentare zu schreiben und zu veröffentlichen.",
         "guestCommentRating": "Erlaube (nicht eingeloggten) Gastbesuchern, die Kommentare anderer Personen zu bewerten.",
         "guestPollVote": "Erlaube Gastbesuchern (nicht eingeloggt), an Umfragen teilzunehmen.",
-        "invoiceReminders": "Wie oft der Benutzer daran erinnert wird, das Abonnement zu bezahlen (einmal pro Tag).",
         "loginCodeEnabled": "Erlaubt das Anmelden mit persönlichen Login-Codes aus E-Mails und Briefen ({{purl}}, {{purlCode}}, {{purlQr}}). Ausgeschaltet bleiben diese Platzhalter leer, es werden keine Codes ausgestellt und die Login-Seite bietet die Anmeldung mit Code nicht an. Login-Links per E-Mail ({{jwt}}) sind davon nicht betroffen und funktionieren immer.",
         "loginCodeMaxUses": "Wie oft ein persönlicher Login-Code (z. B. aus einem Brief, {{purl}}) verwendet werden darf, bevor er erlischt. Standard: 5.",
         "loginCodeValidDays": "Wie viele Tage ein persönlicher Login-Code gültig bleibt. Standard: 90.",
@@ -3068,7 +3092,7 @@
         "passwordToken": "Wie lange der E-Mail-Link zum Zurücksetzen des Passworts gültig bleibt, in Minuten (60 = 1 Stunde, 1440 = 1 Tag).",
         "peerToken": "Wie lange beim Laden von Artikeln auf Partnermedien (Peers) gewartet wird, in Millisekunden (1000 = 1 Sekunde). Danach wird die Anfrage abgebrochen.",
         "printExportDefaults": "Womit eine neue Druckausgabe startet. Pro Ausgabe anpassbar; jede Lieferung behält die Optionen, mit denen sie berechnet wurde.",
-        "printBexioKinds": "Woran die Druckliste Bestellungen in bexio erkennt. «Zeitraum»: das Stichwort steht in der Beschreibung der Kontaktverknüpfung (z. B. «NW Geschenkabo»), der Zeitraum im Titel der Rechnung (Jahr «2027» oder «15.03.2026–14.03.2027»); jede verknüpfte Person erhält ein Exemplar. «Ausgabe»: das Stichwort steht am Anfang einer Rechnungsposition, gefolgt von der Ausgabe (z. B. «Einzelheft 6.26»); die Menge der Position zählt."
+        "printBexioKinds": "Woran die Druckliste Bestellungen in bexio erkennt. «Zeitraum»: das Stichwort steht in der Beschreibung der Kontaktverknüpfung (z. B. «NW Geschenkabo»), der Zeitraum im Titel der Rechnung (Jahr «2027» oder «15.03.2026–14.03.2027»); jede verknüpfte Person erhält ein Exemplar. «Ausgabe»: das Stichwort steht am Anfang einer Rechnungsposition, gefolgt von der Ausgabe (z. B. «Einzelheft 6.26»); die Menge der Position zählt. «Kontaktgruppe»: das Stichwort ist der Name der bexio-Kontaktgruppe der Zahlenden (z. B. «NW Broker»); jeder mit ihnen verknüpfte Kontakt erhält von jeder Ausgabe ein Exemplar, auch ohne Rechnung, bis die Verknüpfung gelöscht wird. «Kontaktgruppe mit Rechnung»: dasselbe, solange die zahlende Person eine nicht stornierte Rechnung aus den 12 Monaten vor dem Versandtag hat, die mehr als Einzelhefte verrechnet (z. B. «NW Abo Schenker:in»)."
       },
       "printExportDefaults": "Druckliste: Standard-Optionen",
       "printBexioKinds": "bexio-Bezugsarten",
@@ -3143,6 +3167,7 @@
       "allPlansFlowDescription": "Dieser Ablauf ersetzt den Standard-Ablauf vollständig für die Abos aller Abo-Pläne, welche zu den weiter unten definierten Filterkriterien passen. Hat ein Abo-Plan für solche Abos einen eigenen Ablauf, geht dieser vor.",
       "inactiveNotice": "Dieser Ablauf ist ausgeschaltet. Seine Abos erhalten die Mitteilungen des nächsten passenden Ablaufs.",
       "openConditionsHint": "Ein leeres Feld schränkt nicht ein: Der Ablauf gilt dann für jeden Wert. Mindestens ein Feld muss ausgefüllt sein.",
+      "openConditionsLegacyHint": "Auch «Nur Altabos» oder «Ohne Altabos» genügt.",
       "planFlowDescriptionFor": "Dieser Ablauf ersetzt den Standard-Ablauf vollständig für die Abos des Abo-Plans «{{memberPlan}}», welche zu den weiter unten definierten Filterkriterien passen.",
       "noFallback": "Ereignisse ohne Vorlage verschicken nichts – der Standard-Ablauf springt nicht ein.",
       "notFound": "Diesen Ablauf gibt es nicht (mehr).",
@@ -3217,7 +3242,7 @@
         },
         "renewal_failed": {
           "short": "Abbuchung hat nicht geklappt.",
-          "description": "Geht raus, wenn die automatische Abbuchung bei der Verlängerung nicht klappt – etwa bei abgelaufener Kreditkarte, fehlenden Zahlungsdaten oder wenn die Zahlung eine Bestätigung der Person braucht.",
+          "description": "Geht raus, wenn die automatische Abbuchung bei der Verlängerung nicht klappt – etwa bei abgelaufener Kreditkarte, fehlenden Zahlungsdaten oder wenn die Zahlung eine Bestätigung der Person braucht. Betrifft nur Zahlungsmethoden, deren Zahlungsanbieter «Off-Session-Zahlungen» aktiviert hat; bei allen anderen (etwa Rechnung) wird nie abgebucht und diese Mitteilung nie verschickt. Die Abbuchung wird jede Nacht erneut versucht; wie oft die Mitteilung dabei wiederholt wird, stellst du pro Zustellkanal ein.",
           "example": "«Deine Zahlung hat nicht funktioniert – bitte prüfe dein Zahlungsmittel.»"
         },
         "deactivation_by_user": {
@@ -4322,6 +4347,7 @@
         "bexioAccountId": "Bexio-Konto-ID",
         "bexioInvoiceTemplateNewMembership": "Rechnungsvorlage (Neue Mitgliedschaft)",
         "bexioInvoiceTemplateRenewalMembership": "Rechnungsvorlage (Mitgliedschafts-Erneuerung)",
+        "bexioInvoiceTemplateAbroad": "Rechnungsvorlage (Empfänger:innen im Ausland)",
         "bexioInvoiceMailSubjectNewMembership": "Rechnungs-E-Mail-Betreff (Neue Mitgliedschaft)",
         "bexioInvoiceMailSubjectRenewalMembership": "Rechnungs-E-Mail-Betreff (Mitgliedschafts-Erneuerung)",
         "bexioInvoiceMailBodyNewMembership": "Rechnungs-E-Mail-Inhalt (Neue Mitgliedschaft)",
@@ -4331,7 +4357,7 @@
         "bexioInvoiceTitleNewMembership": "Rechnungstitel (Neue Mitgliedschaft)",
         "bexioInvoiceTitleRenewalMembership": "Rechnungstitel (Mitgliedschafts-Erneuerung)",
         "typeInfo": "Der Zahlungsdienst, mit dem diese Integration verbunden ist. Er wird beim Anlegen festgelegt und lässt sich nicht ändern.",
-        "offSessionPaymentsInfo": "Wenn aktiv, bucht We.Publish Abo-Verlängerungen automatisch über die gespeicherte Zahlungsart ab, ohne dass erneut bezahlt werden muss. Nur aktivieren, wenn der Anbieter wiederkehrende Zahlungen unterstützt.",
+        "offSessionPaymentsInfo": "Wenn aktiv, bucht We.Publish Abo-Verlängerungen automatisch über die gespeicherte Zahlungsart ab, ohne dass erneut bezahlt werden muss. Nur aktivieren, wenn der Anbieter wiederkehrende Zahlungen unterstützt. Nur mit diesem Schalter gibt es eine Abbuchung, die fehlschlagen kann: Die Mitteilung «Verlängerung fehlgeschlagen» der Abo-Abläufe geht ausschliesslich bei Zahlungsmethoden eines Anbieters raus, bei dem er aktiv ist.",
         "apiKeyInfo": "Der geheime API-Schlüssel aus deinem Konto beim Zahlungsanbieter, z. B. im Stripe-Dashboard unter «Entwickler» → «API-Schlüssel». Ein gespeicherter Schlüssel wird aus Sicherheitsgründen nicht mehr angezeigt.",
         "webhookEndpointSecretInfo": "Bestätigt, dass Zahlungsmeldungen (Webhooks) wirklich vom Anbieter kommen. Bei Stripe kopierst du das Signing Secret (whsec_…) deines Webhook-Endpunkts. Bei Payrexx und Mollie wählst du ein zufälliges Passwort; bei Payrexx hängst du es zusätzlich als ?key=… an die Webhook-URL an.",
         "methodsInfo": "Welche Zahlungsarten beim Bezahlen zur Auswahl stehen. Wähle nur Zahlungsarten, die in deinem Konto beim Anbieter auch freigeschaltet sind.",
@@ -4345,6 +4371,7 @@
         "bexioTaxIdInfo": "Die numerische Bexio-ID des Mehrwertsteuersatzes, der auf die Rechnungsposition angewendet wird.",
         "bexioAccountIdInfo": "Die numerische Bexio-ID des Ertragskontos, auf das die Abo-Einnahmen gebucht werden.",
         "bexioInvoiceTemplateInfo": "Die Bexio-Dokumentvorlage (ihr Slug), die das Layout der Rechnung bestimmt. Für neue Abos und Verlängerungen kannst du verschiedene Vorlagen verwenden.",
+        "bexioInvoiceTemplateAbroadInfo": "Die Bexio-Dokumentvorlage (ihr Slug) für Rechnungen an Kontakte, deren Land in Bexio nicht das Land dieser Integration ist. Sie gilt für neue Abos und Verlängerungen. Leer: auch diese Rechnungen verwenden die Vorlagen oben.",
         "bexioInvoiceTitleInfo": "Der Titel, der auf der Rechnung steht. Für neue Abos und Verlängerungen kannst du verschiedene Titel verwenden.",
         "bexioInvoiceMailSubjectInfo": "Der Betreff der E-Mail, mit der Bexio die Rechnung verschickt. Platzhalter wie :user.firstName: oder :memberPlan.name: werden automatisch ersetzt.",
         "bexioInvoiceMailBodyInfo": "Der Text der E-Mail, mit der Bexio die Rechnung verschickt; das PDF wird angehängt. Platzhalter wie :user.firstName: oder :memberPlan.name: werden automatisch ersetzt. Bexio verlangt den Platzhalter [Network Link] im Text.",
@@ -5105,6 +5132,8 @@
       "missingPlaceholders": "Achtung: Diese Platzhalter werden für diese Empfänger nicht gefüllt: {{placeholders}}",
       "attachments_one": "Jede E-Mail enthält {{count}} Anhang als PDF: {{names}}",
       "attachments_other": "Jede E-Mail enthält {{count}} Anhänge als PDF: {{names}}",
+      "letterPages_one": "Jeder Brief enthält nach seinen Seiten {{count}} Dokument: {{names}}",
+      "letterPages_other": "Jeder Brief enthält nach seinen Seiten {{count}} Dokumente: {{names}}",
       "editTemplate": "Vorlage bearbeiten",
       "showRecipients": "Empfänger anzeigen",
       "recipientList": {
@@ -5327,7 +5356,7 @@
     },
     "mailLog": {
       "title": "Gesendete Mitteilungen",
-      "empty": "Keine E-Mails gefunden.",
+      "empty": "Keine gesendeten Nachrichten gefunden.",
       "sentDate": "Datum",
       "template": "Vorlage",
       "subject": "Betreff",
@@ -5499,8 +5528,14 @@
       "logTitle": "Gesendete Mitteilungen",
       "customOnlyHint": "An einen einzelnen Benutzer können nur benutzerdefinierte Vorlagen gesendet werden.",
       "selectTemplate": "Vorlage auswählen",
-      "send": "Senden",
-      "sent": "E-Mail gesendet",
+      "sendOn": {
+        "mail": "E-Mail senden",
+        "letter": "Brief senden"
+      },
+      "sentOn": {
+        "mail": "E-Mail gesendet",
+        "letter": "Brief übergeben"
+      },
       "title": "E-Mails",
       "titleWithLetters": "Mitteilungen"
     },
@@ -6249,6 +6284,8 @@
       "refersTo": "Bezieht sich auf",
       "refersToPeriod": "Zeitraum",
       "refersToIssue": "Ausgabe",
+      "refersToGroup": "Kontaktgruppe",
+      "refersToGroupInvoice": "Kontaktgruppe mit Rechnung",
       "add": "bexio-Bezugsart hinzufügen",
       "delete": "bexio-Bezugsart {{label}} löschen",
       "empty": "Noch keine bexio-Bezugsarten. Ohne bexio-Bezugsart wird aus bexio nichts gelistet."
