@@ -27,7 +27,7 @@ import { prefetchFourOhFour } from '../pages/404-page';
 
 /** `?page=` for every paginated index. */
 export const pageSearchSchema = z.object({
-  page: z.coerce.number().gte(1).optional(),
+  page: z.coerce.number().gte(1).optional().catch(undefined),
 });
 
 /** `?jwt=` — any page reachable from a magic link must accept it. */

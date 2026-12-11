@@ -1,5 +1,5 @@
 import { ApolloClient, InMemoryCache } from '@apollo/client';
-import { deleteCookie } from '@tanstack/react-start/server';
+import { deleteCookie, setResponseHeader } from '@tanstack/react-start/server';
 import { AuthTokenStorageKey } from '@wepublish/authentication/website';
 import { mockSensitiveDataUser } from '@wepublish/mocks/website';
 import {
@@ -7,7 +7,8 @@ import {
   MeDocument,
 } from '@wepublish/website/api';
 
-import { getPublicEnv, withAcceptedSession } from './ssr';
+import { PAGE_CACHE_REVALIDATE } from './content-cache-control';
+import { getPublicEnv, runContentQueries, withAcceptedSession } from './ssr';
 
 vi.mock('@tanstack/react-start/server', () => ({
   deleteCookie: vi.fn(),
@@ -94,5 +95,33 @@ describe('withAcceptedSession', () => {
   it('passes on no session', () => {
     expect(withAcceptedSession(clientWithMe(null), null)).toBeNull();
     expect(deleteCookie).not.toHaveBeenCalled();
+  });
+});
+
+describe('runContentQueries', () => {
+  beforeEach(() => {
+    vi.mocked(setResponseHeader).mockClear();
+  });
+
+  // The tag loader answers `null` for a tag the api does not know. Next sent
+  // `notFound: true` with `revalidate: 1` for it; the window a missing page
+  // gets (the editor preview case) must not apply to a real 404.
+  it('never stores a page whose loader found nothing', async () => {
+    await runContentQueries(async () => null);
+
+    expect(setResponseHeader).toHaveBeenCalledWith(
+      'cache-control',
+      'private, no-store, max-age=0'
+    );
+    expect(setResponseHeader).toHaveBeenCalledWith(PAGE_CACHE_REVALIDATE, '1');
+  });
+
+  it('gives a page the api returned its window', async () => {
+    await runContentQueries(async () => ({ data: { page: { id: 'p1' } } }));
+
+    expect(setResponseHeader).toHaveBeenCalledWith(
+      'cache-control',
+      'public, max-age=59, s-maxage=59, stale-if-error=86400'
+    );
   });
 });

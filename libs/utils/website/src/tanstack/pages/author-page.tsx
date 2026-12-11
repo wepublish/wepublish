@@ -42,7 +42,7 @@ const listVariables = (
 /** TanStack port of `getAuthorStaticProps`. */
 export const prefetchAuthor = async (
   client: ApolloClient,
-  { slug }: { slug: string }
+  { slug, page }: { slug: string; page?: number }
 ) => {
   const author = await client.query<AuthorQuery>({
     query: AuthorDocument,
@@ -54,7 +54,7 @@ export const prefetchAuthor = async (
     prefetchArticles: () =>
       client.query<ArticleListQuery>({
         query: ArticleListDocument,
-        variables: listVariables(author.data?.author?.id, 1),
+        variables: listVariables(author.data?.author?.id, page),
       }),
   };
 };
@@ -62,7 +62,7 @@ export const prefetchAuthor = async (
 /** TanStack port of `AuthorPage`. */
 /** Server-side half of the author loader. See `runContentQueries`. */
 export const loadAuthor = createServerFn({ method: 'GET' })
-  .validator((data: { slug: string }) => data)
+  .validator((data: { slug: string; page?: number }) => data)
   .handler(async ({ data }) => {
     let notFound = false;
 

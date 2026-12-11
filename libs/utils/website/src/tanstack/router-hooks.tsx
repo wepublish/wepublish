@@ -25,10 +25,10 @@ export const useQueryParams = (): QueryParams => {
   );
 };
 
-/** `router.asPath` equivalent — pathname + search + hash. */
+/** `router.asPath` equivalent: the page on screen, while `location` already points at the one still loading. */
 export const useAsPath = () =>
   useRouterState({
-    select: state => state.location.href,
+    select: state => (state.resolvedLocation ?? state.location).href,
   });
 
 /**

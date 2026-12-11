@@ -40,4 +40,15 @@ describe('useUser', () => {
       resetStore.mock.invocationCallOrder[0]
     );
   });
+
+  it('resolves when leaving the page aborts the refetch of the reset store', async () => {
+    vi.spyOn(client, 'resetStore').mockRejectedValue(
+      new DOMException('The operation was aborted.', 'AbortError')
+    );
+
+    const { result } = renderHook(() => useUser(), { wrapper });
+
+    await expect(result.current.logout()).resolves.toBeUndefined();
+  });
+
 });
