@@ -28,6 +28,7 @@ export const DiscountCodeEditForm = ({ id }: DiscountCodeEditFormProps) => {
   const [updateDiscountCode] = useMutation(UpdateDiscountCodeDocument);
   const discountCode = useEditForm(discountCodeView, {
     title: 'discountCode.form.editTitle',
+    collab: { resource: 'discountCode', id },
     titleParams: discountCodeTitleParams,
     load,
     save: values =>

@@ -34,6 +34,7 @@ export const analyticsSettingSchema = z.object({
     .meta({
       label: 'integrations.analyticsSettings.credentials',
       description: 'integrations.analyticsSettings.credentialsInfo',
+      secret: true,
     }),
   apiKey: formFields.secret().meta({
     label: 'integrations.analyticsSettings.apiKey',

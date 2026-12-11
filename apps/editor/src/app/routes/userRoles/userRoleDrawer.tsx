@@ -55,6 +55,7 @@ export function UserRoleEditForm({ userRoleId }: UserRoleEditFormProps) {
   const [updateUserRole] = useMutation(UpdateUserRoleDocument);
   const userRole = useEditForm(userRoleView, {
     title: 'userRoles.panels.editUserRole',
+    collab: { resource: 'userRole', id: userRoleId },
     readOnly: systemRole,
     writePermissions,
     load: async () => {

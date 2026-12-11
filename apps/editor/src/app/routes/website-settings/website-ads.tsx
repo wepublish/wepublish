@@ -38,6 +38,7 @@ export const WebsiteAds = () => {
   const [updateWebsiteSettings] = useMutation(UpdateWebsiteSettingsDocument);
   const ads = useSingletonForm(websiteAdsView, {
     title: 'websiteSettings.ads.title',
+    collab: { resource: 'websiteAds' },
     closePath: '/settings/website',
     fields: hints,
     load,

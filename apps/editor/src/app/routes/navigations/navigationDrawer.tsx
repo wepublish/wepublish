@@ -50,6 +50,7 @@ export function NavigationEditForm({ navigationId }: NavigationEditFormProps) {
   const [updateNavigation] = useMutation(UpdateNavigationDocument);
   const navigation = useEditForm(navigationView, {
     title: 'navigation.panels.editNavigation',
+    collab: { resource: 'navigation', id: navigationId },
     writePermissions,
     load,
     save: values =>

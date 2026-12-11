@@ -24,14 +24,13 @@ export const MemberPlanEditForm = ({
   memberPlanId,
 }: MemberPlanEditFormProps) => {
   const fields = useMemberPlanFields();
-  const load = useQueryLoader(
-    MemberPlanDocument,
-    { id: memberPlanId },
-    data => fromMemberPlan(data.memberPlan)
+  const load = useQueryLoader(MemberPlanDocument, { id: memberPlanId }, data =>
+    fromMemberPlan(data.memberPlan)
   );
   const [updateMemberPlan] = useMutation(UpdateMemberPlanDocument);
   const memberPlan = useEditForm(memberPlanView, {
     title: 'memberPlanEdit.editTitle',
+    collab: { resource: 'memberPlan', id: memberPlanId },
     titleParams: editTitleParams,
     load,
     fields,

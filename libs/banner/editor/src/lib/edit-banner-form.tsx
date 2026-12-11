@@ -17,6 +17,7 @@ export const EditBannerView = ({ bannerId }: EditBannerViewProps) => {
   const [updateBanner] = useMutation(UpdateBannerDocument);
   const banner = useEditForm(bannerView, {
     title: 'banner.edit.title',
+    collab: { resource: 'banner', id: bannerId },
     load,
     save: values =>
       updateBanner({

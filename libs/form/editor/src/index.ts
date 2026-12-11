@@ -37,6 +37,12 @@ export type {
   UseObjectFieldReturn,
   UseUnionFieldReturn,
 } from '@wepublish/form/core';
+export { CollabTransportContext } from './lib/collab/collab-context';
+export type {
+  CollabConnection,
+  CollabTransport,
+} from './lib/collab/collab-context';
+export { websocketTransport } from './lib/collab/websocket-transport';
 export { components } from './lib/components';
 export type { EditorComponents } from './lib/components';
 export { editorForm } from './lib/editor-form';
@@ -77,10 +83,7 @@ export type {
 export type { ColorFieldProps } from './lib/fields/color-field';
 export type { ColorKindParams } from './lib/fields/color-format';
 export type { CurrencyFieldProps } from './lib/fields/currency-field';
-export type {
-  DateFieldProps,
-  DateShortcut,
-} from './lib/fields/date-field';
+export type { DateFieldProps, DateShortcut } from './lib/fields/date-field';
 export { DiscriminatedUnionField } from './lib/fields/discriminated-union-field';
 export type { DiscriminatedUnionFieldProps } from './lib/fields/discriminated-union-field';
 export type { DiscriminatorControl } from './lib/fields/discriminator-field';
