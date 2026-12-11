@@ -4757,6 +4757,7 @@ export type MutationCreatePaymentProviderSettingArgs = {
   bexio_invoiceMailByWePublish?: InputMaybe<Scalars['Boolean']['input']>;
   bexio_invoiceMailSubjectNewMembership?: InputMaybe<Scalars['String']['input']>;
   bexio_invoiceMailSubjectRenewalMembership?: InputMaybe<Scalars['String']['input']>;
+  bexio_invoiceTemplateAbroad?: InputMaybe<Scalars['String']['input']>;
   bexio_invoiceTemplateNewMembership?: InputMaybe<Scalars['String']['input']>;
   bexio_invoiceTemplateRenewalMembership?: InputMaybe<Scalars['String']['input']>;
   bexio_invoiceTitleNewMembership?: InputMaybe<Scalars['String']['input']>;
@@ -6036,6 +6037,7 @@ export type MutationUpdatePaymentProviderSettingArgs = {
   bexio_invoiceMailByWePublish?: InputMaybe<Scalars['Boolean']['input']>;
   bexio_invoiceMailSubjectNewMembership?: InputMaybe<Scalars['String']['input']>;
   bexio_invoiceMailSubjectRenewalMembership?: InputMaybe<Scalars['String']['input']>;
+  bexio_invoiceTemplateAbroad?: InputMaybe<Scalars['String']['input']>;
   bexio_invoiceTemplateNewMembership?: InputMaybe<Scalars['String']['input']>;
   bexio_invoiceTemplateRenewalMembership?: InputMaybe<Scalars['String']['input']>;
   bexio_invoiceTitleNewMembership?: InputMaybe<Scalars['String']['input']>;
@@ -9844,6 +9846,7 @@ export type SettingPaymentProvider = SettingProvider & {
   bexio_invoiceMailByWePublish?: Maybe<Scalars['Boolean']['output']>;
   bexio_invoiceMailSubjectNewMembership?: Maybe<Scalars['String']['output']>;
   bexio_invoiceMailSubjectRenewalMembership?: Maybe<Scalars['String']['output']>;
+  bexio_invoiceTemplateAbroad?: Maybe<Scalars['String']['output']>;
   bexio_invoiceTemplateNewMembership?: Maybe<Scalars['String']['output']>;
   bexio_invoiceTemplateRenewalMembership?: Maybe<Scalars['String']['output']>;
   bexio_invoiceTitleNewMembership?: Maybe<Scalars['String']['output']>;
