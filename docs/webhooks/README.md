@@ -127,6 +127,24 @@ fields over time.
 To know whether someone has access right now, do not replay these events:
 ask the API. The events tell you when to ask.
 
+## Loading more after an event
+
+A message names what it is about by id. To get the rest (the plan of a
+subscription, the address of a user), ask the GraphQL API at `/v1` with an
+API key: `Authorization: Bearer wep_…`. The key only reads what its
+permissions allow and what the editor who created it may still read.
+
+| Query | Permission | Gives you |
+| --- | --- | --- |
+| `subscription(id:)` | `CAN_GET_SUBSCRIPTION` | Plan (`memberPlan { name }`), payment method, periodicity, `startsAt`, `paidUntil`, `deactivation`, `properties`, and `firstPrintIssueFrom`: the day from which the subscriber gets the printed issues. |
+| `user(id:)` | `CAN_GET_USER` | `firstName`, `name`, `email`, `address` (company, street, number, addition, zip code, city, country), `properties`. |
+| `printIssues` | `CAN_GET_PRINT_ISSUES` | Every print issue with `label`, `title` and `issueDate`. The first printed issue of a subscription is the earliest one with `issueDate` on or after `firstPrintIssueFrom`. |
+
+`subscription { user }` only carries the public part of a user, without
+email and address; read those with `user(id:)` and the event's `userId`.
+The Zapier app does exactly this in its steps "Find Subscription" and
+"Find User".
+
 ## Testing
 
 **Send test event** in the editor posts the example of an event type to your
