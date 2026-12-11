@@ -17,6 +17,24 @@ describe('subscribePlanOf', () => {
   });
 });
 
+describe('localDevServers', () => {
+  // The @visual runs point BASE_URL at a server of their own and must not
+  // start (or migrate for) the local stack.
+  it('starts nothing for an overridden website URL when only the website is selected', () => {
+    const target = resolveTarget({
+      E2E_APP: 'tsri',
+      BASE_URL: 'http://localhost:4299',
+    } as NodeJS.ProcessEnv);
+
+    expect(
+      localDevServers(target, {
+        E2E_PROJECTS: 'website',
+        BASE_URL: 'http://localhost:4299',
+      } as NodeJS.ProcessEnv)
+    ).toEqual([]);
+  });
+});
+
 describe('TanStack Start tenants', () => {
   it('are website apps like the Next ones', () => {
     expect(websiteApps()).toEqual(
