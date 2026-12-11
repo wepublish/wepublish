@@ -244,6 +244,13 @@ Two rules follow:
    no tenant lib — its config is `apps/glocal/src/tenant-config.ts`, the
    pattern for a fresh `website-example` clone. Do not wire the prop into a tenant
    whose config does not read it — that is a behaviour change dressed as a fix.
+3. **Port what production runs, not `master`.** neuewege's live site
+   (abos.neuewege.ch) is `origin/nw-rebased-deploy`, whose `siteTitle`,
+   feed title and `translations.overrides` (`paymentMethodLabels`) never
+   reached `master`'s `_app.tsx`; a 1:1 port of `master` regressed all three.
+   `curl -s <prod>/a/<slug> | grep -o '<title>.*</title>'` before declaring
+   the title ported, and pass `translations.overrides` to
+   `initWePublishTranslator` in `__root.tsx` as every other TanStack app does.
 
 `gruppetto` composes `WebsiteProvider` + `WebsiteBuilderProvider` by hand
 instead of `TenantProviders`, so the shell-parity markers for the providers do
@@ -318,6 +325,17 @@ index shifts by one.
 `Article` now renders `ArticleSEO` before the wrapper. Any other `nth-child`
 rule on a wrapper that also contains a `<Head>` has the same problem — check
 the DOM (`[...document.querySelector('article').children]`), not the JSX.
+
+### 6.21 The favicon set in `public/` may be corrupt on master
+
+Every build, lint and visual gate stays green while the tab icon is a broken
+image: neuewege's PNGs and `favicon.ico` on master start with `ef bf bd` where
+a PNG has `0x89` — the files went through a UTF-8 decoder once. glocal,
+kunstbulletin and ponto carry the same. `file -b apps/<tenant>/public/*.png`
+says `data` instead of `PNG image data`. Take the set production serves (for
+neuewege it was on the deploy branch, not master), and pin the links in
+`__root.tsx#head()` against `public/` with a spec that checks the PNG/ICO magic
+bytes (`apps/neuewege/src/integration/root-head.spec.ts`).
 
 ### 6.1 "it worked last time" — master drifted
 
@@ -416,6 +434,13 @@ React 19 hoists metadata but does not deduplicate, and the **first** wins
 (`next/head` merged by `key` and the last won). The shell must never render a
 default title: either a route's `head()` sets it, or an SEO component does —
 never both.
+
+The home page is the one route where "an SEO component does" is not
+guaranteed: a tenant whose CMS has no page with slug `''` renders
+`ContentUnavailable`, no `PageSEO`, and the `@smoke` "Homepage renders" check
+fails on the empty title (neuewege, 2026-12). `homePageRoute`'s loader returns
+`notFound` for exactly this, so the route's `head()` can fall back to the site
+title only then — `apps/neuewege/src/routes/index.tsx`.
 
 ### 6.10 Spurious 307 on first load
 

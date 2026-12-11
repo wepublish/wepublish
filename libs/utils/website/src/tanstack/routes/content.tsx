@@ -12,11 +12,11 @@ export const homePageRoute = () => ({
   }: {
     context: ApolloRouterContext;
   }) => {
-    const { apollo, shell } = await loadPage({ data: { slug: '' } });
+    const { apollo, notFound, shell } = await loadPage({ data: { slug: '' } });
 
     mergeApolloCache(apolloClient, apollo);
 
-    return { shell };
+    return { shell, notFound };
   },
   component: () => <PageContainer slug={''} />,
 });
