@@ -76,11 +76,20 @@ const archived = article('article-archived', 'Archivperle');
 let requests: ArticleListQueryVariables[] = [];
 
 const articleListMock = (articles: ArticleNode[]) => ({
-  request: { query: ArticleListDocument, variables: () => true },
-  maxUsageCount: Number.POSITIVE_INFINITY,
-  result: (variables: ArticleListQueryVariables) => {
-    requests.push(variables);
+  request: {
+    query: ArticleListDocument,
+    // Recorded when sent: answers arrive in any order.
+    variables: (variables: ArticleListQueryVariables) => {
+      requests.push(variables);
 
+      return true;
+    },
+  },
+  maxUsageCount: Number.POSITIVE_INFINITY,
+  // Shorter searches answer later, as a slow server could.
+  delay: (operation: { variables: ArticleListQueryVariables }) =>
+    60 - 10 * (operation.variables.filter?.title?.length ?? 0),
+  result: (variables: ArticleListQueryVariables) => {
     const ids = variables.filter?.ids;
     const title = variables.filter?.title?.toLowerCase();
     const found = articles.filter(

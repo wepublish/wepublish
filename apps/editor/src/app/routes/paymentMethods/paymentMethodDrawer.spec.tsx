@@ -44,11 +44,13 @@ const bexio = {
   __typename: 'PaymentProvider' as const,
   id: 'bexio',
   name: 'Bexio',
+  offSessionPayments: false,
 };
 const stripe = {
   __typename: 'PaymentProvider' as const,
   id: 'stripe',
   name: 'Stripe',
+  offSessionPayments: false,
 };
 
 const invoice: FullPaymentMethodFragment = {
@@ -158,7 +160,10 @@ const providerMock: MockLink.MockedResponse = {
 const paymentMethodMock = (
   paymentMethod: FullPaymentMethodFragment
 ): MockLink.MockedResponse => ({
-  request: { query: PaymentMethodDocument, variables: { id: paymentMethod.id } },
+  request: {
+    query: PaymentMethodDocument,
+    variables: { id: paymentMethod.id },
+  },
   maxUsageCount: Number.POSITIVE_INFINITY,
   result: { data: { paymentMethod } },
 });
@@ -245,7 +250,9 @@ const gracePeriodInput = () =>
   getFieldByLabel('paymentMethodEditPanel.gracePeriod*');
 const activeInput = () => getFieldByLabel('paymentMethodList.active');
 const providerSelect = () =>
-  within(drawer()).getByRole('combobox', { name: /paymentMethodList\.adapter/ });
+  within(drawer()).getByRole('combobox', {
+    name: /paymentMethodList\.adapter/,
+  });
 
 const paymentSection = () => formSectionOf('paymentMethodList.payment');
 const imageSection = () => formSectionOf('paymentMethodList.image');
