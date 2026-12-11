@@ -47,9 +47,10 @@ export const ArticleWrapper = styled(ContentWrapper)<{
     hideContent &&
     css`
       // Shows the first N blocks (usually title, image, richtext) and hides the
-      // rest. Scripts and styles do not count: on TanStack a block can render
-      // a <script> beside itself (Bildwurf), and emotion's <style> tags land
-      // in here unless the tenant extracts them into <head>.
+      // rest. Scripts and styles do not count: on TanStack the JSON-LD of
+      // ArticleSEO and a Bildwurf block's <script> stay in here (React only
+      // hoists async scripts), and so do emotion's <style> tags unless the
+      // tenant extracts them into <head>.
       > :nth-child(n + ${hideContentAfter + 1} of :not(script, style)):not(
           :is(${ArticleInfoWrapper})
         ) {
@@ -93,51 +94,47 @@ export function Article({
   const article = data?.article;
 
   return (
-    <>
-      {/* Outside the wrapper: on TanStack its JSON-LD <script> stays in the
-          body and would count as a block for the paywall. */}
+    <ArticleWrapper
+      className={className}
+      hideContent={hideContent}
+      hideContentAfter={article?.paywall?.hideContentAfter}
+      fadeout={article?.paywall?.fadeout}
+    >
+      {!article && !loading && <ContentUnavailable />}
+      {article && <PreviewStatusBanner />}
+
       {article && <ArticleSEO article={article} />}
 
-      <ArticleWrapper
-        className={className}
-        hideContent={hideContent}
-        hideContentAfter={article?.paywall?.hideContentAfter}
-        fadeout={article?.paywall?.fadeout}
-      >
-        {!article && !loading && <ContentUnavailable />}
-        {article && <PreviewStatusBanner />}
+      {article && (
+        <Blocks
+          key={article.id}
+          blocks={article.latest.blocks ?? []}
+          type="Article"
+        />
+      )}
 
-        {article && (
-          <Blocks
-            key={article.id}
-            blocks={article.latest.blocks ?? []}
-            type="Article"
+      <ArticleInfoWrapper>
+        {article && <ArticleAuthors article={article} />}
+        {article && <ArticleMeta article={article} />}
+
+        {data?.article?.peer && (
+          <PeerInformation
+            {...data.article.peer}
+            originUrl={data.article.latest.canonicalUrl ?? undefined}
           />
         )}
+      </ArticleInfoWrapper>
 
-        <ArticleInfoWrapper>
-          {article && <ArticleAuthors article={article} />}
-          {article && <ArticleMeta article={article} />}
+      {showPaywall && article?.paywall && (
+        <Paywall
+          {...article.paywall}
+          hideContent={hideContent}
+        />
+      )}
 
-          {data?.article?.peer && (
-            <PeerInformation
-              {...data.article.peer}
-              originUrl={data.article.latest.canonicalUrl ?? undefined}
-            />
-          )}
-        </ArticleInfoWrapper>
+      {children}
 
-        {showPaywall && article?.paywall && (
-          <Paywall
-            {...article.paywall}
-            hideContent={hideContent}
-          />
-        )}
-
-        {children}
-
-        <ArticleTrackingPixels trackingPixels={article?.trackingPixels} />
-      </ArticleWrapper>
-    </>
+      <ArticleTrackingPixels trackingPixels={article?.trackingPixels} />
+    </ArticleWrapper>
   );
 }

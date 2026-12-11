@@ -1,6 +1,5 @@
 import { createTheme, ThemeProvider } from '@mui/material';
 import { render, screen } from '@testing-library/react';
-import { FullArticleFragment } from '@wepublish/website/api';
 import {
   BuilderContentWrapperProps,
   WebsiteBuilderProvider,
@@ -52,44 +51,11 @@ describe('ReflektArticle', () => {
 
     expect(screen.queryByText('content unavailable')).toBeNull();
   });
-
-  // On TanStack, Head is a pass-through and React does not hoist inline
-  // scripts: inside the wrapper the JSON-LD would count as a paywalled block.
-  it('renders the SEO component outside the article wrapper', () => {
-    const article = {
-      id: '1',
-      latest: {
-        blocks: [{ __typename: 'RichTextBlock', blockStyle: null }],
-        properties: [],
-      },
-      trackingPixels: [],
-    } as unknown as FullArticleFragment;
-
-    const { container } = render(
-      <ThemeProvider theme={createTheme()}>
-        <WebsiteBuilderProvider
-          ContentWrapper={ContentWrapper}
-          ArticleSEO={() => <script type="application/ld+json" />}
-        >
-          <ReflektArticle
-            data={{ __typename: 'Query', article }}
-            loading={false}
-            showPaywall={false}
-            hideContent={false}
-          />
-        </WebsiteBuilderProvider>
-      </ThemeProvider>
-    );
-
-    expect(
-      container.querySelector(':scope > script[type="application/ld+json"]')
-    ).not.toBeNull();
-  });
 });
 
 // The paywall hides blocks by position, so anything else a direct child of the
-// wrapper can be must not count: scripts (a Bildwurf block renders one beside
-// itself on TanStack) and <style> tags (articleGlobalStyles, emotion's inline
+// wrapper can be must not count: scripts (ArticleSEO's JSON-LD and a Bildwurf
+// block's script stay in the body on TanStack) and <style> tags (articleGlobalStyles, emotion's inline
 // styles when a tenant does not extract them into <head>).
 describe('ArticleWrapper paywall', () => {
   const wrapperRules = (container: HTMLElement) => {

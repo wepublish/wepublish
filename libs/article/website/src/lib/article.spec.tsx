@@ -12,7 +12,6 @@ import {
   mockTitleBlock,
   renderWithProviders,
 } from '@wepublish/mocks/website';
-import { FullArticleFragment } from '@wepublish/website/api';
 import { BuilderArticleProps } from '@wepublish/website/builder';
 import { t } from 'i18next';
 import { Article, ArticleWrapper } from './article';
@@ -210,21 +209,11 @@ describe('Article', () => {
 
     expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
   });
-
-  // On TanStack, Head is a pass-through and React does not hoist inline
-  // scripts: inside the wrapper the JSON-LD would count as a paywalled block.
-  it('renders the JSON-LD outside the article wrapper', () => {
-    const { container } = renderArticle(articleWith());
-
-    expect(
-      container.querySelector(':scope > script[type="application/ld+json"]')
-    ).toBeInTheDocument();
-  });
 });
 
 // The paywall hides blocks by position, so anything else a direct child of the
-// wrapper can be must not count: scripts (a Bildwurf block renders one beside
-// itself on TanStack) and emotion's inline <style> tags when a tenant does not
+// wrapper can be must not count: scripts (ArticleSEO's JSON-LD and a Bildwurf
+// block's script stay in the body on TanStack) and emotion's inline <style> tags when a tenant does not
 // extract them into <head>.
 describe('ArticleWrapper paywall', () => {
   const wrapperRules = (container: HTMLElement) => {

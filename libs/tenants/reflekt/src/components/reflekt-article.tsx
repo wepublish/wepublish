@@ -173,9 +173,10 @@ export const ArticleWrapper = styled(ContentWrapper)<{
     hideContent &&
     css`
       // Shows the first N blocks (usually title, image, richtext) and hides the
-      // rest. Scripts and styles do not count: on TanStack a block can render
-      // a <script> beside itself (Bildwurf), and emotion's <style> tags land
-      // in here unless the tenant extracts them into <head>.
+      // rest. Scripts and styles do not count: on TanStack the JSON-LD of
+      // ArticleSEO and a Bildwurf block's <script> stay in here (React only
+      // hoists async scripts), and so do emotion's <style> tags unless the
+      // tenant extracts them into <head>.
       > :nth-child(n + ${hideContentAfter + 1} of :not(script, style)):not(
           :is(${ArticleInfoWrapper})
         ) {
@@ -220,62 +221,58 @@ export function ReflektArticle({
   const article = data?.article as FullArticleFragment | undefined;
 
   return (
-    <>
-      {/* Outside the wrapper: on TanStack its JSON-LD <script> stays in the
-          body and would count as a block for the paywall. */}
+    <ArticleWrapper
+      className={className}
+      hideContent={hideContent}
+      hideContentAfter={article?.paywall?.hideContentAfter}
+      fadeout={article?.paywall?.fadeout}
+    >
+      {articleGlobalStyles}
+
+      {!article && !loading && <ContentUnavailable />}
+
       {article && <ArticleSEO article={article} />}
 
-      <ArticleWrapper
-        className={className}
-        hideContent={hideContent}
-        hideContentAfter={article?.paywall?.hideContentAfter}
-        fadeout={article?.paywall?.fadeout}
-      >
-        {articleGlobalStyles}
+      {article && (
+        <ArticlePropertiesContext.Provider
+          value={article.latest.properties ?? []}
+        >
+          <Blocks
+            key={article.id}
+            blocks={article.latest.blocks ?? []}
+            type="Article"
+          />
+        </ArticlePropertiesContext.Provider>
+      )}
 
-        {!article && !loading && <ContentUnavailable />}
-
+      <ArticleInfoWrapper>
         {article && (
-          <ArticlePropertiesContext.Provider
-            value={article.latest.properties ?? []}
+          <ArticleDateWrapper
+            css={articleDate(isFlexBlockHero(article.latest.blocks[0]))}
           >
-            <Blocks
-              key={article.id}
-              blocks={article.latest.blocks ?? []}
-              type="Article"
-            />
-          </ArticlePropertiesContext.Provider>
+            Veröffentlicht am:
+            <ArticleDate article={article} />
+          </ArticleDateWrapper>
         )}
 
-        <ArticleInfoWrapper>
-          {article && (
-            <ArticleDateWrapper
-              css={articleDate(isFlexBlockHero(article.latest.blocks[0]))}
-            >
-              Veröffentlicht am:
-              <ArticleDate article={article} />
-            </ArticleDateWrapper>
-          )}
-
-          {data?.article?.peer && (
-            <PeerInformation
-              {...data.article.peer}
-              originUrl={data.article.latest.canonicalUrl ?? undefined}
-            />
-          )}
-        </ArticleInfoWrapper>
-
-        {showPaywall && article?.paywall && (
-          <Paywall
-            {...article.paywall}
-            hideContent={hideContent}
+        {data?.article?.peer && (
+          <PeerInformation
+            {...data.article.peer}
+            originUrl={data.article.latest.canonicalUrl ?? undefined}
           />
         )}
+      </ArticleInfoWrapper>
 
-        {children}
+      {showPaywall && article?.paywall && (
+        <Paywall
+          {...article.paywall}
+          hideContent={hideContent}
+        />
+      )}
 
-        <ArticleTrackingPixels trackingPixels={article?.trackingPixels} />
-      </ArticleWrapper>
-    </>
+      {children}
+
+      <ArticleTrackingPixels trackingPixels={article?.trackingPixels} />
+    </ArticleWrapper>
   );
 }
