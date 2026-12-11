@@ -32,6 +32,11 @@ import {
 } from '../testing/banner-queries';
 import { CreateBannerForm } from './create-banner-form';
 
+// Fills the whole form key by key: under two seconds alone, but CI runs six
+// projects at once per shard, where it took more than the default 15 s.
+const JOURNEY_TIMEOUT = 60_000;
+const DIALOG_CLOSE_TIMEOUT = 10_000;
+
 const requiredError = 'form.errors.required';
 
 const renderCreate = (mocks = pickerMocks()) =>
@@ -234,8 +239,11 @@ describe('CreateBannerForm', () => {
       screen.getByRole('button', { name: 'form.view.discardChanges.keep' })
     );
 
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    // The dialog leaves after its closing transition; on a busy CI runner
+    // that took longer than the second `waitFor` allows by default.
+    await waitFor(
+      () => expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+      { timeout: DIALOG_CLOSE_TIMEOUT }
     );
     expect(inputOf(title)).toHaveValue('Jetzt abonnieren');
 
@@ -380,94 +388,104 @@ describe('CreateBannerForm', () => {
     );
   });
 
-  it('creates a banner with every field filled and returns to the list on save and close', async () => {
-    const created = vi.fn();
-    const { user } = renderCreate([
-      ...pickerMocks(),
-      createBannerMock(created),
-    ]);
+  it(
+    'creates a banner with every field filled and returns to the list on save and close',
+    async () => {
+      const created = vi.fn();
+      const { user } = renderCreate([
+        ...pickerMocks(),
+        createBannerMock(created),
+      ]);
 
-    await user.click(checkboxOf(/^banner\.form\.active/));
-    await user.click(checkboxOf(/^banner\.form\.collapsible/));
-    await user.clear(inputOf(delay));
-    await user.type(inputOf(delay), '5');
-    await user.clear(inputOf(hideForMinutes));
-    await user.type(inputOf(hideForMinutes), '60');
-    await user.click(
-      screen.getByRole('radio', { name: 'banner.form.loginStatus.SUBSCRIBED' })
-    );
-    await user.click(checkboxOf(/^banner\.form\.showOnArticles/));
+      await user.click(checkboxOf(/^banner\.form\.active/));
+      await user.click(checkboxOf(/^banner\.form\.collapsible/));
+      await user.clear(inputOf(delay));
+      await user.type(inputOf(delay), '5');
+      await user.clear(inputOf(hideForMinutes));
+      await user.type(inputOf(hideForMinutes), '60');
+      await user.click(
+        screen.getByRole('radio', {
+          name: 'banner.form.loginStatus.SUBSCRIBED',
+        })
+      );
+      await user.click(checkboxOf(/^banner\.form\.showOnArticles/));
 
-    await pickPage(user, 'Über uns');
-    await pickPage(user, 'Startseite');
-    await user.keyboard('{Escape}');
+      await pickPage(user, 'Über uns');
+      await pickPage(user, 'Startseite');
+      await user.keyboard('{Escape}');
 
-    await user.type(inputOf(title), 'Jetzt abonnieren');
-    await user.type(inputOf(text), 'Unterstütze uns.');
-    await user.type(inputOf(cta), 'Mach mit');
+      await user.type(inputOf(title), 'Jetzt abonnieren');
+      await user.type(inputOf(text), 'Unterstütze uns.');
+      await user.type(inputOf(cta), 'Mach mit');
 
-    await user.click(
-      screen.getByRole('button', { name: 'chooseEditImage.chooseImage' })
-    );
-    await user.click(await screen.findByRole('button', { name: /Portrait/ }));
-    await drawerClosed();
-    expect(screen.getByAltText('Portrait')).toBeInTheDocument();
+      await user.click(
+        screen.getByRole('button', { name: 'chooseEditImage.chooseImage' })
+      );
+      await user.click(await screen.findByRole('button', { name: /Portrait/ }));
+      await drawerClosed();
+      expect(screen.getByAltText('Portrait')).toBeInTheDocument();
 
-    await user.type(inputOf(html), '<b>Hallo</b>');
-    await user.type(inputOf(embedUrl), 'https://example.com/embed');
+      await user.type(inputOf(html), '<b>Hallo</b>');
+      await user.type(inputOf(embedUrl), 'https://example.com/embed');
 
-    await user.click(
-      within(actionsSection()).getByRole('button', {
-        name: 'banner.actions.add',
-      })
-    );
+      await user.click(
+        within(actionsSection()).getByRole('button', {
+          name: 'banner.actions.add',
+        })
+      );
 
-    const [label, url, style] =
-      within(actionsSection()).getAllByRole('textbox');
+      const [label, url, style] =
+        within(actionsSection()).getAllByRole('textbox');
 
-    await user.type(label, 'Abo lösen');
-    await user.type(url, 'https://example.com/abo');
-    await user.type(style, 'outline');
-    await user.click(within(actionsSection()).getByRole('combobox'));
-    await user.click(
-      await screen.findByRole('option', { name: 'banner.actions.role.PRIMARY' })
-    );
+      await user.type(label, 'Abo lösen');
+      await user.type(url, 'https://example.com/abo');
+      await user.type(style, 'outline');
+      await user.click(within(actionsSection()).getByRole('combobox'));
+      await user.click(
+        await screen.findByRole('option', {
+          name: 'banner.actions.role.PRIMARY',
+        })
+      );
 
-    expect(created).not.toHaveBeenCalled();
+      expect(created).not.toHaveBeenCalled();
 
-    await user.click(saveAndCloseButton());
+      await user.click(saveAndCloseButton());
 
-    await waitFor(() => expect(created).toHaveBeenCalledTimes(1));
-    expect(wireFormat(created.mock.calls[0][0])).toStrictEqual({
-      input: {
-        title: 'Jetzt abonnieren',
-        text: 'Unterstütze uns.',
-        cta: 'Mach mit',
-        html: '<b>Hallo</b>',
-        embedUrl: 'https://example.com/embed',
-        active: true,
-        collapsible: false,
-        delay: 5,
-        hideForMinutes: 60,
-        showForLoginStatus: 'SUBSCRIBED',
-        showOnArticles: true,
-        showOnPages: [{ id: 'page-about' }, { id: 'page-home' }],
-        imageId: 'image-portrait',
-        actions: [
-          {
-            label: 'Abo lösen',
-            url: 'https://example.com/abo',
-            style: 'outline',
-            role: 'PRIMARY',
-          },
-        ],
-      },
-    });
-    expect(await screen.findByTestId('location')).toHaveTextContent(
-      /^\/banners$/
-    );
-    expect(await screen.findByText('toast.createdSuccess')).toBeInTheDocument();
-  });
+      await waitFor(() => expect(created).toHaveBeenCalledTimes(1));
+      expect(wireFormat(created.mock.calls[0][0])).toStrictEqual({
+        input: {
+          title: 'Jetzt abonnieren',
+          text: 'Unterstütze uns.',
+          cta: 'Mach mit',
+          html: '<b>Hallo</b>',
+          embedUrl: 'https://example.com/embed',
+          active: true,
+          collapsible: false,
+          delay: 5,
+          hideForMinutes: 60,
+          showForLoginStatus: 'SUBSCRIBED',
+          showOnArticles: true,
+          showOnPages: [{ id: 'page-about' }, { id: 'page-home' }],
+          imageId: 'image-portrait',
+          actions: [
+            {
+              label: 'Abo lösen',
+              url: 'https://example.com/abo',
+              style: 'outline',
+              role: 'PRIMARY',
+            },
+          ],
+        },
+      });
+      expect(await screen.findByTestId('location')).toHaveTextContent(
+        /^\/banners$/
+      );
+      expect(
+        await screen.findByText('toast.createdSuccess')
+      ).toBeInTheDocument();
+    },
+    JOURNEY_TIMEOUT
+  );
 
   it('adds actions with the role «other» and removes them again', async () => {
     const created = vi.fn();

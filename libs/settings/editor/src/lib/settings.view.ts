@@ -41,6 +41,10 @@ const settingsOptions = (
         SettingName.SessionTtlDays,
         SettingName.SendLoginJwtExpiresMin,
         SettingName.ResetPasswordJwtExpiresMin,
+        SettingName.LoginCodeEnabled,
+        [SettingName.LoginCodeMaxUses, SettingName.LoginCodeValidDays],
+        SettingName.LoginCodeSecondFactor,
+        SettingName.PlaceholderEmailPatterns,
       ],
     },
     {
@@ -65,10 +69,6 @@ const settingsOptions = (
         SettingName.EmailQualityMinMailsForUnresponsive,
         SettingName.EmailQualityEvidenceWarnAfterDays,
       ],
-    },
-    {
-      title: 'settingList.feeds',
-      fields: [SettingName.FeedPaywalledContent],
     },
     {
       title: 'settingList.printIssues',
@@ -113,6 +113,10 @@ const settingsOptions = (
     [SettingName.ResetPasswordJwtExpiresMin]: {
       props: { unit: 'form.units.minutes' },
     },
+    [SettingName.LoginCodeMaxUses]: {
+      props: { unit: 'settingList.loginCodeUses' },
+    },
+    [SettingName.LoginCodeValidDays]: { props: { unit: 'form.units.days' } },
     [SettingName.PeeringTimeoutMs]: {
       props: { unit: 'form.units.milliseconds' },
     },

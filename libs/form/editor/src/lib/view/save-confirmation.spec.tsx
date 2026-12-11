@@ -71,6 +71,7 @@ function SettingsView({
 }) {
   const demo = useSingletonForm(demoView, {
     title: 'demo.settings',
+    collab: false,
     confirm,
     fields,
     load: async () => stored,

@@ -9,6 +9,7 @@ export function handleRequest(indexPath: string) {
   return function render(req: Request, res: Response) {
     const clientSettings = {
       apiURL: process.env.API_URL,
+      collabURL: process.env.COLLAB_URL,
       wepOneURL: process.env.WEP_ONE_URL || 'https://one-admin.wepublish.cloud',
       medium: (process.env.APP_NAME || '').toLowerCase(),
       imgMinSizeToCompress:

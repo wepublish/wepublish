@@ -9,11 +9,7 @@ import {
   CreateApiTokenDocument,
   ApiTokenCreatorStateKind,
 } from '@wepublish/editor/api';
-import {
-  autocompleteOf,
-  drawerClosed,
-  renderFormRoutes,
-} from '@wepublish/form/editor/testing';
+import { drawerClosed, renderFormRoutes } from '@wepublish/form/editor/testing';
 import {
   type Permission,
   AllPermissions,
@@ -34,7 +30,12 @@ const permission = (granted: Permission) => ({
   ...granted,
 });
 
-const held = [CanCreateApiToken, CanGetApiTokens, CanRevokeApiToken, CanGetArticle];
+const held = [
+  CanCreateApiToken,
+  CanGetApiTokens,
+  CanRevokeApiToken,
+  CanGetArticle,
+];
 
 const session: AuthContextState = {
   session: {
@@ -147,7 +148,9 @@ function ApiTokenRoutes() {
 }
 
 function WithSession({ children }: { children: ReactNode }) {
-  return <AuthContext.Provider value={session}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={session}>{children}</AuthContext.Provider>
+  );
 }
 
 const renderApiTokens = (
@@ -270,13 +273,23 @@ describe('ApiTokenGenerateRoute', () => {
 
     await waitFor(async () =>
       expect(
-        (await screen.findAllByRole('option')).map(option => option.textContent)
+        (await screen.findAllByRole('option'))
+          .map(option => option.textContent)
+          .sort()
       ).toEqual(
-        AllPermissions.filter(granted => held.includes(granted)).map(
-          granted => granted.description
-        )
+        AllPermissions.filter(granted => held.includes(granted))
+          .map(granted => granted.description)
+          .sort()
       )
     );
+  });
+
+  it('offers no way to grant every permission at once', () => {
+    renderApiTokens('/api-tokens/generate');
+
+    expect(
+      within(drawer()).queryByRole('button', { name: /all/i })
+    ).not.toBeInTheDocument();
   });
 
   it('creates with exact variables, refetches the list and shows the key once', async () => {
@@ -304,7 +317,9 @@ describe('ApiTokenGenerateRoute', () => {
     expect(
       within(drawer()).getByText('apiTokenList.panels.tokenWarning')
     ).toBeInTheDocument();
-    expect(within(drawer()).queryByTestId('saveButton')).not.toBeInTheDocument();
+    expect(
+      within(drawer()).queryByTestId('saveButton')
+    ).not.toBeInTheDocument();
     expect(
       within(drawer()).queryByRole('textbox', {
         name: 'apiTokenList.panels.name*',
@@ -498,15 +513,18 @@ describe('ApiTokenGenerateRoute', () => {
     expect(created).not.toHaveBeenCalled();
   });
 
-  it('removes a permission with Backspace', async () => {
+  it('removes a granted group', async () => {
     const { user } = renderApiTokens('/api-tokens/generate');
 
     await pickScope(user, CanGetArticle.description);
-    await user.click(scopesInput());
-    await user.keyboard('{Backspace}');
+    await user.click(
+      within(drawer()).getByRole('button', { name: 'permissionPicker.remove' })
+    );
 
     expect(
-      autocompleteOf(scopesInput()).querySelectorAll('.MuiChip-root')
-    ).toHaveLength(0);
+      within(drawer()).queryByRole('combobox', {
+        name: 'permissionPicker.access',
+      })
+    ).not.toBeInTheDocument();
   });
 });

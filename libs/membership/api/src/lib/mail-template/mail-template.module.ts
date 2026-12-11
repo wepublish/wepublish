@@ -4,7 +4,7 @@ import { MailTemplatesResolver } from './mail-template.resolver';
 import { MailTemplateService } from './mail-template.service';
 import { UsedMailTemplateDataloader } from './used-mail-template.dataloader';
 import { MailTemplateMemberPlanDataloader } from './mail-template-member-plan.dataloader';
-import { MailTemplateAttachmentNameDataloader } from './mail-template-attachment-name.dataloader';
+import { MailTemplateAttachmentDataloader } from './mail-template-attachment.dataloader';
 import {
   MailTemplateLetterDetailDataloader,
   MailTemplateVariantDataloader,
@@ -21,7 +21,7 @@ import {
     MailTemplateVariantSummaryDataloader,
     MailTemplateLetterDetailDataloader,
     MailTemplateMemberPlanDataloader,
-    MailTemplateAttachmentNameDataloader,
+    MailTemplateAttachmentDataloader,
   ],
 })
 export class MailTemplateModule {}

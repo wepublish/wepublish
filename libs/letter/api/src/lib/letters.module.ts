@@ -93,7 +93,7 @@ export class LettersModule {
       {
         provide: LetterContext,
         useFactory: (
-          { letterProvider, pdfRenderer, documentUrl }: LettersModuleOptions,
+          { letterProvider, pdfRenderer }: LettersModuleOptions,
           prisma: PrismaClient,
           attachmentRenderer: DocumentAttachmentRenderer
         ) =>
@@ -101,7 +101,6 @@ export class LettersModule {
             letterProvider,
             pdfRenderer,
             prisma,
-            documentUrl,
             attachmentRenderer,
           }),
         inject: [

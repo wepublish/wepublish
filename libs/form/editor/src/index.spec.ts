@@ -57,6 +57,12 @@ describe('@wepublish/form/editor', () => {
     );
   });
 
+  it('exports the collaboration transport the editor app provides', () => {
+    expect(Object.keys(formEditor)).toEqual(
+      expect.arrayContaining(['CollabTransportContext', 'websocketTransport'])
+    );
+  });
+
   it('offers the form only through editorForm and the kinds only through formFields', () => {
     expect(formEditor).not.toHaveProperty('useSchemaForm');
     expect(formEditor).not.toHaveProperty('Form');

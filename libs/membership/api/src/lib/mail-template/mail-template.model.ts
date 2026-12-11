@@ -60,12 +60,17 @@ export class MailTemplateVariantModel {
   })
   letterLayoutId?: string | null;
 
-  @Field(() => String, {
-    nullable: true,
+  @Field(() => [String], {
     description:
-      'Letter only: uploaded pdf printed after the letter pages, e.g. a QR-bill.',
+      "This version's own documents, in their order. What a send carries is the template's `attachmentIds` for the channel: a letter that says what the email says takes the email's unless `ownAttachments` is set.",
   })
-  letterAppendixId?: string | null;
+  attachmentIds!: string[];
+
+  @Field({
+    description:
+      "Letter only, and only read with `sameAsMail`: the letter prints its own documents instead of the email's.",
+  })
+  ownAttachments!: boolean;
 }
 
 @ObjectType({
@@ -99,9 +104,9 @@ export class MailTemplateModel {
   @Field()
   status!: string;
 
-  // `channels`, `variants`, `subject`, the table fields (`letterLayoutName`,
-  // `letterAppendixName`, `memberPlans`, `attachmentNames`) and the deprecated content fields are
-  // resolved by `MailTemplatesResolver`.
+  // `channels`, `variants`, `subject`, `attachmentIds`, the table fields
+  // (`letterLayoutName`, `memberPlans`, `attachmentNames`) and the deprecated
+  // content fields are resolved by `MailTemplatesResolver`.
 }
 
 @ObjectType()
@@ -109,6 +114,9 @@ export class MailProviderModel {
   @Field()
   name!: string;
 }
+
+export const ATTACHMENT_IDS_DESCRIPTION =
+  'Uploaded documents that go with every send of this version, in this order: attached to an email, printed after the pages of a letter. A Word document (.docx) is filled in with the same placeholders and converted to pdf, a pdf goes as it is.';
 
 @InputType()
 export class MailTemplateVariantInput {
@@ -134,15 +142,19 @@ export class MailTemplateVariantInput {
   @Field(() => String, { nullable: true })
   letterLayoutId?: string | null;
 
-  @Field(() => String, {
+  @Field(() => [String], {
     nullable: true,
-    description: 'Uploaded pdf printed after the letter pages, e.g. a QR-bill.',
+    description: `${ATTACHMENT_IDS_DESCRIPTION} Left out, the version's documents stay as they are.`,
   })
-  letterAppendixId?: string | null;
-}
+  attachmentIds?: string[] | null;
 
-export const ATTACHMENT_IDS_DESCRIPTION =
-  'Word documents (.docx) filled in with the same placeholders, converted to pdf and attached to every mail sent from this template, in this order. A printed letter carries them after its pages.';
+  @Field(() => Boolean, {
+    nullable: true,
+    description:
+      "Letter only, with `sameAsMail`: print the documents handed in here instead of the email's. Without it such a letter keeps none of its own.",
+  })
+  ownAttachments?: boolean | null;
+}
 
 @InputType()
 export class MailTemplateInput {
@@ -160,12 +172,19 @@ export class MailTemplateInput {
       'The versions to write, one per channel. A version left out stays as it is; removing one is `deleteMailTemplateVariant`.',
   })
   variants!: MailTemplateVariantInput[];
+}
 
-  @Field(() => [String], {
-    nullable: true,
-    description: `${ATTACHMENT_IDS_DESCRIPTION} Left out, the attachments stay as they are.`,
+// Named for the send page, which had it first; the template preview shares it.
+@ObjectType()
+export class MailSendPreviewAttachment {
+  @Field({ description: 'The name the pdf is attached under.' })
+  filename!: string;
+
+  @Field({
+    description:
+      'The document filled in for the recipient, as pdf, base64 encoded, exactly as the mail carries it.',
   })
-  attachmentIds?: string[] | null;
+  pdf!: string;
 }
 
 @ObjectType()
@@ -178,6 +197,11 @@ export class MailTemplatePreviewModel {
 
   @Field({ nullable: true })
   text?: string;
+
+  @Field(() => [MailSendPreviewAttachment], {
+    description: "The draft's attachments, in their order.",
+  })
+  attachments!: MailSendPreviewAttachment[];
 }
 
 @ObjectType()
@@ -222,15 +246,10 @@ export class MailTemplatePreviewInput {
   })
   letterLayoutId?: string | null;
 
-  @Field(() => String, {
-    nullable: true,
-    description: 'Uploaded pdf printed after the letter pages, e.g. a QR-bill.',
-  })
-  letterAppendixId?: string | null;
-
   @Field(() => [String], {
     nullable: true,
-    description: 'Attachments chosen on the draft, possibly not saved yet.',
+    description:
+      'Documents chosen on the draft, possibly not saved yet: attached to the email, printed after the letter.',
   })
   attachmentIds?: string[] | null;
 }

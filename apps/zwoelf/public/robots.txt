@@ -3,4 +3,4 @@ User-agent: *
 Allow: /
 
 
-Sitemap: https://zwoelf.ch/api/sitemap
+Sitemap: https://www.zwoelf.ch/api/sitemap

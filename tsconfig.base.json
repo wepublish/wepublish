@@ -43,6 +43,7 @@
       ],
       "@wepublish/challenge/api": ["libs/challenge/api/src/index.ts"],
       "@wepublish/changelog/api": ["libs/changelog/api/src/index.ts"],
+      "@wepublish/collaboration/api": ["libs/collaboration/api/src/index.ts"],
       "@wepublish/comments/api": ["libs/comments/api/src/index.ts"],
       "@wepublish/comments/website": ["libs/comments/website/src/index.ts"],
       "@wepublish/consent/api": ["libs/consent/api/src/index.ts"],
@@ -90,6 +91,7 @@
         "libs/kv-ttl-cache/api/src/testing.ts"
       ],
       "@wepublish/letter/api": ["libs/letter/api/src/index.ts"],
+      "@wepublish/login-code/api": ["libs/login-code/api/src/index.ts"],
       "@wepublish/mail/api": ["libs/mail/api/src/index.ts"],
       "@wepublish/media-transform-guard": [
         "libs/media-transform-guard/api/src/index.ts"

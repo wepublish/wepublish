@@ -67,6 +67,7 @@ function EditView({
 }) {
   const demo = useEditForm(demoView, {
     title: 'demo.titleEdit',
+    collab: false,
     titleParams: live ? titleParams : undefined,
     load,
     save,
@@ -78,6 +79,7 @@ function EditView({
 function SingletonView({ load }: { load: () => Promise<Values> }) {
   const demo = useSingletonForm(demoView, {
     title: 'demo.settings',
+    collab: false,
     load,
     save: async () => undefined,
   });
@@ -88,6 +90,7 @@ function SingletonView({ load }: { load: () => Promise<Values> }) {
 function SingletonSubPageView({ load }: { load: () => Promise<Values> }) {
   const demo = useSingletonForm(demoView, {
     title: 'demo.analytics',
+    collab: false,
     closePath: '/demo/settings',
     load,
     save: async () => undefined,
@@ -112,6 +115,7 @@ function PathlessCreateView() {
 function PathlessEditView() {
   const demo = useEditForm(pathlessView, {
     title: 'demo.titleEdit',
+    collab: false,
     load: async () => ({ name: 'Konzert', slug: 'konzert' }),
     save: async () => undefined,
   });

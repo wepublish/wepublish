@@ -82,6 +82,13 @@ const Section = styled.section`
   margin-top: ${({ theme }) => theme.spacing(3)};
 `;
 
+// Whom a flow is for has to stay readable: a long list breaks onto more
+// lines instead of being cut off like other cells.
+const Conditions = styled.span`
+  white-space: normal;
+  overflow-wrap: anywhere;
+`;
+
 const Warning = styled.span`
   display: flex;
   align-items: flex-start;
@@ -344,18 +351,31 @@ function FlowTable() {
   };
   const rows = filterFlowRows(allRows, { memberPlanIds });
 
+  // Shared with the panel for a new flow through the Apollo cache.
+  const { data: memberPlans } = useQuery(MemberPlanListDocument, {
+    variables: { take: 100 },
+  });
+
+  // Every member plan, whether or not it has a flow of its own: the plan in
+  // the address may have none yet. The plans of the flows are added for the
+  // ones the list of plans lacks.
   const memberPlanOptions = useMemo(
     () =>
       [
-        ...new Map(
-          allRows.flatMap(row =>
+        ...new Map<string, string>([
+          ...(memberPlans?.memberPlans.nodes ?? []).map(
+            memberPlan => [memberPlan.id, memberPlan.name] as const
+          ),
+          ...allRows.flatMap(row =>
             row.memberPlanId ?
-              [[row.memberPlanId, row.memberPlanName ?? '']]
+              [[row.memberPlanId, row.memberPlanName ?? ''] as const]
             : []
-          ) as [string, string][]
-        ),
-      ].map(([value, label]) => ({ value, label })),
-    [allRows]
+          ),
+        ]),
+      ]
+        .map(([value, label]) => ({ value, label }))
+        .sort((a, b) => a.label.localeCompare(b.label)),
+    [memberPlans, allRows]
   );
 
   const setMemberPlanIds = (ids: string[]) =>
@@ -403,9 +423,11 @@ function FlowTable() {
       width: 380,
       render: row => (
         <>
-          {row.isDefault ?
-            t('subscriptionFlow.overview.defaultApplies')
-          : row.conditions}
+          <Conditions>
+            {row.isDefault ?
+              t('subscriptionFlow.overview.defaultApplies')
+            : row.conditions}
+          </Conditions>
 
           {row.warnings.map(warning => (
             <Warning key={warning}>

@@ -88,7 +88,9 @@ describe('DateField shortcuts', () => {
     renderEditorForm(<View onSubmit={vi.fn()} />);
 
     fireEvent.focus(getFieldByLabel('demo.expiresAt*'));
-    fireEvent.click(screen.getByRole('button', { name: 'dateTimePicker.done' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'dateTimePicker.done' })
+    );
 
     expect(shortcut()).not.toBeInTheDocument();
   });

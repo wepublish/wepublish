@@ -30,6 +30,7 @@ export const WebsiteFonts = () => {
   const [updateWebsiteSettings] = useMutation(UpdateWebsiteSettingsDocument);
   const fonts = useSingletonForm(websiteFontsView, {
     title: 'websiteSettings.fonts.title',
+    collab: { resource: 'websiteFonts' },
     closePath: '/settings/website',
     fields: hints,
     load,
