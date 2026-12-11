@@ -32,6 +32,7 @@ import {
 } from '@wepublish/public-content-cache/api';
 import { uniqBy } from 'ramda';
 import { ArticlePublicationWatcher } from './article-publication.watcher';
+import { compileArticleWhere } from './article-where';
 
 export const mapArticleRevisionAuthors = (
   authors: { authorId: string; role?: string | null }[]
@@ -1169,6 +1170,10 @@ const createTagsNotInFilter = (
   return {};
 };
 
+const createWhereFilter = (
+  filter: Partial<ArticleFilter>
+): Prisma.ArticleWhereInput => compileArticleWhere(filter.where) ?? {};
+
 const createAuthorFilter = (
   filter: Partial<ArticleFilter>
 ): Prisma.ArticleWhereInput => {
@@ -1308,6 +1313,7 @@ export const createArticleFilter = (
     createTagsFilter(filter),
     createAllTagsInFilter(filter),
     createTagsNotInFilter(filter),
+    createWhereFilter(filter),
     createAuthorFilter(filter),
     createHiddenFilter(filter),
     createExcludeHideAuthorFilter(filter),

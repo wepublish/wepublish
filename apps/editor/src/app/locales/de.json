@@ -1,5 +1,20 @@
 {
   "translation": {
+    "ruleBuilder": {
+      "group": "Regelgruppe",
+      "condition": "Bedingung",
+      "combinator": "Verknüpfung",
+      "allOf": "Alle Bedingungen",
+      "anyOf": "Mindestens eine Bedingung",
+      "noneOf": "Keine der Bedingungen",
+      "field": "Feld",
+      "operator": "Vergleich",
+      "values": "Werte",
+      "addCondition": "Bedingung hinzufügen",
+      "addGroup": "Gruppe hinzufügen",
+      "removeCondition": "Bedingung entfernen",
+      "removeGroup": "Gruppe entfernen"
+    },
     "ok": "OK",
     "send": "Senden",
     "actionMail": {
@@ -424,6 +439,16 @@
         "chooseComments": "Kommentare wählen"
       },
       "teaserList": {
+        "rules": {
+          "label": "Weitere Regeln",
+          "info": "Teaser müssen diese Regeln zusätzlich zu den Tags oben erfüllen.",
+          "tags": "Tags",
+          "article": "Artikel",
+          "hasAnyOf": "hat mindestens einen von",
+          "hasNoneOf": "hat keinen von",
+          "isOneOf": "ist einer von",
+          "isNotOneOf": "ist keiner von"
+        },
         "label": "Teaser-Liste",
         "teasers": "{{count}} Teaser geladen",
         "teaserType": "{{teaserType}} Teaser werden geladen",

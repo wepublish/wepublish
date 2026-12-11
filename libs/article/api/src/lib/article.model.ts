@@ -13,6 +13,7 @@ import { Image } from '@wepublish/image/api';
 import { Author } from '@wepublish/author/api';
 import { Tag } from '@wepublish/tag/api';
 import { DateFilter, PaginatedType, SortOrder } from '@wepublish/utils/api';
+import type { ArticleWhere } from './article-where';
 import {
   BlockContent,
   BlockContentInput,
@@ -366,6 +367,8 @@ export class ArticleFilter {
 
   @Field(() => [String], { nullable: true })
   excludeIds?: string[];
+
+  where?: ArticleWhere | null;
 }
 
 /** The most URLs one sitemap file may hold. */
