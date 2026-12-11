@@ -1894,6 +1894,9 @@ importers:
       '@sentry/nestjs':
         specifier: 'catalog:'
         version: 11.10.0(@nestjs/common@12.2.0(class-transformer@0.5.1)(reflect-metadata@0.1.14)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.2.0)(rollup@4.64.0)(webpack@5.112.0)
+      '@sentry/node-native':
+        specifier: 'catalog:'
+        version: 11.10.0(rollup@4.64.0)(webpack@5.112.0)
       '@sentry/profiling-node':
         specifier: 'catalog:'
         version: 11.10.0(rollup@4.64.0)(webpack@5.112.0)

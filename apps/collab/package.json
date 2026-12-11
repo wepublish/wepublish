@@ -8,6 +8,7 @@
     "@nestjs/platform-ws": "catalog:",
     "@nestjs/websockets": "catalog:",
     "@sentry/nestjs": "catalog:",
+    "@sentry/node-native": "catalog:",
     "@sentry/profiling-node": "catalog:",
     "lib0": "catalog:",
     "rxjs": "catalog:",
