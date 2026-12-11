@@ -17,7 +17,7 @@ package (`form/editor` depends on it, so that would be a project cycle).
 Contents: [Quick start](#quick-start) · [Form views](#form-views) · [Layout](#layout) · [Kinds](#kinds-and-components) ·
 [Metadata and translations](#metadata-and-translations) · [Overrides](#overrides) ·
 [Values](#values) · [Validation and errors](#validation-and-errors) ·
-[Submitting](#submitting) · [Loading](#loading) ·
+[Submitting](#submitting) · [Loading](#loading) · [Collaboration](#collaboration) ·
 [Field components](#writing-a-field-component) · [React Compiler rules](#react-compiler-rules) ·
 [Testing](#testing) · [Migration recipe](#migration-recipe) · [Verify](#verify) ·
 [Out of scope and known limits](#out-of-scope-and-known-limits)
@@ -195,11 +195,12 @@ Options shared by all three:
 | `title` | A key; `titleParams?(values)` makes it live ("Edit {{tag}}"; it must handle empty values, which render while loading). |
 | `subtitle?` | A key or a node under the title. |
 | `fields?` | Runtime overrides, merged into the view's per path (hook keys win; plain `props` objects are merged). Required when a path needs `props` (`formFields.entity()`). |
-| `readOnly?`, `writePermissions?` | Read-only disables every field, removes the save buttons and shows a `form.view.readOnly` chip. `writePermissions` uses `useHasPermission`; pass a module-level array. A missing session counts as allowed. |
+| `readOnly?`, `writePermissions?` | Read-only disables every field, removes the save buttons and shows a `form.view.readOnly` chip. `writePermissions` uses `useHasPermission`; pass a module-level array. A missing session counts as allowed. Without `writePermissions`, an edit or singleton form with a `collab` room takes the room's `write` permissions from `CollabResources`. |
 | `successToast?` | Defaults to `toast.createdSuccess` (create) or `toast.updatedSuccess`; another key, or `false`. |
 | `confirm?` | `{ title, description?, format?, body? }` puts Save behind a confirmation dialog (below). |
 | `headerActions?` | Nodes before the save buttons. |
 | `paths?` | Overrides the view's paths. A create or edit form with paths in neither the view nor the hook throws outside production. |
+| `collab` (edit and singleton only, required) | `{ resource, id? }` joins the live room `resource:id` (see [Collaboration](#collaboration)); `resource` must be a key of `CollabResources` in `@wepublish/permissions`. `false` opts out. Create forms take no `collab`. |
 | `save(values, context)` | `values` is the schema output. `context` is `{ intent, mode, form, changed, changedKeys }`: `changed`/`changedKeys` come from `getChangedValues`, `form` is RHF's form for `setFieldError` on errors one rule cannot describe. Errors set inside `save` suppress the toast and the navigation. |
 
 `useCreateForm` also takes `submitLabel` (a key: one submit button with that
@@ -209,8 +210,9 @@ a show-once result such as a generated token: `save` stores the result in
 state and returns `null`.
 
 `cancelSave()` inside `save` (for example when the user cancels a dialog that
-`save` awaits) ends the save quietly: no toast, no error, no navigation. Core
-still resets the defaults to the submitted values, so the form turns clean.
+`save` awaits) ends the save quietly: no toast, no error, no navigation. The
+controller returns `SUBMIT_CANCELLED` from `onSubmit`, so core keeps the form
+dirty and skips `onSaved`.
 
 ### Containers and primitives
 
@@ -519,6 +521,7 @@ the field renders, so switching the language updates what is on screen.
 | `description` | An `InfoTooltip` after the label. |
 | `helperText` | Text under the field. An error replaces it. |
 | `placeholder` | The input placeholder. |
+| `secret` | Not a key: `true` keeps the path out of the collaboration draft. `formFields.secret()` sets it; set it on any other field that holds a password, token or key, including uploads such as the analytics service-account JSON. |
 | `optionLabelPrefix` | Option labels: `t(prefix + value)`. The prefix carries its own separator: `'banner.form.loginStatus.'`, `'event.form.statuses.'` (or `'…_'` for underscore-style keys). For an enum array it may sit on the array or on the element. |
 
 Rules:
@@ -891,7 +894,9 @@ The submit handler of `<Form>`, in order:
    submitted, so it is clean, while anything typed during the save stays dirty.
    The reset uses the submitted input, not the server's response; forms whose
    API rewrites values must reload them. Errors set during `onSubmit` (for
-   example with `setFieldError`) skip the reset, and so does a thrown error.
+   example with `setFieldError`) skip the reset, and so do a thrown error and
+   an `onSubmit` that returns `SUBMIT_CANCELLED`.
+7. **Calls `onSaved(submitted)`** right after that reset, only on success.
 
 ```tsx
 const onSubmit = async (values: EventFormOutput, { intent }: SubmitContext) => {
@@ -918,6 +923,63 @@ In-app navigation is not blocked (see [Out of scope](#out-of-scope-and-known-lim
   which reloads in place (`handle.reloading` is true meanwhile).
 - To load another record, remount: put `key={id}` on the component that owns
   the form, as every edit view does.
+- `handle.loadDefaults()` runs the loader again and resolves to the merged
+  values without resetting the form or touching `loadError` (it rejects when
+  the loader does). Without a loader it resolves to the static defaults.
+
+## Collaboration
+
+Edit and singleton forms with a `collab` room are edited live together. The
+editor connects to the separate `apps/collab` server (`COLLAB_URL` in the
+settings blob, `wss://<collab host>/<tenant>`, dev fallback
+`ws://localhost:4300/local`) through y-websocket,
+sending the session token as the second `Sec-WebSocket-Protocol`. The server
+admits only users with the resource's write permission, so a read-only form
+does not connect at all.
+
+- **What is shared.** Leaves come from `formLeafPaths(schema)` (core): they
+  recurse into plain required objects; arrays, unions, dates, custom kinds
+  and nullable or optional groups are one value each, and `secret` paths are
+  left out, so they never sync. `sharedLeaves(schema)` picks the
+  character-level ones: plain `string` and `textarea` leaves live as a
+  `Y.Text`, `richText` leaves as a `Y.XmlFragment`, in the Y map `shared`. A
+  present key means the leaf was seeded (`seed.ts`, content-hashed so peers
+  joining at once agree); it stays across saves, and Y is the source of
+  truth for it. The Y map `base` holds the value each shared leaf was seeded
+  or last saved from: a joiner or a peer refetching after a save whose fresh
+  value differs replaces the shared type when its content still equals
+  `base`, so untouched room text never overrides a newer database value.
+  Every other leaf is one JSON-encoded value in the Y map `draft`, holding
+  only unsaved changes; a missing key means "as loaded". A `richText`
+  baseline the schema cannot parse stays in `draft`.
+- **Dirty** means the shared draft differs from the database, for everyone:
+  a peer's edit dirties your form and Save commits it.
+- **Saving.** `onSaved` drops the saved keys from the draft and bumps
+  `meta.saved`; peers refetch their defaults through `handle.loadDefaults()`
+  and stay clean. Saves that land during a refetch cause one more refetch,
+  not one each; whatever is typed during it is kept, and a failed refetch
+  still applies the peers' drafts.
+- **Connecting** waits for the first load, so a form that turns read-only
+  once its record is known never joins the room.
+- **Presence.** `PresenceAvatars` in the page and drawer header shows who
+  else is in the room; `FieldPresence` marks the field (or group) a peer has
+  focused. A closed room shows `form.collab.unavailable`.
+- **Wiring.** `apps/editor/src/main.tsx` provides `websocketTransport`
+  through `CollabTransportContext`. Without a provider (specs, other hosts)
+  forms are not collaborative.
+- **Same-field edits** merge character by character in text and rich-text
+  leaves. Number, date, select, picker and every other `draft` leaf is
+  last-writer-wins; so are unions and strings inside arrays. A remote change
+  to an array remounts its items.
+- **Live carets.** One awareness field, `cursor` (relative positions), is
+  shared by the tiptap caret extension in `RichtextEditor` and by text
+  inputs. `useCollabInput` binds a `TextField` or `TextareaField` to its
+  `Y.Text` (`bindTextInput`): it keeps the local caret across remote edits,
+  undoes only your own typing, handles IME composition, and draws peers'
+  carets and name labels with an imperative overlay (`caret-overlay.ts`,
+  mirror-div measurement). Only paths the local schema shares are bound.
+  Email fields render as `type="text"` with `inputMode="email"` while live,
+  because email inputs have no selection API.
 
 ### Configuration
 
@@ -1074,6 +1136,7 @@ Write the failing spec first (repo rule). Spec helpers come from
 | `getFieldByLabel(label)` / `queryFieldByLabel(label)` | Finds the `input`/`textarea` for a label. Use it whenever the field has a description: the tooltip button sits inside the `<label>`, so plain `getByLabelText` finds two elements. |
 | `drawerClosed(options?)` | Waits until no MUI drawer is open. |
 | `autocompleteOf(input)`, `clearButtonOf(user, input)` | Reach an Autocomplete's root and its Clear button (hidden until focus). |
+| `createCollabHub()` | An in-memory collaboration server. `hub.as(user)` returns a provider component to wrap one form in; `offline()`/`online()`, `close()` (terminal close), `members(room)`, `draftKeys(room)`, `sharedKeys(room)` and `sharedText(room, path)` drive and inspect it. `draftKeys` excludes text and rich-text leaves, which show up in `sharedKeys`. |
 | `stubSortableRowRects()` | Gives `li`/`tr` rows stacked boxes so dnd-kit's keyboard sensor can reorder a `sortable` `ArrayField` in jsdom: focus a row's `form.array.dragHandle` button, press `[Space]`, `[ArrowDown]`/`[ArrowUp]`, `[Space]`. Returns the spy; call `mockRestore()` at the end. |
 | `imageFixture`, `imageListMock`, `imageMock`, `updateImageMock`, `tagFixture`, `tagListMock`, `tagMock`, `pageFixture`, `pageListMock`, `paywallFixture`, `paywallListMock`, `memberPlanFixture`, `memberPlanListMock`, `userFixture`, `userListMock` | Typed picker data and reusable Apollo mocks that match any variables and honour search and paging. |
 
@@ -1317,5 +1380,5 @@ Known limits of what is built:
   first page (no default label hints).
 - `FormDrawerPanel` ignores the controller's `subtitle`; only `FormPage`
   renders it.
-- `cancelSave()` still leaves the form clean (core resets the defaults before
-  the cancel is seen).
+- Collaboration runs on one collab pod per environment with rooms in memory;
+  drafts die with the last client. Create forms are not collaborative.

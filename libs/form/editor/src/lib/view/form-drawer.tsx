@@ -13,6 +13,7 @@ import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { MdClose } from 'react-icons/md';
 
+import { PresenceAvatars } from '../collab/presence-avatars';
 import { DiscardChangesDialog } from './discard-changes-dialog';
 import { FormTitle, ReadOnlyChip } from './form-page';
 import { FormBody, FormRoot } from './form-root';
@@ -126,6 +127,7 @@ function DrawerPanelHeader() {
       />
       <DrawerActions>
         {controller.headerActions}
+        <PresenceAvatars />
         {controller.readOnly ?
           <ReadOnlyChip />
         : <FormSaveActions />}

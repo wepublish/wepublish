@@ -35,6 +35,7 @@ import { CreateBannerForm } from './create-banner-form';
 // Fills the whole form key by key: under two seconds alone, but CI runs six
 // projects at once per shard, where it took more than the default 15 s.
 const JOURNEY_TIMEOUT = 60_000;
+const DIALOG_CLOSE_TIMEOUT = 10_000;
 
 const requiredError = 'form.errors.required';
 
@@ -238,8 +239,11 @@ describe('CreateBannerForm', () => {
       screen.getByRole('button', { name: 'form.view.discardChanges.keep' })
     );
 
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    // The dialog leaves after its closing transition; on a busy CI runner
+    // that took longer than the second `waitFor` allows by default.
+    await waitFor(
+      () => expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+      { timeout: DIALOG_CLOSE_TIMEOUT }
     );
     expect(inputOf(title)).toHaveValue('Jetzt abonnieren');
 

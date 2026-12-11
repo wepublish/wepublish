@@ -12,9 +12,28 @@ small Express host ([apps/editor/server.ts](apps/editor/server.ts), whose app is
 built in [src/server-app.ts](apps/editor/src/server-app.ts)) that serves the
 static browser bundle and, in `src/main.server.ts`, splices a
 `<script type="application/json">` settings blob into `index.html` before
-`</head>` — that is how runtime env (`API_URL`, `SENTRY_DSN`, `APP_NAME`) reaches
+`</head>` — that is how runtime env (`API_URL`, `COLLAB_URL`, `SENTRY_DSN`, `APP_NAME`) reaches
 the client. It does not render React. Do not mistake `server.ts` for SSR, and do
 not add `renderToString` there expecting the app to hydrate.
+
+**Collaborative forms.** Edit and singleton forms built with the form builder
+open a Y.js websocket (`y-websocket` client) to `collab` at
+`<COLLAB_URL>/v1/collab?room=<resource>[:<id>]`; `COLLAB_URL` is
+`wss://<collab host>/<tenant>` (one collab server serves every tenant). When the editor has no `collabURL` (deployed without `COLLAB_URL`), or
+the form is read-only, the form does not connect. `collab` admits a
+connection only for a user holding `CanLoginEditor` plus the write permissions
+of the resource in `CollabResources` (`@wepublish/permissions`), which it
+learns by querying that tenant's API GraphQL (`me`, `currentSession`) with the
+user's token. It never touches the database. Rooms hold the unsaved shared
+draft and presence in memory and die with their last client. In the Y doc,
+plain string and textarea leaves live in the `shared` map as `Y.Text` and
+richText leaves as `Y.XmlFragment` (a present key means the leaf is seeded),
+with a SHA-256 fingerprint of the value each was seeded or last saved from in
+the `base` map; every other leaf is a whole JSON value in `draft`, last writer
+wins. Awareness carries `user` (stamped by the server), `focus` (a leaf path)
+and `cursor` (`{anchor, head}` relative positions), which tiptap's caret
+extension and the text-input overlay in `libs/form/editor/src/lib/collab` both
+read.
 
 ## Website endpoints
 

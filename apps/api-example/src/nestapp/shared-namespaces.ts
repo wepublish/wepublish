@@ -1,5 +1,7 @@
 import { BANNER_SHARED_NAMESPACES } from '@wepublish/banner/api';
 import { CROWDFUNDING_SHARED_NAMESPACES } from '@wepublish/crowdfunding/api';
+import { EVENTS_IMPORT_SHARED_NAMESPACES } from '@wepublish/event/import/api';
+import { FEATURES_SHARED_NAMESPACES } from '@wepublish/features/api';
 import { GOOGLE_ANALYTICS_SHARED_NAMESPACES } from '@wepublish/google-analytics/api';
 import { MEMBER_PLAN_SHARED_NAMESPACES } from '@wepublish/member-plan/api';
 import { NAVIGATION_SHARED_NAMESPACES } from '@wepublish/navigation/api';
@@ -22,4 +24,6 @@ export const API_SHARED_NAMESPACES: readonly string[] = [
   ...PLAUSIBLE_SHARED_NAMESPACES,
   ...UMAMI_SHARED_NAMESPACES,
   ...TRACKING_PIXEL_SHARED_NAMESPACES,
+  ...FEATURES_SHARED_NAMESPACES,
+  ...EVENTS_IMPORT_SHARED_NAMESPACES,
 ];

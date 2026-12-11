@@ -1,0 +1,31 @@
+{{- if and (eq .Values.routing.type "route") .Values.routing.route.enabled -}}
+{{- $fullName := include "helm.fullname" . -}}
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: {{ $fullName }}
+  labels:
+    app.kubernetes.io/name: {{ include "helm.name" . }}
+    helm.sh/chart: {{ include "helm.chart" . }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+    {{- with .Values.labels }}
+      {{- toYaml . | nindent 4 }}
+    {{- end }}
+  annotations:
+    {{- merge (deepCopy (.Values.routing.route.annotations | default dict)) (dict "haproxy.router.openshift.io/timeout" "1h") | toYaml | nindent 4 }}
+spec:
+  host: {{ required "host is required" .Values.host }}
+  to:
+    kind: Service
+    name: {{ $fullName }}
+    weight: 100
+  port:
+    targetPort: http
+  {{- if .Values.routing.route.tls.enabled }}
+  tls:
+    termination: {{ .Values.routing.route.tls.termination }}
+    insecureEdgeTerminationPolicy: {{ .Values.routing.route.tls.insecureEdgeTerminationPolicy }}
+  {{- end }}
+  wildcardPolicy: None
+{{- end }}

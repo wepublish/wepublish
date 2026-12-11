@@ -53,6 +53,7 @@ export function ChallengeSettingForm({
   );
   const controller = useEditForm(challengeSettingView, {
     title: 'integrations.editSetting',
+    collab: { resource: 'challengeSetting', id: setting.id },
     titleParams: () => ({ name: settingName(setting) }),
     writePermissions,
     fields: { secret: { placeholder: secretPlaceholder(setting.isSecretSet) } },

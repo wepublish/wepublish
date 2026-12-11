@@ -82,6 +82,7 @@ export function PaymentMethodEditForm({
   const [updatePaymentMethod] = useMutation(UpdatePaymentMethodDocument);
   const paymentMethod = useEditForm(paymentMethodView, {
     title: 'paymentMethodList.editTitle',
+    collab: { resource: 'paymentMethod', id: paymentMethodId },
     writePermissions,
     fields: { paymentProviderID },
     load,

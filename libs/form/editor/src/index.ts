@@ -37,6 +37,12 @@ export type {
   UseObjectFieldReturn,
   UseUnionFieldReturn,
 } from '@wepublish/form/core';
+export { CollabTransportContext } from './lib/collab/collab-context';
+export type {
+  CollabConnection,
+  CollabTransport,
+} from './lib/collab/collab-context';
+export { websocketTransport } from './lib/collab/websocket-transport';
 export { components } from './lib/components';
 export type { EditorComponents } from './lib/components';
 export { editorForm } from './lib/editor-form';

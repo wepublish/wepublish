@@ -1,9 +1,7 @@
 import { PublicContentCacheInvalidator } from '@wepublish/public-content-cache/api';
-import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Test, TestingModule } from '@nestjs/testing';
 import { EventStatus, PrismaClient } from '@prisma/client';
 import { SortOrder } from '@wepublish/utils/api';
-import { Cache } from 'cache-manager';
 import { AgendaBaselService } from './agenda-basel.service';
 import { EventFromSource, ImportedEventSort } from './events-import.model';
 import {
@@ -14,7 +12,6 @@ import { KulturZueriService } from './kultur-zueri.service';
 
 describe('EventsImportService', () => {
   let service: EventsImportService;
-  let cacheManager: Cache;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -23,13 +20,6 @@ describe('EventsImportService', () => {
         {
           provide: EVENT_IMPORT_PROVIDER,
           useValue: [AgendaBaselService, KulturZueriService],
-        },
-        {
-          provide: CACHE_MANAGER,
-          useValue: {
-            get: vi.fn(),
-            set: vi.fn(),
-          },
         },
         {
           provide: PublicContentCacheInvalidator,
@@ -53,7 +43,6 @@ describe('EventsImportService', () => {
     }).compile();
 
     service = module.get<EventsImportService>(EventsImportService);
-    cacheManager = module.get<Cache>(CACHE_MANAGER);
   });
 
   const mockEvent: EventFromSource = {
@@ -89,8 +78,6 @@ describe('EventsImportService', () => {
       },
       totalCount: 1,
     };
-    vi.spyOn(cacheManager, 'get').mockResolvedValueOnce([mockEvent]);
-
     vi.spyOn(service, 'importedEvents').mockResolvedValueOnce(
       mockEventsDocument
     );
@@ -136,7 +123,6 @@ describe('EventsImportService', () => {
 
   test('createEventFromSource method should create an event in the db', async () => {
     const event = { ...mockEvent, imageId: '123' } as any;
-    vi.spyOn(cacheManager, 'get').mockResolvedValueOnce([event]);
     const createEvent = {
       id: '1',
       source: 'AgendaBasel',
