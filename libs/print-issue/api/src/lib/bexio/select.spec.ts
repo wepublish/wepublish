@@ -52,7 +52,7 @@ const positions =
 
 // issue 1.27, shipped 15.01.2027
 const BASE = {
-  issue: '1.27',
+  issue: { number: 1, year: 2027 },
   shipDay: '2027-01-15',
   kinds: KINDS,
   includeOpen: true,
@@ -218,6 +218,37 @@ describe('selectBexioOrders — single copies', () => {
   });
 });
 
+describe('selectBexioOrders — single copies with continuous numbers', () => {
+  it("reads orders in the medium's template, whatever year they name", async () => {
+    const { selected, stats } = await selectBexioOrders(
+      [
+        invoice(1, { title: 'Bestellung' }),
+        invoice(2, { title: 'Bestellung' }),
+        invoice(3, { title: 'Bestellung' }),
+      ],
+      {
+        ...BASE,
+        issue: { number: 117, year: 2027 },
+        numbering: { counting: 'continuous', format: '#{range}' },
+        links: links([]),
+        fetchPositions: positions({
+          1: [{ text: 'Einzelheft #117', quantity: 2 }],
+          2: [{ text: 'Einzelheft 117', quantity: 1 }],
+          3: [{ text: 'Einzelheft #116', quantity: 1 }],
+        }),
+      }
+    );
+
+    expect(selected.map(order => [order.recipientId, order.copies])).toEqual([
+      [101, 2],
+      [102, 1],
+    ]);
+    // the order names the issue as the medium writes it
+    expect(selected[0]!.issue).toBe('#117');
+    expect(stats.otherPeriod).toBe(1);
+  });
+});
+
 describe('selectBexioOrders — single copies of a double issue', () => {
   it('takes orders naming the double issue or either of its numbers', async () => {
     const { selected, stats } = await selectBexioOrders(
@@ -229,7 +260,7 @@ describe('selectBexioOrders — single copies of a double issue', () => {
       ],
       {
         ...BASE,
-        issue: '3/4.27',
+        issue: { number: 3, numberTo: 4, year: 2027 },
         links: links([]),
         fetchPositions: positions({
           1: [{ text: 'Einzelheft 3/4.27', quantity: 1 }],
@@ -341,7 +372,7 @@ describe('selectBexioOrders — copies still owed after a period', () => {
   it('sends a double issue to a recipient owed one copy and says what it counts as', async () => {
     const { selected } = await selectBexioOrders([ended()], {
       ...BASE,
-      issue: '1/2.27',
+      issue: { number: 1, numberTo: 2, year: 2027 },
       links: links([[101, [gift(201)]]]),
       fetchPositions: positions({}),
       topUp: { ...topUp({ '1:201:2026-01-15': 5 }), countsAs: 2 },
@@ -378,7 +409,7 @@ describe('selectBexioOrders — copies still owed after a period', () => {
       }
     );
     // only the latest ended period of a recipient is topped up
-    expect(older.selected.map(s => s.invoice.id)).toEqual([1]);
+    expect(older.selected.map(s => s.invoice?.id)).toEqual([1]);
   });
 
   it('owes nothing to a recipient who gets this issue through a running period', async () => {
@@ -392,7 +423,7 @@ describe('selectBexioOrders — copies still owed after a period', () => {
       }
     );
 
-    expect(selected.map(s => [s.invoice.id, s.owed ?? null])).toEqual([
+    expect(selected.map(s => [s.invoice?.id, s.owed ?? null])).toEqual([
       [2, null],
     ]);
   });
@@ -425,6 +456,67 @@ describe('selectBexioOrders — copies still owed after a period', () => {
     // six issues a year: the right to an owed copy ends four months after the period
     expect(selected.map(s => s.recipientId)).toEqual([203]);
     expect(stats.otherPeriod).toBe(2);
+  });
+});
+
+describe('selectBexioOrders — counting per copy (B)', () => {
+  // «Jahresabos 2027» is running on 15.01.2027 and worth 6 at six a year
+  const running = () => invoice(1);
+  const counting = (
+    mode: 'perPeriod' | 'perCopy',
+    delivered: Record<string, number>
+  ) => ({
+    issuesPerYear: 6,
+    historicIssues: [],
+    delivered: new Map(Object.entries(delivered)),
+    counting: mode,
+  });
+  const select = (topUp: ReturnType<typeof counting>) =>
+    selectBexioOrders([running()], {
+      ...BASE,
+      links: links([[101, [gift(201), gift(202)]]]),
+      fetchPositions: positions({ 1: [{ text: 'Jahresabo', quantity: 2 }] }),
+      topUp,
+    });
+
+  it('skips a recipient whose running period received its number, and counts it', async () => {
+    const { selected, stats } = await select(
+      counting('perCopy', { '1:201:2027-01-01': 6, '1:202:2027-01-01': 5 })
+    );
+
+    expect(selected.map(s => s.recipientId)).toEqual([202]);
+    expect(stats.exhausted).toBe(1);
+  });
+
+  // At four a year a one-month period is worth a third of an issue, which
+  // rounds to 0: that is no number to have received from day one.
+  it('does not skip a recipient whose period is worth less than one issue', async () => {
+    const { selected, stats } = await selectBexioOrders(
+      [invoice(1, { title: 'Monatsabo 01.01.2027–31.01.2027' })],
+      {
+        ...BASE,
+        links: links([[101, [gift(201)]]]),
+        fetchPositions: positions({}),
+        topUp: { ...counting('perCopy', {}), issuesPerYear: 4 },
+      }
+    );
+
+    expect(selected.map(s => s.recipientId)).toEqual([201]);
+    expect(stats.exhausted).toBe(0);
+  });
+
+  it('caps nothing while counting per period, or while the quota is off', async () => {
+    const full = { '1:201:2027-01-01': 6, '1:202:2027-01-01': 6 };
+
+    for (const topUp of [
+      counting('perPeriod', full),
+      { ...counting('perCopy', full), issuesPerYear: 0 },
+    ]) {
+      const { selected, stats } = await select(topUp);
+
+      expect(selected.map(s => s.recipientId)).toEqual([201, 202]);
+      expect(stats.exhausted).toBe(0);
+    }
   });
 });
 
@@ -504,5 +596,221 @@ describe('selectBexioOrders — what is left out', () => {
 
     expect(fetchPositions).toHaveBeenCalledTimes(2);
     expect(stats).toMatchObject({ detailFetched: 2, ungeprueft: 1 });
+  });
+});
+
+describe('selectBexioOrders — contacts linked to the payers of a contact group', () => {
+  const GROUP_KINDS: BexioKind[] = [
+    { id: 'broker', label: 'Broker-Abo', word: 'NW Broker', refersTo: 'group' },
+    {
+      id: 'gift',
+      label: 'Geschenkabo',
+      word: 'NW Abo Schenker:in',
+      refersTo: 'groupInvoice',
+    },
+    {
+      id: 'single',
+      label: 'Einzelheft',
+      word: 'Einzelheft',
+      refersTo: 'issue',
+    },
+  ];
+  const GROUPS = { ...BASE, kinds: GROUP_KINDS };
+  const link = (contactId: number, description = ''): BexioLink => ({
+    contactId,
+    description,
+  });
+  const groups = (entries: [number, string[]][]) => new Map(entries);
+
+  it('gives every contact linked to a payer of a «group» kind one copy, without any invoice', async () => {
+    const { selected, stats } = await selectBexioOrders([], {
+      ...GROUPS,
+      payerGroups: groups([
+        [101, ['NW Broker']],
+        [102, ['nw broker ', 'Kunden']],
+        [103, ['Kunden']],
+      ]),
+      links: links([
+        [101, [link(201, 'NW Abo Endkund:in'), link(202, 'irgendwas')]],
+        [102, [link(203)]],
+        [103, [link(204)]],
+      ]),
+      fetchPositions: positions({}),
+    });
+
+    expect(
+      selected.map(s => [
+        s.recipientId,
+        s.payerId,
+        s.kind.id,
+        s.copies,
+        s.invoice,
+        s.period,
+      ])
+    ).toEqual([
+      [201, 101, 'broker', 1, null, null],
+      [202, 101, 'broker', 1, null, null],
+      [203, 102, 'broker', 1, null, null],
+    ]);
+    expect(stats.detailFetched).toBe(0);
+  });
+
+  it('lists a recipient linked twice to the same payer once', async () => {
+    const { selected } = await selectBexioOrders([], {
+      ...GROUPS,
+      payerGroups: groups([[101, ['NW Broker']]]),
+      links: links([[101, [link(201), link(201)]]]),
+      fetchPositions: positions({}),
+    });
+
+    expect(selected.map(s => [s.recipientId, s.copies])).toEqual([[201, 1]]);
+  });
+
+  it('does not multiply the recipients of a «group» payer by its invoices', async () => {
+    const { selected } = await selectBexioOrders(
+      [
+        invoice(1, { title: 'EBSCO Auftragsnummer: M3121597' }),
+        invoice(2, {
+          contact_id: 101,
+          title: 'EBSCO Auftragsnummer: H0767740',
+        }),
+      ],
+      {
+        ...GROUPS,
+        payerGroups: groups([[101, ['NW Broker']]]),
+        links: links([[101, [link(201), link(202)]]]),
+        fetchPositions: positions({
+          1: [{ text: 'Jahresabo Produktcode: nw-jahresabo', quantity: 1 }],
+          2: [{ text: 'Jahresabo Produktcode: nw-jahresabo', quantity: 1 }],
+        }),
+      }
+    );
+
+    expect(selected.map(s => s.recipientId)).toEqual([201, 202]);
+  });
+
+  it('gives the linked contacts of a «groupInvoice» payer a copy while an invoice of the last 12 months bills something other than single copies', async () => {
+    const { selected, stats, warnings } = await selectBexioOrders(
+      [
+        invoice(1, {
+          title: 'Geschenkabos Eamon und Liam Collins',
+          is_valid_from: '2026-11-19',
+          kb_item_status_id: OPEN,
+        }),
+      ],
+      {
+        ...GROUPS,
+        payerGroups: groups([[101, ['NW Abo Schenker:in']]]),
+        links: links([[101, [link(201, 'NW Geschenkabo'), link(202)]]]),
+        fetchPositions: positions({
+          1: [{ text: 'Jahresabo Produktcode: nw-jahresabo', quantity: 2 }],
+        }),
+      }
+    );
+
+    expect(
+      selected.map(s => [s.recipientId, s.payerId, s.kind.id, s.copies])
+    ).toEqual([
+      [201, 101, 'gift', 1],
+      [202, 101, 'gift', 1],
+    ]);
+    expect(selected[0]!.invoice?.id).toBe(1);
+    expect(selected[0]!.period).toBeNull();
+    expect(stats.noValidPeriod).toBe(0);
+    expect(warnings).toEqual([]);
+  });
+
+  it('gives nothing without such an invoice: none, canceled, older than 12 months, after the ship day, or single copies only', async () => {
+    const select = (invoices: BexioInvoice[], text = 'Jahresabo') =>
+      selectBexioOrders(invoices, {
+        ...GROUPS,
+        payerGroups: groups([[101, ['NW Abo Schenker:in']]]),
+        links: links([[101, [link(201)]]]),
+        fetchPositions: positions({ 1: [{ text, quantity: 1 }] }),
+      });
+
+    for (const result of [
+      await select([]),
+      await select([invoice(1, { kb_item_status_id: CANCELED })]),
+      await select([invoice(1, { is_valid_from: '2026-01-14' })]),
+      await select([invoice(1, { is_valid_from: '2027-01-16' })]),
+      await select([invoice(1)], 'Einzelheft 6.26'),
+      await select([invoice(1)], 'Einzelheft'),
+    ]) {
+      expect(result.selected).toEqual([]);
+      expect(result.stats.otherPeriod).toBeGreaterThanOrEqual(1);
+    }
+
+    // exactly 12 months before the ship day still counts
+    expect(
+      (await select([invoice(1, { is_valid_from: '2026-01-15' })])).selected
+    ).toHaveLength(1);
+  });
+
+  it('ignores invoices we.publish or the import created, and unpaid ones while «offen» is left out', async () => {
+    const select = (overrides: Partial<BexioInvoice>, includeOpen = true) =>
+      selectBexioOrders([invoice(1, overrides)], {
+        ...GROUPS,
+        includeOpen,
+        payerGroups: groups([[101, ['NW Abo Schenker:in']]]),
+        links: links([[101, [link(201)]]]),
+        fetchPositions: positions({ 1: [{ text: 'Jahresabo', quantity: 1 }] }),
+      });
+
+    expect(
+      (
+        await select({
+          api_reference: '3f2b8a1e-0c4d-4e5f-9a6b-7c8d9e0f1a2b',
+        })
+      ).selected
+    ).toEqual([]);
+    expect((await select({ api_reference: 'nw-rg:123' })).selected).toEqual([]);
+    expect((await select({ kb_item_status_id: OPEN }, false)).selected).toEqual(
+      []
+    );
+    expect(
+      (await select({ kb_item_status_id: PAID }, false)).selected
+    ).toHaveLength(1);
+  });
+
+  it('keeps the earliest such invoice as the row’s invoice, and still reads single copies on it', async () => {
+    const { selected } = await selectBexioOrders(
+      [
+        invoice(2, { contact_id: 101, is_valid_from: '2026-12-01' }),
+        invoice(1, { is_valid_from: '2026-11-30' }),
+      ],
+      {
+        ...GROUPS,
+        payerGroups: groups([[101, ['NW Abo Schenker:in']]]),
+        links: links([[101, [link(201)]]]),
+        fetchPositions: positions({
+          1: [
+            { text: 'Jahresabo Produktcode: nw-jahresabo', quantity: 1 },
+            { text: 'Einzelheft 1.27', quantity: 1 },
+          ],
+          2: [{ text: 'Jahresabo', quantity: 1 }],
+        }),
+      }
+    );
+
+    expect(
+      selected.map(s => [s.recipientId, s.kind.id, s.invoice?.id, s.issue])
+    ).toEqual([
+      [101, 'single', 1, '1.27'],
+      [201, 'gift', 1, null],
+    ]);
+  });
+
+  it('leaves out the kinds the options exclude', async () => {
+    const { selected, stats } = await selectBexioOrders([], {
+      ...GROUPS,
+      kindIds: ['gift'],
+      payerGroups: groups([[101, ['NW Broker']]]),
+      links: links([[101, [link(201), link(202)]]]),
+      fetchPositions: positions({}),
+    });
+
+    expect(selected).toEqual([]);
+    expect(stats.excludedKind).toBe(2);
   });
 });

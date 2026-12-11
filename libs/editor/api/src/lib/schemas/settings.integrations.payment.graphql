@@ -9,9 +9,11 @@ query PaymentProviderSettings {
     bexio_invoiceMailSubjectRenewalMembership
     bexio_invoiceTemplateNewMembership
     bexio_invoiceTemplateRenewalMembership
+    bexio_invoiceTemplateAbroad
     bexio_invoiceTitleNewMembership
     bexio_invoiceTitleRenewalMembership
     bexio_markInvoiceAsOpen
+    bexio_invoiceMailByWePublish
     bexio_contactSync
     bexio_contactSyncAt
     bexio_contactSyncError
@@ -50,9 +52,11 @@ mutation UpdatePaymentProviderSetting(
   $bexio_invoiceMailSubjectRenewalMembership: String
   $bexio_invoiceTemplateNewMembership: String
   $bexio_invoiceTemplateRenewalMembership: String
+  $bexio_invoiceTemplateAbroad: String
   $bexio_invoiceTitleNewMembership: String
   $bexio_invoiceTitleRenewalMembership: String
   $bexio_markInvoiceAsOpen: Boolean
+  $bexio_invoiceMailByWePublish: Boolean
   $bexio_contactSync: Boolean
   $bexio_testMailbox: String
   $bexio_taxId: Float
@@ -81,9 +85,11 @@ mutation UpdatePaymentProviderSetting(
     bexio_invoiceMailSubjectRenewalMembership: $bexio_invoiceMailSubjectRenewalMembership
     bexio_invoiceTemplateNewMembership: $bexio_invoiceTemplateNewMembership
     bexio_invoiceTemplateRenewalMembership: $bexio_invoiceTemplateRenewalMembership
+    bexio_invoiceTemplateAbroad: $bexio_invoiceTemplateAbroad
     bexio_invoiceTitleNewMembership: $bexio_invoiceTitleNewMembership
     bexio_invoiceTitleRenewalMembership: $bexio_invoiceTitleRenewalMembership
     bexio_markInvoiceAsOpen: $bexio_markInvoiceAsOpen
+    bexio_invoiceMailByWePublish: $bexio_invoiceMailByWePublish
     bexio_contactSync: $bexio_contactSync
     bexio_testMailbox: $bexio_testMailbox
     bexio_taxId: $bexio_taxId
@@ -109,9 +115,11 @@ mutation UpdatePaymentProviderSetting(
     bexio_invoiceMailSubjectRenewalMembership
     bexio_invoiceTemplateNewMembership
     bexio_invoiceTemplateRenewalMembership
+    bexio_invoiceTemplateAbroad
     bexio_invoiceTitleNewMembership
     bexio_invoiceTitleRenewalMembership
     bexio_markInvoiceAsOpen
+    bexio_invoiceMailByWePublish
     bexio_contactSync
     bexio_contactSyncAt
     bexio_contactSyncError

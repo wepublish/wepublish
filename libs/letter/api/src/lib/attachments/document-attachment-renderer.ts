@@ -15,6 +15,17 @@ import { PdfRenderer } from '../pdf/pdf-renderer';
 export const DOCX_MIME_TYPE =
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
+export const PDF_MIME_TYPE = 'application/pdf';
+
+/**
+ * What can go with a version of a template: a Word document is filled in and
+ * converted to pdf, a pdf goes as it is.
+ */
+export const ATTACHABLE_MIME_TYPES = [DOCX_MIME_TYPE, PDF_MIME_TYPE];
+
+/** How every pdf starts, whatever its mime type claims. */
+const PDF_MAGIC = '%PDF-';
+
 const MB = 1024 * 1024;
 
 /**
@@ -95,6 +106,17 @@ export function attachmentFilename(
 
 const displayName = (document: AttachedDocument) =>
   document.title || document.filename || document.id;
+
+/** An uploaded pdf as it is attached, checked to be one. */
+function asPdf(file: Uint8Array): Buffer {
+  const pdf = Buffer.from(file);
+
+  if (pdf.subarray(0, PDF_MAGIC.length).toString() !== PDF_MAGIC) {
+    throw new Error('Not a pdf');
+  }
+
+  return pdf;
+}
 
 /**
  * Holds on to the latest few results of a load, within a number of entries
@@ -210,9 +232,10 @@ class ConversionBreaker {
 }
 
 /**
- * Turns the Word documents attached to a mail template into the pdfs a mail
- * carries or a letter prints after its pages: each is filled in with the same
- * placeholders the template uses, then converted by the pdf renderer.
+ * Turns the documents attached to a version of a mail template into the pdfs
+ * a mail carries or a letter prints after its pages. A Word document is
+ * filled in with the same placeholders the template uses, then converted by
+ * the pdf renderer; a pdf is handed on as it was uploaded.
  */
 export class DocumentAttachmentRenderer implements MailAttachmentRenderer {
   private readonly prisma: PrismaClient;
@@ -240,10 +263,18 @@ export class DocumentAttachmentRenderer implements MailAttachmentRenderer {
   }
 
   /**
-   * Whether attachments can be rendered at all: the medium has them switched
-   * on, and its pdf renderer converts Word documents.
+   * Whether the medium has attachments switched on. That is all a pdf needs:
+   * it is handed on as it is.
    */
-  async isAvailable(): Promise<boolean> {
+  isAvailable(): Promise<boolean> {
+    return this.isEnabled();
+  }
+
+  /**
+   * Whether Word documents can be attached too: the pdf renderer has to
+   * convert them.
+   */
+  async canConvert(): Promise<boolean> {
     if (!(await this.isEnabled())) {
       return false;
     }
@@ -275,9 +306,12 @@ export class DocumentAttachmentRenderer implements MailAttachmentRenderer {
       let content: Buffer;
 
       try {
-        content = await this.convert(
-          renderDocxTemplate(await this.download(document.id), enriched)
-        );
+        const file = await this.download(document.id);
+
+        content =
+          document.mimeType === PDF_MIME_TYPE ?
+            asPdf(file)
+          : await this.convert(renderDocxTemplate(file, enriched));
       } catch (error) {
         throw new MailAttachmentError(
           `Attachment "${displayName(document)}" could not be rendered: ${
@@ -316,6 +350,11 @@ export class DocumentAttachmentRenderer implements MailAttachmentRenderer {
     const keys = new Set<string>();
 
     for (const document of await this.load(documentIds)) {
+      // A pdf is not filled in, so it uses none.
+      if (document.mimeType === PDF_MIME_TYPE) {
+        continue;
+      }
+
       for (const key of extractDocxPlaceholders(
         await this.download(document.id)
       )) {
@@ -336,7 +375,7 @@ export class DocumentAttachmentRenderer implements MailAttachmentRenderer {
     }
   }
 
-  /** The documents in the order given, each checked to be a Word document. */
+  /** The documents in the order given, each checked to be one that can be attached. */
   private async load(documentIds: string[]): Promise<AttachedDocument[]> {
     if (!documentIds.length) {
       return [];
@@ -355,9 +394,11 @@ export class DocumentAttachmentRenderer implements MailAttachmentRenderer {
         throw new Error(`Attachment <${id}> no longer exists`);
       }
 
-      if (document.mimeType !== DOCX_MIME_TYPE) {
+      if (!ATTACHABLE_MIME_TYPES.includes(document.mimeType)) {
         throw new Error(
-          `Attachment "${displayName(document)}" is not a Word document (.docx)`
+          `Attachment "${displayName(
+            document
+          )}" is neither a Word document (.docx) nor a pdf`
         );
       }
 

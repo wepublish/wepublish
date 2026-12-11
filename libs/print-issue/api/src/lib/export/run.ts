@@ -1,5 +1,5 @@
 import type { BexioClient } from '../bexio/client';
-import { contactToRow } from '../bexio/map';
+import { contactGroupIds, contactToRow } from '../bexio/map';
 import type { BexioKind } from '../bexio/parse';
 import {
   type BexioTopUp,
@@ -18,11 +18,20 @@ import {
   type IncludeReason,
   type QuotaConfig,
 } from '../rules/entitlement';
-import { issueYear } from '../rules/issue';
+import {
+  DEFAULT_ISSUE_NUMBERING,
+  issueFileLabel,
+  type IssueNumberingConfig,
+} from '@wepublish/utils';
+import type { IssueNumbering } from '../rules/issue';
 
 export type ExportInput = {
-  /** «6.26»; a double issue «3/4.26» */
+  /** the issue's label as the medium writes it: «6.26», «3/4.26», «#117» */
   issue: string;
+  /** the issue's numbers and year: bexio orders and invoices are matched by them */
+  numbers: IssueNumbering;
+  /** how the medium numbers and writes its issues; default «6.26» per year */
+  numbering?: IssueNumberingConfig;
   /** how many issues it counts as against a reader's period: 2 for a double issue; default 1 */
   countsAs?: number;
   /** the Zurich calendar day the entitlement is evaluated at */
@@ -44,7 +53,7 @@ export type ExportInput = {
   quota?: QuotaConfig;
   /** what earlier batches of the same issue already exported */
   excludeSubscriptionIds?: string[];
-  /** `${invoiceId}:${recipientContactId}` of bexio rows already exported */
+  /** bexio rows already exported: `${invoiceId}:${recipientContactId}`, or `link:${recipientContactId}` for a row without an invoice */
   excludeBexioRecipients?: string[];
   /** copies of delivered lists by `${invoiceId}:${recipientId}:${period.from}`, for bexio copies still owed */
   bexioDelivered?: Record<string, number>;
@@ -144,6 +153,7 @@ const emptyStats = (): SelectStats => ({
   detailFetched: 0,
   ungeprueft: 0,
   zeroCopies: 0,
+  exhausted: 0,
 });
 
 type Pending = Omit<RecipientDraft, 'snapshot'> & { row: ExportRow };
@@ -151,6 +161,8 @@ type Pending = Omit<RecipientDraft, 'snapshot'> & { row: ExportRow };
 export async function runExport(
   {
     issue,
+    numbers,
+    numbering = DEFAULT_ISSUE_NUMBERING,
     countsAs = 1,
     date,
     includeUpcoming = false,
@@ -168,7 +180,7 @@ export async function runExport(
   { members, bexio }: Sources,
   { detailMax = 300 }: RunOptions = {}
 ): Promise<ExportResult> {
-  const year = issueYear(issue);
+  const { year } = numbers;
   // The year in the invoice text decides, the date only narrows the search.
   // Most yearly invoices are written in the autumn before their year, but
   // gifts are paid years ahead (2026 gifts invoiced in January 2024).
@@ -178,7 +190,8 @@ export async function runExport(
     members(),
     bexio && includeBexio ?
       loadBexio(bexio, {
-        issue,
+        issue: numbers,
+        numbering,
         shipDay: shipDay ?? date,
         kinds: bexioKinds,
         kindIds: bexioKindIds,
@@ -189,6 +202,7 @@ export async function runExport(
           historicIssues: quota.historicIssues,
           countsAs,
           delivered: new Map(Object.entries(bexioDelivered)),
+          counting: quota.counting,
         },
         ...window,
       })
@@ -205,6 +219,7 @@ export async function runExport(
     lapsed: 0,
     exhausted: 0,
     noPrintIssues: 0,
+    beforeFirstIssue: 0,
   };
   const counters = {
     unpaid: 0,
@@ -216,7 +231,9 @@ export async function runExport(
   };
   const excludedSubscriptions = new Set(excludeSubscriptionIds);
   const excludedRecipients = new Set(excludeBexioRecipients);
-  const ruleIssue = { issueDate: date, countsAs };
+  // a Nachlieferung is evaluated later than the ship day; «Abo-Start» compares
+  // the ship day itself
+  const ruleIssue = { issueDate: date, shipDay: shipDay ?? date, countsAs };
 
   const entries = resolveGifts(
     loaded.subscriptions
@@ -291,7 +308,13 @@ export async function runExport(
   const listedKinds: string[] = [];
 
   for (const entry of external.entries) {
-    if (excludedRecipients.has(`${entry.invoiceId}:${entry.contactId}`)) {
+    if (
+      excludedRecipients.has(
+        entry.invoiceId === null ?
+          `link:${entry.contactId}`
+        : `${entry.invoiceId}:${entry.contactId}`
+      )
+    ) {
       counters.alreadyExported++;
       continue;
     }
@@ -361,15 +384,16 @@ export async function runExport(
     rows,
     recipients,
     summary,
-    // «3/4.26» → «3-4.26»: no slash in a file name
-    filename: `druckliste-${issue.replace('/', '-')}-${date}.csv`,
+    // «3/4.26» → «3-4.26», «#117» → «117»: safe in a file name
+    filename: `druckliste-${issueFileLabel(issue)}-${date}.csv`,
     csv: toCsv(rows),
   };
 }
 
 type ExternalEntry = {
   row: ExportRow;
-  invoiceId: number;
+  /** null for a contact linked to a payer of a contact group: no invoice is needed */
+  invoiceId: number | null;
   /** the recipient */
   contactId: number;
   kindLabel: string;
@@ -401,6 +425,7 @@ async function loadBexio(
   bexio: BexioClient,
   {
     issue,
+    numbering,
     shipDay,
     kinds,
     kindIds,
@@ -410,7 +435,8 @@ async function loadBexio(
     from,
     to,
   }: {
-    issue: string;
+    issue: IssueNumbering;
+    numbering: IssueNumberingConfig;
     shipDay: string;
     kinds: BexioKind[];
     kindIds: string[] | null;
@@ -421,21 +447,56 @@ async function loadBexio(
     to: string;
   }
 ): Promise<External> {
-  // links are only needed for subscriptions over a period
-  const needsLinks = kinds.some(kind => kind.refersTo === 'period');
-  const [{ invoices, path }, contacts, countries, salutations, links] =
+  // single copies need neither links nor contact groups
+  const groupKinds = kinds.filter(
+    kind =>
+      (kind.refersTo === 'group' || kind.refersTo === 'groupInvoice') &&
+      kind.word.trim()
+  );
+  const needsLinks =
+    groupKinds.length > 0 || kinds.some(kind => kind.refersTo === 'period');
+  const [{ invoices, path }, contacts, countries, salutations, links, groups] =
     await Promise.all([
       bexio.invoicesInWindow(from, to),
       bexio.contacts(),
       bexio.countries(),
       bexio.salutations(),
       needsLinks ? bexio.contactLinks() : Promise.resolve(new Map()),
+      groupKinds.length ?
+        bexio.contactGroups()
+      : Promise.resolve(new Map<number, string>()),
     ]);
+  const payerGroups = new Map<number, string[]>();
+
+  if (groupKinds.length) {
+    for (const contact of contacts.values()) {
+      const names = contactGroupIds(contact)
+        .map(id => groups.get(id))
+        .filter((name): name is string => name !== undefined);
+
+      if (names.length) {
+        payerGroups.set(contact.id, names);
+      }
+    }
+  }
+
+  const groupNames = new Set(
+    [...groups.values()].map(name => name.trim().toLowerCase())
+  );
+  const unknownGroups = groupKinds
+    .filter(kind => !groupNames.has(kind.word.trim().toLowerCase()))
+    .map(
+      kind =>
+        `bexio: Kontaktgruppe «${kind.word.trim()}» (${kind.label}) nicht gefunden – daraus wird nichts gelistet`
+    );
+
   const { selected, stats, warnings } = await selectBexioOrders(invoices, {
     issue,
+    numbering,
     shipDay,
     kinds,
     links,
+    payerGroups,
     includeOpen,
     kindIds,
     fetchPositions: id => bexio.positions(id),
@@ -447,7 +508,7 @@ async function loadBexio(
   const entries = selected.map((order): ExternalEntry => {
     const contact = contacts.get(order.recipientId);
     const ids = {
-      invoiceId: order.invoice.id,
+      invoiceId: order.invoice?.id ?? null,
       contactId: order.recipientId,
       kindLabel: order.kind.label,
       period: order.period,
@@ -491,6 +552,7 @@ async function loadBexio(
           'bexio: Suche nach Rechnungsdatum nicht möglich, alle Rechnungen gelesen',
         ]
       : []),
+      ...unknownGroups,
       ...warnings,
     ],
   };

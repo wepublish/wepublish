@@ -15,10 +15,12 @@ import {
   DialogTitle,
   FormControl,
   FormControlLabel,
+  FormHelperText,
   MenuItem,
   Radio,
   RadioGroup,
   Stack,
+  Switch,
   Tab,
   Tabs,
   TextField,
@@ -68,19 +70,22 @@ import {
   readShellSettings,
 } from './mail-html';
 import { MailColorPicker } from './color-picker';
-import { LetterAppendixPicker } from './letter-appendix-picker';
 import { MailAttachmentPicker } from './mail-attachment-picker';
 import { LetterPreview } from './letter-preview';
+import { PreviewDialogTitle } from './preview-dialog-title';
 import { useLetterChannel } from './use-letter-channel';
-import { MailPreview } from './mail-preview';
+import { MailPreview, MailPreviewAttachment } from './mail-preview';
 import { MAIL_PLACEHOLDER_CONTEXTS } from './mail-placeholders';
 import { PlaceholderPicker } from './placeholder-picker';
 import { testMailInput } from './test-mail-input';
 import {
   allowsLetterVersion,
+  attachmentsFor,
   draftsFromVariants,
+  followsMailAttachments,
   newVersionDraft,
   removedChannels,
+  sameDocuments,
   sharedLetterDraft,
   variantInputs,
   VERSION_ORDER,
@@ -166,7 +171,6 @@ function MailTemplateEdit() {
     width: `${fieldId}-width`,
     bodyMode: `${fieldId}-body-mode`,
     letterLayout: `${fieldId}-letter-layout`,
-    letterAppendix: `${fieldId}-letter-appendix`,
     versionPanel: `${fieldId}-version`,
     removeTitle: `${fieldId}-remove-title`,
     removeText: `${fieldId}-remove-text`,
@@ -187,12 +191,12 @@ function MailTemplateEdit() {
   // The mail type must be chosen explicitly so preview/test use the data a real
   // mail of that type would carry (more realistic than a generic dump).
   const [contextId, setContextId] = useState<MailTemplateContext | null>(null);
-  // Word documents attached to every message of the template, in this
-  // order: the email sends them along, the letter prints them after its pages.
-  const [attachmentIds, setAttachmentIds] = useState<string[]>([]);
   const [subscriptionId, setSubscriptionId] = useState<string | null>(null);
   const [previewHtml, setPreviewHtml] = useState<string | null>(null);
   const [previewSubject, setPreviewSubject] = useState('');
+  const [previewAttachments, setPreviewAttachments] = useState<
+    MailPreviewAttachment[]
+  >([]);
 
   const [loadTemplate] = useLazyQuery(MailTemplateByIdDocument, {
     fetchPolicy: 'network-only',
@@ -279,7 +283,11 @@ function MailTemplateEdit() {
   const shared = isLetter && activeDraft.sameAsMail && !!mailDraft;
   const subject = shared ? mailDraft.subject : activeDraft.subject;
   const letterLayoutId = activeDraft.letterLayoutId;
-  const letterAppendixId = activeDraft.letterAppendixId;
+  // The documents that go with the open version: the email attaches them,
+  // the letter prints them after its pages. A letter that says what the
+  // email says prints the email's until it is given its own.
+  const attachmentIds = attachmentsFor(drafts, activeChannel);
+  const attachmentsFollowMail = followsMailAttachments(drafts, activeChannel);
 
   const updateActiveDraft = (
     change: (draft: VersionDraft) => Partial<VersionDraft>
@@ -360,13 +368,16 @@ function MailTemplateEdit() {
     const mail = all[MailChannel.Mail];
     const letter = rest[MailChannel.Letter];
 
-    // The letter took its words from the email being removed: it keeps them.
+    // The letter took its words from the email being removed: it keeps them,
+    // and the documents it printed.
     if (activeChannel === MailChannel.Mail && mail && letter?.sameAsMail) {
       rest[MailChannel.Letter] = {
         ...letter,
         sameAsMail: false,
         subject: mail.subject,
         html: mail.html,
+        attachmentIds: attachmentsFor(all, MailChannel.Letter),
+        ownAttachments: false,
       };
     }
 
@@ -403,13 +414,25 @@ function MailTemplateEdit() {
       ...all,
       [MailChannel.Letter]:
         sameAsMail ?
-          { ...letter, sameAsMail: true }
-          // Its own text starts as the email's, ready to adapt.
+          {
+            ...letter,
+            sameAsMail: true,
+            // Only the text is given up: pages that differ from what the
+            // email attaches stay the letter's own.
+            ownAttachments: !sameDocuments(
+              letter.attachmentIds,
+              mail.attachmentIds
+            ),
+          }
+          // Its own text starts as the email's, ready to adapt, and it
+          // goes on printing what it printed.
         : {
             ...letter,
             sameAsMail: false,
             subject: mail.subject,
             html: mail.html,
+            attachmentIds: attachmentsFor(all, MailChannel.Letter),
+            ownAttachments: false,
           },
     };
 
@@ -429,7 +452,6 @@ function MailTemplateEdit() {
       setName(template.name);
       setDescription(template.description ?? '');
       setContextId(template.context ?? null);
-      setAttachmentIds(template.attachmentIds ?? []);
 
       const loaded = draftsFromVariants(template.variants);
       const first =
@@ -530,11 +552,11 @@ function MailTemplateEdit() {
           all[channel] ? [[channel, all[channel]]] : []
         )
       ),
-      deriveTextFromHtml
+      deriveTextFromHtml,
+      // Attachments ship with the letters; without the feature the api
+      // refuses them, and leaving them out keeps whatever the versions have.
+      { attachments: paperLetters }
     ),
-    // Attachments ship with the letters; without the feature the api refuses
-    // them, and leaving them out keeps whatever the template has.
-    ...(paperLetters ? { attachmentIds } : {}),
   });
 
   const save = async (close: boolean) => {
@@ -612,7 +634,7 @@ function MailTemplateEdit() {
     subject,
     htmlContent: htmlRef.current,
     textContent,
-    ...(isLetter ? { letterLayoutId, letterAppendixId } : {}),
+    ...(isLetter ? { letterLayoutId } : {}),
     attachmentIds,
   });
 
@@ -641,6 +663,7 @@ function MailTemplateEdit() {
       }
       setPreviewSubject(data!.mailTemplatePreview.subject);
       setPreviewHtml(data!.mailTemplatePreview.html);
+      setPreviewAttachments(data!.mailTemplatePreview.attachments);
       setPreviewOpen(true);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -898,23 +921,6 @@ function MailTemplateEdit() {
                     }}
                   />
                 </FormControl>
-                {paperLetters && (
-                  <FormControl
-                    style={{ flex: '1 1 100%', minWidth: 200, marginBottom: 0 }}
-                    fullWidth
-                  >
-                    <FieldLabel
-                      id={ids.attachments}
-                      label={t('mailTemplates.edit.attachments')}
-                      help={t('mailTemplates.edit.attachmentsHelp')}
-                    />
-                    <MailAttachmentPicker
-                      value={attachmentIds}
-                      onChange={setAttachmentIds}
-                      labelId={ids.attachments}
-                    />
-                  </FormControl>
-                )}
               </div>
 
               {(paperLetters || shownChannels.length > 1) && (
@@ -1048,7 +1054,7 @@ function MailTemplateEdit() {
                   </FormControl>
                 )}
                 {/* On a letter the subject takes a row of its own, with the
-                    stationery and the appendix side by side below it. */}
+                    stationery below it. */}
                 <FormControl
                   style={{
                     flex: isLetter ? '1 1 100%' : 1,
@@ -1114,22 +1120,59 @@ function MailTemplateEdit() {
                     </TextField>
                   </FormControl>
                 )}
-                {isLetter && letterAvailable && (
+                {/* The documents are the version's: what the email attaches
+                    and what the letter prints after its pages are chosen
+                    apart, with the same picker. */}
+                {paperLetters && (
                   <FormControl
-                    style={{ flex: 1, minWidth: 200, marginBottom: 0 }}
+                    style={{ flex: '1 1 100%', minWidth: 200, marginBottom: 0 }}
                     fullWidth
                   >
                     <FieldLabel
-                      id={ids.letterAppendix}
-                      label={t('mailTemplates.edit.letterAppendix')}
-                      help={t('mailTemplates.edit.letterAppendixHelp')}
+                      id={ids.attachments}
+                      label={t(
+                        isLetter ?
+                          'mailTemplates.edit.letterPages'
+                        : 'mailTemplates.edit.attachments'
+                      )}
+                      help={t(
+                        isLetter ?
+                          'mailTemplates.edit.letterPagesHelp'
+                        : 'mailTemplates.edit.attachmentsHelp'
+                      )}
                     />
-                    <LetterAppendixPicker
-                      value={letterAppendixId}
-                      onChange={letterAppendixId =>
-                        updateActiveDraft(() => ({ letterAppendixId }))
+                    {shared && (
+                      <FormControlLabel
+                        control={
+                          <Switch
+                            size="small"
+                            checked={activeDraft.ownAttachments}
+                            onChange={(_event, ownAttachments) =>
+                              updateActiveDraft(() => ({
+                                ownAttachments,
+                                // Its own pages start as the email's, ready
+                                // to change.
+                                attachmentIds: mailDraft?.attachmentIds ?? [],
+                              }))
+                            }
+                          />
+                        }
+                        label={t('mailTemplates.edit.letterPagesOwn')}
+                      />
+                    )}
+                    <MailAttachmentPicker
+                      value={attachmentIds}
+                      onChange={next =>
+                        updateActiveDraft(() => ({ attachmentIds: next }))
                       }
+                      labelId={ids.attachments}
+                      readOnly={attachmentsFollowMail}
                     />
+                    {attachmentsFollowMail && (
+                      <FormHelperText>
+                        {t('mailTemplates.edit.letterPagesFromMail')}
+                      </FormHelperText>
+                    )}
                   </FormControl>
                 )}
               </div>
@@ -1530,11 +1573,14 @@ function MailTemplateEdit() {
         onClose={() => setPreviewOpen(false)}
         maxWidth="lg"
       >
-        <DialogTitle>
+        <PreviewDialogTitle onClose={() => setPreviewOpen(false)}>
           {t('mailTemplates.subject')}: {previewSubject || '—'}
-        </DialogTitle>
+        </PreviewDialogTitle>
         <DialogContent style={{ height: '85vh' }}>
-          <MailPreview html={previewHtml ?? ''} />
+          <MailPreview
+            html={previewHtml ?? ''}
+            attachments={previewAttachments}
+          />
         </DialogContent>
       </Dialog>
 
@@ -1605,8 +1651,10 @@ function MailTemplateEdit() {
         open={!!letterPdf}
         onClose={() => setLetterPdf(null)}
       >
-        <DialogTitle>{t('mailTemplates.edit.letterPreviewTitle')}</DialogTitle>
-        <DialogContent style={{ height: '85vh' }}>
+        <PreviewDialogTitle onClose={() => setLetterPdf(null)}>
+          {t('mailTemplates.edit.letterPreviewTitle')}
+        </PreviewDialogTitle>
+        <DialogContent style={{ flex: 1, minHeight: 0 }}>
           {letterPdf && <LetterPreview pdf={letterPdf} />}
         </DialogContent>
       </Dialog>

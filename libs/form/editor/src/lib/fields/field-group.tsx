@@ -63,7 +63,10 @@ export function FieldGroup({
     >
       {hasTitle ?
         <FormSectionTitle id={titleId}>
-          <FieldLabel field={titled} />
+          <FieldLabel
+            field={titled}
+            nested
+          />
         </FormSectionTitle>
       : null}
       {anatomy.helperText === undefined ? null : (

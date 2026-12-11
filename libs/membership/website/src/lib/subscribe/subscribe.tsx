@@ -54,6 +54,7 @@ import {
   getPeriodPriceRange,
   getPlanPeriodicities,
   monthlyAmountFromPeriodAmount,
+  PERIODICITY_ORDER,
 } from '../formatters/format-payment-period';
 import {
   findMemberPlanRenderSetting,
@@ -225,8 +226,11 @@ export const Subscribe = <T extends Exclude<BuilderUserFormFields, 'flair'>>({
   periodicityDisplay,
   hiddenAreas = NO_HIDDEN_AREAS,
   onInvalid,
+  submitText,
+  periodicitiesOfAllPlans = false,
   giftCodeRedemptionUrl,
   giftCodeRedemptionText,
+  subscribeExtras,
 }: BuilderSubscribeProps<T>) => {
   const {
     meta: { locale, siteTitle },
@@ -453,6 +457,22 @@ export const Subscribe = <T extends Exclude<BuilderUserFormFields, 'flair'>>({
     [selectedMemberPlan]
   );
 
+  const togglePeriodicities = useMemo(() => {
+    const plans = memberPlans.data?.memberPlans.nodes ?? [];
+
+    return periodicitiesOfAllPlans ?
+        PERIODICITY_ORDER.filter(periodicity =>
+          plans.some(memberPlan =>
+            getPlanPeriodicities(memberPlan).includes(periodicity)
+          )
+        )
+      : planPeriodicities;
+  }, [
+    periodicitiesOfAllPlans,
+    memberPlans.data?.memberPlans.nodes,
+    planPeriodicities,
+  ]);
+
   const availablePaymentMethodsForPeriodicity = useMemo(
     () =>
       selectedMemberPlan?.availablePaymentMethods.filter(
@@ -568,6 +588,13 @@ export const Subscribe = <T extends Exclude<BuilderUserFormFields, 'flair'>>({
         return;
       }
 
+      // what the tenant adds, e.g. the first printed issue; false: not yet
+      const extras = subscribeExtras?.() ?? {};
+
+      if (extras === false) {
+        return;
+      }
+
       const subscribeData: SubscribeMutationVariables = {
         monthlyAmount,
         memberPlanId: data.memberPlanId,
@@ -576,6 +603,7 @@ export const Subscribe = <T extends Exclude<BuilderUserFormFields, 'flair'>>({
         autoRenew: data.autoRenew,
         discountCode: data.discountCode,
         goodieId: data.goodieId,
+        ...extras,
       };
 
       if (hasUser) {
@@ -657,6 +685,31 @@ export const Subscribe = <T extends Exclude<BuilderUserFormFields, 'flair'>>({
     );
   }, [amountDefaultKey, selectedMemberPlan, amountPeriodicity, setValue]);
 
+  // On a statically generated page the query string (e.g. `?mail=…`) is only
+  // known after hydration, when `useForm` has already taken its defaults.
+  // Late contact defaults are filled in unless the reader has typed there.
+  const {
+    email: defaultEmail,
+    firstName: defaultFirstName,
+    name: defaultName,
+  } = defaults ?? {};
+
+  useEffect(() => {
+    const contactDefaults = {
+      email: defaultEmail,
+      firstName: defaultFirstName,
+      name: defaultName,
+    };
+
+    for (const [key, value] of Object.entries(contactDefaults)) {
+      const name = key as 'email';
+
+      if (value && !form.getFieldState(name).isDirty) {
+        setValue(name, value);
+      }
+    }
+  }, [defaultEmail, defaultFirstName, defaultName, form, setValue]);
+
   useEffect(() => {
     if (challenge.data?.challenge.challengeID) {
       setValue<'challengeAnswer.challengeID'>(
@@ -690,6 +743,14 @@ export const Subscribe = <T extends Exclude<BuilderUserFormFields, 'flair'>>({
   }, [setValue, allPaymentMethods, selectedPaymentMethodId]);
 
   useEffect(() => {
+    // the toggle picks another plan for a periodicity this one lacks
+    if (
+      periodicitiesOfAllPlans &&
+      togglePeriodicities.includes(selectedPaymentPeriodicity)
+    ) {
+      return;
+    }
+
     if (
       planPeriodicities.length &&
       !planPeriodicities.includes(selectedPaymentPeriodicity)
@@ -700,6 +761,8 @@ export const Subscribe = <T extends Exclude<BuilderUserFormFields, 'flair'>>({
       );
     }
   }, [
+    periodicitiesOfAllPlans,
+    togglePeriodicities,
     planPeriodicities,
     selectedMemberPlan,
     setValue,
@@ -857,7 +920,7 @@ export const Subscribe = <T extends Exclude<BuilderUserFormFields, 'flair'>>({
                   <PeriodicityPicker
                     {...field}
                     onChange={periodicity => field.onChange(periodicity)}
-                    periodicities={planPeriodicities}
+                    periodicities={togglePeriodicities}
                     variant={usePeriodicityToggle ? 'toggle' : 'select'}
                     memberPlan={selectedMemberPlan}
                   />
@@ -916,10 +979,34 @@ export const Subscribe = <T extends Exclude<BuilderUserFormFields, 'flair'>>({
                 render={({ field }) => (
                   <MemberPlanPicker
                     {...field}
-                    onChange={memberPlanId => field.onChange(memberPlanId)}
+                    onChange={memberPlanId => {
+                      const memberPlan =
+                        memberPlans.data?.memberPlans.nodes.find(
+                          ({ id }) => id === memberPlanId
+                        );
+                      const periodicity = getDefaultPeriodicity(memberPlan);
+
+                      if (
+                        periodicitiesOfAllPlans &&
+                        requiredPeriodicity &&
+                        periodicity &&
+                        !getPlanPeriodicities(memberPlan).includes(
+                          requiredPeriodicity
+                        )
+                      ) {
+                        setValue<'paymentPeriodicity'>(
+                          'paymentPeriodicity',
+                          periodicity
+                        );
+                      }
+
+                      field.onChange(memberPlanId);
+                    }}
                     memberPlans={memberPlans.data?.memberPlans.nodes ?? []}
                     paymentPeriodicity={amountPeriodicity}
-                    requiredPeriodicity={requiredPeriodicity}
+                    requiredPeriodicity={
+                      periodicitiesOfAllPlans ? undefined : requiredPeriodicity
+                    }
                     memberPlanRenderSettings={memberPlanRenderSettings}
                     amount={watchedMonthlyAmount}
                     onAmountChange={monthlyAmount =>
@@ -1241,7 +1328,7 @@ export const Subscribe = <T extends Exclude<BuilderUserFormFields, 'flair'>>({
                 }
               }}
             >
-              {paymentText}
+              {submitText ?? paymentText}
             </SubscribeButton>
 
             {!!discountPercent &&

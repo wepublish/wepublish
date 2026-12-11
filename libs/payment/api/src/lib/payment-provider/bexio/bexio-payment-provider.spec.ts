@@ -12,6 +12,7 @@ import {
 } from '@wepublish/kv-ttl-cache/api/testing';
 import { CreatePaymentIntentProps } from '../payment-provider';
 import { BexioCountries } from './bexio-countries';
+import { BexioUnavailableError } from './bexio-timeout';
 import fetch from 'node-fetch';
 
 vi.mock('axios');
@@ -61,6 +62,7 @@ const mockBexioInvoiceCancel = vi.fn();
 const mockBexioInvoiceSend = vi.fn();
 const mockBexioInvoiceIssue = vi.fn();
 const mockBexioInvoiceShowPdf = vi.fn();
+const mockBexioInvoiceMarkAsSent = vi.fn();
 const mockBexioContactSearch = vi.fn();
 const mockBexioContactCreate = vi.fn();
 const mockBexioContactEdit = vi.fn();
@@ -86,6 +88,7 @@ vi.mock('bexio', () => {
         send: mockBexioInvoiceSend,
         issue: mockBexioInvoiceIssue,
         showPdf: mockBexioInvoiceShowPdf,
+        markAsSent: mockBexioInvoiceMarkAsSent,
         cancel: mockBexioInvoiceCancel,
       },
     };
@@ -348,6 +351,87 @@ describe('BexioPaymentProvider', () => {
       );
     });
 
+    it('pauses the other bexio calls when bexio does not answer the user lookup', async () => {
+      const aborted = Object.assign(new Error('The user aborted a request.'), {
+        name: 'AbortError',
+      });
+      vi.mocked(fetch).mockImplementation((async () => {
+        throw aborted;
+      }) as never);
+
+      await bexioPaymentProvider.createInvoice(mockContact, mockInvoice, false);
+      vi.mocked(fetch).mockClear();
+
+      await expect(
+        bexioPaymentProvider.checkIntentStatus({
+          intentID: '7',
+          paymentID: 'p-7',
+        })
+      ).rejects.toBeInstanceOf(BexioUnavailableError);
+      expect(fetch).not.toHaveBeenCalled();
+    });
+
+    describe('with a template for recipients abroad', () => {
+      const templateOf = (call = 0) =>
+        mockBexioInvoiceCreate.mock.calls[call][0].template_slug;
+
+      beforeEach(async () => {
+        mockBexioInvoiceCreate.mockClear();
+        await testing.cache.setNs(
+          'settings:paymentprovider',
+          'bexio',
+          { ...bexioSettings, bexio_invoiceTemplateAbroad: 'template-abroad' },
+          60
+        );
+      });
+
+      // An invoice abroad carries no Swiss payment slip; its template has
+      // the bank details instead.
+      it('sets the invoice of a contact in another country in it, new or renewed', async () => {
+        const abroad = { ...mockContact, country_id: 3 };
+
+        await bexioPaymentProvider.createInvoice(abroad, mockInvoice, false);
+        await bexioPaymentProvider.createInvoice(abroad, mockInvoice, true);
+
+        expect(templateOf(0)).toBe('template-abroad');
+        expect(templateOf(1)).toBe('template-abroad');
+      });
+
+      it('keeps the usual templates for a contact in the integration’s country', async () => {
+        const atHome = { ...mockContact, country_id: 22 };
+
+        await bexioPaymentProvider.createInvoice(atHome, mockInvoice, false);
+        await bexioPaymentProvider.createInvoice(atHome, mockInvoice, true);
+
+        expect(templateOf(0)).toBe('template1');
+        expect(templateOf(1)).toBe('template2');
+      });
+
+      it('keeps the usual template for a contact without a country', async () => {
+        await bexioPaymentProvider.createInvoice(
+          mockContact,
+          mockInvoice,
+          true
+        );
+
+        expect(templateOf()).toBe('template2');
+      });
+    });
+
+    it('keeps the usual template abroad when there is none for it', async () => {
+      mockBexioInvoiceCreate.mockClear();
+
+      await bexioPaymentProvider.createInvoice(
+        { ...mockContact, country_id: 3 },
+        mockInvoice,
+        true
+      );
+
+      expect(mockBexioInvoiceCreate.mock.calls[0][0].template_slug).toBe(
+        'template2'
+      );
+    });
+
     it('emails the invoice to the test mailbox when the reader is on its domain', async () => {
       const env = process.env;
       process.env = { ...env, APP_ENVIRONMENT: 'review' };
@@ -507,6 +591,56 @@ describe('BexioPaymentProvider', () => {
       expect(mockBexioInvoiceSend).not.toHaveBeenCalled();
     });
 
+    describe('when we.publish delivers the invoices', () => {
+      beforeEach(async () => {
+        await testing.cache.setNs(
+          'settings:paymentprovider',
+          'bexio',
+          { ...bexioSettings, bexio_invoiceMailByWePublish: true },
+          60
+        );
+      });
+
+      it('says so', async () => {
+        await expect(
+          bexioPaymentProvider.deliversInvoiceItself()
+        ).resolves.toBe(false);
+      });
+
+      it('issues the invoice and hands back its pdf for a reader who gets mails, without emailing', async () => {
+        const result = await bexioPaymentProvider.createRemoteInvoice({
+          ...props,
+          channel: MailChannel.mail,
+        } as never);
+
+        expect(mockBexioInvoiceSend).not.toHaveBeenCalled();
+        expect(mockBexioInvoiceIssue).toHaveBeenCalledWith('testid');
+        expect(result?.document).toEqual({
+          content: Buffer.from('pdf'),
+          name: 'RE-1.pdf',
+          mime: 'application/pdf',
+        });
+      });
+
+      // A checkout has no invoice-creation mail to carry the pdf.
+      it('still has bexio email the invoice of a checkout', async () => {
+        await bexioPaymentProvider.createIntent({
+          invoice: { id: 'inv-1', subscriptionID: 'sub-1' },
+          paymentID: 'pay-1',
+          saveCustomer: false,
+          currency: Currency.CHF,
+        } as never);
+
+        expect(mockBexioInvoiceSend).toHaveBeenCalled();
+      });
+    });
+
+    it('delivers its invoices itself unless told otherwise', async () => {
+      await expect(bexioPaymentProvider.deliversInvoiceItself()).resolves.toBe(
+        true
+      );
+    });
+
     it('reports a failed delivery with the intent instead of throwing', async () => {
       mockBexioInvoiceSend.mockResolvedValue({ success: false });
 
@@ -540,6 +674,35 @@ describe('BexioPaymentProvider', () => {
       expect(mockBexioInvoiceShowPdf).not.toHaveBeenCalled();
     });
 
+    it('marks an invoice it created earlier as sent, found by its payment', async () => {
+      mockBexioInvoiceMarkAsSent.mockResolvedValue({ success: true });
+
+      await bexioPaymentProvider.markRemoteInvoiceSent({
+        payment: { id: 'pay-1', intentID: '42' },
+      } as never);
+
+      expect(mockBexioInvoiceMarkAsSent).toHaveBeenCalledWith(42);
+      expect(mockBexioInvoiceSend).not.toHaveBeenCalled();
+    });
+
+    it('marks nothing for a payment that never reached bexio', async () => {
+      await bexioPaymentProvider.markRemoteInvoiceSent({
+        payment: { id: 'pay-1', intentID: null },
+      } as never);
+
+      expect(mockBexioInvoiceMarkAsSent).not.toHaveBeenCalled();
+    });
+
+    it('fails when bexio does not mark the invoice as sent', async () => {
+      mockBexioInvoiceMarkAsSent.mockResolvedValue({ success: false });
+
+      await expect(
+        bexioPaymentProvider.markRemoteInvoiceSent({
+          payment: { id: 'pay-1', intentID: '42' },
+        } as never)
+      ).rejects.toThrow('Marking the invoice as sent failed');
+    });
+
     it('still fails a checkout when bexio could not email the invoice', async () => {
       mockBexioInvoiceSend.mockResolvedValue({ success: false });
 
@@ -569,6 +732,28 @@ describe('BexioPaymentProvider', () => {
       expect(res.state).toEqual('paid');
       expect(res.customerID).toEqual('321');
       expect(res.paymentID).toEqual('123');
+    });
+
+    it('does not wait for every open invoice once bexio did not answer', async () => {
+      const aborted = Object.assign(new Error('The user aborted a request.'), {
+        name: 'AbortError',
+      });
+      vi.mocked(fetch).mockRejectedValueOnce(aborted);
+      vi.mocked(fetch).mockClear();
+
+      await expect(
+        bexioPaymentProvider.checkIntentStatus({
+          intentID: '7',
+          paymentID: 'p-7',
+        })
+      ).rejects.toBe(aborted);
+      await expect(
+        bexioPaymentProvider.checkIntentStatus({
+          intentID: '8',
+          paymentID: 'p-8',
+        })
+      ).rejects.toBeInstanceOf(BexioUnavailableError);
+      expect(fetch).toHaveBeenCalledTimes(1);
     });
   });
 

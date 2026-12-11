@@ -1,10 +1,16 @@
 import { PrismaClient } from '@prisma/client';
 import { MailContext } from './mail-context';
+import { EMPTY_PURL_DATA } from './mail-data';
 import {
   MailAttachment,
   MailAttachmentError,
   MailAttachmentRenderer,
 } from './mail-attachment';
+import {
+  MailProviderError,
+  MailProviderRecipientError,
+  MailProviderTransientError,
+} from './mail-provider/mail-provider.interface';
 
 const createContext = (prisma: unknown) =>
   new MailContext({
@@ -81,6 +87,52 @@ describe('MailContext', () => {
     });
   });
 
+  describe('buildMailData', () => {
+    it('keeps the login link (jwt) while personal login codes are switched off', async () => {
+      const context = new MailContext({
+        prisma: {} as PrismaClient,
+        mailProvider: {} as any,
+        kv: {} as any,
+        jwtGenerator: async userId => `jwt-for-${userId}`,
+        // What the login code service hands out while the medium has them off.
+        purlProvider: { purlFor: async () => EMPTY_PURL_DATA },
+      });
+
+      const data = await context.buildMailData({
+        recipient: { id: 'user-1' },
+        optionalData: {},
+        mode: 'send',
+      });
+
+      expect(data.jwt).toBe('jwt-for-user-1');
+      expect(data.purl).toBe('');
+      expect(data.purlCode).toBe('');
+    });
+
+    it('issues no login code for a mail that does not show one', async () => {
+      const purlFor = vi.fn();
+      const context = new MailContext({
+        prisma: {} as PrismaClient,
+        mailProvider: {} as any,
+        kv: {} as any,
+        jwtGenerator: async () => '',
+        purlProvider: { purlFor },
+      });
+
+      const data = await context.buildMailData({
+        recipient: { id: 'user-1' },
+        optionalData: {},
+        mode: 'send',
+        mintPurl: false,
+      });
+
+      expect(purlFor).not.toHaveBeenCalled();
+      expect(data.purl).toBe('');
+      expect(data.purlCode).toBe('');
+      expect(data.purlQr).toBe('');
+    });
+  });
+
   describe('attachments', () => {
     const pdf = (name: string): MailAttachment => ({
       filename: `${name}.pdf`,
@@ -97,7 +149,7 @@ describe('MailContext', () => {
       renderer = { render: renderPdfs() } as MailAttachmentRenderer | null,
     } = {}) {
       const sendMail = vi.fn().mockResolvedValue({ providerMessageID: 'm-1' });
-      // The words are the email version's, the attachments the template's.
+      // The words and the attachments are the email version's.
       const variant = {
         id: 'variant-1',
         templateId: 'template-1',
@@ -106,14 +158,28 @@ describe('MailContext', () => {
         htmlContent: '<p>Hallo {{user_firstName}}</p>',
         textContent: null,
       };
-      const findUnique = vi.fn().mockResolvedValue({
-        attachments: attachments.map(documentId => ({ documentId })),
-      });
+      const findMany = vi.fn().mockResolvedValue([
+        {
+          channel: 'mail',
+          sameAsMail: false,
+          ownAttachments: false,
+          attachments: attachments.map(documentId => ({ documentId })),
+        },
+        // A letter's own pages are no business of the email.
+        {
+          channel: 'letter',
+          sameAsMail: false,
+          ownAttachments: false,
+          attachments: [{ documentId: 'slip' }],
+        },
+      ]);
 
       const context = new MailContext({
         prisma: {
-          mailTemplate: { findUnique },
-          mailTemplateVariant: { findUnique: vi.fn(async () => variant) },
+          mailTemplateVariant: {
+            findUnique: vi.fn(async () => variant),
+            findMany,
+          },
         } as unknown as PrismaClient,
         mailProvider: { id: 'smtp', sendMail } as any,
         kv: {
@@ -123,7 +189,7 @@ describe('MailContext', () => {
         attachmentRenderer: renderer ?? undefined,
       });
 
-      return { context, sendMail, findUnique };
+      return { context, sendMail, findMany };
     }
 
     const send = (context: MailContext) =>
@@ -152,20 +218,31 @@ describe('MailContext', () => {
       );
     });
 
-    it('reads the attachments in the order they were put on the template', async () => {
-      const { context, findUnique } = setup();
+    it('reads the attachments in the order they were put on the version', async () => {
+      const { context, findMany } = setup();
 
       await send(context);
 
-      expect(findUnique).toHaveBeenCalledWith(
+      expect(findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          select: {
+          where: { templateId: 'template-1' },
+          select: expect.objectContaining({
             attachments: {
               select: { documentId: true },
               orderBy: { position: 'asc' },
             },
-          },
+          }),
         })
+      );
+    });
+
+    it("leaves the letter's own pages out of the email", async () => {
+      const { context, sendMail } = setup({ attachments: ['contract'] });
+
+      await send(context);
+
+      expect(sendMail).toHaveBeenCalledWith(
+        expect.objectContaining({ attachments: [pdf('contract')] })
       );
     });
 
@@ -215,6 +292,38 @@ describe('MailContext', () => {
       expect(sendMail.mock.calls[0][0]).not.toHaveProperty('attachments');
     });
 
+    it("appends the caller's files after the template's documents", async () => {
+      const { context, sendMail } = setup({ attachments: ['contract'] });
+
+      await context.sendComposedMail({
+        mailTemplateId: 'template-1',
+        recipient: 'jane@example.com',
+        mailLogID: 'log-1',
+        data,
+        attachments: [pdf('invoice')],
+      });
+
+      expect(sendMail.mock.calls[0][0].attachments).toEqual([
+        pdf('contract'),
+        pdf('invoice'),
+      ]);
+    });
+
+    it("sends the caller's files without needing a renderer", async () => {
+      // The provider's invoice pdf is ready-made; nothing has to be converted.
+      const { context, sendMail } = setup({ renderer: null });
+
+      await context.sendComposedMail({
+        mailTemplateId: 'template-1',
+        recipient: 'jane@example.com',
+        mailLogID: 'log-1',
+        data,
+        attachments: [pdf('invoice')],
+      });
+
+      expect(sendMail.mock.calls[0][0].attachments).toEqual([pdf('invoice')]);
+    });
+
     it('does not send attachments it has no renderer for', async () => {
       const { context, sendMail } = setup({
         attachments: ['contract'],
@@ -243,14 +352,90 @@ describe('MailContext', () => {
       );
     });
   });
+
+  describe('a mail provider that fails for a moment', () => {
+    const setup = (sendMail: ReturnType<typeof vi.fn>) =>
+      new MailContext({
+        prisma: {
+          mailTemplateVariant: {
+            findMany: vi.fn().mockResolvedValue([]),
+            findUnique: vi.fn().mockResolvedValue({
+              id: 'variant-1',
+              templateId: 'template-1',
+              channel: 'mail',
+              subject: 'Rechnung',
+              htmlContent: '<p>Rechnung</p>',
+              textContent: null,
+            }),
+          },
+        } as unknown as PrismaClient,
+        mailProvider: { id: 'mandrill', sendMail } as any,
+        kv: { getOrLoadNs: vi.fn().mockResolvedValue({}) } as any,
+        jwtGenerator: async () => '',
+        sendRetryDelaysMs: [0, 0, 0],
+      });
+
+    const send = (context: MailContext, retryTransient = true) =>
+      context.sendComposedMail({
+        mailTemplateId: 'template-1',
+        recipient: 'jane@example.com',
+        mailLogID: 'log-1',
+        data: {},
+        retryTransient,
+      });
+
+    it('sends only once when someone is waiting for the mail (login link, password reset)', async () => {
+      const sendMail = vi
+        .fn()
+        .mockRejectedValue(new MailProviderTransientError('503'));
+
+      await expect(send(setup(sendMail), false)).rejects.toThrow('503');
+      expect(sendMail).toHaveBeenCalledTimes(1);
+    });
+
+    it('tries again, so one hiccup does not stop a whole renewal run', async () => {
+      const sendMail = vi
+        .fn()
+        .mockRejectedValueOnce(new MailProviderTransientError('503'))
+        .mockResolvedValue({ providerMessageID: 'm-1' });
+
+      await expect(send(setup(sendMail))).resolves.toEqual({
+        subject: 'Rechnung',
+        providerMessageID: 'm-1',
+      });
+      expect(sendMail).toHaveBeenCalledTimes(2);
+    });
+
+    it("gives up after three more attempts with the provider's error", async () => {
+      const sendMail = vi
+        .fn()
+        .mockRejectedValue(new MailProviderTransientError('Mandrill down'));
+
+      await expect(send(setup(sendMail))).rejects.toThrow('Mandrill down');
+      expect(sendMail).toHaveBeenCalledTimes(4);
+    });
+
+    it.each([
+      ['a refused recipient', new MailProviderRecipientError('hard-bounce')],
+      ['a provider error that is not temporary', new MailProviderError('401')],
+      ['an unknown error', new Error('boom')],
+    ])('does not try again after %s', async (_, error) => {
+      const sendMail = vi.fn().mockRejectedValue(error);
+
+      await expect(send(setup(sendMail))).rejects.toBe(error);
+      expect(sendMail).toHaveBeenCalledTimes(1);
+    });
+  });
 });
 
 describe('MailContext.sendComposedMail', () => {
   const setup = (variant: Record<string, unknown> | null) => {
     const sendMail = vi.fn(async () => ({ providerMessageID: 'msg-1' }));
     const prisma = {
-      mailTemplate: { findUnique: vi.fn(async () => ({ attachments: [] })) },
-      mailTemplateVariant: { findUnique: vi.fn(async () => variant) },
+      mailTemplateVariant: {
+        findUnique: vi.fn(async () => variant),
+        findMany: vi.fn(async () => []),
+      },
     };
     const context = new MailContext({
       prisma: prisma as unknown as PrismaClient,

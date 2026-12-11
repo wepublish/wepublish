@@ -11,6 +11,7 @@ import {
   loadArticle,
 } from '../pages/article-page';
 import { DEFAULT_TAG_TAKE, loadTag, TagPage } from '../pages/tag-page';
+import { articleJsonLd, JsonLdHeadContext, tagJsonLd } from './json-ld';
 import {
   ApolloRouterContext,
   bailOutNotFound,
@@ -65,6 +66,11 @@ const articleRouteFor =
         await bailOutNotFound(context);
       }
     },
+    head: ({
+      match,
+      params,
+    }: JsonLdHeadContext & { params: Record<string, string> }) =>
+      articleJsonLd(match.context, { [by]: params[by] }),
     component: () => <ArticlePage {...props} />,
     notFoundComponent: FourOhFourPage,
   });
@@ -95,6 +101,8 @@ export const tagRoute = ({
       await bailOutNotFound(context);
     }
   },
+  head: ({ match, params }: JsonLdHeadContext & { params: { tag: string } }) =>
+    tagJsonLd(match.context, params),
   component: () => <TagPage take={take} />,
   notFoundComponent: FourOhFourPage,
 });

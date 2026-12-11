@@ -16,6 +16,7 @@ import { useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { MdChevronLeft } from 'react-icons/md';
 
+import { PresenceAvatars } from '../collab/presence-avatars';
 import { DiscardChangesDialog } from './discard-changes-dialog';
 import { FormBody, FormRoot } from './form-root';
 import { FormSaveActions } from './form-save-actions';
@@ -160,6 +161,7 @@ export function FormPageHeader({
       </TitleGroup>
       <Actions>
         {controller.headerActions}
+        <PresenceAvatars />
         <FormSaveActions />
       </Actions>
     </StickyHeader>

@@ -105,7 +105,7 @@ function main([distDir, manifestPath]) {
 
   if (missing.length || unused.length) {
     console.error(
-      'Add them to the catalog in pnpm-workspace.yaml and the app package.json (or remove them) — see .claude/docs/infrastructure.md'
+      'Add them to the catalog in pnpm-workspace.yaml and the app package.json (or remove them) — see .claude/rules/infrastructure.md'
     );
     process.exit(1);
   }

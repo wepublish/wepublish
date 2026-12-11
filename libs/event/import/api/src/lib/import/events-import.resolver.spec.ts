@@ -1,5 +1,4 @@
 import { PublicContentCacheInvalidator } from '@wepublish/public-content-cache/api';
-import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Test, TestingModule } from '@nestjs/testing';
 import { EventStatus, PrismaClient } from '@prisma/client';
 import { MediaAdapter } from '@wepublish/image/api';
@@ -74,13 +73,6 @@ describe('EventsImportResolver', () => {
         {
           provide: EVENT_IMPORT_PROVIDER,
           useValue: vi.fn(),
-        },
-        {
-          provide: CACHE_MANAGER,
-          useValue: {
-            get: vi.fn(),
-            set: vi.fn(),
-          },
         },
         {
           provide: PrismaClient,

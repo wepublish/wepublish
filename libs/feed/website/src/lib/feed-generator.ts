@@ -1,53 +1,10 @@
 import { getArticleSEO } from '@wepublish/article/website';
-import { FeedArticleFragment } from '@wepublish/website/api';
+import { SlimArticleFragment } from '@wepublish/website/api';
 import type { Feed, Item } from 'feed';
-
-import { blocksToFeedHtml } from './blocks-to-feed-html';
-
-export { toHtml } from './blocks-to-feed-html';
-
-export const FEED_PAYWALLED_CONTENT = ['lead', 'visible', 'full'] as const;
-
-export type FeedPaywalledContent = (typeof FEED_PAYWALLED_CONTENT)[number];
-
-export const FEED_PAYWALLED_CONTENT_SETTING = 'feedPaywalledContent';
-
-export const toFeedPaywalledContent = (value: unknown): FeedPaywalledContent =>
-  FEED_PAYWALLED_CONTENT.find(choice => choice === value) ?? 'lead';
-
-export type FeedOptions = {
-  paywalledContent?: FeedPaywalledContent;
-};
 
 const escapeXml = (str: string): string => {
   return str.replace(/&/g, '&amp;');
 };
-
-const publishedBlocks = (
-  article: FeedArticleFragment,
-  paywalledContent: FeedPaywalledContent
-) => {
-  if (article.peerId) {
-    return [];
-  }
-
-  if (!article.paywall?.active || paywalledContent === 'full') {
-    return article.latest.blocks;
-  }
-
-  if (paywalledContent === 'visible') {
-    return article.latest.blocks.slice(0, article.paywall.hideContentAfter);
-  }
-
-  return [];
-};
-
-const itemContent = async (
-  article: FeedArticleFragment,
-  paywalledContent: FeedPaywalledContent
-) =>
-  (await blocksToFeedHtml(publishedBlocks(article, paywalledContent))) ||
-  (article.latest.lead ?? undefined);
 
 export const generateFeed =
   ({
@@ -59,13 +16,9 @@ export const generateFeed =
     },
     'generator'
   >) =>
-  async (
-    articles: FeedArticleFragment[],
-    { paywalledContent = 'lead' }: FeedOptions = {}
-  ) => {
-    const items = articles.map(async (article): Promise<Item> => {
+  async (articles: SlimArticleFragment[]) => {
+    const items = articles.map((article): Item => {
       const seo = getArticleSEO(article);
-      const content = await itemContent(article, paywalledContent);
 
       const authors = article.latest.authors.map(({ author }) => ({
         name: author.name,
@@ -82,7 +35,7 @@ export const generateFeed =
             }
           : undefined,
         description: seo.schema.description,
-        content,
+        content: article.latest.lead ?? undefined,
         author: authors.length ? authors : undefined,
         guid: article.id,
         link: article.url,
@@ -103,7 +56,7 @@ export const generateFeed =
     });
 
     for (const item of items) {
-      feed.addItem(await item);
+      feed.addItem(item);
     }
 
     for (const category of categories) {

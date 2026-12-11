@@ -88,7 +88,9 @@ function createContext(
   };
 
   const create = vi.fn();
-  const documentUrl = vi.fn(async (id: string) => `https://media/${id}.pdf`);
+  // The log entry may exist already, written for a replacement before it was
+  // posted. What an upsert would create is what a new entry holds.
+  const upsert = vi.fn(async ({ create: data }) => create({ data }));
 
   const layouts = {
     findUnique: vi.fn().mockResolvedValue(null),
@@ -106,19 +108,23 @@ function createContext(
         subject: 'Ihre Rechnung',
         htmlContent: '<p>Hallo {{user_firstName}}</p>',
         letterLayoutId: null,
-        letterAppendixId: null,
         ...template,
       }),
-    },
-    // The attachments are the template's, shared by its email and letter.
-    mailTemplate: {
-      findUnique: vi.fn().mockResolvedValue({
-        attachments: template.attachments ?? [],
-      }),
+      // The documents are the version's: the letter prints its own.
+      findMany: vi.fn().mockResolvedValue(
+        template.versions ?? [
+          {
+            channel: MailChannel.letter,
+            sameAsMail: false,
+            ownAttachments: false,
+            attachments: template.attachments ?? [],
+          },
+        ]
+      ),
     },
     letterLayout: layouts,
     settingLetterProvider: providerSettings,
-    mailLog: { create },
+    mailLog: { create, upsert },
   } as unknown as PrismaClient;
 
   const context = new LetterContext({
@@ -129,7 +135,6 @@ function createContext(
     } as unknown as BaseLetterProvider,
     prisma,
     pdfRenderer,
-    documentUrl,
     attachmentRenderer,
   });
 
@@ -137,9 +142,9 @@ function createContext(
     context,
     rendered,
     create,
+    upsert,
     prisma,
     layouts,
-    documentUrl,
     providerSettings,
   };
 }
@@ -171,6 +176,41 @@ describe('LetterContext automated sends', () => {
         type: MailLogType.subscriptionFlow,
       }),
     });
+  });
+
+  it('logs the subscription and the invoice the letter is about', async () => {
+    const { context, create } = createContext(sendLetter());
+
+    await context.sendLetter({
+      mailTemplateId: 'template-1',
+      recipient: user,
+      data: { user },
+      print,
+      log: { subscriptionId: 'sub-1', invoiceId: 'inv-1' },
+    });
+
+    expect(create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        subscription: { connect: { id: 'sub-1' } },
+        invoice: { connect: { id: 'inv-1' } },
+      }),
+    });
+  });
+
+  it('logs no trigger for a letter that has none', async () => {
+    const { context, create } = createContext(sendLetter());
+
+    await context.sendLetter({
+      mailTemplateId: 'template-1',
+      recipient: user,
+      data: { user },
+      print,
+    });
+
+    const { data } = create.mock.calls[0][0];
+
+    expect(data.subscription).toBeUndefined();
+    expect(data.invoice).toBeUndefined();
   });
 
   it('logs a manual send under its own id, as before', async () => {
@@ -230,34 +270,17 @@ describe('LetterContext automated sends', () => {
   });
 });
 
-describe('LetterContext appendix', () => {
-  const fetchMock = vi.fn();
-
-  beforeEach(async () => {
-    const appendix = await makePdf(1);
-    fetchMock.mockReset();
-    fetchMock.mockImplementation(async () => new Response(appendix));
-    vi.stubGlobal('fetch', fetchMock);
-  });
-
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
+describe('LetterContext handed-in document', () => {
   const render = (
     context: LetterContext,
     props: {
-      letterAppendixId?: string | null;
       country?: string;
       printMode?: LetterPrintMode;
       attachment?: Buffer;
     }
   ) =>
     context.renderLetter({
-      template: {
-        htmlContent: '<p>Hallo</p>',
-        letterAppendixId: props.letterAppendixId,
-      },
+      template: { htmlContent: '<p>Hallo</p>' },
       addressPosition: LetterAddressPosition.left,
       data: {},
       recipient: { ...recipient, country: props.country ?? 'CH' },
@@ -268,44 +291,10 @@ describe('LetterContext appendix', () => {
       },
     });
 
-  it('leaves the letter alone without an appendix', async () => {
+  it('leaves the letter alone without one', async () => {
     const { context } = createContext();
 
     expect(await pageCount(await render(context, {}))).toBe(1);
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it('appends the appendix for a recipient in Switzerland', async () => {
-    const { context, documentUrl } = createContext();
-
-    const pdf = await render(context, { letterAppendixId: 'qr-bill' });
-
-    expect(await pageCount(pdf)).toBe(2);
-    expect(documentUrl).toHaveBeenCalledWith('qr-bill');
-    expect(fetchMock).toHaveBeenCalledWith('https://media/qr-bill.pdf');
-  });
-
-  it('pads to an odd page for duplex printing', async () => {
-    const { context } = createContext();
-
-    const pdf = await render(context, {
-      letterAppendixId: 'qr-bill',
-      printMode: LetterPrintMode.duplex,
-    });
-
-    expect(await pageCount(pdf)).toBe(3);
-  });
-
-  it('skips the appendix for a recipient abroad', async () => {
-    const { context } = createContext();
-
-    const pdf = await render(context, {
-      letterAppendixId: 'qr-bill',
-      country: 'DE',
-    });
-
-    expect(await pageCount(pdf)).toBe(1);
-    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   // The payment provider's own invoice, with its per-invoice payment slip.
@@ -315,19 +304,6 @@ describe('LetterContext appendix', () => {
     const pdf = await render(context, { attachment: await makePdf(2) });
 
     expect(await pageCount(pdf)).toBe(3);
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it('prefers the handed-in document over the static appendix', async () => {
-    const { context } = createContext();
-
-    const pdf = await render(context, {
-      letterAppendixId: 'qr-bill',
-      attachment: await makePdf(2),
-    });
-
-    expect(await pageCount(pdf)).toBe(3);
-    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('pads a handed-in document to an odd page for duplex printing', async () => {
@@ -350,43 +326,6 @@ describe('LetterContext appendix', () => {
     });
 
     expect(await pageCount(pdf)).toBe(1);
-  });
-
-  it('fetches each appendix only once', async () => {
-    const { context } = createContext();
-
-    await render(context, { letterAppendixId: 'qr-bill' });
-    await render(context, { letterAppendixId: 'qr-bill' });
-
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-  });
-
-  it('fails when the appendix is not a pdf', async () => {
-    fetchMock.mockImplementation(async () => new Response('<html>'));
-    const { context } = createContext();
-
-    await expect(
-      render(context, { letterAppendixId: 'qr-bill' })
-    ).rejects.toThrow(/not a pdf/i);
-  });
-
-  it('sends the template appendix with the chosen print mode', async () => {
-    const sendLetter = vi.fn().mockResolvedValue({
-      providerLetterID: 'pingen-1',
-      state: LetterState.submitted,
-    });
-    const { context } = createContext(sendLetter, {
-      letterAppendixId: 'qr-bill',
-    });
-
-    await context.sendLetter({
-      mailTemplateId: 'template-1',
-      recipient: user,
-      data: { user },
-      print: { ...print, printMode: LetterPrintMode.duplex },
-    });
-
-    expect(await pageCount(sendLetter.mock.calls[0][0].file)).toBe(3);
   });
 
   it('prints a handed-in document after the letter it sends', async () => {
@@ -601,6 +540,32 @@ describe('LetterContext.sendLetter', () => {
     });
   });
 
+  it('writes over the entry a replacement was given before it was posted', async () => {
+    const { context, upsert } = createContext();
+
+    await context.sendLetter({
+      mailTemplateId: 'template-1',
+      recipient: user,
+      data: { user },
+      print,
+      mailLogId: 'log-2',
+    });
+
+    expect(upsert).toHaveBeenCalledWith({
+      where: { id: 'log-2' },
+      create: expect.objectContaining({
+        id: 'log-2',
+        state: MailLogState.submitted,
+        providerLetterID: 'pingen-1',
+      }),
+      update: expect.objectContaining({
+        state: MailLogState.submitted,
+        providerLetterID: 'pingen-1',
+        error: null,
+      }),
+    });
+  });
+
   it('logs a rejected letter and rethrows when the vendor fails', async () => {
     const { context, create } = createContext(
       vi.fn().mockRejectedValue(new Error('vendor down'))
@@ -634,6 +599,196 @@ describe('LetterContext.sendLetter', () => {
         print,
       })
     ).rejects.toThrow('has no address');
+  });
+});
+
+describe('LetterContext.sendsAutomatically', () => {
+  it.each([true, false])(
+    'answers what the letter provider says: %s',
+    async auto => {
+      const { context } = createContext();
+      context.letterProvider.sendsAutomatically = async () => auto;
+
+      await expect(context.sendsAutomatically()).resolves.toBe(auto);
+    }
+  );
+});
+
+describe('LetterContext.withdrawHeldLetter', () => {
+  const held = {
+    id: 'log-1',
+    state: MailLogState.actionRequired,
+    providerLetterID: 'pingen-1',
+    recipientID: 'user-1',
+    mailTemplateId: 'template-1',
+    mailIdentifier: 'subscriptionFlow-run-3-template-1-user-1',
+    type: MailLogType.subscriptionFlow,
+    subject: 'Ihre Rechnung',
+  };
+
+  const setup = (
+    log: unknown,
+    remote: unknown[] | Error = [],
+    deleteLetter = vi.fn().mockResolvedValue(undefined)
+  ) => {
+    const { context, prisma, create } = createContext();
+    const findUnique = vi.fn().mockResolvedValue(log);
+    const update = vi.fn().mockResolvedValue({});
+    const $transaction = vi.fn(async (steps: Promise<unknown>[]) =>
+      Promise.all(steps)
+    );
+    const getMessageStates =
+      remote instanceof Error ?
+        vi.fn().mockRejectedValue(remote)
+      : vi.fn().mockResolvedValue(remote);
+
+    Object.assign(prisma.mailLog, { findUnique, update });
+    Object.assign(prisma, { $transaction });
+    Object.assign(context.letterProvider, { getMessageStates, deleteLetter });
+
+    return {
+      context,
+      update,
+      create,
+      $transaction,
+      getMessageStates,
+      deleteLetter,
+    };
+  };
+
+  it('removes a letter the vendor still holds and settles its entry', async () => {
+    const { context, update, getMessageStates, deleteLetter } = setup(held, [
+      { providerLetterID: 'pingen-1', state: LetterState.actionRequired },
+    ]);
+
+    await expect(context.withdrawHeldLetter('log-1', 'log-2')).resolves.toBe(
+      'withdrawn'
+    );
+    expect(getMessageStates).toHaveBeenCalledWith(['pingen-1']);
+    expect(deleteLetter).toHaveBeenCalledWith('pingen-1');
+    expect(update).toHaveBeenCalledWith({
+      where: { id: 'log-1' },
+      data: { state: MailLogState.canceled },
+    });
+  });
+
+  // Should the replacement die on its way, the next night finds an attempt
+  // that never reached the vendor and posts again, instead of a held letter
+  // taken back for nothing that reads as settled there.
+  it('records the replacement as not handed over yet, in the same step', async () => {
+    const { context, update, create, $transaction } = setup(held, [
+      { providerLetterID: 'pingen-1', state: LetterState.actionRequired },
+    ]);
+
+    await context.withdrawHeldLetter('log-1', 'log-2');
+
+    expect($transaction).toHaveBeenCalledTimes(1);
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        id: 'log-2',
+        channel: MailChannel.letter,
+        state: MailLogState.rejected,
+        providerLetterID: null,
+        recipient: { connect: { id: 'user-1' } },
+        mailTemplate: { connect: { id: 'template-1' } },
+        mailIdentifier: 'subscriptionFlow-run-3-template-1-user-1',
+        type: MailLogType.subscriptionFlow,
+        mailProviderID: 'pingen',
+        error: expect.stringContaining('log-1'),
+      }),
+    });
+  });
+
+  // Someone fixed, sent or cancelled it at the vendor in the meantime.
+  it.each([
+    [LetterState.accepted, MailLogState.accepted],
+    [LetterState.dispatched, MailLogState.dispatched],
+    [LetterState.canceled, MailLogState.canceled],
+  ])(
+    'leaves a letter alone that is %s at the vendor by now, and notes that',
+    async (remoteState, logState) => {
+      const { context, update, deleteLetter } = setup(held, [
+        {
+          providerLetterID: 'pingen-1',
+          state: remoteState,
+          letterData: '{"status":"x"}',
+        },
+      ]);
+
+      await expect(context.withdrawHeldLetter('log-1', 'log-2')).resolves.toBe(
+        'left'
+      );
+      expect(deleteLetter).not.toHaveBeenCalled();
+      expect(update).toHaveBeenCalledWith({
+        where: { id: 'log-1' },
+        data: { state: logState, mailData: '{"status":"x"}', error: null },
+      });
+    }
+  );
+
+  it('takes a letter someone removed at the vendor as dealt with', async () => {
+    const { context, update, deleteLetter } = setup(held, [
+      { providerLetterID: 'pingen-1', state: LetterState.canceled, gone: true },
+    ]);
+
+    await expect(context.withdrawHeldLetter('log-1', 'log-2')).resolves.toBe(
+      'left'
+    );
+    expect(deleteLetter).not.toHaveBeenCalled();
+    expect(update).toHaveBeenCalledWith({
+      where: { id: 'log-1' },
+      data: { state: MailLogState.canceled, mailData: undefined, error: null },
+    });
+  });
+
+  it('leaves a letter alone whose state the vendor does not tell', async () => {
+    const { context, update, deleteLetter } = setup(held, []);
+
+    await expect(context.withdrawHeldLetter('log-1', 'log-2')).resolves.toBe(
+      'left'
+    );
+    expect(deleteLetter).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('leaves a letter alone while the vendor cannot be asked', async () => {
+    const { context, update, deleteLetter } = setup(held, new Error('down'));
+
+    await expect(context.withdrawHeldLetter('log-1', 'log-2')).resolves.toBe(
+      'left'
+    );
+    expect(deleteLetter).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  // Never a second copy: without the old one gone, no new one may follow.
+  it('leaves a letter alone the vendor does not let go', async () => {
+    const { context, update, create } = setup(
+      held,
+      [{ providerLetterID: 'pingen-1', state: LetterState.actionRequired }],
+      vi.fn().mockRejectedValue(new Error('409'))
+    );
+
+    await expect(context.withdrawHeldLetter('log-1', 'log-2')).resolves.toBe(
+      'left'
+    );
+    expect(update).not.toHaveBeenCalled();
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['is not held', { ...held, state: MailLogState.accepted }],
+    ['never reached the vendor', { ...held, providerLetterID: null }],
+    ['does not exist', null],
+  ])('does not ask the vendor about an entry that %s', async (_, log) => {
+    const { context, getMessageStates, deleteLetter } = setup(log);
+
+    await expect(context.withdrawHeldLetter('log-1', 'log-2')).resolves.toBe(
+      'left'
+    );
+    expect(getMessageStates).not.toHaveBeenCalled();
+    expect(deleteLetter).not.toHaveBeenCalled();
   });
 });
 
@@ -676,20 +831,6 @@ describe('LetterContext.isConfigured', () => {
 });
 
 describe('LetterContext attachments', () => {
-  const fetchMock = vi.fn();
-
-  beforeEach(async () => {
-    const appendix = await makePdf(1);
-
-    fetchMock.mockReset();
-    fetchMock.mockImplementation(async () => new Response(appendix));
-    vi.stubGlobal('fetch', fetchMock);
-  });
-
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
   const attachmentRenderer = (
     pages: Record<string, number> = { contract: 2, terms: 1 },
     size: [number, number] = PageSizes.A4
@@ -717,7 +858,6 @@ describe('LetterContext attachments', () => {
     context: LetterContext,
     props: {
       attachmentIds?: string[];
-      letterAppendixId?: string | null;
       country?: string;
       printMode?: LetterPrintMode;
       invoice?: { name: string; content: Buffer };
@@ -727,7 +867,6 @@ describe('LetterContext attachments', () => {
       template: {
         htmlContent: '<p>Hallo</p>',
         attachmentIds: props.attachmentIds,
-        letterAppendixId: props.letterAppendixId,
       },
       addressPosition: LetterAddressPosition.left,
       data: { user },
@@ -760,30 +899,28 @@ describe('LetterContext attachments', () => {
     expect(await pageCount(pdf)).toBe(5);
   });
 
-  it('prints the attachments abroad too, where the QR-bill is left out', async () => {
+  // A slip among them goes abroad as well: what a version lists is printed.
+  it('prints the attachments abroad too', async () => {
+    const { context } = createContext(undefined, {}, attachmentRenderer());
+
+    const pdf = await render(context, {
+      attachmentIds: ['contract', 'terms'],
+      country: 'DE',
+    });
+
+    expect(await pageCount(pdf)).toBe(4);
+  });
+
+  it('prints the attachments abroad where the invoice handed in is left out', async () => {
     const { context } = createContext(undefined, {}, attachmentRenderer());
 
     const pdf = await render(context, {
       attachmentIds: ['terms'],
-      letterAppendixId: 'qr-bill',
       country: 'DE',
+      invoice: { name: 'Rechnung.pdf', content: await makePdf(1) },
     });
 
     expect(await pageCount(pdf)).toBe(2);
-  });
-
-  it('keeps the QR-bill last', async () => {
-    const { context } = createContext(undefined, {}, attachmentRenderer());
-
-    const pdf = await render(context, {
-      attachmentIds: ['contract'],
-      letterAppendixId: 'qr-bill',
-      printMode: LetterPrintMode.duplex,
-    });
-
-    // letter, blank, contract (two pages), QR-bill. With the bill before the
-    // contract it would be six: letter, blank, bill, blank, contract.
-    expect(await pageCount(pdf)).toBe(5);
   });
 
   it('keeps the invoice the sender hands in last', async () => {
@@ -838,17 +975,91 @@ describe('LetterContext attachments', () => {
       print,
     });
 
-    expect(prisma.mailTemplate.findUnique).toHaveBeenCalledWith(
+    expect(prisma.mailTemplateVariant.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        select: {
+        where: { templateId: 'template-1' },
+        select: expect.objectContaining({
           attachments: {
             select: { documentId: true },
             orderBy: { position: 'asc' },
           },
-        },
+        }),
       })
     );
     expect(await pageCount(sendLetter.mock.calls[0][0].file)).toBe(3);
+  });
+
+  const emailWith = (documentId: string) => ({
+    channel: MailChannel.mail,
+    sameAsMail: false,
+    ownAttachments: false,
+    attachments: [{ documentId }],
+  });
+
+  const sentPages = async (versions: unknown[]) => {
+    const sendLetter = vi.fn().mockResolvedValue({
+      providerLetterID: 'pingen-1',
+      state: LetterState.submitted,
+    });
+    const renderer = attachmentRenderer();
+    const { context } = createContext(sendLetter, { versions }, renderer);
+
+    await context.sendLetter({
+      mailTemplateId: 'template-1',
+      recipient: user,
+      data: { user },
+      print,
+    });
+
+    return {
+      pages: await pageCount(sendLetter.mock.calls[0][0].file),
+      render: renderer.render,
+    };
+  };
+
+  it('prints what the email attaches after a letter that says what the email says', async () => {
+    const { pages, render: rendered } = await sentPages([
+      emailWith('contract'),
+      {
+        channel: MailChannel.letter,
+        sameAsMail: true,
+        ownAttachments: false,
+        attachments: [],
+      },
+    ]);
+
+    expect(rendered).toHaveBeenCalledWith(['contract'], { user });
+    expect(pages).toBe(3);
+  });
+
+  it('prints its own pages after such a letter once it was given its own', async () => {
+    const { pages, render: rendered } = await sentPages([
+      emailWith('contract'),
+      {
+        channel: MailChannel.letter,
+        sameAsMail: true,
+        ownAttachments: true,
+        attachments: [{ documentId: 'terms' }],
+      },
+    ]);
+
+    expect(rendered).toHaveBeenCalledWith(['terms'], { user });
+    expect(pages).toBe(2);
+  });
+
+  it('prints only the letter when its own pages are none, while the email attaches', async () => {
+    const { pages, render: rendered } = await sentPages([
+      emailWith('contract'),
+      {
+        channel: MailChannel.letter,
+        sameAsMail: true,
+        ownAttachments: true,
+        attachments: [],
+      },
+    ]);
+
+    expect(rendered).not.toHaveBeenCalled();
+    expect(pages).toBe(1);
   });
 
   it('posts nothing when an attachment cannot be rendered, and logs why', async () => {

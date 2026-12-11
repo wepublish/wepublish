@@ -1,16 +1,34 @@
-import { normalizeIssue } from '../rules/issue';
+import {
+  parseIssueLabel,
+  type ParsedIssueLabel,
+  PER_YEAR_LABEL_FORMAT,
+} from '@wepublish/utils';
 
 /**
  * A bexio kind as the medium configures it (setting `printBexioKinds`): what
- * the lists call it, the word that marks it in bexio, and what must follow the
- * word — a period (a year or a date range) or one issue.
+ * the lists call it, the word that marks it in bexio, and what the word refers
+ * to:
+ * - `period`: the word starts a contact link's description, the invoice title
+ *   names the period (a year or a date range);
+ * - `issue`: the word starts an invoice position, the issue follows;
+ * - `group`: the word is the name of a bexio contact group; every contact
+ *   linked to a payer of that group receives each issue, invoice or not;
+ * - `groupInvoice`: the same, while the payer has an invoice of the last 12
+ *   months that bills more than single copies.
  */
 export type BexioKind = {
   id: string;
   label: string;
   word: string;
-  refersTo: 'period' | 'issue';
+  refersTo: 'period' | 'issue' | 'group' | 'groupInvoice';
 };
+
+export const BEXIO_KIND_REFERS_TO: BexioKind['refersTo'][] = [
+  'period',
+  'issue',
+  'group',
+  'groupInvoice',
+];
 
 /** Both ends included, as calendar days (YYYY-MM-DD). */
 export type BexioPeriod = { from: string; to: string };
@@ -121,13 +139,17 @@ export type IssueOrder = {
   kind: BexioKind;
   copies: number | null;
   /** «6.26»; null when the line names no valid issue */
-  issue: string | null;
+  issue: ParsedIssueLabel | null;
 };
 
-/** A single-copy line: an «issue» kind's word followed by the issue label. */
+/**
+ * A single-copy line: an «issue» kind's word followed by the issue label,
+ * written in the medium's template («Einzelheft 6.26», «Einzelheft #117»).
+ */
 export function readIssueOrder(
   text: string | null | undefined,
-  kinds: BexioKind[]
+  kinds: BexioKind[],
+  format: string = PER_YEAR_LABEL_FORMAT
 ): IssueOrder | null {
   const match = matchKind(text, kinds, 'issue');
 
@@ -135,11 +157,9 @@ export function readIssueOrder(
     return null;
   }
 
-  const label = /^\s*(\S+)/.exec(match.rest)?.[1] ?? '';
-
   return {
     kind: match.kind,
     copies: match.copies,
-    issue: normalizeIssue(label),
+    issue: parseIssueLabel(match.rest, format),
   };
 }

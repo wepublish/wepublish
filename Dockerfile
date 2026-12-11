@@ -11,6 +11,7 @@ ARG PNPM_VERSION
 WORKDIR /wepublish
 COPY ./package.json ./pnpm-lock.yaml ./pnpm-workspace.yaml ./
 COPY ./apps/api-example/package.json ./apps/api-example/package.json
+COPY ./apps/collab/package.json ./apps/collab/package.json
 COPY ./apps/editor/package.json ./apps/editor/package.json
 COPY ./apps/media/package.json ./apps/media/package.json
 COPY ./docker/migration/package.json ./docker/migration/package.json
@@ -33,7 +34,7 @@ RUN npm install -g --no-audit --no-fund pnpm@${PNPM_VERSION}
 COPY --chown=1001:0 --from=base-image-build /wepublish/node_modules/ node_modules/
 RUN chmod -R g=u /wepublish
 
-# The api, editor and media stages ship `pnpm deploy --prod` output: exactly the
+# The api, collab, editor and media stages ship `pnpm deploy --prod` output: exactly the
 # runtime dependencies listed in apps/<app>/package.json. pnpm 12.9 also leaves
 # an unreferenced copy of every package under `.pnpm/@` and `.pnpm/@<scope>`
 # (real scoped packages live in `.pnpm/@scope+name@…`), so those are deleted.
@@ -244,7 +245,6 @@ ENV NODE_ENV=production
 ENV ADDRESS=0.0.0.0
 ENV PORT=4000
 ENV HOME=/wepublish
-ENV NODE_OPTIONS="--max-old-space-size=1024"
 WORKDIR /wepublish
 COPY --from=api-setup /usr/lib/x86_64-linux-gnu/libssl.so* /usr/lib/x86_64-linux-gnu/
 COPY --from=api-setup /usr/lib/x86_64-linux-gnu/libcrypto.so* /usr/lib/x86_64-linux-gnu/
@@ -399,5 +399,42 @@ COPY --from=build-media /etc/fonts/ /etc/fonts/
 COPY --from=build-media /poppler-dist/lib/ /usr/lib/x86_64-linux-gnu/
 COPY --from=media-setup /wepublish /wepublish
 EXPOSE 4100
+USER 1001
+CMD ["node", "main.js"]
+
+
+#######
+## Collaboration Server
+#######
+
+FROM ${BUILD_IMAGE} AS build-collab
+ARG SENTRY_AUTH_TOKEN
+ARG SENTRY_ORG
+ARG SENTRY_PROJECT
+ARG SENTRY_RELEASE
+ARG APP_RELEASE_ID
+COPY . .
+RUN pnpm exec nx build collab --skip-nx-cache && \
+    node docker/check-runtime-deps.js dist/apps/collab apps/collab/package.json && \
+    pnpm exec sentry-cli sourcemaps inject ./dist/apps/collab && \
+    { pnpm exec sentry-cli sourcemaps upload --auth-token=${SENTRY_AUTH_TOKEN} --org=${SENTRY_ORG} --project=${SENTRY_PROJECT} --release=${SENTRY_RELEASE} ./dist/apps/collab || echo "sentry sourcemaps upload failed, continuing build"; } && \
+    pnpm --filter @wepublish/collab deploy --prod /deploy && \
+    find /deploy/node_modules/.pnpm -maxdepth 1 -name '@*' ! -name '*+*' -exec rm -rf {} +
+
+FROM ${PLAIN_BUILD_IMAGE} AS collab-setup
+WORKDIR /wepublish
+COPY --chown=1001:0 --from=build-collab /wepublish/dist/apps/collab/ .
+COPY --chown=1001:0 --from=build-collab /deploy/node_modules ./node_modules
+RUN chmod -R g=u /wepublish
+
+FROM ${RUNTIME_IMAGE} AS collab
+ARG APP_RELEASE_ID
+ENV APP_RELEASE_ID=${APP_RELEASE_ID}
+ENV NODE_ENV=production
+ENV PORT=4300
+LABEL org.opencontainers.image.authors="WePublish Foundation"
+WORKDIR /wepublish
+COPY --from=collab-setup /wepublish /wepublish
+EXPOSE 4300
 USER 1001
 CMD ["node", "main.js"]

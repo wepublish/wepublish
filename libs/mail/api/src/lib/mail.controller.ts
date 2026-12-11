@@ -1,24 +1,24 @@
 import { Logger } from '@nestjs/common';
 import {
   EmailQualityEventSource,
+  MailChannel,
   MailLogState,
   MailLogType,
   PrismaClient,
   User,
 } from '@prisma/client';
 import { v7 as uuidv7 } from 'uuid';
+import { MailAttachment } from './mail-attachment';
 import { MailContext } from './mail-context';
+import { PurlOrigin, templateUsesJwt, templateUsesPurl } from './mail-data';
 import { MailProviderRecipientError } from './mail-provider/mail-provider.interface';
 import {
   qualityTypeForRejectReason,
   recordEmailQualitySafely,
 } from './email-quality-recorder';
-import {
-  LetterAttachment,
-  LetterDeliveryError,
-  LetterRecipient,
-} from './letter-sender';
+import { LetterDeliveryError, LetterRecipient } from './letter-sender';
 import { resolveLetterRecipient } from './resolve-letter-recipient';
+import { findTemplateVariant } from './template-variant';
 
 export enum mailLogType {
   SubscriptionFlow,
@@ -59,8 +59,16 @@ export type MailControllerConfig = {
   mailType: mailLogType;
   /** Override the auto-generated login JWT with a custom token (e.g. password reset). */
   jwtOverride?: string;
+  recipientEmailOverride?: string;
   /** Set for mails produced by a manual bulk send job. */
   mailSendJobId?: string | null;
+  /**
+   * What the mail is about, for the log: the subscription and, for an invoice
+   * mail, the invoice. Said by the caller, never read out of `optionalData`,
+   * whose keys differ from one template context to the next.
+   */
+  subscriptionId?: string | null;
+  invoiceId?: string | null;
   /**
    * Id the mail log entry has to be written under. Passed in when the caller
    * needs to reference the entry regardless of how the delivery turns out.
@@ -79,10 +87,16 @@ export type MailControllerConfig = {
    */
   letterRecipient?: LetterRecipient | null;
   /**
-   * A pdf printed after the template, e.g. the provider's invoice with its
-   * payment slip. Nothing for a mail: the provider emails that itself.
+   * A ready-made file that goes with the template on either channel, e.g. the
+   * payment provider's invoice pdf: printed after the template in a letter,
+   * attached after the template's own documents in a mail.
    */
-  letterAttachment?: LetterAttachment;
+  attachment?: MailAttachment;
+  /**
+   * Try again when the mail provider fails for a moment. Only the nightly
+   * run sets it; a request cannot wait the minute the retries take.
+   */
+  retryTransient?: boolean;
 };
 
 /**
@@ -164,21 +178,29 @@ export class MailController {
    * Build the data for passing it to the mail templates
    * @returns a HashMap of configuration data
    */
-  private async buildData() {
-    // Cloned, so the caller's objects are not touched and no template sees a
-    // user's authorization fields, nested ones included.
-    const recipient = withoutSecrets(
-      JSON.parse(JSON.stringify(this.config.recipient))
+  private async buildData(purlOrigin: PurlOrigin = 'mail') {
+    // The words sent are the variant's (the template's own content columns are
+    // a stale pre-variant copy), so only the variant says whether the login
+    // link or code is shown. Without one the placeholders are unknown: mint.
+    const template = await findTemplateVariant(
+      this.prismaService,
+      this.config.mailTemplateId,
+      purlOrigin === 'letter' ? MailChannel.letter : MailChannel.mail
     );
 
-    return {
-      user: recipient,
-      optional: withoutSecrets(this.config.optionalData),
-      jwt:
-        this.config.jwtOverride ??
-        (await this.mailContext.jwtGenerator(recipient.id)),
-      currentDate: new Date(),
-    };
+    // Cloned, so the caller's objects are not touched and no template sees a
+    // user's authorization fields, nested ones included.
+    return this.mailContext.buildMailData({
+      recipient: withoutSecrets(
+        JSON.parse(JSON.stringify(this.config.recipient))
+      ),
+      optionalData: withoutSecrets(this.config.optionalData),
+      jwtOverride: this.config.jwtOverride,
+      mode: 'send',
+      purlOrigin,
+      mintJwt: !template || templateUsesJwt(template),
+      mintPurl: !template || templateUsesPurl(template),
+    });
   }
 
   /**
@@ -197,6 +219,23 @@ export class MailController {
     }
 
     const mailLogId = this.config.mailLogId ?? uuidv7();
+    const recipientEmail =
+      this.config.recipientEmailOverride ?? this.config.recipient.email;
+
+    if (await this.mailContext.isPlaceholderEmail(recipientEmail)) {
+      this.logger.warn(
+        `Recipient <${recipientEmail}> is a placeholder address. Suppressing mail template <${this.config.mailTemplateId}>.`
+      );
+
+      await this.writeLog(
+        mailLogId,
+        MailLogState.rejected,
+        null,
+        'PLACEHOLDER_EMAIL_SUPPRESSED'
+      );
+
+      return;
+    }
 
     const letterRecipient = await this.resolveLetterRecipient();
 
@@ -213,9 +252,13 @@ export class MailController {
         {
           mailLogID: mailLogId,
           mailTemplateId: this.config.mailTemplateId,
-          recipient: this.config.recipient.email,
+          recipient: recipientEmail,
           data: await this.buildData(),
           withAttachments: !SENT_WITHOUT_ATTACHMENTS.has(this.config.mailType),
+          ...(this.config.attachment && {
+            attachments: [this.config.attachment],
+          }),
+          retryTransient: this.config.retryTransient ?? false,
         }
       ));
     } catch (error) {
@@ -262,6 +305,23 @@ export class MailController {
   }
 
   /**
+   * Note that this mail is held back and why, without sending anything — e.g.
+   * the invoice-creation mail whose invoice pdf the payment provider could
+   * not render yet. The entry tells the editor why the reader is waiting and
+   * tells the night sweep the mail is still owed. It carries no provider
+   * message id: that is what sets it apart from a provider's own `deferred`,
+   * a soft bounce the provider is still retrying.
+   */
+  public async recordDeferred(reason: string): Promise<void> {
+    await this.writeLog(
+      this.config.mailLogId ?? uuidv7(),
+      MailLogState.deferred,
+      null,
+      reason
+    );
+  }
+
+  /**
    * The user with their address when this send goes to paper, as the caller
    * decided or as `resolveLetterRecipient` decides now.
    */
@@ -293,15 +353,20 @@ export class MailController {
       await this.mailContext.letterSender!.sendLetter({
         mailTemplateId: this.config.mailTemplateId,
         recipient,
-        data: await this.buildData(),
+        data: await this.buildData('letter'),
         mailLogId,
         mailSendJobId: this.config.mailSendJobId,
         log: {
           mailIdentifier: this.generateMailIdentifier(),
           type: MAIL_LOG_TYPE_MAP[this.config.mailType],
+          subscriptionId: this.config.subscriptionId ?? null,
+          invoiceId: this.config.invoiceId ?? null,
         },
-        ...(this.config.letterAttachment && {
-          attachment: this.config.letterAttachment,
+        ...(this.config.attachment && {
+          attachment: {
+            content: this.config.attachment.content,
+            name: this.config.attachment.filename,
+          },
         }),
       });
     } catch (error) {
@@ -346,6 +411,12 @@ export class MailController {
           },
           ...(this.config.mailSendJobId ?
             { mailSendJob: { connect: { id: this.config.mailSendJobId } } }
+          : {}),
+          ...(this.config.subscriptionId ?
+            { subscription: { connect: { id: this.config.subscriptionId } } }
+          : {}),
+          ...(this.config.invoiceId ?
+            { invoice: { connect: { id: this.config.invoiceId } } }
           : {}),
         },
       });

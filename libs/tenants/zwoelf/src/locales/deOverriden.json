@@ -29,7 +29,7 @@
       },
       "supporter": {
         "title": "Supporter-Abos",
-        "description": "Alle drei Supporter-Abos enthalten den Zugriff auf das Archiv (PDF) und ab und zu Gadgets. Sie unterscheiden sich nur im Betrag, mit dem du uns unterstützt."
+        "description": "Du willst Qualitäts-Fussballjournalismus mit einem Zustupf unterstützen? Als Nummer ZWÖLF bekommst du Zugang zum gesamten Heftarchiv (PDF), persönliche Einladungen zu Anlässen sowie in unregelmässigen Abständen kleine Präsente aus der ZWÖLF-Redaktion."
       },
       "goodie": {
         "included": "Inkl. {goodie}"
@@ -38,6 +38,17 @@
         "chosen": "Gewählt:",
         "next": "Weiter",
         "back": "Zurück zur Auswahl"
+      },
+      "aboStart": {
+        "title": "Abo-Start",
+        "choose": "Ausgabe wählen",
+        "current": "Aktuelle Ausgabe {label}",
+        "upcoming": "Kommende Ausgabe {label}",
+        "upcomingUnknown": "Kommende Ausgabe",
+        "upcomingShort": "kommende Ausgabe",
+        "ships": "erscheint am {day}",
+        "required": "Bitte wähle, mit welcher Ausgabe dein Abo beginnt.",
+        "summary": "Abo-Start: {label}"
       }
     }
   }

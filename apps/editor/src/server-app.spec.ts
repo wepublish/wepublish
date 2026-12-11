@@ -49,6 +49,19 @@ describe('editor server', () => {
     expect(response.headers['content-type']).toContain('text/html');
   });
 
+  it('hands the collaboration server url to the client', async () => {
+    const original = process.env.COLLAB_URL;
+    process.env.COLLAB_URL = 'wss://collab.example.org';
+
+    try {
+      const response = await request(server).get('/articles/some-id');
+
+      expect(response.text).toContain('"collabURL":"wss://collab.example.org"');
+    } finally {
+      process.env.COLLAB_URL = original;
+    }
+  });
+
   it('falls back to the index for a missing asset', async () => {
     const response = await request(server).get('/does-not-exist.js');
 

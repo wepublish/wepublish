@@ -3,9 +3,11 @@ import { TagContainer } from '@wepublish/tag/website';
 import {
   ApolloRouterContext,
   bailOutNotFound,
+  JsonLdHeadContext,
   FourOhFourPage,
   mergeApolloCache,
   pageSearchSchema,
+  tagJsonLd,
   useQueryParams,
   useReplaceSearch,
 } from '@wepublish/utils/website/tanstack';
@@ -38,9 +40,12 @@ export const Route = createFileRoute('/a/tag/$tag')({
       await bailOutNotFound(context);
     }
   },
+  // No title here: EenewsTagPage renders TagSEO ("<tag> — ee-news.ch").
+  // Only the JSON-LD, which the Head shim drops from TagSEO.
+  head: ({ match, params }: JsonLdHeadContext & { params: { tag: string } }) =>
+    tagJsonLd(match.context, params),
   component: EenewsTag,
   notFoundComponent: FourOhFourPage,
-  // No `head` title: EenewsTagPage renders TagSEO ("<tag> — ee-news.ch").
 });
 
 function EenewsTag() {

@@ -1,19 +1,82 @@
+import { CSSObject } from '@emotion/react';
 import { createTheme, Theme, ThemeOptions } from '@mui/material';
-import { alpha, createBreakpoints } from '@mui/system';
+import { alpha, Breakpoint, createBreakpoints } from '@mui/system';
 import { responsiveProperty, theme as WePTheme } from '@wepublish/ui';
-import { Inter } from 'next/font/google';
+import { Archivo, Bricolage_Grotesque, Space_Mono } from 'next/font/google';
 import { mergeDeepRight, reduce } from 'ramda';
 import { PartialDeep } from 'type-fest';
 
 const mergeDeepAll = reduce(mergeDeepRight, {});
 
-const interFont = Inter({
-  weight: ['300', '400', '500', '600', '700'],
-  style: ['normal'],
+// Typefaces from the Figma design (file "Website", frame "Fonts")
+const bricolageGrotesque = Bricolage_Grotesque({
   subsets: ['latin'],
   display: 'swap',
   preload: true,
 });
+
+const archivo = Archivo({
+  subsets: ['latin'],
+  display: 'swap',
+  preload: true,
+});
+
+const spaceMono = Space_Mono({
+  weight: ['400', '700'],
+  subsets: ['latin'],
+  display: 'swap',
+  preload: true,
+});
+
+const headingFont = [bricolageGrotesque.style.fontFamily, 'sans-serif'].join(
+  ','
+);
+const bodyFont = [archivo.style.fontFamily, 'sans-serif'].join(',');
+const monoFont = [spaceMono.style.fontFamily, 'monospace'].join(',');
+
+// lg is the content width of the design (10 of its 12 columns). The network
+// news get a second column from xl, the navbar its widest layout from xxl.
+const breakPointValues = {
+  xs: 0,
+  sm: 600,
+  md: 900,
+  lg: 1133,
+  xl: 1250,
+  xxl: 1440,
+};
+
+// Text styles of the Figma design. All sizes are scaled down by 20/22 so that
+// Text is 1.25rem on desktop. The design only has desktop sizes (lg and up);
+// md is a step between them and the mobile sizes (xs). The title gets one more
+// step for tablets (sm).
+const textStyle = (
+  fontFamily: string,
+  fontWeight: number,
+  lineHeight: number,
+  fontSizes: { xs: number; sm?: number; md: number; lg: number }
+) => ({
+  fontFamily,
+  fontWeight,
+  lineHeight,
+  letterSpacing: 0,
+  ...responsiveProperty({
+    cssProperty: 'fontSize',
+    unit: 'rem',
+    breakpoints: breakPointValues,
+    values: fontSizes,
+  }),
+});
+
+// Read through the theme (typography h1–h4, subtitle1, body1, caption), never imported
+const designText = {
+  h1: textStyle(headingFont, 800, 1.2, { xs: 33, sm: 40, md: 46, lg: 60 }),
+  h2: textStyle(headingFont, 800, 1.3, { xs: 25, md: 34, lg: 42 }),
+  h3: textStyle(headingFont, 600, 1.3, { xs: 22, md: 26, lg: 29 }),
+  h4: textStyle(headingFont, 600, 1.3, { xs: 18, md: 20, lg: 22 }),
+  paragraph: textStyle(bodyFont, 400, 1.5, { xs: 18, md: 21, lg: 25 }),
+  text: textStyle(bodyFont, 400, 1.5, { xs: 16, md: 18, lg: 20 }),
+  textSmallMono: textStyle(monoFont, 400, 1.5, { xs: 15, md: 16, lg: 16 }),
+};
 
 const colors = {
   primary: {
@@ -36,16 +99,140 @@ const colors = {
     default: '#ffffff',
     paper: '#ffffff',
   },
+  // Backgrounds of the attention catcher (lowercase, the specs compare them as text)
+  rose: '#f3d5e1',
+  blue: '#87f5fb',
+  // Dates, labels and dividers
+  meta: '#888888',
+  // The hover of the black (primary) button
+  blackHover: '#313131',
 };
 
-const breakPointValues = {
-  xs: 0,
-  sm: 600,
-  md: 900,
-  lg: 1133,
-  xl: 1133,
-  xxl: 1133,
+// Layout tokens of the design, in theme.spacing factors (8px)
+const layout = {
+  columns: {
+    intro: 1140 / 1273,
+    quote: 1010 / 1273,
+    text: 750 / 1273,
+  },
+  space: {
+    // A title block below the navbar: 60 / 100px
+    pageTop: { md: 7.5, lg: 12.5 },
+    // Above the footer: 40 / 96 / 156px (180px in the design, 24px of them are below the page already)
+    pageBottom: { xs: 5, md: 12, lg: 19.5 },
+    // Between the parts of an overview page: 64 / 120px
+    pageGap: { xs: 8, md: 15 },
+    // Between the title of a block and its content: 40 / 60px
+    section: { xs: 5, md: 7.5 },
+    // Between the blocks of a page: 40 / 120px
+    block: { xs: 5, md: 15 },
+    // Between the blocks of a page with a hero: 60 / 180 / 250px
+    homeBlock: { xs: 7.5, md: 22.5, lg: 31.25 },
+    // From the hero to the hero links: 40 / 120px
+    heroLinks: { xs: 5, md: 15 },
+  },
+  radius: { card: 20, pill: 999 },
+  borderWidth: { thin: 1, thick: 1.5 },
+} satisfies Theme['layout'];
+
+/**
+ * A responsive style that applies from `breakpoint` up, its media queries up to
+ * there merged into one: the call to action changes its look at lg without
+ * nesting media queries.
+ */
+const fromBreakpoint = (
+  theme: Theme,
+  style: CSSObject,
+  breakpoint: Breakpoint
+): CSSObject => {
+  const { keys, up } = theme.breakpoints;
+  const index = keys.indexOf(breakpoint);
+  const base = Object.fromEntries(
+    Object.entries(style).filter(([key]) => !key.startsWith('@media'))
+  );
+
+  return Object.fromEntries([
+    [
+      up(breakpoint),
+      keys
+        .slice(0, index + 1)
+        .reduce<CSSObject>(
+          (flat, key) => ({ ...flat, ...(style[up(key)] as CSSObject) }),
+          base
+        ),
+    ],
+    ...keys
+      .slice(index + 1)
+      .filter(key => style[up(key)])
+      .map(key => [up(key), style[up(key)]]),
+  ]);
 };
+
+// Button variants of the Figma design (file "Website", component "Button")
+const buttonBase = (theme: Theme): CSSObject => ({
+  minWidth: 0,
+  borderRadius: theme.shape.borderRadius,
+  textTransform: 'none',
+  textDecoration: 'none',
+  whiteSpace: 'nowrap',
+  boxShadow: 'none',
+  '&:hover': {
+    textDecoration: 'none',
+    boxShadow: 'none',
+  },
+  // ButtonBase removes the outline and the buttons have no ripple
+  '&.Mui-focusVisible': {
+    outline: '2px solid',
+    outlineColor: theme.palette.common.black,
+    outlineOffset: 2,
+  },
+});
+
+/** Black button ("Primary"), e.g. "Demo buchen" in the hero */
+const primaryButton = (theme: Theme): CSSObject => ({
+  ...(theme.typography.body1 as CSSObject),
+  padding: theme.spacing(1.875, 3.75),
+  backgroundColor: theme.palette.common.black,
+  color: theme.palette.common.white,
+  '&:hover': {
+    backgroundColor: colors.blackHover,
+  },
+  '&:active': {
+    backgroundColor: theme.palette.common.black,
+  },
+});
+
+const outlinedButton = (theme: Theme): CSSObject => ({
+  border: `${theme.layout.borderWidth.thick}px solid currentColor`,
+  backgroundColor: 'transparent',
+  color: theme.palette.common.black,
+  '&:hover': {
+    backgroundColor: theme.palette.action.hover,
+  },
+  '&:active': {
+    backgroundColor: alpha(
+      theme.palette.common.black,
+      theme.palette.action.activatedOpacity
+    ),
+  },
+});
+
+/** Outlined button as large as the primary one ("Secondary"), e.g. in the teaser cards */
+const secondaryButton = (theme: Theme): CSSObject => ({
+  ...(theme.typography.body1 as CSSObject),
+  padding: theme.spacing(1.875, 3.75),
+  ...outlinedButton(theme),
+});
+
+/** Outlined button in the mono font ("Tertiary"), e.g. "We.Start" */
+const tertiaryButton = (theme: Theme): CSSObject => ({
+  ...(theme.typography.caption as CSSObject),
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: theme.spacing(1.875),
+  padding: theme.spacing(0.875, 1.875),
+  ...outlinedButton(theme),
+});
 
 const {
   palette: { augmentColor },
@@ -56,6 +243,10 @@ const theme = createTheme(WePTheme, {
   breakpoints: createBreakpoints({
     values: breakPointValues,
   }),
+  shape: {
+    borderRadius: 3,
+  },
+  layout,
   palette: {
     common: {
       black: colors.common.black,
@@ -77,197 +268,105 @@ const theme = createTheme(WePTheme, {
         contrastText: colors.secondary.contrastText,
       },
     }),
+    rose: augmentColor({ color: { main: colors.rose }, name: 'rose' }),
+    blue: augmentColor({ color: { main: colors.blue }, name: 'blue' }),
+    // Not text.secondary: the grey is too light for the text of shared components
+    meta: augmentColor({ color: { main: colors.meta }, name: 'meta' }),
+    // createTheme does not derive these from the opacities again
+    action: {
+      hoverOpacity: 0.05,
+      hover: alpha(colors.common.black, 0.05),
+      activatedOpacity: 0.1,
+      hoverOnDark: alpha(colors.common.white, 0.1),
+      activeOnDark: alpha(colors.common.white, 0.2),
+    },
   },
   typography: {
     // headings
     ...{
       h1: {
-        fontFamily: [interFont.style.fontFamily, 'sans-serif'].join(','),
+        ...designText.h1,
+        textTransform: 'none',
       },
       h2: {
-        fontFamily: [interFont.style.fontFamily, 'sans-serif'].join(','),
+        ...designText.h2,
         textTransform: 'none',
-        fontWeight: 600,
-        lineHeight: 1.4,
-        ...mergeDeepAll([
-          responsiveProperty({
-            cssProperty: 'fontSize',
-            unit: 'rem',
-            breakpoints: WePTheme.breakpoints.values,
-            values: {
-              xs: 24,
-              md: 40,
-            },
-          }),
-        ]),
       },
       h3: {
-        fontFamily: [interFont.style.fontFamily, 'sans-serif'].join(','),
+        ...designText.h3,
         textTransform: 'none',
-        fontWeight: 500,
-        fontSize: '3rem',
-        lineHeight: 1.2,
       },
       h4: {
-        fontFamily: [interFont.style.fontFamily, 'sans-serif'].join(','),
+        ...designText.h4,
         textTransform: 'none',
-        fontWeight: 500,
-        fontSize: '1.5rem',
       },
+      // The titles of the network news
       h5: {
-        fontFamily: [interFont.style.fontFamily, 'sans-serif'].join(','),
-        fontWeight: 700,
-        fontSize: '1.125rem',
+        ...textStyle(headingFont, 600, 1.5, { xs: 16, md: 16, lg: 16 }),
+        textTransform: 'none',
       },
       h6: {
-        fontFamily: [interFont.style.fontFamily, 'sans-serif'].join(','),
+        fontFamily: headingFont,
       },
       blockTitlePreTitle: {
-        fontFamily: [interFont.style.fontFamily, 'sans-serif'].join(','),
+        ...designText.text,
         backgroundColor: 'transparent',
         padding: 0,
-        letterSpacing: '0.02rem',
-        ...mergeDeepAll([
-          responsiveProperty({
-            cssProperty: 'fontSize',
-            unit: 'rem',
-            breakpoints: WePTheme.breakpoints.values,
-            values: {
-              md: 24,
-            },
-          }),
-          responsiveProperty({
-            cssProperty: 'lineHeight',
-            unit: 'rem',
-            breakpoints: WePTheme.breakpoints.values,
-            values: {
-              xs: 22,
-            },
-          }),
-        ]),
       },
       subtitle1: {
-        fontFamily: [interFont.style.fontFamily, 'sans-serif'].join(','),
-        fontWeight: 400,
-        fontSize: '1.5rem',
-        lineHeight: 1.2,
+        ...designText.paragraph,
         fontStyle: 'normal',
-        letterSpacing: '0.01em',
       },
       subtitle2: {
-        fontFamily: [interFont.style.fontFamily, 'sans-serif'].join(','),
-        fontWeight: 400,
-        fontSize: '1.5rem',
+        ...designText.paragraph,
         fontStyle: 'normal',
       },
     },
     // body
     ...{
-      body1: {
-        fontFamily: [interFont.style.fontFamily, 'serif'].join(','),
-        fontSize: '1.125rem',
-      },
-      body2: {
-        fontFamily: [interFont.style.fontFamily, 'serif'].join(','),
-        fontSize: '1.125rem',
-      },
+      body1: designText.text,
+      body2: designText.text,
     },
     button: {
-      fontFamily: [interFont.style.fontFamily, 'sans-serif'].join(','),
+      fontFamily: bodyFont,
     },
     overline: {
-      fontFamily: [interFont.style.fontFamily, 'sans-serif'].join(','),
+      fontFamily: bodyFont,
     },
     // image
     ...{
-      caption: {
-        fontFamily: [interFont.style.fontFamily, 'sans-serif'].join(','),
-        fontSize: '0.75rem',
-        lineHeight: 1.2,
-      },
+      caption: designText.textSmallMono,
+      // The dates of the network news
+      captionSmall: textStyle(monoFont, 400, 1.5, { xs: 14, md: 14, lg: 14 }),
     },
     // break block
     ...{
       blockBreakTitle: {
-        fontFamily: [interFont.style.fontFamily, 'sans-serif'].join(','),
-        fontWeight: 400,
-        lineHeight: 1.3,
+        ...designText.h2,
         textTransform: 'none',
         [breakpoints.up('xs')]: {
           fontStyle: 'normal',
         },
-        ...mergeDeepAll([
-          responsiveProperty({
-            cssProperty: 'fontSize',
-            unit: 'rem',
-            breakpoints: WePTheme.breakpoints.values,
-            values: {
-              xs: 20,
-              md: 32,
-            },
-          }),
-        ]),
       },
-      blockBreakBody: {
-        fontFamily: [interFont.style.fontFamily, 'serif'].join(','),
-      },
+      blockBreakBody: designText.paragraph,
     },
     // BlockQuote
     ...{
       blockQuote: {
-        fontFamily: [interFont.style.fontFamily, 'sans-serif'].join(','),
-        fontWeight: 400,
+        ...designText.h3,
         fontStyle: 'normal',
         textAlign: 'left',
-        lineHeight: 1.2,
-        ...mergeDeepAll([
-          responsiveProperty({
-            cssProperty: 'fontSize',
-            unit: 'rem',
-            breakpoints: WePTheme.breakpoints.values,
-            values: {
-              xs: 20,
-              md: 30,
-            },
-          }),
-        ]),
-        '& + cite': {
-          fontFamily: [interFont.style.fontFamily, 'sans-serif'].join(','),
-          fontStyle: 'normal',
-          textTransform: 'none',
-          lineHeight: 1,
-          fontWeight: 400,
-          justifySelf: 'start',
-          ...mergeDeepAll([
-            responsiveProperty({
-              cssProperty: 'fontSize',
-              unit: 'rem',
-              breakpoints: WePTheme.breakpoints.values,
-              values: {
-                xs: 14,
-                md: 16,
-              },
-            }),
-          ]),
-        },
       },
     },
     // Footer
     ...{
       categoryLinkTitle: {
-        fontFamily: [interFont.style.fontFamily, 'sans-serif'].join(','),
+        ...designText.textSmallMono,
         color: colors.common.white,
         display: 'inline-block',
         whiteSpace: 'nowrap',
         margin: 0,
         padding: '0 0.3rem',
-        fontSize: '1.5rem',
-        lineHeight: 1.2,
-        fontWeight: 700,
-        [breakpoints.up('md')]: {
-          fontSize: '1.5rem',
-          lineHeight: 1.2,
-        },
       },
       categoryLinkList: {
         listStyle: 'none',
@@ -286,27 +385,14 @@ const theme = createTheme(WePTheme, {
         padding: 0,
       },
       categoryAddressText: {
-        fontFamily: ['Euclid', 'sans-serif'].join(','),
+        ...designText.text,
         color: colors.common.white,
-        fontWeight: 400,
         fontStyle: 'normal',
-        lineHeight: 1.6,
-        ...mergeDeepAll([
-          responsiveProperty({
-            cssProperty: 'fontSize',
-            unit: 'rem',
-            breakpoints: WePTheme.breakpoints.values,
-            values: {
-              xs: 16,
-              md: 20,
-            },
-          }),
-        ]),
       },
     },
     // TeaserSlots
     teaserSlotsTitle: {
-      fontFamily: [interFont.style.fontFamily, 'sans-serif'].join(','),
+      fontFamily: headingFont,
       fontWeight: 400,
       color: colors.common.black,
       textTransform: 'none',
@@ -329,7 +415,7 @@ const theme = createTheme(WePTheme, {
     // Teaser
     ...{
       teaserTitle: {
-        fontFamily: [interFont.style.fontFamily, 'sans-serif'].join(','),
+        fontFamily: headingFont,
         backgroundColor: 'transparent',
         margin: 0,
         padding: 0,
@@ -351,7 +437,7 @@ const theme = createTheme(WePTheme, {
         ]),
       },
       teaserPretitle: {
-        fontFamily: [interFont.style.fontFamily, 'sans-serif'].join(','),
+        fontFamily: bodyFont,
         color: colors.common.white,
         backgroundColor: colors.common.black,
         fontSize: '1rem',
@@ -362,7 +448,7 @@ const theme = createTheme(WePTheme, {
         display: 'inline-block',
       },
       teaserLead: {
-        fontFamily: [interFont.style.fontFamily, 'sans-serif'].join(','),
+        fontFamily: bodyFont,
         lineHeight: 1.5,
         fontWeight: 300,
         padding: 0,
@@ -383,11 +469,9 @@ const theme = createTheme(WePTheme, {
         ]),
       },
       teaserMeta: {
-        fontFamily: ['Euclid', 'sans-serif'].join(','),
+        ...designText.textSmallMono,
         backgroundColor: colors.common.white,
         margin: 0,
-        fontSize: '1rem',
-        fontWeight: 700,
         padding: '0 1.5rem',
       },
     },
@@ -411,23 +495,86 @@ const theme = createTheme(WePTheme, {
           ulDownloads: 'ul',
           liDownloads: 'li',
           teaserSlotsTitle: 'h2',
-          // author-list-item
-          authorListItemName: 'h6',
-          authorListItemBio: 'p',
+          captionSmall: 'p',
         },
       },
     },
+    MuiButton: {
+      variants: [
+        {
+          props: { variant: 'primary' },
+          style: ({ theme }: { theme: Theme }) => [
+            buttonBase(theme),
+            primaryButton(theme),
+          ],
+        },
+        {
+          props: { variant: 'secondary' },
+          style: ({ theme }: { theme: Theme }) => [
+            buttonBase(theme),
+            secondaryButton(theme),
+          ],
+        },
+        {
+          props: { variant: 'tertiary' },
+          style: ({ theme }: { theme: Theme }) => [
+            buttonBase(theme),
+            tertiaryButton(theme),
+          ],
+        },
+        // On a dark surface (footer, logo band): white like the text around it
+        {
+          props: { variant: 'tertiary', color: 'inherit' },
+          style: ({ theme }: { theme: Theme }) => ({
+            color: 'inherit',
+            '&:hover': {
+              backgroundColor: theme.palette.action.hoverOnDark,
+            },
+            '&:active': {
+              backgroundColor: theme.palette.action.activeOnDark,
+            },
+            '&.Mui-focusVisible': {
+              outlineColor: 'currentColor',
+            },
+          }),
+        },
+        // The call to action of the navbar: primary in the menu of small
+        // screens, tertiary in the bar of large ones
+        {
+          props: { variant: 'cta' },
+          style: ({ theme }: { theme: Theme }) => [
+            buttonBase(theme),
+            primaryButton(theme),
+            fromBreakpoint(theme, tertiaryButton(theme), 'lg'),
+          ],
+        },
+      ],
+    },
     MuiLink: {
       styleOverrides: {
+        // Black unless the link has its own colour, underlined on hover unless
+        // it has no underline
         root: {
-          color: colors.common.black,
-          textDecorationColor: colors.common.black,
           textDecorationThickness: '1px',
-          '&:hover': {
-            textDecoration: 'underline',
-            textDecorationColor: colors.common.black,
-            textDecorationThickness: '2px',
-          },
+          variants: [
+            {
+              props: { color: 'primary' },
+              style: {
+                color: colors.common.black,
+                textDecorationColor: 'currentColor',
+              },
+            },
+            {
+              props: ({ ownerState }: { ownerState: { underline?: string } }) =>
+                ownerState.underline !== 'none',
+              style: {
+                '&:hover': {
+                  textDecoration: 'underline',
+                  textDecorationThickness: '2px',
+                },
+              },
+            },
+          ],
         },
       },
       variants: [
@@ -457,7 +604,7 @@ const theme = createTheme(WePTheme, {
           // Footer / Header
           props: { variant: 'categoryLink' },
           style: {
-            fontFamily: [interFont.style.fontFamily, 'sans-serif'].join(','),
+            fontFamily: bodyFont,
             fontWeight: 500,
             fontStyle: 'normal',
             color: colors.common.white,
@@ -488,7 +635,7 @@ const theme = createTheme(WePTheme, {
         {
           props: { variant: 'linkToc' },
           style: {
-            fontFamily: [interFont.style.fontFamily, 'sans-serif'].join(','),
+            fontFamily: bodyFont,
             fontWeight: 700,
             lineHeight: 1,
             fontSize: '1.125rem',
@@ -505,7 +652,7 @@ const theme = createTheme(WePTheme, {
         {
           props: { variant: 'linkDownloads' },
           style: {
-            fontFamily: [interFont.style.fontFamily, 'sans-serif'].join(','),
+            fontFamily: bodyFont,
             fontWeight: 400,
             lineHeight: 1,
             fontSize: '1.125rem',
@@ -518,167 +665,49 @@ const theme = createTheme(WePTheme, {
             },
           },
         },
-
-        // Button-Links
-        {
-          props: { variant: 'buttonLinkMain' },
-          style: {
-            fontFamily: [interFont.style.fontFamily, 'sans-serif'].join(','),
-            fontWeight: 500,
-            textTransform: 'uppercase',
-            color: colors.common.black,
-            backgroundColor: colors.secondary.light,
-            padding: '0.5rem 1.5rem',
-            display: 'inline-block',
-            textDecoration: 'none',
-            fontSize: '1rem',
-            lineHeight: 1.2,
-            '&:hover': {
-              backgroundColor: colors.secondary.light,
-              color: colors.common.black,
-              textDecoration: 'none',
-            },
-          },
-        },
-        {
-          props: { variant: 'buttonLinkSecondary' },
-          style: {
-            fontFamily: [interFont.style.fontFamily, 'sans-serif'].join(','),
-            fontWeight: 500,
-            textTransform: 'uppercase',
-            borderRadius: '9999px',
-            color: colors.common.white,
-            backgroundColor: colors.common.black,
-            padding: '0.5rem 1.5rem',
-            display: 'inline-block',
-            textDecoration: 'none',
-            fontSize: '1rem',
-            lineHeight: 1.2,
-            '&:hover': {
-              backgroundColor: colors.common.black,
-              color: colors.common.white,
-              textDecoration: 'none',
-            },
-          },
-        },
       ],
     },
-    MuiAccordion: {
-      styleOverrides: {
-        root: {
-          '&.MuiAccordion-root': {
-            boxShadow: 'none',
-            border: `1px solid ${colors.common.black}`,
-            borderLeft: 'none',
-            borderRight: 'none',
-            backgroundColor: 'transparent',
-            borderRadius: 0,
-            display: 'grid',
-            gridTemplateColumns: 'subgrid',
-            gridTemplateRows: 'repeat(2, auto)',
-            '&:before': {
-              display: 'none',
-            },
-          },
-          '.MuiAccordionSummary-root': {
-            fontFamily: [interFont.style.fontFamily, 'sans-serif'].join(','),
-            fontWeight: 500,
-            padding: '0',
-            gridColumn: '-1 / 1',
-            gridRow: '1 / 2',
-            display: 'grid',
-            gridTemplateColumns: 'subgrid',
-            textTransform: 'uppercase',
-            fontSize: '1.5rem',
-            '.MuiAccordionSummary-content': {
-              gridColumn: '3 / 11',
-              margin: '0',
-              [breakpoints.up('md')]: {
-                margin: '0 2rem',
-              },
-            },
-            '.MuiTypography-root': {
-              textWrap: 'wrap',
-            },
-            '&.Mui-expanded': {
-              minHeight: '48px',
-            },
-          },
-          '.MuiCollapse-root': {
-            padding: '0',
-            gridColumn: '3 / 11',
-            gridRow: '2 / 3',
-            [breakpoints.up('md')]: {
-              marginLeft: '2rem',
-              marginRight: '2rem',
-            },
-            '.MuiCollapse-wrapper': {
-              marginTop: '0.75rem',
-            },
-          },
-          '.MuiAccordionDetails-root': {
-            padding: '0',
-            [breakpoints.up('md')]: {
-              padding: '0 0 0 1rem',
-            },
-          },
-          '.MuiAccordionSummary-expandIconWrapper': {
-            fontFamily: [interFont.style.fontFamily, 'sans-serif'].join(','),
-            position: 'absolute',
-            top: '50%',
-            right: '1rem',
-            transform: 'translateY(-50%)',
-            color: colors.common.black,
-            fontWeight: 700,
-            transition:
-              'transform 500ms cubic-bezier(0.4, 0, 0.2, 1) 0ms !important',
-            '&.Mui-expanded': {
-              transition:
-                'transform 500ms cubic-bezier(0.4, 0, 0.2, 1) 0ms !important',
-              transform: 'translateY(-50%) rotate(0deg)',
-            },
-          },
-          '&.Mui-expanded': {
-            margin: 0,
-            paddingBottom: '1rem',
-          },
-        },
-      },
-    },
+    // The container stops growing at lg (10 of the 12 columns of the design)
     MuiContainer: {
       styleOverrides: {
-        root: ({ theme }: { theme: any }) => ({
+        root: ({ theme }: { theme: Theme }) => ({
           [theme.breakpoints.up('md')]: {
-            maxWidth: `${breakPointValues.md + 48}px`,
+            maxWidth: `calc(${theme.breakpoints.values.md}px + ${theme.spacing(6)})`,
           },
           [theme.breakpoints.up('lg')]: {
-            maxWidth: `${breakPointValues.lg + 48}px`,
-          },
-          [theme.breakpoints.up('xl')]: {
-            maxWidth: `${breakPointValues.xl + 48}px`,
-          },
-          [theme.breakpoints.up('xxl')]: {
-            maxWidth: `${breakPointValues.xxl + 48}px`,
+            maxWidth: `calc(${theme.breakpoints.values.lg}px + ${theme.spacing(6)})`,
           },
         }),
       },
     },
-    MuiToolbar: {
-      // set the navbar to be the same width as MuiContainer
+    MuiPagination: {
       styleOverrides: {
-        root: ({ theme }: { theme: any }) => ({
-          ['&&']: {
-            // since Appbar sets max width for Toolbar with specifity of 2...
-            // ...we have to increase the specifity to override
-            [theme.breakpoints.up('md')]: {
-              maxWidth: `${breakPointValues.md + 48}px`,
-            },
-            [theme.breakpoints.up('lg')]: {
-              maxWidth: `${breakPointValues.lg + 48}px`,
-            },
-            [theme.breakpoints.up('xl')]: {
-              maxWidth: `${breakPointValues.xl + 48}px`,
-            },
+        ul: {
+          flexWrap: 'nowrap',
+        },
+      },
+    },
+    // Plain numbers in the mono font, the current page on a light grey.
+    // Smaller on phones, so that all the numbers fit in one row.
+    MuiPaginationItem: {
+      styleOverrides: {
+        root: ({ theme }: { theme: Theme }) => ({
+          ...(theme.typography.caption as CSSObject),
+          minWidth: theme.spacing(4),
+          height: theme.spacing(4),
+          margin: 0,
+          padding: theme.spacing(0, 0.5),
+          border: 'none',
+          borderRadius: theme.shape.borderRadius,
+          color: theme.palette.common.black,
+          '&:hover, &.Mui-selected, &.Mui-selected:hover': {
+            backgroundColor: theme.palette.action.hover,
+          },
+          [theme.breakpoints.up('sm')]: {
+            minWidth: theme.spacing(5.125),
+            height: theme.spacing(5.125),
+            margin: theme.spacing(0, 0.3125),
+            padding: theme.spacing(0, 0.75),
           },
         }),
       },
@@ -711,126 +740,11 @@ const theme = createTheme(WePTheme, {
   },
 } as PartialDeep<Theme> | ThemeOptions);
 
-export const navbarTheme = createTheme(theme, {
-  typography: {
-    ...{
-      categoryLinkList: {
-        listStyle: 'none',
-        margin: 0,
-        padding: 0,
-        display: 'flex',
-        flexDirection: 'row',
-        columnGap: theme.spacing(1.5),
-        gridColumn: '1 / 2',
-        [breakpoints.up('md')]: {
-          columnGap: theme.spacing(6),
-          gridColumn: '3 / 4',
-        },
-        lineHeight: 1.2,
-        pointerEvents: 'all',
-      },
-      categoryLinkItem: {
-        listStyle: 'none',
-        margin: 0,
-        padding: '0 0',
-        lineHeight: 0,
-        borderRadius: '3px',
-        ['&:last-of-type']: {
-          display: 'none',
-          [breakpoints.up('md')]: {
-            display: 'block',
-          },
-          padding: '0 1rem',
-          backgroundColor: colors.primary.light,
-          ['&:hover']: {
-            backgroundColor: colors.primary.light,
-            boxShadow: '0px 4px 10px rgba(0, 0, 0, 0.4)',
-          },
-          ['& *:hover']: {
-            textDecoration: 'none',
-          },
-        },
-      },
-    },
-  },
-  components: {
-    MuiToolbar: {
-      variants: [
-        {
-          props: { variant: 'navbarInnerWrapper' },
-          style: ({ theme }: { theme: Theme }) => ({
-            minHeight: 'unset',
-            aspectRatio: 'var(--changing-aspect-ratio)',
-            margin: '0 auto',
-            width: '100%',
-            backgroundColor: 'transparent',
-            container: 'toolbar/inline-size',
-            position: 'static',
-            boxSizing: 'border-box',
-            display: 'grid',
-            gridTemplateColumns: '1fr auto min-content',
-            gridTemplateRows: 'repeat(2, auto)',
-            transition:
-              'background-color 100ms ease-out 200ms, aspect-ratio 300ms ease-out',
-            ['&&']: {
-              [theme.breakpoints.up('md')]: {
-                gridTemplateRows: 'unset',
-                maxWidth: `${breakPointValues.md + 48}px`,
-              },
-              [theme.breakpoints.up('lg')]: {
-                maxWidth: `${breakPointValues.lg + 48}px`,
-              },
-              [theme.breakpoints.up('xl')]: {
-                maxWidth: `${breakPointValues.xl + 48}px`,
-              },
-            },
-          }),
-        },
-      ],
-    },
-    MuiLink: {
-      variants: [
-        // keep base variants
-        ...(theme.components?.MuiLink?.variants ?? []),
-        // add navbar-specific variants
-        {
-          props: { variant: 'categoryLink' },
-          style: {
-            fontFamily: [interFont.style.fontFamily, 'sans-serif'].join(','),
-            fontWeight: 400,
-            fontStyle: 'normal',
-            color: colors.common.black,
-            display: 'inline-block',
-            whiteSpace: 'nowrap',
-            padding: 0,
-            textDecoration: 'none',
-            lineHeight: 1.8,
-            ['&:hover']: {
-              textDecoration: 'underline',
-            },
-            ...mergeDeepAll([
-              responsiveProperty({
-                cssProperty: 'fontSize',
-                unit: 'rem',
-                breakpoints: WePTheme.breakpoints.values,
-                values: {
-                  xs: 16,
-                  md: 18,
-                },
-              }),
-            ]),
-          },
-        },
-      ],
-    },
-  },
-});
-
 export const teaserNews = createTheme(theme, {
   typography: {
     ...{
       teaserTitle: {
-        fontFamily: [interFont.style.fontFamily, 'sans-serif'].join(','),
+        fontFamily: headingFont,
         backgroundColor: 'transparent',
         margin: 0,
         padding: 0,
@@ -852,23 +766,11 @@ export const teaserNews = createTheme(theme, {
         ]),
       },
       teaserMeta: {
-        fontFamily: [interFont.style.fontFamily, 'sans-serif'].join(','),
+        ...designText.textSmallMono,
         backgroundColor: 'transparent',
         margin: 0,
         color: alpha(theme.palette.common.black, 0.3),
-        fontWeight: 400,
         padding: 0,
-        ...mergeDeepAll([
-          responsiveProperty({
-            cssProperty: 'fontSize',
-            unit: 'px',
-            breakpoints: WePTheme.breakpoints.values,
-            values: {
-              xs: 12,
-              md: 14,
-            },
-          }),
-        ]),
       },
     },
   },
@@ -881,7 +783,7 @@ export const teaserNews = createTheme(theme, {
         {
           props: { variant: 'teaserPretitleLink' },
           style: {
-            fontFamily: [interFont.style.fontFamily, 'sans-serif'].join(','),
+            fontFamily: bodyFont,
             display: 'inline',
             textDecoration: 'underline',
             flexGrow: 0,
@@ -903,7 +805,7 @@ export const teaserServices = createTheme(theme, {
   typography: {
     ...{
       teaserTitle: {
-        fontFamily: [interFont.style.fontFamily, 'sans-serif'].join(','),
+        fontFamily: headingFont,
         backgroundColor: 'transparent',
         margin: 0,
         padding: 0,
@@ -925,7 +827,7 @@ export const teaserServices = createTheme(theme, {
         ]),
       },
       teaserPretitle: {
-        fontFamily: [interFont.style.fontFamily, 'sans-serif'].join(','),
+        fontFamily: bodyFont,
         backgroundColor: 'transparent',
         lineHeight: 1.2,
         fontWeight: 400,
@@ -936,7 +838,7 @@ export const teaserServices = createTheme(theme, {
         alignItems: 'flex-start',
       },
       teaserLead: {
-        fontFamily: [interFont.style.fontFamily, 'sans-serif'].join(','),
+        fontFamily: bodyFont,
         lineHeight: 1.5,
         fontWeight: 300,
         padding: 0,
@@ -967,7 +869,7 @@ export const teaserServices = createTheme(theme, {
         {
           props: { variant: 'teaserPretitleLink' },
           style: {
-            fontFamily: [interFont.style.fontFamily, 'sans-serif'].join(','),
+            fontFamily: bodyFont,
             display: 'inline-block',
             textDecoration: 'none',
             flexGrow: 0,

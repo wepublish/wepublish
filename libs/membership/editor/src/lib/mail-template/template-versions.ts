@@ -17,7 +17,16 @@ export type VersionDraft = {
    */
   sameAsMail: boolean;
   letterLayoutId: string | null;
-  letterAppendixId: string | null;
+  /**
+   * The uploaded documents that go with this version, in their order: the
+   * email attaches them, the letter prints them after its pages.
+   */
+  attachmentIds: string[];
+  /**
+   * Letter only, and only read while `sameAsMail`: the letter prints its own
+   * documents. Without it such a letter prints what the email attaches.
+   */
+  ownAttachments: boolean;
 };
 
 export type VersionDrafts = Partial<Record<MailChannel, VersionDraft>>;
@@ -55,22 +64,24 @@ export const draftsFromVariants = (
         html: variant.htmlContent || createEmptyEmailHtml(),
         sameAsMail: !!variant.sameAsMail,
         letterLayoutId: variant.letterLayoutId ?? null,
-        letterAppendixId: variant.letterAppendixId ?? null,
+        attachmentIds: [...variant.attachmentIds],
+        ownAttachments: !!variant.ownAttachments,
       },
     ])
   );
 
 /**
- * A version added in the form starts as a copy of the one being looked at, so
- * the author adapts a text instead of retyping it. Stationery is not copied:
- * it is the letter's alone.
+ * A version added in the form starts as a copy of the one being looked at,
+ * documents included, so the author adapts a message instead of building it
+ * again. Stationery is not copied: it is the letter's alone.
  */
 export const newVersionDraft = (copyFrom?: VersionDraft): VersionDraft => ({
   subject: copyFrom?.subject ?? '',
   html: copyFrom?.html ?? createEmptyEmailHtml(),
   sameAsMail: false,
   letterLayoutId: null,
-  letterAppendixId: null,
+  attachmentIds: [...(copyFrom?.attachmentIds ?? [])],
+  ownAttachments: false,
 });
 
 /**
@@ -82,10 +93,50 @@ export const sharedLetterDraft = (): VersionDraft => ({
   sameAsMail: true,
 });
 
-/** The versions to save, in the shape the api takes them. */
+/** A letter that says what the email says and prints what the email attaches. */
+export const followsMailAttachments = (
+  drafts: VersionDrafts,
+  channel: MailChannel
+): boolean => {
+  const draft = drafts[channel];
+
+  return (
+    channel === MailChannel.Letter &&
+    !!draft?.sameAsMail &&
+    !draft.ownAttachments &&
+    !!drafts[MailChannel.Mail]
+  );
+};
+
+/**
+ * The documents a send on this channel carries: the version's own, or the
+ * email's for a letter that follows it.
+ */
+export const attachmentsFor = (
+  drafts: VersionDrafts,
+  channel: MailChannel
+): string[] =>
+  (followsMailAttachments(drafts, channel) ?
+    drafts[MailChannel.Mail]?.attachmentIds
+  : drafts[channel]?.attachmentIds) ?? [];
+
+/** The same documents in the same order. */
+export const sameDocuments = (
+  left: readonly string[],
+  right: readonly string[]
+): boolean =>
+  left.length === right.length &&
+  left.every((documentId, index) => documentId === right[index]);
+
+/**
+ * The versions to save, in the shape the api takes them. Without
+ * `attachments` the documents are left out, which keeps whatever the
+ * versions have: the api refuses them where the medium has none.
+ */
 export const variantInputs = (
   drafts: VersionDrafts,
-  toText: (html: string) => string
+  toText: (html: string) => string,
+  { attachments = true }: { attachments?: boolean } = {}
 ): MailTemplateVariantInput[] =>
   VERSION_ORDER.flatMap(channel => {
     const draft = drafts[channel];
@@ -94,23 +145,35 @@ export const variantInputs = (
       return [];
     }
 
-    return channel === MailChannel.Letter ?
-        {
-          channel,
-          // No copy of the email is kept, so the two cannot drift apart.
-          subject: draft.sameAsMail ? '' : draft.subject,
-          htmlContent: draft.sameAsMail ? '' : draft.html,
-          sameAsMail: draft.sameAsMail,
-          letterLayoutId: draft.letterLayoutId,
-          letterAppendixId: draft.letterAppendixId,
-        }
+    if (channel !== MailChannel.Letter) {
+      return {
+        channel,
+        subject: draft.subject,
+        htmlContent: draft.html,
         // The text alternative is always regenerated from the HTML on save.
-      : {
-          channel,
-          subject: draft.subject,
-          htmlContent: draft.html,
-          textContent: toText(draft.html),
-        };
+        textContent: toText(draft.html),
+        ...(attachments ? { attachmentIds: draft.attachmentIds } : {}),
+      };
+    }
+
+    const ownAttachments = draft.sameAsMail && draft.ownAttachments;
+
+    return {
+      channel,
+      // No copy of the email is kept, so the two cannot drift apart.
+      subject: draft.sameAsMail ? '' : draft.subject,
+      htmlContent: draft.sameAsMail ? '' : draft.html,
+      sameAsMail: draft.sameAsMail,
+      letterLayoutId: draft.letterLayoutId,
+      ...(attachments ?
+        {
+          // Nor of its documents, while the letter prints the email's.
+          attachmentIds:
+            draft.sameAsMail && !ownAttachments ? [] : draft.attachmentIds,
+          ownAttachments,
+        }
+      : {}),
+    };
   });
 
 /**
@@ -121,20 +184,3 @@ export const removedChannels = (
   saved: readonly MailChannel[],
   drafts: VersionDrafts
 ): MailChannel[] => saved.filter(channel => !drafts[channel]);
-
-/**
- * The channel a send of this template goes out on: the chosen one while the
- * template is written for it, otherwise one it has. Null when the medium can
- * send on none of the template's channels.
- */
-export const sendChannelFor = (
-  templateChannels: readonly MailChannel[],
-  chosen: MailChannel,
-  sendable: readonly MailChannel[]
-): MailChannel | null => {
-  const usable = VERSION_ORDER.filter(
-    channel => templateChannels.includes(channel) && sendable.includes(channel)
-  );
-
-  return usable.includes(chosen) ? chosen : (usable[0] ?? null);
-};

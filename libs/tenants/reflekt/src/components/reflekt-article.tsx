@@ -173,8 +173,12 @@ export const ArticleWrapper = styled(ContentWrapper)<{
   }) =>
     hideContent &&
     css`
-      // Shows the first N blocks (usually title, image, richtext) and hides the rest
-      > :nth-child(n + ${hideContentAfter + 1}):not(
+      // Shows the first N blocks (usually title, image, richtext) and hides the
+      // rest. Scripts and styles do not count: on TanStack the JSON-LD of
+      // ArticleSEO and a Bildwurf block's <script> stay in here (React only
+      // hoists async scripts), and so do emotion's <style> tags unless the
+      // tenant extracts them into <head>.
+      > :nth-child(n + ${hideContentAfter + 1} of :not(script, style)):not(
           :is(${ArticleInfoWrapper})
         ) {
         display: none;
@@ -184,7 +188,7 @@ export const ArticleWrapper = styled(ContentWrapper)<{
         fadeout &&
         css`
           // fade out the third block (usually richtext) to indicate the user that a paywall is hitting.
-          > :nth-child(${hideContentAfter}) {
+          > :nth-child(${hideContentAfter} of :not(script, style)) {
             ${fadeoutStyles}
           }
         `

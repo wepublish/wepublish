@@ -89,6 +89,71 @@ const seedSettings = (prisma: PrismaClient) =>
     }),
     prisma.setting.upsert({
       where: {
+        name: SettingName.LOGIN_CODE_ENABLED,
+      },
+      update: {},
+      create: {
+        name: SettingName.LOGIN_CODE_ENABLED,
+        value: false,
+        settingRestriction: { allowedValues: { boolChoice: true } },
+      },
+    }),
+    prisma.setting.upsert({
+      where: {
+        name: SettingName.LOGIN_CODE_MAX_USES,
+      },
+      update: {},
+      create: {
+        name: SettingName.LOGIN_CODE_MAX_USES,
+        value: 5,
+        settingRestriction: { minValue: 1, maxValue: 100 },
+      },
+    }),
+    prisma.setting.upsert({
+      where: {
+        name: SettingName.LOGIN_CODE_VALID_DAYS,
+      },
+      update: {},
+      create: {
+        name: SettingName.LOGIN_CODE_VALID_DAYS,
+        value: 90,
+        settingRestriction: { minValue: 1, maxValue: 365 },
+      },
+    }),
+    prisma.setting.upsert({
+      where: {
+        name: SettingName.LOGIN_CODE_SECOND_FACTOR,
+      },
+      update: {},
+      create: {
+        name: SettingName.LOGIN_CODE_SECOND_FACTOR,
+        value: 'none',
+        settingRestriction: {
+          allowedValues: {
+            stringChoice: [
+              'none',
+              'postalCode',
+              'city',
+              'firstName',
+              'lastName',
+            ],
+          },
+        },
+      },
+    }),
+    prisma.setting.upsert({
+      where: {
+        name: SettingName.PLACEHOLDER_EMAIL_PATTERNS,
+      },
+      update: {},
+      create: {
+        name: SettingName.PLACEHOLDER_EMAIL_PATTERNS,
+        value: '',
+        settingRestriction: { inputLength: 1000 },
+      },
+    }),
+    prisma.setting.upsert({
+      where: {
         name: SettingName.MAKE_NEW_SUBSCRIBERS_API_PUBLIC,
       },
       update: {},
@@ -221,19 +286,6 @@ const seedSettings = (prisma: PrismaClient) =>
     }),
     prisma.setting.upsert({
       where: {
-        name: SettingName.FEED_PAYWALLED_CONTENT,
-      },
-      update: {},
-      create: {
-        name: SettingName.FEED_PAYWALLED_CONTENT,
-        value: 'lead',
-        settingRestriction: {
-          allowedValues: { stringChoice: ['lead', 'visible', 'full'] },
-        },
-      },
-    }),
-    prisma.setting.upsert({
-      where: {
         name: SettingName.EMAIL_QUALITY_UNRESPONSIVE_AFTER_DAYS,
       },
       update: {},
@@ -267,6 +319,42 @@ const seedSettings = (prisma: PrismaClient) =>
     }),
     prisma.setting.upsert({
       where: {
+        name: SettingName.PRINT_ISSUE_NUMBERING,
+      },
+      update: {},
+      create: {
+        name: SettingName.PRINT_ISSUE_NUMBERING,
+        value: 'perYear',
+        settingRestriction: {
+          allowedValues: { stringChoice: ['perYear', 'continuous'] },
+        },
+      },
+    }),
+    prisma.setting.upsert({
+      where: {
+        name: SettingName.PRINT_ISSUE_COUNTING,
+      },
+      update: {},
+      create: {
+        name: SettingName.PRINT_ISSUE_COUNTING,
+        value: 'perPeriod',
+        settingRestriction: {
+          allowedValues: { stringChoice: ['perPeriod', 'perCopy'] },
+        },
+      },
+    }),
+    prisma.setting.upsert({
+      where: {
+        name: SettingName.PRINT_ISSUE_LABEL_FORMAT,
+      },
+      update: {},
+      create: {
+        name: SettingName.PRINT_ISSUE_LABEL_FORMAT,
+        value: '{range}.{yy}',
+      },
+    }),
+    prisma.setting.upsert({
+      where: {
         name: SettingName.PRINT_EXPORT_DEFAULTS,
       },
       update: {},
@@ -281,8 +369,8 @@ const seedSettings = (prisma: PrismaClient) =>
         },
       },
     }),
-    // Neue Wege's bexio kinds (guide «Auftrag für Broker und Schenker:innen»,
-    // Nov 2026); every other medium starts without any
+    // Neue Wege's bexio kinds, by the contact group of who pays (as bexio is
+    // kept there since Nov 2026); every other medium starts without any
     prisma.setting.upsert({
       where: {
         name: SettingName.PRINT_BEXIO_KINDS,
@@ -294,14 +382,14 @@ const seedSettings = (prisma: PrismaClient) =>
           {
             id: 'nw-geschenkabo',
             label: 'Geschenkabo',
-            word: 'NW Geschenkabo',
-            refersTo: 'period',
+            word: 'NW Abo Schenker:in',
+            refersTo: 'groupInvoice',
           },
           {
             id: 'nw-broker',
             label: 'Broker-Abo',
-            word: 'NW Abo Endkund:in',
-            refersTo: 'period',
+            word: 'NW Broker',
+            refersTo: 'group',
           },
           {
             id: 'nw-einzelheft',

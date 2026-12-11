@@ -79,6 +79,10 @@ export class SettingPaymentProvider extends SettingProvider {
   @Field({ nullable: true })
   bexio_invoiceTemplateRenewalMembership?: string;
 
+  // Takes the place of both for a contact outside `bexio_countryId`.
+  @Field(type => String, { nullable: true })
+  bexio_invoiceTemplateAbroad?: string | null;
+
   @Field(type => Number, { nullable: true })
   bexio_unitId?: number;
 
@@ -112,6 +116,10 @@ export class SettingPaymentProvider extends SettingProvider {
   // Test instances only: invoice mails to its domain go to this address.
   @Field(type => String, { nullable: true })
   bexio_testMailbox?: string | null;
+
+  // We.Publish, not bexio, delivers the renewal invoice pdf to every reader.
+  @Field(type => Boolean, { nullable: true })
+  bexio_invoiceMailByWePublish?: boolean;
 
   // Nightly push of reader data to bexio contacts, and how the last run went.
   @Field(type => Boolean, { nullable: true })

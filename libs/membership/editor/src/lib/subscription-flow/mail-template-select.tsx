@@ -13,23 +13,24 @@ import {
   UserActionInterval,
 } from './subscription-flow-list';
 import { useTranslation } from 'react-i18next';
-import { MdUnsubscribe } from 'react-icons/md';
 import { InfoTooltip, useAuthorisation } from '@wepublish/ui/editor';
-import {
-  Checkbox,
-  FormControlLabel,
-  MenuItem,
-  Stack,
-  TextField,
-} from '@mui/material';
-import { formatTemplateLabel } from '../mail-template/mail-placeholders';
-import { templatesForChannel } from '../mail-template/template-versions';
-import {
-  DEFAULT_DELIVERY_CHANNEL,
-  useDeliveryChannels,
-} from '../delivery-mode/channels';
+import { Alert, Checkbox, FormControlLabel, Stack } from '@mui/material';
+import { purposeOfEvent } from '../mail-template/event-purpose';
+import { MailTemplateField } from '../mail-template/mail-template-field';
+import { useDeliveryChannels } from '../delivery-mode/channels';
 import { usePaperLetterFlow } from '../delivery-mode/use-paper-letter-flow';
 import { CanUpdateSubscriptionFlow } from '@wepublish/permissions';
+import {
+  PaymentMethodsContext,
+  renewalFailedCoverage,
+} from './renewal-failed-coverage';
+import { RenewalFailedRepeat } from './renewal-failed-repeat';
+
+// Every flow keeps these events; the API refuses to delete them.
+const REQUIRED_EVENTS: SubscriptionEvent[] = [
+  SubscriptionEvent.InvoiceCreation,
+  SubscriptionEvent.DeactivationUnpaid,
+];
 
 interface MailTemplateSelectProps {
   mailTemplates: TinyMailTemplateFragment[];
@@ -61,15 +62,27 @@ export function MailTemplateSelect({
 
   const selectedId = subscriptionInterval?.object.mailTemplate?.id;
   const selected = mailTemplates.find(({ id }) => id === selectedId);
-  // The email always goes out, to everyone not on another channel, so only a
-  // template with an email version can be sent from a flow. The chosen one
-  // stays listed whatever it has, or the select would show nothing.
-  const offered = mailTemplates.filter(
-    template =>
-      template.id === selectedId ||
-      templatesForChannel([template], DEFAULT_DELIVERY_CHANNEL).length > 0
-  );
 
+  const isRenewalFailed = event === SubscriptionEvent.RenewalFailed;
+  const allPaymentMethods = useContext(PaymentMethodsContext);
+  const coverage =
+    isRenewalFailed ?
+      renewalFailedCoverage(
+        { paymentMethods: subscriptionFlow.paymentMethods ?? [] },
+        allPaymentMethods
+      )
+    : undefined;
+  // A letter is only repeated where it is sent at all.
+  const repeatedChannels = channels
+    .filter(
+      ({ channel, isDefault }) =>
+        isDefault ||
+        (paperLetterFlow &&
+          channel === MailChannel.Letter &&
+          !!selected?.channels.includes(channel) &&
+          !!subscriptionInterval?.object.sendAsLetter)
+    )
+    .map(({ channel }) => channel);
   const createOrUpdateInterval = (value: string) => {
     if (subscriptionInterval) {
       return client.updateSubscriptionInterval({
@@ -93,9 +106,17 @@ export function MailTemplateSelect({
     });
   };
 
-  const deleteInterval = () => {
+  // «No mail»: a required event stays and only loses its template (and
+  // with it the letter), any other event is removed.
+  const removeTemplate = () => {
     if (!subscriptionInterval) {
       return;
+    }
+
+    if (REQUIRED_EVENTS.includes(subscriptionInterval.object.event)) {
+      return client.updateSubscriptionInterval({
+        variables: { id: subscriptionInterval.object.id, mailTemplateId: null },
+      });
     }
 
     return client.deleteSubscriptionInterval({
@@ -112,52 +133,26 @@ export function MailTemplateSelect({
       variables: { id: subscriptionInterval.object.id, sendAsLetter },
     });
 
-  return (
+  const template = (
     <Stack
       direction="row"
       spacing={1}
       sx={{ alignItems: 'center' }}
     >
-      <TextField
-        select
+      <MailTemplateField
+        value={selectedId}
+        templates={mailTemplates}
+        purpose={purposeOfEvent(event)}
+        label={label ?? ''}
         disabled={!canUpdateSubscriptionFlow}
-        value={subscriptionInterval?.object.mailTemplate?.id ?? ''}
-        onChange={event => {
-          if (event.target.value) {
-            createOrUpdateInterval(event.target.value);
+        onChange={mailTemplateId => {
+          if (mailTemplateId) {
+            createOrUpdateInterval(mailTemplateId);
           } else {
-            deleteInterval();
+            removeTemplate();
           }
         }}
-        slotProps={{
-          select: {
-            displayEmpty: true,
-            SelectDisplayProps: { 'aria-label': label } as object,
-          },
-        }}
-        fullWidth
-      >
-        <MenuItem value="">
-          <MdUnsubscribe
-            size={16}
-            style={{ marginRight: '5px' }}
-          />
-          {t('mailTemplateSelect.noMailSentSelectNow')}
-        </MenuItem>
-
-        {offered.map(mailTemplate => (
-          <MenuItem
-            key={mailTemplate.id}
-            value={mailTemplate.id}
-          >
-            {formatTemplateLabel(
-              mailTemplate.name,
-              mailTemplate.context,
-              (k, f) => t(k, f)
-            )}
-          </MenuItem>
-        ))}
-      </TextField>
+      />
       {/* Only for an event that sends something: without a template there
           is no message to choose channels for. */}
       {paperLetterFlow && subscriptionInterval && selectedId && (
@@ -209,6 +204,44 @@ export function MailTemplateSelect({
           />
         </Stack>
       )}
+    </Stack>
+  );
+
+  if (!isRenewalFailed) {
+    return template;
+  }
+
+  return (
+    <Stack spacing={1}>
+      {template}
+      {subscriptionInterval && selectedId && (
+        <RenewalFailedRepeat
+          interval={subscriptionInterval.object}
+          channels={repeatedChannels}
+          disabled={!canUpdateSubscriptionFlow}
+        />
+      )}
+      {/* The message follows a charge that failed, and only a payment
+          provider with automatic charging tries one. */}
+      {coverage && coverage.charging.length === 0 && (
+        // A standing fact about the flow, not something that just happened.
+        <Alert
+          severity="warning"
+          role="status"
+        >
+          {t('mailTemplateSelect.autoCharge.none')}
+        </Alert>
+      )}
+      {coverage &&
+        coverage.charging.length > 0 &&
+        coverage.notCharging.length > 0 && (
+          <Alert
+            severity="info"
+            role="status"
+          >
+            {t('mailTemplateSelect.autoCharge.some')}
+          </Alert>
+        )}
     </Stack>
   );
 }

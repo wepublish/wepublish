@@ -837,6 +837,76 @@ describe('ArticleService', () => {
     expect(publicContentCache.invalidateArticlePages).not.toHaveBeenCalled();
   });
 
+  describe('getSitemapArticles', () => {
+    it('reads the titles and dates of the published revision, never its body', async () => {
+      prismaMock.article.findMany?.mockResolvedValue([]);
+
+      await service.getSitemapArticles({
+        publishedFrom: new Date('2015-01-01'),
+        publishedTo: new Date('2016-01-01'),
+        order: SortOrder.Ascending,
+        take: 1,
+      });
+
+      expect(prismaMock.article.findMany).toHaveBeenCalledWith({
+        where: {
+          hidden: false,
+          publishedAt: {
+            lte: new Date('2023-01-01'),
+            gte: new Date('2015-01-01'),
+            lt: new Date('2016-01-01'),
+          },
+          ArticleRevisionPublished: { isNot: null },
+        },
+        orderBy: { publishedAt: 'asc' },
+        take: 1,
+        include: {
+          tags: { select: { tag: { select: { id: true, tag: true } } } },
+          ArticleRevisionPublished: {
+            select: {
+              articleRevision: {
+                select: {
+                  publishedAt: true,
+                  title: true,
+                  seoTitle: true,
+                  socialMediaTitle: true,
+                },
+              },
+            },
+          },
+        },
+      });
+    });
+
+    it('lists at most what one sitemap file may hold', async () => {
+      prismaMock.article.findMany?.mockResolvedValue([]);
+
+      await service.getSitemapArticles({ take: 1_000_000 });
+
+      expect(prismaMock.article.findMany?.mock.calls[0][0].take).toBe(50_000);
+    });
+
+    it('hands back each article with its tags and published revision', async () => {
+      prismaMock.article.findMany?.mockResolvedValue([
+        {
+          id: '1',
+          slug: 'a',
+          tags: [{ tag: { id: 't', tag: 'News' } }],
+          ArticleRevisionPublished: { articleRevision: { title: 'A' } },
+        },
+      ]);
+
+      expect(await service.getSitemapArticles({})).toEqual([
+        {
+          id: '1',
+          slug: 'a',
+          tags: [{ id: 't', tag: 'News' }],
+          latest: { title: 'A' },
+        },
+      ]);
+    });
+  });
+
   it('should like an article', async () => {
     await service.likeArticle('1234');
 
