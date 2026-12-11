@@ -15,3 +15,18 @@ Feature: Visual regression
       | 1200  |
       | 1536  |
       | 1920  |
+
+  @visual
+  Scenario Outline: The navigation paper looks the same at <width>px
+    Given a viewport <width>px wide
+    When I open the navigation paper on the homepage
+    Then the navigation paper matches its screenshot
+
+    Examples:
+      | width |
+      | 375   |
+      | 600   |
+      | 900   |
+      | 1200  |
+      | 1536  |
+      | 1920  |

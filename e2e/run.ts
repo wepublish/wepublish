@@ -110,7 +110,6 @@ const run = (
 // Prisma finds its config (prisma.config.ts) only from the repo root.
 const repoRoot = '..';
 
-// Tells playwright.config.ts which local dev servers it needs to start.
 env.E2E_PROJECTS = [...projectArgs, ...playwrightArgs]
   .flatMap((arg, i, runArgs) =>
     arg === '--project' ? [runArgs[i + 1]]
@@ -186,8 +185,6 @@ const startMailpit = () => {
   env.MAILPIT_URL ||= 'http://localhost:8025';
 };
 
-// Only when the run starts its own API: not for another environment, an
-// E2E_API_URL, or a BASE_URL with only the website selected (@visual runs).
 const startsLocalApi = localDevServers(
   resolveTarget({ ...env, ...(tenants[0] && { E2E_APP: tenants[0] }) }),
   env

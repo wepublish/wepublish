@@ -93,8 +93,7 @@ Then(
   }
 );
 
-// Only the website's own server can set an HttpOnly cookie (hauptstadt's
-// /api/cookie route), never the browser-side session provider.
+// Only the website's own server (hauptstadt's /api/cookie) can set an HttpOnly cookie.
 Then('the session is kept in an HttpOnly cookie', async ({ context }) => {
   const cookie = (await context.cookies()).find(
     ({ name }) => name === sessionCookie

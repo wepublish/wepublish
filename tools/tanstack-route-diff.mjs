@@ -1,28 +1,4 @@
 #!/usr/bin/env node
-/**
- * Route diff for a tenant mid-migration: the old Next build against the new
- * TanStack Start build, both running locally against the same API.
- *
- * `tanstack-route-parity.mjs` asserts what gruppetto's TanStack server should
- * answer. This one asserts nothing — it replays the same URLs against both
- * servers and reports every difference in HTTP behaviour: status, redirect
- * target, content type, cache policy, the app's other headers, and for HTML
- * the head metadata, visible text, images and internal links.
- *
- *   # terminal 1: the Next build         terminal 2: the TanStack build
- *   PORT=4301 pnpm nx serve <app> ...     API_URL=... PORT=4401 node dist/apps/<app>/.output/server/index.mjs
- *
- *   node tools/tanstack-route-diff.mjs <app> --next http://localhost:4301 --tanstack http://localhost:4401 \
- *     [--paths <file>] [--allow <regex>]... [--json <out>]
- *   node tools/tanstack-route-diff.mjs --self-test
- *
- * URLs: "/" + every page in e2e/visual/urls/<app>.json + the system list below
- * + one path per line from --paths (the tenant's redirect sources). Each
- * --allow is a regex tested against "<path> <field>", e.g.
- * --allow "^/api/health cache-control". Exits 1 if any DIFF survives.
- * Spell --next/--tanstack as the servers echo themselves in Location: an
- * absolute Location only collapses to pathname+search on its own exact origin.
- */
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -65,9 +41,7 @@ export const SYSTEM_PATHS = [
 ];
 
 export const IGNORED_HEADERS = [
-  // compared as fields of their own
   /^(location|content-type|cache-control)$/,
-  // transport and body bytes, not the app
   /^(date|etag|content-length|content-encoding|last-modified|accept-ranges|connection|keep-alive|transfer-encoding)$/,
   // Next's own signatures; `refresh` rides along on every next.config redirect, `link` preloads hashed assets
   /^(x-powered-by|x-nextjs-.*|x-middleware-.*|vary|refresh|link)$/,
@@ -95,7 +69,6 @@ const parseJson = body => {
   }
 };
 
-/** Same-origin URLs become pathname+search; anything else stays absolute. */
 export const normaliseUrl = (href, base, origins = []) => {
   let url;
   try {
@@ -170,7 +143,6 @@ export const feedFacts = (body, mime) => {
   };
 };
 
-/** Everything compared for one response, as plain data. */
 export const responseFacts = ({ status, headers, body = '' }, base) => {
   const all = new Headers(headers);
   const mime = mimeOf(all.get('content-type'));

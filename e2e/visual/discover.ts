@@ -1,11 +1,3 @@
-// Records which pages of a tenant the @visual scenarios compare:
-//
-//   pnpm tsx e2e/visual/discover.ts tsri --environment production
-//   pnpm tsx e2e/visual/discover.ts tsri --base-url http://localhost:4299
-//
-// The homepage's header, navigation and footer links, the API's navigations,
-// and the first 10 articles on the homepage go to e2e/visual/urls/<app>.json
-// (committed). See "Visual regression" in e2e/README.md.
 import { chromium } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -98,6 +90,12 @@ const discover = async () => {
 
   await page.goto(base);
   await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => undefined);
+  await page
+    .locator('button[aria-label="Menu" i]')
+    .filter({ visible: true })
+    .first()
+    .click({ timeout: 5_000 })
+    .catch(() => undefined);
 
   const navHrefs = await hrefsOf(
     'header a, nav a, footer a, [role=navigation] a, [role=menu] a'
@@ -131,8 +129,7 @@ const discover = async () => {
     ...articles.map(path => ({ path, kind: 'article' as const })),
   ];
 
-  // hauptstadt's article page hides the content (shows the paywall) when
-  // ?articleId matches the article, so both variants get compared.
+  // hauptstadt renders its paywall when ?articleId matches the article.
   if (app === 'hauptstadt') {
     for (const path of articles) {
       const id = await articleId(path.slice('/a/'.length));
