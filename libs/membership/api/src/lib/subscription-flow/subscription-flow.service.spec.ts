@@ -556,9 +556,9 @@ describe('SubscriptionFlowService', () => {
       it.each([[[true, false]], [undefined]])(
         'is refused for both, like a second default flow: %j',
         async legacy => {
-          await expect(
-            service.createFlow({ ...open, legacy })
-          ).rejects.toThrow(/at least one/);
+          await expect(service.createFlow({ ...open, legacy })).rejects.toThrow(
+            /at least one/
+          );
           expect(prismaMock.subscriptionFlow.create).not.toHaveBeenCalled();
         }
       );
@@ -624,7 +624,7 @@ describe('SubscriptionFlowService', () => {
         ).resolves.toBeDefined();
       });
 
-      it('does not stand in for a condition of a member plan\'s flow', async () => {
+      it("does not stand in for a condition of a member plan's flow", async () => {
         await expect(
           service.createFlow({
             memberPlanId: mockMemberPlan.id,

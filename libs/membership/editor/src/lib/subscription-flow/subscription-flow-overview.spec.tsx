@@ -345,9 +345,9 @@ describe('SubscriptionFlowOverview', () => {
       /^Rechnung · /,
       'subscriptionFlow.overview.defaultApplies',
     ]) {
-      expect(
-        getComputedStyle(screen.getByText(text)).whiteSpace
-      ).toBe('normal');
+      expect(getComputedStyle(screen.getByText(text)).whiteSpace).toBe(
+        'normal'
+      );
     }
   });
 
