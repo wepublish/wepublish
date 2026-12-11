@@ -11,6 +11,7 @@ import {
   loadEventList,
 } from '../pages/event-list-page';
 import { ApolloRouterContext, bailOutNotFound, useRouteParams } from './shared';
+import { eventJsonLd, JsonLdHeadContext } from './json-ld';
 
 /** `pages/event/index.tsx` */
 export const eventListRoute = ({
@@ -56,6 +57,8 @@ export const eventRoute = () => ({
       await bailOutNotFound(context);
     }
   },
+  head: ({ match, params }: JsonLdHeadContext & { params: { id: string } }) =>
+    eventJsonLd(match.context, { id: params.id }),
   component: EventById,
   notFoundComponent: FourOhFourPage,
 });

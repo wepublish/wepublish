@@ -101,8 +101,9 @@ export const subscriptionSchema = crossField(
   subscriptionFields,
   ['memberPlan', 'paymentPeriodicity', 'monthlyAmount'],
   ({ memberPlan, paymentPeriodicity, monthlyAmount }) =>
-    Math.round(monthlyAmount * PAYMENT_PERIODICITY_MONTHS[paymentPeriodicity]) >=
-    periodMinAmountOf(memberPlan, paymentPeriodicity),
+    Math.round(
+      monthlyAmount * PAYMENT_PERIODICITY_MONTHS[paymentPeriodicity]
+    ) >= periodMinAmountOf(memberPlan, paymentPeriodicity),
   { path: ['monthlyAmount'], error: 'errorMessages.amountTooLowErrorMessage' }
 );
 
@@ -143,8 +144,7 @@ export const fromSubscription = (
   paymentMethod: subscription.paymentMethod,
   startsAt: new Date(subscription.startsAt),
   firstPrintIssueFrom: localDayOf(subscription.firstPrintIssueFrom),
-  paidUntil:
-    subscription.paidUntil ? new Date(subscription.paidUntil) : null,
+  paidUntil: subscription.paidUntil ? new Date(subscription.paidUntil) : null,
   extendable: subscription.extendable,
   autoRenew: subscription.autoRenew,
 });

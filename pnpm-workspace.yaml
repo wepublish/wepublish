@@ -1,6 +1,7 @@
 packages:
   - .
   - apps/api-example
+  - apps/collab
   - apps/editor
   - apps/media
   - docker/migration
@@ -47,10 +48,12 @@ catalog:
   '@nestjs/outbox': '^1.0.0'
   '@nestjs/passport': '^12.0.0'
   '@nestjs/platform-node': '^12.3.2'
+  '@nestjs/platform-ws': 12.2.0
   '@nestjs/resilience': '^0.0.3'
   '@nestjs/schedule': '^12.0.2'
   '@nestjs/terminus': '^12.1.0'
   '@nestjs/webhooks': '^1.0.0'
+  '@nestjs/websockets': 12.2.0
   '@node-rs/argon2': '^2.2.2'
   '@node-rs/bcrypt': '^1.10.9'
   '@prisma/adapter-pg': 7.10.1
@@ -85,6 +88,7 @@ catalog:
   i18n-iso-countries: '^7.14.0'
   jose: '^5.10.0'
   keyv: 5.6.0
+  lib0: '^0.2.117'
   mailgun.js: '^8.2.2'
   mapped-replacer: '^1.2.2'
   minio: '^8.0.7'
@@ -102,6 +106,7 @@ catalog:
   pino: '^6.14.0'
   prisma: 7.10.1
   prosemirror-model: '^1.25.12'
+  qrcode-generator: '^1.5.2'
   qs: '^6.16.1'
   ramda: '^0.28.0'
   react: '^19.3.1'
@@ -115,7 +120,9 @@ catalog:
   uuid: '^11.1.1'
   v0-sdk: '^0.15.3'
   xml2js: '^0.4.23'
+  y-protocols: '^1.0.7'
   yaml: '^1.10.3'
+  yjs: '^13.6.33'
   zod: '^3.25.76'
 
 minimumReleaseAgeExclude:

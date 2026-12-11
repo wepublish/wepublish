@@ -32,6 +32,10 @@ const storedSettings: Record<SettingName, unknown> = {
   [SettingName.EmailQualityEvidenceWarnAfterDays]: 14,
   [SettingName.EmailQualityMinMailsForUnresponsive]: 1,
   [SettingName.EmailQualityUnresponsiveAfterDays]: 180,
+  [SettingName.LoginCodeEnabled]: false,
+  [SettingName.LoginCodeMaxUses]: 5,
+  [SettingName.LoginCodeSecondFactor]: 'none',
+  [SettingName.LoginCodeValidDays]: 90,
   [SettingName.MailProviderName]: 'mailgun',
   [SettingName.MakeActiveSubscribersApiPublic]: false,
   [SettingName.MakeExpectedRevenueApiPublic]: false,
@@ -43,6 +47,7 @@ const storedSettings: Record<SettingName, unknown> = {
   [SettingName.NewArticlePeering]: true,
   [SettingName.PaymentMethodChangeExpiryDays]: 14,
   [SettingName.PeeringTimeoutMs]: 3000,
+  [SettingName.PlaceholderEmailPatterns]: '',
   [SettingName.PrintBexioKinds]: [],
   [SettingName.PrintExportDefaults]: {},
   [SettingName.PrintIssueCounting]: 'perPeriod',
@@ -262,7 +267,11 @@ describe('SettingList', () => {
 
     expect(screen.getAllByText('form.units.milliseconds')).toHaveLength(1);
     expect(screen.getAllByText('form.units.minutes')).toHaveLength(2);
-    expect(screen.getAllByText('form.units.days')).toHaveLength(5);
+    // session lifetime, login-code validity, the email-quality window, the
+    // evidence warning, the subscription renewal window and the expiry of a
+    // pending payment method change
+    expect(screen.getAllByText('form.units.days')).toHaveLength(6);
+    expect(screen.getAllByText('settingList.loginCodeUses')).toHaveLength(1);
   });
 
   it('renders its sections as cards in a grid, the collapsed one last', async () => {
@@ -519,6 +528,77 @@ describe('SettingList', () => {
     expect(
       screen.queryByText(startsWith('settingList.feedPaywalledContent'))
     ).not.toBeInTheDocument();
+  });
+
+  it('keeps the login code settings with the other login settings', async () => {
+    renderSettings();
+
+    await loaded();
+
+    const login = formSectionOf('settingList.login');
+
+    expect(
+      login.getByRole('checkbox', {
+        name: startsWith('settingList.loginCodeEnabled'),
+      })
+    ).not.toBeChecked();
+    expect(
+      login.getByLabelText(startsWith('settingList.loginCodeMaxUses'), {
+        selector: 'input',
+      })
+    ).toHaveValue(5);
+    expect(
+      login.getByLabelText(startsWith('settingList.loginCodeValidDays'), {
+        selector: 'input',
+      })
+    ).toHaveValue(90);
+    expect(
+      login.getByRole('combobox', {
+        name: startsWith('settingList.loginCodeSecondFactor'),
+      })
+    ).toHaveTextContent('settingList.loginCodeSecondFactorOptions.none');
+    expect(
+      login.getByLabelText(startsWith('settingList.placeholderEmailPatterns'), {
+        selector: 'input',
+      })
+    ).toHaveValue('');
+  });
+
+  it('saves the login code settings', async () => {
+    const { sent, mocks } = updateMocks({
+      [SettingName.LoginCodeEnabled]: true,
+      [SettingName.LoginCodeMaxUses]: 3,
+      [SettingName.LoginCodeSecondFactor]: 'postalCode',
+      [SettingName.PlaceholderEmailPatterns]: '@placeholder.example.org',
+    });
+    const { user } = renderSettings({ mocks });
+
+    await loaded();
+    await user.click(checkbox('settingList.loginCodeEnabled'));
+    await retype(user, 'settingList.loginCodeMaxUses', '3');
+    await user.click(
+      screen.getByRole('combobox', {
+        name: startsWith('settingList.loginCodeSecondFactor'),
+      })
+    );
+    await user.click(
+      await screen.findByRole('option', {
+        name: 'settingList.loginCodeSecondFactorOptions.postalCode',
+      })
+    );
+    await user.type(
+      getFieldByLabel(startsWith('settingList.placeholderEmailPatterns')),
+      '@placeholder.example.org'
+    );
+    await confirmSave(user);
+
+    expect(await screen.findByText('toast.updatedSuccess')).toBeInTheDocument();
+    expect([...sent].sort()).toEqual([
+      SettingName.LoginCodeEnabled,
+      SettingName.LoginCodeMaxUses,
+      SettingName.LoginCodeSecondFactor,
+      SettingName.PlaceholderEmailPatterns,
+    ]);
   });
 
   it('keeps the print issue settings away without the print export feature', async () => {

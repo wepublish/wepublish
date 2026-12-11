@@ -29,6 +29,11 @@ export type LetterPrintSpectrum = 'color' | 'grayscale';
 
 export interface LetterAddress {
   name: string;
+  /**
+   * What stands between the name and the street: a department, a contact
+   * person, «c/o …», the name of a home.
+   */
+  addition?: string;
   street?: string;
   pobox?: string;
   number?: string;

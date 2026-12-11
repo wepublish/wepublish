@@ -1,5 +1,6 @@
 import {
   getChangedValues,
+  SUBMIT_CANCELLED,
   type AnyFormSchema,
   type FieldsProp,
   type FormDefaultValues,
@@ -8,11 +9,13 @@ import {
   type SchemaForm,
   type TopLevelKey,
 } from '@wepublish/form/core';
+import { CollabResources } from '@wepublish/permissions';
 import { enqueueSnackbar, useHasPermission } from '@wepublish/ui/editor';
 import { useState, type ComponentType, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 
+import type { CollabRoom } from '../collab/use-collaboration';
 import type { EditorComponents } from '../components';
 import { editorForm, type SubmitContext } from '../editor-form';
 import type { FormMode, FormPaths, FormView, ViewFields } from './form-view';
@@ -77,7 +80,10 @@ export type CreateFormOptions<S extends AnyFormSchema> =
     ) => Promise<string | null | undefined>;
   };
 
+export type CollabOption = CollabRoom | false;
+
 export type EditFormOptions<S extends AnyFormSchema> = ControllerOptions<S> & {
+  readonly collab: CollabOption;
   readonly paths?: FormPaths;
   readonly load: () => Promise<FormDefaultValues<S>>;
   readonly save: (
@@ -88,6 +94,7 @@ export type EditFormOptions<S extends AnyFormSchema> = ControllerOptions<S> & {
 
 export type SingletonFormOptions<S extends AnyFormSchema> =
   ControllerOptions<S> & {
+    readonly collab: CollabOption;
     readonly closePath?: string;
     readonly load: () => Promise<FormDefaultValues<S>>;
     readonly save: (
@@ -113,7 +120,7 @@ export type FormController<S extends AnyFormSchema> = {
   readonly onSubmit: (
     values: FormOutput<S>,
     context: SubmitContext
-  ) => Promise<void>;
+  ) => Promise<unknown>;
   readonly onInvalid: () => void;
   readonly fields: ViewFields<S>;
   readonly title: string;
@@ -121,6 +128,7 @@ export type FormController<S extends AnyFormSchema> = {
     ((values: FormValues<S>) => Record<string, unknown>) | undefined;
   readonly subtitle: ReactNode;
   readonly readOnly: boolean;
+  readonly collab: CollabOption;
   readonly closePath: string | undefined;
   readonly confirmation: FormConfirmation<S> | undefined;
   readonly headerActions: ReactNode;
@@ -129,6 +137,7 @@ export type FormController<S extends AnyFormSchema> = {
 };
 
 type SharedOptions<S extends AnyFormSchema> = ControllerOptions<S> & {
+  readonly collab?: CollabOption;
   readonly paths?: FormPaths;
   readonly closePath?: string;
   readonly submitLabel?: string;
@@ -205,9 +214,13 @@ function useFormController<S extends AnyFormSchema>(
 ): FormController<S> {
   const navigate = useNavigate();
   const { t } = useTranslation();
-  const permitted = useHasPermission(
-    options.writePermissions ?? NO_PERMISSIONS
-  );
+  const collab = options.collab ?? false;
+  const writePermissions =
+    options.writePermissions ??
+    (collab === false ? undefined : (
+      CollabResources[collab.resource].write.map(({ id }) => id)
+    ));
+  const permitted = useHasPermission(writePermissions ?? NO_PERMISSIONS);
   const [pending, setPending] = useState<PendingConfirmation | null>(null);
   const paths = options.paths ?? view.paths;
   const staying = options.submitLabel !== undefined;
@@ -215,8 +228,7 @@ function useFormController<S extends AnyFormSchema>(
   requirePaths(paths, mode, staying);
 
   const readOnly =
-    options.readOnly === true ||
-    (options.writePermissions !== undefined && !permitted);
+    options.readOnly === true || (writePermissions !== undefined && !permitted);
 
   const onSubmit = async (values: FormOutput<S>, { intent }: SubmitContext) => {
     const changed = getChangedValues(handle.form);
@@ -234,7 +246,7 @@ function useFormController<S extends AnyFormSchema>(
       setPending(null);
 
       if (isSaveCancelled(error)) {
-        return;
+        return SUBMIT_CANCELLED;
       }
 
       const rule = matchingRule(view.serverErrors, mode, error);
@@ -282,6 +294,7 @@ function useFormController<S extends AnyFormSchema>(
     titleParams: options.titleParams,
     subtitle: options.subtitle,
     readOnly,
+    collab,
     closePath:
       mode === 'singleton' ? options.closePath
       : paths === undefined ? undefined

@@ -108,9 +108,7 @@ const withApi =
   ({ children }: { children: ReactNode }) => (
     <MockedProvider
       mocks={mocks}
-      cache={
-        new InMemoryCache({ possibleTypes: possibleTypes.possibleTypes })
-      }
+      cache={new InMemoryCache({ possibleTypes: possibleTypes.possibleTypes })}
     >
       <AuthContext.Provider value={session}>{children}</AuthContext.Provider>
     </MockedProvider>
@@ -227,7 +225,9 @@ describe('TokenGenerateDrawer', () => {
     expect(
       within(drawer()).getByText('tokenList.panels.tokenWarning')
     ).toBeInTheDocument();
-    expect(within(drawer()).queryByTestId('saveButton')).not.toBeInTheDocument();
+    expect(
+      within(drawer()).queryByTestId('saveButton')
+    ).not.toBeInTheDocument();
     expect(within(drawer()).queryByRole('textbox')).not.toBeInTheDocument();
     expect(currentPath()).toBe('/tokens/generate');
   });
@@ -243,7 +243,9 @@ describe('TokenGenerateDrawer', () => {
     );
 
     expect(await navigator.clipboard.readText()).toBe('peering-secret');
-    expect(await screen.findByText('tokenList.panels.copied')).toBeInTheDocument();
+    expect(
+      await screen.findByText('tokenList.panels.copied')
+    ).toBeInTheDocument();
   });
 
   it('opens empty again after the token was shown and the drawer closed', async () => {
@@ -273,7 +275,9 @@ describe('TokenGenerateDrawer', () => {
 
     await generate(user, 'Partnerverlag Thun');
 
-    expect(await screen.findByText('Token service offline')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Token service offline')
+    ).toBeInTheDocument();
     expect(
       within(drawer()).getByText('form.errors.server')
     ).toBeInTheDocument();

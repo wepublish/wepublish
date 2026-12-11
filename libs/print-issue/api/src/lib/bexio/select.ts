@@ -31,7 +31,8 @@ export type BexioInvoice = {
 
 /** One recipient's copies of the issue, and the order they come from. */
 export type BexioOrder = {
-  invoice: BexioInvoice;
+  /** null for a contact linked to a «group» payer: no invoice is needed */
+  invoice: BexioInvoice | null;
   /** the contact the invoice goes to */
   payerId: number;
   /** the contact who receives the copies: a linked recipient, or the orderer */
@@ -92,6 +93,8 @@ type Options = {
   kinds: BexioKind[];
   /** contact links by contact */
   links: Map<number, BexioLink[]>;
+  /** the names of the bexio contact groups each contact is in, for «group» kinds */
+  payerGroups?: Map<number, string[]>;
   includeOpen: boolean;
   /** only these kinds; null = every configured kind */
   kindIds: string[] | null;
@@ -114,7 +117,11 @@ const YEAR_MS = 365 * 24 * 60 * 60 * 1000;
  *   each, while the ship day lies in the period the title names (a year or a
  *   date range); the billed quantity is checked against the links;
  * - single copies: a position starting with an «issue» kind's word and naming
- *   this issue sends its quantity to the invoice's contact.
+ *   this issue sends its quantity to the invoice's contact;
+ * - contact groups: every contact linked to a payer in a «group» kind's
+ *   contact group receives one copy, invoice or not; for «groupInvoice» only
+ *   while the payer has an invoice of the last 12 months up to the ship day
+ *   that bills more than single copies.
  * Only valid selectors select: a word without a valid period or issue counts
  * as `noValidPeriod` and gives no copy.
  */
@@ -126,6 +133,7 @@ export async function selectBexioOrders(
     shipDay,
     kinds,
     links,
+    payerGroups = new Map(),
     includeOpen,
     kindIds,
     fetchPositions,
@@ -172,6 +180,30 @@ export async function selectBexioOrders(
 
   /** invoices whose positions are read, and the linked recipients to check them against */
   const toRead: { invoice: BexioInvoice; linked: number | null }[] = [];
+
+  // contact groups: the payers of each kind's group
+  const sameName = (a: string, b: string) =>
+    a.trim().toLowerCase() === b.trim().toLowerCase();
+  const groupPayers = kinds
+    .filter(
+      kind =>
+        (kind.refersTo === 'group' || kind.refersTo === 'groupInvoice') &&
+        kind.word.trim()
+    )
+    .map(kind => ({
+      kind,
+      payerIds: [...payerGroups]
+        .filter(([, names]) => names.some(name => sameName(name, kind.word)))
+        .map(([contactId]) => contactId),
+    }));
+  const invoicePayers = new Set(
+    groupPayers
+      .filter(({ kind }) => kind.refersTo === 'groupInvoice')
+      .flatMap(({ payerIds }) => payerIds)
+  );
+  const invoiceFrom = addMonths(shipDay, -12);
+  /** per «groupInvoice» payer: its invoices of the last 12 months up to the ship day */
+  const recent = new Map<number, BexioInvoice[]>();
 
   for (const invoice of invoices) {
     if (invoice.kb_item_status_id === CANCELED) {
@@ -262,7 +294,20 @@ export async function selectBexioOrders(
       continue;
     }
 
-    if (invoice.is_valid_from.slice(0, 10) >= earliest) {
+    const day = invoice.is_valid_from.slice(0, 10);
+
+    if (
+      invoicePayers.has(invoice.contact_id) &&
+      day >= invoiceFrom &&
+      day <= shipDay
+    ) {
+      recent.set(invoice.contact_id, [
+        ...(recent.get(invoice.contact_id) ?? []),
+        invoice,
+      ]);
+    }
+
+    if (day >= earliest || recent.get(invoice.contact_id)?.includes(invoice)) {
       toRead.push({ invoice, linked: null });
     }
   }
@@ -283,6 +328,9 @@ export async function selectBexioOrders(
     })
   );
 
+  /** invoices billing more than single copies: what keeps a «groupInvoice» payer's recipients listed */
+  const subscribing = new Set<number>();
+
   reading.forEach(({ invoice, linked }, index) => {
     const positions = read[index] ?? [];
     let billed = 0;
@@ -295,6 +343,10 @@ export async function selectBexioOrders(
         if (position.quantity !== null) {
           billed += position.quantity;
           quantified = true;
+
+          if (position.quantity >= 1) {
+            subscribing.add(invoice.id);
+          }
         }
         continue;
       }
@@ -339,6 +391,42 @@ export async function selectBexioOrders(
       );
     }
   });
+
+  for (const { kind, payerIds } of groupPayers) {
+    for (const payerId of payerIds) {
+      const recipientIds = [
+        ...new Set((links.get(payerId) ?? []).map(link => link.contactId)),
+      ];
+      // the earliest one: the row keeps its invoice when a later one is added
+      const invoice =
+        kind.refersTo === 'group' ?
+          null
+        : (recent.get(payerId) ?? [])
+            .filter(entry => subscribing.has(entry.id))
+            .sort(
+              (a, b) =>
+                a.is_valid_from.localeCompare(b.is_valid_from) || a.id - b.id
+            )[0];
+
+      for (const recipientId of recipientIds) {
+        if (invoice === undefined) {
+          stats.otherPeriod++;
+        } else if (!wanted(kind)) {
+          stats.excludedKind++;
+        } else {
+          selected.push({
+            invoice,
+            payerId,
+            recipientId,
+            kind,
+            copies: 1,
+            period: null,
+            issue: null,
+          });
+        }
+      }
+    }
+  }
 
   // copies still owed: only the latest ended period of a payer's recipient,
   // only while that recipient gets no copy of this issue otherwise
@@ -385,7 +473,7 @@ export async function selectBexioOrders(
   const merged = new Map<string, BexioOrder>();
 
   for (const entry of selected) {
-    const key = `${entry.invoice.id}:${entry.recipientId}`;
+    const key = `${entry.invoice?.id ?? `link:${entry.payerId}`}:${entry.recipientId}`;
     const first = merged.get(key);
 
     if (first) {
@@ -395,11 +483,12 @@ export async function selectBexioOrders(
     }
   }
 
-  // input order, so the file is stable between runs
+  // input order, so the file is stable between runs; rows without an invoice
+  // follow, as their payers and links are listed
   const order = new Map(invoices.map((invoice, index) => [invoice.id, index]));
-  const rows = [...merged.values()].sort(
-    (a, b) => order.get(a.invoice.id)! - order.get(b.invoice.id)!
-  );
+  const at = (entry: BexioOrder) =>
+    entry.invoice ? order.get(entry.invoice.id)! : invoices.length;
+  const rows = [...merged.values()].sort((a, b) => at(a) - at(b));
 
   return { selected: rows, stats, warnings };
 }

@@ -43,7 +43,10 @@ const addressSchema = z.object({
 const propertySchema = z.object({
   key: z.string().meta({ label: 'articleEditor.panels.key' }),
   value: z.string().meta({ label: 'articleEditor.panels.value' }),
-  public: z.boolean().default(true).meta({ label: 'articleEditor.panels.public' }),
+  public: z
+    .boolean()
+    .default(true)
+    .meta({ label: 'articleEditor.panels.public' }),
 });
 
 export const userSchema = z.object({
@@ -87,7 +90,7 @@ export const userCreateSchema = userSchema.extend({
   password: z
     .string()
     .min(12, { error: 'errorMessages.passwordTooShortErrorMessage' })
-    .meta({ label: 'userCreateOrEditView.password' }),
+    .meta({ label: 'userCreateOrEditView.password', secret: true }),
 });
 
 export type UserFormValues = FormValues<typeof userSchema>;

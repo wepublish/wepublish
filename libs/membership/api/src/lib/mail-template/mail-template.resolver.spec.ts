@@ -15,7 +15,7 @@ import {
   MailTemplateVariantSummaryDataloader,
 } from './mail-template-variant.dataloader';
 import { MailTemplateMemberPlanDataloader } from './mail-template-member-plan.dataloader';
-import { MailTemplateAttachmentNameDataloader } from './mail-template-attachment-name.dataloader';
+import { MailTemplateAttachmentDataloader } from './mail-template-attachment.dataloader';
 import { INestApplication, Module } from '@nestjs/common';
 import { GraphQLModule } from '@nestjs/graphql';
 import { ApolloDriverConfig } from '@nestjs/apollo';
@@ -88,8 +88,11 @@ const mailVariant1 = {
   subject: 'Subject 1',
   htmlContent: '<p>Content 1</p>',
   textContent: 'Content 1',
+  sameAsMail: false,
+  ownAttachments: false,
   letterLayoutId: null,
-  letterAppendixId: null,
+  // In the order the version lists them, whatever their names are.
+  attachments: [{ documentId: 'slip' }, { documentId: 'terms' }],
 };
 
 const letterVariant1 = {
@@ -99,8 +102,10 @@ const letterVariant1 = {
   subject: 'Brief 1',
   htmlContent: '<p>Brief 1</p>',
   textContent: null,
+  sameAsMail: false,
+  ownAttachments: false,
   letterLayoutId: 'layout-1',
-  letterAppendixId: 'doc-1',
+  attachments: [{ documentId: 'qr' }],
 };
 
 // Template 2 is written as a letter only.
@@ -111,8 +116,10 @@ const letterVariant2 = {
   subject: 'Brief 2',
   htmlContent: '<p>Brief 2</p>',
   textContent: null,
+  sameAsMail: false,
+  ownAttachments: false,
   letterLayoutId: null,
-  letterAppendixId: null,
+  attachments: [],
 };
 
 // What the letter of each template is printed on, as the list asks for it.
@@ -120,35 +127,42 @@ const letterDetails = [
   {
     templateId: mockTemplate1.id,
     letterLayout: { name: 'Briefpapier Verlag' },
-    letterAppendix: { title: null, filename: 'qr-rechnung' },
   },
-  { templateId: mockTemplate2.id, letterLayout: null, letterAppendix: null },
+  { templateId: mockTemplate2.id, letterLayout: null },
 ];
 
-const attachmentsInOrder = {
-  attachments: { select: { documentId: true }, orderBy: { position: 'asc' } },
+const documentNames: Record<
+  string,
+  { title: string | null; filename: string }
+> = {
+  slip: { title: 'Zahlschein', filename: 'zahlschein' },
+  terms: { title: null, filename: 'agb' },
+  qr: { title: 'QR-Rechnung', filename: 'qr-rechnung' },
 };
+
+// The versions as the list asks for their documents: by name.
+const versionDocuments = (variants: (typeof mailVariant1)[]) =>
+  variants.map(
+    ({ templateId, channel, sameAsMail, ownAttachments, attachments }) => ({
+      templateId,
+      channel,
+      sameAsMail,
+      ownAttachments,
+      attachments: attachments.map(({ documentId }) => ({
+        documentId,
+        document: documentNames[documentId],
+      })),
+    })
+  );
 
 const prismaServiceMock = {
   mailTemplateVariant: {
     findMany: vi.fn(async (args?: any): Promise<any[]> =>
-      args?.select?.letterLayout ?
-        letterDetails
+      args?.select?.letterLayout ? letterDetails
+      : args?.select?.attachments ?
+        versionDocuments([mailVariant1, letterVariant1, letterVariant2])
       : [mailVariant1, letterVariant1, letterVariant2]
     ),
-  },
-  mailTemplateAttachment: {
-    // In the order the template lists them, whatever their names are.
-    findMany: vi.fn(async (_args?: any) => [
-      {
-        mailTemplateId: mockTemplate1.id,
-        document: { title: 'Zahlschein', filename: 'zahlschein' },
-      },
-      {
-        mailTemplateId: mockTemplate1.id,
-        document: { title: null, filename: 'agb' },
-      },
-    ]),
   },
   subscriptionInterval: {
     findMany: vi.fn(async (_args?: any) => [
@@ -238,7 +252,7 @@ const mailTemplateServiceMock = {
     MailTemplateVariantDataloader,
     MailTemplateVariantSummaryDataloader,
     MailTemplateLetterDetailDataloader,
-    MailTemplateAttachmentNameDataloader,
+    MailTemplateAttachmentDataloader,
     MailTemplateMemberPlanDataloader,
     { provide: MailTemplateService, useValue: mailTemplateServiceMock },
     { provide: FeaturesService, useValue: featuresMock },
@@ -270,7 +284,7 @@ describe('MailTemplatesResolver', () => {
         MailTemplateVariantDataloader,
         MailTemplateVariantSummaryDataloader,
         MailTemplateLetterDetailDataloader,
-        MailTemplateAttachmentNameDataloader,
+        MailTemplateAttachmentDataloader,
         MailTemplateMemberPlanDataloader,
         { provide: PrismaClient, useValue: prismaServiceMock },
         { provide: MailContext, useValue: mailContextMock },
@@ -301,33 +315,69 @@ describe('MailTemplatesResolver', () => {
     expect(result[1].name).toEqual('Mock Template 2');
   });
 
-  // One join instead of one lookup per template for `attachmentIds`.
-  it('returns the templates with the ids of their attachments', async () => {
-    await resolver.mailTemplates();
+  describe('the documents a send carries', () => {
+    it('are those of the version of its channel, in their order', async () => {
+      await expect(
+        resolver.attachmentIds(mockTemplate1 as any, MailChannel.mail)
+      ).resolves.toEqual(['slip', 'terms']);
+      await expect(
+        resolver.attachmentIds(mockTemplate1 as any, MailChannel.letter)
+      ).resolves.toEqual(['qr']);
+    });
 
-    expect(prismaServiceMock.mailTemplate.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ include: attachmentsInOrder })
-    );
-  });
+    it('are none on a channel the template is not written for', async () => {
+      await expect(
+        resolver.attachmentIds(mockTemplate2 as any, MailChannel.mail)
+      ).resolves.toEqual([]);
+    });
 
-  it('resolves the attachment ids of a template in their order', async () => {
-    expect(
-      await resolver.attachmentIds({
-        ...mockTemplate1,
-        attachments: [{ documentId: 'terms' }, { documentId: 'contract' }],
-      } as any)
-    ).toEqual(['terms', 'contract']);
-  });
+    it("are the email's for a letter that says what the email says", async () => {
+      prismaServiceMock.mailTemplateVariant.findMany.mockResolvedValueOnce(
+        versionDocuments([
+          mailVariant1,
+          { ...letterVariant1, sameAsMail: true, attachments: [] },
+        ])
+      );
 
-  it('looks the attachments up for a template loaded without them', async () => {
-    prismaServiceMock.mailTemplate.findUnique.mockResolvedValueOnce({
-      ...mockTemplate1,
-      attachments: [{ documentId: 'contract' }],
-    } as any);
+      await expect(
+        resolver.attachmentIds(mockTemplate1 as any, MailChannel.letter)
+      ).resolves.toEqual(['slip', 'terms']);
+      await expect(
+        resolver.attachmentNames(mockTemplate1 as any, MailChannel.letter)
+      ).resolves.toEqual(['Zahlschein', 'agb']);
+    });
 
-    expect(await resolver.attachmentIds(mockTemplate1 as any)).toEqual([
-      'contract',
-    ]);
+    it('are read for many templates and both channels in one query', async () => {
+      prismaServiceMock.mailTemplateVariant.findMany.mockClear();
+
+      await Promise.all([
+        resolver.attachmentIds(mockTemplate1 as any, MailChannel.mail),
+        resolver.attachmentNames(mockTemplate1 as any, MailChannel.letter),
+        resolver.attachmentNames(mockTemplate2 as any, MailChannel.mail),
+      ]);
+
+      expect(
+        prismaServiceMock.mailTemplateVariant.findMany
+      ).toHaveBeenCalledTimes(1);
+      expect(
+        prismaServiceMock.mailTemplateVariant.findMany
+      ).toHaveBeenCalledWith({
+        where: { templateId: { in: [mockTemplate1.id, mockTemplate2.id] } },
+        select: {
+          templateId: true,
+          channel: true,
+          sameAsMail: true,
+          ownAttachments: true,
+          attachments: {
+            orderBy: { position: 'asc' },
+            select: {
+              documentId: true,
+              document: { select: { title: true, filename: true } },
+            },
+          },
+        },
+      });
+    });
   });
 
   // The list query deliberately omits htmlContent/textContent, so the edit view
@@ -337,7 +387,6 @@ describe('MailTemplatesResolver', () => {
 
     expect(prismaServiceMock.mailTemplate.findUnique).toHaveBeenCalledWith({
       where: { id: mockTemplate1.id },
-      include: attachmentsInOrder,
     });
     expect(result?.id).toEqual(mockTemplate1.id);
   });
@@ -348,28 +397,21 @@ describe('MailTemplatesResolver', () => {
       prismaServiceMock.subscriptionInterval.findMany.mockClear();
     });
 
-    it('names the stationery and the appendix of the letter version', async () => {
+    it('names the stationery of the letter version', async () => {
       await expect(
         resolver.letterLayoutName(mockTemplate1 as any)
       ).resolves.toBe('Briefpapier Verlag');
-      await expect(
-        resolver.letterAppendixName(mockTemplate1 as any)
-      ).resolves.toBe('qr-rechnung');
     });
 
-    it('leaves both empty for a letter on the default stationery without appendix', async () => {
+    it('leaves it empty for a letter on the default stationery', async () => {
       await expect(
         resolver.letterLayoutName(mockTemplate2 as any)
-      ).resolves.toBeNull();
-      await expect(
-        resolver.letterAppendixName(mockTemplate2 as any)
       ).resolves.toBeNull();
     });
 
     it('reads the letter details of many templates in one query', async () => {
       await Promise.all([
         resolver.letterLayoutName(mockTemplate1 as any),
-        resolver.letterAppendixName(mockTemplate1 as any),
         resolver.letterLayoutName(mockTemplate2 as any),
       ]);
 
@@ -386,7 +428,6 @@ describe('MailTemplatesResolver', () => {
         select: {
           templateId: true,
           letterLayout: { select: { name: true } },
-          letterAppendix: { select: { title: true, filename: true } },
         },
       });
     });
@@ -403,36 +444,16 @@ describe('MailTemplatesResolver', () => {
       );
     });
 
-    it('names the attachments of a template in their order', async () => {
+    it('names what the email attaches and what the letter prints, in their order', async () => {
       await expect(
-        resolver.attachmentNames(mockTemplate1 as any)
+        resolver.attachmentNames(mockTemplate1 as any, MailChannel.mail)
       ).resolves.toEqual(['Zahlschein', 'agb']);
       await expect(
-        resolver.attachmentNames(mockTemplate2 as any)
+        resolver.attachmentNames(mockTemplate1 as any, MailChannel.letter)
+      ).resolves.toEqual(['QR-Rechnung']);
+      await expect(
+        resolver.attachmentNames(mockTemplate2 as any, MailChannel.letter)
       ).resolves.toEqual([]);
-    });
-
-    it('reads the attachment names of many templates in one query', async () => {
-      prismaServiceMock.mailTemplateAttachment.findMany.mockClear();
-
-      await Promise.all([
-        resolver.attachmentNames(mockTemplate1 as any),
-        resolver.attachmentNames(mockTemplate2 as any),
-      ]);
-
-      expect(
-        prismaServiceMock.mailTemplateAttachment.findMany
-      ).toHaveBeenCalledTimes(1);
-      expect(
-        prismaServiceMock.mailTemplateAttachment.findMany
-      ).toHaveBeenCalledWith({
-        where: { mailTemplateId: { in: [mockTemplate1.id, mockTemplate2.id] } },
-        orderBy: { position: 'asc' },
-        select: {
-          mailTemplateId: true,
-          document: { select: { title: true, filename: true } },
-        },
-      });
     });
 
     it('reads the member plans of many templates in one query', async () => {
@@ -494,8 +515,8 @@ describe('MailTemplatesResolver', () => {
 
     it('hands the edit view every version, the email first', async () => {
       await expect(resolver.variants(mockTemplate1 as any)).resolves.toEqual([
-        mailVariant1,
-        letterVariant1,
+        { ...mailVariant1, attachmentIds: ['slip', 'terms'] },
+        { ...letterVariant1, attachmentIds: ['qr'] },
       ]);
     });
 
@@ -509,9 +530,6 @@ describe('MailTemplatesResolver', () => {
       await expect(resolver.letterLayoutId(mockTemplate1 as any)).resolves.toBe(
         'layout-1'
       );
-      await expect(
-        resolver.letterAppendixId(mockTemplate1 as any)
-      ).resolves.toBe('doc-1');
       // No email version: nothing to show, but the field stays non-null.
       await expect(resolver.htmlContent(mockTemplate2 as any)).resolves.toBe(
         ''
@@ -529,9 +547,13 @@ describe('MailTemplatesResolver', () => {
     const input = {
       name: 'New',
       variants: [
-        { channel: MailChannel.mail, subject: 'Hi', htmlContent: '<p>Hi</p>' },
+        {
+          channel: MailChannel.mail,
+          subject: 'Hi',
+          htmlContent: '<p>Hi</p>',
+          attachmentIds: ['contract'],
+        },
       ],
-      attachmentIds: ['contract'],
     };
 
     await resolver.createMailTemplate(input);
@@ -545,7 +567,6 @@ describe('MailTemplatesResolver', () => {
     const input = {
       name: 'Changed',
       variants: [],
-      attachmentIds: ['contract'],
     };
 
     await resolver.updateMailTemplate(mockTemplate1.id, input);
@@ -623,6 +644,31 @@ describe('MailTemplatesResolver', () => {
       html: '<p>Hi</p>',
     });
     expect(result).toEqual({ pdf: 'cGRm' });
+  });
+
+  it('attaches the documents chosen on the draft to the mail preview', async () => {
+    const attachments = [{ filename: 'Vertrag.pdf', pdf: 'cGRm' }];
+    mailTemplateServiceMock.preview.mockResolvedValueOnce({
+      subject: 's',
+      html: 'h',
+      text: undefined,
+      attachments,
+    } as any);
+
+    const result = await resolver.mailTemplatePreview(
+      { type: AuthSessionType.User, user: { id: 'editor-1' } } as any,
+      {
+        contextId: 'renewal',
+        subject: 's',
+        htmlContent: '<p>Hi</p>',
+        attachmentIds: ['contract'],
+      }
+    );
+
+    expect(mailTemplateServiceMock.preview).toHaveBeenCalledWith(
+      expect.objectContaining({ attachmentIds: ['contract'] })
+    );
+    expect(result.attachments).toEqual(attachments);
   });
 
   it('prints the attachments chosen on the draft in the letter preview', async () => {

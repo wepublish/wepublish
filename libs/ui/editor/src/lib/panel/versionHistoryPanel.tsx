@@ -23,6 +23,7 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MdHistory, MdPerson, MdRestore, MdVisibility } from 'react-icons/md';
 
+import { initialsOf } from '../atoms/initials';
 import { StatePill, stateTextColors } from '../atoms/statePill';
 import {
   DRAWER_WIDTHS,
@@ -61,15 +62,6 @@ export function getAuthorName(author?: VersionHistoryAuthor | null) {
   }
 
   return [author.firstName, author.name].filter(Boolean).join(' ') || null;
-}
-
-function getAuthorInitials(name: string) {
-  return name
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map(part => part[0]?.toUpperCase())
-    .join('');
 }
 
 export type RevisionState =
@@ -508,7 +500,7 @@ export function VersionHistory({
                             }}
                           >
                             {authorName ?
-                              getAuthorInitials(authorName)
+                              initialsOf(authorName)
                             : <MdPerson size={12} />}
                           </Avatar>
 

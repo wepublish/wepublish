@@ -21,6 +21,7 @@ export const PaywallEditForm = ({ id }: PaywallEditFormProps) => {
   const [updatePaywall] = useMutation(UpdatePaywallDocument);
   const paywall = useEditForm(paywallView, {
     title: 'paywall.form.editTitle',
+    collab: { resource: 'paywall', id },
     load,
     save: values =>
       updatePaywall({ variables: toUpdatePaywallVariables(id, values) }),

@@ -1,4 +1,5 @@
 import { enrichTemplateData, renderTemplate } from '@wepublish/template/api';
+import { StandardFontEmbedder, StandardFonts } from 'pdf-lib';
 import { countryName } from './letter-recipient';
 import {
   LetterAddress,
@@ -7,11 +8,9 @@ import {
 
 export interface LetterTemplateContent {
   htmlContent: string;
-  /** Uploaded pdf (e.g. a static QR-bill) printed after the letter pages. */
-  letterAppendixId?: string | null;
   /**
-   * Word documents filled in with the letter's data and printed after its
-   * pages, before the appendix.
+   * Uploaded documents printed after the letter's pages, in this order: a
+   * Word document filled in with the letter's data, a pdf as it is.
    */
   attachmentIds?: string[] | null;
 }
@@ -111,16 +110,124 @@ export function extractLetterBody(html: string): string {
   return (match ? match[1] : html).trim();
 }
 
+/**
+ * How wide a line of the address may get: the window's 85.5mm, less a margin
+ * for a renderer whose font runs a little wider than the one measured here.
+ */
+const ADDRESS_LINE_WIDTH_MM = 82;
+
+const ADDRESS_FONT_SIZE_PT = 11;
+
+/** Pingen (Swiss Post) reads six address lines at most. */
+export const ADDRESS_MAX_LINES = 6;
+
+// The sheet is set in Helvetica; the renderers print it in a face of the same
+// widths (Gotenberg: Liberation Sans, measured to within 0.3mm on a line).
+const addressFont = StandardFontEmbedder.for(
+  // pdf-lib's own enum of the same names; the embedder's is not exported.
+  StandardFonts.Helvetica as unknown as Parameters<
+    typeof StandardFontEmbedder.for
+  >[0]
+);
+
+const WIDEST_LETTER_PT = addressFont.widthOfTextAtSize(
+  'M',
+  ADDRESS_FONT_SIZE_PT
+);
+
+function letterWidthPt(letter: string): number {
+  try {
+    return addressFont.widthOfTextAtSize(letter, ADDRESS_FONT_SIZE_PT);
+  } catch {
+    // Not a letter of the font's own alphabet: count it as a wide one, so a
+    // line is broken too early rather than too late.
+    return WIDEST_LETTER_PT;
+  }
+}
+
+function addressWidthMm(text: string): number {
+  let width = 0;
+
+  for (const letter of text) {
+    width += letterWidthPt(letter);
+  }
+
+  return (width * 25.4) / 72;
+}
+
+const fitsAddressLine = (text: string) =>
+  addressWidthMm(text) <= ADDRESS_LINE_WIDTH_MM;
+
+/**
+ * Breaks a text between words into lines the address window holds, two at
+ * most; what a second line cannot hold is cut.
+ */
+function wrapAddressText(text: string | undefined): string[] {
+  const lines: string[] = [];
+  let line = '';
+
+  for (const word of (text ?? '').split(/\s+/).filter(Boolean)) {
+    if (line && fitsAddressLine(`${line} ${word}`)) {
+      line = `${line} ${word}`;
+      continue;
+    }
+
+    if (line) {
+      lines.push(line);
+    }
+
+    line = '';
+
+    // A word wider than the window is broken where the line is full.
+    for (const letter of word) {
+      if (line && !fitsAddressLine(line + letter)) {
+        lines.push(line);
+        line = '';
+      }
+
+      line += letter;
+    }
+  }
+
+  if (line) {
+    lines.push(line);
+  }
+
+  return lines.slice(0, 2);
+}
+
+/**
+ * The lines of the address window, in the order the post reads them: who,
+ * what says more about them, street, P.O. box, postcode and town, country.
+ * An address that would run to more lines than pingen takes gives up what the
+ * post needs least: the P.O. box when there is a street to deliver to, then
+ * the addition, last line first.
+ */
 export function formatAddressLines(address: LetterAddress): string[] {
   const street = [address.street, address.number].filter(Boolean).join(' ');
+  const name = wrapAddressText(address.name);
+  let addition = wrapAddressText(address.addition);
+  let pobox = address.pobox?.trim() ?? '';
 
-  return [
-    address.name,
-    address.pobox ?? '',
-    street,
-    `${address.zip} ${address.city}`,
-    countryName(address.country),
-  ].filter(line => line.trim().length > 0);
+  const lines = () =>
+    [
+      ...name,
+      ...addition,
+      street,
+      pobox,
+      `${address.zip} ${address.city}`,
+      countryName(address.country),
+    ].filter(line => line.trim().length > 0);
+
+  if (lines().length > ADDRESS_MAX_LINES && street && pobox) {
+    pobox = '';
+  }
+
+  while (lines().length > ADDRESS_MAX_LINES && addition.length) {
+    addition = addition.slice(0, -1);
+  }
+
+  return lines();
 }
 
 /**
@@ -163,6 +270,13 @@ export function composeLetter({
     addressPosition === 'right' ?
       ADDRESS_WINDOW_RIGHT_MM
     : ADDRESS_WINDOW_LEFT_MM;
+
+  const addressLines = formatAddressLines(recipient);
+  // Five lines of 11pt fill the zone's height; a sixth only fits smaller.
+  const addressType =
+    addressLines.length > 5 ?
+      { fontSize: 10, lineHeight: 1.15 }
+    : { fontSize: 11, lineHeight: 1.25 };
 
   const headerHeight = layout ? clampBandHeight(layout.headerHeightMm) : 0;
   const footerHeight = layout ? clampBandHeight(layout.footerHeightMm) : 0;
@@ -213,9 +327,8 @@ export function composeLetter({
     width: ${ADDRESS_WINDOW_WIDTH_MM}mm;
     height: ${ADDRESS_WINDOW_HEIGHT_MM}mm;
     overflow: hidden;
-    font-size: 11pt;
-    /* Five address lines still have to fit into the zone's height. */
-    line-height: 1.25;
+    font-size: ${addressType.fontSize}pt;
+    line-height: ${addressType.lineHeight};
   }
   .content {
     /* The header spacer already pushes the first page down by its share. */
@@ -237,9 +350,7 @@ ${header === null ? '' : `<div class="letter-header">${header}</div>\n`}${
     footer === null ? '' : `<div class="letter-footer">${footer}</div>\n`
   }<div class="sheet">
   <div class="address-window">
-    ${formatAddressLines(recipient)
-      .map(line => `<div>${escapeHtml(line)}</div>`)
-      .join('\n    ')}
+    ${addressLines.map(line => `<div>${escapeHtml(line)}</div>`).join('\n    ')}
   </div>
   <table class="flow">
     <thead><tr><td style="height: ${headerSpace}mm"></td></tr></thead>

@@ -70,15 +70,20 @@ export class DocumentUploadService {
     // after the media server had already dropped the file.
     const attachments = await this.prisma.mailTemplateAttachment.findMany({
       where: { documentId },
-      select: { mailTemplate: { select: { name: true } } },
-      orderBy: { mailTemplate: { name: 'asc' } },
+      select: { variant: { select: { template: { select: { name: true } } } } },
+      orderBy: { variant: { template: { name: 'asc' } } },
     });
 
     if (attachments.length) {
+      // The email and the letter of one template may both carry it.
+      const templates = [
+        ...new Set(attachments.map(({ variant }) => variant.template.name)),
+      ];
+
       throw new BadRequestException(
-        `This document is attached to the mail templates ${attachments
-          .map(({ mailTemplate }) => mailTemplate.name)
-          .join(', ')}. Remove it there before deleting it.`
+        `This document is attached to the mail templates ${templates.join(
+          ', '
+        )}. Remove it there before deleting it.`
       );
     }
 

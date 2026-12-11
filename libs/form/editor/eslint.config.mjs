@@ -84,6 +84,12 @@ export default [
     },
   },
   {
+    files: ['src/lib/collab/draft-binding.ts'],
+    rules: {
+      'no-restricted-syntax': 'off',
+    },
+  },
+  {
     files: ['**/*.ts', '**/*.tsx'],
     rules: reactCompilerRules('error'),
   },

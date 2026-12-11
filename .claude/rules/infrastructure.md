@@ -30,12 +30,12 @@ paths:
 ## Containerization
 
 - **Docker** for local development (`docker-compose.yml`)
-- Multi-stage Dockerfile for all production builds (API, editor, website, media, migration)
+- Multi-stage Dockerfile for all production builds (API, editor, website, media, collab, migration)
 - **MinIO** as S3-compatible object storage for media in local dev
 
-### Runtime dependencies of api, media and editor
+### Runtime dependencies of api, media, collab and editor
 
-pnpm workspace. `apps/api-example`, `apps/media`, `apps/editor` and
+pnpm workspace. `apps/api-example`, `apps/media`, `apps/collab`, `apps/editor` and
 `docker/migration` are the only workspace packages besides the root.
 `docker/migration` holds the runtime dependencies of the migration image
 (`prisma migrate deploy`, seed, changelog sync), and the image ships its
@@ -53,13 +53,44 @@ image boots with `Cannot find module`. Each image build fails fast on that:
 missing and unused entries — a listed peer of a loaded package counts as used,
 which is how lazily loaded optional peers pass (run it locally the same way:
 `node docker/check-runtime-deps.js dist/apps/<app> apps/<app>/package.json`;
-its spec runs with `node --test docker/check-runtime-deps.spec.js`). It only counts double-quoted
+its specs run with `pnpm nx test docker-scripts`; `docker/app-images.spec.js` fails when a workspace app has no base-image manifest `COPY` or no check-runtime-deps line, or when collab is built anywhere but master). It only counts double-quoted
 `require("…")` / `import("…")`, which is how webpack and vite emit externals;
 single-quoted ones are third-party code inlined into the bundle, like
 node-fetch's optional `require('encoding')`. The API's Prisma client is generated inside the deploy
 directory (`prisma generate` resolves `@prisma/client` from the schema's
 location), and pnpm 12.9's unreferenced `.pnpm/@` / `.pnpm/@<scope>` copies are
 deleted after each deploy.
+
+## Collab server (`apps/collab`)
+
+The websocket server for collaborative form editing, **one per environment,
+shared by all tenants** (chart `helm/charts/wepublish-collab`, image
+`ghcr.io/wepublish/collab:master`, built on master only). It has no database:
+it authenticates every connection (and rechecks every 60 s) by calling the
+tenant's API GraphQL with the client's token. Its config is `API_URL`, a
+template whose `{tenant}` is replaced by the path's tenant (e.g.
+`http://{tenant}-app-wepublish-api`, no `/v1`), plus the Sentry vars; missing or
+non-http(s) fails boot. There is no tenant list: the segment must match
+`^[a-z0-9][a-z0-9-]{0,62}$` (it becomes a hostname), and an API answering 404 or
+a host that does not resolve closes the socket with 4404. A new tenant needs no
+collab change.
+
+The server listens at `/<tenant>/v1/collab?room=<resource>[:<id>]`. Each app's
+`COLLAB_URL` (in the `wepublish` chart's `deployment.env`, reaching the browser
+as `collabURL`) is `wss://<collab host>/<tenant>`. Rooms, and the per-user and
+per-tenant limits, are keyed by tenant.
+
+**Exactly one pod.** Rooms live in memory, so two pods would split a room
+without any error. The chart hard-codes `replicas: 1` with a `Recreate`
+strategy (a rolling update would briefly run two); scaling out needs a shared
+transport first. A deploy drops every connection, and the clients reconnect.
+
+**Idle timeouts.** The chart's `Ingress` gets ingress-nginx
+`proxy-read-timeout`/`proxy-send-timeout` of 3600 s (the default 60 s would cut
+quiet sockets), and its OpenShift `Route` gets
+`haproxy.router.openshift.io/timeout: 1h` (the router default is 30 s). Values
+in `routing.*.annotations` override these. The server's 30 s ping keeps a
+socket alive either way.
 
 ## Dragonfly (shared cache)
 

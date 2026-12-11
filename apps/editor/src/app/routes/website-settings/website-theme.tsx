@@ -54,6 +54,7 @@ export const WebsiteTheme = () => {
 
   const websiteTheme = useSingletonForm(websiteThemeView, {
     title: 'websiteSettings.theme.title',
+    collab: { resource: 'websiteTheme' },
     closePath: '/settings/website',
     headerActions: <WebsiteThemeTransfer websiteFonts={websiteFonts} />,
     load,

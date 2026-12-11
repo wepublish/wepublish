@@ -104,6 +104,7 @@ function EditView({
 }) {
   const demo = useEditForm(demoView, {
     title: 'demo.titleEdit',
+    collab: false,
     writePermissions,
     successToast,
     load: async () => stored,
@@ -116,6 +117,7 @@ function EditView({
 function SingletonView({ save }: { save: Save }) {
   const demo = useSingletonForm(demoView, {
     title: 'demo.settings',
+    collab: false,
     load: async () => stored,
     save,
   });
