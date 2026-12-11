@@ -297,7 +297,10 @@ describe('WebhookAdminService', () => {
       expect(endpoint.eventTypes).toEqual(['article.published']);
     });
 
-    it('stops at twenty endpoints', async () => {
+    // Every Zap of an integration is an endpoint of its own.
+    it('stops at fifty endpoints', async () => {
+      expect(DEFAULT_MAX_ENDPOINTS).toBe(50);
+
       for (let count = 0; count < DEFAULT_MAX_ENDPOINTS; count++) {
         await create();
       }

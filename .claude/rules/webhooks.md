@@ -244,7 +244,7 @@ written and nothing is sent.
   host of `WEBSITE_URL`.
 - The editor area is `apps/editor/src/app/routes/webhooks/`; the receiver
   guide is [docs/webhooks/README.md](../../docs/webhooks/README.md).
-| `WEBHOOK_MAX_ENDPOINTS` | 20 | Endpoints per instance |
+| `WEBHOOK_MAX_ENDPOINTS` | 50 | Endpoints per instance; every Zap of the Zapier app is one |
 | `WEBHOOK_ALLOW_PRIVATE_TARGETS` | off | `true` lets http and private addresses through, for tests and e2e; only honoured where `APP_ENVIRONMENT` is `local`, `review` or `development` |
 | `WEBHOOK_STORAGE` | Postgres | `memory` keeps everything in the process: for specs that boot the app without a database, never for a deployment |
 | `APP_SECRET_KEY` | unset | Seals the signing secrets (shared with the integration credentials) |
