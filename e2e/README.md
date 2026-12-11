@@ -159,7 +159,14 @@ Proves a tenant renders 1:1 after a migration (Next.js → TanStack Start):
 contract of what gets compared) at the MUI breakpoints 375–1920px and diffs
 them against a named baseline set (`E2E_SCREENSHOT_DIR`, gitignored), plus the
 homepage with the navigation paper (the burger menu) open. Each page is scrolled
-through first so lazy images are loaded.
+through first so lazy images are loaded, then captured once the DOM has been
+quiet for a second. Widgets that render differently on every load (a random ad
+fill, a random tab, an animated GIF) are listed as CSS selectors under `mask`
+in the urls file and painted over in both captures; every other pixel counts.
+`waitMs` in the urls file makes every capture wait until the page is that old
+(a banner the CMS shows after a delay).
+`pinRandom: true` makes `Math.random()` return 0 in both captures, for a page
+that picks what it shows at random (and changes its height with it).
 
 ```sh
 pnpm tsx e2e/visual/discover.ts tsri --environment production      # record the url list

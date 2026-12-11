@@ -7,7 +7,7 @@ import { Given, Then, When } from './fixtures';
 // Chromium cannot capture beyond ~16384px; taller pages are clipped to this.
 const maxHeight = 15_000;
 
-const settle = async (page: Page) => {
+const settle = async (page: Page, waitMs = 0) => {
   await page
     .waitForLoadState('networkidle', { timeout: 15_000 })
     .catch(() => undefined);
@@ -30,10 +30,59 @@ const settle = async (page: Page) => {
       { timeout: 15_000 }
     )
     .catch(() => undefined);
-  await page.waitForTimeout(250);
+  const age = await page.evaluate(() => performance.now());
+
+  if (age < waitMs) {
+    await page.waitForTimeout(waitMs - age);
+  }
+
+  await page.evaluate(
+    () =>
+      new Promise<void>(resolve => {
+        const done = () => {
+          observer.disconnect();
+          clearTimeout(quiet);
+          clearTimeout(deadline);
+          resolve();
+        };
+        const observer = new MutationObserver(() => {
+          clearTimeout(quiet);
+          quiet = setTimeout(done, 1000);
+        });
+        let quiet = setTimeout(done, 1000);
+        const deadline = setTimeout(done, 10_000);
+
+        observer.observe(document.body, {
+          subtree: true,
+          childList: true,
+          attributes: true,
+          characterData: true,
+        });
+      })
+  );
 };
 
-const matchesScreenshot = async (page: Page, path: string) => {
+const pinRandom = async (page: Page, recorded?: RecordedPages) => {
+  if (recorded?.pinRandom) {
+    await page.addInitScript(() => {
+      Math.random = () => 0;
+    });
+  }
+};
+
+const recordedPages = (): RecordedPages | undefined => {
+  const file = urlsFile(target.app);
+
+  return existsSync(file) ?
+      (JSON.parse(readFileSync(file, 'utf8')) as RecordedPages)
+    : undefined;
+};
+
+const matchesScreenshot = async (
+  page: Page,
+  path: string,
+  mask: string[] = []
+) => {
   const width = await page.evaluate(() => window.innerWidth);
   const height = await page.evaluate(
     () => document.documentElement.scrollHeight
@@ -43,6 +92,7 @@ const matchesScreenshot = async (page: Page, path: string) => {
     .soft(page)
     .toHaveScreenshot(screenshotName(target.app, width, path), {
       fullPage: true,
+      mask: mask.map(selector => page.locator(selector)),
       ...(height > maxHeight && {
         clip: { x: 0, y: 0, width, height: maxHeight },
       }),
@@ -57,15 +107,17 @@ Given('a viewport {int}px wide', async ({ page }, width: number) => {
 Then(
   'every recorded page matches its screenshot',
   async ({ page, $testInfo }) => {
-    const file = urlsFile(target.app);
+    const recorded = recordedPages();
 
-    if (!existsSync(file)) {
+    if (!recorded) {
       throw new Error(
-        `${file} does not exist: record the pages first with "pnpm tsx e2e/visual/discover.ts ${target.app} --environment production".`
+        `${urlsFile(target.app)} does not exist: record the pages first with "pnpm tsx e2e/visual/discover.ts ${target.app} --environment production".`
       );
     }
 
-    const { pages } = JSON.parse(readFileSync(file, 'utf8')) as RecordedPages;
+    const { pages, mask, waitMs } = recorded;
+
+    await pinRandom(page, recorded);
 
     $testInfo.setTimeout(pages.length * 60_000);
 
@@ -73,9 +125,9 @@ Then(
       const started = Date.now();
 
       await page.goto(path);
-      await settle(page);
+      await settle(page, waitMs);
 
-      await matchesScreenshot(page, path);
+      await matchesScreenshot(page, path, mask);
 
       console.log(`[visual] ${path} ${Date.now() - started}ms`);
     }
@@ -83,8 +135,11 @@ Then(
 );
 
 When('I open the navigation paper on the homepage', async ({ page }) => {
+  const recorded = recordedPages();
+
+  await pinRandom(page, recorded);
   await page.goto('/');
-  await settle(page);
+  await settle(page, recorded?.waitMs);
 
   const toggle = page
     .locator('button[aria-label="Menu" i]')
@@ -98,5 +153,5 @@ When('I open the navigation paper on the homepage', async ({ page }) => {
 });
 
 Then('the navigation paper matches its screenshot', async ({ page }) => {
-  await matchesScreenshot(page, '/navigation-paper');
+  await matchesScreenshot(page, '/navigation-paper', recordedPages()?.mask);
 });

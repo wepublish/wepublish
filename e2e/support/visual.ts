@@ -1,6 +1,5 @@
 import { join } from 'node:path';
 
-
 export type RecordedPage = {
   path: string;
   kind: 'home' | 'nav' | 'article' | 'article-id';
@@ -11,6 +10,9 @@ export type RecordedPages = {
   source: string;
   discoveredAt: string;
   pages: RecordedPage[];
+  mask?: string[];
+  waitMs?: number;
+  pinRandom?: boolean;
 };
 
 export type NavigationLink =

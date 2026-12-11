@@ -25,6 +25,7 @@ const blockedDomains = [
   'hotjar.io',
   'plausible.io',
   'matomo.cloud',
+  'bildwurf.ch',
 ];
 
 /** Chromium launch arg that makes the domains (and subdomains) unresolvable. */
