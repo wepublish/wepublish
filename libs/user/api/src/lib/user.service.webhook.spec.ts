@@ -1,7 +1,10 @@
 import type { Mock } from 'vitest';
 import { Test } from '@nestjs/testing';
 import { PrismaClient } from '@prisma/client';
-import { SessionCacheInvalidator } from '@wepublish/authentication/api';
+import {
+  AuthenticationService,
+  SessionCacheInvalidator,
+} from '@wepublish/authentication/api';
 import { PublicContentCacheInvalidator } from '@wepublish/public-content-cache/api';
 import { MailContext, MailchimpContactService } from '@wepublish/mail/api';
 import { WebhookSender } from '@wepublish/webhook/api';
@@ -57,6 +60,7 @@ describe('UserService webhooks', () => {
         },
         { provide: MailchimpContactService, useValue: {} },
         { provide: UserDataloaderService, useValue: { prime: vi.fn() } },
+        { provide: AuthenticationService, useValue: {} },
         { provide: SessionCacheInvalidator, useValue: {} },
         { provide: PublicContentCacheInvalidator, useValue: {} },
         { provide: WebhookSender, useValue: { dispatch, prisma: {} } },

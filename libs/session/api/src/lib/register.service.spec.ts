@@ -24,6 +24,8 @@ describe('RegisterService', () => {
       expect.objectContaining({ email: 'reader@example.com', roleIDs: [] }),
       'signup'
     );
-    expect(createUserSession).toHaveBeenCalledWith(user);
+    expect(createUserSession).toHaveBeenCalledWith(user, {
+      origin: 'register',
+    });
   });
 });
