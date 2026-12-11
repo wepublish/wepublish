@@ -15,6 +15,10 @@ describe('articles of a language', () => {
     });
   });
 
+  it('finds the English articles by their tag', () => {
+    expect(languageTagVariables('en').tag).toBe('en');
+  });
+
   it('takes German without a language in the address', () => {
     expect(languageTagVariables('default').tag).toBe('de');
     expect(languageTagVariables(undefined).tag).toBe('de');

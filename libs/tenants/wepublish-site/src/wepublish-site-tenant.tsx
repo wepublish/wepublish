@@ -19,6 +19,7 @@ import { WepTenantGlobalStyles } from './components/wep-tenant-global-styles';
 import { WepTitleBlock } from './components/wep-title-block';
 import { formatDate, formatDateRange } from './date-format';
 import deOverriden from './locales/deOverriden.json';
+import enOverriden from './locales/enOverriden.json';
 import frOverriden from './locales/frOverriden.json';
 import theme from './theme';
 
@@ -50,7 +51,7 @@ export const wepublishSiteTenant: WebsiteTenantConfig = {
   blockStyles: Object.values(WepBlockStyles),
   translations: {
     lng: 'de',
-    overrides: { de: deOverriden, fr: frOverriden },
+    overrides: { de: deOverriden, fr: frOverriden, en: enOverriden },
   },
   dateLocale: de,
   GlobalStyles: WepTenantGlobalStyles,

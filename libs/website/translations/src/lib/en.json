@@ -1,0 +1,555 @@
+{
+  "navbar": {
+    "subscribe": "Member werden",
+    "unpaid": "Offene",
+    "invoice": "Rechnung",
+    "myAccount": "Mein Konto",
+    "logout": "Logout",
+    "login": "Login",
+    "backToProfile": "Zurück zum Profil",
+    "profile": "Profil"
+  },
+  "banner": {
+    "close": "Banner schliessen"
+  },
+  "paywall": {
+    "subscribe": "Abonnent*in werden",
+    "login": "Login"
+  },
+  "paymentAmountPicker": {
+    "manual": "Manuell"
+  },
+  "teaser": {
+    "author": {
+      "text": "Von {authors}",
+      "seperator": ", ",
+      "lastSeperator": ", "
+    },
+    "meta": {
+      "seperator": " | "
+    },
+    "ariaLabel": "{hasTitle, select, true {{title}. } other {}}{hasLead, select, true {{lead}. } other {}}{hasAuthors, select, true {Von {authors}} other {}}"
+  },
+  "subscribe": {
+    "sessionExpired": "Deine Sitzung ist abgelaufen. Bitte melde dich erneut an oder gib deine Angaben ein.",
+    "memberplan": {
+      "price": "{offerAmountMin, select, 0 {Gratis} other {{offerExactAmount, select, true {} other {Ab }}{offerPrice} {offerPeriodicity, select, lifetime {einmalig} other {{extendable, select, true {{offerPeriodicity, select, monthly {pro Monat} quarterly {pro Quartal} biannual {pro Halbjahr} yearly {pro Jahr} biennial {pro 2 Jahre} other {}}} other {}}}}}}",
+      "offerPrice": "{amountMin, select, 0 {Gratis} other {{exactAmount, select, true {} other {Ab }}{periodPrice} {periodicity, select, monthly {pro Monat} quarterly {pro Quartal} biannual {pro Halbjahr} yearly {pro Jahr} biennial {pro 2 Jahre} lifetime {einmalig} other {}}}}",
+      "amountMin": "Mindestens {amount}",
+      "periodicityUnavailable": "Für dieses Zahlungsintervall nicht verfügbar"
+    },
+    "periodicity": "Zahlungsintervall",
+    "continuation": "Nach {afterFirstPaymentPeriod} {formattedAmount} {renewalPeriodL}.",
+    "cancellable": "Jederzeit kündbar",
+    "captcha": "Captcha",
+    "chooseSubscription": "Abo wählen",
+    "choosePaymentMethod": "Zahlungsmethode wählen",
+    "greeting": "Hallo {name}, willkommen zurück!",
+    "spamProtection": "Spam-Schutz",
+    "upgrade": {
+      "infoTitle": "Dein Upgrade",
+      "info": "Mach jetzt ein Upgrade von deinem {oldMemberPlan} auf das {newMemberPlan}. <bold>Dein Restguthaben von {discount} bei deinem {oldMemberPlan} wird Dir dabei angerechnet.</bold> Weiter unten siehst du Deinen noch zu zahlenden Upgrade-Preis für den Wechsel zum {newMemberPlan}.",
+      "button": "Jetzt für {formattedAmount} auf {memberPlan} upgraden"
+    },
+    "support": {
+      "subscribeForPeriod": "Ich unterstütze {siteTitle} {monthlyAmount, select, 0 {gratis} other {{renewalPeriodL} mit {formattedAmount}}}",
+      "payForPeriod": "Ich unterstütze {siteTitle} {monthlyAmount, select, 0 {gratis} other {{paymentPeriodL} mit {formattedAmount}}}",
+      "pay": "Ich unterstütze {siteTitle} {monthlyAmount, select, 0 {gratis} other {mit {formattedAmount}}}"
+    },
+    "button": {
+      "subscribeForPeriod": "{monthlyAmount, select, 0 {Gratis} other {{renewalPeriod} für {formattedAmount}}} {productType, select, Donation {spenden} other {abonnieren}}",
+      "payForPeriod": "{monthlyAmount, select, 0 {Gratis} other {{paymentPeriod} für {formattedAmount}}} {productType, select, Donation {spenden} other {abonnieren}}",
+      "pay": "{monthlyAmount, select, 0 {Gratis} other {Für {formattedAmount}}} {productType, select, Donation {spenden} other {abonnieren}}"
+    },
+    "transactionFee": {
+      "label": "Ja, ich will die Bearbeitungsgebühren von 2% übernehmen und damit {siteTitle} zusätzlich unterstützen."
+    },
+    "discountCode": {
+      "discountApplied": "{discountPercent}% Rabatt angewendet",
+      "invalid": "Rabattcode ungültig",
+      "label": "Rabattcode"
+    },
+    "goodie": {
+      "title": "Goodie wählen",
+      "none": "Kein Goodie",
+      "soldOut": "Dieses Goodie ist leider ausverkauft. Bitte wähle ein anderes."
+    },
+    "errors": {
+      "amountBelowMin": "Betrag kleiner wie der Mindestbetrag.",
+      "memberPlanUnavailableForPeriodicity": "Dieser Abo-Plan ist für dieses Zahlungsintervall nicht verfügbar."
+    },
+    "warning": {
+      "confirmationTitle": "Bist du dir sicher?",
+      "openInvoices": "Du hast bereits schon ein Abo mit offenen Rechnungen. Du kannst deine offenen Rechnungen in deinem <Link href=\"/profile\">Profil</Link> anschauen.",
+      "alreadyHasSubscription": "Du hast dieses Abo schon, bist du dir sicher? Du kannst deine Abos in deinem <Link href=\"/profile\">Profil</Link> anschauen."
+    },
+    "giftCodeRedemption": {
+      "link": "Willst du ein Geschenkabo einlösen? Hier klicken."
+    }
+  },
+  "login": {
+    "email": "Email",
+    "password": "Passwort",
+    "loginWithLink": "Mit Link einloggen",
+    "loginWithPassword": "Mit Passwort einloggen",
+    "loginLinkSent": "Login-Link versendet",
+    "requestNewLinkIn": "Neuer Link in {seconds} s",
+    "submit": "Einloggen",
+    "useLinkInstead": "Stattdessen Login-Link per E-Mail",
+    "verifyingCredentials": "Einen Moment bitte, die eingegebenen Anmeldedaten werden überprüft...",
+    "alertLoginLinkSent": "Falls ein Account unter der Email \"{email}\" besteht, sollte bald ein Login-Link in deinem Email Postfach sein. Dies kann einen Moment dauern. Bitte prüfe auch deinen Spam-Ordner. Falls keine Email ankommt, kannst du in einer Minute einen neuen Link anfordern.",
+    "impersonation": {
+      "active": "Du bist als {name} angemeldet (We.Publish-Support: {supporter}).",
+      "end": "Beenden"
+    },
+    "totp": {
+      "code": "Bestätigungscode (2FA)",
+      "emailLoginDisabled": "Login per E-Mail-Link ist für dieses Konto nicht verfügbar. Falls ein Konto mit dieser Adresse existiert, melde dich bitte mit Passwort und Bestätigungscode an.",
+      "verifyTitle": "Zwei-Faktor-Authentifizierung",
+      "verifyDescription": "Bitte gib den 6-stelligen Code aus deiner Authenticator-App ein.",
+      "verify": "Bestätigen",
+      "invalidCode": "Ungültiger Code. Bitte versuche es erneut."
+    }
+  },
+  "newsletter": {
+    "back": "Zurück",
+    "next": "Weiter",
+    "submit": "Abschliessen",
+    "noInterestSelected": "Bitte wähle mindestens einen Newsletter aus."
+  },
+  "crowdfunding": {
+    "goal": "{type, select, Revenue {Bereits <bold>{revenue}</bold> finanziert} other {Bereits <bold>{subscriptions, number}</bold> {subscriptions, plural, =1 {Person} other {Personen}} abonniert}}"
+  },
+  "image": {
+    "caption": "{caption} {source, select, EMPTY {} other {<ImageSource>(Bild: {source})</ImageSource>}}"
+  },
+  "subscription": {
+    "renewPaymentMethod": "Bestehende Zahlungsmethode aktualisieren",
+    "renewPaymentMethodHint": "z.B. eine neue Karte hinterlegen",
+    "renewPaymentMethodTitle": "Bestehende Zahlungsmethode aktualisieren",
+    "renewPaymentMethodConfirmation": "Du bestätigst {paymentMethod} neu, zum Beispiel mit einer neuen Karte oder einem neuen TWINT-Konto. Bis dahin bleibt die bisherige Hinterlegung aktiv.",
+    "paymentMethod": "Zahlungsmethode: {paymentMethod}",
+    "changePaymentMethod": "Zahlungsmethode anpassen",
+    "changePaymentMethodTitle": "Zahlungsmethode anpassen",
+    "changePaymentMethodCurrent": "Aktuelle Zahlungsmethode: <strong>{paymentMethod}</strong>",
+    "changePaymentMethodChoose": "Zahlungsmethode ändern auf:",
+    "changePaymentMethodNew": "Zahlungsmethode ändern auf: <strong>{paymentMethod}</strong>",
+    "changePaymentMethodSubmit": "Weiter",
+    "changePaymentMethodOpenInvoice": "Die offene Rechnung über {amount} bezahlst du mit der neuen Zahlungsmethode. Erst danach wird sie für dein {type, select, Donation {Spende} other {Abo}} übernommen.",
+    "changePaymentMethodAuthorization": "Eine Online-Zahlungsmethode bestätigst du einmal beim Zahlungsanbieter. Dafür kann ein Betrag von {amount} reserviert werden, der dir nie belastet wird. Bis dahin bleibt deine bisherige Zahlungsmethode aktiv.",
+    "paymentMethodChangePending": "Wechsel zu {paymentMethod} ausstehend: {kind, select, invoicePayment {wird aktiv, sobald die offene Rechnung bezahlt ist} other {wird aktiv, sobald du die Zahlungsmethode bestätigt hast}}. Möglich bis {expiresAt}.",
+    "paymentMethodChangePendingShort": "Wechsel Zahlungsmethode ausstehend",
+    "paymentMethodChangeContinue": "Fortsetzen",
+    "paymentMethodChangeCancel": "Wechsel abbrechen",
+    "extendChargedWith": "Zahlung per: <strong>{paymentMethod}</strong>",
+    "externalReward": "{isLink, select, true {Link zu externer Belohnung} other {{externalReward}}}",
+    "unpaid": "{type, select, Donation {Spende} other {Abo}} ist unbezahlt",
+    "cancel": "{type, select, Donation {Spende} other {Abo}} kündigen",
+    "cancelConfirmation": "{type, select, Donation {Durch die Kündigung beendest du eine wertvolle Unterstützung. Gibt es offene Rechnungen zur Spende, werden diese storniert.} other {Durch die Kündigung beendest du eine wertvolle Unterstützung. Dein Abo wird danach nicht mehr verlängert, bleibt aber bis zum Ablaufdatum gültig. Gibt es offene Rechnungen zum Abo, werden diese storniert.}}",
+    "costs": "Kostet {amount} {extendable, select, true {{periodicity, select, monthly {pro Monat} quarterly {pro Quartal} biannual {pro Halbjahr} yearly {pro Jahr} biennial {pro 2 Jahre} lifetime {einmalig} other {}}} other {}}",
+    "extendNow": "Jetzt verlängern",
+    "extendBy": "Jetzt um {subscriptionDuration} verlängern",
+    "extendEarly": "{type, select, Donation {Spende} other {Abo}} verlängern",
+    "extendEarlyConfirmation": "Deine frühzeitige {type, select, Donation {Spenden} other {Abo}}-Verlängerung um {subscriptionDuration} erhöht unsere Planungssicherheit. Danke für diese Unterstützung!",
+    "noActiveSubscriptions": "Du hast noch kein aktives Abo.",
+    "subscribeNow": "Jetzt ein Abo lösen.",
+    "startsAt": "Abgeschlossen am <time>{startsAt}</time>",
+    "detailsAndPayments": "Details & Zahlungen",
+    "paidUntil": "Bezahlt bis",
+    "cancelledOn": "Gekündigt am",
+    "cancelledDueToInvoiceNotPaid": "Automatisch gekündigt",
+    "cancelledDueToUnknownReason": "Kündigungsgrund ist unbekannt",
+    "autoRenew": "Wird automatisch {periodicityTimeline} erneuert",
+    "validFor": "Gültig für {subscriptionDuration}",
+    "cancelProduct": "Willst du {productName, select, Donation {deine Spende} other {dein Abo}} wirklich kündigen?",
+    "reactivate": "{type, select, Donation {Spende} other {Abo}} reaktivieren",
+    "reactivateProduct": "{productName, select, Donation {Spende} other {Abo}} reaktivieren",
+    "revertUpgrade": "Upgrade rückgängig machen",
+    "revertUpgradeTitle": "Upgrade wirklich rückgängig machen?",
+    "revertUpgradeConfirmation": "{type, select, Donation {Die neue Spende wird samt offener Rechnung entfernt und die bisherige Spende läuft normal weiter.} other {Das neue Abo wird samt offener Rechnung entfernt und dein bisheriges Abo läuft normal weiter.}}",
+    "reactivateConfirmation": "{type, select, Donation {Die Spende läuft wieder normal weiter.} other {Die Kündigung wird aufgehoben und das Abo läuft wieder normal weiter. Ist die Laufzeit bereits abgelaufen, erhältst du eine neue Rechnung.}}",
+    "afterFirstPaymentPeriod": {
+      "monthly": "dem ersten Monat",
+      "quarterly": "den ersten 3 Monaten",
+      "biannual": "den ersten 6 Monaten",
+      "yearly": "dem ersten Jahr",
+      "biennial": "den ersten 2 Jahren",
+      "lifetime": "Lebenslang"
+    },
+    "paymentPeriod": {
+      "monthly": "1 Monat",
+      "quarterly": "3 Monate",
+      "biannual": "6 Monate",
+      "yearly": "1 Jahr",
+      "biennial": "2 Jahre",
+      "lifetime": "Lebenslang"
+    },
+    "paymentTimeline": {
+      "monthly": "monatlich",
+      "quarterly": "vierteljährlich",
+      "biannual": "halbjährlich",
+      "yearly": "jährlich",
+      "biennial": "zweijährlich",
+      "lifetime": "Lebenslang"
+    },
+    "renewalPeriod": {
+      "monthly": "Monatlich",
+      "quarterly": "Vierteljährlich",
+      "biannual": "Halbjährlich",
+      "yearly": "Jährlich",
+      "biennial": "Zweijährlich",
+      "lifetime": "Lebenslang"
+    }
+  },
+  "invoice": {
+    "invoices": "Rechnungen",
+    "noOpenInvoices": "Keine offenen Rechnungen",
+    "openInvoices": "Offene Rechnungen",
+    "unpaid": "Offene Rechnung",
+    "paid": "Bezahlte Rechnung",
+    "canceled": "Stornierte Rechnung",
+    "forPlan": "für {plan}",
+    "number": "Rechnungs-Nr",
+    "completedAt": "Abgeschlossen am",
+    "dueAt": "Fällig am",
+    "amount": "Betrag von",
+    "paidAt": "Bezahlt am",
+    "canceledAt": "Storniert am",
+    "sepaWarning": "Die Rechnung wird automatisch per Lastschriftverfahren beglichen. Dies kann einige Tage in Anspruch nehmen.",
+    "bexioWarning": "Die Zahlungsangaben findest du auf deiner Rechnung.",
+    "payrexxWarning": "Wir haben vor einiger Zeit das Membersystem angepasst und dein Abo ist veraltet. Es wird automatisch angepasst wenn du auf \"Jetzt Bezahlen\" drückst.",
+    "payNow": "Jetzt Bezahlen"
+  },
+  "user": {
+    "authorize": "Bestätigen",
+    "changeEmailRequest": "Klicke hier um deine Email zu ändern",
+    "email": "E-Mail",
+    "changeEmail": "E-Mail-Adresse ändern",
+    "newEmail": "Neue E-Mail-Adresse",
+    "password": "Neues Passwort festlegen",
+    "passwordRepeat": "Neues Passwort wiederholen",
+    "requestEmailChange": "Änderung beantragen",
+    "emailChangeRequested": "Eine Bestätigungs-E-Mail wurde an deine aktuelle E-Mail-Adresse gesendet. Bitte klicke auf den Link in der E-Mail, um die Änderung zu bestätigen.",
+    "pendingEmailChange": "Eine Änderung zu {email} wartet auf Bestätigung. Bitte prüfe deinen Posteingang.",
+    "emailChangeConfirmed": "Deine E-Mail-Adresse wurde erfolgreich geändert.",
+    "emailChangeExpired": "Die Bestätigung ist abgelaufen. Bitte beantrage die Änderung erneut.",
+    "activeSubscriptions": "Aktive {type, select, Donation {Spenden} other {Abos}}",
+    "cancelledSubscriptions": "Gekündigte Abos & Inaktive Spenden",
+    "subscriptionsDetail": "{type, select, Donation {Spende} other {Abo}}",
+    "viewCancelledSubscriptions": "Gekündigte Abos & Inaktive Spenden anzeigen",
+    "subscribeAnother": "Anderes Abo lösen",
+    "confirm": "Bestätigen",
+    "cancel": "Abbrechen",
+    "save": "Speichern",
+    "saveSuccess": "Änderungen erfolgreich gespeichert!",
+    "passwordWarning": "Nur ausfüllen, wenn du das Passwort ändern möchtest. Ansonsten leer lassen.",
+    "pay": "Bezahlen",
+    "imageUpload": {
+      "delete": "Bild löschen",
+      "replace": "Neues Bild hochladen",
+      "upload": "Bild hochladen"
+    },
+    "totp": {
+      "title": "Zwei-Faktor-Authentifizierung",
+      "enabled": "Zwei-Faktor-Authentifizierung ist aktiviert.",
+      "optionalDescription": "Schütze dein Konto mit einem zusätzlichen Sicherheitscode aus einer Authenticator-App.",
+      "downloadApp": "Proton Authenticator herunterladen:",
+      "setup": "2FA einrichten",
+      "setupDescription": "Scanne den QR-Code mit deiner Authenticator-App und gib den 6-stelligen Code ein.",
+      "backupHint": "Aktiviere Backup oder Sync in der App, damit du bei Geräteverlust nicht ausgesperrt wirst.",
+      "manualEntry": "Oder gib diesen Code manuell in deine Authenticator-App ein:",
+      "code": "Bestätigungscode",
+      "activate": "2FA aktivieren",
+      "setupError": "Fehler beim Einrichten der 2FA. Bitte versuche es erneut.",
+      "invalidCode": "Ungültiger Bestätigungscode. Bitte versuche es erneut.",
+      "setupSuccess": "Zwei-Faktor-Authentifizierung wurde erfolgreich aktiviert."
+    },
+    "form": {
+      "firstName": "Vorname",
+      "lastName": "Nachname",
+      "email": "Email",
+      "emailRepeated": "Email wiederholen",
+      "birthday": "Geburtstag",
+      "password": "Passwort",
+      "passwordRepeated": "Passwort wiederholen",
+      "street": "Strasse",
+      "houseNumber": "Hausnummer",
+      "zipCode": "PLZ",
+      "city": "Ort / Stadt",
+      "country": "Land",
+      "suggested": "Vorgeschlagen",
+      "occupation": "Funktion / Beruf",
+      "passwordsDoNotMatch": "Passwörter stimmen nicht überein.",
+      "emailsDoNotMatch": "E-Mailadressen stimmen nicht überein.",
+      "errors": {
+        "minLength": "{minimum, plural, one {Darf nicht leer sein} other {Mind. # Zeichen}}",
+        "chooseOption": "Bitte eine Option wählen"
+      }
+    },
+    "sections": {
+      "personalData": "Benutzerdaten",
+      "security": "Sicherheit"
+    },
+    "changePassword": "Passwort ändern"
+  },
+  "article": {
+    "noArticles": "Keine Artikel vorhanden",
+    "toOriginal": "Zum Originalartikel"
+  },
+  "commentEditor": {
+    "comment": "Kommentieren",
+    "cancel": "Abbrechen",
+    "captcha": "Captcha",
+    "guestComment": "Als Gast kommentieren",
+    "loginRegister": "Anmelden/Registrieren",
+    "loginForReaders": "Login für Leserinnen und Leser",
+    "noAccountYet": "Noch keinen Account?",
+    "registerNow": "Jetzt registrieren",
+    "notLoggedIn": "Du bist nicht eingeloggt",
+    "name": "Name",
+    "namePlaceholder": "Dein Name",
+    "title": "Titel",
+    "titlePlaceholder": "Gib Deinem Beitrag einen Titel.",
+    "text": "Kommentar",
+    "textPlaceholder": "Beitrag verfassen",
+    "characterCount": "{{length}} / {{max}} Zeichen"
+  },
+  "comments": {
+    "list": {
+      "readMore": "Jetzt Mitreden",
+      "noComments": "Keine Kommentare vorhanden.",
+      "pendingApproval": "Kommentar wartet auf Freischaltung",
+      "pendingUserChanges": "Kommentar muss editiert werden bevor Freischaltung.",
+      "rejected": "Kommentar wurde nicht freigeschalten.",
+      "reply": "Antworten",
+      "edit": "Bearbeiten"
+    }
+  },
+  "poll": {
+    "totalVotes": "{count} Stimmen",
+    "closesAt": "Schliesst am <time>{date}</time>",
+    "closed": "Abstimmung beendet."
+  },
+  "registrationForm": {
+    "register": "Registrieren",
+    "captcha": "Captcha"
+  },
+  "search": {
+    "search": "Suche",
+    "searchPlaceholder": "Suche nach Artikeln und Seiten",
+    "searchResults": "Suchergebnisse",
+    "noResultsFound": "Keine Suchergebnisse gefunden"
+  },
+  "zod": {
+    "errors": {
+      "invalid_type": "{expected} erwartet, {received} erhalten",
+      "invalid_type_received_undefined": "Darf nicht leer sein",
+      "invalid_type_received_null": "Darf nicht leer sein",
+      "invalid_literal": "Ungültiger Literalwert, {expected} erwartet",
+      "unrecognized_keys": "Unbekannte Schlüssel im Objekt: {keys}",
+      "invalid_union": "Ungültige Eingabe",
+      "invalid_union_discriminator": "Ungültiger Diskriminatorwert, {options} erwartet",
+      "invalid_enum_value": "Ungültiger Enum-Wert. {options} erwartet, \"{received}\" erhalten",
+      "invalid_arguments": "Ungültige Funktionsargumente",
+      "invalid_return_type": "Ungültiger Funktionsrückgabewert",
+      "invalid_date": "Ungültiges Datum",
+      "custom": "Ungültige Eingabe",
+      "invalid_intersection_types": "Schnittmengenergebnisse konnten nicht zusammengeführt werden",
+      "not_multiple_of": "Zahl muss ein Vielfaches von {multipleOf} sein",
+      "not_finite": "Zahl muss endlich sein",
+      "invalid_string": {
+        "email": "Ungültige {validation}",
+        "url": "Ungültige {validation}",
+        "uuid": "Ungültige {validation}",
+        "cuid": "Ungültige {validation}",
+        "regex": "Ungültig",
+        "datetime": "Ungültiger {validation}",
+        "startsWith": "Ungültige Eingabe: muss mit \"{startsWith}\" beginnen",
+        "endsWith": "Ungültige Eingabe: muss mit \"{endsWith}\" enden"
+      },
+      "too_small": {
+        "array": {
+          "exact": "Array muss genau {minimum} Element(e) enthalten",
+          "inclusive": "Array muss mindestens {minimum} Element(e) enthalten",
+          "not_inclusive": "Array muss mehr als {minimum} Element(e) enthalten"
+        },
+        "string": {
+          "exact": "String muss genau {minimum} Zeichen enthalten",
+          "inclusive": "String muss mindestens {minimum} Zeichen enthalten",
+          "not_inclusive": "String muss mehr als {minimum} Zeichen enthalten"
+        },
+        "number": {
+          "exact": "Zahl muss genau {minimum} sein",
+          "inclusive": "Zahl muss größer oder gleich {minimum} sein",
+          "not_inclusive": "Zahl muss größer als {minimum} sein"
+        },
+        "set": {
+          "exact": "Ungültige Eingabe",
+          "inclusive": "Ungültige Eingabe",
+          "not_inclusive": "Ungültige Eingabe"
+        },
+        "date": {
+          "exact": "Datum muss genau {minimum, date, medium} sein",
+          "inclusive": "Datum muss größer oder gleich {minimum, date, medium} sein",
+          "not_inclusive": "Datum muss größer als {minimum, date, medium} sein"
+        }
+      },
+      "too_big": {
+        "array": {
+          "exact": "Array muss genau {maximum} Element(e) enthalten",
+          "inclusive": "Array darf höchstens {maximum} Element(e) enthalten",
+          "not_inclusive": "Array muss weniger als {maximum} Element(e) enthalten"
+        },
+        "string": {
+          "exact": "String muss genau {maximum} Zeichen enthalten",
+          "inclusive": "String darf höchstens {maximum} Zeichen enthalten",
+          "not_inclusive": "String muss weniger als {maximum} Zeichen enthalten"
+        },
+        "number": {
+          "exact": "Zahl muss genau {maximum} sein",
+          "inclusive": "Zahl muss kleiner oder gleich {maximum} sein",
+          "not_inclusive": "Zahl muss kleiner als {maximum} sein"
+        },
+        "set": {
+          "exact": "Ungültige Eingabe",
+          "inclusive": "Ungültige Eingabe",
+          "not_inclusive": "Ungültige Eingabe"
+        },
+        "date": {
+          "exact": "Datum muss genau {maximum, date, medium} sein",
+          "inclusive": "Datum muss kleiner oder gleich {maximum, date, medium} sein",
+          "not_inclusive": "Datum muss kleiner als {maximum, date, medium} sein"
+        }
+      }
+    },
+    "validations": {
+      "email": "E-Mail-Adresse",
+      "url": "URL",
+      "uuid": "UUID",
+      "cuid": "CUID",
+      "regex": "Regex",
+      "datetime": "Datums- und Uhrzeitwert"
+    },
+    "types": {
+      "function": "Funktion",
+      "number": "Zahl",
+      "string": "String",
+      "nan": "NaN",
+      "integer": "Ganzzahl",
+      "float": "Gleitkommazahl",
+      "boolean": "Boolean",
+      "date": "Datum",
+      "bigint": "Bigint",
+      "undefined": "Undefined",
+      "symbol": "Symbol",
+      "null": "Nullwert",
+      "array": "Array",
+      "object": "Objekt",
+      "unknown": "Unknown",
+      "promise": "Promise",
+      "void": "Void",
+      "never": "Never",
+      "map": "Map",
+      "set": "Set"
+    }
+  },
+  "contextBox": {
+    "defaultTitle": "Darum geht's",
+    "readMore": "Alles lesen",
+    "readLess": "Weniger lesen"
+  },
+  "slider": {
+    "previous": "Zurück",
+    "next": "Weiter",
+    "slide": "Slide {index}"
+  },
+  "lightbox": {
+    "previous": "Vorheriges Bild",
+    "next": "Nächstes Bild",
+    "fullscreen": "Vollbild",
+    "exitFullscreen": "Vollbild beenden"
+  },
+  "subscriptionHistory": {
+    "title": "{type, select, Donation {Spenden und Rechnungen} other {Abos und Rechnungen}}",
+    "plan": "{type, select, Donation {Spende} other {Abo}}",
+    "state": "Status",
+    "startsAt": "Beginn",
+    "paidUntil": "Bezahlt bis",
+    "amount": "Betrag",
+    "amountPerPeriod": "{amount} {periodicity, select, monthly {pro Monat} quarterly {pro Quartal} biannual {pro Halbjahr} yearly {pro Jahr} biennial {pro 2 Jahre} lifetime {einmalig} other {}}",
+    "paymentMethod": "Zahlungsmethode",
+    "renewal": "Verlängerung",
+    "renews": "Automatisch",
+    "ends": "Endet",
+    "showInvoices": "Rechnungen anzeigen",
+    "hideInvoices": "Rechnungen ausblenden",
+    "ended": "{type, select, Donation {Beendete Spenden} other {Beendete Abos}} ({count})",
+    "noSubscriptions": "Du hast noch kein Abo.",
+    "invoice": "Rechnung",
+    "createdAt": "Erstellt am",
+    "dueAt": "Fällig am",
+    "total": "Betrag",
+    "noInvoices": "Noch keine Rechnungen",
+    "allInvoices": "Alle Rechnungen ({count})",
+    "showCanceled": "Stornierte Rechnungen anzeigen ({count})",
+    "hideCanceled": "Stornierte Rechnungen ausblenden",
+    "states": {
+      "active": "Aktiv",
+      "planned": "Geplant",
+      "unpaid": "Unbezahlt",
+      "expired": "Abgelaufen",
+      "deactivated": "Gekündigt"
+    },
+    "invoiceStates": {
+      "paid": "Bezahlt am {date}",
+      "canceled": "Storniert am {date}",
+      "unpaid": "Offen"
+    },
+    "endsOn": "per {date}",
+    "invoiceStateNames": {
+      "paid": "Bezahlt",
+      "canceled": "Storniert",
+      "unpaid": "Offen"
+    },
+    "edit": "{type, select, Donation {Spende anpassen} other {Abo anpassen}}",
+    "moreInvoices": "{count, plural, one {# weitere Rechnung} other {# weitere Rechnungen}}",
+    "hideMoreInvoices": "Rechnungen ausblenden"
+  },
+  "subscriptionEdit": {
+    "title": "{type, select, Donation {Spende anpassen} other {Abo anpassen}}",
+    "sections": {
+      "plan": "{type, select, Donation {Spende} other {Abo}}",
+      "payment": "Zahlung",
+      "renewal": "Verlängerung & Kündigung",
+      "invoices": "Rechnungen"
+    },
+    "upgrade": "Abo upgraden",
+    "paymentMethodNotChangeable": "Die Zahlungsmethode {type, select, Donation {dieser Spende} other {dieses Abos}} kann online nicht geändert werden."
+  },
+  "paymentMethodLabels": {
+    "bexio": "Rechnung",
+    "payrexx": "Online-Zahlung",
+    "payrexx-subscription": "Online-Zahlung",
+    "stripe": "Kreditkarte",
+    "stripe-checkout": "Kreditkarte",
+    "mollie": "Online-Zahlung",
+    "no-charge": "Kostenlos"
+  },
+  "giftCode": {
+    "redeem": {
+      "code": "Geschenkcode",
+      "submit": "Code einlösen",
+      "loginLink": "Du hast schon ein Konto? Hier anmelden.",
+      "success": {
+        "createdSubscription": "Dein Abo «{memberPlan}» ist jetzt aktiv.",
+        "extendedSubscription": "Dein Abo «{memberPlan}» wurde verlängert.",
+        "paidInvoice": "Die offene Rechnung deines Abos «{memberPlan}» ist bezahlt."
+      }
+    },
+    "purchase": {
+      "chooseOffer": "Geschenk-Abo wählen",
+      "recipientName": "Name der beschenkten Person",
+      "submit": "Geschenk-Abo für {amount} kaufen"
+    }
+  }
+}

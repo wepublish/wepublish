@@ -15,7 +15,7 @@ const nextConfig = {
   ...wepNextConfig,
   i18n: {
     defaultLocale: 'default',
-    locales: ['default', 'de', 'fr'],
+    locales: ['default', 'de', 'fr', 'en'],
     localeDetection: false,
   },
   async redirects() {

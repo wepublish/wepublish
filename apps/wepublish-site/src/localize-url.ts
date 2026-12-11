@@ -1,4 +1,6 @@
-export const locales = ['de', 'fr'];
+import { siteLanguages } from '@wepublish/tenant/wepublish-site';
+
+export const locales = siteLanguages;
 
 export const localeFromSlug = (slug: string | null | undefined) =>
   locales.find(locale => slug?.endsWith(`-${locale}`)) ?? 'de';
