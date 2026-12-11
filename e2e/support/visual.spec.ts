@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   articlePaths,
@@ -5,6 +6,7 @@ import {
   navigationLinkPath,
   normalisePath,
   screenshotName,
+  stylePath,
   urlsFile,
 } from './visual';
 
@@ -87,6 +89,12 @@ describe('navigationLinkPath', () => {
     ).toBe('/zeitung');
   });
 
+  it('takes a relative article or page url as a path on the site', () => {
+    expect(
+      navigationLinkPath({ __typename: 'PageNavigationLink', page: { url: '/ueber-uns' } }, base)
+    ).toBe('/ueber-uns');
+  });
+
   it('keeps an external link only on the same origin', () => {
     expect(
       navigationLinkPath(
@@ -125,5 +133,23 @@ describe('screenshotName', () => {
 describe('urlsFile', () => {
   it('is the committed url list of the app', () => {
     expect(urlsFile('tsri')).toMatch(/e2e\/visual\/urls\/tsri\.json$/);
+  });
+});
+
+describe('stylePath', () => {
+  it('is undefined without a style', () => {
+    expect(stylePath(undefined)).toBeUndefined();
+  });
+
+  it('writes the style to a css file, since toHaveScreenshot only reads files', () => {
+    const files = stylePath('a { color: red; }');
+
+    expect(files).toHaveLength(1);
+    expect(files![0]).toMatch(/\.css$/);
+    expect(readFileSync(files![0], 'utf8')).toBe('a { color: red; }');
+  });
+
+  it('reuses the file for the same style', () => {
+    expect(stylePath('b {}')).toEqual(stylePath('b {}'));
   });
 });

@@ -1,5 +1,7 @@
+import { createHash } from 'node:crypto';
+import { writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-
 
 export type RecordedPage = {
   path: string;
@@ -11,12 +13,20 @@ export type RecordedPages = {
   source: string;
   discoveredAt: string;
   pages: RecordedPage[];
+  mask?: string[];
+  waitMs?: number;
+  pinRandom?: boolean;
+  sessionStorage?: Record<string, string>;
+  style?: string;
 };
 
 export type NavigationLink =
   | { __typename: 'ArticleNavigationLink'; article?: { url: string } | null }
   | { __typename: 'PageNavigationLink'; page?: { url: string } | null }
   | { __typename: 'ExternalNavigationLink'; url?: string | null };
+
+// The burger: most navbars say "Menu", wepublish-site's says "Menü öffnen".
+export const menuToggle = 'button[aria-label="Menu" i], button[aria-label="Menü öffnen" i]';
 
 export const urlsFile = (app: string) =>
   join(__dirname, '..', 'visual', 'urls', `${app}.json`);
@@ -64,9 +74,9 @@ export const articlePaths = (paths: string[], count: number) =>
 export function navigationLinkPath(link: NavigationLink, base: string) {
   switch (link.__typename) {
     case 'ArticleNavigationLink':
-      return link.article ? normalisePath(new URL(link.article.url).pathname, base) : undefined;
+      return link.article ? normalisePath(new URL(link.article.url, base).pathname, base) : undefined;
     case 'PageNavigationLink':
-      return link.page ? normalisePath(new URL(link.page.url).pathname, base) : undefined;
+      return link.page ? normalisePath(new URL(link.page.url, base).pathname, base) : undefined;
     case 'ExternalNavigationLink':
       return link.url ? normalisePath(link.url, base) : undefined;
   }
@@ -80,4 +90,19 @@ export function screenshotName(app: string, width: number, path: string) {
     .replace(/[^A-Za-z0-9._-]/g, '-');
 
   return [app, String(width), `${slug || 'home'}.png`];
+}
+
+export function stylePath(style: string | undefined) {
+  if (!style) {
+    return undefined;
+  }
+
+  const file = join(
+    tmpdir(),
+    `e2e-visual-${createHash('sha1').update(style).digest('hex')}.css`
+  );
+
+  writeFileSync(file, style);
+
+  return [file];
 }

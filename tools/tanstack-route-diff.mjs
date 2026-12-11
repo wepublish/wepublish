@@ -88,11 +88,18 @@ export const normaliseHeaders = headers => {
   return out;
 };
 
+const ENTITIES = { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>' };
+// React writes ' as &#x27;, next/link percent-encodes it: the same href once decoded
+const decodeEntities = value =>
+  value.replace(/&(?:#x([0-9a-f]+)|#(\d+)|(\w+));/gi, (m, hex, dec, name) =>
+    hex ? String.fromCodePoint(parseInt(hex, 16)) : dec ? String.fromCodePoint(Number(dec)) : (ENTITIES[name] ?? m)
+  );
+
 const tags = (html, tag) =>
   [...html.matchAll(new RegExp(`<${tag}\\b([^>]*)>`, 'gi'))].map(([, attrs]) =>
     Object.fromEntries(
       [...attrs.matchAll(/([a-zA-Z-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/g)].map(
-        ([, k, a, b, c]) => [k.toLowerCase(), a ?? b ?? c]
+        ([, k, a, b, c]) => [k.toLowerCase(), decodeEntities(a ?? b ?? c)]
       )
     )
   );
@@ -204,7 +211,8 @@ const fetchFacts = async (base, path) => {
   try {
     const res = await fetch(base + path, { redirect: 'manual', signal: AbortSignal.timeout(30_000) });
     const body = /html|xml|json/.test(mimeOf(res.headers.get('content-type'))) ? await res.text() : '';
-    return responseFacts({ status: res.status, headers: res.headers, body }, base);
+    // relative hrefs (#comments) resolve against the page, as in the browser
+    return responseFacts({ status: res.status, headers: res.headers, body }, base + path);
   } catch (e) {
     // undici says "fetch failed" and hides ECONNREFUSED in `cause`
     throw new Error(`${base}${path}: ${e.cause?.code ?? e.cause?.message ?? e.message}`);
@@ -259,6 +267,7 @@ const selfTest = () => {
   const redirect = responseFacts({ status: 308, headers: { Location: `${base}/profile?x=1`, Refresh: '0;url=/profile' } }, base);
   assert.deepEqual(redirect, { status: 308, location: '/profile?x=1', 'content-type': undefined, 'cache-control': undefined, headers: {}, html: undefined, feed: undefined });
   assert.equal(responseFacts({ status: 301, headers: { location: 'https://elsewhere.ch/x' } }, base).location, 'https://elsewhere.ch/x');
+  assert.deepEqual(htmlFacts('<a href="#c"></a><a href="/n?a=1&amp;t=29&#x27;0"></a><a href="/n?a=1&amp;t=29%270"></a>', `${base}/a/x`).links, ['/a/x', '/n?a=1&t=29%270']);
 
   assert.deepEqual(feedFacts('<rss><channel><item><title>t</title><link>https://t.ch/1</link></item><item><link>https://t.ch/2</link></item></channel></rss>', 'application/xml'), { items: 2, first: 'https://t.ch/1' });
   assert.deepEqual(feedFacts('<feed><entry><link href="https://t.ch/1" rel="alternate"/></entry></feed>', 'application/atom+xml'), { items: 1, first: 'https://t.ch/1' });

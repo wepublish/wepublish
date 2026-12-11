@@ -7,6 +7,7 @@ import { blockThirdPartiesArg } from '../support/third-party';
 import {
   articlePaths,
   internalPaths,
+  menuToggle,
   NavigationLink,
   navigationLinkPath,
   RecordedPage,
@@ -91,7 +92,7 @@ const discover = async () => {
   await page.goto(base);
   await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => undefined);
   await page
-    .locator('button[aria-label="Menu" i]')
+    .locator(menuToggle)
     .filter({ visible: true })
     .first()
     .click({ timeout: 5_000 })

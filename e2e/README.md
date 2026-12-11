@@ -159,7 +159,28 @@ Proves a tenant renders 1:1 after a migration (Next.js → TanStack Start):
 contract of what gets compared) at the MUI breakpoints 375–1920px and diffs
 them against a named baseline set (`E2E_SCREENSHOT_DIR`, gitignored), plus the
 homepage with the navigation paper (the burger menu) open. Each page is scrolled
-through first so lazy images are loaded.
+through first so lazy images are loaded, then captured once the DOM has been
+quiet for a second and every stylesheet has loaded (an HTML block's embed CSS
+arrives after hydration, without a DOM change). Widgets that render differently on every load (a random ad
+fill, a random tab, an animated GIF) are listed as CSS selectors under `mask`
+in the urls file and painted over in both captures; every other pixel counts.
+`waitMs` in the urls file makes every capture wait until the page is that old
+(a banner the CMS shows after a delay). Leave the banner 10s or more: tsri's
+appears 18s after its query returns, and at `waitMs` 22000 captures under load
+still caught it settling, 1px off.
+`pinRandom: true` makes `Math.random()` return 0 in both captures, for a page
+that picks what it shows at random (and changes its height with it).
+`sessionStorage` (key → value) is written before every page load in both
+captures, for a tenant whose first page view differs (hauptstadt sends a
+first-time visitor from `/` to its `/lesen` landing page; list the landing page
+as a page of its own).
+`style` is a stylesheet applied during both captures, for a rendering artifact a
+mask cannot cover: hauptstadt's fixed banner is 1425px wide and centred at
+1536/1920px, so its edge sits on a half pixel and Chromium paints that column
+one of two ways at random; the style moves it onto a whole pixel. A paywall
+hides the CMS banner (`[data-banner]`) while it is in the viewport, and a
+full-page capture races that IntersectionObserver: demo's style hides the banner
+on paywalled articles, its `waitMs` lets the 8s banner show everywhere else.
 
 ```sh
 pnpm tsx e2e/visual/discover.ts tsri --environment production      # record the url list
@@ -168,9 +189,15 @@ BASE_URL=http://localhost:4299 E2E_SCREENSHOT_DIR=visual/shots/tsri-production p
 ```
 
 Record a second baseline from a locally built Next server the same way, then
-compare the TanStack build against both. `E2E_VISUAL_MAX_DIFF` (default 0.01)
+compare the TanStack build against both. Record it on a freshly started Next server, before
+`tanstack-route-diff.mjs`: Next renders `/a` on its first request with that
+request's query, so the diff's `/a?page=2` left page 2 as every reader's `/a`
+(zwoelf). `E2E_VISUAL_MAX_DIFF` (default 0.01)
 is the accepted ratio of differing pixels; diff images land in
-`e2e/test-results` (`pnpm run e2e:report`). Pages taller than 15000px are
+`e2e/test-results` (`pnpm run e2e:report`). Re-record an existing baseline
+with `E2E_VISUAL_MAX_DIFF=0`: `--update-snapshots` only rewrites a shot that
+fails the comparison, so under the default ratio a 2px change keeps the old
+shot (hauptstadt's Next baseline kept its pre-fix buttons on 200 shots). Pages taller than 15000px are
 clipped to their first 15000px (Chromium cannot capture beyond ~16384px).
 A `BASE_URL` with only the website selected starts nothing locally.
 Screenshots do not cover signing in: `pnpm run e2e hauptstadt --grep password`

@@ -20,9 +20,16 @@ Then('the page has a meta description', async ({ page }) => {
   );
 });
 
-When('I request {string}', async ({ request, ctx }, path: string) => {
-  ctx.response = await request.get(path);
-});
+// A path like //spende is protocol-relative to request.get(); keep it on the site under test.
+const onSite = (path: string, baseURL?: string) =>
+  path.startsWith('//') ? `${baseURL?.replace(/\/$/, '')}${path}` : path;
+
+When(
+  'I request {string}',
+  async ({ request, ctx, baseURL }, path: string) => {
+    ctx.response = await request.get(onSite(path, baseURL));
+  }
+);
 
 Then('the response status is {int}', async ({ ctx }, status: number) => {
   expect(ctx.response, 'no request was made in this scenario').toBeDefined();
@@ -31,8 +38,10 @@ Then('the response status is {int}', async ({ ctx }, status: number) => {
 
 When(
   'I request {string} without following redirects',
-  async ({ request, ctx }, path: string) => {
-    ctx.response = await request.get(path, { maxRedirects: 0 });
+  async ({ request, ctx, baseURL }, path: string) => {
+    ctx.response = await request.get(onSite(path, baseURL), {
+      maxRedirects: 0,
+    });
   }
 );
 
