@@ -69,11 +69,7 @@ const renderMemberPlan = (
     },
     {
       route,
-      mocks: [
-        ...pickerMocks(),
-        memberPlanMock(memberPlan),
-        ...mocks,
-      ],
+      mocks: [...pickerMocks(), memberPlanMock(memberPlan), ...mocks],
     }
   );
 

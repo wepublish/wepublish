@@ -18,7 +18,7 @@ export const challengeSettingSchema = z.object({
     .meta({
       label: 'integrations.challengeSettings.siteKey',
       description: 'integrations.challengeSettings.siteKeyInfo',
-      }),
+    }),
   secret: formFields.secret().meta({
     label: 'integrations.challengeSettings.secret',
     description: 'integrations.challengeSettings.secretInfo',

@@ -344,7 +344,8 @@ export function SubscriptionEditForm({
     data => data.subscription
   );
   const [updateSubscription] = useMutation(UpdateSubscriptionDocument);
-  const deactivation = loaded === null ? null : loaded.subscription.deactivation;
+  const deactivation =
+    loaded === null ? null : loaded.subscription.deactivation;
   const deactivated = loaded !== null && loaded.deactivated;
   const importedAt = loaded?.subscription.importedAt;
   const imported =
@@ -359,8 +360,9 @@ export function SubscriptionEditForm({
   const subscription = useEditForm(subscriptionView, {
     title: 'userSubscriptionEdit.editTitle',
     subtitle:
-      deactivation === null && imported === null ? undefined : (
-        <>
+      deactivation === null && imported === null ?
+        undefined
+      : <>
           {imported}
           {deactivation === null ? null : (
             <DeactivationStatus
@@ -368,8 +370,7 @@ export function SubscriptionEditForm({
               deactivated={deactivated}
             />
           )}
-        </>
-      ),
+        </>,
     paths: pathsBackTo(closePath),
     readOnly: deactivated,
     writePermissions,

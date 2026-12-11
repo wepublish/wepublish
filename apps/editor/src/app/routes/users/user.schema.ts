@@ -43,7 +43,10 @@ const addressSchema = z.object({
 const propertySchema = z.object({
   key: z.string().meta({ label: 'articleEditor.panels.key' }),
   value: z.string().meta({ label: 'articleEditor.panels.value' }),
-  public: z.boolean().default(true).meta({ label: 'articleEditor.panels.public' }),
+  public: z
+    .boolean()
+    .default(true)
+    .meta({ label: 'articleEditor.panels.public' }),
 });
 
 export const userSchema = z.object({

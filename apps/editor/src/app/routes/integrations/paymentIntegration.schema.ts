@@ -116,14 +116,10 @@ export const paymentSettingSchema = z.object({
     label: 'integrations.paymentSettings.bexioInvoiceMailBodyNewMembership',
     description: 'integrations.paymentSettings.bexioInvoiceMailBodyInfo',
   }),
-  bexio_invoiceMailBodyRenewalMembership: formFields
-    .textarea()
-    .nullish()
-    .meta({
-      label:
-        'integrations.paymentSettings.bexioInvoiceMailBodyRenewalMembership',
-      description: 'integrations.paymentSettings.bexioInvoiceMailBodyInfo',
-    }),
+  bexio_invoiceMailBodyRenewalMembership: formFields.textarea().nullish().meta({
+    label: 'integrations.paymentSettings.bexioInvoiceMailBodyRenewalMembership',
+    description: 'integrations.paymentSettings.bexioInvoiceMailBodyInfo',
+  }),
   bexio_markInvoiceAsOpen: flag().meta({
     label: 'integrations.paymentSettings.bexioMarkInvoiceAsOpen',
     description: 'integrations.paymentSettings.bexioMarkInvoiceAsOpenInfo',

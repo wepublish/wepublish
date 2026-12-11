@@ -12,10 +12,7 @@ import {
   UpdateUserDocument,
   UserDocument,
 } from '@wepublish/editor/api';
-import {
-  CanResetUserPassword,
-  CanResetUserTotp,
-} from '@wepublish/permissions';
+import { CanResetUserPassword, CanResetUserTotp } from '@wepublish/permissions';
 import {
   EditUserPassword,
   enqueueSnackbar,

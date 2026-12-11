@@ -4443,7 +4443,24 @@ type Mutation {
   createSubscriptionInterval(daysAwayFromEnding: Int, event: SubscriptionEvent!, mailTemplateId: String, sendAsLetter: Boolean, subscriptionFlowId: String!): [SubscriptionFlowModel!]!
 
   """Sets up the sync provider. Only possible while none is configured."""
-  createSyncProviderSetting(enabled: Boolean, id: String!, mailchimp_apiKey: String, mailchimp_defaultInterestGroupIds: [String!], mailchimp_extensions: JSONObject, mailchimp_interestGroupMappings: [JSONObject!], mailchimp_listId: String, mailchimp_mergeFieldMappings: [JSONObject!], name: String, type: SyncProviderType!): SettingSyncProvider!
+  createSyncProviderSetting(
+    enabled: Boolean
+    id: String!
+    mailchimp_apiKey: String
+    mailchimp_defaultInterestGroupIds: [String!]
+    mailchimp_extensions: JSONObject
+    mailchimp_interestGroupMappings: [JSONObject!]
+    mailchimp_listId: String
+    mailchimp_mergeFieldMappings: [JSONObject!]
+    name: String
+    newsletters: [SettingSyncProviderNewsletterInput!]
+
+    """
+    Whether logged-in readers see the newsletters in their profile and can subscribe to them there.
+    """
+    newslettersInProfile: Boolean
+    type: SyncProviderType!
+  ): SettingSyncProvider!
 
   """Creates a new tag."""
   createTag(color: Color, description: RichText, main: Boolean! = false, tag: String, type: TagType!): Tag!
@@ -5208,7 +5225,23 @@ type Mutation {
   updateSubscriptionInterval(daysAwayFromEnding: Int, id: String!, mailTemplateId: String, sendAsLetter: Boolean): [SubscriptionFlowModel!]!
 
   """Updates an existing sync provider setting."""
-  updateSyncProviderSetting(enabled: Boolean, id: String!, mailchimp_apiKey: String, mailchimp_defaultInterestGroupIds: [String!], mailchimp_extensions: JSONObject, mailchimp_interestGroupMappings: [JSONObject!], mailchimp_listId: String, mailchimp_mergeFieldMappings: [JSONObject!], name: String): SettingSyncProvider!
+  updateSyncProviderSetting(
+    enabled: Boolean
+    id: String!
+    mailchimp_apiKey: String
+    mailchimp_defaultInterestGroupIds: [String!]
+    mailchimp_extensions: JSONObject
+    mailchimp_interestGroupMappings: [JSONObject!]
+    mailchimp_listId: String
+    mailchimp_mergeFieldMappings: [JSONObject!]
+    name: String
+    newsletters: [SettingSyncProviderNewsletterInput!]
+
+    """
+    Whether logged-in readers see the newsletters in their profile and can subscribe to them there.
+    """
+    newslettersInProfile: Boolean
+  ): SettingSyncProvider!
 
   """Updates an existing mail flow"""
   updateSystemMail(
@@ -5232,6 +5265,9 @@ type Mutation {
 
   "\n      Updates an existing userConsent based on input.\n      Returns updated userConsent.\n    "
   updateUserConsent(id: String!, value: Boolean!): UserConsent!
+
+  """Subscribes or unsubscribes the user from the given newsletters."""
+  updateUserNewsletters(input: UpdateUserNewslettersInput!): UserNewsletterGroup!
 
   """Updates an existing userrole."""
   updateUserRole(description: String, id: String!, name: String, permissionIDs: [String!]): UserRole!
@@ -7715,6 +7751,11 @@ type Query {
 
   """Get all invoices for the authenticated user"""
   userInvoices: [Invoice!]!
+
+  """
+  Returns the newsletters the user can subscribe to and whether they are subscribed.
+  """
+  userNewsletters: [UserNewsletterGroup!]!
   userPollVote(pollId: String!): String
 
   """Returns a userrole by id."""
@@ -8347,6 +8388,12 @@ type SettingSyncProvider implements SettingProvider {
   mailchimp_webhookRegisteredAt: DateTime
   modifiedAt: DateTime!
   name: String
+  newsletters: [SettingSyncProviderNewsletter!]!
+
+  """
+  Whether logged-in readers see the newsletters in their profile and can subscribe to them there.
+  """
+  newslettersInProfile: Boolean
   type: SyncProviderType!
 }
 
@@ -8355,6 +8402,22 @@ input SettingSyncProviderFilter {
   id: String
   name: String
   type: SyncProviderType
+}
+
+type SettingSyncProviderNewsletter implements HasImage {
+  description: String
+  id: String!
+  image: Image
+  imageID: String
+  interestId: String!
+  name: String!
+}
+
+input SettingSyncProviderNewsletterInput {
+  description: String
+  imageID: String
+  interestId: String!
+  name: String!
 }
 
 input SettingTrackingPixelFilter {
@@ -9255,6 +9318,11 @@ input UpdateSavedAudienceFilterInput {
   name: String
 }
 
+input UpdateUserNewslettersInput {
+  newsletters: [UserNewsletterSubscriptionInput!]!
+  syncProviderId: String!
+}
+
 input UpdateUserSubscriptionInput {
   autoRenew: Boolean!
   id: String!
@@ -9372,6 +9440,25 @@ input UserFilter {
   name: String
   text: String
   userRole: [String!]
+}
+
+type UserNewsletter implements HasImage {
+  description: String
+  image: Image
+  imageID: String
+  interestId: String!
+  name: String!
+  subscribed: Boolean!
+}
+
+type UserNewsletterGroup {
+  newsletters: [UserNewsletter!]!
+  syncProviderId: String!
+}
+
+input UserNewsletterSubscriptionInput {
+  interestId: String!
+  subscribed: Boolean!
 }
 
 type UserRole {

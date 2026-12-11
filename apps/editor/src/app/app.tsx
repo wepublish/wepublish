@@ -36,6 +36,7 @@ import {
   MailTemplateList,
   MemberPlanCreateView,
   MemberPlanEditView,
+  NewsletterSettings,
   SubscriptionFlowOverview,
   SubscriptionFlowPage,
 } from '@wepublish/membership/editor';
@@ -1253,6 +1254,14 @@ function AppRoutes() {
           element={
             <Base>
               <MailSendPage />
+            </Base>
+          }
+        />
+        <Route
+          path="newsletters"
+          element={
+            <Base>
+              <NewsletterSettings />
             </Base>
           }
         />

@@ -2,10 +2,7 @@ import { useQuery } from '@apollo/client/react';
 import styled from '@emotion/styled';
 import { Button } from '@mui/material';
 import { CommentDocument } from '@wepublish/editor/api';
-import {
-  CommentDeleteBtn,
-  CommentStateDropdown,
-} from '@wepublish/ui/editor';
+import { CommentDeleteBtn, CommentStateDropdown } from '@wepublish/ui/editor';
 import { useTranslation } from 'react-i18next';
 import { MdVisibility } from 'react-icons/md';
 import { Link, useNavigate, useParams } from 'react-router-dom';

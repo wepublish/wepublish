@@ -17,6 +17,7 @@ export * from './lib/mail-send/user-mail-log';
 export * from './lib/delivery-mode/use-paper-letter-flow';
 export * from './lib/delivery-mode/user-delivery-mode-panel';
 export * from './lib/delivery-mode/delivery-channel-page';
+export * from './lib/newsletters/newsletter-settings-page';
 export * from './lib/memberplan/memberplan-create-view';
 export * from './lib/memberplan/memberplan-edit-view';
 export * from './lib/system-mail/system-mail-section';

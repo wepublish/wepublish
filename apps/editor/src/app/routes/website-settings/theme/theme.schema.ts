@@ -166,8 +166,7 @@ export const themeSchema = z.object({
 
 type TypographyItem = z.output<typeof typographyBase> & {
   [query: ReturnType<typeof mediaQuery>]:
-    | z.output<typeof breakpointOverride>
-    | undefined;
+    z.output<typeof breakpointOverride> | undefined;
 };
 
 type Typography = {

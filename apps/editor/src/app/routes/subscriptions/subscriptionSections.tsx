@@ -15,7 +15,11 @@ import {
   RenewSubscriptionDocument,
 } from '@wepublish/editor/api';
 import type { SectionComponentProps } from '@wepublish/form/editor';
-import { enqueueSnackbar, humanizeError, InvoiceListPanel } from '@wepublish/ui/editor';
+import {
+  enqueueSnackbar,
+  humanizeError,
+  InvoiceListPanel,
+} from '@wepublish/ui/editor';
 import { useState } from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -146,7 +150,9 @@ function RenewNow({ readOnly }: { readOnly: boolean }) {
         onClose={() => setAsking(false)}
       >
         <DialogTitle>{t('subscriptionEditView.extendModalTitle')}</DialogTitle>
-        <DialogContent>{t('subscriptionEditView.extendModalBody')}</DialogContent>
+        <DialogContent>
+          {t('subscriptionEditView.extendModalBody')}
+        </DialogContent>
         <DialogActions>
           <Button
             variant="text"
