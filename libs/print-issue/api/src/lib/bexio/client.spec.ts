@@ -212,3 +212,30 @@ describe('lookups', () => {
     await expect(c.salutations()).resolves.toEqual(new Map());
   });
 });
+
+describe('contactGroups', () => {
+  it('maps the contact groups by id and tolerates a missing right', async () => {
+    const fetchFn = vi
+      .fn()
+      .mockResolvedValueOnce(
+        Response.json([
+          { id: 4, name: 'NW Abo Schenker:in' },
+          { id: 6, name: 'NW Broker' },
+        ])
+      )
+      .mockResolvedValueOnce(new Response('', { status: 403 }));
+
+    const c = client(fetchFn);
+
+    await expect(c.contactGroups()).resolves.toEqual(
+      new Map([
+        [4, 'NW Abo Schenker:in'],
+        [6, 'NW Broker'],
+      ])
+    );
+    expect((fetchFn.mock.calls[0] as unknown as Call)[0]).toBe(
+      'https://api.bexio.test/2.0/contact_group'
+    );
+    await expect(c.contactGroups()).resolves.toEqual(new Map());
+  });
+});

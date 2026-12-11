@@ -3047,7 +3047,7 @@
         "passwordToken": "Wie lange der E-Mail-Link zum Zurücksetzen des Passworts gültig bleibt, in Minuten (60 = 1 Stunde, 1440 = 1 Tag).",
         "peerToken": "Wie lange beim Laden von Artikeln auf Partnermedien (Peers) gewartet wird, in Millisekunden (1000 = 1 Sekunde). Danach wird die Anfrage abgebrochen.",
         "printExportDefaults": "Womit eine neue Druckausgabe startet. Pro Ausgabe anpassbar; jede Lieferung behält die Optionen, mit denen sie berechnet wurde.",
-        "printBexioKinds": "Woran die Druckliste Bestellungen in bexio erkennt. «Zeitraum»: das Stichwort steht in der Beschreibung der Kontaktverknüpfung (z. B. «NW Geschenkabo»), der Zeitraum im Titel der Rechnung (Jahr «2027» oder «15.03.2026–14.03.2027»); jede verknüpfte Person erhält ein Exemplar. «Ausgabe»: das Stichwort steht am Anfang einer Rechnungsposition, gefolgt von der Ausgabe (z. B. «Einzelheft 6.26»); die Menge der Position zählt."
+        "printBexioKinds": "Woran die Druckliste Bestellungen in bexio erkennt. «Zeitraum»: das Stichwort steht in der Beschreibung der Kontaktverknüpfung (z. B. «NW Geschenkabo»), der Zeitraum im Titel der Rechnung (Jahr «2027» oder «15.03.2026–14.03.2027»); jede verknüpfte Person erhält ein Exemplar. «Ausgabe»: das Stichwort steht am Anfang einer Rechnungsposition, gefolgt von der Ausgabe (z. B. «Einzelheft 6.26»); die Menge der Position zählt. «Kontaktgruppe»: das Stichwort ist der Name der bexio-Kontaktgruppe der Zahlenden (z. B. «NW Broker»); jeder mit ihnen verknüpfte Kontakt erhält von jeder Ausgabe ein Exemplar, auch ohne Rechnung, bis die Verknüpfung gelöscht wird. «Kontaktgruppe mit Rechnung»: dasselbe, solange die zahlende Person eine nicht stornierte Rechnung aus den 12 Monaten vor dem Versandtag hat, die mehr als Einzelhefte verrechnet (z. B. «NW Abo Schenker:in»)."
       },
       "printExportDefaults": "Druckliste: Standard-Optionen",
       "printBexioKinds": "bexio-Bezugsarten",
@@ -6212,6 +6212,8 @@
       "refersTo": "Bezieht sich auf",
       "refersToPeriod": "Zeitraum",
       "refersToIssue": "Ausgabe",
+      "refersToGroup": "Kontaktgruppe",
+      "refersToGroupInvoice": "Kontaktgruppe mit Rechnung",
       "add": "bexio-Bezugsart hinzufügen",
       "delete": "bexio-Bezugsart {{label}} löschen",
       "empty": "Noch keine bexio-Bezugsarten. Ohne bexio-Bezugsart wird aus bexio nichts gelistet."

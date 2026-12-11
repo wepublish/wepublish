@@ -172,12 +172,16 @@ describe('SelectArticle', () => {
         screen.getAllByRole('option').map(option => option.textContent)
       ).toEqual(['Gestern'])
     );
-    expect(requests.at(-1)).toEqual({
-      sort: ArticleSort.PublishedAt,
-      order: SortOrder.Descending,
-      take: 200,
-      filter: { title: 'gest' },
-    });
+    // the list reads «Gestern» from the answer to an earlier keystroke already,
+    // so the request for the whole word may still be on its way
+    await waitFor(() =>
+      expect(requests.at(-1)).toEqual({
+        sort: ArticleSort.PublishedAt,
+        order: SortOrder.Descending,
+        take: 200,
+        filter: { title: 'gest' },
+      })
+    );
   });
 
   it('hands on the id of the picked article without asking for it again', async () => {
