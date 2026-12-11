@@ -7580,6 +7580,20 @@ type Query {
 
   "\n      Returns all settings.\n    "
   settings(filter: SettingFilter): [Setting!]!
+
+  """
+  Returns the published articles of a time range with only what a sitemap entry needs, in one cheap query.
+  """
+  sitemapArticles(
+    order: SortOrder = Descending
+
+    """Published at or after this date."""
+    publishedFrom: DateTime
+
+    """Published before this date."""
+    publishedTo: DateTime
+    take: Int = 50000
+  ): [SitemapArticle!]!
   stats: Stats
 
   """Returns a subscription by id."""
@@ -8370,6 +8384,28 @@ type SettingTrackingPixelProvider implements SettingProvider {
 input SingleEventFilter {
   id: String!
   source: String!
+}
+
+type SitemapArticle {
+  id: String!
+  latest: SitemapArticleRevision!
+  peerId: String
+  publishedAt: DateTime
+  slug: String
+  tags: [SitemapTag!]!
+  url: String!
+}
+
+type SitemapArticleRevision {
+  publishedAt: DateTime
+  seoTitle: String
+  socialMediaTitle: String
+  title: String
+}
+
+type SitemapTag {
+  id: String!
+  tag: String
 }
 
 scalar Slug

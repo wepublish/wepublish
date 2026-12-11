@@ -27,7 +27,9 @@ of the current year in `index` mode) through
 (`mode: 'single' | 'index'`, `pageUrls`, `homepageSlug`, `filterArticle`,
 `filterPage`, url hooks) live in `apps/<app>/src/sitemap.ts`. Fetch with the lean `Sitemap*`
 documents (`libs/website/api/src/lib/schemas/sitemap.graphql`), never
-`ArticleList`, and leave peered articles out. `<loc>` urls are percent-encoded
+`ArticleList`, and leave peered articles out. Articles come from the api's
+`sitemapArticles` query, one call per sitemap file that reads titles and dates
+only; `articles` loads every revision in full and stalls the api at that size. `<loc>` urls are percent-encoded
 in `xml.ts`, because the API returns page and article urls with raw slugs. `generateSitemap` is deprecated.
 
 **llms.txt:** every website serves `/llms.txt` from the same `src/sitemap.ts`

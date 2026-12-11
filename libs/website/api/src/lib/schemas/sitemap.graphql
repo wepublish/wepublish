@@ -1,7 +1,9 @@
 # Lean documents for the sitemap: only what a <url> entry needs, so listing
 # thousands of articles stays cheap (no authors, images, paywall or likes).
+# Articles come from `sitemapArticles`, which reads them in one query; through
+# `articles`, every article's `latest` loads all its revisions in full.
 
-fragment SitemapArticle on Article {
+fragment SitemapArticle on SitemapArticle {
   id
   slug
   url
@@ -30,26 +32,18 @@ fragment SitemapPage on Page {
 }
 
 query SitemapArticles(
-  $filter: ArticleFilter
-  $take: Int
-  $skip: Int
+  $publishedFrom: DateTime
+  $publishedTo: DateTime
   $order: SortOrder
-  $sort: ArticleSort
+  $take: Int
 ) {
-  articles(
-    filter: $filter
-    take: $take
-    skip: $skip
+  sitemapArticles(
+    publishedFrom: $publishedFrom
+    publishedTo: $publishedTo
     order: $order
-    sort: $sort
+    take: $take
   ) {
-    nodes {
-      ...SitemapArticle
-    }
-
-    pageInfo {
-      hasNextPage
-    }
+    ...SitemapArticle
   }
 }
 
