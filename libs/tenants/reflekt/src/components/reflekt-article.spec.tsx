@@ -1,5 +1,6 @@
 import { createTheme, ThemeProvider } from '@mui/material';
 import { render, screen } from '@testing-library/react';
+import { FullArticleFragment } from '@wepublish/website/api';
 import {
   BuilderContentWrapperProps,
   WebsiteBuilderProvider,
@@ -51,11 +52,45 @@ describe('ReflektArticle', () => {
 
     expect(screen.queryByText('content unavailable')).toBeNull();
   });
+
+  // On TanStack, Head is a pass-through and React does not hoist inline
+  // scripts: inside the wrapper the JSON-LD would count as a paywalled block.
+  it('renders the SEO component outside the article wrapper', () => {
+    const article = {
+      id: '1',
+      latest: {
+        blocks: [{ __typename: 'RichTextBlock', blockStyle: null }],
+        properties: [],
+      },
+      trackingPixels: [],
+    } as unknown as FullArticleFragment;
+
+    const { container } = render(
+      <ThemeProvider theme={createTheme()}>
+        <WebsiteBuilderProvider
+          ContentWrapper={ContentWrapper}
+          ArticleSEO={() => <script type="application/ld+json" />}
+        >
+          <ReflektArticle
+            data={{ __typename: 'Query', article }}
+            loading={false}
+            showPaywall={false}
+            hideContent={false}
+          />
+        </WebsiteBuilderProvider>
+      </ThemeProvider>
+    );
+
+    expect(
+      container.querySelector(':scope > script[type="application/ld+json"]')
+    ).not.toBeNull();
+  });
 });
 
-// The paywall hides blocks by position. On TanStack the JSON-LD of ArticleSEO
-// is a <script> inside the wrapper (no next/head to move it into <head>): it
-// must not count as a block, or one block fewer stays visible.
+// The paywall hides blocks by position, so anything else a direct child of the
+// wrapper can be must not count: scripts (a Bildwurf block renders one beside
+// itself on TanStack) and <style> tags (articleGlobalStyles, emotion's inline
+// styles when a tenant does not extract them into <head>).
 describe('ArticleWrapper paywall', () => {
   const wrapperRules = (container: HTMLElement) => {
     const classes = [...(container.firstElementChild as HTMLElement).classList];
@@ -81,17 +116,17 @@ describe('ArticleWrapper paywall', () => {
       </ThemeProvider>
     );
 
-  it('hides the blocks after the cut, not counting scripts', () => {
+  it('hides the blocks after the cut, not counting scripts and styles', () => {
     const { container } = renderWrapper(false);
 
     expect(wrapperRules(container)).toMatch(
-      /:nth-child\(n \+ 5 of :not\(script\)\)[^{]*\{display:none/
+      /:nth-child\(n \+ 5 of :not\(script, ?style\)\)[^{]*\{display:none/
     );
   });
 
-  it('fades out the last visible block, not counting scripts', () => {
+  it('fades out the last visible block, not counting scripts and styles', () => {
     const { container } = renderWrapper(true);
 
-    expect(wrapperRules(container)).toMatch(/:nth-child\(4 of :not\(script\)\)/);
+    expect(wrapperRules(container)).toMatch(/:nth-child\(4 of :not\(script, ?style\)\)/);
   });
 });

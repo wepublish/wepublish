@@ -210,11 +210,22 @@ describe('Article', () => {
 
     expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
   });
+
+  // On TanStack, Head is a pass-through and React does not hoist inline
+  // scripts: inside the wrapper the JSON-LD would count as a paywalled block.
+  it('renders the JSON-LD outside the article wrapper', () => {
+    const { container } = renderArticle(articleWith());
+
+    expect(
+      container.querySelector(':scope > script[type="application/ld+json"]')
+    ).toBeInTheDocument();
+  });
 });
 
-// The paywall hides blocks by position. On TanStack the JSON-LD of ArticleSEO
-// is a <script> inside the wrapper (no next/head to move it into <head>): it
-// must not count as a block, or one block fewer stays visible.
+// The paywall hides blocks by position, so anything else a direct child of the
+// wrapper can be must not count: scripts (a Bildwurf block renders one beside
+// itself on TanStack) and emotion's inline <style> tags when a tenant does not
+// extract them into <head>.
 describe('ArticleWrapper paywall', () => {
   const wrapperRules = (container: HTMLElement) => {
     const classes = [...(container.firstElementChild as HTMLElement).classList];
@@ -226,7 +237,7 @@ describe('ArticleWrapper paywall', () => {
     );
   };
 
-  it('hides the blocks after the cut, not counting scripts', () => {
+  it('hides the blocks after the cut, not counting scripts and styles', () => {
     const { container } = renderWithProviders(
       <ArticleWrapper hideContent hideContentAfter={4}>
         <script type="application/ld+json">{'{}'}</script>
@@ -235,11 +246,11 @@ describe('ArticleWrapper paywall', () => {
     );
 
     expect(wrapperRules(container).join(' ')).toMatch(
-      /:nth-child\(n \+ 5 of :not\(script\)\)[^{]*\{display:none/
+      /:nth-child\(n \+ 5 of :not\(script, ?style\)\)[^{]*\{display:none/
     );
   });
 
-  it('fades out the last visible block, not counting scripts', () => {
+  it('fades out the last visible block, not counting scripts and styles', () => {
     const { container } = renderWithProviders(
       <ArticleWrapper hideContent hideContentAfter={4} fadeout>
         <div>1</div>
@@ -247,7 +258,7 @@ describe('ArticleWrapper paywall', () => {
     );
 
     expect(wrapperRules(container).join(' ')).toMatch(
-      /:nth-child\(4 of :not\(script\)\)/
+      /:nth-child\(4 of :not\(script, ?style\)\)/
     );
   });
 });
