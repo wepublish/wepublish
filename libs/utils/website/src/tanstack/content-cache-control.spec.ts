@@ -38,6 +38,22 @@ describe('contentCacheHeaders', () => {
     expect(revalidate(null)).toBe(60);
   });
 
+  // Next answered `notFound: true` with `revalidate: 1`, and its `writeHead`
+  // patch made the 404 `private, no-store, max-age=0` (error-no-store.ts).
+  // The loader sets this header *after* the request middleware ran, so
+  // the middleware's own error rule never reaches a content 404.
+  it('never stores a page the api answered 404 for', () => {
+    const notFound = new CombinedGraphQLErrors({
+      data: null,
+      errors: [{ message: 'nope', extensions: { status: 404 } }],
+    });
+
+    expect(contentCacheHeaders(undefined, notFound)['cache-control']).toBe(
+      'private, no-store, max-age=0'
+    );
+    expect(revalidate(undefined, notFound)).toBe(1);
+  });
+
   it('drops to a minute when the api reported errors alongside content', () => {
     const errors = new CombinedGraphQLErrors({
       data: null,

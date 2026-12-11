@@ -160,6 +160,22 @@ describe('Article', () => {
     ).toBeInTheDocument();
   });
 
+  // The paywall hides blocks by `nth-child`, so the SEO's JSON-LD `<script>`
+  // must not be a child of the article element: `next/head` moved it away,
+  // React 19 leaves an inline script where it is rendered. jsdom does not
+  // apply the rule, hence the structural check.
+  it('keeps the SEO out of the article element so the paywall hides the right blocks', () => {
+    renderArticle(
+      articleWith({ paywall: mockPaywall({ hideContentAfter: 1 }) }),
+      { hideContent: true }
+    );
+
+    const article = document.querySelector('article') as HTMLElement;
+
+    expect(article.querySelector('script')).toBeNull();
+    expect(article.firstElementChild).toHaveTextContent('Article title');
+  });
+
   it('does not show the paywall to readers who may read the article', () => {
     renderArticle(articleWith({ paywall: mockPaywall() }), {
       showPaywall: false,
