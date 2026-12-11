@@ -344,18 +344,31 @@ function FlowTable() {
   };
   const rows = filterFlowRows(allRows, { memberPlanIds });
 
+  // Shared with the panel for a new flow through the Apollo cache.
+  const { data: memberPlans } = useQuery(MemberPlanListDocument, {
+    variables: { take: 100 },
+  });
+
+  // Every member plan, whether or not it has a flow of its own: the plan in
+  // the address may have none yet. The plans of the flows are added for the
+  // ones the list of plans lacks.
   const memberPlanOptions = useMemo(
     () =>
       [
-        ...new Map(
-          allRows.flatMap(row =>
+        ...new Map<string, string>([
+          ...(memberPlans?.memberPlans.nodes ?? []).map(
+            memberPlan => [memberPlan.id, memberPlan.name] as const
+          ),
+          ...allRows.flatMap(row =>
             row.memberPlanId ?
-              [[row.memberPlanId, row.memberPlanName ?? '']]
+              [[row.memberPlanId, row.memberPlanName ?? ''] as const]
             : []
-          ) as [string, string][]
-        ),
-      ].map(([value, label]) => ({ value, label })),
-    [allRows]
+          ),
+        ]),
+      ]
+        .map(([value, label]) => ({ value, label }))
+        .sort((a, b) => a.label.localeCompare(b.label)),
+    [memberPlans, allRows]
   );
 
   const setMemberPlanIds = (ids: string[]) =>
