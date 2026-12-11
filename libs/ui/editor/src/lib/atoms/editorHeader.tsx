@@ -26,7 +26,7 @@ const Bar = styled('header', {
   border-bottom: 1px solid ${({ theme }) => theme.vars.palette.divider};
   box-shadow: inset 0 3px 0 ${({ accent }) => accent};
 
-  @container (max-width: 1240px) {
+  @container (max-width: 1480px) {
     button[data-collapse='md'] {
       min-width: 0;
       padding-inline: 9px;
@@ -71,13 +71,13 @@ const Bar = styled('header', {
 
 const Inner = styled('div')`
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px 16px;
   min-height: 64px;
   padding: 13px 20px 10px;
 
   @container (max-width: 760px) {
-    flex-wrap: wrap;
     padding: 11px 12px 8px;
   }
 `;
@@ -87,7 +87,12 @@ const Start = styled('div')`
   flex: 1 1 auto;
   align-items: center;
   gap: 12px;
-  min-width: 0;
+  min-width: min(100%, 360px);
+
+  @container (max-width: 520px) {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
 `;
 
 const Status = styled('div')`
@@ -95,7 +100,7 @@ const Status = styled('div')`
   grid-template-columns: minmax(0, auto);
   justify-items: start;
   gap: 2px;
-  min-width: 0;
+  min-width: min(100%, 200px);
 `;
 
 const Meta = styled('span')`
@@ -118,6 +123,12 @@ const StatusAction = styled('div')`
   flex: 0 0 auto;
   align-items: center;
   margin-left: auto;
+
+  @container (max-width: 520px) {
+    flex: 1 1 100%;
+    justify-content: space-between;
+    margin-left: 0;
+  }
 `;
 
 const Title = styled('div')`
@@ -130,6 +141,7 @@ const Actions = styled('div')`
   flex: 0 0 auto;
   align-items: center;
   gap: 8px;
+  margin-left: auto;
 
   @container (max-width: 760px) {
     &[data-own-row] {
@@ -146,6 +158,14 @@ const Group = styled('div')`
   align-items: center;
   gap: 4px;
 
+  @container (max-width: 520px) {
+    gap: 0;
+
+    .MuiIconButton-root {
+      padding: 6px;
+    }
+  }
+
   @container (max-width: 760px) {
     flex-wrap: wrap;
     min-width: 0;
@@ -158,6 +178,10 @@ const Group = styled('div')`
 
 const PrimaryGroup = styled(Group)`
   gap: 8px;
+
+  @container (max-width: 520px) {
+    gap: 8px;
+  }
 `;
 
 const Divider = styled('span')`
