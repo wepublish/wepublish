@@ -1,0 +1,67 @@
+{
+  "app": "neuewege",
+  "source": "https://abos.neuewege.ch",
+  "discoveredAt": "2026-12-11T06:55:46.155Z",
+  "pages": [
+    {
+      "path": "/",
+      "kind": "home"
+    },
+    {
+      "path": "/mitmachen",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/erster-artikel",
+      "kind": "article"
+    },
+    {
+      "path": "/a",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/id/21dc2ee7-97e2-4a8e-a8fd-94fc8d3850ee",
+      "kind": "nav"
+    },
+    {
+      "path": "/id/cmrdkhr0d00020145i7bu9bd1",
+      "kind": "nav"
+    },
+    {
+      "path": "/success",
+      "kind": "nav"
+    },
+    {
+      "path": "/failure",
+      "kind": "nav"
+    },
+    {
+      "path": "/author",
+      "kind": "nav"
+    },
+    {
+      "path": "/event",
+      "kind": "nav"
+    },
+    {
+      "path": "/search?q=Artikel",
+      "kind": "nav"
+    },
+    {
+      "path": "/login",
+      "kind": "nav"
+    },
+    {
+      "path": "/signup",
+      "kind": "nav"
+    },
+    {
+      "path": "/profile",
+      "kind": "nav"
+    },
+    {
+      "path": "/this-page-does-not-exist",
+      "kind": "nav"
+    }
+  ]
+}
