@@ -318,6 +318,39 @@ describe('SubscriptionFlowOverview', () => {
     ).toBeNull();
   });
 
+  it('shows a flow for all plans for legacy subscriptions only without a warning', () => {
+    mockQueries([
+      defaultFlow,
+      flow({ id: 'flow-legacy', allMemberPlans: true, legacy: [true] }),
+    ]);
+    renderOverview();
+
+    const row = rowOf('subscriptionFlow.overview.allMemberPlans');
+
+    expect(
+      within(row).getByText(/subscriptionFlow\.legacyFilter\.only/)
+    ).toBeTruthy();
+    expect(
+      within(row).queryByText(/subscriptionFlow.overview.warnings/)
+    ).toBeNull();
+  });
+
+  // The criteria have to stay readable: a long list breaks onto more lines
+  // instead of being cut off.
+  it('lets the conditions of a flow wrap instead of cutting them off', () => {
+    mockQueries([defaultFlow, printFlow]);
+    renderOverview();
+
+    for (const text of [
+      /^Rechnung · /,
+      'subscriptionFlow.overview.defaultApplies',
+    ]) {
+      expect(
+        getComputedStyle(screen.getByText(text)).whiteSpace
+      ).toBe('normal');
+    }
+  });
+
   it('names a flow left behind by a deleted member plan', () => {
     mockQueries([defaultFlow, flow({ id: 'flow-orphan' })]);
     renderOverview();
