@@ -53,9 +53,10 @@ paths:
   street, number, address line 2, postcode, city, country) used by the sync
   and by the invoice-time `createOrUpdateContact`; it is sent with bexio's
   partial edit, so groups, phone and the rest of the contact are untouched.
-  `country_id` comes from `BexioCountries` (`GET /2.0/country`, cached a day,
-  `normalizeCountry` from `@wepublish/utils/api`), the configured one as
-  fallback. A stored id bexio answers 404 for is skipped, never recreated;
+  `country_id` comes from `BexioCountries` (`GET /2.0/country`, cached a day):
+  by `iso_3166_alpha2` via `normalizeCountry` from `@wepublish/utils/api`, else
+  by bexio's own country name, else the configured one. bexio's `name_short`
+  is its own abbreviation («D», «USA»), not an iso code. A stored id bexio answers 404 for is skipped, never recreated;
   a 429 or 401 ends the night's run. The run's time and first error land in
   `bexio_contactSyncAt` / `bexio_contactSyncError`, shown as a status alert
   under the switch in the editor's bexio form; `syncAll` also returns the
