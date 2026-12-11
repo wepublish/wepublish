@@ -32,6 +32,10 @@ export const paywallSchema = z.object({
     .boolean()
     .default(false)
     .meta({ label: 'paywall.form.anyMemberPlan' }),
+  enforced: z.boolean().default(false).meta({
+    label: 'paywall.form.enforced',
+    helperText: 'paywall.form.enforcedHelpText',
+  }),
   memberPlanIds: formFields
     .memberPlans()
     .meta({ label: 'paywall.form.memberPlans' }),
@@ -72,6 +76,7 @@ export const fromPaywall = (
   upgradeDescription: paywall.upgradeDescription,
   upgradeCircumventDescription: paywall.upgradeCircumventDescription,
   anyMemberPlan: paywall.anyMemberPlan,
+  enforced: paywall.enforced,
   memberPlanIds: paywall.memberPlans.map(plan => plan.id),
   alternativeSubscribeUrl: paywall.alternativeSubscribeUrl,
   hideContentAfter: paywall.hideContentAfter,
@@ -89,6 +94,7 @@ const toPaywallInput = (
   upgradeCircumventDescription: values.upgradeCircumventDescription ?? null,
   active: values.active,
   anyMemberPlan: values.anyMemberPlan,
+  enforced: values.enforced,
   memberPlanIds: values.memberPlanIds,
   alternativeSubscribeUrl: values.alternativeSubscribeUrl || null,
   hideContentAfter: values.hideContentAfter,

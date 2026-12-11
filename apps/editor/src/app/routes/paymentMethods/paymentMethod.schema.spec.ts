@@ -17,7 +17,11 @@ const invoice: FullPaymentMethodFragment = {
   createdAt: '2026-01-01T00:00:00.000Z',
   modifiedAt: '2026-01-01T00:00:00.000Z',
   gracePeriod: 14,
-  paymentProvider: { __typename: 'PaymentProvider', id: 'bexio', name: 'Bexio' },
+  paymentProvider: {
+    __typename: 'PaymentProvider',
+    id: 'bexio',
+    name: 'Bexio',
+  },
   description: 'Pay by invoice',
   active: true,
   image: logo,

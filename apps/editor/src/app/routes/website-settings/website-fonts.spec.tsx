@@ -138,8 +138,7 @@ const renderFonts = (mocks: MockedResponse[] = [settingsQuery()]) =>
 const pickers = () =>
   screen.queryAllByRole<HTMLInputElement>('combobox', { name: 'Font*' });
 
-const loaded = () =>
-  waitFor(() => expect(pickers()[0]).toHaveValue('Roboto'));
+const loaded = () => waitFor(() => expect(pickers()[0]).toHaveValue('Roboto'));
 
 const save = () => screen.getByRole('button', { name: 'Save' });
 

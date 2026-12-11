@@ -1132,8 +1132,8 @@ Spec gotchas seen during the build:
 - Assert mutation variables exactly (`toStrictEqual` on the mock's
   `variables`); untouched optional strings arrive as `''`.
 
-**Project setup for a lib with library forms** (consent-editor and
-banner-editor are the templates): `reactCompiler: true` in `vitest.config.ts`,
+**Project setup for a lib with library forms** (consent-editor is the
+template): `reactCompiler: true` in `vitest.config.ts`,
 a `typecheck` target in `project.json` that runs
 `tsc --noEmit -p <lib>/tsconfig.spec.json --incremental --tsBuildInfoFile tmp/tsc-cache/<project>-spec.tsbuildinfo`
 with `NODE_OPTIONS=--max-old-space-size=8192`, and
@@ -1205,7 +1205,6 @@ For each remaining editor form:
 | Consent | `libs/consent/editor/src/lib/consent.schema.ts`, `consent.view.ts`, `consent-create-view.tsx`, `consent-edit-view.tsx` and their specs | the smallest form view: two sections, `useCreateForm` / `useEditForm` + `FormPage`, `useQueryLoader`, a `uniqueConstraint('slug')` rule with default params, `key={id}` |
 | User consent | `libs/consent/editor/src/lib/user-consent.schema.ts`, `user-consent.view.ts`, `use-consent-options.ts`, `user-consent-create-view.tsx`, `user-consent-edit-view.tsx`, specs | `user<T>()` and `entity` pickers with hook `fields` props, a composite unique rule (`userId`, `consentId`) |
 | Event | `apps/editor/src/app/routes/events/event.schema.ts` (schema and mappings), `event.view.ts`, `eventCreateView.tsx`, `eventEditView.tsx`, specs | `crossField` on two date-times, rich text, `tags()` ids, an aside section, Dynamic `hidden` on a read-only field, hook `fields` hiding `status` on create |
-| Banner | `libs/banner/editor/src/lib/banner.schema.ts` (with `fromBanner`, `toBannerInput`), `banner.view.ts`, `create-banner-form.tsx`, `edit-banner-form.tsx`, specs and `src/testing/` | main sections plus an aside (`placement: 'aside'`), radio enum with `optionLabelPrefix`, defaulted numbers with `.min(0, { error })`, `pages()` ids, `image`, an actions table (`variant: 'table'`) |
 | Tags | `apps/editor/src/app/routes/tags/tag.schema.ts` (with `tagPaths`, `tagTitleParams`, `fromTag`), `tag.view.ts`, `tagCreateView.tsx`, `tagEditView.tsx`, specs | one view for five tag types with per-type `paths`, a live title via `titleParams`, `color({ alpha: false })`, a `(tag, type)` unique rule |
 | Paywall | `apps/editor/src/app/routes/paywall/paywall.schema.ts`, `paywall.view.ts`, `bypassTokenRow.tsx`, `paywallCreateView.tsx`, `paywallEditView.tsx`, specs | an aside, collapsible sections, an item layout (`'bypassTokens.*': { layout }`) with a QR dialog, member-plan pickers |
 | Navigations | `apps/editor/src/app/routes/navigations/navigation.schema.ts`, `navigation.view.ts`, `navigationDrawer.tsx`, `navigationList.tsx`, specs | a route drawer (`useRouteDrawer`, `FormDrawer`, `FormDrawerPanel`) with the discard prompt, a links array of a discriminated union (external, page, article) |

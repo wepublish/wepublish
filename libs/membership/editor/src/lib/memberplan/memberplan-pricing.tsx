@@ -194,9 +194,9 @@ function PricingEditor() {
     };
 
     field.onChange(
-      isEmptyPrice(row) ?
-        withoutPeriodicity
-      : [...withoutPeriodicity, { ...row, periodicity }]
+      isEmptyPrice(row) ? withoutPeriodicity : (
+        [...withoutPeriodicity, { ...row, periodicity }]
+      )
     );
   };
 
@@ -480,7 +480,12 @@ function PricingEditor() {
                   `memberPlanList.paymentPeriodicity.${periodicity}`
                 ),
               }}
-              components={{ strong: <strong />, em: <em />, i: <i />, br: <br /> }}
+              components={{
+                strong: <strong />,
+                em: <em />,
+                i: <i />,
+                br: <br />,
+              }}
             />
           }
           value={override?.printIssues ?? ''}

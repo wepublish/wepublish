@@ -13,14 +13,19 @@ const memberPlansLocked = ({
 
 export const paywallView = formView(paywallSchema, {
   paths: {
-    list: '/articles/paywalls',
-    edit: id => `/articles/paywalls/edit/${id}`,
+    list: '/audience-engagement/paywalls',
+    edit: id => `/audience-engagement/paywalls/edit/${id}`,
   },
   sections: [
     { title: 'paywall.form.sections.general', fields: ['name', 'active'] },
     {
       title: 'paywall.form.sections.access',
-      fields: ['anyMemberPlan', 'memberPlanIds', 'alternativeSubscribeUrl'],
+      fields: [
+        'enforced',
+        'anyMemberPlan',
+        'memberPlanIds',
+        'alternativeSubscribeUrl',
+      ],
     },
     {
       title: 'paywall.form.sections.texts',

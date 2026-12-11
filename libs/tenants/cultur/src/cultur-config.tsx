@@ -32,7 +32,15 @@ export const culturConfig: WebsiteTenantConfig = {
       Break: CulturBreakBlock,
     },
     date: { format: dateFormatter },
-    meta: { siteTitle: 'Cültür' },
+    meta: {
+      siteTitle: 'Cültür',
+      // No signup page here: new readers register on the membership page.
+      pages: {
+        login: '/login',
+        signup: '/mitmachen',
+        membership: '/mitmachen',
+      },
+    },
   },
   translations: { lng: 'de' },
   dateLocale: de,

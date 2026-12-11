@@ -55,7 +55,8 @@ const providerFields = (setting: AnalyticsSetting) => {
         property: {
           label: 'integrations.analyticsSettings.plausibleSiteId',
           description: 'integrations.analyticsSettings.plausibleSiteIdInfo',
-          placeholder: 'integrations.analyticsSettings.plausibleSiteIdPlaceholder',
+          placeholder:
+            'integrations.analyticsSettings.plausibleSiteIdPlaceholder',
         },
         apiKey: apiKey('integrations.analyticsSettings.plausibleApiKeyInfo'),
         url: {
@@ -70,7 +71,8 @@ const providerFields = (setting: AnalyticsSetting) => {
         property: {
           label: 'integrations.analyticsSettings.umamiWebsiteId',
           description: 'integrations.analyticsSettings.umamiWebsiteIdInfo',
-          placeholder: 'integrations.analyticsSettings.umamiWebsiteIdPlaceholder',
+          placeholder:
+            'integrations.analyticsSettings.umamiWebsiteIdPlaceholder',
         },
         apiKey: apiKey('integrations.analyticsSettings.umamiApiKeyInfo'),
         url: {
@@ -94,13 +96,10 @@ export function AnalyticsSettingForm({
 }: {
   setting: AnalyticsSetting;
 }) {
-  const load = useQueryLoader(
-    SettingsIntegrationsAnalyticsDocument,
-    {},
-    data =>
-      fromAnalyticsSetting(
-        findSetting(data.analyticsProviderSettings, setting.id)
-      )
+  const load = useQueryLoader(SettingsIntegrationsAnalyticsDocument, {}, data =>
+    fromAnalyticsSetting(
+      findSetting(data.analyticsProviderSettings, setting.id)
+    )
   );
   const [updateSetting] = useMutation(UpdateAnalyticsProviderSettingDocument);
   const controller = useEditForm(analyticsSettingView, {

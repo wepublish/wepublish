@@ -116,7 +116,7 @@ export const Wrapper = styled(ContentWrapper)<{ fadeout?: boolean }>`
   ([libs/form/README.md](../../libs/form/README.md)): a module-level `zod/v4`
   schema in `<name>.schema.ts` whose `.meta()`/`error` values are i18n keys,
   `Field`s, and `<FormErrorSummary/>` + `<LoadState/>` in the layout (worked
-  examples: `libs/consent/editor`, `libs/banner/editor`). Forms not yet
+  examples: `libs/consent/editor`, `apps/editor/src/app/routes/paywall`). Forms not yet
   migrated keep the old pattern until they are: `Controller`s, a schema
   factory taking `t`, a derived field written with `setValue`, and nothing
   rendered until `formState.isLoading` clears (before that every list-valued

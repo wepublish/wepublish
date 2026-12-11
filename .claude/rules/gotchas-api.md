@@ -14,6 +14,36 @@ paths:
 
 Load-bearing constraints that only matter when working on the API. Same house style as [gotchas.md](../docs/gotchas.md); add new entries for these paths here.
 
+### ⚠️ `ArticleRevision.blocks` is truncated for readers without access
+
+[article-revision.resolver.ts](../../libs/article/api/src/lib/article-revision.resolver.ts)
+returns only `previewBlocks` blocks when `evaluateArticleAccess`
+([article-access.ts](../../libs/article/api/src/lib/article-access.ts))
+restricts the reader: an enforced paywall, or a `HARD` engagement stage.
+Without `viewArticle` (server rendering, API consumers) an anonymous request
+counts as having read nothing, so only stages that restrict from the first
+article cut it; a logged-in reader's server-side meter counts. `viewArticle`
+leaves its decision on the request for the blocks it returns. Feeds pass
+`blocks(forFeed: true)`: metered rules never cut them (a product decision),
+but since anyone can pass it, a paywalled article only gets what the
+`feedPaywalledContent` setting publishes (`feedBlockLimit`). Editors, previews and peers always get
+every block.
+
+Do not "fix" missing blocks by hiding the cut with CSS: the point is that
+restricted content never reaches the HTML.
+
+Paywalls are deliberately **not** engagement rules (see
+[architecture.md](../../.ai/architecture.md)); an earlier attempt merged
+paywalls, banners and content gates into one `gates` table and was dropped.
+`20261125090000_audience_engagement` replaces the unreleased
+`20261021120000_unify_gates` and copes with databases that applied it; it runs
+in one `BEGIN`/`COMMIT` because Prisma does not wrap migrations in a
+transaction.
+
+Pinned by `article-access.spec.ts` and `view-article.resolver.spec.ts`.
+
+---
+
 ### ⚠️ Every Dragonfly key must start with `REDIS_KEY_PREFIX`
 
 All media share database 0; a medium's user may only touch `<prefix>:*` /

@@ -121,13 +121,11 @@ const settingsFields = z.object({
       label: 'settingList.emailQualityEvidenceWarnAfterDays',
       description: 'settingList.warnings.emailQualityEvidenceWarnAfterDays',
     }),
-  [SettingName.FeedPaywalledContent]: z
-    .enum(['lead', 'visible', 'full'])
-    .meta({
-      label: 'settingList.feedPaywalledContent',
-      description: 'settingList.warnings.feedPaywalledContent',
-      optionLabelPrefix: 'settingList.feedPaywalledContentChoice.',
-    }),
+  [SettingName.FeedPaywalledContent]: z.enum(['lead', 'visible', 'full']).meta({
+    label: 'settingList.feedPaywalledContent',
+    description: 'settingList.warnings.feedPaywalledContent',
+    optionLabelPrefix: 'settingList.feedPaywalledContentChoice.',
+  }),
   [SettingName.PrintIssuesPerYear]: z.int().min(0).max(52).meta({
     label: 'settingList.printIssuesPerYear',
     description: 'settingList.info.printIssuesPerYear',

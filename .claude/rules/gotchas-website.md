@@ -16,6 +16,18 @@ paths:
 
 Load-bearing constraints that only matter when working on the websites. Same house style as [gotchas.md](../docs/gotchas.md); add new entries for these paths here.
 
+### ⚠️ TanStack tenants' `vite dev` dies on a fresh dependency cache
+
+With an empty or invalidated Vite cache (`--force`, a new lockfile, a new
+worktree), the client dependency scan of `apps/website-example` (and the other
+TanStack tenants) picks up `@sentry/profiling-node` / `@sentry/nextjs` and the
+optimizer fails with `UNLOADABLE_DEPENDENCY … sentry_cpu_profiler-*.node`; the
+server never answers. A warm cache hides it. Builds are fine (`ssr.external`).
+Workaround until the config excludes them: run `vite dev` with a wrapper config
+that adds those three `@sentry/*` packages to `optimizeDeps.exclude`.
+
+---
+
 ### ⚠️ The page cache hands Next a fake `lastModified`
 
 `page-cache.js` returns "now" for a fresh page and `1` for a stale one. Next

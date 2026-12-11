@@ -32,6 +32,39 @@ documents (`libs/website/api/src/lib/schemas/sitemap.graphql`), never
 only; `articles` loads every revision in full and stalls the api at that size. `<loc>` urls are percent-encoded
 in `xml.ts`, because the API returns page and article urls with raw slugs. `generateSitemap` is deprecated.
 
+**Audience engagement** (`libs/engagement/{api,editor,website}`): banners,
+newsletter/membership prompts and metered content gates are one
+`EngagementRule` model with ordered `EngagementStage`s (by `afterArticles`,
+the articles a reader already read in `meterWindowDays`) and their actions.
+Only the last stage may be `HARD` (cut the article to `previewBlocks`). A stage can show a
+block template (`blockTemplateId`) instead of its texts, banners included.
+A rule's readers are `audiences` (shown to, everyone when empty) minus
+`excludedAudiences`, from the segments `ANONYMOUS`, `MEMBERS` (narrowed by
+`audienceMemberPlans`), `PAYWALL_BYPASSED` and `UTM` (`audienceUtm`
+`key=value` params; the website keeps the landing page's `utm_*` params in the
+session cookie `wep_utm` and sends them as `utm` — client-sent on purpose).
+`evaluate.ts` orders the prompts: `priority` (an editor "show this first"
+override), then the more specific rule (narrower audience, pages only), then
+the newest; the website shows at most one per slot (banner, modal, in-article)
+in `resolve-engagement.ts`. The editor mirrors this order to show conflicts
+(`engagement-conflicts.ts`) — change both together. A `NEWSLETTER`
+requirement is a newsletter wall (the only one a newsletter-goal rule may end
+in): `signUpForNewsletter` (with a challenge for anonymous readers) signs the
+email up with the Mailchimp integration and answers a signed `newsletterToken`
+(valid a year), which the website keeps in the `wep_newsletter` cookie and sends
+with `viewArticle` and `engagementPrompts`; it passes the wall and silences
+newsletter-goal rules.
+**Paywalls stay their own model** (`libs/paywall`): they are attached per
+article (`Article.paywallId`), check specific member plans and bypass tokens,
+and the website and peering still read `Article.paywall`. Who gets every block
+is decided once in `evaluateArticleAccess` (`libs/article/api`): privileged
+readers, then an active *enforced* paywall alone, then the metered rules
+(paywalled articles are left out of them; feeds only follow `feedPaywalledContent`, see
+[gotchas-api](../.claude/rules/gotchas-api.md)). In the editor, paywalls live under
+Audience Engagement (`/audience-engagement/paywalls`, forms still in
+`apps/editor/src/app/routes/paywall`); the Articles menu only links there, and
+old `/articles/paywalls` links redirect.
+
 **llms.txt:** every website serves `/llms.txt` from the same `src/sitemap.ts`
 config, so its `filterArticle`, `filterPage` and url hooks apply. It follows
 llmtxt.info/best-practices: one H1, a factual `description` blockquote (an

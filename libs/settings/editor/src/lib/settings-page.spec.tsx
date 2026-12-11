@@ -608,7 +608,9 @@ describe('SettingList', () => {
     await user.click(screen.getByTestId('saveButton'));
 
     expect(
-      await screen.findAllByText('settingList.printIssueLabelFormatError.noYear')
+      await screen.findAllByText(
+        'settingList.printIssueLabelFormatError.noYear'
+      )
     ).not.toHaveLength(0);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(sent).toEqual([]);

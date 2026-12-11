@@ -136,15 +136,20 @@ function Translated({ children }: { children: ReactNode }) {
 const monthly = memberPlanFixture('plan-monthly', 'Monatsabo');
 
 type RenderOptions = {
+  route?: string;
   errors?: readonly GraphQLError[];
   wrapper?: (props: { children: ReactNode }) => ReactNode;
 };
 
-const renderCreate = ({ errors, wrapper }: RenderOptions = {}) =>
+const renderCreate = ({
+  route = '/audience-engagement/paywalls/create',
+  errors,
+  wrapper,
+}: RenderOptions = {}) =>
   renderFormRoutes(
-    { '/articles/paywalls/create': <PaywallCreateView /> },
+    { '/audience-engagement/paywalls/create': <PaywallCreateView /> },
     {
-      route: '/articles/paywalls/create',
+      route,
       wrapper,
       mocks: [
         websiteSettings,
@@ -181,6 +186,7 @@ const createdVariables = {
   upgradeCircumventDescription: null,
   active: true,
   anyMemberPlan: false,
+  enforced: false,
   memberPlanIds: [],
   alternativeSubscribeUrl: null,
   hideContentAfter: 3,
@@ -199,7 +205,7 @@ describe('PaywallCreateView', () => {
     expect(screen.getByText('paywall.form.createTitle')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'back' })).toHaveAttribute(
       'href',
-      '/articles/paywalls'
+      '/audience-engagement/paywalls'
     );
     expect(save()).toBeEnabled();
     expect(saveAndClose()).toBeEnabled();
@@ -290,8 +296,23 @@ describe('PaywallCreateView', () => {
     expect(sent.mock.calls[0][0]).toStrictEqual(createdVariables);
     expect(await screen.findByText('toast.createdSuccess')).toBeInTheDocument();
     await waitFor(() =>
-      expect(currentPath()).toBe('/articles/paywalls/edit/paywall-1')
+      expect(currentPath()).toBe('/audience-engagement/paywalls/edit/paywall-1')
     );
+  });
+
+  it('enforces a paywall opened from "Restrict premium content"', async () => {
+    const { user } = renderCreate({
+      route: '/audience-engagement/paywalls/create?enforced=true',
+    });
+
+    await user.type(name(), 'Premium');
+    await user.click(save());
+
+    await waitFor(() => expect(sent).toHaveBeenCalledTimes(1));
+    expect(sent.mock.calls[0][0]).toStrictEqual({
+      ...createdVariables,
+      enforced: true,
+    });
   });
 
   it('goes back to the list after save and close', async () => {
@@ -301,7 +322,9 @@ describe('PaywallCreateView', () => {
     await user.click(saveAndClose());
 
     await waitFor(() => expect(sent).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(currentPath()).toBe('/articles/paywalls'));
+    await waitFor(() =>
+      expect(currentPath()).toBe('/audience-engagement/paywalls')
+    );
   });
 
   it('asks for a name before creating a paywall', async () => {
@@ -314,7 +337,7 @@ describe('PaywallCreateView', () => {
       expect(name()).toHaveAccessibleDescription('form.errors.required')
     );
     expect(sent).not.toHaveBeenCalled();
-    expect(currentPath()).toBe('/articles/paywalls/create');
+    expect(currentPath()).toBe('/audience-engagement/paywalls/create');
   });
 
   it('rejects an invalid alternative URL and sends an empty one as null', async () => {
@@ -438,7 +461,7 @@ describe('PaywallCreateView', () => {
     expect(name()).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getAllByText('Paywall «Premium» is taken')).toHaveLength(1);
     expect(screen.queryByText('form.errors.server')).not.toBeInTheDocument();
-    expect(currentPath()).toBe('/articles/paywalls/create');
+    expect(currentPath()).toBe('/audience-engagement/paywalls/create');
   });
 
   it('shows a server error and stays on the form', async () => {
@@ -454,7 +477,7 @@ describe('PaywallCreateView', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('form.errors.server')).toBeInTheDocument();
     expect(name()).toHaveValue('Premium');
-    expect(currentPath()).toBe('/articles/paywalls/create');
+    expect(currentPath()).toBe('/audience-engagement/paywalls/create');
   });
 
   it('asks before the back link discards a filled-in form', async () => {
@@ -466,13 +489,15 @@ describe('PaywallCreateView', () => {
     expect(
       screen.getByRole('dialog', { name: 'form.view.discardChanges.title' })
     ).toBeInTheDocument();
-    expect(currentPath()).toBe('/articles/paywalls/create');
+    expect(currentPath()).toBe('/audience-engagement/paywalls/create');
 
     await user.click(
       screen.getByRole('button', { name: 'form.view.discardChanges.discard' })
     );
 
-    await waitFor(() => expect(currentPath()).toBe('/articles/paywalls'));
+    await waitFor(() =>
+      expect(currentPath()).toBe('/audience-engagement/paywalls')
+    );
   });
 
   it('refuses access without the permission to create paywalls', () => {
