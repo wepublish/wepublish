@@ -3,6 +3,7 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import {
   PaymentState,
@@ -39,6 +40,10 @@ import { FeaturesService } from '@wepublish/features/api';
 import { InvoiceDeliveryService } from '../periodic-job/invoice-delivery.service';
 import { SubscriptionWithRelations } from '../legacy/member-context';
 import { mapSubscriptionsAsCsv } from './subscription-as-csv';
+import {
+  SUBSCRIPTION_CSV_COLUMNS,
+  type SubscriptionCsvColumn,
+} from './subscription-csv-columns';
 import { legacySubscriptionWhere } from './legacy-subscription';
 
 @Injectable()
@@ -49,7 +54,10 @@ export class SubscriptionService {
     @Inject(PAYMENT_METHOD_CONFIG)
     private paymentMethodConfig: PaymentMethodConfig,
     private features: FeaturesService,
-    private invoiceDelivery: InvoiceDeliveryService
+    private invoiceDelivery: InvoiceDeliveryService,
+    @Optional()
+    @Inject(SUBSCRIPTION_CSV_COLUMNS)
+    private csvColumns: SubscriptionCsvColumn[] = []
   ) {}
 
   @PrimeDataLoader(SubscriptionDataloader)
@@ -164,6 +172,7 @@ export class SubscriptionService {
       where: { id },
       data: {
         ...input,
+        ...(await this.firstPrintIssueOf(input)),
         currency: memberPlan.currency,
         properties: properties as any,
       },
@@ -204,13 +213,61 @@ export class SubscriptionService {
       },
     });
 
-    return mapSubscriptionsAsCsv(subscriptions);
+    const added = await Promise.all(
+      this.csvColumns.map(async ({ header, values }) => ({
+        header,
+        values: await values(subscriptions),
+      }))
+    );
+
+    return mapSubscriptionsAsCsv(
+      subscriptions,
+      added.flatMap(({ header, values }) =>
+        values ? [{ header, values }] : []
+      )
+    );
+  }
+
+  /**
+   * «Abo-Start» as an editor sets it: an issue that exists, «after» only
+   * together with an issue. Nothing when the input leaves it alone.
+   */
+  private async firstPrintIssueOf({
+    firstPrintIssueId,
+    firstPrintIssueAfter,
+  }: {
+    firstPrintIssueId?: string | null;
+    firstPrintIssueAfter?: boolean | null;
+  }) {
+    if (firstPrintIssueId === undefined && firstPrintIssueAfter === undefined) {
+      return {};
+    }
+
+    if (!firstPrintIssueId) {
+      return firstPrintIssueId === null ?
+          { firstPrintIssueId: null, firstPrintIssueAfter: false }
+        : { firstPrintIssueAfter: undefined };
+    }
+
+    const issue = await this.prisma.printIssue.findUnique({
+      where: { id: firstPrintIssueId },
+      select: { id: true },
+    });
+
+    if (!issue) {
+      throw new NotFoundException('Print issue not found.');
+    }
+
+    return { firstPrintIssueId, firstPrintIssueAfter: !!firstPrintIssueAfter };
   }
 
   @PrimeDataLoader(SubscriptionDataloader)
   async createSubscription(input: CreatePublicSubscriptionInput) {
     const { subscription, invoice } =
-      await this.memberContext.createSubscription(input);
+      await this.memberContext.createSubscription({
+        ...input,
+        ...(await this.firstPrintIssueOf(input)),
+      });
 
     return (
       (await this.settleWithoutCharge(subscription, invoice)) ?? subscription

@@ -1681,13 +1681,18 @@
         "preview": "Aperçu de l’e-mail",
         "sendTest": "Envoyer un test",
         "previewLetter": "Aperçu de la lettre",
-        "letterAppendix": "Pages supplémentaires (PDF)",
-        "letterAppendixNone": "Aucune",
-        "letterAppendixHelp": "Les pages sont ajoutées à la fin de la lettre. Choisissez parmi les fichiers PDF téléversés sous «Documents».",
-        "attachments": "Pièces jointes (Word)",
-        "attachmentsHelp": "Documents Word (.docx) des «Documents», 5 au plus et 15 Mo au total. Ils sont complétés avec les mêmes espaces réservés que l'e-mail (dans le texte et les adresses des liens, pas dans les champs), joints en PDF et envoyés dans cet ordre avec chaque e-mail de ce modèle, y compris les e-mails d'abonnement automatiques. Les e-mails système (connexion, mot de passe) ne peuvent pas avoir de pièces jointes. Une lettre les imprime après ses pages (A4). Si une pièce jointe ne peut pas être créée, l'e-mail n'est pas envoyé. Un document personnel est converti pour chaque destinataire, l'un après l'autre, et les PDF joints font plus facilement classer un e-mail comme spam : en joindre peu et de petits. Nécessite Gotenberg comme moteur PDF.",
+        "attachments": "Pièces jointes",
+        "attachmentsHelp": "Documents Word (.docx) et PDF des «Documents», 5 au plus et 15 Mo au total. Ils sont envoyés dans cet ordre avec chaque e-mail de ce modèle, y compris les e-mails d'abonnement automatiques. Un document Word est complété avec les mêmes espaces réservés que l'e-mail (dans le texte et les adresses des liens, pas dans les champs) et joint en PDF ; il faut pour cela Gotenberg comme moteur PDF. Un PDF est joint tel quel. Les e-mails système (connexion, mot de passe) ne peuvent pas avoir de pièces jointes. Si une pièce jointe ne peut pas être créée, l'e-mail n'est pas envoyé. Un document personnel est converti pour chaque destinataire, l'un après l'autre, et les PDF joints font plus facilement classer un e-mail comme spam : en joindre peu et de petits.",
         "attachmentsNone": "Aucune",
-        "attachmentsNoDocuments": "Aucun document Word (.docx) dans «Documents»",
+        "attachmentsNoDocuments": "Aucun document Word (.docx) ni PDF dans «Documents»",
+        "attachmentTypes": {
+          "word": "Word",
+          "pdf": "PDF"
+        },
+        "letterPages": "Pages supplémentaires",
+        "letterPagesHelp": "Documents Word (.docx) et PDF des «Documents», 5 au plus et 15 Mo au total. La lettre les imprime dans cet ordre après ses pages (A4), pour chaque adresse, y compris à l'étranger. Un document Word est complété avec les mêmes espaces réservés que la lettre ; il faut pour cela Gotenberg comme moteur PDF. Un PDF est imprimé tel quel. Si une page supplémentaire ne peut pas être créée, la lettre n'est pas envoyée.",
+        "letterPagesOwn": "Pages supplémentaires propres",
+        "letterPagesFromMail": "La lettre imprime les pièces jointes de l'e-mail. «Pages supplémentaires propres» lui en donne d'autres, ou aucune.",
         "letterPreviewTitle": "Aperçu de la lettre",
         "selectMailType": "Veuillez d’abord choisir une utilisation.",
         "selectMailTypePlaceholder": "Choisir une utilisation …",
@@ -1831,6 +1836,9 @@
         "user_lastLogin": "Dernière connexion",
         "user_createdAt": "Compte créé le",
         "jwt": "Jeton de connexion (JWT)",
+        "purl": "Lien de connexion personnel",
+        "purlCode": "Code de connexion personnel",
+        "purlQr": "Code QR de connexion personnel",
         "currentDate": "Date actuelle",
         "optional_subscription_id": "ID d’abonnement",
         "optional_subscription_monthlyAmount": "Montant mensuel",
@@ -1989,6 +1997,20 @@
       },
       "channels": "Canaux de distribution",
       "noLetterVersion": "Ce modèle n’a pas de version lettre. Ajoutez-la dans le modèle pour que les personnes au canal lettre reçoivent ce message imprimé ; d’ici là, elles reçoivent l’e-mail.",
+      "repeat": {
+        "group": "Répétition du message",
+        "mode": "Une fois ou répété",
+        "once": "Une seule fois",
+        "repeated": "Répéter",
+        "every": "tous les",
+        "days": "jours",
+        "daysLabel": "Jours entre deux messages",
+        "hint": "Le prélèvement est retenté chaque nuit jusqu’à ce que la facture soit payée ou l’abonnement désactivé. Vous définissez ici, pour chaque canal de distribution, à quel intervalle le message correspondant repart. « Une seule fois » signifie un message par facture. « Tous les 1 jours » signifie chaque nuit."
+      },
+      "autoCharge": {
+        "none": "N’est jamais envoyé dans ce flux : aucun de ses moyens de paiement ne prélève automatiquement les renouvellements. Cela dépend de l’option « Paiements hors session » du prestataire de paiement (Intégrations).",
+        "some": "Ne part que pour les abonnements prélevés automatiquement (c.-à-d. « Paiements hors session » activé chez le prestataire de paiement)."
+      },
       "sendAsLetterHint": "L’e-mail part toujours. Si la lettre est cochée, les personnes au canal lettre reçoivent ce message imprimé au lieu de l’e-mail.",
       "noMailSentSelectNow": "Ne pas envoyer d’e-mail"
     },
@@ -2057,7 +2079,8 @@
       },
       "origin": {
         "manual": "À la main",
-        "suggestion": "Suite à une suggestion"
+        "suggestion": "Suite à une suggestion",
+        "userChoice": "Souhait de l’utilisateur"
       },
       "reason": {
         "emailQuality_dead": "Adresse e-mail injoignable",
@@ -2118,7 +2141,8 @@
           "changed": "Changées",
           "skipped": "Ignorées",
           "filter": "Groupe d’utilisateurs",
-          "unknownUser": "Inconnu"
+          "unknownUser": "Inconnu",
+          "skippedUserChoice": "dont {{count}} à leur propre demande"
         }
       }
     },
@@ -2208,7 +2232,9 @@
         "showHistory": "Afficher dans l’historique",
         "again": "Nouveau changement",
         "unreachableEmail": "{{count}} personnes avec une adresse e-mail injoignable (fictive ou morte) sont tout de même changées – les e-mails ne leur parviendront pas.",
-        "filterTitle": "Filtrer le groupe d’utilisateurs"
+        "filterTitle": "Filtrer le groupe d’utilisateurs",
+        "userChoice": "{{count}} personnes ayant demandé elles-mêmes un autre canal de distribution ne seront pas changées.",
+        "userChoiceSkipped": "{{count}} personnes ayant demandé elles-mêmes un autre canal de distribution n’ont pas été changées."
       },
       "history": {
         "allChannels": "Tous"
@@ -2217,11 +2243,30 @@
         "switched": "Canal de distribution passé à {{channel}}.",
         "suggestion": "Suggestion : {{move}}",
         "channelLabel": "Canal de distribution des messages automatiques :",
-        "emailUnreachable": "Adresse e-mail injoignable ({{segment}}) – les e-mails ne parviendront pas à cette personne."
+        "emailUnreachable": "Adresse e-mail injoignable ({{segment}}) – les e-mails ne parviendront pas à cette personne.",
+        "basis": {
+          "userChoice": "Souhait de l’utilisateur : {{channel}}",
+          "record": "Définir une préférence",
+          "active": "Préférence activée : {{details}}"
+        },
+        "basisSaved": "Base du canal de distribution enregistrée."
       },
       "flows": {
         "letterHint": "Les messages dont la case « Lettre » est cochée parviennent imprimés aux personnes au canal lettre ; les autres reçoivent un e-mail.",
         "manage": "Gérer les canaux de distribution"
+      },
+      "change": {
+        "title": "Passer le canal de distribution à {{channel}} ?",
+        "basisTitle": "Canal de distribution {{channel}} : modifier la base",
+        "basis": {
+          "userChoice": "Souhait de l’utilisateur : {{channel}}",
+          "manual": "Aucune préférence connue"
+        },
+        "userChoiceHint": "Un souhait de l’utilisateur est conservé : l’utilisateur n’est pas proposé automatiquement pour un changement et il est ignoré lors des changements par groupe d’utilisateurs.",
+        "overridesUserChoice": "Souhait de l’utilisateur : {{channel}}. Ne changer que s’il le veut.",
+        "note": "Note (facultatif)",
+        "confirm": "Changer",
+        "save": "Enregistrer"
       }
     },
     "navbar": {
@@ -2753,7 +2798,13 @@
         "toMail_one": "{{count}} vers e-mail",
         "toMail_other": "{{count}} vers e-mail",
         "removed_one": "{{count}} retiré",
-        "removed_other": "{{count}} retirés"
+        "removed_other": "{{count}} retirés",
+        "polled_one": "{{count}} interrogé",
+        "polled_other": "{{count}} interrogés",
+        "canceled_one": "{{count}} annulé",
+        "canceled_other": "{{count}} annulés",
+        "resynced_one": "{{count}} resynchronisé",
+        "resynced_other": "{{count}} resynchronisés"
       },
       "stepProblems": "Terminé, mais toutes les étapes ne se sont pas bien passées.",
       "stepStatus": {
@@ -2979,6 +3030,19 @@
       "guestPollVote": "Autoriser les votes anonymes dans les sondages",
       "login": "Connexion",
       "loginMinutes": "Durée de validité du token de connexion par e-mail",
+      "loginCodeEnabled": "Activer les codes de connexion personnels",
+      "loginCodeMaxUses": "Code de connexion personnel : utilisations maximales",
+      "loginCodeValidDays": "Code de connexion personnel : durée de validité",
+      "loginCodeSecondFactor": "Code de connexion personnel : deuxième facteur",
+      "placeholderEmailPatterns": "Adresses e-mail de substitution (motifs)",
+      "loginCodeSecondFactorOptions": {
+        "none": "Aucun",
+        "postalCode": "Code postal",
+        "city": "Localité",
+        "firstName": "Prénom",
+        "lastName": "Nom"
+      },
+      "loginCodeUses": "utilisations",
       "minutes": "minutes",
       "ms": "millisecondes",
       "passwordToken": "Durée de validité du token de réinitialisation du mot de passe par e-mail",
@@ -3005,7 +3069,11 @@
         "guestCommenting": "Autoriser les commentaires des utilisateur·trice·s non authentifié·e·s.",
         "guestCommentRating": "Autoriser les votes des utilisateur·trice·s non authentifié·e·s sur les commentaires.",
         "guestPollVote": "Autoriser les votes des utilisateur·trice·s non authentifié·e·s pour les sondages.",
-        "invoiceReminders": "Nombre de rappels de paiement par facture (un rappel par jour).",
+        "loginCodeEnabled": "Permet de se connecter avec des codes de connexion personnels envoyés par e-mail ou par courrier ({{purl}}, {{purlCode}}, {{purlQr}}). Désactivé, ces espaces réservés restent vides, aucun code n’est émis et la page de connexion ne propose pas la connexion avec un code. Les liens de connexion envoyés par e-mail ({{jwt}}) ne sont pas concernés et fonctionnent toujours.",
+        "loginCodeMaxUses": "Nombre d’utilisations d’un code de connexion personnel (p. ex. reçu par courrier, {{purl}}) avant expiration. Par défaut : 5.",
+        "loginCodeValidDays": "Nombre de jours pendant lesquels un code de connexion personnel reste valable. Par défaut : 90.",
+        "loginCodeSecondFactor": "Information figurant sur le courrier, demandée en plus lorsqu’une personne connectée avec un code de connexion personnel enregistre une véritable adresse e-mail (uniquement pour les comptes avec e-mail de substitution). Protège contre les codes devinés – code postal recommandé. Après 5 échecs, la session est terminée.",
+        "placeholderEmailPatterns": "Motifs de texte séparés par des virgules, p. ex. @substitution.exemple.org. Les comptes dont l’adresse e-mail contient l’un des motifs sont considérés comme des substituts : aucun e-mail ne leur est envoyé et leurs sessions restent limitées jusqu’à la confirmation d’une véritable adresse.",
         "subscriptionUpgradeModel": "Lorsque cette option est activée, une mise à niveau facture toujours la différence entre le prix du nouveau plan et celui du plan actuel, quel que soit le temps restant dans la période en cours. Lorsqu’elle est désactivée, seul le solde restant (au prorata) non utilisé de la période en cours est crédité.",
         "feedPaywalledContent": "Les articles gratuits figurent toujours dans les flux avec leur texte intégral. Ce réglage concerne les articles derrière un paywall actif. Les flux sont lus notamment par la Banque de données suisse des médias (SMD) et les lecteurs de flux ; les changements apparaissent en dix minutes au plus.",
         "sessionTtlDays": "Combien de temps une connexion reste valable avant de devoir se reconnecter. S’applique dès la prochaine connexion ; les sessions ouvertes gardent leur durée.",
@@ -3130,6 +3198,7 @@
       "allPlansFlowDescription": "Ce flux remplace entièrement le flux standard pour les abonnements de tous les plans qui correspondent aux critères de filtre définis ci-dessous. Si un plan a son propre flux pour ces abonnements, celui-ci passe en premier.",
       "inactiveNotice": "Ce flux est désactivé. Ses abonnements reçoivent les messages du prochain flux correspondant.",
       "openConditionsHint": "Un champ vide ne restreint pas : le flux s’applique alors à toute valeur. Au moins un champ doit être rempli.",
+      "openConditionsLegacyHint": "«Anciens abonnements uniquement» ou «Sans les anciens abonnements» suffit aussi.",
       "planFlowDescriptionFor": "Ce flux remplace entièrement le flux standard pour les abonnements du plan « {{memberPlan}} » qui correspondent aux critères de filtre définis ci-dessous.",
       "noFallback": "Les événements sans modèle n’envoient rien – le flux standard ne prend pas le relais.",
       "notFound": "Ce flux n’existe pas (ou plus).",
@@ -3204,7 +3273,7 @@
         },
         "renewal_failed": {
           "short": "Le prélèvement a échoué.",
-          "description": "Part lorsque le prélèvement automatique du renouvellement échoue – carte de crédit expirée, données de paiement manquantes ou paiement nécessitant une confirmation de la personne.",
+          "description": "Part lorsque le prélèvement automatique du renouvellement échoue – carte de crédit expirée, données de paiement manquantes ou paiement nécessitant une confirmation de la personne. Ne concerne que les moyens de paiement dont le prestataire de paiement a activé « Paiements hors session » ; pour tous les autres (une facture, par exemple), rien n’est jamais prélevé et ce message n’est jamais envoyé. Le prélèvement est retenté chaque nuit ; la fréquence de répétition du message se règle par canal de distribution.",
           "example": "« Votre paiement n’a pas abouti – merci de vérifier votre moyen de paiement. »"
         },
         "deactivation_by_user": {
@@ -3232,6 +3301,8 @@
         "createdAtDate": "{{createdAtDate, ccc PP p}}",
         "deleted": "Utilisateur·trice supprimé·e",
         "email": "E-mail",
+        "firstPrintIssue": "Premier numéro imprimé",
+        "firstPrintIssueAfter": "après {{label}}",
         "memberPlan": "Plan d’abonnement",
         "modifiedAtDate": "{{modifiedAtDate, ccc PP p}}",
         "name": "Nom",
@@ -3335,6 +3406,19 @@
       "passwordChangeSuccess": "Le mot de passe a été changé avec succès !",
       "passwordHeader": "Mots de passe & accès",
       "totpHeader": "Authentification à deux facteurs",
+      "loginCode": {
+        "header": "Code de connexion personnel",
+        "status": "Valable jusqu’au {{expiresAt}} · {{usesRemaining}} utilisations restantes sur {{maxUses}} · dernière utilisation : {{lastUsedAt}}",
+        "never": "jamais",
+        "none": "Aucun code de connexion personnel n’a encore été émis pour cette personne. Il est créé automatiquement lors du premier envoi d’un e-mail ou d’un courrier contenant {{purl}}.",
+        "revoke": "Révoquer",
+        "reissue": "Réémettre",
+        "issued": "Nouveau code (affiché une seule fois) :",
+        "secondFactorAvailable": "Le deuxième facteur « {{factor}} » est renseigné pour cette personne.",
+        "secondFactorMissing": "Le deuxième facteur « {{factor}} » manque pour cette personne – sans cette information, elle ne peut pas enregistrer d’adresse e-mail.",
+        "notForStaff": "Les personnes dont les rôles permettent plus que la lecture derrière le paywall ne reçoivent jamais de code de connexion personnel. {{purl}} reste vide dans leurs e-mails et lettres.",
+        "staffConflict": "Cette personne a un code de connexion personnel, mais un rôle qui permet plus que la lecture derrière le paywall. Le code ne lui permet plus de se connecter et sera révoqué à sa prochaine utilisation. Révoquez-le maintenant ou retirez le rôle."
+      },
       "totpEnabled": "L’authentification à deux facteurs est activée pour cet utilisateur.",
       "totpDisabled": "L’authentification à deux facteurs n’est pas encore configurée. L’utilisateur sera invité à la configurer lors de sa prochaine connexion à l’éditeur.",
       "totpExemptInfo": "Cet utilisateur est exempté de l’exigence d’authentification à deux facteurs.",
@@ -3505,8 +3589,10 @@
       "uniqueSubscription": "Abonnement unique",
       "uniqueSubscriptionHelpText": "Un utilisateur ne peut souscrire qu’un seul abonnement par plan d’abonnement unique. Le renouvellement manuel par l’utilisateur n’est pas possible. Le renouvellement automatique est possible.",
       "paidUntilInfo": "Défini automatiquement dès qu’une facture est payée. L’abonnement est payé jusqu’à cette date.",
-      "firstPrintIssueFrom": "Premier numéro imprimé dès le",
-      "firstPrintIssueFromInfo": "«Abo-Start» : le premier numéro imprimé est le premier paru ce jour-là ou après. Défini lors de l’abonnement sur le site (numéro actuel : sa date de parution ; prochain : le lendemain). Vide : chaque numéro dès le début de l’abonnement."
+      "firstPrintIssue": "Premier numéro imprimé",
+      "firstPrintIssueInfo": "«Abo-Start» : le numéro imprimé avec lequel l’abonnement commence. Choisi lors de l’abonnement sur le site (numéro actuel ou prochain). «Prochain numéro» désigne celui qui suit le dernier numéro saisi. Aucun choix : chaque numéro dès le début de l’abonnement.",
+      "firstPrintIssueNext": "Prochain numéro (après {{label}})",
+      "firstPrintIssueNone": "Aucun choix – chaque numéro dès le début de l’abonnement"
     },
     "userSubscriptionList": {
       "printIssuesReceived": "{{received}} / {{entitled}} numéros",
@@ -4296,7 +4382,7 @@
         "bexioInvoiceTitleNewMembership": "Titre de la facture (Nouvelle adhésion)",
         "bexioInvoiceTitleRenewalMembership": "Titre de la facture (Renouvellement d’adhésion)",
         "typeInfo": "Le service de paiement auquel cette intégration est reliée. Il est défini lors de la création et ne peut pas être modifié.",
-        "offSessionPaymentsInfo": "Si activé, We.Publish débite automatiquement les renouvellements d’abonnement sur le moyen de paiement enregistré, sans nouveau paiement. N’activez cette option que si le prestataire prend en charge les paiements récurrents.",
+        "offSessionPaymentsInfo": "Si activé, We.Publish débite automatiquement les renouvellements d’abonnement sur le moyen de paiement enregistré, sans nouveau paiement. N’activez cette option que si le prestataire prend en charge les paiements récurrents. Ce n’est qu’avec cette option qu’un prélèvement peut échouer : le message « Échec du renouvellement » des flux d’abonnement ne part que pour les moyens de paiement d’un prestataire où elle est activée.",
         "apiKeyInfo": "La clé API secrète de votre compte auprès du prestataire de paiement, p. ex. dans le tableau de bord Stripe sous « Développeurs » → « Clés API ». Par sécurité, une clé enregistrée n’est plus affichée.",
         "webhookEndpointSecretInfo": "Confirme que les notifications de paiement (webhooks) proviennent bien du prestataire. Pour Stripe, copiez le Signing Secret (whsec_…) de votre endpoint webhook. Pour Payrexx et Mollie, choisissez un mot de passe aléatoire ; pour Payrexx, ajoutez-le aussi à l’URL du webhook sous la forme ?key=….",
         "methodsInfo": "Les moyens de paiement proposés lors du paiement. Ne sélectionnez que ceux qui sont activés dans votre compte auprès du prestataire.",
@@ -4949,6 +5035,7 @@
         "login_link": "Lien de connexion",
         "password_reset": "Réinitialisation du mot de passe",
         "email_change": "Adresse e-mail modifiée",
+        "email_verification": "Adresse e-mail confirmée",
         "test_mail": "E-mail de test"
       },
       "eventInfo": {
@@ -4971,6 +5058,11 @@
           "userAction": "Modifie son adresse e-mail",
           "description": "Part à la nouvelle adresse lorsque quelqu’un modifie son adresse e-mail. Le changement n’est effectif qu’après confirmation.",
           "example": "« Merci de confirmer votre nouvelle adresse e-mail. »"
+        },
+        "email_verification": {
+          "short": "Confirmer l’adresse actuelle.",
+          "description": "Part à l’adresse actuelle lorsque quelqu’un la confirme, par exemple après une connexion avec un lien personnel reçu par courrier.",
+          "example": "« Merci de confirmer votre adresse e-mail. »"
         },
         "test_mail": {
           "userAction": "Aucune – uniquement pour vos tests",
@@ -5065,6 +5157,8 @@
       "missingPlaceholders": "Attention : ces champs ne seront pas remplis pour ces destinataires : {{placeholders}}",
       "attachments_one": "Chaque e-mail contient {{count}} pièce jointe en PDF : {{names}}",
       "attachments_other": "Chaque e-mail contient {{count}} pièces jointes en PDF : {{names}}",
+      "letterPages_one": "Chaque lettre contient après ses pages {{count}} document : {{names}}",
+      "letterPages_other": "Chaque lettre contient après ses pages {{count}} documents : {{names}}",
       "editTemplate": "Modifier le modèle",
       "showRecipients": "Afficher les destinataires",
       "recipientList": {
@@ -5287,7 +5381,7 @@
     },
     "mailLog": {
       "title": "Messages envoyés",
-      "empty": "Aucun e-mail trouvé.",
+      "empty": "Aucun message envoyé trouvé.",
       "sentDate": "Date",
       "template": "Modèle",
       "subject": "Objet",
@@ -5459,8 +5553,14 @@
       "logTitle": "Messages envoyés",
       "customOnlyHint": "Seuls les modèles personnalisés peuvent être envoyés à un utilisateur.",
       "selectTemplate": "Choisir un modèle",
-      "send": "Envoyer",
-      "sent": "E-mail envoyé",
+      "sendOn": {
+        "mail": "Envoyer l’e-mail",
+        "letter": "Envoyer la lettre"
+      },
+      "sentOn": {
+        "mail": "E-mail envoyé",
+        "letter": "Lettre transmise"
+      },
       "title": "E-mails",
       "titleWithLetters": "Messages"
     },

@@ -433,11 +433,17 @@ function MailSendPage() {
                     </Alert>
                   )}
 
-                  {/* Attachments ship with the letters; without them the
-                      api attaches nothing, whatever the template has. */}
+                  {/* Each channel carries its own documents. They ship with
+                      the letters; without them the api attaches nothing,
+                      whatever the template has. */}
                   <TemplateAttachmentsNote
+                    channel={channel}
                     attachmentIds={
-                      paperLetters ? (template?.attachmentIds ?? []) : []
+                      (paperLetters &&
+                        (isLetter ?
+                          template?.letterAttachmentIds
+                        : template?.attachmentIds)) ||
+                      []
                     }
                   />
                 </CardContent>

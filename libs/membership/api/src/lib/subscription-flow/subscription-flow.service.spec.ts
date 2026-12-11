@@ -515,6 +515,129 @@ describe('SubscriptionFlowService', () => {
       });
     });
 
+    // «Legacy only» or «without legacy» narrows like any other condition;
+    // for both it is left open.
+    describe('for legacy subscriptions, or for the others, and nothing else', () => {
+      const open = {
+        allMemberPlans: true,
+        paymentMethodIds: [],
+        periodicities: [],
+        autoRenewal: [],
+      };
+
+      const stored = (overrides: Record<string, unknown> = {}) => ({
+        id: 'flow-legacy',
+        default: false,
+        allMemberPlans: true,
+        active: true,
+        memberPlanId: null,
+        paymentMethods: [],
+        periodicities: [],
+        autoRenewal: [],
+        legacy: [true],
+        ...overrides,
+      });
+
+      beforeEach(() => {
+        features.isEnabled.mockResolvedValue(true);
+        prismaMock.subscriptionInterval.findMany!.mockResolvedValue([]);
+        (prismaMock as any).$transaction.mockResolvedValue([]);
+      });
+
+      it.each([[[true]], [[false]]])('is created: %j', async legacy => {
+        await expect(
+          service.createFlow({ ...open, legacy })
+        ).resolves.toBeDefined();
+        expect(
+          prismaMock.subscriptionFlow.create!.mock.calls[0][0].data
+        ).toMatchObject({ allMemberPlans: true, legacy });
+      });
+
+      it.each([[[true, false]], [undefined]])(
+        'is refused for both, like a second default flow: %j',
+        async legacy => {
+          await expect(
+            service.createFlow({ ...open, legacy })
+          ).rejects.toThrow(/at least one/);
+          expect(prismaMock.subscriptionFlow.create).not.toHaveBeenCalled();
+        }
+      );
+
+      it('cannot be widened to both while nothing else narrows it', async () => {
+        prismaMock.subscriptionFlow.findUnique!.mockResolvedValue(stored());
+
+        await expect(
+          service.updateFlow({ id: 'flow-legacy', legacy: [true, false] })
+        ).rejects.toThrow(/at least one/);
+      });
+
+      it('can be widened to both once another condition narrows it', async () => {
+        prismaMock.subscriptionFlow.findUnique!.mockResolvedValue(
+          stored({ autoRenewal: [true] })
+        );
+
+        await expect(
+          service.updateFlow({ id: 'flow-legacy', legacy: [true, false] })
+        ).resolves.toBeDefined();
+      });
+
+      it('can have its last other condition taken away', async () => {
+        prismaMock.subscriptionFlow.findUnique!.mockResolvedValue(
+          stored({ periodicities: [PaymentPeriodicity.yearly] })
+        );
+
+        await expect(
+          service.updateFlow({
+            id: 'flow-legacy',
+            paymentMethodIds: [],
+            periodicities: [],
+            autoRenewal: [],
+          })
+        ).resolves.toBeDefined();
+      });
+
+      it('is refused next to a flow for all plans that takes legacy subscriptions too', async () => {
+        prismaMock.subscriptionFlow.findMany!.mockResolvedValue([
+          stored({
+            id: 'flow-yearly',
+            periodicities: [PaymentPeriodicity.yearly],
+            legacy: [true, false],
+          }),
+        ]);
+
+        await expect(
+          service.createFlow({ ...open, legacy: [true] })
+        ).rejects.toThrow(/overlap/);
+      });
+
+      it('stands next to a flow for all plans without legacy subscriptions', async () => {
+        prismaMock.subscriptionFlow.findMany!.mockResolvedValue([
+          stored({
+            id: 'flow-yearly',
+            periodicities: [PaymentPeriodicity.yearly],
+            legacy: [false],
+          }),
+        ]);
+
+        await expect(
+          service.createFlow({ ...open, legacy: [true] })
+        ).resolves.toBeDefined();
+      });
+
+      it('does not stand in for a condition of a member plan\'s flow', async () => {
+        await expect(
+          service.createFlow({
+            memberPlanId: mockMemberPlan.id,
+            paymentMethodIds: [],
+            periodicities: [],
+            autoRenewal: [],
+            legacy: [true],
+          })
+        ).rejects.toThrow(BadRequestException);
+        expect(prismaMock.subscriptionFlow.create).not.toHaveBeenCalled();
+      });
+    });
+
     it('a flow of a member plan still needs all three conditions', async () => {
       await expect(
         service.createFlow({
@@ -1653,6 +1776,159 @@ describe('SubscriptionFlowService', () => {
           })
         ).resolves.toBeDefined();
       });
+    });
+  });
+
+  describe('how often a failed renewal is repeated', () => {
+    const flow = {
+      id: 'flow-1',
+      default: false,
+      memberPlanId: 'plan-1',
+      periodicities: [PaymentPeriodicity.monthly],
+      autoRenewal: [true],
+      intervals: [],
+      paymentMethods: [],
+      createdAt: new Date(),
+      modifiedAt: new Date(),
+    };
+
+    const renewalFailed = {
+      id: 'interval-failed',
+      event: SubscriptionEvent.RENEWAL_FAILED,
+      mailTemplateId: mockMailTemplate.id,
+      daysAwayFromEnding: null,
+      sendAsLetter: true,
+      mailRepeatDays: 1,
+      letterRepeatDays: null,
+      subscriptionFlowId: flow.id,
+      createdAt: new Date(),
+      modifiedAt: new Date(),
+    };
+
+    const createdData = () =>
+      prismaMock.subscriptionInterval.create!.mock.calls[0][0].data;
+    const updatedData = () =>
+      prismaMock.subscriptionInterval.update!.mock.calls[0][0].data;
+
+    beforeEach(() => {
+      prismaMock.subscriptionFlow.findUnique!.mockResolvedValue(flow);
+      prismaMock.subscriptionFlow.findMany!.mockResolvedValue([flow]);
+      prismaMock.subscriptionInterval.findUnique!.mockResolvedValue(
+        renewalFailed
+      );
+      prismaMock.subscriptionInterval.findMany!.mockResolvedValue([]);
+      prismaMock.subscriptionInterval.create!.mockResolvedValue(renewalFailed);
+      prismaMock.subscriptionInterval.update!.mockResolvedValue(renewalFailed);
+    });
+
+    it('starts daily by email and once only by letter', async () => {
+      await service.createInterval({
+        subscriptionFlowId: flow.id,
+        mailTemplateId: mockMailTemplate.id,
+        event: SubscriptionEvent.RENEWAL_FAILED,
+      });
+
+      expect(createdData()).toMatchObject({
+        mailRepeatDays: 1,
+        letterRepeatDays: null,
+      });
+    });
+
+    it('stores the days given for each channel', async () => {
+      await service.createInterval({
+        subscriptionFlowId: flow.id,
+        mailTemplateId: mockMailTemplate.id,
+        event: SubscriptionEvent.RENEWAL_FAILED,
+        mailRepeatDays: 7,
+        letterRepeatDays: 30,
+      });
+
+      expect(createdData()).toMatchObject({
+        mailRepeatDays: 7,
+        letterRepeatDays: 30,
+      });
+    });
+
+    it('takes once only for the email of a new event', async () => {
+      await service.createInterval({
+        subscriptionFlowId: flow.id,
+        mailTemplateId: mockMailTemplate.id,
+        event: SubscriptionEvent.RENEWAL_FAILED,
+        mailRepeatDays: null as any,
+      });
+
+      expect(createdData()).toMatchObject({ mailRepeatDays: null });
+    });
+
+    it('gives the other events no repetition', async () => {
+      await service.createInterval({
+        subscriptionFlowId: flow.id,
+        mailTemplateId: mockMailTemplate.id,
+        event: SubscriptionEvent.SUBSCRIBE,
+      });
+
+      expect(createdData()).toMatchObject({
+        mailRepeatDays: null,
+        letterRepeatDays: null,
+      });
+    });
+
+    it('changes the days of one channel and leaves the other', async () => {
+      await service.updateInterval({
+        id: renewalFailed.id,
+        letterRepeatDays: 14,
+      });
+
+      expect(updatedData()).toMatchObject({ letterRepeatDays: 14 });
+      expect(updatedData()).not.toHaveProperty('mailRepeatDays');
+    });
+
+    it('sets a channel to once only', async () => {
+      await service.updateInterval({
+        id: renewalFailed.id,
+        mailRepeatDays: null as any,
+      });
+
+      expect(updatedData()).toMatchObject({ mailRepeatDays: null });
+    });
+
+    it('leaves both alone when an update does not mention them', async () => {
+      await service.updateInterval({
+        id: renewalFailed.id,
+        sendAsLetter: false,
+      });
+
+      expect(updatedData()).not.toHaveProperty('mailRepeatDays');
+      expect(updatedData()).not.toHaveProperty('letterRepeatDays');
+    });
+
+    it.each([0, -3, 366, 1.5])('refuses %s days', async days => {
+      await expect(
+        service.updateInterval({ id: renewalFailed.id, mailRepeatDays: days })
+      ).rejects.toThrow(BadRequestException);
+      await expect(
+        service.updateInterval({ id: renewalFailed.id, letterRepeatDays: days })
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('refuses a repetition on any other event: only a failed renewal comes back every night', async () => {
+      await expect(
+        service.createInterval({
+          subscriptionFlowId: flow.id,
+          mailTemplateId: mockMailTemplate.id,
+          event: SubscriptionEvent.SUBSCRIBE,
+          mailRepeatDays: 7,
+        })
+      ).rejects.toThrow(BadRequestException);
+
+      prismaMock.subscriptionInterval.findUnique!.mockResolvedValue({
+        ...renewalFailed,
+        event: SubscriptionEvent.RENEWAL_SUCCESS,
+      });
+
+      await expect(
+        service.updateInterval({ id: renewalFailed.id, letterRepeatDays: 7 })
+      ).rejects.toThrow(BadRequestException);
     });
   });
 });

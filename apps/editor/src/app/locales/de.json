@@ -1681,13 +1681,18 @@
         "preview": "Email Vorschau",
         "sendTest": "Test senden",
         "previewLetter": "Brief Vorschau",
-        "letterAppendix": "Zusatzseiten (PDF)",
-        "letterAppendixNone": "Keine",
-        "letterAppendixHelp": "Die Seiten werden dem Brief am Ende hinzugefügt. Wähle aus den PDF-Dateien, die unter «Dokumente» hochgeladen wurden.",
-        "attachments": "Anhänge (Word)",
-        "attachmentsHelp": "Word-Dokumente (.docx) aus «Dokumente», höchstens 5 und zusammen 15 MB. Sie werden mit denselben Platzhaltern wie die E-Mail ausgefüllt (im Text und in Link-Adressen, nicht in Feldfunktionen), als PDF angehängt und in dieser Reihenfolge mit jeder E-Mail dieser Vorlage versandt, auch mit automatischen Abo-E-Mails. System-E-Mails (Login, Passwort) können keine Anhänge haben. Ein Brief druckt sie nach seinen Seiten (A4). Lässt sich ein Anhang nicht erstellen, wird die E-Mail nicht versandt. Ein persönliches Dokument wird für jeden Empfänger einzeln umgewandelt, und PDF-Anhänge lassen E-Mails eher im Spam landen: lieber wenige und kleine. Benötigt Gotenberg als PDF-Renderer.",
+        "attachments": "Anhänge",
+        "attachmentsHelp": "Word-Dokumente (.docx) und PDF aus «Dokumente», höchstens 5 und zusammen 15 MB. Sie werden in dieser Reihenfolge mit jeder E-Mail dieser Vorlage versandt, auch mit automatischen Abo-E-Mails. Ein Word-Dokument wird mit denselben Platzhaltern wie die E-Mail ausgefüllt (im Text und in Link-Adressen, nicht in Feldfunktionen) und als PDF angehängt; dafür braucht es Gotenberg als PDF-Renderer. Ein PDF wird unverändert angehängt. System-E-Mails (Login, Passwort) können keine Anhänge haben. Lässt sich ein Anhang nicht erstellen, wird die E-Mail nicht versandt. Ein persönliches Dokument wird für jeden Empfänger einzeln umgewandelt, und PDF-Anhänge lassen E-Mails eher im Spam landen: lieber wenige und kleine.",
         "attachmentsNone": "Keine",
-        "attachmentsNoDocuments": "Keine Word-Dokumente (.docx) unter «Dokumente»",
+        "attachmentsNoDocuments": "Keine Word-Dokumente (.docx) oder PDF unter «Dokumente»",
+        "attachmentTypes": {
+          "word": "Word",
+          "pdf": "PDF"
+        },
+        "letterPages": "Zusatzseiten",
+        "letterPagesHelp": "Word-Dokumente (.docx) und PDF aus «Dokumente», höchstens 5 und zusammen 15 MB. Der Brief druckt sie in dieser Reihenfolge nach seinen Seiten (A4), an jede Adresse, auch im Ausland. Ein Word-Dokument wird mit denselben Platzhaltern wie der Brief ausgefüllt; dafür braucht es Gotenberg als PDF-Renderer. Ein PDF wird unverändert gedruckt. Lässt sich eine Zusatzseite nicht erstellen, wird der Brief nicht versandt.",
+        "letterPagesOwn": "Eigene Zusatzseiten",
+        "letterPagesFromMail": "Der Brief druckt die Anhänge der E-Mail. Mit «Eigene Zusatzseiten» erhält er andere, oder keine.",
         "letterPreviewTitle": "Briefvorschau",
         "selectMailType": "Bitte zuerst einen Verwendungszweck wählen.",
         "selectMailTypePlaceholder": "Verwendungszweck wählen …",
@@ -1832,6 +1837,9 @@
         "user_lastLogin": "Letzter Login",
         "user_createdAt": "Konto erstellt am",
         "jwt": "Login-Token (JWT)",
+        "purl": "Persönlicher Login-Link",
+        "purlCode": "Persönlicher Login-Code",
+        "purlQr": "Persönlicher Login-QR-Code",
         "currentDate": "Aktuelles Datum",
         "optional_subscription_id": "Abo-ID",
         "optional_subscription_monthlyAmount": "Monatlicher Betrag",
@@ -1989,6 +1997,20 @@
       },
       "channels": "Zustellkanäle",
       "noLetterVersion": "Diese Vorlage hat keine Brief-Version. Füge sie in der Vorlage hinzu, damit Personen mit Zustellkanal Brief diese Mitteilung gedruckt bekommen; bis dahin erhalten sie die E-Mail.",
+      "repeat": {
+        "group": "Wiederholung der Mitteilung",
+        "mode": "Einmal oder wiederholt",
+        "once": "Nur einmal",
+        "repeated": "Wiederholen",
+        "every": "alle",
+        "days": "Tage",
+        "daysLabel": "Tage zwischen zwei Mitteilungen",
+        "hint": "Die Abbuchung wird jede Nacht erneut versucht, bis die Rechnung bezahlt oder das Abo deaktiviert ist. Hier legst du pro Zustellkanal fest, in welchem Abstand die Mitteilung dazu erneut rausgeht. «Nur einmal» heisst: eine Mitteilung pro Rechnung. «Alle 1 Tage» heisst: jede Nacht."
+      },
+      "autoCharge": {
+        "none": "Wird in diesem Ablauf nie verschickt: Keine seiner Zahlungsmethoden bucht Verlängerungen automatisch ab. Das steuert der Schalter «Off-Session-Zahlungen» beim Zahlungsanbieter (Integrationen).",
+        "some": "Geht nur an Abos mit automatischer Abbuchung (d. h. «Off-Session-Zahlungen» beim Zahlungsanbieter aktiviert)."
+      },
       "sendAsLetterHint": "Die E-Mail geht immer raus. Ist Brief angewählt, bekommen Personen mit Zustellkanal Brief diese Mitteilung gedruckt statt per E-Mail.",
       "noMailSentSelectNow": "Keine E-Mail senden"
     },
@@ -2057,7 +2079,8 @@
       },
       "origin": {
         "manual": "Von Hand",
-        "suggestion": "Nach Vorschlag"
+        "suggestion": "Nach Vorschlag",
+        "userChoice": "User wünscht"
       },
       "reason": {
         "emailQuality_dead": "E-Mail-Adresse nicht erreichbar",
@@ -2118,7 +2141,8 @@
           "changed": "Umgestellt",
           "skipped": "Übersprungen",
           "filter": "Benutzergruppe",
-          "unknownUser": "Unbekannt"
+          "unknownUser": "Unbekannt",
+          "skippedUserChoice": "davon {{count}} mit eigenem Wunsch"
         }
       }
     },
@@ -2208,7 +2232,9 @@
         "showHistory": "Im Verlauf anzeigen",
         "again": "Neue Umstellung",
         "unreachableEmail": "{{count}} User mit nicht erreichbarer E-Mail-Adresse (Platzhalter oder unzustellbar) werden trotzdem umgestellt – Mitteilungen per E-Mail kommen dort nicht an.",
-        "filterTitle": "Benutzergruppe filtern"
+        "filterTitle": "Benutzergruppe filtern",
+        "userChoice": "{{count}} User mit eigenem Wunsch für einen anderen Zustellkanal werden nicht umgestellt.",
+        "userChoiceSkipped": "{{count}} User mit eigenem Wunsch für einen anderen Zustellkanal wurden nicht umgestellt."
       },
       "history": {
         "allChannels": "Alle"
@@ -2217,11 +2243,30 @@
         "switched": "Zustellkanal auf {{channel}} umgestellt.",
         "suggestion": "Vorschlag: {{move}}",
         "channelLabel": "Zustellkanal für automatische Mitteilungen:",
-        "emailUnreachable": "E-Mail-Adresse nicht erreichbar ({{segment}}) – Mitteilungen per E-Mail kommen nicht an."
+        "emailUnreachable": "E-Mail-Adresse nicht erreichbar ({{segment}}) – Mitteilungen per E-Mail kommen nicht an.",
+        "basis": {
+          "userChoice": "User wünscht: {{channel}}",
+          "record": "Präferenz einstellen",
+          "active": "Präferenz aktiviert: {{details}}"
+        },
+        "basisSaved": "Grundlage des Zustellkanals gespeichert."
       },
       "flows": {
         "letterHint": "Mitteilungen, bei denen «Brief» angewählt ist, erreichen User mit Zustellkanal Brief in gedruckter Form; alle anderen gehen per E-Mail.",
         "manage": "Zustellkanäle verwalten"
+      },
+      "change": {
+        "title": "Zustellkanal auf {{channel}} umstellen?",
+        "basisTitle": "Zustellkanal {{channel}}: Grundlage ändern",
+        "basis": {
+          "userChoice": "User wünscht: {{channel}}",
+          "manual": "Keine Präferenz bekannt"
+        },
+        "userChoiceHint": "Ein Wunsch des Users bleibt bestehen: Der User wird nicht automatisch zum Wechsel vorgeschlagen und bei Umstellungen nach Benutzergruppe wird er übersprungen.",
+        "overridesUserChoice": "User wünscht: {{channel}}. Nur umstellen, wenn der User es so will.",
+        "note": "Notiz (optional)",
+        "confirm": "Umstellen",
+        "save": "Speichern"
       }
     },
     "navbar": {
@@ -2753,7 +2798,13 @@
         "toMail_one": "{{count}} zu E-Mail",
         "toMail_other": "{{count}} zu E-Mail",
         "removed_one": "{{count}} entfernt",
-        "removed_other": "{{count}} entfernt"
+        "removed_other": "{{count}} entfernt",
+        "polled_one": "{{count}} abgefragt",
+        "polled_other": "{{count}} abgefragt",
+        "canceled_one": "{{count}} storniert",
+        "canceled_other": "{{count}} storniert",
+        "resynced_one": "{{count}} neu abgeglichen",
+        "resynced_other": "{{count}} neu abgeglichen"
       },
       "stepProblems": "Erledigt, aber nicht jeder Schritt lief rund.",
       "stepStatus": {
@@ -2979,6 +3030,19 @@
       "guestPollVote": "Erlaube Gast-Abstimmungen bei Umfragen",
       "login": "Login",
       "loginMinutes": "Gültigkeitsdauer E-Mail-Login-Token",
+      "loginCodeEnabled": "Persönliche Login-Codes aktivieren",
+      "loginCodeMaxUses": "Persönlicher Login-Code: maximale Verwendungen",
+      "loginCodeValidDays": "Persönlicher Login-Code: Gültigkeitsdauer",
+      "loginCodeSecondFactor": "Persönlicher Login-Code: zweiter Faktor",
+      "placeholderEmailPatterns": "Platzhalter-E-Mail-Adressen (Muster)",
+      "loginCodeSecondFactorOptions": {
+        "none": "Keiner",
+        "postalCode": "Postleitzahl",
+        "city": "Ort",
+        "firstName": "Vorname",
+        "lastName": "Nachname"
+      },
+      "loginCodeUses": "Verwendungen",
       "minutes": "Minuten",
       "ms": "Millisekunden",
       "passwordToken": "Gültigkeitsdauer E-Mail-Passwort-Reset-Token",
@@ -3007,7 +3071,11 @@
         "guestCommenting": "Erlaube Gastbesuchern (nicht eingeloggt), Kommentare zu schreiben und zu veröffentlichen.",
         "guestCommentRating": "Erlaube (nicht eingeloggten) Gastbesuchern, die Kommentare anderer Personen zu bewerten.",
         "guestPollVote": "Erlaube Gastbesuchern (nicht eingeloggt), an Umfragen teilzunehmen.",
-        "invoiceReminders": "Wie oft der Benutzer daran erinnert wird, das Abonnement zu bezahlen (einmal pro Tag).",
+        "loginCodeEnabled": "Erlaubt das Anmelden mit persönlichen Login-Codes aus E-Mails und Briefen ({{purl}}, {{purlCode}}, {{purlQr}}). Ausgeschaltet bleiben diese Platzhalter leer, es werden keine Codes ausgestellt und die Login-Seite bietet die Anmeldung mit Code nicht an. Login-Links per E-Mail ({{jwt}}) sind davon nicht betroffen und funktionieren immer.",
+        "loginCodeMaxUses": "Wie oft ein persönlicher Login-Code (z. B. aus einem Brief, {{purl}}) verwendet werden darf, bevor er erlischt. Standard: 5.",
+        "loginCodeValidDays": "Wie viele Tage ein persönlicher Login-Code gültig bleibt. Standard: 90.",
+        "loginCodeSecondFactor": "Angabe aus dem Brief, die zusätzlich abgefragt wird, wenn jemand nach dem Login mit einem persönlichen Login-Code eine echte E-Mail-Adresse hinterlegt (nur bei Konten mit Platzhalter-E-Mail). Schützt vor erratenen Codes – Postleitzahl empfohlen. Nach 5 Fehlversuchen wird die Sitzung beendet.",
+        "placeholderEmailPatterns": "Kommagetrennte Textmuster, z. B. @platzhalter.zwoelf.ch. Konten, deren E-Mail-Adresse eines der Muster enthält, gelten als Platzhalter: an sie wird keine E-Mail versendet, und ihre Sitzungen bleiben eingeschränkt, bis eine echte Adresse bestätigt ist.",
         "newArticlePeering": "Hat keinen Einfluss auf bereits erstellte Artikel",
         "newArticlePaywall": "Hat keinen Einfluss auf bereits erstellte Artikel",
         "subscriptionUpgradeModel": "Wenn aktiviert, wird bei einem Upgrade immer die Differenz zwischen dem neuen und dem aktuellen Plan-Preis verrechnet, unabhängig davon, wie viel Zeit in der aktuellen Periode noch verbleibt. Wenn deaktiviert, wird nur das ungenutzte (anteilige) Restguthaben der aktuellen Periode angerechnet.",
@@ -3130,6 +3198,7 @@
       "allPlansFlowDescription": "Dieser Ablauf ersetzt den Standard-Ablauf vollständig für die Abos aller Abo-Pläne, welche zu den weiter unten definierten Filterkriterien passen. Hat ein Abo-Plan für solche Abos einen eigenen Ablauf, geht dieser vor.",
       "inactiveNotice": "Dieser Ablauf ist ausgeschaltet. Seine Abos erhalten die Mitteilungen des nächsten passenden Ablaufs.",
       "openConditionsHint": "Ein leeres Feld schränkt nicht ein: Der Ablauf gilt dann für jeden Wert. Mindestens ein Feld muss ausgefüllt sein.",
+      "openConditionsLegacyHint": "Auch «Nur Altabos» oder «Ohne Altabos» genügt.",
       "planFlowDescriptionFor": "Dieser Ablauf ersetzt den Standard-Ablauf vollständig für die Abos des Abo-Plans «{{memberPlan}}», welche zu den weiter unten definierten Filterkriterien passen.",
       "noFallback": "Ereignisse ohne Vorlage verschicken nichts – der Standard-Ablauf springt nicht ein.",
       "notFound": "Diesen Ablauf gibt es nicht (mehr).",
@@ -3204,7 +3273,7 @@
         },
         "renewal_failed": {
           "short": "Abbuchung hat nicht geklappt.",
-          "description": "Geht raus, wenn die automatische Abbuchung bei der Verlängerung nicht klappt – etwa bei abgelaufener Kreditkarte, fehlenden Zahlungsdaten oder wenn die Zahlung eine Bestätigung der Person braucht.",
+          "description": "Geht raus, wenn die automatische Abbuchung bei der Verlängerung nicht klappt – etwa bei abgelaufener Kreditkarte, fehlenden Zahlungsdaten oder wenn die Zahlung eine Bestätigung der Person braucht. Betrifft nur Zahlungsmethoden, deren Zahlungsanbieter «Off-Session-Zahlungen» aktiviert hat; bei allen anderen (etwa Rechnung) wird nie abgebucht und diese Mitteilung nie verschickt. Die Abbuchung wird jede Nacht erneut versucht; wie oft die Mitteilung dabei wiederholt wird, stellst du pro Zustellkanal ein.",
           "example": "«Deine Zahlung hat nicht funktioniert – bitte prüfe dein Zahlungsmittel.»"
         },
         "deactivation_by_user": {
@@ -3232,6 +3301,8 @@
         "createdAtDate": "{{createdAtDate, ccc PP p}}",
         "deleted": "Gelöschte:r Benutzer:in",
         "email": "E-Mail",
+        "firstPrintIssue": "Erste Druckausgabe",
+        "firstPrintIssueAfter": "nach {{label}}",
         "memberPlan": "Abo-Plan",
         "modifiedAtDate": "{{modifiedAtDate, ccc PP p}}",
         "name": "Name",
@@ -3335,6 +3406,19 @@
       "passwordChangeSuccess": "Passwort erfolgreich geändert!",
       "passwordHeader": "Passwörter & Zugänge",
       "totpHeader": "Zwei-Faktor-Authentifizierung",
+      "loginCode": {
+        "header": "Persönlicher Login-Code",
+        "status": "Gültig bis {{expiresAt}} · noch {{usesRemaining}} von {{maxUses}} Verwendungen · zuletzt genutzt: {{lastUsedAt}}",
+        "never": "nie",
+        "none": "Für diese Person wurde noch kein persönlicher Login-Code ausgestellt. Er entsteht automatisch beim ersten Versand einer E-Mail oder eines Briefs mit {{purl}}.",
+        "revoke": "Widerrufen",
+        "reissue": "Neu ausstellen",
+        "issued": "Neuer Code (wird nur einmal angezeigt):",
+        "secondFactorAvailable": "Zweiter Faktor «{{factor}}» ist bei dieser Person hinterlegt.",
+        "secondFactorMissing": "Zweiter Faktor «{{factor}}» fehlt bei dieser Person – ohne diese Angabe kann sie keine E-Mail-Adresse hinterlegen.",
+        "notForStaff": "Personen mit Rollen, die mehr erlauben als das Lesen hinter der Paywall, erhalten keinen persönlichen Login-Code. In ihren E-Mails und Briefen bleibt {{purl}} leer.",
+        "staffConflict": "Diese Person hat einen persönlichen Login-Code, aber eine Rolle, die mehr erlaubt als das Lesen hinter der Paywall. Mit dem Code kann sie sich nicht mehr anmelden; er wird beim nächsten Versuch widerrufen. Widerrufe ihn jetzt oder entferne die Rolle."
+      },
       "totpEnabled": "Zwei-Faktor-Authentifizierung ist für diesen Benutzer aktiviert.",
       "totpDisabled": "Zwei-Faktor-Authentifizierung ist noch nicht eingerichtet. Der Benutzer wird beim nächsten Editor-Login aufgefordert, diese einzurichten.",
       "totpExemptInfo": "Dieser Benutzer ist von der Zwei-Faktor-Authentifizierungspflicht befreit.",
@@ -3505,8 +3589,10 @@
       "uniqueSubscription": "Unique-Abo",
       "uniqueSubscriptionHelpText": "Ein Benutzer kann nur ein Abo pro Unique-Abo-Plan lösen. Die manuelle Verlängerung durch den Benutzer ist nicht möglich. Eine automatische Verlängerung ist möglich.",
       "paidUntilInfo": "Wird automatisch gesetzt, sobald eine Rechnung bezahlt ist. Bis zu diesem Datum ist das Abo bezahlt.",
-      "firstPrintIssueFrom": "Erste Druckausgabe ab",
-      "firstPrintIssueFromInfo": "«Abo-Start»: Die erste gedruckte Ausgabe ist die erste, die an oder nach diesem Tag erscheint. Wird beim Abschluss auf der Website gesetzt (aktuelle Ausgabe: deren Erscheinungsdatum; kommende: der Tag danach). Leer: jede Ausgabe ab Abo-Beginn."
+      "firstPrintIssue": "Erste Druckausgabe",
+      "firstPrintIssueInfo": "«Abo-Start»: die gedruckte Ausgabe, mit der das Abo beginnt. Wird beim Abschluss auf der Website gewählt (aktuelle oder kommende Ausgabe). «Nächste Ausgabe» steht für die Ausgabe nach der letzten erfassten. Keine Wahl: jede Ausgabe ab Abo-Beginn.",
+      "firstPrintIssueNext": "Nächste Ausgabe (nach {{label}})",
+      "firstPrintIssueNone": "Keine Wahl – jede Ausgabe ab Abo-Beginn"
     },
     "userSubscriptionList": {
       "printIssuesReceived": "{{received}} / {{entitled}} Ausgaben",
@@ -4305,7 +4391,7 @@
         "bexioInvoiceTitleNewMembership": "Rechnungstitel (Neue Mitgliedschaft)",
         "bexioInvoiceTitleRenewalMembership": "Rechnungstitel (Mitgliedschafts-Erneuerung)",
         "typeInfo": "Der Zahlungsdienst, mit dem diese Integration verbunden ist. Er wird beim Anlegen festgelegt und lässt sich nicht ändern.",
-        "offSessionPaymentsInfo": "Wenn aktiv, bucht We.Publish Abo-Verlängerungen automatisch über die gespeicherte Zahlungsart ab, ohne dass erneut bezahlt werden muss. Nur aktivieren, wenn der Anbieter wiederkehrende Zahlungen unterstützt.",
+        "offSessionPaymentsInfo": "Wenn aktiv, bucht We.Publish Abo-Verlängerungen automatisch über die gespeicherte Zahlungsart ab, ohne dass erneut bezahlt werden muss. Nur aktivieren, wenn der Anbieter wiederkehrende Zahlungen unterstützt. Nur mit diesem Schalter gibt es eine Abbuchung, die fehlschlagen kann: Die Mitteilung «Verlängerung fehlgeschlagen» der Abo-Abläufe geht ausschliesslich bei Zahlungsmethoden eines Anbieters raus, bei dem er aktiv ist.",
         "apiKeyInfo": "Der geheime API-Schlüssel aus deinem Konto beim Zahlungsanbieter, z. B. im Stripe-Dashboard unter «Entwickler» → «API-Schlüssel». Ein gespeicherter Schlüssel wird aus Sicherheitsgründen nicht mehr angezeigt.",
         "webhookEndpointSecretInfo": "Bestätigt, dass Zahlungsmeldungen (Webhooks) wirklich vom Anbieter kommen. Bei Stripe kopierst du das Signing Secret (whsec_…) deines Webhook-Endpunkts. Bei Payrexx und Mollie wählst du ein zufälliges Passwort; bei Payrexx hängst du es zusätzlich als ?key=… an die Webhook-URL an.",
         "methodsInfo": "Welche Zahlungsarten beim Bezahlen zur Auswahl stehen. Wähle nur Zahlungsarten, die in deinem Konto beim Anbieter auch freigeschaltet sind.",
@@ -4957,6 +5043,7 @@
         "login_link": "Login-Link",
         "password_reset": "Passwort zurücksetzen",
         "email_change": "E-Mail-Adresse geändert",
+        "email_verification": "E-Mail-Adresse bestätigt",
         "test_mail": "Test-E-Mail"
       },
       "eventInfo": {
@@ -4979,6 +5066,11 @@
           "userAction": "Ändert die eigene E-Mail-Adresse",
           "description": "Geht an die neue Adresse, wenn jemand seine E-Mail-Adresse ändert. Die Änderung gilt erst nach der Bestätigung.",
           "example": "«Bitte bestätige deine neue E-Mail-Adresse.»"
+        },
+        "email_verification": {
+          "short": "Aktuelle Adresse bestätigen.",
+          "description": "Geht an die aktuelle Adresse, wenn jemand sie bestätigt – zum Beispiel nach dem Login mit einem persönlichen Link aus einem Brief.",
+          "example": "«Bitte bestätigen Sie Ihre E-Mail-Adresse.»"
         },
         "test_mail": {
           "userAction": "Keine – nur für deine eigenen Tests",
@@ -5073,6 +5165,8 @@
       "missingPlaceholders": "Achtung: Diese Platzhalter werden für diese Empfänger nicht gefüllt: {{placeholders}}",
       "attachments_one": "Jede E-Mail enthält {{count}} Anhang als PDF: {{names}}",
       "attachments_other": "Jede E-Mail enthält {{count}} Anhänge als PDF: {{names}}",
+      "letterPages_one": "Jeder Brief enthält nach seinen Seiten {{count}} Dokument: {{names}}",
+      "letterPages_other": "Jeder Brief enthält nach seinen Seiten {{count}} Dokumente: {{names}}",
       "editTemplate": "Vorlage bearbeiten",
       "showRecipients": "Empfänger anzeigen",
       "recipientList": {
@@ -5295,7 +5389,7 @@
     },
     "mailLog": {
       "title": "Gesendete Mitteilungen",
-      "empty": "Keine E-Mails gefunden.",
+      "empty": "Keine gesendeten Nachrichten gefunden.",
       "sentDate": "Datum",
       "template": "Vorlage",
       "subject": "Betreff",
@@ -5467,8 +5561,14 @@
       "logTitle": "Gesendete Mitteilungen",
       "customOnlyHint": "An einen einzelnen Benutzer können nur benutzerdefinierte Vorlagen gesendet werden.",
       "selectTemplate": "Vorlage auswählen",
-      "send": "Senden",
-      "sent": "E-Mail gesendet",
+      "sendOn": {
+        "mail": "E-Mail senden",
+        "letter": "Brief senden"
+      },
+      "sentOn": {
+        "mail": "E-Mail gesendet",
+        "letter": "Brief übergeben"
+      },
       "title": "E-Mails",
       "titleWithLetters": "Mitteilungen"
     },

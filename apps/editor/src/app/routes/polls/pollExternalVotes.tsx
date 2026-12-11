@@ -170,10 +170,7 @@ export function ExternalVoteSourceRow({ index }: ItemLayoutProps) {
   const [open, setOpen] = useState(false);
   const [sourceId, source] = useWatch<
     PollValues,
-    [
-      `externalVoteSources.${number}.id`,
-      `externalVoteSources.${number}.source`,
-    ]
+    [`externalVoteSources.${number}.id`, `externalVoteSources.${number}.source`]
   >({
     name: [
       `externalVoteSources.${index}.id`,

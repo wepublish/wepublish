@@ -1682,13 +1682,18 @@
         "preview": "Email preview",
         "sendTest": "Send test",
         "previewLetter": "Letter preview",
-        "letterAppendix": "Additional pages (PDF)",
-        "letterAppendixNone": "None",
-        "letterAppendixHelp": "The pages are added at the end of the letter. Choose from the PDF files uploaded under \"Documents\".",
-        "attachments": "Attachments (Word)",
-        "attachmentsHelp": "Word documents (.docx) from \"Documents\", at most 5 and 15 MB together. They are filled in with the same placeholders as the mail (in the text and in link addresses, not in field codes), attached as PDF and sent in this order with every mail from this template, automated subscription mails included. System mails (login, password) cannot have attachments. A letter prints them after its pages (A4). If an attachment cannot be created, the mail is not sent. A personal document is converted for each recipient one by one, and PDF attachments make mails more likely to land in spam: keep them few and small. Needs Gotenberg as the PDF renderer.",
+        "attachments": "Attachments",
+        "attachmentsHelp": "Word documents (.docx) and PDFs from \"Documents\", at most 5 and 15 MB together. They are sent in this order with every mail from this template, automated subscription mails included. A Word document is filled in with the same placeholders as the mail (in the text and in link addresses, not in field codes) and attached as PDF; that needs Gotenberg as the PDF renderer. A PDF is attached as it is. System mails (login, password) cannot have attachments. If an attachment cannot be created, the mail is not sent. A personal document is converted for each recipient one by one, and PDF attachments make mails more likely to land in spam: keep them few and small.",
         "attachmentsNone": "None",
-        "attachmentsNoDocuments": "No Word documents (.docx) under \"Documents\"",
+        "attachmentsNoDocuments": "No Word documents (.docx) or PDFs under \"Documents\"",
+        "attachmentTypes": {
+          "word": "Word",
+          "pdf": "PDF"
+        },
+        "letterPages": "Additional pages",
+        "letterPagesHelp": "Word documents (.docx) and PDFs from \"Documents\", at most 5 and 15 MB together. The letter prints them in this order after its pages (A4), to every address, abroad too. A Word document is filled in with the same placeholders as the letter; that needs Gotenberg as the PDF renderer. A PDF is printed as it is. If an additional page cannot be created, the letter is not sent.",
+        "letterPagesOwn": "Own additional pages",
+        "letterPagesFromMail": "The letter prints what the email attaches. \"Own additional pages\" gives it others, or none.",
         "letterPreviewTitle": "Letter preview",
         "selectMailType": "Please choose a purpose first.",
         "selectMailTypePlaceholder": "Choose a purpose …",
@@ -1832,6 +1837,9 @@
         "user_lastLogin": "Last login",
         "user_createdAt": "Account created",
         "jwt": "Login token (JWT)",
+        "purl": "Personal login link",
+        "purlCode": "Personal login code",
+        "purlQr": "Personal login QR code",
         "currentDate": "Current date",
         "optional_subscription_id": "Subscription ID",
         "optional_subscription_monthlyAmount": "Monthly amount",
@@ -1990,6 +1998,20 @@
       },
       "channels": "Delivery channels",
       "noLetterVersion": "This template has no letter version. Add one in the template so people on the letter channel get this message printed; until then they get the email.",
+      "repeat": {
+        "group": "Repeating the message",
+        "mode": "Once or repeated",
+        "once": "Once only",
+        "repeated": "Repeat",
+        "every": "every",
+        "days": "days",
+        "daysLabel": "Days between two messages",
+        "hint": "The charge is tried again every night until the invoice is paid or the subscription is deactivated. Here you set, for each delivery channel, how far apart the message about it goes out again. “Once only” means one message per invoice. “Every 1 days” means every night."
+      },
+      "autoCharge": {
+        "none": "Is never sent in this flow: none of its payment methods charges renewals automatically. That is the “Off-Session Payments” switch of the payment provider (Integrations).",
+        "some": "Only goes to subscriptions that are charged automatically (i.e. “Off-Session Payments” switched on at the payment provider)."
+      },
       "sendAsLetterHint": "The email always goes out. With letter ticked, people on the letter channel get this message printed instead of by email.",
       "noMailSentSelectNow": "Do not send an email"
     },
@@ -2058,7 +2080,8 @@
       },
       "origin": {
         "manual": "By hand",
-        "suggestion": "From a suggestion"
+        "suggestion": "From a suggestion",
+        "userChoice": "User wants"
       },
       "reason": {
         "emailQuality_dead": "Email address unreachable",
@@ -2119,7 +2142,8 @@
           "changed": "Switched",
           "skipped": "Skipped",
           "filter": "User group",
-          "unknownUser": "Unknown"
+          "unknownUser": "Unknown",
+          "skippedUserChoice": "{{count}} of them at their own request"
         }
       }
     },
@@ -2209,7 +2233,9 @@
         "showHistory": "Show in history",
         "again": "New switch",
         "unreachableEmail": "{{count}} people with an unreachable email address (placeholder or dead) are switched anyway – email will not reach them.",
-        "filterTitle": "Filter the user group"
+        "filterTitle": "Filter the user group",
+        "userChoice": "{{count}} people who asked for another delivery channel themselves will not be switched.",
+        "userChoiceSkipped": "{{count}} people who asked for another delivery channel themselves were not switched."
       },
       "history": {
         "allChannels": "All"
@@ -2218,11 +2244,30 @@
         "switched": "Delivery channel switched to {{channel}}.",
         "suggestion": "Suggestion: {{move}}",
         "channelLabel": "Delivery channel for automated messages:",
-        "emailUnreachable": "Email address unreachable ({{segment}}) – email will not reach this person."
+        "emailUnreachable": "Email address unreachable ({{segment}}) – email will not reach this person.",
+        "basis": {
+          "userChoice": "User wants: {{channel}}",
+          "record": "Set a preference",
+          "active": "Preference set: {{details}}"
+        },
+        "basisSaved": "Basis of the delivery channel saved."
       },
       "flows": {
         "letterHint": "Messages with «Letter» ticked reach people on the letter channel in print; everyone else gets email.",
         "manage": "Manage delivery channels"
+      },
+      "change": {
+        "title": "Switch the delivery channel to {{channel}}?",
+        "basisTitle": "Delivery channel {{channel}}: change the basis",
+        "basis": {
+          "userChoice": "User wants: {{channel}}",
+          "manual": "No preference known"
+        },
+        "userChoiceHint": "A user’s wish stays: the user is not suggested for a switch automatically and is skipped when a user group is switched.",
+        "overridesUserChoice": "User wants: {{channel}}. Only switch if the user wants it.",
+        "note": "Note (optional)",
+        "confirm": "Switch",
+        "save": "Save"
       }
     },
     "navbar": {
@@ -2754,7 +2799,13 @@
         "toMail_one": "{{count}} to email",
         "toMail_other": "{{count}} to email",
         "removed_one": "{{count}} removed",
-        "removed_other": "{{count}} removed"
+        "removed_other": "{{count}} removed",
+        "polled_one": "{{count}} polled",
+        "polled_other": "{{count}} polled",
+        "canceled_one": "{{count}} canceled",
+        "canceled_other": "{{count}} canceled",
+        "resynced_one": "{{count}} resynced",
+        "resynced_other": "{{count}} resynced"
       },
       "stepProblems": "Done, but not every step went smoothly.",
       "stepStatus": {
@@ -2986,6 +3037,19 @@
       "guestPollVote": "Allow guest votes on polls",
       "login": "Login",
       "loginMinutes": "Email login token validity period",
+      "loginCodeEnabled": "Enable personal login codes",
+      "loginCodeMaxUses": "Personal login code: maximum uses",
+      "loginCodeValidDays": "Personal login code: validity period",
+      "loginCodeSecondFactor": "Personal login code: second factor",
+      "placeholderEmailPatterns": "Placeholder email addresses (patterns)",
+      "loginCodeSecondFactorOptions": {
+        "none": "None",
+        "postalCode": "Postal code",
+        "city": "City",
+        "firstName": "First name",
+        "lastName": "Last name"
+      },
+      "loginCodeUses": "uses",
       "memberships": "Memberships",
       "minutes": "minutes",
       "ms": "milliseconds",
@@ -3021,7 +3085,11 @@
         "guestCommenting": "Allow guest visitors (not logged in) to write and publish comments on articles.",
         "guestCommentRating": "Allow guest visitors (not logged in) to rate other people's comments.",
         "guestPollVote": "Allow guest visitors (not logged in) to take a vote in polls.",
-        "invoiceReminders": "How many times we will remind the user to pay for the subscription (once per day).",
+        "loginCodeEnabled": "Allows logging in with personal login codes from emails and letters ({{purl}}, {{purlCode}}, {{purlQr}}). While off, these placeholders stay empty, no codes are issued and the login page does not offer logging in with a code. Login links sent by email ({{jwt}}) are not affected and always work.",
+        "loginCodeMaxUses": "How often a personal login code (e.g. from a letter, {{purl}}) may be used before it expires. Default: 5.",
+        "loginCodeValidDays": "How many days a personal login code stays valid. Default: 90.",
+        "loginCodeSecondFactor": "Detail from the letter that is asked for in addition when someone who logged in with a personal login code stores a real email address (only for accounts with a placeholder email). Protects against guessed codes – postal code recommended. After 5 failed attempts the session is ended.",
+        "placeholderEmailPatterns": "Comma-separated text patterns, e.g. @placeholder.example.org. Accounts whose email contains one of the patterns count as placeholders: no email is sent to them and their sessions stay restricted until a real address is confirmed.",
         "showPendingWhenNotPublished": "This will expose pending articles & pages to the public (and thus also crawlers) even though they have never been published before.",
         "newArticlePeering": "Will not affect already created articles",
         "newArticlePaywall": "Will not affect already created articles",
@@ -3131,6 +3199,7 @@
       "allPlansFlowDescription": "This flow completely replaces the default flow for the subscriptions of all member plans that match the filter criteria defined below. Where a member plan has a flow of its own for such subscriptions, that one comes first.",
       "inactiveNotice": "This flow is switched off. Its subscriptions get the messages of the next matching flow.",
       "openConditionsHint": "An empty field does not narrow: the flow then applies to any value. At least one field must be filled in.",
+      "openConditionsLegacyHint": "“Legacy subscriptions only” or “Without legacy subscriptions” is enough as well.",
       "planFlowDescriptionFor": "This flow completely replaces the default flow for the subscriptions of the member plan “{{memberPlan}}” that match the filter criteria defined below.",
       "noFallback": "Events without a template send nothing – the default flow does not step in.",
       "notFound": "This flow does not exist (any more).",
@@ -3205,7 +3274,7 @@
         },
         "renewal_failed": {
           "short": "Collecting the money failed.",
-          "description": "Goes out when collecting the money for an automatic renewal fails – an expired credit card, missing payment details, or a payment that needs the person to confirm it.",
+          "description": "Goes out when collecting the money for an automatic renewal fails – an expired credit card, missing payment details, or a payment that needs the person to confirm it. Only concerns payment methods whose payment provider has “Off-Session Payments” switched on; for all others (an invoice, for example) nothing is ever charged and this message is never sent. The charge is tried again every night; how often the message is repeated is set per delivery channel.",
           "example": "“Your payment did not go through – please check your payment method.”"
         },
         "deactivation_by_user": {
@@ -3233,6 +3302,8 @@
         "createdAtDate": "{{createdAtDate, ccc PP p}}",
         "deleted": "Deleted user",
         "email": "Email",
+        "firstPrintIssue": "First printed issue",
+        "firstPrintIssueAfter": "after {{label}}",
         "memberPlan": "Subscription Plan",
         "modifiedAtDate": "{{modifiedAtDate, ccc PP p}}",
         "name": "Name",
@@ -3264,6 +3335,7 @@
         "login_link": "Login link",
         "password_reset": "Password reset",
         "email_change": "Email address changed",
+        "email_verification": "Email address confirmed",
         "test_mail": "Test mail"
       },
       "eventInfo": {
@@ -3286,6 +3358,11 @@
           "userAction": "Changes their email address",
           "description": "Goes to the new address when someone changes their email address. The change only takes effect after the confirmation.",
           "example": "“Please confirm your new email address.”"
+        },
+        "email_verification": {
+          "short": "Confirm the current address.",
+          "description": "Goes to the current address when someone verifies it, for example after logging in with a personal link from a letter.",
+          "example": "«Please confirm your email address.»"
         },
         "test_mail": {
           "userAction": "None – for your own tests only",
@@ -3388,6 +3465,19 @@
       "passwordChangeSuccess": "Password successfully changed!",
       "passwordHeader": "Passwords & Access",
       "totpHeader": "Two-Factor Authentication",
+      "loginCode": {
+        "header": "Personal login code",
+        "status": "Valid until {{expiresAt}} · {{usesRemaining}} of {{maxUses}} uses left · last used: {{lastUsedAt}}",
+        "never": "never",
+        "none": "No personal login code has been issued for this user yet. One is created automatically the first time a mail or letter containing {{purl}} is sent.",
+        "revoke": "Revoke",
+        "reissue": "Reissue",
+        "issued": "New code (shown once):",
+        "secondFactorAvailable": "Second factor “{{factor}}” is on file for this user.",
+        "secondFactorMissing": "Second factor “{{factor}}” is missing for this user – without it they cannot store an email address.",
+        "notForStaff": "People whose roles allow more than reading past the paywall never get a personal login code. {{purl}} stays empty in their emails and letters.",
+        "staffConflict": "This person holds a personal login code but has a role that allows more than reading past the paywall. The code no longer logs them in and is revoked when it is used. Revoke it now, or remove the role."
+      },
       "totpEnabled": "Two-factor authentication is enabled for this user.",
       "totpDisabled": "Two-factor authentication is not yet configured. The user will be prompted to set it up on their next editor login.",
       "totpExemptInfo": "This user is exempt from the two-factor authentication requirement.",
@@ -3558,8 +3648,10 @@
       "uniqueSubscription": "Unique Subscription",
       "uniqueSubscriptionHelpText": "A user can only purchase one subscription per unique subscription plan. Manual renewal by the user is not possible. Automatic renewal is possible.",
       "paidUntilInfo": "Set automatically as soon as an invoice is paid. The subscription is paid up to this date.",
-      "firstPrintIssueFrom": "First printed issue from",
-      "firstPrintIssueFromInfo": "«Abo-Start»: the first printed issue is the first one shipped on or after this day. Set when subscribing on the website (current issue: its ship day; upcoming: the day after). Empty: every issue from the subscription start."
+      "firstPrintIssue": "First printed issue",
+      "firstPrintIssueInfo": "«Abo-Start»: the printed issue the subscription starts with. Chosen when subscribing on the website (current or upcoming issue). «Next issue» stands for the one after the last issue you created. No choice: every issue from the subscription start.",
+      "firstPrintIssueNext": "Next issue (after {{label}})",
+      "firstPrintIssueNone": "No choice – every issue from the subscription start"
     },
     "userSubscriptionList": {
       "printIssuesReceived": "{{received}} / {{entitled}} issues",
@@ -4371,7 +4463,7 @@
         "bexioInvoiceTitleNewMembership": "Invoice Title (New Membership)",
         "bexioInvoiceTitleRenewalMembership": "Invoice Title (Renewal Membership)",
         "typeInfo": "The payment service this integration is connected to. It is set when the integration is created and cannot be changed.",
-        "offSessionPaymentsInfo": "When enabled, We.Publish charges subscription renewals automatically to the saved payment method, without the subscriber having to pay again. Only enable it if the provider supports recurring payments.",
+        "offSessionPaymentsInfo": "When enabled, We.Publish charges subscription renewals automatically to the saved payment method, without the subscriber having to pay again. Only enable it if the provider supports recurring payments. Only with this switch is there a charge that can fail: the “Renewal failed” message of the subscription flows only ever goes out for payment methods of a provider that has it switched on.",
         "apiKeyInfo": "The secret API key from your account with the payment provider, e.g. in the Stripe dashboard under «Developers» → «API keys». For security reasons, a saved key is not displayed again.",
         "webhookEndpointSecretInfo": "Confirms that payment notifications (webhooks) really come from the provider. For Stripe, copy the signing secret (whsec_…) of your webhook endpoint. For Payrexx and Mollie, choose a random password; for Payrexx, also add it to the webhook URL as ?key=….",
         "methodsInfo": "Which payment methods are offered at checkout. Only select methods that are activated in your account with the provider.",
@@ -5092,6 +5184,8 @@
       "missingPlaceholders": "Heads up: these placeholders won't be filled for these recipients: {{placeholders}}",
       "attachments_one": "Every mail carries {{count}} attachment as PDF: {{names}}",
       "attachments_other": "Every mail carries {{count}} attachments as PDF: {{names}}",
+      "letterPages_one": "Every letter carries {{count}} document after its pages: {{names}}",
+      "letterPages_other": "Every letter carries {{count}} documents after its pages: {{names}}",
       "editTemplate": "Edit template",
       "showRecipients": "Show recipients",
       "recipientList": {
@@ -5314,7 +5408,7 @@
     },
     "mailLog": {
       "title": "Sent messages",
-      "empty": "No emails found.",
+      "empty": "No sent messages found.",
       "sentDate": "Date",
       "template": "Template",
       "subject": "Subject",
@@ -5486,8 +5580,14 @@
       "logTitle": "Sent messages",
       "customOnlyHint": "Only custom templates can be sent to a single user.",
       "selectTemplate": "Select template",
-      "send": "Send",
-      "sent": "Email sent",
+      "sendOn": {
+        "mail": "Send email",
+        "letter": "Send letter"
+      },
+      "sentOn": {
+        "mail": "Email sent",
+        "letter": "Letter handed over"
+      },
       "title": "Emails",
       "titleWithLetters": "Messages"
     },

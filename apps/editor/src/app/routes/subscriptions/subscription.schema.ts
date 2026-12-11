@@ -54,6 +54,54 @@ export const planMonthlyAmountOf = (
         .amountPerMonthMin;
 };
 
+/**
+ * «Abo-Start» as a choice: the issue a subscription starts with, or with
+ * `after` the issue it follows, while staff have not created the next one.
+ */
+export type FirstPrintIssueOption = {
+  /** tells the choices apart: an issue and «after» it are two */
+  id: string;
+  issueId: string;
+  after: boolean;
+  /** the issue to name: the first one, or with `pending` the one it follows */
+  label: string;
+  /** the first issue does not exist yet: named as «next issue (after …)» */
+  pending: boolean;
+};
+
+export const firstPrintIssueOption = (
+  issue: { id: string; label: string; title?: string | null },
+  after = false
+): FirstPrintIssueOption => ({
+  id: after ? `${issue.id}|after` : issue.id,
+  issueId: issue.id,
+  after,
+  label:
+    !after && issue.title ? `${issue.label} · ${issue.title}` : issue.label,
+  pending: after,
+});
+
+/**
+ * What the subscription stores, named as the API resolved it: «after #117»
+ * reads as #118 once that exists, and stays stored until staff choose again.
+ */
+const firstPrintIssueOf = ({
+  firstPrintIssueId,
+  firstPrintIssueAfter,
+  firstPrintIssue,
+}: LoadedSubscription): FirstPrintIssueOption | null =>
+  firstPrintIssueId ?
+    {
+      id:
+        firstPrintIssueAfter ? `${firstPrintIssueId}|after` : firstPrintIssueId,
+      issueId: firstPrintIssueId,
+      after: !!firstPrintIssueAfter,
+      label:
+        firstPrintIssue?.issue?.label ?? firstPrintIssue?.after?.label ?? '',
+      pending: !firstPrintIssue?.issue,
+    }
+  : null;
+
 const subscriptionFields = z.object({
   user: formFields
     .user<UserSearchValue>()
@@ -79,9 +127,10 @@ const subscriptionFields = z.object({
     .date()
     .default(() => new Date())
     .meta({ label: 'userSubscriptionEdit.startsAt' }),
-  firstPrintIssueFrom: z.date().nullish().meta({
-    label: 'userSubscriptionEdit.firstPrintIssueFrom',
-    description: 'userSubscriptionEdit.firstPrintIssueFromInfo',
+  firstPrintIssue: formFields.entity<FirstPrintIssueOption>().nullish().meta({
+    label: 'userSubscriptionEdit.firstPrintIssue',
+    description: 'userSubscriptionEdit.firstPrintIssueInfo',
+    placeholder: 'userSubscriptionEdit.firstPrintIssueNone',
   }),
   paidUntil: z.date().nullish().meta({
     label: 'userSubscriptionEdit.paidUntil',
@@ -101,8 +150,9 @@ export const subscriptionSchema = crossField(
   subscriptionFields,
   ['memberPlan', 'paymentPeriodicity', 'monthlyAmount'],
   ({ memberPlan, paymentPeriodicity, monthlyAmount }) =>
-    Math.round(monthlyAmount * PAYMENT_PERIODICITY_MONTHS[paymentPeriodicity]) >=
-    periodMinAmountOf(memberPlan, paymentPeriodicity),
+    Math.round(
+      monthlyAmount * PAYMENT_PERIODICITY_MONTHS[paymentPeriodicity]
+    ) >= periodMinAmountOf(memberPlan, paymentPeriodicity),
   { path: ['monthlyAmount'], error: 'errorMessages.amountTooLowErrorMessage' }
 );
 
@@ -116,23 +166,6 @@ export const withoutMemberPlan = ({ memberPlan }: SubscriptionValues) =>
 export const notExtendable = ({ extendable }: SubscriptionValues) =>
   !extendable;
 
-const localDayOf = (value: string | null | undefined): Date | null => {
-  if (!value) {
-    return null;
-  }
-
-  const [year, month, day] = value.slice(0, 10).split('-').map(Number);
-
-  return new Date(year, month - 1, day);
-};
-
-const dbDayOf = (date: Date | null | undefined): string | null =>
-  date ?
-    `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(
-      date.getDate()
-    ).padStart(2, '0')}T00:00:00.000Z`
-  : null;
-
 export const fromSubscription = (
   subscription: LoadedSubscription
 ): FormDefaultValues<typeof subscriptionSchema> => ({
@@ -142,9 +175,8 @@ export const fromSubscription = (
   monthlyAmount: subscription.monthlyAmount,
   paymentMethod: subscription.paymentMethod,
   startsAt: new Date(subscription.startsAt),
-  firstPrintIssueFrom: localDayOf(subscription.firstPrintIssueFrom),
-  paidUntil:
-    subscription.paidUntil ? new Date(subscription.paidUntil) : null,
+  firstPrintIssue: firstPrintIssueOf(subscription),
+  paidUntil: subscription.paidUntil ? new Date(subscription.paidUntil) : null,
   extendable: subscription.extendable,
   autoRenew: subscription.autoRenew,
 });
@@ -177,7 +209,8 @@ export const toUpdateSubscriptionVariables = (
   userID: values.user.id,
   paymentMethodID: values.paymentMethod.id,
   memberPlanID: values.memberPlan.id,
-  firstPrintIssueFrom: dbDayOf(values.firstPrintIssueFrom),
+  firstPrintIssueId: values.firstPrintIssue?.issueId ?? null,
+  firstPrintIssueAfter: values.firstPrintIssue?.after ?? false,
 });
 
 export const toCreateSubscriptionVariables = (

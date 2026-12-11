@@ -32,7 +32,7 @@ export const TEMPLATE_FILTER_FIELDS = [
 /** Filter value for "letter on the default stationery". */
 export const DEFAULT_LAYOUT = '__default';
 
-/** Filter value for "letter without appendix". */
+/** Filter value for "letter that prints nothing after its pages". */
 export const NO_APPENDIX = '__none';
 
 /** Filter values for templates with and without attached documents. */
@@ -46,8 +46,19 @@ const hasLetter = (row: TemplateRow) =>
 const layoutOf = (row: TemplateRow) =>
   hasLetter(row) ? (row.letterLayoutName ?? DEFAULT_LAYOUT) : null;
 
-const appendixOf = (row: TemplateRow) =>
-  hasLetter(row) ? (row.letterAppendixName ?? NO_APPENDIX) : null;
+/**
+ * What a letter prints after its pages, as the filter knows it: each
+ * document, or the one value for none. Nothing without a letter.
+ */
+const appendicesOf = (row: TemplateRow): string[] => {
+  if (!hasLetter(row)) {
+    return [];
+  }
+
+  return row.letterAttachmentNames.length ?
+      row.letterAttachmentNames
+    : [NO_APPENDIX];
+};
 
 const picked = <T>(values: T[] | undefined, matches: (value: T) => boolean) =>
   !values?.length || values.some(matches);
@@ -68,7 +79,9 @@ export const filterTemplates = (
       picked(filter.channels, channel => row.channels.includes(channel)) &&
       picked(filter.statuses, status => status === row.status) &&
       picked(filter.layouts, layout => layout === layoutOf(row)) &&
-      picked(filter.appendices, appendix => appendix === appendixOf(row)) &&
+      picked(filter.appendices, appendix =>
+        appendicesOf(row).includes(appendix)
+      ) &&
       picked(
         filter.attachments,
         value => (value === WITH_ATTACHMENTS) === !!row.attachmentNames.length
@@ -94,7 +107,7 @@ export const layoutOptions = (rows: TemplateRow[]) =>
   distinct(rows.map(layoutOf), DEFAULT_LAYOUT);
 
 export const appendixOptions = (rows: TemplateRow[]) =>
-  distinct(rows.map(appendixOf), NO_APPENDIX);
+  distinct(rows.flatMap(appendicesOf), NO_APPENDIX);
 
 export const memberPlanOptions = (rows: TemplateRow[]) =>
   [
@@ -103,9 +116,13 @@ export const memberPlanOptions = (rows: TemplateRow[]) =>
     ).values(),
   ].sort((a, b) => byText(a.name, b.name));
 
-/** The attachments of a row as its cell lists them. */
+/** What the email of a row attaches, as its cell lists it. */
 export const attachmentsText = (row: TemplateRow) =>
   row.attachmentNames.join(', ');
+
+/** What the letter of a row prints after its pages, as its cell lists it. */
+export const letterPagesText = (row: TemplateRow) =>
+  row.letterAttachmentNames.join(', ');
 
 // Templates something sends come first: they are the ones that matter.
 const STATUS_ORDER = ['ok', 'unused', 'error'];
@@ -117,7 +134,7 @@ export const TEMPLATE_SORT_FIELDS = [
   'subject',
   'status',
   'letterLayoutName',
-  'letterAppendixName',
+  'letterAttachmentNames',
   'attachmentNames',
 ];
 
@@ -149,8 +166,8 @@ const sortValue = (
       return hasLetter(row) ?
           (row.letterLayoutName ?? labels.defaultLayout)
         : null;
-    case 'letterAppendixName':
-      return row.letterAppendixName ?? null;
+    case 'letterAttachmentNames':
+      return letterPagesText(row) || null;
     case 'attachmentNames':
       return attachmentsText(row) || null;
     default:

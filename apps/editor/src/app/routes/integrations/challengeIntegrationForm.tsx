@@ -43,13 +43,10 @@ export function ChallengeSettingForm({
   setting: ChallengeSetting;
 }) {
   const [askTypeChange, typeChangeDialog] = useTypeChangeQuestion();
-  const load = useQueryLoader(
-    SettingsIntegrationsChallengeDocument,
-    {},
-    data =>
-      fromChallengeSetting(
-        findSetting(data.challengeProviderSettings, setting.id)
-      )
+  const load = useQueryLoader(SettingsIntegrationsChallengeDocument, {}, data =>
+    fromChallengeSetting(
+      findSetting(data.challengeProviderSettings, setting.id)
+    )
   );
   const [updateSetting] = useMutation(
     UpdateSettingsIntegrationsChallengeDocument

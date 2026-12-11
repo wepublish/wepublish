@@ -1,4 +1,8 @@
-import { SettingName, type SettingsListQuery } from '@wepublish/editor/api';
+import {
+  LoginCodeSecondFactor,
+  SettingName,
+  type SettingsListQuery,
+} from '@wepublish/editor/api';
 import {
   crossField,
   formFields,
@@ -89,6 +93,27 @@ const settingsFields = z.object({
     label: 'settingList.loginMinutes',
     description: 'settingList.info.loginMinutes',
   }),
+  [SettingName.LoginCodeEnabled]: z.boolean().meta({
+    label: 'settingList.loginCodeEnabled',
+    description: 'settingList.warnings.loginCodeEnabled',
+  }),
+  [SettingName.LoginCodeMaxUses]: z.int().min(1).max(100).meta({
+    label: 'settingList.loginCodeMaxUses',
+    description: 'settingList.warnings.loginCodeMaxUses',
+  }),
+  [SettingName.LoginCodeValidDays]: z.int().min(1).max(365).meta({
+    label: 'settingList.loginCodeValidDays',
+    description: 'settingList.warnings.loginCodeValidDays',
+  }),
+  [SettingName.LoginCodeSecondFactor]: z.enum(LoginCodeSecondFactor).meta({
+    label: 'settingList.loginCodeSecondFactor',
+    description: 'settingList.warnings.loginCodeSecondFactor',
+    optionLabelPrefix: 'settingList.loginCodeSecondFactorOptions.',
+  }),
+  [SettingName.PlaceholderEmailPatterns]: z.string().max(1000).meta({
+    label: 'settingList.placeholderEmailPatterns',
+    description: 'settingList.warnings.placeholderEmailPatterns',
+  }),
   [SettingName.ResetPasswordJwtExpiresMin]: z.int().min(10).max(10080).meta({
     label: 'settingList.passwordToken',
     description: 'settingList.info.passwordToken',
@@ -121,13 +146,11 @@ const settingsFields = z.object({
       label: 'settingList.emailQualityEvidenceWarnAfterDays',
       description: 'settingList.warnings.emailQualityEvidenceWarnAfterDays',
     }),
-  [SettingName.FeedPaywalledContent]: z
-    .enum(['lead', 'visible', 'full'])
-    .meta({
-      label: 'settingList.feedPaywalledContent',
-      description: 'settingList.warnings.feedPaywalledContent',
-      optionLabelPrefix: 'settingList.feedPaywalledContentChoice.',
-    }),
+  [SettingName.FeedPaywalledContent]: z.enum(['lead', 'visible', 'full']).meta({
+    label: 'settingList.feedPaywalledContent',
+    description: 'settingList.warnings.feedPaywalledContent',
+    optionLabelPrefix: 'settingList.feedPaywalledContentChoice.',
+  }),
   [SettingName.PrintIssuesPerYear]: z.int().min(0).max(52).meta({
     label: 'settingList.printIssuesPerYear',
     description: 'settingList.info.printIssuesPerYear',
@@ -179,6 +202,11 @@ export const settingsSchema = (
 ).reduce(labelFormatRule, settingsFields);
 
 const defaults = {
+  [SettingName.LoginCodeEnabled]: false,
+  [SettingName.LoginCodeMaxUses]: 5,
+  [SettingName.LoginCodeValidDays]: 90,
+  [SettingName.LoginCodeSecondFactor]: LoginCodeSecondFactor.None,
+  [SettingName.PlaceholderEmailPatterns]: '',
   [SettingName.EmailQualityUnresponsiveAfterDays]: 180,
   [SettingName.EmailQualityMinMailsForUnresponsive]: 1,
   [SettingName.EmailQualityEvidenceWarnAfterDays]: 14,
