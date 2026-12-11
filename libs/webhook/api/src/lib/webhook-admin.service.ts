@@ -36,7 +36,7 @@ import {
   WebhookEndpointStatus,
 } from './webhook.model';
 
-export const DEFAULT_MAX_ENDPOINTS = 20;
+export const DEFAULT_MAX_ENDPOINTS = 50;
 
 /** Message ids of test events start with this; nothing happened. */
 export const TEST_MESSAGE_PREFIX = 'msg_test_';
