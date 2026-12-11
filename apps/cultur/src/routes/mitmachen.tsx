@@ -1,7 +1,10 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { PageContainer } from '@wepublish/page/website';
 import { getPageShell } from '@wepublish/utils/website';
-import { subscribeRouteLoader } from '@wepublish/utils/website/tanstack';
+import {
+  pageJsonLdHead,
+  subscribeRouteLoader,
+} from '@wepublish/utils/website/tanstack';
 import { PageDocument, PageQuery } from '@wepublish/website/api';
 import { z } from 'zod';
 
@@ -31,6 +34,7 @@ export const Route = createFileRoute('/mitmachen')({
 
     return { ...subscribe, shell: getPageShell(page.data?.page) };
   },
+  head: pageJsonLdHead({ slug: 'mitmachen' }),
   component: Mitmachen,
 });
 
