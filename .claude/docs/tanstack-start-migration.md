@@ -248,6 +248,13 @@ Two rules follow:
    (the Next `_app.tsx` read `settings?.theme`, which shell parity does not see), the
    pattern for a fresh `website-example` clone. Do not wire the prop into a tenant
    whose config does not read it — that is a behaviour change dressed as a fix.
+3. **Port what production runs, not `master`.** neuewege's live site
+   (abos.neuewege.ch) is `origin/nw-rebased-deploy`, whose `siteTitle`,
+   feed title and `translations.overrides` (`paymentMethodLabels`) never
+   reached `master`'s `_app.tsx`; a 1:1 port of `master` regressed all three.
+   `curl -s <prod>/a/<slug> | grep -o '<title>.*</title>'` before declaring
+   the title ported, and pass `translations.overrides` to
+   `initWePublishTranslator` in `__root.tsx` as every other TanStack app does.
 
 `gruppetto` composes `WebsiteProvider` + `WebsiteBuilderProvider` by hand
 instead of `TenantProviders`, so the shell-parity markers for the providers do
@@ -470,7 +477,7 @@ fixed in the shared layer, the last is per app:
 TanStack JSON-parses search values, Next kept them strings: `?q=2026` 307s to
 `?q="2026"`, `?mail=12345` fails `z.string()` (500), and a `z.coerce.date()`
 param comes back quoted. tsri's, bajour's, hauptstadt's, onlinereports', mediamakerscamp's,
-kunstbulletin's, zwoelf's, demo's and babanews' routers take
+kunstbulletin's, zwoelf's, demo's, babanews' and neuewege's routers take
 `parseSearch`/`stringifySearch` from `src/search-params.ts` (plain strings,
 Dates as ISO); the shared search schemas drop an unreadable value
 (`.catch(undefined)`, a 307 to the clean URL) instead of answering 500.
@@ -508,9 +515,9 @@ article keeps the site title after the draft loads. A route that always sets
 the site title and can 404 (`/author/$slug` with `head: defaultHead`, and
 `/profile/subscription/$id` for a signed-in reader with someone else's id) puts it
 before the CMS 404 page's: bajour's, onlinereports', hauptstadt's, tsri's, wepublish-site's,
-kunstbulletin's, zwoelf's, demo's and babanews' return no head for `match.status === 'notFound'`. The CMS 404 page's JSON-LD is
+kunstbulletin's, zwoelf's, demo's, babanews' and neuewege's return no head for `match.status === 'notFound'`. The CMS 404 page's JSON-LD is
 dropped the same way (the `Head` shim drops `PageSEO`'s script, next/head kept
-it): bajour's, tsri's, onlinereports', wepublish-site's, kunstbulletin's, zwoelf's, demo's, babanews' and hauptstadt's not-found heads return
+it): bajour's, tsri's, onlinereports', wepublish-site's, kunstbulletin's, zwoelf's, demo's, babanews', hauptstadt's and neuewege's not-found heads return
 `pageJsonLdHead({ slug: FOUR_OH_FOUR_SLUG })` (`notFoundHead` in
 `apps/<tenant>/src/integration/default-head.ts`, on every route that can 404
 including `/$`).
@@ -527,6 +534,17 @@ A tenant's own redirects run only for document requests (`start.ts`): a link
 to a redirect source (bajour's menu `/tag/Kultur`, hauptstadt's CMS `/p/abo`)
 rendered the 404 page on a client-side navigation until the root route's
 `beforeLoad` resolved them too (`src/integration/redirect-on-navigation.ts`).
+
+### 6.21 The favicon set in `public/` may be corrupt on master
+
+Every build, lint and visual gate stays green while the tab icon is a broken
+image: neuewege's PNGs and `favicon.ico` on master start with `ef bf bd` where
+a PNG has `0x89` — the files went through a UTF-8 decoder once. glocal,
+kunstbulletin and ponto carry the same. `file -b apps/<tenant>/public/*.png`
+says `data` instead of `PNG image data`. Take the set production serves (for
+neuewege it was on the deploy branch, not master), and pin the links in
+`__root.tsx#head()` against `public/` with a spec that checks the PNG/ICO magic
+bytes (`apps/neuewege/src/integration/root-head.spec.ts`).
 
 ### 6.1 "it worked last time" — master drifted
 
@@ -637,6 +655,13 @@ A route that spreads a factory and sets its own `head` (a fallback title,
 (`withFallbackHead` in `apps/kunstbulletin/src/integration/default-head.ts`).
 The paywall's `:nth-child` cut skips `script` and `style` children, so a
 Bildwurf script or an inline emotion style in the article does not shift it.
+
+The home page is the one route where "an SEO component does" is not
+guaranteed: a tenant whose CMS has no page with slug `''` renders
+`ContentUnavailable`, no `PageSEO`, and the `@smoke` "Homepage renders" check
+fails on the empty title (neuewege, 2026-12). `homePageRoute`'s loader returns
+`missing` for exactly this, so the route's `head()` can fall back to the site
+title only then — `withFallbackHead(route.head)` in `apps/neuewege/src/routes/index.tsx`.
 
 ### 6.10 Spurious 307 on first load
 
