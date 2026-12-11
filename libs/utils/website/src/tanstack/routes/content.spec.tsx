@@ -49,6 +49,14 @@ describe('page route loaders', () => {
     expect(data).toMatchObject({ shell });
   });
 
+  it('tells the app when there is no home page, so a route head can title it', async () => {
+    loadPage.mockResolvedValue({ apollo: undefined, notFound: true, shell });
+
+    const data = await homePageRoute().loader({ context: context() } as never);
+
+    expect(data).toMatchObject({ notFound: true });
+  });
+
   it('asks for the home page by empty slug, as `pages/index.tsx` did', async () => {
     await homePageRoute().loader({ context: context() } as never);
 
