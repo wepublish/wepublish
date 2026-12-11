@@ -8333,7 +8333,7 @@ export type Query = {
    *
    */
   settings: Array<Setting>;
-  /** Returns the published articles of a time range with only what a sitemap entry needs, in one cheap query. */
+  /** Returns the published articles of a time range with only what a sitemap entry needs. */
   sitemapArticles: Array<SitemapArticle>;
   stats?: Maybe<Stats>;
   /** Returns a subscription by id. */
@@ -11062,12 +11062,17 @@ export type WebsiteImpersonation = {
 
 export type WebsiteRemoteFont = {
   __typename?: 'WebsiteRemoteFont';
+  document?: Maybe<Document>;
+  /** The uploaded font file; without one it is a Google font. */
+  documentId?: Maybe<Scalars['String']['output']>;
   name: Scalars['String']['output'];
   style: Array<FontStyle>;
   weight: Array<FontWeight>;
 };
 
 export type WebsiteRemoteFontInput = {
+  /** The uploaded font file; without one it is a Google font. */
+  documentId?: InputMaybe<Scalars['String']['input']>;
   name: Scalars['String']['input'];
   style: Array<FontStyle>;
   weight: Array<FontWeight>;

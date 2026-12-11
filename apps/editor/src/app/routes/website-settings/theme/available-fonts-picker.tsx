@@ -37,13 +37,17 @@ export const AvailableFontsPicker = memo(
       return (
         <>
           {createPortal(
-            fonts.map(font => (
-              <link
-                key={font.name}
-                rel="stylesheet"
-                href={`https://fonts.googleapis.com/css2?family=${font.name.replace(/ /g, '+')}&display=swap`}
-              />
-            )),
+            fonts.map(font =>
+              font.document ?
+                <style key={font.name}>
+                  {`@font-face{font-family:${JSON.stringify(font.name)};src:url(${JSON.stringify(font.document.url)});font-display:swap}`}
+                </style>
+              : <link
+                  key={font.name}
+                  rel="stylesheet"
+                  href={`https://fonts.googleapis.com/css2?family=${font.name.replace(/ /g, '+')}&display=swap`}
+                />
+            ),
             document.head
           )}
           <Select

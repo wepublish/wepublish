@@ -4,38 +4,50 @@ import {
   WebsiteSettingsDocument,
 } from '@wepublish/editor/api';
 import {
-  type ViewFields,
+  bindComponent,
   FormPage,
   useQueryLoader,
   useSingletonForm,
 } from '@wepublish/form/editor';
 
-import { websiteFontsSchema } from './website-fonts.schema';
+import { FontFileField } from './font-file';
 import { websiteFontsView } from './website-fonts.view';
 import { settingsHint } from './website-settings-hint';
 
-const hints: ViewFields<typeof websiteFontsSchema> = {
+const fields = {
   fonts: {
     helperText: settingsHint(
       'websiteSettings.fonts.description',
       'https://fonts.google.com/'
     ),
   },
+  'uploadedFonts.*.document': { component: bindComponent(FontFileField) },
 };
 
 export const WebsiteFonts = () => {
   const load = useQueryLoader(WebsiteSettingsDocument, {}, data => ({
-    fonts: data.websiteSettings.fonts,
+    fonts: data.websiteSettings.fonts.filter(font => !font.documentId),
+    uploadedFonts: data.websiteSettings.fonts.filter(font => font.documentId),
   }));
   const [updateWebsiteSettings] = useMutation(UpdateWebsiteSettingsDocument);
   const fonts = useSingletonForm(websiteFontsView, {
     title: 'websiteSettings.fonts.title',
     collab: { resource: 'websiteFonts' },
     closePath: '/settings/website',
-    fields: hints,
+    fields,
     load,
     save: values =>
-      updateWebsiteSettings({ variables: { fonts: values.fonts } }),
+      updateWebsiteSettings({
+        variables: {
+          fonts: [
+            ...values.fonts,
+            ...values.uploadedFonts.map(({ document, ...font }) => ({
+              ...font,
+              documentId: document.id,
+            })),
+          ],
+        },
+      }),
   });
 
   return <FormPage controller={fonts} />;

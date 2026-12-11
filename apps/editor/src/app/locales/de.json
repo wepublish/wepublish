@@ -4823,7 +4823,17 @@
         "description": "Verwendet <url>Google Fonts</url>. Die Suche nach einer idealen Schrift geht am besten direkt dort.",
         "searchPlaceholder": "Google Fonts durchsuchen …",
         "googleFonts": "Google Fonts",
-        "font": "Schrift"
+        "font": "Schrift",
+        "file": "Schriftdatei",
+        "uploadFile": "Schriftdatei hochladen",
+        "removeFile": "Schriftdatei entfernen",
+        "invalidFile": "Als Schrift können nur WOFF2-, WOFF-, TTF- und OTF-Dateien verwendet werden.",
+        "namePlaceholder": "Name im Theme",
+        "uploadedFonts": "Eigene Schriften",
+        "uploadedDescription": "Eigene Schriftdateien (WOFF2, WOFF, TTF oder OTF). Unter dem Namen wählt das Theme die Schrift aus.",
+        "addUploadedFont": "Eigene Schrift hinzufügen",
+        "name": "Name",
+        "fileRequired": "Lade eine Schriftdatei hoch oder entferne die Schrift."
       },
       "saveSuccess": "Die Website-Einstellungen wurden erfolgreich gespeichert"
     },

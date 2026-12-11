@@ -7626,7 +7626,7 @@ type Query {
   settings(filter: SettingFilter): [Setting!]!
 
   """
-  Returns the published articles of a time range with only what a sitemap entry needs, in one cheap query.
+  Returns the published articles of a time range with only what a sitemap entry needs.
   """
   sitemapArticles(
     order: SortOrder = Descending
@@ -9583,12 +9583,18 @@ type WebsiteImpersonation {
 }
 
 type WebsiteRemoteFont {
+  document: Document
+
+  """The uploaded font file; without one it is a Google font."""
+  documentId: String
   name: String!
   style: [FontStyle!]!
   weight: [FontWeight!]!
 }
 
 input WebsiteRemoteFontInput {
+  """The uploaded font file; without one it is a Google font."""
+  documentId: String
   name: String!
   style: [FontStyle!]!
   weight: [FontWeight!]!

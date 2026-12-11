@@ -8,7 +8,10 @@ import {
 } from '@tanstack/react-router';
 import { munotgloeggliConfig } from '@wepublish/tenant/munotgloeggli';
 import { initWePublishTranslator } from '@wepublish/utils/website';
-import { googleFontsUrl } from '@wepublish/utils/website/google-fonts';
+import {
+  customFontStyles,
+  googleFontLinks,
+} from '@wepublish/utils/website/google-fonts';
 import { getRenderEmotionCache } from '@wepublish/utils/website/tanstack';
 import {
   ApolloRouterContext,
@@ -31,22 +34,6 @@ initWePublishTranslator(
   ]
 );
 z.setErrorMap(zodI18nMap);
-
-const googleFontLinks = (settings: WebsiteSettingsFragment | undefined) => {
-  const href = googleFontsUrl(settings?.fonts);
-
-  return href ?
-      [
-        { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
-        {
-          rel: 'preconnect',
-          href: 'https://fonts.gstatic.com',
-          crossOrigin: 'anonymous' as const,
-        },
-        { rel: 'stylesheet', href },
-      ]
-    : [];
-};
 
 export const Route = createRootRouteWithContext<ApolloRouterContext>()({
   /**
@@ -75,6 +62,7 @@ export const Route = createRootRouteWithContext<ApolloRouterContext>()({
     return { websiteSettings, publicEnv };
   },
   head: ({ loaderData }) => ({
+    styles: customFontStyles(loaderData?.websiteSettings?.fonts),
     meta: [
       { charSet: 'utf-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1.0' },
@@ -107,7 +95,7 @@ export const Route = createRootRouteWithContext<ApolloRouterContext>()({
         title: 'Sitemap',
         href: '/sitemap.xml',
       },
-      ...googleFontLinks(loaderData?.websiteSettings),
+      ...googleFontLinks(loaderData?.websiteSettings?.fonts),
     ],
   }),
   shellComponent: RootDocument,

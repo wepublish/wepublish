@@ -4,8 +4,13 @@ import { MediaAdapter } from '@wepublish/image/api';
 import { DocumentUploadService } from './document-upload.service';
 
 describe('DocumentUploadService.deleteDocument', () => {
-  function setup(attachedTo: string[] = []) {
+  function setup(attachedTo: string[] = [], fonts: unknown = []) {
     const prisma = {
+      websiteSettings: {
+        findFirst: vi.fn(async (): Promise<{ fonts: unknown } | null> => ({
+          fonts,
+        })),
+      },
       mailTemplateAttachment: {
         findMany: vi.fn(async () =>
           attachedTo.map(name => ({ variant: { template: { name } } }))
@@ -52,5 +57,29 @@ describe('DocumentUploadService.deleteDocument', () => {
     expect(prisma.mailTemplateAttachment.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { documentId: 'doc-1' } })
     );
+  });
+
+  it('keeps a document a website font is loaded from, naming the font', async () => {
+    const { service, prisma, mediaAdapter } = setup(
+      [],
+      [
+        { name: 'Roboto', weight: [], style: [] },
+        { name: 'House Sans', weight: [], style: [], documentId: 'doc-1' },
+      ]
+    );
+
+    const error = await service.deleteDocument('doc-1').catch(e => e);
+
+    expect(error).toBeInstanceOf(BadRequestException);
+    expect(error.message).toContain('the website font House Sans.');
+    expect(mediaAdapter.deleteDocument).not.toHaveBeenCalled();
+    expect(prisma.document.delete).not.toHaveBeenCalled();
+  });
+
+  it('deletes a document when no website settings exist yet', async () => {
+    const { service, prisma } = setup();
+    prisma.websiteSettings.findFirst.mockResolvedValueOnce(null);
+
+    expect(await service.deleteDocument('doc-1')).toBe('doc-1');
   });
 });

@@ -7,7 +7,7 @@ import {
 export type GoogleFont = Pick<
   WebsiteSettingsFragment['fonts'][number],
   'name' | 'weight' | 'style'
->;
+> & { document?: { url: string } | null };
 
 const fontWeightToNumber: Record<FontWeight, number> = {
   [FontWeight.Thin]: 100,
@@ -25,7 +25,7 @@ const fontWeightToNumber: Record<FontWeight, number> = {
 export const googleFontsUrl = (fonts: GoogleFont[] | undefined) => {
   const families =
     fonts?.flatMap(font => {
-      if (!font.name) {
+      if (!font.name || font.document) {
         return [];
       }
 
@@ -49,4 +49,34 @@ export const googleFontsUrl = (fonts: GoogleFont[] | undefined) => {
   }
 
   return `https://fonts.googleapis.com/css2?${families.join('&')}&display=swap`;
+};
+
+export const googleFontLinks = (fonts: GoogleFont[] | undefined) => {
+  const href = googleFontsUrl(fonts);
+
+  return href ?
+      [
+        { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
+        {
+          rel: 'preconnect',
+          href: 'https://fonts.gstatic.com',
+          crossOrigin: 'anonymous' as const,
+        },
+        { rel: 'stylesheet', href },
+      ]
+    : [];
+};
+
+const cssString = (value: string) =>
+  `"${value.replace(/["<\\\n]/g, char => `\\${char.charCodeAt(0).toString(16)} `)}"`;
+
+export const customFontStyles = (fonts: GoogleFont[] | undefined) => {
+  const faces =
+    fonts?.flatMap(({ name, document }) =>
+      name && document ?
+        `@font-face{font-family:${cssString(name)};src:url(${cssString(document.url)});font-display:swap}`
+      : []
+    ) ?? [];
+
+  return faces.length ? [{ children: faces.join('') }] : [];
 };

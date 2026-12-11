@@ -89,3 +89,19 @@ export function loadGoogleFont(family: string) {
   loadedFamilies.add(family);
   document.head.append(link);
 }
+
+const loadedFiles = new Set<string>();
+
+export function loadFontFile(family: string, url: string) {
+  const key = `${family}\n${url}`;
+
+  if (loadedFiles.has(key)) {
+    return;
+  }
+
+  const face = new FontFace(family, `url(${JSON.stringify(url)})`);
+
+  loadedFiles.add(key);
+  document.fonts.add(face);
+  face.load().catch(() => loadedFiles.delete(key));
+}
