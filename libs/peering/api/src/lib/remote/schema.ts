@@ -8525,12 +8525,16 @@ export type Query = {
   videoStorageUsage: VideoStorageUsage;
   /** Returns a paginated list of videos based on the filters given. */
   videos: PaginatedVideos;
+  /** Answers only on a We.Publish API with webhooks switched on, to a caller who may read them: the check an integration makes before it stores an API key. */
+  webhookConnection: WebhookConnection;
   /** The delivery log, newest first. It goes back as far as deliveries are kept (30 days by default). */
   webhookDeliveries: PaginatedWebhookDeliveries;
   webhookDelivery: WebhookDelivery;
   webhookEndpoint: WebhookEndpoint;
   /** All webhook endpoints, newest first. Secrets are never included. */
   webhookEndpoints: Array<WebhookEndpoint>;
+  /** Up to three recent messages of a type, as an endpoint of yours would receive them, or the catalogue's example while none is in the delivery log. */
+  webhookEventSamples: Array<WebhookEventSample>;
   /** Every event a webhook can carry, with an example, and whether you may subscribe an endpoint to it. */
   webhookEventTypes: Array<WebhookEventTypeInfo>;
   /** Returns the website settings, requires authentication to get sensitive settings. */
@@ -9581,6 +9585,12 @@ export type QueryWebhookDeliveryArgs = {
 
 export type QueryWebhookEndpointArgs = {
   id: Scalars['String']['input'];
+};
+
+
+export type QueryWebhookEventSamplesArgs = {
+  includePersonalData?: InputMaybe<Scalars['Boolean']['input']>;
+  type: Scalars['String']['input'];
 };
 
 export type QuoteBlock = BaseBlock & HasImage & {
@@ -11244,6 +11254,15 @@ export type WebhookAttempt = {
   startedAt: Scalars['DateTime']['output'];
 };
 
+/** Who you are talking to, for software that connects with an API key. */
+export type WebhookConnection = {
+  __typename?: 'WebhookConnection';
+  /** The host of the publication's website. */
+  instanceName: Scalars['String']['output'];
+  /** The name of the API key the request was made with; null for a signed-in user. */
+  keyName?: Maybe<Scalars['String']['output']>;
+};
+
 /** One message for one endpoint. */
 export type WebhookDelivery = {
   __typename?: 'WebhookDelivery';
@@ -11332,6 +11351,17 @@ export type WebhookEvent = {
   isTest: Scalars['Boolean']['output'];
   /** The message's data as it is sent, with the user's name and email for an endpoint that asked for personal data. */
   payload: Scalars['JSONObject']['output'];
+  type: Scalars['String']['output'];
+};
+
+/** A message as an endpoint receives it: the request body, plus the id from its webhook-id header. */
+export type WebhookEventSample = {
+  __typename?: 'WebhookEventSample';
+  data: Scalars['JSONObject']['output'];
+  /** The webhook-id header. "msg_example" marks the catalogue's example, shown while no message of the type is in the delivery log. */
+  id: Scalars['String']['output'];
+  /** When it happened, ISO 8601. */
+  timestamp: Scalars['String']['output'];
   type: Scalars['String']['output'];
 };
 
