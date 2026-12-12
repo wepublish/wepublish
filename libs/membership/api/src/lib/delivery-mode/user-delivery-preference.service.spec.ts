@@ -42,6 +42,8 @@ function setup(users: ReturnType<typeof user>[] = [user('u1')]) {
     },
     userDeliveryPreference: {
       findUnique: vi.fn(async () => null),
+      // Whose channel is their own wish and differs from a bulk target.
+      findMany: vi.fn(async () => [] as { userId: string }[]),
       upsert: vi.fn(async ({ create }: any) => create),
       groupBy: vi.fn(async () => [] as unknown[]),
     },
@@ -59,7 +61,10 @@ function setup(users: ReturnType<typeof user>[] = [user('u1')]) {
     resolvePage: vi.fn(async (_a: unknown, skip: number) =>
       skip === 0 ? users.map(u => ({ user: u })) : []
     ),
-    countUsers: vi.fn(async () => users.length),
+    // Narrowed further it counts those who asked for their channel: nobody.
+    countUsers: vi.fn(async (_audience?: unknown, also?: unknown) =>
+      also ? 0 : users.length
+    ),
     countWithoutAddress: vi.fn(
       async () => users.filter(u => !u.address).length
     ),
@@ -207,6 +212,26 @@ describe('UserDeliveryPreferenceService', () => {
       });
     });
 
+    it("stores a person's own wish with the note about it", async () => {
+      const { service, prisma } = setup();
+
+      await service.set('u1', MailChannel.letter, {
+        origin: DeliveryPreferenceOrigin.userChoice,
+        reason: 'am Telefon, 3.12.',
+        changedByUserId: 'admin',
+      });
+
+      expect(prisma.userDeliveryPreference.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          update: expect.objectContaining({
+            channel: MailChannel.letter,
+            origin: DeliveryPreferenceOrigin.userChoice,
+            reason: 'am Telefon, 3.12.',
+          }),
+        })
+      );
+    });
+
     it('refuses letters for a user without a usable address', async () => {
       const { service, prisma } = setup([user('u1', false)]);
 
@@ -249,7 +274,11 @@ describe('UserDeliveryPreferenceService', () => {
 
       await expect(
         service.setForAudience(audience, MailChannel.letter, by('admin'))
-      ).resolves.toEqual({ changed: 2, skippedWithoutAddress: 1 });
+      ).resolves.toEqual({
+        changed: 2,
+        skippedWithoutAddress: 1,
+        skippedUserChoice: 0,
+      });
 
       expect(prisma.userDeliveryPreference.upsert).toHaveBeenCalledTimes(2);
       expect(prisma.userDeliveryPreference.upsert).toHaveBeenCalledWith(
@@ -314,7 +343,11 @@ describe('UserDeliveryPreferenceService', () => {
 
       await expect(
         service.setForAudience(audience, MailChannel.mail, by('admin'))
-      ).resolves.toEqual({ changed: 2, skippedWithoutAddress: 0 });
+      ).resolves.toEqual({
+        changed: 2,
+        skippedWithoutAddress: 0,
+        skippedUserChoice: 0,
+      });
     });
 
     it('resolves the audience one row per person', async () => {
@@ -352,9 +385,62 @@ describe('UserDeliveryPreferenceService', () => {
           userCount: 3,
           changed: 2,
           skippedWithoutAddress: 1,
+          skippedUserChoice: 0,
           changedByUserId: 'admin',
           changedByApiTokenId: null,
         },
+      });
+    });
+
+    it('leaves people on the channel they asked for themselves', async () => {
+      const { service, prisma } = setup([user('u1'), user('u2'), user('u3')]);
+      prisma.userDeliveryPreference.findMany.mockResolvedValue([
+        { userId: 'u2' },
+      ]);
+
+      await expect(
+        service.setForAudience(audience, MailChannel.mail, by('admin'))
+      ).resolves.toEqual({
+        changed: 2,
+        skippedWithoutAddress: 0,
+        skippedUserChoice: 1,
+      });
+
+      // Only a wish for another channel stands in the way of the switch.
+      expect(prisma.userDeliveryPreference.findMany).toHaveBeenCalledWith({
+        where: {
+          userId: { in: ['u1', 'u2', 'u3'] },
+          origin: DeliveryPreferenceOrigin.userChoice,
+          channel: { not: MailChannel.mail },
+        },
+        select: { userId: true },
+      });
+      expect(
+        prisma.userDeliveryPreference.upsert.mock.calls.map(
+          ([{ create }]: any) => create.userId
+        )
+      ).toEqual(['u1', 'u3']);
+      expect(prisma.deliveryModeBulkChange.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          userCount: 3,
+          changed: 2,
+          skippedUserChoice: 1,
+        }),
+      });
+    });
+
+    it('counts someone who asked for email as that, not as lacking an address', async () => {
+      const { service, prisma } = setup([user('u1', false)]);
+      prisma.userDeliveryPreference.findMany.mockResolvedValue([
+        { userId: 'u1' },
+      ]);
+
+      await expect(
+        service.setForAudience(audience, MailChannel.letter, by('admin'))
+      ).resolves.toEqual({
+        changed: 0,
+        skippedWithoutAddress: 0,
+        skippedUserChoice: 1,
       });
     });
 
@@ -557,7 +643,27 @@ describe('UserDeliveryPreferenceService', () => {
       ).resolves.toEqual({
         userCount: 2,
         withoutAddressCount: 1,
+        userChoiceCount: 0,
         segments: [{ segment: 'placeholder', userCount: 1 }],
+      });
+    });
+
+    it('counts the people who asked for another channel themselves', async () => {
+      const { service, recipients } = setup([user('u1'), user('u2')]);
+      recipients.countUsers.mockImplementation(
+        async (_a: unknown, also?: unknown) => (also ? 1 : 2)
+      );
+
+      await expect(
+        service.previewAudience(audience, MailChannel.mail)
+      ).resolves.toMatchObject({ userCount: 2, userChoiceCount: 1 });
+      expect(recipients.countUsers).toHaveBeenCalledWith(audience, {
+        deliveryPreference: {
+          is: {
+            origin: DeliveryPreferenceOrigin.userChoice,
+            channel: { not: MailChannel.mail },
+          },
+        },
       });
     });
 
@@ -569,6 +675,7 @@ describe('UserDeliveryPreferenceService', () => {
       ).resolves.toEqual({
         userCount: 2,
         withoutAddressCount: 0,
+        userChoiceCount: 0,
         segments: [{ segment: 'placeholder', userCount: 1 }],
       });
       expect(recipients.countWithoutAddress).not.toHaveBeenCalled();

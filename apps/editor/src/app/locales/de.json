@@ -2085,7 +2085,8 @@
       },
       "origin": {
         "manual": "Von Hand",
-        "suggestion": "Nach Vorschlag"
+        "suggestion": "Nach Vorschlag",
+        "userChoice": "User wünscht"
       },
       "reason": {
         "emailQuality_dead": "E-Mail-Adresse nicht erreichbar",
@@ -2146,7 +2147,8 @@
           "changed": "Umgestellt",
           "skipped": "Übersprungen",
           "filter": "Benutzergruppe",
-          "unknownUser": "Unbekannt"
+          "unknownUser": "Unbekannt",
+          "skippedUserChoice": "davon {{count}} mit eigenem Wunsch"
         }
       }
     },
@@ -2236,7 +2238,9 @@
         "showHistory": "Im Verlauf anzeigen",
         "again": "Neue Umstellung",
         "unreachableEmail": "{{count}} User mit nicht erreichbarer E-Mail-Adresse (Platzhalter oder unzustellbar) werden trotzdem umgestellt – Mitteilungen per E-Mail kommen dort nicht an.",
-        "filterTitle": "Benutzergruppe filtern"
+        "filterTitle": "Benutzergruppe filtern",
+        "userChoice": "{{count}} User mit eigenem Wunsch für einen anderen Zustellkanal werden nicht umgestellt.",
+        "userChoiceSkipped": "{{count}} User mit eigenem Wunsch für einen anderen Zustellkanal wurden nicht umgestellt."
       },
       "history": {
         "allChannels": "Alle"
@@ -2245,11 +2249,30 @@
         "switched": "Zustellkanal auf {{channel}} umgestellt.",
         "suggestion": "Vorschlag: {{move}}",
         "channelLabel": "Zustellkanal für automatische Mitteilungen:",
-        "emailUnreachable": "E-Mail-Adresse nicht erreichbar ({{segment}}) – Mitteilungen per E-Mail kommen nicht an."
+        "emailUnreachable": "E-Mail-Adresse nicht erreichbar ({{segment}}) – Mitteilungen per E-Mail kommen nicht an.",
+        "basis": {
+          "userChoice": "User wünscht: {{channel}}",
+          "record": "Präferenz einstellen",
+          "active": "Präferenz aktiviert: {{details}}"
+        },
+        "basisSaved": "Grundlage des Zustellkanals gespeichert."
       },
       "flows": {
         "letterHint": "Mitteilungen, bei denen «Brief» angewählt ist, erreichen User mit Zustellkanal Brief in gedruckter Form; alle anderen gehen per E-Mail.",
         "manage": "Zustellkanäle verwalten"
+      },
+      "change": {
+        "title": "Zustellkanal auf {{channel}} umstellen?",
+        "basisTitle": "Zustellkanal {{channel}}: Grundlage ändern",
+        "basis": {
+          "userChoice": "User wünscht: {{channel}}",
+          "manual": "Keine Präferenz bekannt"
+        },
+        "userChoiceHint": "Ein Wunsch des Users bleibt bestehen: Der User wird nicht automatisch zum Wechsel vorgeschlagen und bei Umstellungen nach Benutzergruppe wird er übersprungen.",
+        "overridesUserChoice": "User wünscht: {{channel}}. Nur umstellen, wenn der User es so will.",
+        "note": "Notiz (optional)",
+        "confirm": "Umstellen",
+        "save": "Speichern"
       }
     },
     "navbar": {
