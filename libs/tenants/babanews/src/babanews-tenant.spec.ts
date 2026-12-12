@@ -1,6 +1,7 @@
-import { NextWepublishLink } from '@wepublish/utils/website/link';
+import { WepublishLink } from '@wepublish/utils/website/tanstack';
 import { de } from 'date-fns/locale';
 
+import { BabanewsFontFaces } from './babanews-font-faces';
 import { babanewsTenant } from './babanews-tenant';
 import { BabanewsBlockRenderer } from './components/website-builder-overwrites/block-renderer/block-renderer';
 import { BabanewsBanner } from './components/website-builder-overwrites/blocks/banner';
@@ -24,10 +25,14 @@ describe('babanewsTenant', () => {
   });
 
   it('overrides the link, the block renderer, the teaser grid and the banner', () => {
-    expect(babanewsTenant.builder.elements?.Link).toBe(NextWepublishLink);
+    expect(babanewsTenant.builder.elements?.Link).toBe(WepublishLink);
     expect(babanewsTenant.builder.blocks?.Renderer).toBe(BabanewsBlockRenderer);
     expect(babanewsTenant.builder.blocks?.TeaserGrid).toBe(BabanewsTeaserGrid);
     expect(babanewsTenant.builder.blockStyles?.Banner).toBe(BabanewsBanner);
+  });
+
+  it('declares its fonts as global styles', () => {
+    expect(babanewsTenant.GlobalStyles).toBe(BabanewsFontFaces);
   });
 
   it('lists the block styles its renderer understands', () => {
