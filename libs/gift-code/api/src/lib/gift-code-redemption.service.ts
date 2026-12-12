@@ -24,6 +24,7 @@ import { GiftCodeMailService } from './gift-code-mail.service';
 import { normalizeGiftCode } from './gift-code-generator';
 import { GiftCodeOfferService } from './gift-code-offer.service';
 import { GiftCodeRedemptionAction } from './gift-code-redemption.model';
+import { GiftCodeRedeemedWebhook } from './gift-code-webhook-events';
 
 export const GIFT_CODE_REJECTED = 'This gift code cannot be redeemed.';
 
@@ -118,6 +119,7 @@ export class GiftCodeRedemptionService {
     private mails: GiftCodeMailService
   ) {}
 
+  @GiftCodeRedeemedWebhook()
   @SubscriptionCreatedWebhook(
     ({
       result,

@@ -172,4 +172,46 @@ describe('webhook event catalogue', () => {
       );
     });
   });
+
+  describe('gift code events', () => {
+    const giftEvents = ['gift_code.purchased', 'gift_code.redeemed'] as const;
+
+    it.each(giftEvents)('knows %s', type => {
+      expect(WEBHOOK_EVENT_TYPES).toContain(type);
+    });
+
+    // The code itself redeems a subscription: whoever reads it can use it.
+    it.each(giftEvents)('%s never carries the code', type => {
+      expect(Object.keys(WEBHOOK_EVENTS[type].example)).not.toContain('code');
+      expect(() =>
+        parseWebhookEventData(type, {
+          ...WEBHOOK_EVENTS[type].example,
+          code: 'ABCDEFGHJKMN',
+        })
+      ).toThrow();
+    });
+
+    it('gift_code.purchased also covers a buyer whose account is gone', async () => {
+      expect(
+        parseWebhookEventData('gift_code.purchased', {
+          ...WEBHOOK_EVENTS['gift_code.purchased'].example,
+          userId: null,
+        })
+      ).toMatchObject({ userId: null });
+    });
+
+    it('gift_code.redeemed says what the code did', () => {
+      const { example } = WEBHOOK_EVENTS['gift_code.redeemed'];
+
+      for (const action of [
+        'createdSubscription',
+        'extendedSubscription',
+        'paidInvoice',
+      ]) {
+        expect(
+          parseWebhookEventData('gift_code.redeemed', { ...example, action })
+        ).toMatchObject({ action });
+      }
+    });
+  });
 });

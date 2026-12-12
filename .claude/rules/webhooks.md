@@ -2,6 +2,7 @@
 paths:
   - "libs/webhook/**"
   - "libs/payment/api/src/lib/*webhook-events*"
+  - "libs/gift-code/api/src/lib/*webhook-events*"
 ---
 
 # Outgoing webhooks
@@ -167,6 +168,12 @@ written and nothing is sent.
   `Object.assign(service, { [WEBHOOK_SENDER_PROPERTY]: { dispatch, prisma } })`,
   and wait a tick (`setImmediate`) before asserting; `prisma` is what the
   hooks read through.
+- **Gift codes** (`libs/gift-code/api`, `gift-code-webhook-events.ts`):
+  `@GiftCodePurchasedWebhook()` on `GiftCodeService.issueForInvoiceItem`
+  reports the code that call issued (codes staff create do not fire);
+  `@GiftCodeRedeemedWebhook()` on `GiftCodeRedemptionService.redeem` reports
+  after the settle, and finds the code by the invoice it paid. Both read the
+  code after the method, and neither payload carries the code itself.
 
 | Env var | Default | Meaning |
 | --- | --- | --- |
@@ -176,7 +183,7 @@ written and nothing is sent.
 | `APP_SECRET_KEY` | unset | Seals the signing secrets (shared with the integration credentials) |
 
 Not built yet: the mail to the creator and admins (`WebhookNotifier` logs
-for now), the gift-code events, the admin API and editor, the subscribe API,
+for now), the admin API and editor, the subscribe API,
 the Zapier app. Not used yet: the package's receiving side
 (`@VerifyWebhook`), which could make incoming payment callbacks run exactly
 once.

@@ -8,7 +8,10 @@ import {
 } from '@prisma/client';
 import { MemberContextService } from '@wepublish/membership/api';
 import { PaymentsService } from '@wepublish/payment/api';
-import { WEBHOOK_SENDER_PROPERTY } from '@wepublish/webhook/api';
+import {
+  parseWebhookEventData,
+  WEBHOOK_SENDER_PROPERTY,
+} from '@wepublish/webhook/api';
 import { GiftCodeAttemptLimiter } from './gift-code-attempt-limiter';
 import { GiftCodeMailService } from './gift-code-mail.service';
 import { GiftCodeOfferService } from './gift-code-offer.service';
@@ -119,11 +122,30 @@ const paymentMethods: Record<string, Record<string, unknown>> = {
   },
 };
 
+type Claim = { data: { redeemedInvoiceId?: string | null } };
+
 const setup = () => {
+  const claims: Claim['data'][] = [];
   const prisma = {
     giftCode: {
       findFirst: vi.fn().mockResolvedValue(giftCode()),
-      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      updateMany: vi.fn().mockImplementation(async ({ data }: Claim) => {
+        claims.push(data);
+
+        return { count: 1 };
+      }),
+      // The code as its latest write left it, found by the invoice it paid.
+      findUnique: vi
+        .fn()
+        .mockImplementation(
+          async ({ where }: { where: { redeemedInvoiceId: string } }) => {
+            const claim = claims.at(-1);
+
+            return claim?.redeemedInvoiceId === where.redeemedInvoiceId ?
+                { ...giftCode(), ...claim }
+              : null;
+          }
+        ),
       count: vi.fn().mockResolvedValue(0),
     },
     subscription: {
@@ -229,7 +251,19 @@ const setup = () => {
     [WEBHOOK_SENDER_PROPERTY]: { dispatch, prisma },
   });
 
-  return { service, prisma, payments, memberContext, attempts, mails, dispatch };
+  const sent = (type: string) =>
+    dispatch.mock.calls.filter(([sentType]) => sentType === type);
+
+  return {
+    service,
+    prisma,
+    payments,
+    memberContext,
+    attempts,
+    mails,
+    dispatch,
+    sent,
+  };
 };
 
 const settle = () => new Promise(resolve => setImmediate(resolve));
@@ -1217,11 +1251,13 @@ describe('GiftCodeRedemptionService.redeem', () => {
       await ctx.service.redeem('user-1', 'ABCDEFGHJKMN');
       await settle();
 
-      expect(ctx.dispatch).toHaveBeenCalledExactlyOnceWith(
-        'subscription.created',
-        expect.objectContaining({ subscriptionId: 'sub-new', origin: 'gift' }),
-        { dedupeKey: 'subscription.created:sub-new' }
-      );
+      expect(ctx.sent('subscription.created')).toEqual([
+        [
+          'subscription.created',
+          expect.objectContaining({ subscriptionId: 'sub-new', origin: 'gift' }),
+          { dedupeKey: 'subscription.created:sub-new' },
+        ],
+      ]);
     });
 
     it('reports no created subscription when the claim is lost or settling fails', async () => {
@@ -1259,7 +1295,7 @@ describe('GiftCodeRedemptionService.redeem', () => {
       await ctx.service.redeem('user-1', 'ABCDEFGHJKMN');
       await settle();
 
-      expect(ctx.dispatch).not.toHaveBeenCalled();
+      expect(ctx.sent('subscription.created')).toHaveLength(0);
     });
 
     it('sends the subscribe mail only after the code paid the new subscription', async () => {
@@ -1303,6 +1339,73 @@ describe('GiftCodeRedemptionService.redeem', () => {
       expect(
         ctx.memberContext.sendMailForSubscriptionEvent
       ).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('the gift_code.redeemed webhook', () => {
+    it('reports once per code what the code did, after it paid, without the code itself', async () => {
+      const ctx = setup();
+
+      await ctx.service.redeem('user-1', 'ABCDEFGHJKMN');
+      await settle();
+
+      const [[, data, options], ...more] = ctx.sent('gift_code.redeemed');
+
+      expect(more).toHaveLength(0);
+      expect(parseWebhookEventData('gift_code.redeemed', data)).toEqual({
+        giftCodeId: 'code-1',
+        memberPlanId: 'plan-1',
+        userId: 'user-1',
+        action: 'createdSubscription',
+        subscriptionId: 'sub-new',
+        invoiceId: 'inv-new',
+        redeemedAt: NOW.toISOString(),
+      });
+      expect(options).toEqual({ dedupeKey: 'gift_code.redeemed:code-1' });
+    });
+
+    it('says so when the code paid or extended an existing subscription', async () => {
+      const ctx = setup();
+      ctx.prisma.subscription.findMany.mockResolvedValue([subscription()]);
+
+      const { action } = await ctx.service.redeem('user-1', 'ABCDEFGHJKMN');
+      await settle();
+
+      expect(action).not.toBe(GiftCodeRedemptionAction.createdSubscription);
+      expect(ctx.sent('gift_code.redeemed')[0][1]).toMatchObject({ action });
+    });
+
+    it('reports nothing when the code is refused, the claim is lost or settling fails', async () => {
+      const refused = setup();
+      refused.prisma.giftCode.findFirst.mockResolvedValue(null);
+      await expectRejected(refused.service.redeem('user-1', 'ABCDEFGHJKMN'));
+
+      const lostClaim = setup();
+      lostClaim.prisma.giftCode.updateMany.mockResolvedValue({ count: 0 });
+      lostClaim.prisma.invoice.findUnique.mockResolvedValue({
+        id: 'inv-new',
+        paidAt: null,
+        canceledAt: null,
+      });
+      await expectRejected(lostClaim.service.redeem('user-1', 'ABCDEFGHJKMN'));
+
+      const failedSettle = setup();
+      failedSettle.payments.settleSubscriptionInvoiceWithoutCharge.mockRejectedValue(
+        new Error('settling failed')
+      );
+      failedSettle.prisma.invoice.findUnique.mockResolvedValue({
+        id: 'inv-new',
+        paidAt: null,
+        canceledAt: null,
+      });
+      await expect(
+        failedSettle.service.redeem('user-1', 'ABCDEFGHJKMN')
+      ).rejects.toThrow('settling failed');
+      await settle();
+
+      for (const ctx of [refused, lostClaim, failedSettle]) {
+        expect(ctx.dispatch).not.toHaveBeenCalled();
+      }
     });
   });
 
