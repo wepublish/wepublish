@@ -1,4 +1,4 @@
-import { NextWepublishLink } from '@wepublish/utils/website/link';
+import { WepublishLink } from '@wepublish/utils/website/tanstack';
 import { WebsiteTenantConfig } from '@wepublish/website/builder';
 import { format } from 'date-fns';
 import { de } from 'date-fns/locale';
@@ -47,9 +47,17 @@ import {
   HauptstadtTeaserSlots,
 } from './components/hauptstadt-teaser';
 import { HauptstadtTitleBlock } from './components/hauptstadt-title-block';
+import { HauptstadtFontFaces } from './hauptstadt-font-faces';
 import deOverriden from './locales/deOverriden.json';
 import { HauptstadtPrintStyles } from './print-styles';
 import theme from './theme';
+
+export const HauptstadtGlobalStyles = () => (
+  <>
+    <HauptstadtFontFaces />
+    <HauptstadtPrintStyles />
+  </>
+);
 
 const dateFormatter = (date: Date, includeTime = true) =>
   includeTime ?
@@ -61,7 +69,7 @@ export const hauptstadtTenant: WebsiteTenantConfig = {
   name: 'Hauptstadt',
   createTheme: () => theme,
   builder: {
-    elements: { Link: NextWepublishLink },
+    elements: { Link: WepublishLink },
     Footer: HauptstadtFooter,
     Navbar: HauptstadtNavbar,
     ContentWrapper: HauptstadtContentWrapper,
@@ -109,6 +117,6 @@ export const hauptstadtTenant: WebsiteTenantConfig = {
     overrides: { de: deOverriden },
   },
   dateLocale: de,
-  GlobalStyles: HauptstadtPrintStyles,
+  GlobalStyles: HauptstadtGlobalStyles,
   Wrapper: FontSizeProvider,
 };

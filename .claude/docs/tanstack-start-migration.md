@@ -366,6 +366,24 @@ worked unquoted there; with the quotes inside it is invalid CSS and the
 browser drops the declaration (tsri's footer heart). Quote it:
 `url("${…}")`. `git grep -n 'url(\${' libs/tenants/<tenant>` finds them.
 
+### 6.24 What a tenant's own `next.config.js` and `pages/api` did
+
+Found porting hauptstadt (2026-12):
+
+- **Build-time `env` constants** (hauptstadt's `HTTP_ONLY_COOKIE: 'true'`)
+  are not runtime env: `RUNTIME_ENV` only maps keys `getPublicEnv` serves, so
+  the server functions read `undefined`. Give them a vite `define` for the
+  SSR build *and* the client environment.
+- **An API route that writes a cookie** (`pages/api/cookie.ts`) becomes a
+  server route that returns its own `Set-Cookie`; keep it a plain
+  `Request -> Response` function so a spec can drive it.
+- **`next/font/local` families**: copy the family names and the fallback
+  metrics from the Next build's CSS (`@font-face{font-family:X Fallback;…}`),
+  and preload every face as `next/font` did.
+- **Non-ASCII redirect sources** never matched on Next (it compares the
+  percent-encoded path). Matching the raw `url.pathname` keeps them dead;
+  check production before "fixing" them.
+
 ### 6.1 "it worked last time" — master drifted
 
 Run `node tools/tanstack-preflight.mjs` first. On the most recent replay it

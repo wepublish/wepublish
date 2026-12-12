@@ -1,7 +1,7 @@
-describe('@wepublish/tenant/hauptstadt', () => {
-  it('can be imported through its entry point', async () => {
-    const lib = await import('./index');
+import * as lib from './index';
 
+describe('@wepublish/tenant/hauptstadt', () => {
+  it('can be imported through its entry point', () => {
     expect(lib.hauptstadtTenant.id).toBe('hauptstadt');
     expect(lib.withTrackFirstRoute).toBeDefined();
     expect(lib.HauptstadtContentFullWidth).toBeDefined();
