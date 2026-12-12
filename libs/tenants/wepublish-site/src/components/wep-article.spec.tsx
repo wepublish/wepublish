@@ -16,7 +16,7 @@ import {
 
 import { swissTime } from '../testing/swiss-time';
 import { wepublishSiteTenant } from '../wepublish-site-tenant';
-import { WepArticle } from './wep-article';
+import { ArticleWrapper, WepArticle } from './wep-article';
 
 vi.mock('@wepublish/content/website', async importOriginal => ({
   ...(await importOriginal<typeof import('@wepublish/content/website')>()),
@@ -149,5 +149,50 @@ describe('WepArticle info below the intro', () => {
 
     expect(link).toHaveClass('MuiLink-underlineAlways');
     expect(link.closest('p')).toBe(screen.getByText(/^von/));
+  });
+});
+
+// fullWidthMain's GlobalStyles and a Bildwurf block's <script> are children of the wrapper too.
+describe('WepArticle paywall', () => {
+  const wrapperRules = (container: HTMLElement) => {
+    const classes = [...(container.firstElementChild as HTMLElement).classList];
+    const css = [...document.querySelectorAll('style')]
+      .map(style => style.textContent ?? '')
+      .join('\n');
+
+    return classes
+      .flatMap(name =>
+        css.split('}').filter(rule => new RegExp(`\\.${name}\\s*>`).test(rule))
+      )
+      .join(' ');
+  };
+
+  const renderWrapper = (fadeout: boolean) =>
+    renderWithProviders(
+      <ArticleWrapper
+        hideContent
+        hideContentAfter={4}
+        fadeout={fadeout}
+      >
+        <script type="application/ld+json">{'{}'}</script>
+        <div>1</div>
+      </ArticleWrapper>,
+      { tenant: wepublishSiteTenant }
+    );
+
+  it('hides the blocks after the cut, not counting scripts and styles', () => {
+    const { container } = renderWrapper(false);
+
+    expect(wrapperRules(container)).toMatch(
+      /:nth-child\(n \+ 5 of :not\(script, ?style\)\)[^{]*\{display:none/
+    );
+  });
+
+  it('fades out the last visible block, not counting scripts and styles', () => {
+    const { container } = renderWrapper(true);
+
+    expect(wrapperRules(container)).toMatch(
+      /:nth-child\(4 of :not\(script, ?style\)\)/
+    );
   });
 });
