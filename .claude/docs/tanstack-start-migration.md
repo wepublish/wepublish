@@ -238,10 +238,11 @@ Two rules follow:
 1. **Read the prop, not the identifier.** Checking that `ContentWidthProvider`
    appears in the Next page says nothing: `fullWidth` and `fullWidth={false}`
    are opposite instructions and both match a grep for the component name.
-2. **Only `ganzgraz`, `munotgloeggli` and `glocal` take `settingsTheme`.**
+2. **Only `ganzgraz`, `munotgloeggli`, `glocal` and `demo` take `settingsTheme`.**
    Their `createTheme` merges it; every other tenant's is
-   `createTheme: () => theme` and ignores the argument on purpose. `glocal` has
-   no tenant lib — its config is `apps/glocal/src/tenant-config.ts`, the
+   `createTheme: () => theme` and ignores the argument on purpose. `glocal` and
+   `demo` have no tenant lib — the config is `apps/<app>/src/tenant-config.ts`
+   (the Next `_app.tsx` read `settings?.theme`, which shell parity does not see), the
    pattern for a fresh `website-example` clone. Do not wire the prop into a tenant
    whose config does not read it — that is a behaviour change dressed as a fix.
 
