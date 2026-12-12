@@ -182,6 +182,8 @@ no equivalent. Two things replace it:
    `contentCacheHeaders`, which runs the same `revalidateFor()` the Next apps
    used: an hour for a static page, a minute for one with a live block, an API
    error or missing content, and sooner when a block is scheduled to change.
+   A server error with no content throws, as on Next: the route answers 500,
+   `private, no-store`, so neither cache replaces the last good page.
 2. **Everything else** — a path-based request middleware in `src/start.ts`
    covers the routes with no content to judge, and leaves alone any response
    that already decided for itself. **Add every new route to `CACHE_RULES`** —
@@ -303,22 +305,9 @@ it, which Next never did (`error-no-store.ts`).
 
 `contentCacheHeaders` therefore answers a `status: 404` error with
 `ERROR_CACHE_CONTROL` + `revalidate` 1 itself (zwoelf, 2026-12). Do not fix it
-in the middleware — it cannot see the header that is set later.
-
-### 6.20 The paywall hides one block too many
-
-A paywalled article is one block shorter than on the Next build, at every
-width; `tanstack-route-diff.mjs` sees nothing because the block *is* in the
-HTML. The `ArticleWrapper` hides content with
-`> :nth-child(n + hideContentAfter + 1)`, and on a TanStack tenant the
-article element's first child is the SEO's `<script type="application/ld+json">`:
-`next/head` moved it into `<head>`, React 19 hoists `<title>`, `<meta>` and
-`<link>` but leaves an inline `<script>` where it is rendered. Every block
-index shifts by one.
-
-`Article` now renders `ArticleSEO` before the wrapper. Any other `nth-child`
-rule on a wrapper that also contains a `<Head>` has the same problem — check
-the DOM (`[...document.querySelector('article').children]`), not the JSX.
+in the middleware — it cannot see the header that is set later. A home page the
+CMS lacks keeps the window: `pages/index.tsx` never answered `notFound`
+(`pageCacheResult` in `pages/page-page.ts`; kunstbulletin's empty CMS).
 
 ### 6.21 Redirects and caching that `next.config.js` did for free
 
@@ -340,7 +329,7 @@ shown by `tanstack-route-diff.mjs` or the redirect feature:
 - **A CMS page Next sent `no-store`** (`/mitmachen` once its Next route was
   deleted): served by `$slug` the content loader's header wins over the
   middleware (§6.19), so it needs its own route whose loader queries the
-  router client directly.
+  router client directly, and `pageJsonLdHead` for its JSON-LD (§6.9).
 - **Two `<link rel="canonical">`** on a paginated tag page: `next/head`
   kept the last per `key`, React 19 hoists both (like §6.9). `TagSEO` takes
   the paginated `canonicalUrl` now.
@@ -357,7 +346,8 @@ Before porting a tenant, `git grep -nE '(&|\}) +:' libs/tenants/<tenant>`
 and look each hit up in the Next build's CSS: where the space is gone, the
 rule never applied in production. (`& :` is confirmed, and so is `${X} :is(`:
 bajour's chunk had `"> ",CommentHeader,":is("`, so its moderation rule went;
-hauptstadt's are still to check.)
+hauptstadt's one hit, `${RichTextBlockWrapper} :is(` in its print `Global`,
+keeps the space in both builds.)
 
 ### 6.23 A small SVG background disappears
 
@@ -385,13 +375,39 @@ Found porting hauptstadt (2026-12):
 - **Non-ASCII redirect sources** never matched on Next (it compares the
   percent-encoded path). Matching the raw `url.pathname` keeps them dead;
   check production before "fixing" them.
+- **route-diff noise that is not a regression**: `?articleId=` article
+  variants have less text on TanStack (the paywall hides on the server; Next's
+  ISR HTML ignored the query and hid in the browser — production's final page
+  is the TanStack one), and `/login`, `/profile`, `/event/:id` have more
+  (the root loader prefetches the navigation those Next pages fetched in the
+  browser; `/profile` also gets its CMS page's title and canonical on the
+  server). On `?articleId=` pages the comments badge (`href="#comments"`)
+  resolves to the page with its query; next/link wrote `/a/<slug>#comments`,
+  which dropped `articleId` on click. `/confirm-email` is `no-store` on every
+  TanStack tenant (its query carries the token); Next sent the page window.
+  Its page drops `?token=` with a same-route navigation, which re-runs
+  `beforeLoad` (`cause: 'stay'`, never seen by Next's shallow replace): the
+  token-less 302 skips that cause, or every reader landed on `/login` before
+  the result showed (mediamakerscamp, 2026-12). Visually, `/a?page=2` can differ by one teaser date: Next fetched page 2 in
+  the browser (its time zone), TanStack renders it on the server (UTC, kept by
+  the teaser's `suppressHydrationWarning`); a UTC browser shows both alike.
+  `/event` differs in every item's time the same way: Next's prefetch missed the
+  list's variables (every tenant but tsri), so babanews drops its list loader
+  (`loader: undefined`) and the list loads in the browser, as on Next.
+  `/LOGIN` on a CMS with a `login` page is `$slug` (the API's slug lookup
+  ignores case) in the content window; Next's case-insensitive `headers()` sent
+  `no-store` (zwoelf; public CMS content, no session).
+  An author link with an empty URL is `href="/author/[slug]"` on Next
+  (next/link resolves `""` to the route pattern) and `href=""` here.
 
 ### 6.25 `proxy.ts` and `next/script` callbacks
 
 - A tenant `proxy.ts` goes into the redirect request middleware in
   `src/start.ts`, ahead of `cacheHeaders`. Keep its headers: Next sent the
-  `/:path*` page window on a proxy redirect but none on a `next.config.js`
-  one (onlinereports' legacy `*.html` map, 2026-12).
+  source path's `next.config.js#headers()` (the page window, or `no-store` on
+  `/login`, `/profile`…: use `cacheControlFor`, not a constant) and
+  Referrer-Policy on a proxy redirect but none on a `next.config.js` one
+  (onlinereports' legacy `*.html` map, 2026-12).
 - The `Script` shim drops `onReady`/`onLoad`/`onError` without a word. A
   component that needs them injects the script in an effect
   (`libs/tenants/onlinereports/src/components/revive-script.tsx`).
@@ -410,7 +426,106 @@ off `resolvedLocation` — `location` already points at the next page while
 it loads. Next's redirects matched below every locale prefix, and its
 `proxy.ts` (page views without a language → `/de`) is part of
 `src/redirects.ts`. Never prerender `/` for such a tenant: nitro serves the
-static file and the redirect never runs.
+static file and the redirect never runs. Next matched `next.config.js#headers()`
+below every locale prefix too, in any case (`/DE/login` is `no-referrer`):
+strip it before `referrerPolicyFor` (`withoutLocale`). Its missing default-locale
+home page (`/` without `text/html`) was a 200 in the page window, not a 404
+(`loadHome` in `src/integration/loaders.ts`). `_document`'s fixed `lang` is only the
+server's: Next's router set `<html lang>` to the locale on every route change,
+so the port does it in an effect (`useDocumentLanguage`, `src/page-language.ts`),
+skipped while a match is notFound: a directly loaded 404 keeps the server's `de`.
+
+The magic bytes alone miss a mangled `favicon.ico` (its first four bytes are
+all below `0x80`); a fatal `TextDecoder` does not — a binary that went through
+a UTF-8 decoder is valid UTF-8 afterwards (`apps/kunstbulletin/src/integration/root-head.spec.ts`).
+kunstbulletin's, glocal's and ponto's set is website-example's, byte for byte once
+mangled the same way, so that is where a clean copy comes from when production
+serves the broken one too.
+
+### 6.27 Redirects answer differently from Next
+
+`tanstack-route-diff.mjs` against a Next build on master (kunstbulletin, 2026-12)
+showed four ways the TanStack runtime redirected unlike Next. The first three are
+fixed in the shared layer, the last is per app:
+
+- `?jwt=<invalid>` on `/login`, `/profile`, `/mitmachen`,
+  `/profile/subscription/*`: Next's `handleJwtLogin` answered **302** to
+  `/login?error=…`; the TanStack port returned 200 and left the redirect to the
+  client. `tanstack/ssr.ts#handleJwtLogin` now throws that redirect (with
+  `no-store`); a TOTP account still falls through to the client prompt.
+- `redirectRoute` dropped the query string; Next's `redirects()` keeps it
+  (`/profile/subscription?foo=bar` → `/profile?foo=bar`).
+- A redirect gets no `cache-control` unless it set one, as on Next — the
+  middleware used to stamp the path's rule on every 3xx
+  (`apps/kunstbulletin/src/cache-rules.ts`).
+- A trailing slash is a **308** on Next and a 307 from TanStack Router.
+  kunstbulletin answers it in a request middleware before routing
+  (`src/integration/trailing-slash.ts`); like Next, one 308 collapses every run of
+  slashes first (`/a//b//` → `/a/b/`), else drops the trailing one, without
+  `cache-control`, and never with a protocol-relative `Location`; a `public/` file's
+  (`/favicon.ico/`) is a nitro `routeRules` 308, which carries that file's headers. Tenants whose production already ran TanStack
+  recorded the 307 instead (zwoelf).
+
+TanStack JSON-parses search values, Next kept them strings: `?q=2026` 307s to
+`?q="2026"`, `?mail=12345` fails `z.string()` (500), and a `z.coerce.date()`
+param comes back quoted. tsri's, bajour's, hauptstadt's, onlinereports', mediamakerscamp's,
+kunstbulletin's, zwoelf's, demo's and babanews' routers take
+`parseSearch`/`stringifySearch` from `src/search-params.ts` (plain strings,
+Dates as ISO); the shared search schemas drop an unreadable value
+(`.catch(undefined)`, a 307 to the clean URL) instead of answering 500.
+
+`router.state.location` is the page *being loaded*; next/router's `asPath` stayed
+on the old page until the new one rendered. `useAsPath` reads `resolvedLocation`:
+with `location`, the auth guard re-rendered during a logout's pending `/login`
+load and stored `/login` as the intended route, so the next login in that tab
+stayed on `/login` (tsri, 2026-12).
+
+Two more for byte-for-byte headers: nitro serves `public/` before `start.ts`
+runs, so Next's window on those files comes from nitro `routeRules` built from
+the directory listing (`apps/kunstbulletin/vite.config.mts`), and so does the
+`Referrer-Policy` start.ts adds to pages — for `public/` and `/assets/**`
+(`apps/tsri/vite.config.mts`); and `/signup` and
+`/search` were ISR on master's Next tenants, not `no-store` — check
+`next-routes.json` before copying another tenant's `CACHE_RULES`.
+
+### 6.28 A page with no content, or a 404, has no `<title>`
+
+Next's `_app.tsx` default title covered every page whose SEO component did not
+render: an unpublished page or article (ContentUnavailable), a CMS without that
+page, an API that rejects the query. `loadPage` and `loadArticle` therefore return
+`missing`, and a route `head()` falls back to the site title when
+`loaderData.missing`: `withFallbackHead` in
+`apps/kunstbulletin/src/integration/default-head.ts`, which keeps the factory's
+JSON-LD head (§6.9), on `/`, `/$slug`, `/id/$id`, `/mitmachen`, `/a/$slug`,
+`/a/id/$id`, `/a/tag/$tag` and `/event/$id`. route-diff never sees this: it
+compares HTML only for 200s. Never for `match.status === 'notFound'`: every CMS
+has the hidden `404` page (migration `add_hidden_404_page`, absent from `pages`
+listings), and next/head kept its `PageSEO` title over the default — kunstbulletin's
+port put the site title first on every 404 because the production API had
+rejected master's page query. Limit: the preview of an unpublished
+article keeps the site title after the draft loads. A route that always sets
+the site title and can 404 (`/author/$slug` with `head: defaultHead`, and
+`/profile/subscription/$id` for a signed-in reader with someone else's id) puts it
+before the CMS 404 page's: bajour's, onlinereports', hauptstadt's, tsri's, wepublish-site's,
+kunstbulletin's, zwoelf's, demo's and babanews' return no head for `match.status === 'notFound'`. The CMS 404 page's JSON-LD is
+dropped the same way (the `Head` shim drops `PageSEO`'s script, next/head kept
+it): bajour's, tsri's, onlinereports', wepublish-site's, kunstbulletin's, zwoelf's, demo's, babanews' and hauptstadt's not-found heads return
+`pageJsonLdHead({ slug: FOUR_OH_FOUR_SLUG })` (`notFoundHead` in
+`apps/<tenant>/src/integration/default-head.ts`, on every route that can 404
+including `/$`).
+
+### 6.29 A logged-out `/profile` freezes the tab
+
+`router.push` during render was harmless in Next; TanStack's `navigate()`
+during render restarts the pending load on every re-render of the old page,
+and the renderer hangs at 100% CPU (every tenant, bajour 2026-12). Navigate
+from an effect or a handler (`tanstack/auth-guard.tsx`). No spec or route
+diff sees it, only a browser opening a guarded page signed out.
+
+A tenant's own redirects run only for document requests (`start.ts`): a link
+to a redirect source (bajour's menu `/tag/Kultur`, hauptstadt's CMS `/p/abo`)
+rendered the 404 page on a client-side navigation until the root route's
+`beforeLoad` resolved them too (`src/integration/redirect-on-navigation.ts`).
 
 ### 6.1 "it worked last time" — master drifted
 
@@ -516,16 +631,41 @@ emits it instead, read back from the Apollo cache (`tanstack/routes/json-ld.ts`)
 The factories do this already; a route with its own loader that renders a page,
 article, event or tag needs `head: pageJsonLdHead({ slug })` (or the matching
 `*JsonLd` helper) with exactly the loader's variables, or it ships no JSON-LD.
+A route that spreads a factory and sets its own `head` (a fallback title,
+§6.28) replaces the factory's and loses it too: merge them
+(`withFallbackHead` in `apps/kunstbulletin/src/integration/default-head.ts`).
+The paywall's `:nth-child` cut skips `script` and `style` children, so a
+Bildwurf script or an inline emotion style in the article does not shift it.
 
 ### 6.10 Spurious 307 on first load
 
 A zod `.default()` in `validateSearch` makes TanStack canonicalise the URL and
 redirect. Keep `validateSearch` free of defaults; apply them when reading.
 
+### 6.10b A search value of `1` answers 500, or gets rewritten
+
+The router parses the address before `validateSearch` sees it: `?x=1` arrives
+as the number `1`, `?x=true` as a boolean, a token or code of digits only as a
+number. `z.string()` refuses those and the page answers **500** —
+`/profile?emailConfirmed=1` did, which is where the confirm-email page sends
+the reader. Coercing is no way out: the router writes the parsed result back
+(`=true`, `="1"`) and answers with a 307, and `LoginFormContainer` looks for
+exactly `totpRequired=1` in the address.
+
+Take such a value as it comes with `searchValueSchema` (`routes/shared.ts`)
+and read it with `searchText`. Probe every search param a mail or redirect
+sets with `curl -sI` on the built server — a spec that feeds the schema `'1'`
+passes while the real request fails.
+
 ### 6.11 A 404 page served with status 200
 
 TanStack derives the SSR status from a thrown `notFound()`, not from which
 component rendered. Prefetch the CMS 404 page, then `throw notFound()`.
+Next also answered `/404` itself with a 404, with or without `pages/404.tsx`:
+without a `src/routes/404.tsx` (`notFoundSplatRoute()` + `notFoundHead`;
+wepublish-site's is `$locale/404.tsx`), `$slug` serves the CMS "404" page there
+with a 200 (every migrated tenant in the chain has the route; the tenants on
+master before it do not yet).
 
 ### 6.12 An authenticated page cached and served to strangers
 
@@ -541,6 +681,16 @@ dropped it). When adding an authenticated route, add the `no-store` rule in the
 same commit — and prefer a test that walks the account loaders and asserts each
 of their paths resolves to `NO_STORE`, because a hand-maintained path list will
 drift again.
+
+The router also matches **case-insensitively and on the decoded path** by
+default, while `CACHE_RULES` test the raw lowercase pathname: `/PROFILE` and
+`/%70rofile` rendered the profile page in the public window, and the next
+anonymous visitor got the previous reader's session token from the page cache
+(kunstbulletin, 2026-12; ganzgraz.at/Profile was live with it). Next answered
+404 for both. Set `caseSensitive: true` in `createRouter` (`/Profile` then falls
+to the CMS 404, as on Next) and decode `%xx` before matching the rules
+(`apps/kunstbulletin/src/cache-rules.ts`, `router.spec.ts`). The encoded form
+still renders the page (200 `no-store`, Next 404).
 
 ### 6.13 `deployed_version` returns the 404 page and the deploy hangs
 
@@ -737,6 +887,16 @@ as the alternative.
 
 ## 8. Known gaps
 
+- **The personal login link is zwoelf's only.** `loginCodeRoute` (`/code/$code`),
+  `welcomeRoute` and `withRestrictedSessionRedirect` exist for TanStack; their
+  bodies live in the core (`lib/components/login-code`, `lib/components/welcome`,
+  `lib/restricted-session.ts`) and the Next pages wrap the same code. A tenant
+  that adds them needs `/welcome` and `/code/` in its `no-store` rules
+  (`apps/zwoelf/src/cache-rules.ts` and its spec are the model).
+- **`Referrer-Policy`.** The tenants migrated from Next since 2026-12 send
+  `referrerPolicyFor` from `start.ts`, as the shared `next.config.js` does; the
+  older TanStack apps send none and rely on the confirm-email page's
+  `no-referrer` meta.
 - **`website-shell` on a bespoke route.** The shared factories already return
   `{shell}` (`homePageRoute`, `pageBySlugRoute`), and `app.tsx` reads it with
   one `useWebsiteShell()` call, so the per-page wiring every Next tenant
