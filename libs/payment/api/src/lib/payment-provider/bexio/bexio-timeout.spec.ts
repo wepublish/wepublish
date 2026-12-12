@@ -99,7 +99,9 @@ describe('BexioBreaker', () => {
     );
 
     const other = gatewayWith(breaker);
-    await expect(other.contacts()).rejects.toBeInstanceOf(BexioUnavailableError);
+    await expect(other.contacts()).rejects.toBeInstanceOf(
+      BexioUnavailableError
+    );
     expect(other.contactsReached).not.toHaveBeenCalled();
   });
 
