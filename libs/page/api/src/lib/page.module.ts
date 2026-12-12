@@ -6,6 +6,7 @@ import { PrismaModule } from '@wepublish/nest-modules';
 import { PageDataloaderService } from './page-dataloader.service';
 import { PageResolver } from './page.resolver';
 import { PageService } from './page.service';
+import { PageWebhookEvents } from './page-webhook-events';
 import { PageRevisionDataloaderService } from './page-revision-dataloader.service';
 import { PageRevisionResolver } from './page-revision.resolver';
 import {
@@ -36,6 +37,7 @@ import { PageTemplateService } from './page-template/page-template.service';
   ],
   providers: [
     PagePublicationWatcher,
+    PageWebhookEvents,
     PageDataloaderService,
     PageRevisionDataloaderService,
     PageService,

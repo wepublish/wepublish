@@ -104,6 +104,18 @@ written and nothing is sent.
   A spec that boots `AppModule` without a database sets
   `WEBHOOK_STORAGE=memory` too.
 - **The lib imports no domain lib** (domain libs import it).
+- **`*.published` fires when something that was not public becomes public**,
+  not on every publish: a new version of a public item is a later
+  `*.updated`. A scheduled publication is announced **when it is scheduled**,
+  with its future `publishedAt`; rescheduling announces it again, and
+  withdrawing it before its time announces nothing (it was never public).
+  `*.unpublished` needs the public state read in the `before` hook
+  (`publicState`), because the URL and title are gone afterwards.
+- **Hooks that need adapters read through a fact reader** the service
+  holds (`ArticleWebhookEvents`, `PageWebhookEvents`: `publicState`,
+  `snapshot`), reached as `self.webhooks`. The decorators for one domain are
+  defined once next to the reader (`@ArticlePublishedWebhook()`,
+  `@ArticleUnpublishedWebhook(reason)`) and put on each business method.
 
 | Env var | Default | Meaning |
 | --- | --- | --- |
@@ -113,6 +125,7 @@ written and nothing is sent.
 | `APP_SECRET_KEY` | unset | Seals the signing secrets (shared with the integration credentials) |
 
 Not built yet: the mail to the creator and admins (`WebhookNotifier` logs
-for now), the admin API and editor, the subscribe API, the Zapier app. Not
+for now), the subscription, invoice and gift-code events, the admin API
+and editor, the subscribe API, the Zapier app. Not
 used yet: the package's receiving side (`@VerifyWebhook`), which could make
 incoming payment callbacks run exactly once.
