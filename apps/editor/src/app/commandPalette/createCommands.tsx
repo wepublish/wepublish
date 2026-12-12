@@ -30,6 +30,7 @@ import {
   CanCreateUserRole,
   CanCreateVideo,
   CanUpdateGiftCodes,
+  CanManageWebhooks,
 } from '@wepublish/permissions';
 import {
   MdAccountCircle,
@@ -61,6 +62,7 @@ import {
   MdSignpost,
   MdVpnKey,
   MdVideoLibrary,
+  MdWebhook,
 } from 'react-icons/md';
 
 import type { CommandDefinition } from './commandDefinition';
@@ -314,6 +316,14 @@ export const CREATE_COMMANDS: CommandDefinition[] = [
     icon: <MdKey />,
     permissions: [CanCreateApiToken.id],
     perform: ({ navigate }) => navigate('/api-tokens/generate'),
+  },
+  {
+    id: 'createWebhookEndpoint',
+    titleKey: 'commandPalette.create.webhookEndpoint',
+    icon: <MdWebhook />,
+    permissions: [CanManageWebhooks.id],
+    feature: 'webhooks',
+    perform: ({ navigate }) => navigate('/webhooks/create'),
   },
   {
     id: 'createApp',

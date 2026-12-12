@@ -7,11 +7,13 @@ import { PostgresWebhookStore } from '@nestjs/webhooks/postgres';
 import { PrismaClient } from '@prisma/client';
 import { PrismaModule } from '@wepublish/nest-modules';
 import { WebhookAccessTransport } from './webhook-access.transport';
+import { WebhookAdminService } from './webhook-admin.service';
 import { inMemoryStorage, webhooksOptions } from './webhook-config';
 import { WebhookEndpointAccess } from './webhook-endpoint-access';
 import { WebhookNotifier } from './webhook-notifier';
 import { WebhookRetentionService } from './webhook-retention.service';
 import { WebhookSender } from './webhook-sender';
+import { WebhookResolver } from './webhook.resolver';
 
 /** What the transport injects; `WebhooksModule` imports it for that. */
 @Module({
@@ -26,8 +28,9 @@ class WebhookAccessModule {}
  * stores endpoints, messages and deliveries (Postgres schemas
  * `nest_webhooks` and `nest_outbox`), signs, sends and logs. This module
  * adds what is We.Publish's own: the `@Webhook` decorator, the event
- * catalogue, the rule that an endpoint sends on behalf of its creator, and
- * the feature switch.
+ * catalogue, the rule that an endpoint sends on behalf of its creator, the
+ * feature switch, and the GraphQL administration of endpoints and
+ * deliveries.
  *
  * Global, because `@Webhook` has the {@link WebhookSender} injected into
  * whatever class it decorates: a domain lib uses the decorator and imports
@@ -58,6 +61,8 @@ class WebhookAccessModule {}
   providers: [
     WebhookSender,
     WebhookRetentionService,
+    WebhookAdminService,
+    WebhookResolver,
     {
       provide: PostgresOutboxStore,
       inject: [PrismaClient, OutboxStorage],
@@ -81,6 +86,6 @@ class WebhookAccessModule {}
         ),
     },
   ],
-  exports: [WebhookSender],
+  exports: [WebhookSender, WebhookAdminService],
 })
 export class WebhookModule {}

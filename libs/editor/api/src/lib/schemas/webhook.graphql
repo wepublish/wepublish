@@ -1,0 +1,197 @@
+fragment FullWebhookEndpoint on WebhookEndpoint {
+  id
+
+  createdAt
+  modifiedAt
+
+  url
+  description
+  eventTypes
+  includePersonalData
+
+  status
+  statusReason
+  failingSince
+
+  apiTokenId
+  createdById
+
+  createdBy {
+    id
+    name
+  }
+}
+
+fragment FullWebhookAttempt on WebhookAttempt {
+  id
+  startedAt
+  durationMs
+  responseStatus
+  responseBody
+  error
+}
+
+fragment FullWebhookDelivery on WebhookDelivery {
+  id
+
+  createdAt
+  completedAt
+
+  status
+  failureReason
+  lastError
+  attemptCount
+  nextAttemptAt
+  messageId
+
+  endpointId
+
+  endpoint {
+    id
+    url
+    status
+  }
+
+  event {
+    id
+    createdAt
+    type
+    payload
+    isTest
+  }
+
+  attempts {
+    ...FullWebhookAttempt
+  }
+}
+
+query WebhookEndpointList {
+  webhookEndpoints {
+    ...FullWebhookEndpoint
+  }
+}
+
+query WebhookEndpoint($id: String!) {
+  webhookEndpoint(id: $id) {
+    ...FullWebhookEndpoint
+  }
+}
+
+query WebhookEventTypes {
+  webhookEventTypes {
+    type
+    description
+    permission
+    permitted
+    example
+  }
+}
+
+query WebhookDeliveryList(
+  $take: Int
+  $skip: Int
+  $endpointId: String
+  $eventType: String
+  $status: WebhookDeliveryStatus
+) {
+  webhookDeliveries(
+    take: $take
+    skip: $skip
+    endpointId: $endpointId
+    eventType: $eventType
+    status: $status
+  ) {
+    nodes {
+      ...FullWebhookDelivery
+    }
+
+    pageInfo {
+      startCursor
+      endCursor
+      hasNextPage
+      hasPreviousPage
+    }
+
+    totalCount
+  }
+}
+
+mutation CreateWebhookEndpoint(
+  $url: String!
+  $description: String
+  $eventTypes: [String!]!
+  $includePersonalData: Boolean
+) {
+  createWebhookEndpoint(
+    url: $url
+    description: $description
+    eventTypes: $eventTypes
+    includePersonalData: $includePersonalData
+  ) {
+    secret
+
+    endpoint {
+      ...FullWebhookEndpoint
+    }
+  }
+}
+
+mutation UpdateWebhookEndpoint(
+  $id: String!
+  $url: String
+  $description: String
+  $eventTypes: [String!]
+) {
+  updateWebhookEndpoint(
+    id: $id
+    url: $url
+    description: $description
+    eventTypes: $eventTypes
+  ) {
+    ...FullWebhookEndpoint
+  }
+}
+
+mutation DeleteWebhookEndpoint($id: String!) {
+  deleteWebhookEndpoint(id: $id) {
+    id
+  }
+}
+
+mutation PauseWebhookEndpoint($id: String!) {
+  pauseWebhookEndpoint(id: $id) {
+    ...FullWebhookEndpoint
+  }
+}
+
+mutation ResumeWebhookEndpoint($id: String!) {
+  resumeWebhookEndpoint(id: $id) {
+    ...FullWebhookEndpoint
+  }
+}
+
+mutation RotateWebhookEndpointSecret($id: String!) {
+  rotateWebhookEndpointSecret(id: $id) {
+    secret
+
+    endpoint {
+      ...FullWebhookEndpoint
+    }
+  }
+}
+
+mutation SendWebhookTestEvent($id: String!, $eventType: String!) {
+  sendWebhookTestEvent(id: $id, eventType: $eventType) {
+    ...FullWebhookDelivery
+  }
+}
+
+mutation RedeliverWebhookDelivery($id: String!) {
+  redeliverWebhookDelivery(id: $id) {
+    ...FullWebhookDelivery
+  }
+}
+
+mutation RedeliverFailedWebhookDeliveries($id: String!, $since: DateTime!) {
+  redeliverFailedWebhookDeliveries(id: $id, since: $since)
+}

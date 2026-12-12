@@ -178,13 +178,53 @@ written and nothing is sent.
 | Env var | Default | Meaning |
 | --- | --- | --- |
 | `WEBHOOK_RETENTION_DAYS` | 30 | Finished deliveries (with attempts and messages) older than this are deleted nightly |
+- **Administration is `WebhookAdminService` + `webhook.resolver.ts`**
+  (`CAN_GET_WEBHOOKS` to read, `CAN_MANAGE_WEBHOOKS` to change, feature
+  `webhooks`), on the package's `WebhookEndpoints` and `WebhookDeliveries`.
+  The GraphQL type has no secret field: the secret is returned once, by
+  `createWebhookEndpoint` and `rotateWebhookEndpointSecret`. Every change to
+  an endpoint ends in `changed()`, which resets the sender's list of
+  endpoints and the access cache; a new write path must too, or events start
+  (or stop) late.
+- **An endpoint is two rows**: the package's (`ep_…`) and our
+  `WebhookEndpointSettings` with the same id. `createEndpoint` deletes the
+  package's again if ours cannot be written; without ours the transport
+  pauses the endpoint at its first send.
+- **Status is derived, not stored**: enabled is `active`; disabled by the
+  package (`gone`, `failing`) is `disabled`; disabled otherwise is `paused`,
+  with `pausedReason` when the access rule did it. Nothing is held while an
+  endpoint is off: its pending deliveries fail (`endpoint-disabled`) and can
+  be sent again.
+- **Personal data is fixed at creation.** It is the endpoint's tenant, which
+  the package cannot change; `updateWebhookEndpoint` has no such argument and
+  the editor shows the switch only when creating.
+- **An endpoint sends for its creator; editing does not change that.** The
+  caller may only add event types they may read themself. With an API key the
+  actor is the key's creator, limited to the key's scopes, and `apiTokenId`
+  is stored.
+- **`createdBy` on `WebhookEndpoint` is resolved in `libs/user/api`**
+  (`WebhookEndpointCreatorResolver`): the user lib imports this one, so the
+  `User` type cannot be named here.
+- **A test event bypasses `Webhooks.dispatch`**, which would send to every
+  listening endpoint: `sendTestEvent` writes one message (id `msg_test_…`)
+  and one delivery into the package's store (`WebhooksStorage.deliveries`)
+  in the shape the package's fan-out gives them. Check that shape when the
+  package is upgraded; `webhook-admin.service.spec.ts` sends one through the
+  real worker.
+- **The delivery log cannot be counted or filtered by date** (the package
+  offers neither): `webhookDeliveries` reads one more than a page to know
+  whether there is a next one, and `totalCount` is only what is known so far.
+  A redelivery (`WebhookDeliveries.retry`) keeps the message id and the
+  attempt log, and is refused while the endpoint is off or deleted.
+- The editor area is `apps/editor/src/app/routes/webhooks/`; the receiver
+  guide is [docs/webhooks/README.md](../../docs/webhooks/README.md).
+| `WEBHOOK_MAX_ENDPOINTS` | 20 | Endpoints per instance |
 | `WEBHOOK_ALLOW_PRIVATE_TARGETS` | off | `true` lets http and private addresses through, for tests and e2e; only honoured where `APP_ENVIRONMENT` is `local`, `review` or `development` |
 | `WEBHOOK_STORAGE` | Postgres | `memory` keeps everything in the process: for specs that boot the app without a database, never for a deployment |
 | `APP_SECRET_KEY` | unset | Seals the signing secrets (shared with the integration credentials) |
 
 Not built yet: the mail to the creator and admins (`WebhookNotifier` logs
-for now), the admin API and editor, the subscribe API,
-the Zapier app. Not used yet: the package's receiving side
+for now), the subscribe API, the Zapier app. Not used yet: the package's receiving side
 (`@VerifyWebhook`), which could make incoming payment callbacks run exactly
 once.
 

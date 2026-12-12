@@ -60,6 +60,8 @@ import {
   CanDeleteTag,
   CanCreateApiToken,
   CanGetApiTokens,
+  CanGetWebhooks,
+  CanManageWebhooks,
   CanRevokeApiToken,
   CanDeleteToken,
   CanDeleteUser,
@@ -222,6 +224,7 @@ import {
   MdTranslate,
   MdTravelExplore,
   MdKey,
+  MdWebhook,
   MdVpnKey,
 } from 'react-icons/md';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -1557,6 +1560,8 @@ export function Base({ children }: BaseProps) {
                   CanCreateUserRole.id,
                   CanDeleteUserRole.id,
                   CanGetAuditLogs.id,
+                  CanGetWebhooks.id,
+                  CanManageWebhooks.id,
                 ]}
               >
                 <SidebarNavMenu
@@ -1580,6 +1585,22 @@ export function Base({ children }: BaseProps) {
                       {t('navbar.apiTokens')}
                     </SidebarNavItem>
                   </PermissionControl>
+
+                  <FeatureControl feature="webhooks">
+                    <PermissionControl
+                      qualifyingPermissions={[
+                        CanGetWebhooks.id,
+                        CanManageWebhooks.id,
+                      ]}
+                    >
+                      <SidebarNavItem
+                        href="/webhooks"
+                        icon={<MdWebhook />}
+                      >
+                        {t('navbar.webhooks')}
+                      </SidebarNavItem>
+                    </PermissionControl>
+                  </FeatureControl>
 
                   <PermissionControl
                     qualifyingPermissions={[CanGetAuditLogs.id]}
