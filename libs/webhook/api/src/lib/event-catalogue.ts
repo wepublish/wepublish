@@ -1,6 +1,8 @@
 import {
   CanGetArticle,
+  CanGetInvoice,
   CanGetPage,
+  CanGetSubscription,
   CanGetUser,
   Permission,
 } from '@wepublish/permissions';
@@ -27,6 +29,21 @@ const publicAuthor = z.object({ id: z.string(), name: z.string() }).strict();
 const publicTag = z.object({ id: z.string(), tag: z.string() }).strict();
 const unpublishReason = z.enum(['unpublished', 'deleted']);
 
+/** Which subscription, whose, and of which plan: on every subscription event. */
+const subscriptionFacts = {
+  subscriptionId: z.string().min(1),
+  userId: z.string().min(1),
+  memberPlanId: z.string().min(1),
+};
+
+const subscriptionExample = {
+  subscriptionId: '0193a1c2-b4c5-7d6e-8f70-8192a3b4c5d6',
+  userId: '0193a1c2-7d3e-7b1a-9c55-2f4f6f0f8a10',
+  memberPlanId: '0192f0aa-3c4d-7e5f-8a6b-7c8d9e0f1a2b',
+};
+
+const invoiceExampleId = '0193a1c2-c6d7-7e8f-8a91-a2b3c4d5e6f7';
+
 /**
  * Every event a receiver can subscribe to. Payloads are thin: ids and facts
  * about the event, never an address, payment detail or token. An endpoint
@@ -49,6 +66,138 @@ export const WEBHOOK_EVENTS = {
       userId: '0193a1c2-7d3e-7b1a-9c55-2f4f6f0f8a10',
       origin: 'signup',
       createdAt: '2026-12-08T09:30:00.000Z',
+    },
+  }),
+  /**
+   * Subscription and invoice events say that something happened and to
+   * whom, never how much or how it was paid. A receiver that needs more
+   * reads it through the API with its own permissions.
+   */
+  'subscription.created': define({
+    description:
+      'A subscription was created here, with its first invoice. It is not paid yet: that is subscription.activated. Imported subscriptions do not fire.',
+    permission: CanGetSubscription,
+    schema: z
+      .object({
+        ...subscriptionFacts,
+        origin: z.enum([
+          'checkout',
+          'checkout-confirmation',
+          'staff',
+          'upgrade',
+          'gift',
+        ]),
+        startsAt: z.string().datetime(),
+        createdAt: z.string().datetime(),
+      })
+      .strict(),
+    example: {
+      ...subscriptionExample,
+      origin: 'checkout',
+      startsAt: '2026-12-08T09:30:00.000Z',
+      createdAt: '2026-12-08T09:30:00.000Z',
+    },
+  }),
+  'subscription.activated': define({
+    description:
+      'The first period of a subscription was paid. Fires once per subscription, and not for imported subscriptions, whose first payment here is a renewal.',
+    permission: CanGetSubscription,
+    schema: z
+      .object({
+        ...subscriptionFacts,
+        invoiceId: z.string().min(1),
+        paidUntil: z.string().datetime().nullable(),
+        activatedAt: z.string().datetime(),
+      })
+      .strict(),
+    example: {
+      ...subscriptionExample,
+      invoiceId: invoiceExampleId,
+      paidUntil: '2027-12-07T23:00:00.000Z',
+      activatedAt: '2026-12-08T09:31:10.000Z',
+    },
+  }),
+  'subscription.renewed': define({
+    description:
+      'A further period of a subscription was paid. Fires once per paid invoice.',
+    permission: CanGetSubscription,
+    schema: z
+      .object({
+        ...subscriptionFacts,
+        invoiceId: z.string().min(1),
+        paidUntil: z.string().datetime().nullable(),
+        renewedAt: z.string().datetime(),
+      })
+      .strict(),
+    example: {
+      ...subscriptionExample,
+      invoiceId: invoiceExampleId,
+      paidUntil: '2028-12-07T23:00:00.000Z',
+      renewedAt: '2027-12-01T04:12:00.000Z',
+    },
+  }),
+  'subscription.cancelled': define({
+    description:
+      'A cancellation was recorded for a subscription. It takes effect on effectiveDate, which is often in the future (the end of the paid period); nothing fires when that day comes.',
+    permission: CanGetSubscription,
+    schema: z
+      .object({
+        ...subscriptionFacts,
+        reason: z.enum([
+          'none',
+          'userSelfDeactivated',
+          'invoiceNotPaid',
+          'userReplacedSubscription',
+          'chargeback',
+          'expired',
+        ]),
+        effectiveDate: z.string().datetime(),
+        replacedBySubscriptionId: z.string().min(1).nullable(),
+        cancelledAt: z.string().datetime(),
+      })
+      .strict(),
+    example: {
+      ...subscriptionExample,
+      reason: 'userSelfDeactivated',
+      effectiveDate: '2027-12-07T23:00:00.000Z',
+      replacedBySubscriptionId: null,
+      cancelledAt: '2027-06-14T08:05:00.000Z',
+    },
+  }),
+  'subscription.reactivated': define({
+    description:
+      'A recorded cancellation was lifted: by staff, by the subscriber, by a payment that arrived after the subscription had been cancelled as unpaid, or because an upgrade was reverted.',
+    permission: CanGetSubscription,
+    schema: z
+      .object({
+        ...subscriptionFacts,
+        reason: z.enum(['staff', 'user', 'payment', 'upgrade-reverted']),
+        reactivatedAt: z.string().datetime(),
+      })
+      .strict(),
+    example: {
+      ...subscriptionExample,
+      reason: 'user',
+      reactivatedAt: '2027-06-15T10:00:00.000Z',
+    },
+  }),
+  'invoice.paid': define({
+    description:
+      'An invoice was paid: a subscription period, or a one-off purchase such as a gift code (then subscriptionId is null). Fires once per invoice.',
+    permission: CanGetInvoice,
+    schema: z
+      .object({
+        invoiceId: z.string().min(1),
+        subscriptionId: z.string().min(1).nullable(),
+        userId: z.string().min(1).nullable(),
+        paidAt: z.string().datetime(),
+      })
+      .strict(),
+    example: {
+      invoiceId: invoiceExampleId,
+      subscriptionId: subscriptionExample.subscriptionId,
+      userId: subscriptionExample.userId,
+      paidAt: '2026-12-08T09:31:10.000Z',
     },
   }),
   /**

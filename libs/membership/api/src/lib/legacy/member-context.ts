@@ -15,7 +15,14 @@ import {
   User,
 } from '@prisma/client';
 import { MailContext, mailLogType } from '@wepublish/mail/api';
-import { InvoiceWithItems, PaymentProvider } from '@wepublish/payment/api';
+import {
+  InvoiceWithItems,
+  PaymentProvider,
+  SubscriptionCancelledWebhook,
+  SubscriptionCreatedOrigin,
+  SubscriptionCreatedWebhook,
+} from '@wepublish/payment/api';
+import { WebhookContext } from '@wepublish/webhook/api';
 import {
   calculatePeriodAmount,
   logger,
@@ -71,6 +78,33 @@ export interface DeactivateSubscriptionForUserProps {
    * importers migrating already-cancelled subscriptions.
    */
   skipMail?: boolean;
+}
+
+export interface CreateSubscriptionProps {
+  userID: string;
+  paymentMethodID: string;
+  paymentPeriodicity: PaymentPeriodicity;
+  monthlyAmount: number;
+  memberPlanID: string;
+  properties: Pick<Property, 'key' | 'value' | 'public'>[];
+  autoRenew: boolean;
+  extendable: boolean;
+  replacedSubscriptionId?: string | null;
+  startsAt?: Date | string;
+  needsConfirmation?: boolean;
+  discount?: number;
+  discountCodeId?: string;
+  goodieId?: string;
+  /** Set when an editor creates the subscription and chose not to mail the reader. */
+  skipMail?: boolean;
+  /** «Abo-Start»: the first printed issue is the first shipped on or after this day. */
+  firstPrintIssueFrom?: Date | null;
+  /**
+   * Where the subscription comes from, for the `subscription.created`
+   * webhook. `null` when the caller may still discard the subscription and
+   * reports it itself once it has settled.
+   */
+  origin: SubscriptionCreatedOrigin | null;
 }
 
 export interface MemberContextInterface {
@@ -566,6 +600,11 @@ export class MemberContext implements MemberContextInterface {
     }
   }
 
+  @SubscriptionCancelledWebhook(
+    ({
+      args: [{ subscription }],
+    }: WebhookContext<[DeactivateSubscriptionForUserProps]>) => subscription.id
+  )
   async deactivateSubscription({
     subscription,
     deactivationReason,
@@ -761,6 +800,15 @@ export class MemberContext implements MemberContextInterface {
       : [];
   }
 
+  @SubscriptionCreatedWebhook(
+    ({
+      args: [{ origin }],
+      result,
+    }: WebhookContext<
+      [CreateSubscriptionProps],
+      { subscription: SubscriptionWithRelations }
+    >) => ({ subscription: result.subscription, origin })
+  )
   async createSubscription({
     userID,
     paymentMethodID,
@@ -778,26 +826,7 @@ export class MemberContext implements MemberContextInterface {
     goodieId,
     skipMail,
     firstPrintIssueFrom,
-  }: {
-    userID: string;
-    paymentMethodID: string;
-    paymentPeriodicity: PaymentPeriodicity;
-    monthlyAmount: number;
-    memberPlanID: string;
-    properties: Pick<Property, 'key' | 'value' | 'public'>[];
-    autoRenew: boolean;
-    extendable: boolean;
-    replacedSubscriptionId?: string | null;
-    startsAt?: Date | string;
-    needsConfirmation?: boolean;
-    discount?: number;
-    discountCodeId?: string;
-    goodieId?: string;
-    /** Set when an editor creates the subscription and chose not to mail the reader. */
-    skipMail?: boolean;
-    /** «Abo-Start»: the first printed issue is the first shipped on or after this day. */
-    firstPrintIssueFrom?: Date | null;
-  }): Promise<{
+  }: CreateSubscriptionProps): Promise<{
     subscription: SubscriptionWithRelations;
     invoice: InvoiceWithItems;
   }> {
