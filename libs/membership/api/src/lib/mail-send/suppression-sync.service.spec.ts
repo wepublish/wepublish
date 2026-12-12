@@ -21,7 +21,7 @@ const signal = (
 const makeService = ({
   signals = [] as MailQualitySignal[],
   known = [] as string[],
-  providerPresent = true,
+  providerPresent = true as boolean | 'unloaded',
   listFails = null as Error | null,
 } = {}) => {
   const listSuppressions = vi.fn(async () => {
@@ -43,7 +43,19 @@ const makeService = ({
   };
   const mailContext = {
     mailProvider:
-      providerPresent ?
+      // What the provider registry hands out while no integration is set up:
+      // truthy, answers `in` with false and throws on any use.
+      providerPresent === 'unloaded' ?
+        new Proxy(
+          {},
+          {
+            get() {
+              throw new Error('No mail provider is configured.');
+            },
+            has: () => false,
+          }
+        )
+      : providerPresent ?
         { id: 'mailchimp', listSuppressions, getName: async () => 'Mandrill' }
       : undefined,
     emailQualityRecorder: {
@@ -153,6 +165,20 @@ describe('SuppressionSyncService', () => {
     await expect(service.syncSuppressions()).resolves.toEqual({
       listed: 0,
       recorded: 0,
+      skipped: true,
+    });
+    expect(noteProvider).not.toHaveBeenCalled();
+  });
+
+  it('does nothing while the registry has no mail provider loaded', async () => {
+    const { service, noteProvider } = makeService({
+      providerPresent: 'unloaded',
+    });
+
+    await expect(service.syncSuppressions()).resolves.toEqual({
+      listed: 0,
+      recorded: 0,
+      skipped: true,
     });
     expect(noteProvider).not.toHaveBeenCalled();
   });

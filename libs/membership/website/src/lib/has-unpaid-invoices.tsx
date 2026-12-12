@@ -7,21 +7,24 @@ import { isInvoiceDue } from './invoice-due';
 
 /**
  * Whether the reader has an open invoice. With `dueOnly`, only one that asks
- * them to act now (see `isInvoiceDue`).
+ * them to act now (see `isInvoiceDue`). `skip` leaves the API alone, for a
+ * session it would refuse the invoices anyway.
  */
 const everyInvoice = () => true;
 
 export const useHasUnpaidInvoices = ({
   dueOnly = false,
   filter = everyInvoice,
+  skip = false,
 }: {
   dueOnly?: boolean;
   filter?: (invoice: FullInvoiceFragment) => boolean;
+  skip?: boolean;
 } = {}) => {
   const { hasUser } = useUser();
   const { data } = useQuery(InvoicesDocument, {
     fetchPolicy: 'cache-first',
-    skip: !hasUser,
+    skip: !hasUser || skip,
   });
 
   const invoices = data?.userInvoices;

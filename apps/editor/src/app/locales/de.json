@@ -304,14 +304,15 @@
       },
       "panels": {
         "bioInformation": "Biographie",
-        "close": "Schliessen",
         "createAuthor": "Autor*in erstellen",
         "editAuthor": "Autor*in bearbeiten",
         "image": "Bild",
         "jobTitle": "Jobtitel",
         "link": "Link",
         "links": "Links",
+        "addLink": "Link hinzufügen",
         "name": "Name",
+        "slugTaken": "Die URL «{{slug}}» aus diesem Namen ist bereits vergeben. Bitte wähle einen anderen Namen.",
         "title": "Titel",
         "tags": "Tags"
       }
@@ -370,15 +371,16 @@
         "showForLoginStatusInfo": "Wähle, welche Besucher*innen den Banner sehen, z.B. nur solche ohne Abo. Passen mehrere aktive Banner, wird jener mit der genauesten Zielgruppe angezeigt.",
         "showOnPagesInfo": "Der Banner erscheint auf den hier gewählten Seiten. Leer lassen, wenn er auf keiner Seite erscheinen soll.",
         "ctaInfo": "Kurzer Satz über den Buttons, der Leser*innen zum Handeln auffordert, z.B. «Unterstütze uns mit einem Abo».",
-        "htmlInfo": "Optional: eigener HTML-Code für den Banner. Wenn ausgefüllt, ersetzt er Titel, Text, Call to Action und Buttons."
+        "htmlInfo": "Optional: eigener HTML-Code für den Banner. Wenn ausgefüllt, ersetzt er Titel, Text, Call to Action und Buttons.",
+        "customContent": "Eigener Code",
+        "timing": "Zeitsteuerung"
       },
       "list": {
         "title": "Banner",
         "text": "Text",
         "createNew": "Neu erstellen",
         "active": "Aktiv",
-        "edit": "Bearbeiten",
-        "delete": "Löschen"
+        "edit": "Bearbeiten"
       },
       "actions": {
         "add": "Aktion hinzufügen",
@@ -802,10 +804,12 @@
       "featured": "Hervorgehoben",
       "actions": "Aktionen",
       "comment": "Kommentartext",
+      "sections": {
+        "content": "Kommentar"
+      },
       "commentContextHeader": "Kommentar-Historie",
       "goToArticle": "Zum Artikel",
       "lead": "Lead",
-      "noOverride": "Nicht überschreiben",
       "ratingOverrides": "Kommentarbewertung überschreiben",
       "source": "Quelle",
       "tags": "Tags",
@@ -814,7 +818,7 @@
       "variousPanelHeader": "Tags & Quelle",
       "featuredHelpText": "Der Kommentar erscheint zuoberst in der Liste der Kommentare.",
       "sourceInfo": "Wird auf der Website neben dem Namen der verfassenden Person angezeigt, z. B. woher der Kommentar stammt. Gibst du eine Webadresse ein, wird sie verlinkt.",
-      "ratingOverridesInfo": "Ersetzt die durchschnittliche Bewertung, die Leserinnen und Leser bei diesem Kommentar sehen, durch einen festen Wert. Wähle «Nicht überschreiben», um die tatsächliche Bewertung anzuzeigen.",
+      "ratingOverridesInfo": "Ersetzt die durchschnittliche Bewertung, die Leserinnen und Leser bei diesem Kommentar sehen, durch einen festen Wert. Wähle «Keine Auswahl», um die tatsächliche Bewertung anzuzeigen.",
       "goToPage": "Zur Seite"
     },
     "commentHistory": {
@@ -831,7 +835,6 @@
     },
     "comments": {
       "edit": {
-        "success": "Kommentar erfolgreich bearbeitet",
         "title": "Kommentar bearbeiten",
         "unnamedTag": "<Unbenannter Tag>",
         "unnamedPaywall": "<Unbenannte Paywall>"
@@ -921,14 +924,11 @@
       "deleteBody": "Soll «{{name}}» endgültig gelöscht werden? Die Entscheidungen der Nutzer:innen dazu verschwinden mit."
     },
     "create": "Erstellen",
-    "createAndClose": "Erstellen & Schliessen",
     "createOrEditUserPassword": {
       "sendLoginLink": "Login-Link per E-Mail versenden?",
       "sendLoginLinkContent": "Willst du {{email}} einen Link senden, mit dem sich {{firstName}} {{name}} mit den bestehenden Rechten einloggen kann?"
     },
-    "createOrUpdateUserPassword": {
-      "unexpectedErrorNoUserFound": "Unerwarteter Fehler: kein User gefunden"
-    },
+    "createOrUpdateUserPassword": {},
     "currency": {
       "chf": "chf"
     },
@@ -1168,6 +1168,12 @@
             "exclusive": "Bitte wähle ein Datum vor dem {{maximum, P}}"
           }
         }
+      },
+      "collab": {
+        "editing": "{{names}} bearbeitet dieses Feld",
+        "more": "{{count}} weitere anzeigen",
+        "present": "Ebenfalls am Bearbeiten: {{names}}",
+        "unavailable": "Live-Zusammenarbeit nicht verfügbar"
       }
     },
     "errorMessages": {
@@ -1176,18 +1182,9 @@
       "invalidUrlErrorMessage": "Bitte eine gültige URL eingeben",
       "minimalAmountPerMonth": "Der Minimalbetrag / Monat ist {{amount}} {{currency}}.",
       "noAmountErrorMessage": "Der Betrag ist 5, wenn du nichts eingibst",
-      "noCallToActionImageErrorMessage": "Bitte erfasse ein Call-to-Action-Bild",
-      "noEmailErrorMessage": "Bitte E-Mail eingeben",
-      "noImageErrorMessage": "Bild fehlt",
-      "noMemberPlanErrorMessage": "Bitte gib den Abo-Plan ein",
       "noNameErrorMessage": "Bitte Namen eingeben",
       "noPasswordErrorMessage": "Bitte Passwort eingeben",
-      "noPaymentMethodErrorMessage": "Bitte gib eine Zahlungsmethode ein",
       "noPaymentPeriodicityErrorMessage": "Bitte gib das Zahlungsintervall ein",
-      "noPaymentProviderErrorMessage": "Bitte gib den Zahlungsanbieter ein",
-      "noTokenErrorMessage": "Bitte gib den Token ein",
-      "noUrlErrorMessage": "Bitte URL eingeben",
-      "noUserErrorMessage": "Bitte wähle eine:n Benutzer:in",
       "passwordTooShortErrorMessage": "Das Passwort muss mindestens 12 Zeichen lang sein",
       "passwordCompromisedErrorMessage": "Dieses Passwort ist in einem Datenleck aufgetaucht. Bitte wähle ein anderes Passwort.",
       "required": "Dieses Feld ist erforderlich",
@@ -1209,22 +1206,30 @@
         "title": "Event bearbeiten"
       },
       "form": {
-        "cancelled": "Abgesagt",
         "description": "Beschreibung",
         "endsAt": "Endet um",
-        "endsBeforeStart": "Das Ende darf nicht vor dem Beginn liegen",
+        "endsBeforeStart": "Das Ende darf nicht vor dem Start liegen",
         "externalSource": "Externe Quelle (für importierte Events)",
         "image": "Bild",
         "location": "Veranstaltungsort",
         "name": "Name",
         "lead": "Lead",
-        "postponed": "Verschoben",
-        "rescheduled": "Verlegt",
-        "scheduled": "Geplant",
         "startsAt": "Startet um",
         "status": "Status",
         "tags": "Tags",
-        "statusInfo": "Zeigt Suchmaschinen, ob der Event wie geplant stattfindet oder abgesagt, verschoben oder auf ein neues Datum gelegt wurde."
+        "statusInfo": "Zeigt Suchmaschinen, ob der Event wie geplant stattfindet oder abgesagt, verschoben oder auf ein neues Datum gelegt wurde.",
+        "statuses": {
+          "Scheduled": "Geplant",
+          "Cancelled": "Abgesagt",
+          "Postponed": "Verschoben",
+          "Rescheduled": "Verlegt"
+        },
+        "sections": {
+          "details": "Details",
+          "schedule": "Zeitplan",
+          "content": "Inhalt",
+          "media": "Medien & Tags"
+        }
       },
       "list": {
         "create": "Neues Event erstellen",
@@ -1291,9 +1296,9 @@
         "createdAt": "{{createdAt, ccc PP p}}",
         "deleteDocument": "Dokument löschen?",
         "description": "Beschreibung",
-        "documentUpdated": "Dokument aktualisiert",
         "dropDocument": "Datei hier ablegen oder klicken zum Auswählen",
         "editDocument": "Dokument bearbeiten",
+        "file": "Datei",
         "fileSize": "Dateigrösse",
         "fileTooLarge": "Datei ist zu gross. Maximale Grösse ist {{maxSize}} MB.",
         "filename": "Dateiname",
@@ -1301,15 +1306,12 @@
         "maxFileSize": "Maximale Dateigrösse: {{maxSize}} MB",
         "invalidDocument": "Nicht unterstützter Dateityp. Unterstützt: PDF, Word, Excel, PowerPoint, OpenDocument, CSV, TXT, JSON, XML, ZIP",
         "linkCopied": "Link in Zwischenablage kopiert",
-        "notFound": "Dokument nicht gefunden!",
         "publicLink": "Öffentlicher Link",
         "title": "Titel",
         "untitled": "Ohne Titel",
         "updated": "Aktualisiert",
         "updatedAt": "{{updatedAt, ccc PP p}}",
-        "upload": "Hochladen",
         "uploadDocument": "Dokument hochladen",
-        "uploadFailed": "Upload fehlgeschlagen. Bitte versuche es erneut.",
         "openOriginal": "Original öffnen",
         "replaceFile": "Andere Datei wählen"
       }
@@ -1684,13 +1686,18 @@
         "preview": "Email Vorschau",
         "sendTest": "Test senden",
         "previewLetter": "Brief Vorschau",
-        "letterAppendix": "Zusatzseiten (PDF)",
-        "letterAppendixNone": "Keine",
-        "letterAppendixHelp": "Die Seiten werden dem Brief am Ende hinzugefügt. Wähle aus den PDF-Dateien, die unter «Dokumente» hochgeladen wurden.",
-        "attachments": "Anhänge (Word)",
-        "attachmentsHelp": "Word-Dokumente (.docx) aus «Dokumente», höchstens 5 und zusammen 15 MB. Sie werden mit denselben Platzhaltern wie die E-Mail ausgefüllt (im Text und in Link-Adressen, nicht in Feldfunktionen), als PDF angehängt und in dieser Reihenfolge mit jeder E-Mail dieser Vorlage versandt, auch mit automatischen Abo-E-Mails. System-E-Mails (Login, Passwort) können keine Anhänge haben. Ein Brief druckt sie nach seinen Seiten (A4). Lässt sich ein Anhang nicht erstellen, wird die E-Mail nicht versandt. Ein persönliches Dokument wird für jeden Empfänger einzeln umgewandelt, und PDF-Anhänge lassen E-Mails eher im Spam landen: lieber wenige und kleine. Benötigt Gotenberg als PDF-Renderer.",
+        "attachments": "Anhänge",
+        "attachmentsHelp": "Word-Dokumente (.docx) und PDF aus «Dokumente», höchstens 5 und zusammen 15 MB. Sie werden in dieser Reihenfolge mit jeder E-Mail dieser Vorlage versandt, auch mit automatischen Abo-E-Mails. Ein Word-Dokument wird mit denselben Platzhaltern wie die E-Mail ausgefüllt (im Text und in Link-Adressen, nicht in Feldfunktionen) und als PDF angehängt; dafür braucht es Gotenberg als PDF-Renderer. Ein PDF wird unverändert angehängt. System-E-Mails (Login, Passwort) können keine Anhänge haben. Lässt sich ein Anhang nicht erstellen, wird die E-Mail nicht versandt. Ein persönliches Dokument wird für jeden Empfänger einzeln umgewandelt, und PDF-Anhänge lassen E-Mails eher im Spam landen: lieber wenige und kleine.",
         "attachmentsNone": "Keine",
-        "attachmentsNoDocuments": "Keine Word-Dokumente (.docx) unter «Dokumente»",
+        "attachmentsNoDocuments": "Keine Word-Dokumente (.docx) oder PDF unter «Dokumente»",
+        "attachmentTypes": {
+          "word": "Word",
+          "pdf": "PDF"
+        },
+        "letterPages": "Zusatzseiten",
+        "letterPagesHelp": "Word-Dokumente (.docx) und PDF aus «Dokumente», höchstens 5 und zusammen 15 MB. Der Brief druckt sie in dieser Reihenfolge nach seinen Seiten (A4), an jede Adresse, auch im Ausland. Ein Word-Dokument wird mit denselben Platzhaltern wie der Brief ausgefüllt; dafür braucht es Gotenberg als PDF-Renderer. Ein PDF wird unverändert gedruckt. Lässt sich eine Zusatzseite nicht erstellen, wird der Brief nicht versandt.",
+        "letterPagesOwn": "Eigene Zusatzseiten",
+        "letterPagesFromMail": "Der Brief druckt die Anhänge der E-Mail. Mit «Eigene Zusatzseiten» erhält er andere, oder keine.",
         "letterPreviewTitle": "Briefvorschau",
         "selectMailType": "Bitte zuerst einen Verwendungszweck wählen.",
         "selectMailTypePlaceholder": "Verwendungszweck wählen …",
@@ -1835,6 +1842,9 @@
         "user_lastLogin": "Letzter Login",
         "user_createdAt": "Konto erstellt am",
         "jwt": "Login-Token (JWT)",
+        "purl": "Persönlicher Login-Link",
+        "purlCode": "Persönlicher Login-Code",
+        "purlQr": "Persönlicher Login-QR-Code",
         "currentDate": "Aktuelles Datum",
         "optional_subscription_id": "Abo-ID",
         "optional_subscription_monthlyAmount": "Monatlicher Betrag",
@@ -1992,6 +2002,20 @@
       },
       "channels": "Zustellkanäle",
       "noLetterVersion": "Diese Vorlage hat keine Brief-Version. Füge sie in der Vorlage hinzu, damit Personen mit Zustellkanal Brief diese Mitteilung gedruckt bekommen; bis dahin erhalten sie die E-Mail.",
+      "repeat": {
+        "group": "Wiederholung der Mitteilung",
+        "mode": "Einmal oder wiederholt",
+        "once": "Nur einmal",
+        "repeated": "Wiederholen",
+        "every": "alle",
+        "days": "Tage",
+        "daysLabel": "Tage zwischen zwei Mitteilungen",
+        "hint": "Die Abbuchung wird jede Nacht erneut versucht, bis die Rechnung bezahlt oder das Abo deaktiviert ist. Hier legst du pro Zustellkanal fest, in welchem Abstand die Mitteilung dazu erneut rausgeht. «Nur einmal» heisst: eine Mitteilung pro Rechnung. «Alle 1 Tage» heisst: jede Nacht."
+      },
+      "autoCharge": {
+        "none": "Wird in diesem Ablauf nie verschickt: Keine seiner Zahlungsmethoden bucht Verlängerungen automatisch ab. Das steuert der Schalter «Off-Session-Zahlungen» beim Zahlungsanbieter (Integrationen).",
+        "some": "Geht nur an Abos mit automatischer Abbuchung (d. h. «Off-Session-Zahlungen» beim Zahlungsanbieter aktiviert)."
+      },
       "sendAsLetterHint": "Die E-Mail geht immer raus. Ist Brief angewählt, bekommen Personen mit Zustellkanal Brief diese Mitteilung gedruckt statt per E-Mail.",
       "noMailSentSelectNow": "Keine E-Mail senden"
     },
@@ -2007,21 +2031,17 @@
       "maxPriceMustBeGreaterThanMin": "Maximaler Betrag muss grösser als der minimale Betrag sein",
       "autoRenewalDescription": "Erzwingt automatische Erneuerung des Abonnements",
       "createMemberPlanHeader": "Abo-Plan erstellen",
+      "editTitle": "{{name}} bearbeiten",
       "description": "Beschreibung",
       "shortDescription": "Kurze Beschreibung",
-      "editPaymentSetting": "Zahlungsmethoden & Laufzeiten bearbeiten",
       "forceAutoRenewal": "Automatische Erneuerung erzwingen",
-      "loadingTitle": "Wird geladen …",
       "name": "Name",
       "nameRequired": "Name erforderlich",
-      "noMemberPlanName": "Abo-Plan ohne Namen",
       "paymentConfigs": "Zahlungseinstellungen",
-      "saveAndCloseBtnTitle": "Speichern & Schliessen",
-      "saveBtnTitle": "Speichern",
       "slug": "Slug",
       "slugRequired": "Slug erforderlich",
+      "slugTaken": "Ein Abo-Plan mit dem Slug «{{slug}}» existiert bereits.",
       "tags": "Tags",
-      "savedChanges": "Gespeichert",
       "successPage": "Weiterleitung zur Seite bei erfolgreicher Zahlung",
       "failPage": "Weiterleitung zur Seite bei Zahlungsfehler",
       "externalReward": "Link oder Beschreibung zu einer externen Belohnung (nur für Abonnent:innen sichtbar)",
@@ -2270,6 +2290,12 @@
         "system": "Wie System"
       },
       "logout": "Logout",
+      "websiteLogin": "Website angemeldet öffnen",
+      "logoutConfirm": {
+        "title": "Abmelden",
+        "message": "Bist du dir sicher?",
+        "confirm": "Abmelden"
+      },
       "mailTemplates": "Mitteilungsvorlagen",
       "memberPlans": "Abo-Pläne",
       "navigations": "Navigationen",
@@ -2315,6 +2341,8 @@
       "auditLog": "Audit-Log",
       "apps": "Apps",
       "externalApp": "App",
+      "appCreate": "Neue App",
+      "appEdit": "App bearbeiten",
       "articles": "Artikel",
       "articleCreate": "Neuer Artikel",
       "articleEdit": "Artikel bearbeiten",
@@ -2472,8 +2500,16 @@
         "linkTypeArticle": "Artikel",
         "linkTypePage": "Seite",
         "linkTypeExternal": "Externer Link",
-        "linkType": "Linktyp",
-        "keyInfo": "Technischer Name, über den deine Website diese Navigation findet, z.B. «main» oder «footer». Nur in Absprache mit den Entwickler*innen deiner Website ändern."
+        "linkType": "Link-Typ",
+        "keyInfo": "Technischer Name, über den deine Website diese Navigation findet, z.B. «main» oder «footer». Nur in Absprache mit den Entwickler*innen deiner Website ändern.",
+        "linkTypes": {
+          "External": "Externer Link",
+          "Page": "Seite",
+          "Article": "Artikel"
+        },
+        "links": "Links",
+        "addLink": "Link hinzufügen",
+        "keyTaken": "Eine Navigation mit dem Key «{{key}}» existiert bereits. Bitte wähle einen anderen Key."
       }
     },
     "notifications": {
@@ -2620,7 +2656,8 @@
       "name": "Name",
       "slug": "Slug",
       "title": "Zahlungsmethoden",
-      "selectImage": "Vorschaubild auswählen",
+      "image": "Vorschaubild",
+      "payment": "Zahlung",
       "paymentProviderStatusInfo": "✅ heisst, diese Zahlungsmethode ist mit einem eingerichteten Zahlungsanbieter verbunden. ❌ heisst, der Anbieter fehlt – mit dieser Methode können Leser:innen nicht bezahlen.",
       "slugInfo": "Wird automatisch aus dem Namen erstellt. Die Website erkennt die Zahlungsmethode daran.",
       "adapterInfo": "Der Zahlungsanbieter, der die Zahlungen dieser Methode abwickelt, z.B. ein Anbieter für Karte oder TWINT oder die Rechnung. Es werden nur Anbieter angezeigt, die für dein Medium eingerichtet sind."
@@ -2674,30 +2711,28 @@
         "callToActionURL": "Call-to-Action-URL",
         "cancel": "Abbrechen",
         "checkOwnPeerProfileHelpBlock": "Vorschau deines eigenen Profils:",
-        "close": "Schliessen",
         "confirm": "Bestätigen",
+        "connection": "Verbindung",
         "createPeer": "Peer erstellen",
         "ctaImageInfo": "Empfohlene Call-to-Action-Bildgrösse: 728x90",
         "deletePeer": "Peer löschen",
         "editPeer": "Peer bearbeiten",
         "editPeerInfo": "Peer-Info bearbeiten",
         "getRemote": "Peer-Profil abrufen",
+        "remoteProfile": "Profil des Partners",
         "image": "Bild",
-        "squareImage": "Quadratisches Bild",
+        "logo": "Logo",
+        "squareLogo": "Quadratisches Logo",
         "information": "Information",
         "leaveEmpty": "Leer lassen, falls keine Änderungen erwünscht",
         "name": "Name",
-        "peerCreated": "Peer erstellt",
-        "peerInfoUpdated": "Peer-Info aktualisiert",
         "peeringPreviewGuide": "Peering-Vorschau-Guide",
-        "peerUpdated": "Peer aktualisiert",
         "text": "Text",
         "themeColor": "Theme-Farbe",
         "themeFontColor": "Schriftfarbe",
         "token": "Token",
         "unknown": "Unbekannt",
         "unnamed": "Unbenannt",
-        "URL": "URL: https://www.url.com",
         "urlInfo": "Adresse der We.Publish-API des Partnermediums. Du erhältst sie zusammen mit dem Token vom Partner.",
         "tokenInfo": "Zugangsschlüssel, den du vom Partnermedium erhältst. Damit kann dein Editor die Artikel des Partners laden.",
         "themeColorInfo": "Deine Markenfarbe. Partnermedien sehen sie zusammen mit deinem Logo und können damit von dir übernommene Artikel kennzeichnen.",
@@ -2745,7 +2780,13 @@
         "toMail_one": "{{count}} zu E-Mail",
         "toMail_other": "{{count}} zu E-Mail",
         "removed_one": "{{count}} entfernt",
-        "removed_other": "{{count}} entfernt"
+        "removed_other": "{{count}} entfernt",
+        "polled_one": "{{count}} abgefragt",
+        "polled_other": "{{count}} abgefragt",
+        "canceled_one": "{{count}} storniert",
+        "canceled_other": "{{count}} storniert",
+        "resynced_one": "{{count}} neu abgeglichen",
+        "resynced_other": "{{count}} neu abgeglichen"
       },
       "stepProblems": "Erledigt, aber nicht jeder Schritt lief rund.",
       "stepStatus": {
@@ -2787,27 +2828,30 @@
       "insertYourNewAnswer": "Neue Antwort eingeben",
       "urlCopied": "Abstimmungs-Link in die Zwischenablage kopiert.",
       "urlCopyingFailed": "Abstimmungs-Link konnte nicht kopiert werden.",
-      "votes": "Stimmen",
+      "votes_one": "Stimme",
+      "votes_other": "Stimmen",
       "answerLabel": "Antwort {{number}}",
       "deleteAnswer": "Antwort «{{answer}}» löschen"
     },
     "pollEditView": {
       "addAndSaveNewAnswer": "Antwort hinzufügen",
       "answerPanelHeader": "Mögliche Antworten",
+      "answerLabel": "Antwort {{position}}",
       "closesAtLabel": "Schliesst am",
+      "deleteAnswer": "Antwort {{position}} löschen",
+      "deleteSource": "Quelle «{{source}}» löschen",
       "infoText": "Info-Text",
-      "loadingTitle": "Umfrage wird geladen …",
       "opensAtLabel": "Startet am",
       "pollExternalVotesPanelHeader": "Externe Abstimmungsquellen",
       "questionPanelHeader": "Frage",
-      "questionRequired": "Bitte gib deine Frage ein.",
-      "saveAndCloseTitle": "Speichern & Schliessen",
-      "savedSuccessfully": "Umfrage gespeichert.",
-      "saveTitle": "Speichern",
-      "toBeOrNotToBe": "Sein oder nicht sein?",
       "closesAtInfo": "Ab diesem Zeitpunkt kann niemand mehr abstimmen und es wird nur noch das Resultat angezeigt. Leer lassen, damit die Umfrage offen bleibt.",
       "infoTextInfo": "Optionaler Text, der auf deiner Website unter der Frage erscheint, z. B. Hintergrundinfos zur Umfrage.",
-      "pollExternalVotesInfo": "Erfasse Stimmen, die du anderswo gesammelt hast, z. B. an einem Anlass oder auf Social Media. Sie werden im Resultat zu den Online-Stimmen dazugezählt."
+      "pollExternalVotesInfo": "Erfasse Stimmen, die du anderswo gesammelt hast, z. B. an einem Anlass oder auf Social Media. Sie werden im Resultat zu den Online-Stimmen dazugezählt.",
+      "sections": {
+        "general": "Allgemein",
+        "schedule": "Abstimmungszeitraum"
+      },
+      "title": "Umfrage «{{question}}» bearbeiten"
     },
     "pollExternalVotes": {
       "addSourceBtn": "Hinzufügen",
@@ -2816,8 +2860,6 @@
       "deleteTitle": "Löschen?",
       "emptySource": "Bitte Name der Quelle eingeben.",
       "newSourcePlaceholder": "Name der Abstimmungsquelle (z.B. Facebook)",
-      "sourceHeaderCell": "Quelle",
-      "noPollAvailable": "Keine Umfrage verfügbar.",
       "deleteSource": "Quelle «{{source}}» löschen",
       "votesFor": "Stimmen für «{{answer}}» aus {{source}}"
     },
@@ -2939,6 +2981,8 @@
     "save": "Speichern",
     "saveAndClose": "Speichern & Schliessen",
     "settingList": {
+      "commentsAndPolls": "Kommentare & Umfragen",
+      "confirmTitle": "Diese Einstellungen speichern?",
       "printIssues": "Druckausgaben",
       "printIssuesPerYear": "Ausgaben pro Jahr (Druck)",
       "printIssueNumbering": "Nummerierung der Ausgaben",
@@ -2968,6 +3012,19 @@
       "guestPollVote": "Erlaube Gast-Abstimmungen bei Umfragen",
       "login": "Login",
       "loginMinutes": "Gültigkeitsdauer E-Mail-Login-Token",
+      "loginCodeEnabled": "Persönliche Login-Codes aktivieren",
+      "loginCodeMaxUses": "Persönlicher Login-Code: maximale Verwendungen",
+      "loginCodeValidDays": "Persönlicher Login-Code: Gültigkeitsdauer",
+      "loginCodeSecondFactor": "Persönlicher Login-Code: zweiter Faktor",
+      "placeholderEmailPatterns": "Platzhalter-E-Mail-Adressen (Muster)",
+      "loginCodeSecondFactorOptions": {
+        "none": "Keiner",
+        "postalCode": "Postleitzahl",
+        "city": "Ort",
+        "firstName": "Vorname",
+        "lastName": "Nachname"
+      },
+      "loginCodeUses": "Verwendungen",
       "minutes": "Minuten",
       "ms": "Millisekunden",
       "passwordToken": "Gültigkeitsdauer E-Mail-Passwort-Reset-Token",
@@ -2982,13 +3039,6 @@
       "newArticlePaywall": "Neu erstellte Artikel benötigen ein Abo, um gelesen zu werden.",
       "subscriptionPlans": "Abo-Pläne",
       "subscriptionUpgradeModel": "Beim Upgrade die volle Preisdifferenz verrechnen (statt des anteiligen Restguthabens)",
-      "feeds": "Feeds",
-      "feedPaywalledContent": "Artikel hinter der Paywall in RSS-, Atom- und JSON-Feeds",
-      "feedPaywalledContentChoice": {
-        "lead": "Nur der Lead",
-        "visible": "Der vor der Paywall sichtbare Teil",
-        "full": "Der ganze Text"
-      },
       "subscriptionExtendWindowDays": "Verlängerungsfenster (Tage vor Ablauf)",
       "paymentMethodChangeExpiryDays": "Wartezeit für Zahlungsmethoden-Wechsel (Tage)",
       "warnings": {
@@ -2996,11 +3046,14 @@
         "guestCommenting": "Erlaube Gastbesuchern (nicht eingeloggt), Kommentare zu schreiben und zu veröffentlichen.",
         "guestCommentRating": "Erlaube (nicht eingeloggten) Gastbesuchern, die Kommentare anderer Personen zu bewerten.",
         "guestPollVote": "Erlaube Gastbesuchern (nicht eingeloggt), an Umfragen teilzunehmen.",
-        "invoiceReminders": "Wie oft der Benutzer daran erinnert wird, das Abonnement zu bezahlen (einmal pro Tag).",
+        "loginCodeEnabled": "Erlaubt das Anmelden mit persönlichen Login-Codes aus E-Mails und Briefen ({{purl}}, {{purlCode}}, {{purlQr}}). Ausgeschaltet bleiben diese Platzhalter leer, es werden keine Codes ausgestellt und die Login-Seite bietet die Anmeldung mit Code nicht an. Login-Links per E-Mail ({{jwt}}) sind davon nicht betroffen und funktionieren immer.",
+        "loginCodeMaxUses": "Wie oft ein persönlicher Login-Code (z. B. aus einem Brief, {{purl}}) verwendet werden darf, bevor er erlischt. Standard: 5.",
+        "loginCodeValidDays": "Wie viele Tage ein persönlicher Login-Code gültig bleibt. Standard: 90.",
+        "loginCodeSecondFactor": "Angabe aus dem Brief, die zusätzlich abgefragt wird, wenn jemand nach dem Login mit einem persönlichen Login-Code eine echte E-Mail-Adresse hinterlegt (nur bei Konten mit Platzhalter-E-Mail). Schützt vor erratenen Codes – Postleitzahl empfohlen. Nach 5 Fehlversuchen wird die Sitzung beendet.",
+        "placeholderEmailPatterns": "Kommagetrennte Textmuster, z. B. @platzhalter.zwoelf.ch. Konten, deren E-Mail-Adresse eines der Muster enthält, gelten als Platzhalter: an sie wird keine E-Mail versendet, und ihre Sitzungen bleiben eingeschränkt, bis eine echte Adresse bestätigt ist.",
         "newArticlePeering": "Hat keinen Einfluss auf bereits erstellte Artikel",
         "newArticlePaywall": "Hat keinen Einfluss auf bereits erstellte Artikel",
         "subscriptionUpgradeModel": "Wenn aktiviert, wird bei einem Upgrade immer die Differenz zwischen dem neuen und dem aktuellen Plan-Preis verrechnet, unabhängig davon, wie viel Zeit in der aktuellen Periode noch verbleibt. Wenn deaktiviert, wird nur das ungenutzte (anteilige) Restguthaben der aktuellen Periode angerechnet.",
-        "feedPaywalledContent": "Freie Artikel erscheinen in den Feeds immer mit dem ganzen Text. Diese Einstellung gilt für Artikel hinter einer aktiven Paywall. Feeds werden u. a. von der Schweizer Mediendatenbank (SMD) und Feed-Readern gelesen; Änderungen erscheinen nach höchstens zehn Minuten.",
         "sessionTtlDays": "Wie lange eine Anmeldung gültig bleibt, bevor man sich neu anmelden muss. Gilt ab der nächsten Anmeldung; bestehende Sitzungen behalten ihre Laufzeit.",
         "emailQualityUnresponsiveAfterDays": "Eine E-Mail-Adresse gilt als «reagiert nicht», wenn so viele Tage lang weder ein Login noch ein Klick in einer Mail erfolgt ist, obwohl Mails zugestellt wurden. Wird nächtlich und über «Status aktualisieren» neu bewertet.",
         "emailQualityMinMailsForUnresponsive": "So viele Mails müssen an die Adresse zugestellt worden sein, bevor sie als «reagiert nicht» gelten kann.",
@@ -3044,10 +3097,15 @@
         "passwordToken": "Wie lange der E-Mail-Link zum Zurücksetzen des Passworts gültig bleibt, in Minuten (60 = 1 Stunde, 1440 = 1 Tag).",
         "peerToken": "Wie lange beim Laden von Artikeln auf Partnermedien (Peers) gewartet wird, in Millisekunden (1000 = 1 Sekunde). Danach wird die Anfrage abgebrochen.",
         "printExportDefaults": "Womit eine neue Druckausgabe startet. Pro Ausgabe anpassbar; jede Lieferung behält die Optionen, mit denen sie berechnet wurde.",
-        "printBexioKinds": "Woran die Druckliste Bestellungen in bexio erkennt. «Zeitraum»: das Stichwort steht in der Beschreibung der Kontaktverknüpfung (z. B. «NW Geschenkabo»), der Zeitraum im Titel der Rechnung (Jahr «2027» oder «15.03.2026–14.03.2027»); jede verknüpfte Person erhält ein Exemplar. «Ausgabe»: das Stichwort steht am Anfang einer Rechnungsposition, gefolgt von der Ausgabe (z. B. «Einzelheft 6.26»); die Menge der Position zählt."
+        "printBexioKinds": "Woran die Druckliste Bestellungen in bexio erkennt. «Zeitraum»: das Stichwort steht in der Beschreibung der Kontaktverknüpfung (z. B. «NW Geschenkabo»), der Zeitraum im Titel der Rechnung (Jahr «2027» oder «15.03.2026–14.03.2027»); jede verknüpfte Person erhält ein Exemplar. «Ausgabe»: das Stichwort steht am Anfang einer Rechnungsposition, gefolgt von der Ausgabe (z. B. «Einzelheft 6.26»); die Menge der Position zählt. «Kontaktgruppe»: das Stichwort ist der Name der bexio-Kontaktgruppe der Zahlenden (z. B. «NW Broker»); jeder mit ihnen verknüpfte Kontakt erhält von jeder Ausgabe ein Exemplar, auch ohne Rechnung, bis die Verknüpfung gelöscht wird. «Kontaktgruppe mit Rechnung»: dasselbe, solange die zahlende Person eine nicht stornierte Rechnung aus den 12 Monaten vor dem Versandtag hat, die mehr als Einzelhefte verrechnet (z. B. «NW Abo Schenker:in»)."
       },
       "printExportDefaults": "Druckliste: Standard-Optionen",
-      "printBexioKinds": "bexio-Bezugsarten"
+      "printBexioKinds": "bexio-Bezugsarten",
+      "errors": {
+        "invalid": "Der Server hat diesen Wert abgelehnt."
+      },
+      "publicApi": "Öffentliche Statistik-API",
+      "publicApiInfo": "Macht Zahlen eines gewählten Zeitraums ohne Login über die öffentliche API verfügbar, z. B. für Live-Zahlen auf deiner Website. Die Daten sind anonymisiert. Lass eine Zahl aus, wenn du sie nicht brauchst."
     },
     "automaticMails": {
       "title": "Automatische Mitteilungen",
@@ -3114,6 +3172,7 @@
       "allPlansFlowDescription": "Dieser Ablauf ersetzt den Standard-Ablauf vollständig für die Abos aller Abo-Pläne, welche zu den weiter unten definierten Filterkriterien passen. Hat ein Abo-Plan für solche Abos einen eigenen Ablauf, geht dieser vor.",
       "inactiveNotice": "Dieser Ablauf ist ausgeschaltet. Seine Abos erhalten die Mitteilungen des nächsten passenden Ablaufs.",
       "openConditionsHint": "Ein leeres Feld schränkt nicht ein: Der Ablauf gilt dann für jeden Wert. Mindestens ein Feld muss ausgefüllt sein.",
+      "openConditionsLegacyHint": "Auch «Nur Altabos» oder «Ohne Altabos» genügt.",
       "planFlowDescriptionFor": "Dieser Ablauf ersetzt den Standard-Ablauf vollständig für die Abos des Abo-Plans «{{memberPlan}}», welche zu den weiter unten definierten Filterkriterien passen.",
       "noFallback": "Ereignisse ohne Vorlage verschicken nichts – der Standard-Ablauf springt nicht ein.",
       "notFound": "Diesen Ablauf gibt es nicht (mehr).",
@@ -3188,7 +3247,7 @@
         },
         "renewal_failed": {
           "short": "Abbuchung hat nicht geklappt.",
-          "description": "Geht raus, wenn die automatische Abbuchung bei der Verlängerung nicht klappt – etwa bei abgelaufener Kreditkarte, fehlenden Zahlungsdaten oder wenn die Zahlung eine Bestätigung der Person braucht.",
+          "description": "Geht raus, wenn die automatische Abbuchung bei der Verlängerung nicht klappt – etwa bei abgelaufener Kreditkarte, fehlenden Zahlungsdaten oder wenn die Zahlung eine Bestätigung der Person braucht. Betrifft nur Zahlungsmethoden, deren Zahlungsanbieter «Off-Session-Zahlungen» aktiviert hat; bei allen anderen (etwa Rechnung) wird nie abgebucht und diese Mitteilung nie verschickt. Die Abbuchung wird jede Nacht erneut versucht; wie oft die Mitteilung dabei wiederholt wird, stellst du pro Zustellkanal ein.",
           "example": "«Deine Zahlung hat nicht funktioniert – bitte prüfe dein Zahlungsmittel.»"
         },
         "deactivation_by_user": {
@@ -3209,7 +3268,7 @@
         "reasonUserReplacedSubscription": "Ersetzt durch anderes Abo",
         "reasonChargeback": "Rückbuchung",
         "reset": "Filter zurücksetzen",
-        "searchPlaceholder": "Suche nach Vorname, Name, E-Mail, Adresse, PLZ, Ort"
+        "searchPlaceholder": "Suche nach Vorname, Name, E-Mail, Adresse, PLZ, Ort, Land"
       },
       "overview": {
         "createdAt": "Erstellt",
@@ -3247,6 +3306,14 @@
         "colorInfo": "Manche Website-Designs heben den Tag in dieser Farbe hervor, z. B. als Hintergrund des Tag-Labels.",
         "descriptionInfo": "Erscheint oben auf der Tag-Seite deiner Website, die alle Inhalte mit diesem Tag auflistet. Auch Suchmaschinen verwenden den Text.",
         "markAsMainInfo": "Haupt-Tags stehen für ein Thema. Manche Website-Designs zeigen sie prominent an, z. B. als Themen-Label über einem Artikel."
+      },
+      "form": {
+        "sections": {
+          "details": "Details",
+          "display": "Darstellung auf der Website"
+        },
+        "titleCreate": "Tag erstellen",
+        "uniqueConstraint": "Einen Tag «{{tag}}» gibt es hier bereits."
       }
     },
     "tokenList": {
@@ -3257,14 +3324,16 @@
       },
       "panels": {
         "cancel": "Abbrechen",
-        "close": "Schliessen",
         "confirm": "Bestätigen",
+        "copy": "Token kopieren",
+        "copied": "Token kopiert",
         "creationSuccess": "Token erfolgreich erstellt",
         "deleteToken": "Token löschen?",
         "deleteTokenText": "Willst du {{name}} löschen?",
         "generate": "Generieren",
         "generateToken": "Token generieren",
         "name": "Name",
+        "nameTaken": "Einen Token «{{name}}» gibt es bereits.",
         "tokenWarning": "Token können später nicht mehr abgerufen werden. Speichere sie an einem sicheren Ort."
       }
     },
@@ -3280,7 +3349,13 @@
       "value": "Wert",
       "uniqueConstraint": "Eine Benutzer-Einwilligung mit dem Slug «{{slug}}» existiert bereits. Bitte wähle einen anderen Slug.",
       "deleteTitle": "Nutzer-Einwilligung löschen?",
-      "deleteBody": "Soll die Einwilligung «{{name}}» von {{user}} endgültig gelöscht werden?"
+      "deleteBody": "Soll die Einwilligung «{{name}}» von {{user}} endgültig gelöscht werden?",
+      "sections": {
+        "assignment": "Zuordnung",
+        "assignmentInfo": "Benutzer:in und Einwilligung lassen sich nach dem Erstellen nicht mehr ändern.",
+        "decision": "Entscheidung"
+      },
+      "alreadyExists": "Diese Person hat diese Einwilligung bereits beantwortet."
     },
     "userCreateOrEditView": {
       "active": "Aktiv",
@@ -3290,10 +3365,10 @@
       "confirm": "Bestätigen",
       "country": "Land",
       "createNewUser": "Neue:n Benutzer:in erstellen",
+      "editTitle": "{{name}} bearbeiten",
       "emailQuality": "E-Mail-Status: {{level}} – {{reason}}, seit {{since}}",
       "deleteUser": "Benutzer:in löschen?",
       "email": "E-Mail",
-      "errorCreatingUser": "Benutzer:in konnte nicht erstellt werden. Unerwarteter Fehler: {{error}}",
       "errorOnUpdate": "Fehler beim Aktualisieren der Benutzerdaten: {{error}}",
       "firstName": "Vorname",
       "flair": "Funktionsbeschreibung",
@@ -3303,6 +3378,19 @@
       "passwordChangeSuccess": "Passwort erfolgreich geändert!",
       "passwordHeader": "Passwörter & Zugänge",
       "totpHeader": "Zwei-Faktor-Authentifizierung",
+      "loginCode": {
+        "header": "Persönlicher Login-Code",
+        "status": "Gültig bis {{expiresAt}} · noch {{usesRemaining}} von {{maxUses}} Verwendungen · zuletzt genutzt: {{lastUsedAt}}",
+        "never": "nie",
+        "none": "Für diese Person wurde noch kein persönlicher Login-Code ausgestellt. Er entsteht automatisch beim ersten Versand einer E-Mail oder eines Briefs mit {{purl}}.",
+        "revoke": "Widerrufen",
+        "reissue": "Neu ausstellen",
+        "issued": "Neuer Code (wird nur einmal angezeigt):",
+        "secondFactorAvailable": "Zweiter Faktor «{{factor}}» ist bei dieser Person hinterlegt.",
+        "secondFactorMissing": "Zweiter Faktor «{{factor}}» fehlt bei dieser Person – ohne diese Angabe kann sie keine E-Mail-Adresse hinterlegen.",
+        "notForStaff": "Personen mit Rollen, die mehr erlauben als das Lesen hinter der Paywall, erhalten keinen persönlichen Login-Code. In ihren E-Mails und Briefen bleibt {{purl}} leer.",
+        "staffConflict": "Diese Person hat einen persönlichen Login-Code, aber eine Rolle, die mehr erlaubt als das Lesen hinter der Paywall. Mit dem Code kann sie sich nicht mehr anmelden; er wird beim nächsten Versuch widerrufen. Widerrufe ihn jetzt oder entferne die Rolle."
+      },
       "totpEnabled": "Zwei-Faktor-Authentifizierung ist für diesen Benutzer aktiviert.",
       "totpDisabled": "Zwei-Faktor-Authentifizierung ist noch nicht eingerichtet. Der Benutzer wird beim nächsten Editor-Login aufgefordert, diese einzurichten.",
       "totpExemptInfo": "Dieser Benutzer ist von der Zwei-Faktor-Authentifizierungspflicht befreit.",
@@ -3310,6 +3398,7 @@
       "totpExemptWarning": "⚠️ SICHERHEITSWARNUNG ⚠️\n\nDu bist dabei, die Zwei-Faktor-Authentifizierungspflicht für diesen Benutzer zu DEAKTIVIEREN!\n\nDies reduziert die Sicherheit dieses Kontos erheblich. Der Benutzer kann sich nur mit einem Passwort im Editor anmelden, ohne einen zweiten Faktor.\n\nDies sollte nur in Ausnahmefällen verwendet werden.\n\nBist du sicher, dass du fortfahren möchtest?",
       "managedByWepublishLogin": "Dieses Konto gehört zum We.Publish-Team und wird über die We.Publish-Anmeldung verwaltet. Es kann hier nicht geändert, deaktiviert oder gelöscht werden.",
       "properties": "Eigenschaften",
+      "addProperty": "Eigenschaft hinzufügen",
       "resetPassword": "Passwort zurücksetzen",
       "resetPasswordFor": "Passwort für {{userName}} zurücksetzen",
       "selectUserImage": "Profilbild wählen",
@@ -3320,7 +3409,6 @@
       "streetAddress2": "Strasse 2",
       "streetAddress2Number": "Hausnummer",
       "subscriptionsHeader": "Abonnements",
-      "successfullyCreatedUser": "Benutzer:in erstellt",
       "successfullyUpdatedUser": "Benutzerdaten aktualisiert",
       "Unknown": "Unbekannt",
       "userDataTitle": "Benutzerdaten",
@@ -3391,15 +3479,16 @@
       },
       "panels": {
         "cancel": "Abbrechen",
-        "close": "Schliessen",
         "confirm": "Bestätigen",
-        "createUserRole": "Userrolle erstellen",
+        "createUserRole": "Benutzerrolle erstellen",
         "deleteUserRole": "Benutzerrolle löschen?",
         "description": "Beschreibung",
         "editUserRole": "Benutzerrolle bearbeiten",
         "name": "Name",
+        "nameTaken": "Eine Benutzerrolle «{{name}}» gibt es bereits.",
         "permissions": "Berechtigungen",
-        "systemRole": "ist eine Systemrolle und kann nicht bearbeitet werden",
+        "selectPermissions": "Berechtigungen auswählen",
+        "systemRole": "Dies ist eine Systemrolle und kann nicht bearbeitet werden.",
         "Unknown": "Unbekannt"
       }
     },
@@ -3421,7 +3510,6 @@
         },
         "date": "Deaktivierungsdatum",
         "help": "Deaktivierte Abonnements können bis zum «bezahlt bis»-Datum gebraucht werden. Aber sie werden nicht automatisch erneuert, auch wenn die automatische Erneuerung gewählt ist. Eine Deaktivierung kann im Editor wieder aufgehoben werden.",
-        "isDeactivated": "Das Abonnement ist seit {{date, ccc PP p}} deaktiviert und kann nicht mehr bearbeitet werden. Grund: {{reason}}. Es kann reaktiviert werden oder es kann ein neues Abo gelöst werden.",
         "cancellation": "Stornierungsdatum",
         "modalMessage": {
           "activated": "Willst du das Abonnement von «{{userName}}» mit der E-Mail-Adresse «{{userEmail}}» deaktivieren?"
@@ -3437,8 +3525,7 @@
         "reasonUserSelfDeactivated": "Benutzer:in will deaktivieren",
         "title": {
           "activated": "Abonnement deaktivieren"
-        },
-        "willBeDeactivated": "Das Abonnement wird am {{date, ccc PP p}} deaktiviert"
+        }
       },
       "imported": {
         "legacy": "Altabo: am {{date, PP}} importiert und hier noch nicht bezahlt.",
@@ -3522,6 +3609,7 @@
       "invoiceNr": "Rechnung Nr. {{invoiceId}}",
       "invoicePaid": "bezahlt",
       "invoiceUnpaid": "unbezahlt",
+      "invoiceCanceled": "storniert",
       "confirmed": "bestätigt",
       "unconfirmed": "unbestätigt",
       "monthlyAmount": "Monatlicher Betrag: {{monthlyAmount}} {{currency}}",
@@ -3666,7 +3754,14 @@
       "productTypeSubscription": "Abonnement",
       "productTypeDonation": "Spende",
       "configureTrialHelp": "Stellt den Plan als Probeabo ein: nicht verlängerbar und pro Person nur einmal lösbar. Du kannst beide Einstellungen danach noch anpassen.",
-      "periodicityPricingCustomHelp": "Aus: Die Preise werden aus dem Monatspreis hochgerechnet. Ein: Du legst für dieses Zahlungsintervall eigene Preise fest, z. B. für einen Jahresrabatt."
+      "periodicityPricingCustomHelp": "Aus: Die Preise werden aus dem Monatspreis hochgerechnet. Ein: Du legst für dieses Zahlungsintervall eigene Preise fest, z. B. für einen Jahresrabatt.",
+      "sections": {
+        "general": "Allgemein",
+        "texts": "Texte",
+        "media": "Bild und Tags"
+      },
+      "image": "Bild",
+      "addPaymentMethods": "Zahlungseinstellung hinzufügen"
     },
     "subscriptionEditView": {
       "trialSubscriptionConfigured": "Dieses Abo ist als Probeabo konfiguriert.",
@@ -3677,6 +3772,8 @@
       "extendModalTitle": "Abo frühzeitig verlängern?",
       "extendModalBody": "Das Abo wird frühzeitig um die nächstmögliche Periode verlängert. Es wird eine Rechnung erstellt.",
       "detailsTitle": "Plan und Zahlung",
+      "openUser": "Benutzer:in öffnen",
+      "openMemberPlan": "Abo-Plan öffnen",
       "renewalTitle": "Laufzeit und Verlängerung"
     },
     "subscriptionListFilter": {
@@ -3699,7 +3796,7 @@
       }
     },
     "authorEditPanel": {
-      "hideAuthor": "Autor*innen ausblenden",
+      "hideAuthor": "Autor*in ausblenden",
       "hideOnTeam": "Auf der Team-Seite ausblenden",
       "hideOnArticle": "Auf den Artikeln ausblenden",
       "hideOnTeaser": "Auf den Teasern ausblenden"
@@ -3747,11 +3844,14 @@
         "countSubscriptionsUntil": "Nur Abos einrechnen, die bezahlt wurden bis Datum",
         "revenue": "Bereits CHF {{revenue}} finanziert",
         "subscriptions": "Bereits {{subscriptions}} abonniert",
+        "progress": "Fortschritt",
         "goals": "Ziele",
         "crowdfunding": "Crowdfunding",
         "goalType": "Zieltyp",
-        "goalType_Revenue": "Einnahmen",
-        "goalType_Subscription": "Anzahl Abos",
+        "goalTypes": {
+          "Revenue": "Einnahmen",
+          "Subscription": "Anzahl Abos"
+        },
         "additionalRevenueInfo": "Geld, das ausserhalb von We.Publish eingenommen wurde, z.B. per direkter Banküberweisung. Es wird zu den Einnahmen im Fortschrittsbalken dazugezählt.",
         "additionalSubscriptionsInfo": "Abos, die ausserhalb von We.Publish verkauft wurden, z.B. per direkter Banküberweisung bezahlt. Sie werden zur Anzahl im Fortschrittsbalken dazugezählt.",
         "memberPlansInfo": "Nur Abos der gewählten Abo-Pläne zählen für das Crowdfunding. Mit den Daten darunter kannst du den Zeitraum weiter eingrenzen.",
@@ -3763,7 +3863,6 @@
         "description": "Beschreibung",
         "amount": "Zielbetrag",
         "amountSubscriptions": "Zielanzahl Abos",
-        "remove": "Entfernen",
         "add": "Ziel hinzufügen"
       }
     },
@@ -3905,18 +4004,26 @@
         "bypassToken": "Bypass-Token",
         "memberPlans": "Die Paywall entfällt nur mit spezifischen Abos",
         "newBypassToken": "Neuen Bypass-Token erstellen",
-        "addBypass": "Hinzufügen",
+        "addBypass": "Bypass-Token hinzufügen",
         "qrCodeTitle": "QR-Code für Bypass-Token",
         "downloadSvg": "SVG herunterladen",
         "baseUrl": "Website-URL (Base-URL). Z.B. https://wepublish.ch",
         "upgrade": "Texte, wenn die Paywall ein Upgrade unterstützt und zulässt",
+        "upgradeDescription": "Upgrade-Text (sichtbar für Benutzer:innen)",
+        "upgradeCircumventDescription": "Upgrade-Text, wenn der Artikel-Inhalt nicht versteckt ist (sichtbar für Benutzer:innen)",
+        "nameTaken": "Eine Paywall «{{name}}» gibt es bereits.",
         "display": "Anzeigeoptionen",
         "hideContentAfter": "Inhalt nach X Blöcken ausblenden",
         "fadeout": "Ausgeblendete Blöcke mit Überblendung ausblenden",
         "fadeoutHelpText": "Die Überblendung ermöglicht eine Vorschau auf den restlichen Inhalt.",
         "bypassesInfo": "Geheime Codes, mit denen man Artikel hinter dieser Paywall ohne Abo lesen kann, z.B. für eine Print- oder Event-Aktion. Teile den Link oder QR-Code: Wer ihn öffnet, hat für einige Stunden freien Zugang.",
         "showQrCode": "QR-Code anzeigen",
-        "hideContentAfterInfo": "Wie viele Blöcke des Artikels (z.B. Titel, Lead, Absätze) Leser:innen ohne Zugang noch sehen, bevor der Rest ausgeblendet wird. Standard: 3."
+        "hideContentAfterInfo": "Wie viele Blöcke des Artikels (z.B. Titel, Lead, Absätze) Leser:innen ohne Zugang noch sehen, bevor der Rest ausgeblendet wird. Standard: 3.",
+        "sections": {
+          "general": "Allgemein",
+          "texts": "Paywall-Texte",
+          "access": "Zugang"
+        }
       },
       "overview": {
         "areYouSure": "Bist du sicher?",
@@ -3942,7 +4049,13 @@
         "memberPlan": "Abo-Plan",
         "codeInfo": "Diesen Code geben Leser:innen beim Abschliessen eines Abos ein, um den Rabatt zu erhalten.",
         "discountPercentInfo": "Prozentsatz, der beim Einlösen vom Preis der ersten Zahlungsperiode abgezogen wird.",
-        "memberPlanInfo": "Der Code gilt nur für diesen Abo-Plan."
+        "memberPlanInfo": "Der Code gilt nur für diesen Abo-Plan.",
+        "validToBeforeValidFrom": "«Gültig bis» darf nicht vor «Gültig ab» liegen",
+        "codeTaken": "Den Code «{{code}}» gibt es für diesen Abo-Plan bereits.",
+        "sections": {
+          "discount": "Rabatt",
+          "validity": "Gültigkeit"
+        }
       },
       "overview": {
         "title": "Rabattcodes",
@@ -3992,7 +4105,12 @@
         "stockInfo": "Gesamtzahl Stück, die du vergeben kannst. Sind alle vergeben, wird das Goodie nicht mehr angeboten. Leer lassen für eine unbegrenzte Anzahl.",
         "memberPlansInfo": "Das Goodie wird nur bei diesen Abo-Plänen angeboten.",
         "paymentPeriodicities": "Zahlungsintervalle",
-        "paymentPeriodicitiesInfo": "Das Goodie wird nur bei diesen Zahlungsintervallen angeboten, z.B. nur bei einem 2-Jahres-Abo. Leer lassen, damit es bei jedem Intervall des Abo-Plans angeboten wird."
+        "paymentPeriodicitiesInfo": "Das Goodie wird nur bei diesen Zahlungsintervallen angeboten, z.B. nur bei einem 2-Jahres-Abo. Leer lassen, damit es bei jedem Intervall des Abo-Plans angeboten wird.",
+        "sections": {
+          "details": "Details",
+          "availability": "Verfügbarkeit",
+          "media": "Medien"
+        }
       },
       "overview": {
         "title": "Goodies",
@@ -4207,6 +4325,7 @@
       "updateError": "Fehler beim Aktualisieren der Einstellungen",
       "noSettingsFound": "Keine Einstellungen gefunden",
       "lastLoaded": "Zuletzt geladen",
+      "editSetting": "{{name}} bearbeiten",
       "aiSettings": {
         "apiKey": "API-Schlüssel",
         "systemPrompt": "System-Prompt",
@@ -4233,6 +4352,10 @@
         "vatRate": "Mehrwertsteuersatz",
         "declineRenewals": "Verlängerungen ablehnen (fehlgeschlagene wiederkehrende Zahlungen simulieren)",
         "webhookEndpointSecret": "Webhook-Endpoint-Secret",
+        "credentials": "Zugangsdaten",
+        "provider": "Anbietereinstellungen",
+        "bexioAccounting": "Bexio-Buchhaltung",
+        "bexioInvoice": "Bexio-Rechnung",
         "bexioUserId": "Bexio-Benutzer-ID",
         "bexioCountryId": "Bexio-Länder-ID",
         "bexioUnitId": "Bexio-Einheits-ID",
@@ -4240,6 +4363,7 @@
         "bexioAccountId": "Bexio-Konto-ID",
         "bexioInvoiceTemplateNewMembership": "Rechnungsvorlage (Neue Mitgliedschaft)",
         "bexioInvoiceTemplateRenewalMembership": "Rechnungsvorlage (Mitgliedschafts-Erneuerung)",
+        "bexioInvoiceTemplateAbroad": "Rechnungsvorlage (Empfänger:innen im Ausland)",
         "bexioInvoiceMailSubjectNewMembership": "Rechnungs-E-Mail-Betreff (Neue Mitgliedschaft)",
         "bexioInvoiceMailSubjectRenewalMembership": "Rechnungs-E-Mail-Betreff (Mitgliedschafts-Erneuerung)",
         "bexioInvoiceMailBodyNewMembership": "Rechnungs-E-Mail-Inhalt (Neue Mitgliedschaft)",
@@ -4249,7 +4373,7 @@
         "bexioInvoiceTitleNewMembership": "Rechnungstitel (Neue Mitgliedschaft)",
         "bexioInvoiceTitleRenewalMembership": "Rechnungstitel (Mitgliedschafts-Erneuerung)",
         "typeInfo": "Der Zahlungsdienst, mit dem diese Integration verbunden ist. Er wird beim Anlegen festgelegt und lässt sich nicht ändern.",
-        "offSessionPaymentsInfo": "Wenn aktiv, bucht We.Publish Abo-Verlängerungen automatisch über die gespeicherte Zahlungsart ab, ohne dass erneut bezahlt werden muss. Nur aktivieren, wenn der Anbieter wiederkehrende Zahlungen unterstützt.",
+        "offSessionPaymentsInfo": "Wenn aktiv, bucht We.Publish Abo-Verlängerungen automatisch über die gespeicherte Zahlungsart ab, ohne dass erneut bezahlt werden muss. Nur aktivieren, wenn der Anbieter wiederkehrende Zahlungen unterstützt. Nur mit diesem Schalter gibt es eine Abbuchung, die fehlschlagen kann: Die Mitteilung «Verlängerung fehlgeschlagen» der Abo-Abläufe geht ausschliesslich bei Zahlungsmethoden eines Anbieters raus, bei dem er aktiv ist.",
         "apiKeyInfo": "Der geheime API-Schlüssel aus deinem Konto beim Zahlungsanbieter, z. B. im Stripe-Dashboard unter «Entwickler» → «API-Schlüssel». Ein gespeicherter Schlüssel wird aus Sicherheitsgründen nicht mehr angezeigt.",
         "webhookEndpointSecretInfo": "Bestätigt, dass Zahlungsmeldungen (Webhooks) wirklich vom Anbieter kommen. Bei Stripe kopierst du das Signing Secret (whsec_…) deines Webhook-Endpunkts. Bei Payrexx und Mollie wählst du ein zufälliges Passwort; bei Payrexx hängst du es zusätzlich als ?key=… an die Webhook-URL an.",
         "methodsInfo": "Welche Zahlungsarten beim Bezahlen zur Auswahl stehen. Wähle nur Zahlungsarten, die in deinem Konto beim Anbieter auch freigeschaltet sind.",
@@ -4263,6 +4387,7 @@
         "bexioTaxIdInfo": "Die numerische Bexio-ID des Mehrwertsteuersatzes, der auf die Rechnungsposition angewendet wird.",
         "bexioAccountIdInfo": "Die numerische Bexio-ID des Ertragskontos, auf das die Abo-Einnahmen gebucht werden.",
         "bexioInvoiceTemplateInfo": "Die Bexio-Dokumentvorlage (ihr Slug), die das Layout der Rechnung bestimmt. Für neue Abos und Verlängerungen kannst du verschiedene Vorlagen verwenden.",
+        "bexioInvoiceTemplateAbroadInfo": "Die Bexio-Dokumentvorlage (ihr Slug) für Rechnungen an Kontakte, deren Land in Bexio nicht das Land dieser Integration ist. Sie gilt für neue Abos und Verlängerungen. Leer: auch diese Rechnungen verwenden die Vorlagen oben.",
         "bexioInvoiceTitleInfo": "Der Titel, der auf der Rechnung steht. Für neue Abos und Verlängerungen kannst du verschiedene Titel verwenden.",
         "bexioInvoiceMailSubjectInfo": "Der Betreff der E-Mail, mit der Bexio die Rechnung verschickt. Platzhalter wie :user.firstName: oder :memberPlan.name: werden automatisch ersetzt.",
         "bexioInvoiceMailBodyInfo": "Der Text der E-Mail, mit der Bexio die Rechnung verschickt; das PDF wird angehängt. Platzhalter wie :user.firstName: oder :memberPlan.name: werden automatisch ersetzt. Bexio verlangt den Platzhalter [Network Link] im Text.",
@@ -4379,7 +4504,10 @@
         "plausibleUrl": "Plausible-URL",
         "plausibleUrlInfo": "Nur für ein selbst gehostetes Plausible nötig, z.B. https://plausible.example.com. Leer lassen, um plausible.io zu verwenden.",
         "umamiUrl": "Umami-API-URL",
-        "umamiUrlInfo": "Nur für ein selbst gehostetes Umami nötig, z.B. https://umami.example.com/api. Leer lassen, um Umami Cloud zu verwenden."
+        "umamiUrlInfo": "Nur für ein selbst gehostetes Umami nötig, z.B. https://umami.example.com/api. Leer lassen, um Umami Cloud zu verwenden.",
+        "url": "URL",
+        "plausibleSiteIdPlaceholder": "example.com",
+        "umamiWebsiteIdPlaceholder": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
       },
       "mailchimpSync": "Mailchimp-Sync",
       "mailchimpSyncSettings": {
@@ -4528,26 +4656,35 @@
           "gtm": "<url>Google Tag Manager</url> ist ein Tool von Google, mit dem du Tracking- und Marketing-Skripte auf deiner Website verwalten kannst, ohne jedes Mal den Code zu ändern.",
           "gtmLocator": "Du findest es im <url>Admin-Dashboard</url> unter Google-Tag",
           "gaInvalid": "Muss eine gültige GA-ID sein (z.B. G-XXXXXXXXXX oder UA-XXXXXXXX-X)",
-          "gtmInvalid": "Muss eine gültige GTM-ID sein (z.B. GTM-XXXXXXX)"
+          "gtmInvalid": "Muss eine gültige GTM-ID sein (z.B. GTM-XXXXXXX)",
+          "gaId": "Google-Analytics-ID",
+          "gaPlaceholder": "G-XXXXXXXXXX",
+          "gtmId": "Google-Tag-Manager-ID",
+          "gtmPlaceholder": "GTM-XXXXXXX"
         },
         "plausible": {
           "title": "Plausible",
           "enable": "Plausible aktivieren",
           "pa": "<url>Plausible Analytics</url> ist eine datenschutzfreundliche Alternative zu Google Analytics.",
           "paLocator": "Du findest es in den <url>Website-Einstellungen</url> im Admin-Dashboard",
-          "paInvalid": "Muss eine gültige PA-ID sein (z.B. pa-XXXXXXXXXXXXXXXXXXXX)"
+          "paInvalid": "Muss eine gültige PA-ID sein (z.B. pa-XXXXXXXXXXXXXXXXXXXX)",
+          "paId": "Plausible-ID",
+          "paPlaceholder": "pa-XXXXXXXXXXXXXXXXXXXXX"
         },
         "piwik": {
           "title": "Piwik PRO",
           "enable": "Piwik PRO aktivieren",
           "pro": "<url>Piwik PRO</url> ist eine datenschutzfreundliche Analyse-Plattform und eine Alternative zu Google Analytics.",
           "proLocator": "Du findest es im Menü > Administration > Site > ID in deinem Verwaltungsbereich",
-          "proInvalid": "Muss eine gültige Piwik-ID sein (z.B. xxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx)"
+          "proId": "Piwik-PRO-ID",
+          "proPlaceholder": "xxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
         },
         "umami": {
           "title": "Umami",
           "enable": "Umami aktivieren",
           "um": "<url>Umami</url> ist eine datenschutzfreundliche Open-Source-Alternative zu Google Analytics.",
+          "umId": "Umami-Website-ID",
+          "umPlaceholder": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
           "umLocator": "Du findest sie in den <url>Website-Einstellungen</url> deines Umami-Dashboards",
           "umInvalid": "Muss eine gültige Website-ID sein (z.B. xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx)",
           "advanced": "Erweitert",
@@ -4564,7 +4701,9 @@
           "enable": "SparkLoop aktivieren",
           "sparkLoop": "<url>SparkLoop</url> ist eine Plattform für Newsletter-Empfehlungen und Weiterempfehlungen, die dir hilft, dein Publikum zu vergrössern.",
           "idLocator": "Du findest deine ID im <url>Skript-Bereich</url> deines SparkLoop-Dashboards.",
-          "idInvalid": "Muss eine gültige SparkLoop-ID sein (z.B. pub_xxxxxxxxxxxx)"
+          "idInvalid": "Muss eine gültige SparkLoop-ID sein (z.B. pub_xxxxxxxxxxxx)",
+          "id": "SparkLoop-ID",
+          "idPlaceholder": "pub_xxxxxxxxxxxx"
         }
       },
       "theme": {
@@ -4725,8 +4864,10 @@
         "title": "Schriften",
         "addFont": "Schrift hinzufügen",
         "default": "Standard",
-        "description": "Verwendet <Link>Google Fonts</Link>. Die Suche nach einer idealen Schrift geht am besten direkt dort.",
-        "searchPlaceholder": "Google Fonts durchsuchen …"
+        "description": "Verwendet <url>Google Fonts</url>. Die Suche nach einer idealen Schrift geht am besten direkt dort.",
+        "searchPlaceholder": "Google Fonts durchsuchen …",
+        "googleFonts": "Google Fonts",
+        "font": "Schrift"
       },
       "saveSuccess": "Die Website-Einstellungen wurden erfolgreich gespeichert"
     },
@@ -4738,34 +4879,30 @@
       },
       "apps": "Apps",
       "noAppsFound": "Keine externen Apps konfiguriert.",
+      "createNew": "Neue App",
       "notFound": "Externe App nicht gefunden",
       "appsInfo": "Verknüpfungen zu externen Tools, die auf dem Dashboard unter «We.Publish Apps» erscheinen. «Ziel» bestimmt, ob eine App in einem neuen Browser-Tab oder direkt im Editor geöffnet wird. Manche Websites lassen sich nicht im Editor anzeigen – öffne sie in einem neuen Tab."
     },
     "externalAppForm": {
       "apiKey": "API-Schlüssel",
       "apiKeyOption": "{{name}} ({{prefix}}…)",
-      "noApiKey": "Kein API-Schlüssel",
       "apiKeyHelp": "Der API-Schlüssel, mit dem die App die We.Publish-API liest. Der Editor zeigt dann an, wann er abläuft oder widerrufen wurde. Den Schlüssel selbst hinterlegst du in der App.",
       "apiKeyDetails": "{{prefix}}… · {{scopes}} Berechtigungen · läuft am {{expiresAt, PP}} ab",
-      "create": "Erstellen",
-      "update": "Aktualisieren",
       "delete": "Löschen",
       "name": "Name",
       "description": "Beschreibung",
       "url": "URL",
       "target": "Ziel",
-      "successUpdate": "Externe App erfolgreich aktualisiert",
-      "errorUpdate": "Fehler beim Aktualisieren der externen App",
-      "successCreate": "Externe App erfolgreich erstellt",
-      "errorCreate": "Fehler beim Erstellen der externen App",
       "successDelete": "Externe App erfolgreich gelöscht",
-      "errorDelete": "Fehler beim Löschen der externen App",
       "deleteConfirmationTitle": "Externe App löschen",
       "deleteConfirmationText": "Möchtest du diese externe App wirklich löschen? Diese Aktion kann nicht rückgängig gemacht werden.",
-      "icon": "Icon-URL",
-      "targetBlank": "Neuer Browser-Tab",
-      "targetIframe": "Im Editor",
-      "selectIcon": "Symbol auswählen"
+      "icon": "Symbol",
+      "targets": {
+        "BLANK": "Neuer Browser-Tab",
+        "IFRAME": "Im Editor"
+      },
+      "createTitle": "App erstellen",
+      "editTitle": "App bearbeiten"
     },
     "networkContentDashboard": {
       "errorLoading": "Netzwerkartikel konnten nicht geladen werden.",
@@ -4889,6 +5026,7 @@
         "login_link": "Login-Link",
         "password_reset": "Passwort zurücksetzen",
         "email_change": "E-Mail-Adresse geändert",
+        "email_verification": "E-Mail-Adresse bestätigt",
         "test_mail": "Test-E-Mail"
       },
       "eventInfo": {
@@ -4911,6 +5049,11 @@
           "userAction": "Ändert die eigene E-Mail-Adresse",
           "description": "Geht an die neue Adresse, wenn jemand seine E-Mail-Adresse ändert. Die Änderung gilt erst nach der Bestätigung.",
           "example": "«Bitte bestätige deine neue E-Mail-Adresse.»"
+        },
+        "email_verification": {
+          "short": "Aktuelle Adresse bestätigen.",
+          "description": "Geht an die aktuelle Adresse, wenn jemand sie bestätigt – zum Beispiel nach dem Login mit einem persönlichen Link aus einem Brief.",
+          "example": "«Bitte bestätigen Sie Ihre E-Mail-Adresse.»"
         },
         "test_mail": {
           "userAction": "Keine – nur für deine eigenen Tests",
@@ -5005,6 +5148,8 @@
       "missingPlaceholders": "Achtung: Diese Platzhalter werden für diese Empfänger nicht gefüllt: {{placeholders}}",
       "attachments_one": "Jede E-Mail enthält {{count}} Anhang als PDF: {{names}}",
       "attachments_other": "Jede E-Mail enthält {{count}} Anhänge als PDF: {{names}}",
+      "letterPages_one": "Jeder Brief enthält nach seinen Seiten {{count}} Dokument: {{names}}",
+      "letterPages_other": "Jeder Brief enthält nach seinen Seiten {{count}} Dokumente: {{names}}",
       "editTemplate": "Vorlage bearbeiten",
       "showRecipients": "Empfänger anzeigen",
       "recipientList": {
@@ -5227,7 +5372,7 @@
     },
     "mailLog": {
       "title": "Gesendete Mitteilungen",
-      "empty": "Keine E-Mails gefunden.",
+      "empty": "Keine gesendeten Nachrichten gefunden.",
       "sentDate": "Datum",
       "template": "Vorlage",
       "subject": "Betreff",
@@ -5399,8 +5544,14 @@
       "logTitle": "Gesendete Mitteilungen",
       "customOnlyHint": "An einen einzelnen Benutzer können nur benutzerdefinierte Vorlagen gesendet werden.",
       "selectTemplate": "Vorlage auswählen",
-      "send": "Senden",
-      "sent": "E-Mail gesendet",
+      "sendOn": {
+        "mail": "E-Mail senden",
+        "letter": "Brief senden"
+      },
+      "sentOn": {
+        "mail": "E-Mail gesendet",
+        "letter": "Brief übergeben"
+      },
       "title": "E-Mails",
       "titleWithLetters": "Mitteilungen"
     },
@@ -6149,6 +6300,8 @@
       "refersTo": "Bezieht sich auf",
       "refersToPeriod": "Zeitraum",
       "refersToIssue": "Ausgabe",
+      "refersToGroup": "Kontaktgruppe",
+      "refersToGroupInvoice": "Kontaktgruppe mit Rechnung",
       "add": "bexio-Bezugsart hinzufügen",
       "delete": "bexio-Bezugsart {{label}} löschen",
       "empty": "Noch keine bexio-Bezugsarten. Ohne bexio-Bezugsart wird aus bexio nichts gelistet."
@@ -6270,12 +6423,22 @@
         "userRole": "Benutzerrolle erstellen",
         "token": "Token generieren",
         "apiToken": "API-Schlüssel generieren",
+        "app": "App erstellen",
         "giftCodeOffer": "Geschenkangebot erstellen"
       },
       "trigger": "Suchen oder springen…",
       "keys": {
         "escape": "esc"
       }
+    },
+    "permissionPicker": {
+      "add": "Rechte hinzufügen",
+      "access": "Zugriff",
+      "read": "Nur lesen",
+      "write": "Lesen und schreiben",
+      "custom": "Individuell",
+      "other": "Weitere",
+      "remove": "Rechte für {{group}} entfernen"
     },
     "apiTokenList": {
       "overview": {
@@ -6316,19 +6479,17 @@
       "panels": {
         "generateToken": "API-Schlüssel erstellen",
         "generate": "Erstellen",
-        "close": "Schliessen",
         "name": "Name",
         "scopes": "Rechte",
-        "scopesHelp": "Sie können nur Rechte vergeben, die Sie selbst haben.",
-        "creationSuccess": "Ihr API-Schlüssel wurde erstellt.",
+        "scopesHelp": "Du kannst nur Rechte vergeben, die du selbst hast.",
+        "creationSuccess": "Dein API-Schlüssel wurde erstellt.",
         "copy": "Schlüssel kopieren",
         "copied": "Schlüssel kopiert",
-        "tokenWarning": "Kopieren Sie den Schlüssel jetzt. Er wird nur einmal angezeigt und lässt sich nicht erneut abrufen – wenn er verloren geht, erstellen Sie einen neuen.",
+        "tokenWarning": "Kopiere den Schlüssel jetzt. Er wird nur einmal angezeigt und lässt sich nicht erneut abrufen – wenn er verloren geht, erstelle einen neuen.",
         "revokeToken": "API-Schlüssel widerrufen",
         "revokeTokenText": "«{{name}}» wirklich widerrufen? Alles, was diesen Schlüssel nutzt, funktioniert sofort nicht mehr.",
         "cancel": "Abbrechen",
         "confirm": "Widerrufen",
-        "noScopes": "Wähle mindestens eine Berechtigung.",
         "expiresAt": "Läuft ab",
         "expiresAtHelp": "Höchstens drei Jahre ab heute.",
         "expiresInThePast": "Dieses Datum liegt in der Vergangenheit.",
@@ -6336,7 +6497,6 @@
         "in90Days": "90 Tage",
         "inAYear": "Ein Jahr",
         "in3Years": "3 Jahre",
-        "expiresRequired": "Wähle ein Datum. Ein Schlüssel muss ablaufen.",
         "expiresTooLate": "Ein Schlüssel darf nicht länger als drei Jahre gültig sein.",
         "longLivedWarning": "Ein Schlüssel mit mehr als einem Jahr Laufzeit ist nicht empfohlen. Je länger er existiert, desto länger funktioniert er auch, wenn er abhandenkommt."
       }

@@ -14,6 +14,7 @@ import { Route as SplatRouteImport } from './routes/$'
 import { Route as SlugRouteImport } from './routes/$slug'
 import { Route as AboRouteImport } from './routes/abo'
 import { Route as AtomDotxmlRouteImport } from './routes/atom[.]xml'
+import { Route as ConfirmEmailRouteImport } from './routes/confirm-email'
 import { Route as FeedDotjsonRouteImport } from './routes/feed[.]json'
 import { Route as GeschenkaboRouteImport } from './routes/geschenkabo'
 import { Route as LlmsDottxtRouteImport } from './routes/llms[.]txt'
@@ -67,6 +68,11 @@ const AboRoute = AboRouteImport.update({
 const AtomDotxmlRoute = AtomDotxmlRouteImport.update({
   id: '/atom.xml',
   path: '/atom.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ConfirmEmailRoute = ConfirmEmailRouteImport.update({
+  id: '/confirm-email',
+  path: '/confirm-email',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FeedDotjsonRoute = FeedDotjsonRouteImport.update({
@@ -223,6 +229,7 @@ export interface FileRoutesByFullPath {
   '/$slug': typeof SlugRoute
   '/abo': typeof AboRoute
   '/atom.xml': typeof AtomDotxmlRoute
+  '/confirm-email': typeof ConfirmEmailRoute
   '/feed.json': typeof FeedDotjsonRoute
   '/geschenkabo': typeof GeschenkaboRoute
   '/llms.txt': typeof LlmsDottxtRoute
@@ -259,6 +266,7 @@ export interface FileRoutesByTo {
   '/$slug': typeof SlugRoute
   '/abo': typeof AboRoute
   '/atom.xml': typeof AtomDotxmlRoute
+  '/confirm-email': typeof ConfirmEmailRoute
   '/feed.json': typeof FeedDotjsonRoute
   '/geschenkabo': typeof GeschenkaboRoute
   '/llms.txt': typeof LlmsDottxtRoute
@@ -296,6 +304,7 @@ export interface FileRoutesById {
   '/$slug': typeof SlugRoute
   '/abo': typeof AboRoute
   '/atom.xml': typeof AtomDotxmlRoute
+  '/confirm-email': typeof ConfirmEmailRoute
   '/feed.json': typeof FeedDotjsonRoute
   '/geschenkabo': typeof GeschenkaboRoute
   '/llms.txt': typeof LlmsDottxtRoute
@@ -334,6 +343,7 @@ export interface FileRouteTypes {
     | '/$slug'
     | '/abo'
     | '/atom.xml'
+    | '/confirm-email'
     | '/feed.json'
     | '/geschenkabo'
     | '/llms.txt'
@@ -370,6 +380,7 @@ export interface FileRouteTypes {
     | '/$slug'
     | '/abo'
     | '/atom.xml'
+    | '/confirm-email'
     | '/feed.json'
     | '/geschenkabo'
     | '/llms.txt'
@@ -406,6 +417,7 @@ export interface FileRouteTypes {
     | '/$slug'
     | '/abo'
     | '/atom.xml'
+    | '/confirm-email'
     | '/feed.json'
     | '/geschenkabo'
     | '/llms.txt'
@@ -443,6 +455,7 @@ export interface RootRouteChildren {
   SlugRoute: typeof SlugRoute
   AboRoute: typeof AboRoute
   AtomDotxmlRoute: typeof AtomDotxmlRoute
+  ConfirmEmailRoute: typeof ConfirmEmailRoute
   FeedDotjsonRoute: typeof FeedDotjsonRoute
   GeschenkaboRoute: typeof GeschenkaboRoute
   LlmsDottxtRoute: typeof LlmsDottxtRoute
@@ -509,6 +522,13 @@ declare module '@tanstack/react-router' {
       path: '/atom.xml'
       fullPath: '/atom.xml'
       preLoaderRoute: typeof AtomDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/confirm-email': {
+      id: '/confirm-email'
+      path: '/confirm-email'
+      fullPath: '/confirm-email'
+      preLoaderRoute: typeof ConfirmEmailRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/feed.json': {
@@ -723,6 +743,7 @@ const rootRouteChildren: RootRouteChildren = {
   SlugRoute: SlugRoute,
   AboRoute: AboRoute,
   AtomDotxmlRoute: AtomDotxmlRoute,
+  ConfirmEmailRoute: ConfirmEmailRoute,
   FeedDotjsonRoute: FeedDotjsonRoute,
   GeschenkaboRoute: GeschenkaboRoute,
   LlmsDottxtRoute: LlmsDottxtRoute,

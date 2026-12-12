@@ -5,12 +5,30 @@ import {
   UserEvent,
 } from '@prisma/client';
 import { BaseMailProvider } from './mail-provider/base-mail-provider';
+import {
+  MailProviderTransientError,
+  SendMailProps,
+  SendMailResult,
+} from './mail-provider/mail-provider.interface';
 
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { MailController, MailControllerConfig } from './mail.controller';
 import { NamespacedCache } from '@wepublish/kv-ttl-cache/api';
 import { SecretCrypto } from '@wepublish/settings/api';
 import { composeMail, MailTemplateContent } from './mail-renderer';
+import {
+  matchesPlaceholderEmail,
+  parsePlaceholderEmailPatterns,
+  PLACEHOLDER_EMAIL_PATTERNS_SETTING,
+} from '@wepublish/utils/api';
+import {
+  BuildMailDataOptions,
+  EMPTY_PURL_DATA,
+  MailData,
+  PurlProvider,
+  SAMPLE_PURL_DATA,
+  sanitizeRecipient,
+} from './mail-data';
 import { EmailQualityRecorder } from './email-quality-recorder';
 import { LetterSender } from './letter-sender';
 import { requireTemplateVariant } from './template-variant';
@@ -37,6 +55,12 @@ export interface SendComposedMailProps {
    * `withAttachments` is off: that switch only concerns the template.
    */
   readonly attachments?: MailAttachment[];
+  /**
+   * Try again when the provider fails for a moment. Only for senders nobody
+   * waits on (the nightly run): the retries take over a minute, longer than
+   * a request may last.
+   */
+  readonly retryTransient?: boolean;
 }
 
 export interface SendComposedContentProps {
@@ -134,12 +158,24 @@ export interface MailContextProps {
   readonly prisma: PrismaClient;
   readonly kv: NamespacedCache;
   readonly jwtGenerator: (userId: string) => Promise<string>;
+  readonly purlProvider?: PurlProvider;
   readonly emailQualityRecorder?: EmailQualityRecorder;
   /** Prints automated mails for users in letter mode; absent without letters. */
   readonly letterSender?: LetterSender;
   /** Renders the documents attached to templates; absent without letters. */
   readonly attachmentRenderer?: MailAttachmentRenderer;
+  /**
+   * The waits before each new attempt when the provider fails for a moment
+   * ({@link MailProviderTransientError}); one attempt more than waits.
+   */
+  readonly sendRetryDelaysMs?: readonly number[];
 }
+
+/**
+ * About a minute in all: long enough for a provider hiccup or a rate limit to
+ * pass, short enough that a real outage still stops the run soon.
+ */
+const SEND_RETRY_DELAYS_MS = [5_000, 15_000, 45_000];
 
 @Injectable()
 export class MailContext implements MailContextInterface {
@@ -147,18 +183,88 @@ export class MailContext implements MailContextInterface {
   prisma: PrismaClient;
   kv: NamespacedCache;
   jwtGenerator: (userId: string) => Promise<string>;
+  purlProvider?: PurlProvider;
   emailQualityRecorder?: EmailQualityRecorder;
   letterSender?: LetterSender;
   attachmentRenderer?: MailAttachmentRenderer;
+  private readonly sendRetryDelaysMs: readonly number[];
+  private readonly logger = new Logger('MailContext');
 
   constructor(props: MailContextProps) {
     this.mailProvider = props.mailProvider;
     this.prisma = props.prisma;
     this.kv = props.kv;
     this.jwtGenerator = props.jwtGenerator;
+    this.purlProvider = props.purlProvider;
     this.emailQualityRecorder = props.emailQualityRecorder;
     this.letterSender = props.letterSender;
     this.attachmentRenderer = props.attachmentRenderer;
+    this.sendRetryDelaysMs = props.sendRetryDelaysMs ?? SEND_RETRY_DELAYS_MS;
+  }
+
+  async buildMailData({
+    recipient,
+    optionalData,
+    jwtOverride,
+    mode,
+    purlOrigin = 'mail',
+    mintJwt = true,
+    mintPurl = true,
+  }: BuildMailDataOptions): Promise<MailData> {
+    const user = sanitizeRecipient(recipient) as Record<string, unknown> & {
+      id: string;
+    };
+    const jwt =
+      jwtOverride ?? (mintJwt ? await this.jwtGenerator(user.id) : '');
+
+    let purl = SAMPLE_PURL_DATA;
+
+    if (mode === 'send') {
+      if (!mintPurl) {
+        purl = EMPTY_PURL_DATA;
+      } else if (this.purlProvider) {
+        purl = await this.purlProvider.purlFor(user.id, purlOrigin);
+      } else {
+        this.logger.warn(
+          'No PurlProvider configured; {{purl}} placeholders render empty.'
+        );
+        purl = EMPTY_PURL_DATA;
+      }
+    }
+
+    return {
+      user,
+      optional: optionalData,
+      jwt,
+      currentDate: new Date(),
+      ...purl,
+    };
+  }
+
+  async getPlaceholderEmailPatterns(): Promise<string[]> {
+    return this.kv.getOrLoadNs(
+      'placeholder-email',
+      'patterns',
+      async () => {
+        const setting = await this.prisma.setting.findUnique({
+          where: { name: PLACEHOLDER_EMAIL_PATTERNS_SETTING },
+        });
+
+        return parsePlaceholderEmailPatterns(setting?.value);
+      },
+      60
+    );
+  }
+
+  async isPlaceholderEmail(email: string | null | undefined): Promise<boolean> {
+    if (!email) {
+      return false;
+    }
+
+    return matchesPlaceholderEmail(
+      email,
+      await this.getPlaceholderEmailPatterns()
+    );
   }
 
   async sendMail(
@@ -187,6 +293,7 @@ export class MailContext implements MailContextInterface {
     mailLogID,
     withAttachments = true,
     attachments: extraAttachments = [],
+    retryTransient = false,
   }: SendComposedMailProps): Promise<{
     subject: string;
     providerMessageID?: string;
@@ -213,22 +320,29 @@ export class MailContext implements MailContextInterface {
     const attachments = [
       ...(await this.renderAttachments(
         withAttachments ?
-          await loadAttachmentIds(this.prisma as PrismaClient, mailTemplateId)
+          await loadAttachmentIds(
+            this.prisma as PrismaClient,
+            mailTemplateId,
+            MailChannel.mail
+          )
         : [],
         data
       )),
       ...extraAttachments,
     ];
 
-    const result = await this.mailProvider.sendMail({
-      mailLogID,
-      recipient,
-      replyToAddress: config?.replyToAddress ?? config?.fromAddress ?? '',
-      subject: composed.subject,
-      message: composed.message,
-      messageHtml: composed.messageHtml,
-      ...(attachments.length ? { attachments } : {}),
-    });
+    const result = await this.sendWithRetry(
+      {
+        mailLogID,
+        recipient,
+        replyToAddress: config?.replyToAddress ?? config?.fromAddress ?? '',
+        subject: composed.subject,
+        message: composed.message,
+        messageHtml: composed.messageHtml,
+        ...(attachments.length ? { attachments } : {}),
+      },
+      retryTransient ? this.sendRetryDelaysMs : []
+    );
 
     return {
       subject: composed.subject,
@@ -271,6 +385,39 @@ export class MailContext implements MailContextInterface {
     });
 
     return { providerMessageID: result?.providerMessageID };
+  }
+
+  /**
+   * Sends through the provider and tries again after each of `delaysMs` when
+   * it fails for a moment, so one hiccup does not stop a run of many mails
+   * (the nightly renewals). Any other error, a refused recipient included,
+   * goes straight to the caller. A send that timed out may have been taken
+   * after all; that rare duplicate is the price of not leaving the remaining
+   * mails until the next night.
+   */
+  private async sendWithRetry(
+    props: SendMailProps,
+    delaysMs: readonly number[]
+  ): Promise<SendMailResult> {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await this.mailProvider.sendMail(props);
+      } catch (error) {
+        const delay = delaysMs[attempt];
+
+        if (
+          !(error instanceof MailProviderTransientError) ||
+          delay === undefined
+        ) {
+          throw error;
+        }
+
+        this.logger.warn(
+          `Mail to ${props.recipient} failed for a moment, trying again in ${delay / 1000} s: ${error.message}`
+        );
+        await new Promise(resolve => setTimeout(resolve, delay));
+      }
+    }
   }
 
   private async renderAttachments(

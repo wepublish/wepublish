@@ -23,6 +23,7 @@ export * from './articles';
 export * from './authors';
 export * from './content';
 export * from './events';
+export * from './json-ld';
 export * from './misc';
 export * from './search';
 export * from './shared';

@@ -103,10 +103,44 @@ describe('useCreateForm', () => {
   });
 });
 
+describe('collab on create', () => {
+  it('has no collab option', () => {
+    useCreateForm(consentView, {
+      title: 'demo.title',
+      // @ts-expect-error create forms are not collaborative
+      collab: { resource: 'consent' },
+      save: async () => 'id',
+    });
+  });
+});
+
 describe('useEditForm', () => {
   it('loads a fragment with extra keys', () => {
     useEditForm(consentView, {
       title: 'demo.title',
+      collab: { resource: 'consent', id: storedConsent.id },
+      load: async () => storedConsent,
+      save: async () => undefined,
+    });
+  });
+
+  it('needs a collab room from the registry, or false', () => {
+    // @ts-expect-error collab is required
+    useEditForm(consentView, {
+      title: 'demo.title',
+      load: async () => storedConsent,
+      save: async () => undefined,
+    });
+    useEditForm(consentView, {
+      title: 'demo.title',
+      // @ts-expect-error the resource must be in CollabResources
+      collab: { resource: 'nope', id: '1' },
+      load: async () => storedConsent,
+      save: async () => undefined,
+    });
+    useEditForm(consentView, {
+      title: 'demo.title',
+      collab: false,
       load: async () => storedConsent,
       save: async () => undefined,
     });
@@ -115,6 +149,7 @@ describe('useEditForm', () => {
   it('rejects a loader of the wrong shape', () => {
     useEditForm(consentView, {
       title: 'demo.title',
+      collab: false,
       // @ts-expect-error name is a string
       load: async () => ({ name: 1 }),
       save: async () => undefined,
@@ -126,6 +161,7 @@ describe('useSingletonForm', () => {
   it('names the changed keys of enum-keyed schemas', () => {
     useSingletonForm(settingsView, {
       title: 'demo.title',
+      collab: { resource: 'settings' },
       load: async () => ({}),
       save: async (values, { changedKeys, form }) => {
         expectTypeOf(changedKeys).toEqualTypeOf<

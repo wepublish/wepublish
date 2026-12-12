@@ -37,9 +37,15 @@ describe('routes without an SEO component', () => {
    * title would come first in <head> and win, since browsers take the first.
    */
   it('/a/tag/$tag leaves the title to TagSEO', () => {
-    const head = (Tag.options as { head?: () => { meta?: object[] } }).head;
+    const head = (
+      Tag.options as { head?: (ctx: object) => { meta?: object[] } }
+    ).head;
+    const ctx = {
+      match: { context: { apolloClient: { readQuery: () => null } } },
+      params: { tag: 'energie' },
+    };
 
-    expect(head?.().meta ?? []).not.toContainEqual(
+    expect(head?.(ctx).meta ?? []).not.toContainEqual(
       expect.objectContaining({ title: expect.anything() })
     );
   });

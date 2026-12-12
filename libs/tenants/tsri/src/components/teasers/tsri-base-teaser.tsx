@@ -7,6 +7,7 @@ import {
   TeaserFullsizeImage,
 } from './teaser-fullsize-image';
 import { isTeaserHeroTeaser, TeaserHeroTeaser } from './teaser-hero-teaser';
+import { isTeaserImageOnly, TeaserImageOnly } from './teaser-image-only';
 import { isTeaserMoreAbout, TeaserMoreAbout } from './teaser-more-about';
 import { isTeaserNoImage, TeaserNoImage } from './teaser-no-image';
 import {
@@ -43,26 +44,7 @@ import {
   TeaserTwoRowAuthor,
 } from './teaser-two-row-author';
 
-export enum TsriTeaserType {
-  CompactNews = 'T_CompactNews',
-  DailyBriefing = 'SB_DailyBriefing',
-  FullsizeImage = 'T_FullsizeImage',
-  MoreAbout = 'T_MoreAbout',
-  TopicMeta = 'T_TopicMeta',
-  NoImage = 'T_NoImage',
-  NoImageAltColor = 'T_NoImageAltColor',
-  TwoColAuthor = 'T_TwoColAuthor',
-  TwoCol = 'T_TwoCol',
-  TwoColNoMeta = 'T_TwoColNoMeta',
-  TwoColAltColor = 'T_TwoColAltColor',
-  TwoRowAuthor = 'T_TwoRowAuthor',
-  TwoRow = 'T_TwoRow',
-  HeroTeaser = 'T_HeroTeaser',
-  Default = 'TsriTeaser',
-  Events = 'SB_Events',
-  ShopProducts = 'SB_ShopProducts',
-  TsriLove = 'SB_TsriLove',
-}
+export { TsriTeaserType } from './tsri-teaser-type';
 
 export const TsriBaseTeaser = cond([
   [isTeaserCompactNews, props => <TeaserCompactNews {...props} />],
@@ -71,6 +53,7 @@ export const TsriBaseTeaser = cond([
   [isTeaserEvents, props => <TeaserEvents {...props} />],
   [isTeaserHeroTeaser, props => <TeaserHeroTeaser {...props} />],
   [isTeaserFullsizeImage, props => <TeaserFullsizeImage {...props} />],
+  [isTeaserImageOnly, props => <TeaserImageOnly {...props} />],
   [isTeaserNoImage, props => <TeaserNoImage {...props} />],
   [isTeaserNoImageAltColor, props => <TeaserNoImageAltColor {...props} />],
   [isTeaserTopicMeta, props => <TeaserTopicMeta {...props} />],

@@ -3,9 +3,6 @@ import styled from '@emotion/styled';
 import {
   Alert,
   Button,
-  Card,
-  CardContent,
-  CardHeader,
   Dialog,
   DialogActions,
   DialogContent,
@@ -315,7 +312,6 @@ export const invoiceColumns = ({
 };
 
 export interface InvoiceListPanelProps {
-  id?: string;
   invoices?: InvoiceFragment[];
   disabled?: boolean;
   onClose?(): void;
@@ -324,7 +320,6 @@ export interface InvoiceListPanelProps {
 }
 
 function InvoiceListPanel({
-  id,
   invoices,
   disabled,
   onInvoicePaid,
@@ -392,37 +387,23 @@ function InvoiceListPanel({
     onInvoicePaid();
   }
 
-  const panelTitle = t('invoice.panel.invoiceHistory');
-
   if (!invoices?.length) {
-    return (
-      <Card id={id}>
-        <CardHeader title={panelTitle} />
-
-        <CardContent>
-          <Alert severity="info">{t('invoice.panel.noInvoices')}</Alert>
-        </CardContent>
-      </Card>
-    );
+    return <Alert severity="info">{t('invoice.panel.noInvoices')}</Alert>;
   }
 
   return (
-    <Card id={id}>
-      <CardHeader title={panelTitle} />
-
-      <CardContent>
-        <DataTable
-          data={sortedInvoices}
-          sortable={['dueAt']}
-          sortColumn="dueAt"
-          sortOrder={sortType}
-          onSort={(_column, order) => setSortType(order)}
-          getRowId={row => row.id}
-          storageKey="invoices"
-          exportRows={() => sortedInvoices}
-          columns={columns}
-        />
-      </CardContent>
+    <>
+      <DataTable
+        data={sortedInvoices}
+        sortable={['dueAt']}
+        sortColumn="dueAt"
+        sortOrder={sortType}
+        onSort={(_column, order) => setSortType(order)}
+        getRowId={row => row.id}
+        storageKey="invoices"
+        exportRows={() => sortedInvoices}
+        columns={columns}
+      />
 
       <Dialog
         open={!!invoiceToPay}
@@ -445,7 +426,7 @@ function InvoiceListPanel({
       </Dialog>
 
       {actionMailDialog}
-    </Card>
+    </>
   );
 }
 const CheckedPermissionComponent = createCheckedPermissionComponent([

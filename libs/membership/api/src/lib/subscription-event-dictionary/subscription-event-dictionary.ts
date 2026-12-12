@@ -175,6 +175,8 @@ export class SubscriptionEventDictionary {
             daysAwayFromEnding: int.daysAwayFromEnding,
             mailTemplateId: int.mailTemplate ? int.mailTemplate.id : null,
             sendAsLetter: int.sendAsLetter,
+            mailRepeatDays: int.mailRepeatDays ?? null,
+            letterRepeatDays: int.letterRepeatDays ?? null,
           })),
         };
       });

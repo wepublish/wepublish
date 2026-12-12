@@ -10,7 +10,11 @@ import {
   type FormRuntime,
   type LoadStatus,
 } from './form-runtime';
-import type { FormConfig, FormProps } from './form-types';
+import {
+  SUBMIT_CANCELLED,
+  type FormConfig,
+  type FormProps,
+} from './form-types';
 import type { OverrideMap } from './overrides';
 import { SERVER_ERROR_PATH, setFieldError } from './set-field-error';
 import { snapshotValues } from './snapshot-values';
@@ -100,7 +104,9 @@ export function createFormComponent<C extends ComponentMap, I extends string>(
       submitted: FormValues<S>
     ) => {
       try {
-        await props.onSubmit(values, { intent });
+        if ((await props.onSubmit(values, { intent })) === SUBMIT_CANCELLED) {
+          return;
+        }
       } catch (error) {
         setFieldError(
           form,
@@ -114,6 +120,7 @@ export function createFormComponent<C extends ComponentMap, I extends string>(
 
       if (!hasErrors(form.getErrors())) {
         form.resetDefaultValues(submitted);
+        props.onSaved?.(submitted);
       }
     };
 

@@ -26,6 +26,8 @@ import type {
   SchemaDefaultValue,
 } from './value-types';
 
+export const SUBMIT_CANCELLED = Symbol('submit cancelled');
+
 export type Translate = (
   key: string,
   params?: Record<string, unknown>
@@ -52,6 +54,7 @@ export type SchemaForm<S extends AnyFormSchema> = {
   loadError: unknown;
   reloading: boolean;
   retry: () => void;
+  loadDefaults: () => Promise<FormValues<S>>;
 };
 
 export type FormDefaultValues<S extends AnyFormSchema> = Extract<
@@ -81,6 +84,7 @@ export type FormProps<
   form: SchemaForm<S>;
   onSubmit: (values: FormOutput<S>, context: SubmitContext<I>) => unknown;
   onInvalid?: (errors: FieldErrors<FormValues<S>>) => void;
+  onSaved?: (submitted: FormValues<S>) => void;
   disabled?: boolean;
   warnOnUnsavedChanges?: boolean;
   as?: ElementType;

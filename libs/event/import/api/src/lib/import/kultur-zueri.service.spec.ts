@@ -1,5 +1,5 @@
-import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Test, TestingModule } from '@nestjs/testing';
+import { NamespacedCacheTestingModule } from '@wepublish/kv-ttl-cache/api/testing';
 import { EventStatus, PrismaClient } from '@prisma/client';
 import { ImageFetcherService, MediaAdapter } from '@wepublish/image/api';
 import { KulturZueriService } from './kultur-zueri.service';
@@ -28,19 +28,13 @@ describe('KulturZueriService', () => {
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
+      imports: [NamespacedCacheTestingModule.forRoot()],
       providers: [
         KulturZueriService,
         {
           provide: KulturagendaParser,
           useValue: {
             fetchAndParseKulturagenda: async () => [mockedEvent],
-          },
-        },
-        {
-          provide: CACHE_MANAGER,
-          useValue: {
-            get: vi.fn(),
-            set: vi.fn(),
           },
         },
         {

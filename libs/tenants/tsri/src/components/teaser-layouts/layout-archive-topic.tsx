@@ -7,7 +7,7 @@ import {
 } from '@wepublish/website/builder';
 import { allPass } from 'ramda';
 
-import { TsriTeaserType } from '../teasers/tsri-base-teaser';
+import { TsriTeaserType } from '../teasers/tsri-teaser-type';
 import { TsriLayoutType } from './tsri-layout';
 
 export const TeaserSlotsArchiveTopicWrapper = styled('div')`

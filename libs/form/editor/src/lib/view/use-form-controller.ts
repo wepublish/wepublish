@@ -1,5 +1,6 @@
 import {
   getChangedValues,
+  SUBMIT_CANCELLED,
   type AnyFormSchema,
   type FieldsProp,
   type FormDefaultValues,
@@ -8,14 +9,17 @@ import {
   type SchemaForm,
   type TopLevelKey,
 } from '@wepublish/form/core';
+import { CollabResources } from '@wepublish/permissions';
 import { enqueueSnackbar, useHasPermission } from '@wepublish/ui/editor';
 import { useState, type ComponentType, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 
+import type { CollabRoom } from '../collab/use-collaboration';
 import type { EditorComponents } from '../components';
 import { editorForm, type SubmitContext } from '../editor-form';
 import type { FormMode, FormPaths, FormView, ViewFields } from './form-view';
+import { isSaveCancelled } from './save-cancelled';
 import {
   applyRule,
   hasFieldErrors,
@@ -68,13 +72,18 @@ export type CreateFormOptions<S extends AnyFormSchema> =
   ControllerOptions<S> & {
     readonly paths?: FormPaths;
     readonly defaultValues?: FormDefaultValues<S>;
+    readonly submitLabel?: string;
+    readonly result?: ReactNode;
     readonly save: (
       values: FormOutput<S>,
       context: SaveContext<S>
     ) => Promise<string | null | undefined>;
   };
 
+export type CollabOption = CollabRoom | false;
+
 export type EditFormOptions<S extends AnyFormSchema> = ControllerOptions<S> & {
+  readonly collab: CollabOption;
   readonly paths?: FormPaths;
   readonly load: () => Promise<FormDefaultValues<S>>;
   readonly save: (
@@ -85,6 +94,7 @@ export type EditFormOptions<S extends AnyFormSchema> = ControllerOptions<S> & {
 
 export type SingletonFormOptions<S extends AnyFormSchema> =
   ControllerOptions<S> & {
+    readonly collab: CollabOption;
     readonly closePath?: string;
     readonly load: () => Promise<FormDefaultValues<S>>;
     readonly save: (
@@ -110,7 +120,7 @@ export type FormController<S extends AnyFormSchema> = {
   readonly onSubmit: (
     values: FormOutput<S>,
     context: SubmitContext
-  ) => Promise<void>;
+  ) => Promise<unknown>;
   readonly onInvalid: () => void;
   readonly fields: ViewFields<S>;
   readonly title: string;
@@ -118,14 +128,20 @@ export type FormController<S extends AnyFormSchema> = {
     ((values: FormValues<S>) => Record<string, unknown>) | undefined;
   readonly subtitle: ReactNode;
   readonly readOnly: boolean;
+  readonly collab: CollabOption;
   readonly closePath: string | undefined;
   readonly confirmation: FormConfirmation<S> | undefined;
   readonly headerActions: ReactNode;
+  readonly submitLabel: string | undefined;
+  readonly result: ReactNode;
 };
 
 type SharedOptions<S extends AnyFormSchema> = ControllerOptions<S> & {
+  readonly collab?: CollabOption;
   readonly paths?: FormPaths;
   readonly closePath?: string;
+  readonly submitLabel?: string;
+  readonly result?: ReactNode;
   readonly save: (
     values: FormOutput<S>,
     context: SaveContext<S>
@@ -173,10 +189,15 @@ export function useSingletonForm<S extends AnyFormSchema>(
   return useFormController(view, 'singleton', handle, options);
 }
 
-function requirePaths(paths: FormPaths | undefined, mode: FormMode) {
+function requirePaths(
+  paths: FormPaths | undefined,
+  mode: FormMode,
+  staying: boolean
+) {
   if (
     paths === undefined &&
     mode !== 'singleton' &&
+    !staying &&
     process.env.NODE_ENV !== 'production'
   ) {
     throw new Error(
@@ -193,17 +214,21 @@ function useFormController<S extends AnyFormSchema>(
 ): FormController<S> {
   const navigate = useNavigate();
   const { t } = useTranslation();
-  const permitted = useHasPermission(
-    options.writePermissions ?? NO_PERMISSIONS
-  );
+  const collab = options.collab ?? false;
+  const writePermissions =
+    options.writePermissions ??
+    (collab === false ? undefined : (
+      CollabResources[collab.resource].write.map(({ id }) => id)
+    ));
+  const permitted = useHasPermission(writePermissions ?? NO_PERMISSIONS);
   const [pending, setPending] = useState<PendingConfirmation | null>(null);
   const paths = options.paths ?? view.paths;
+  const staying = options.submitLabel !== undefined;
 
-  requirePaths(paths, mode);
+  requirePaths(paths, mode, staying);
 
   const readOnly =
-    options.readOnly === true ||
-    (options.writePermissions !== undefined && !permitted);
+    options.readOnly === true || (writePermissions !== undefined && !permitted);
 
   const onSubmit = async (values: FormOutput<S>, { intent }: SubmitContext) => {
     const changed = getChangedValues(handle.form);
@@ -219,6 +244,10 @@ function useFormController<S extends AnyFormSchema>(
       });
     } catch (error) {
       setPending(null);
+
+      if (isSaveCancelled(error)) {
+        return SUBMIT_CANCELLED;
+      }
 
       const rule = matchingRule(view.serverErrors, mode, error);
 
@@ -246,7 +275,8 @@ function useFormController<S extends AnyFormSchema>(
       );
     }
 
-    const destination = destinationAfterSave(mode, intent, paths, saved);
+    const destination =
+      staying ? undefined : destinationAfterSave(mode, intent, paths, saved);
 
     if (destination !== undefined) {
       navigate(destination);
@@ -264,6 +294,7 @@ function useFormController<S extends AnyFormSchema>(
     titleParams: options.titleParams,
     subtitle: options.subtitle,
     readOnly,
+    collab,
     closePath:
       mode === 'singleton' ? options.closePath
       : paths === undefined ? undefined
@@ -279,6 +310,8 @@ function useFormController<S extends AnyFormSchema>(
           close: () => setPending(null),
         },
     headerActions: options.headerActions,
+    submitLabel: options.submitLabel,
+    result: options.result,
   };
 }
 

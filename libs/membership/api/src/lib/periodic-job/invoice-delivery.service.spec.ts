@@ -1,5 +1,6 @@
 import {
   MailChannel,
+  MailLogState,
   PaymentPeriodicity,
   PaymentState,
   PrismaClient,
@@ -8,6 +9,7 @@ import {
 } from '@prisma/client';
 import { MailContext, MailProviderRecipientError } from '@wepublish/mail/api';
 import { PaymentsService } from '@wepublish/payment/api';
+import { Action } from '../subscription-event-dictionary/subscription-event-dictionary.type';
 import { InvoiceDeliveryService } from './invoice-delivery.service';
 
 const user = { id: 'user-1', email: 'jane@example.com' } as User;
@@ -70,7 +72,12 @@ function setup({ letters = false }: { letters?: boolean } = {}) {
     subscriptionPeriod: { deleteMany: vi.fn() },
     invoiceItem: { deleteMany: vi.fn() },
     invoice: { delete: vi.fn() },
-    mailLog: { count: vi.fn(async () => 0), create: vi.fn() },
+    mailLog: {
+      count: vi.fn(async () => 0),
+      create: vi.fn(),
+      findFirst: vi.fn(async (): Promise<unknown> => null),
+    },
+    mailTemplate: { findUnique: vi.fn(async () => null) },
     userDeliveryPreference: {
       findUnique: vi.fn(async () =>
         letters ? { channel: MailChannel.letter } : null
@@ -93,6 +100,11 @@ function setup({ letters = false }: { letters?: boolean } = {}) {
     mailProvider: { id: 'fakeMail' },
     jwtGenerator: vi.fn(async () => 'jwt-1'),
     sendComposedMail: vi.fn(async () => ({ subject: 'S' })),
+    isPlaceholderEmail: vi.fn(async () => false),
+    purlProvider: {
+      purlFor: vi.fn(async () => ({ purl: '', purlCode: '', purlQr: '' })),
+    },
+    buildMailData: MailContext.prototype.buildMailData,
     letterSender,
   };
   const payments = {
@@ -131,6 +143,16 @@ describe('InvoiceDeliveryService.deliverRenewal', () => {
       subscription: { connect: { id: 'sub-1' } },
       invoice: { connect: { id: 'inv-1' } },
     });
+  });
+
+  it('sends the invoice-creation mail only once, the editor is waiting for it', async () => {
+    const { service, mailContext } = setup();
+
+    await service.deliverRenewal(subscription, invoice);
+
+    expect(mailContext.sendComposedMail).toHaveBeenCalledWith(
+      expect.objectContaining({ retryTransient: false })
+    );
   });
 
   it('prints the invoice after the letter for a reader in letter mode', async () => {
@@ -359,5 +381,154 @@ describe('InvoiceDeliveryService.deliverRenewal', () => {
       'No invoice creation found'
     );
     expect(provider.createRemoteInvoice).not.toHaveBeenCalled();
+  });
+});
+
+describe('InvoiceDeliveryService.isRepeatDue', () => {
+  const tonight = new Date(2026, 11, 20);
+  const daysAgo = (days: number) => ({
+    // The night job runs at three.
+    sentDate: new Date(2026, 11, 20 - days, 3),
+  });
+  const failed = (repeat: Partial<Action> = {}): Action => ({
+    type: SubscriptionEvent.RENEWAL_FAILED,
+    daysAwayFromEnding: null,
+    mailTemplateId: 'mt-failed',
+    sendAsLetter: true,
+    mailRepeatDays: 1,
+    letterRepeatDays: null,
+    ...repeat,
+  });
+
+  it('is due while nothing went out for the invoice yet', async () => {
+    const { service, prisma } = setup();
+
+    await expect(
+      service.isRepeatDue(
+        failed({ mailRepeatDays: null }),
+        user,
+        'inv-1',
+        tonight
+      )
+    ).resolves.toBe(true);
+
+    expect(prisma.mailLog.findFirst).toHaveBeenCalledWith({
+      where: {
+        invoiceId: 'inv-1',
+        mailTemplateId: 'mt-failed',
+        state: {
+          notIn: [
+            MailLogState.rejected,
+            MailLogState.deferred,
+            MailLogState.canceled,
+          ],
+        },
+      },
+      orderBy: { sentDate: 'desc' },
+    });
+  });
+
+  it('is due every night at one day, as it always was', async () => {
+    const { service, prisma } = setup();
+    prisma.mailLog.findFirst.mockResolvedValue(daysAgo(1));
+
+    await expect(
+      service.isRepeatDue(failed(), user, 'inv-1', tonight)
+    ).resolves.toBe(true);
+  });
+
+  it.each([
+    [3, false],
+    [6, false],
+    [7, true],
+    [9, true],
+  ])(
+    'at every 7 days and %s days after the last one, due is %s',
+    async (days, due) => {
+      const { service, prisma } = setup();
+      prisma.mailLog.findFirst.mockResolvedValue(daysAgo(days));
+
+      await expect(
+        service.isRepeatDue(
+          failed({ mailRepeatDays: 7 }),
+          user,
+          'inv-1',
+          tonight
+        )
+      ).resolves.toBe(due);
+    }
+  );
+
+  it('is never due again when the message goes out once only', async () => {
+    const { service, prisma } = setup();
+    prisma.mailLog.findFirst.mockResolvedValue(daysAgo(200));
+
+    await expect(
+      service.isRepeatDue(
+        failed({ mailRepeatDays: null }),
+        user,
+        'inv-1',
+        tonight
+      )
+    ).resolves.toBe(false);
+  });
+
+  it('goes by the days of the letter for a reader in letter mode', async () => {
+    const { service, prisma } = setup({ letters: true });
+    prisma.mailLog.findFirst.mockResolvedValue(daysAgo(10));
+
+    await expect(
+      service.isRepeatDue(
+        failed({ mailRepeatDays: 1, letterRepeatDays: 14 }),
+        user,
+        'inv-1',
+        tonight
+      )
+    ).resolves.toBe(false);
+    await expect(
+      service.isRepeatDue(
+        failed({ mailRepeatDays: null, letterRepeatDays: 10 }),
+        user,
+        'inv-1',
+        tonight
+      )
+    ).resolves.toBe(true);
+  });
+
+  it('goes by the days of the email for a letter reader whose event is not printed', async () => {
+    const { service, prisma } = setup({ letters: true });
+    prisma.mailLog.findFirst.mockResolvedValue(daysAgo(1));
+
+    await expect(
+      service.isRepeatDue(
+        failed({ sendAsLetter: false, letterRepeatDays: 14 }),
+        user,
+        'inv-1',
+        tonight
+      )
+    ).resolves.toBe(true);
+  });
+
+  it('is not due on a night caught up later that lies before the last one sent', async () => {
+    const { service, prisma } = setup();
+    prisma.mailLog.findFirst.mockResolvedValue(daysAgo(-2));
+
+    await expect(
+      service.isRepeatDue(failed(), user, 'inv-1', tonight)
+    ).resolves.toBe(false);
+  });
+
+  it('has nothing to repeat without a template', async () => {
+    const { service, prisma } = setup();
+
+    await expect(
+      service.isRepeatDue(
+        failed({ mailTemplateId: null }),
+        user,
+        'inv-1',
+        tonight
+      )
+    ).resolves.toBe(false);
+    expect(prisma.mailLog.findFirst).not.toHaveBeenCalled();
   });
 });

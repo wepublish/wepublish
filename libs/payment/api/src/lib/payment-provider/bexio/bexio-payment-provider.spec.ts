@@ -12,6 +12,7 @@ import {
 } from '@wepublish/kv-ttl-cache/api/testing';
 import { CreatePaymentIntentProps } from '../payment-provider';
 import { BexioCountries } from './bexio-countries';
+import { BexioUnavailableError } from './bexio-timeout';
 import fetch from 'node-fetch';
 
 vi.mock('axios');
@@ -350,6 +351,87 @@ describe('BexioPaymentProvider', () => {
       );
     });
 
+    it('pauses the other bexio calls when bexio does not answer the user lookup', async () => {
+      const aborted = Object.assign(new Error('The user aborted a request.'), {
+        name: 'AbortError',
+      });
+      vi.mocked(fetch).mockImplementation((async () => {
+        throw aborted;
+      }) as never);
+
+      await bexioPaymentProvider.createInvoice(mockContact, mockInvoice, false);
+      vi.mocked(fetch).mockClear();
+
+      await expect(
+        bexioPaymentProvider.checkIntentStatus({
+          intentID: '7',
+          paymentID: 'p-7',
+        })
+      ).rejects.toBeInstanceOf(BexioUnavailableError);
+      expect(fetch).not.toHaveBeenCalled();
+    });
+
+    describe('with a template for recipients abroad', () => {
+      const templateOf = (call = 0) =>
+        mockBexioInvoiceCreate.mock.calls[call][0].template_slug;
+
+      beforeEach(async () => {
+        mockBexioInvoiceCreate.mockClear();
+        await testing.cache.setNs(
+          'settings:paymentprovider',
+          'bexio',
+          { ...bexioSettings, bexio_invoiceTemplateAbroad: 'template-abroad' },
+          60
+        );
+      });
+
+      // An invoice abroad carries no Swiss payment slip; its template has
+      // the bank details instead.
+      it('sets the invoice of a contact in another country in it, new or renewed', async () => {
+        const abroad = { ...mockContact, country_id: 3 };
+
+        await bexioPaymentProvider.createInvoice(abroad, mockInvoice, false);
+        await bexioPaymentProvider.createInvoice(abroad, mockInvoice, true);
+
+        expect(templateOf(0)).toBe('template-abroad');
+        expect(templateOf(1)).toBe('template-abroad');
+      });
+
+      it('keeps the usual templates for a contact in the integration’s country', async () => {
+        const atHome = { ...mockContact, country_id: 22 };
+
+        await bexioPaymentProvider.createInvoice(atHome, mockInvoice, false);
+        await bexioPaymentProvider.createInvoice(atHome, mockInvoice, true);
+
+        expect(templateOf(0)).toBe('template1');
+        expect(templateOf(1)).toBe('template2');
+      });
+
+      it('keeps the usual template for a contact without a country', async () => {
+        await bexioPaymentProvider.createInvoice(
+          mockContact,
+          mockInvoice,
+          true
+        );
+
+        expect(templateOf()).toBe('template2');
+      });
+    });
+
+    it('keeps the usual template abroad when there is none for it', async () => {
+      mockBexioInvoiceCreate.mockClear();
+
+      await bexioPaymentProvider.createInvoice(
+        { ...mockContact, country_id: 3 },
+        mockInvoice,
+        true
+      );
+
+      expect(mockBexioInvoiceCreate.mock.calls[0][0].template_slug).toBe(
+        'template2'
+      );
+    });
+
     it('emails the invoice to the test mailbox when the reader is on its domain', async () => {
       const env = process.env;
       process.env = { ...env, APP_ENVIRONMENT: 'review' };
@@ -650,6 +732,28 @@ describe('BexioPaymentProvider', () => {
       expect(res.state).toEqual('paid');
       expect(res.customerID).toEqual('321');
       expect(res.paymentID).toEqual('123');
+    });
+
+    it('does not wait for every open invoice once bexio did not answer', async () => {
+      const aborted = Object.assign(new Error('The user aborted a request.'), {
+        name: 'AbortError',
+      });
+      vi.mocked(fetch).mockRejectedValueOnce(aborted);
+      vi.mocked(fetch).mockClear();
+
+      await expect(
+        bexioPaymentProvider.checkIntentStatus({
+          intentID: '7',
+          paymentID: 'p-7',
+        })
+      ).rejects.toBe(aborted);
+      await expect(
+        bexioPaymentProvider.checkIntentStatus({
+          intentID: '8',
+          paymentID: 'p-8',
+        })
+      ).rejects.toBeInstanceOf(BexioUnavailableError);
+      expect(fetch).toHaveBeenCalledTimes(1);
     });
   });
 
