@@ -209,6 +209,7 @@ describe('WebhookAdminService', () => {
         createdById: 'editor',
         apiTokenId: null,
         failingSince: null,
+        notifyUserIds: [],
       });
       expect(JSON.stringify(await service.endpoint(endpoint.id))).not.toContain(
         secret
@@ -296,7 +297,10 @@ describe('WebhookAdminService', () => {
       expect(endpoint.eventTypes).toEqual(['article.published']);
     });
 
-    it('stops at twenty endpoints', async () => {
+    // Every Zap of an integration is an endpoint of its own.
+    it('stops at fifty endpoints', async () => {
+      expect(DEFAULT_MAX_ENDPOINTS).toBe(50);
+
       for (let count = 0; count < DEFAULT_MAX_ENDPOINTS; count++) {
         await create();
       }
@@ -1029,6 +1033,95 @@ describe('WebhookAdminService', () => {
       await expect(
         service.eventSamples('article.exploded', false, admin)
       ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('who is told when an endpoint stops sending', () => {
+    beforeEach(() => {
+      db.user.add({ id: 'second-admin', active: true, roleIDs: ['admin'] });
+      db.user.add({ id: 'former-admin', active: false, roleIDs: ['admin'] });
+    });
+
+    it('is nobody besides the creator unless chosen', async () => {
+      const { endpoint } = await create();
+
+      expect(endpoint.notifyUserIds).toEqual([]);
+    });
+
+    it('is whoever was chosen when the endpoint was created, each once', async () => {
+      const { endpoint } = await create({
+        notifyUserIds: ['second-admin', 'admin', 'second-admin'],
+      });
+
+      expect(endpoint.notifyUserIds).toEqual(['second-admin', 'admin']);
+      await expect(service.endpoint(endpoint.id)).resolves.toMatchObject({
+        notifyUserIds: ['second-admin', 'admin'],
+      });
+    });
+
+    it.each([
+      ['may not see webhooks', 'editor'],
+      ['is inactive', 'former-admin'],
+      ['does not exist', 'nobody'],
+    ])('refuses to choose someone who %s', async (_, userId) => {
+      await expect(create({ notifyUserIds: [userId] })).rejects.toThrow(
+        BadRequestException
+      );
+      await expect(service.endpoints()).resolves.toEqual([]);
+    });
+
+    it('can be changed later', async () => {
+      const { endpoint } = await create({ notifyUserIds: ['admin'] });
+
+      await expect(
+        service.updateEndpoint(
+          endpoint.id,
+          { notifyUserIds: ['second-admin'] },
+          admin
+        )
+      ).resolves.toMatchObject({ notifyUserIds: ['second-admin'] });
+
+      await expect(
+        service.updateEndpoint(endpoint.id, { notifyUserIds: [] }, admin)
+      ).resolves.toMatchObject({ notifyUserIds: [] });
+    });
+
+    it('stays as it is when a change does not mention it', async () => {
+      const { endpoint } = await create({ notifyUserIds: ['admin'] });
+
+      await expect(
+        service.updateEndpoint(endpoint.id, { description: 'CRM' }, admin)
+      ).resolves.toMatchObject({ notifyUserIds: ['admin'] });
+    });
+
+    it('keeps someone chosen earlier who may no longer be chosen, but adds no such person', async () => {
+      const { endpoint } = await create({ notifyUserIds: ['second-admin'] });
+      db.user.rows
+        .filter(({ id }) => id === 'second-admin')
+        .forEach(row => (row.active = false));
+
+      await expect(
+        service.updateEndpoint(
+          endpoint.id,
+          { notifyUserIds: ['second-admin', 'admin'] },
+          admin
+        )
+      ).resolves.toMatchObject({ notifyUserIds: ['second-admin', 'admin'] });
+
+      await expect(
+        service.updateEndpoint(
+          endpoint.id,
+          { notifyUserIds: ['former-admin'] },
+          admin
+        )
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('offers the active users who may see webhooks', async () => {
+      await expect(service.notifiableUserIds()).resolves.toEqual([
+        'admin',
+        'second-admin',
+      ]);
     });
   });
 

@@ -28,7 +28,10 @@ import {
   HasOptionalSensitiveDataUserLcResolver,
 } from './has-sensitive-data-user/has-sensitive-data-user.resolver';
 import { UserResolver } from './user.resolver';
-import { WebhookEndpointCreatorResolver } from './webhook-endpoint-creator.resolver';
+import {
+  WebhookEndpointCreatorResolver,
+  WebhookNotifiableUsersResolver,
+} from './webhook-endpoint-creator.resolver';
 import { HibpService } from './hibp.service';
 import { UserSubscriptionCountDataloader } from './user-subscription-count.dataloader';
 import { UserSubscriptionOverviewDataloader } from './user-subscription-overview.dataloader';
@@ -68,6 +71,7 @@ import { UserEmailQualityDataloader } from './user-email-quality.dataloader';
     UserRoleDataloader,
     UserResolver,
     WebhookEndpointCreatorResolver,
+    WebhookNotifiableUsersResolver,
   ],
   exports: [UserDataloaderService, UserRoleDataloader, UserService],
 })

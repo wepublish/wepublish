@@ -13,6 +13,7 @@ import {
   WebhookEndpointListDocument,
   WebhookEndpointStatus,
   WebhookEventTypesDocument,
+  WebhookNotifiableUsersDocument,
 } from '@wepublish/editor/api';
 import { getFieldByLabel, renderFormRoutes } from '@wepublish/form/editor/testing';
 import { type AuthContextState, AuthContext } from '@wepublish/ui/editor';
@@ -49,6 +50,12 @@ const mocksFor = (endpoints: FullWebhookEndpointFragment[]) => [
   })),
   answer(WebhookEventTypesDocument, 'eventTypes', () => ({
     webhookEventTypes: eventTypes,
+  })),
+  answer(WebhookNotifiableUsersDocument, 'notifiable', () => ({
+    webhookNotifiableUsers: [
+      { __typename: 'User', id: 'user-1', name: 'Ada Lovelace' },
+      { __typename: 'User', id: 'user-2', name: 'Grace Hopper' },
+    ],
   })),
   answer(WebhookEndpointDocument, 'endpoint', ({ id }) => ({
     webhookEndpoint: endpoints.find(row => row.id === id) ?? endpoint(),
@@ -175,6 +182,11 @@ describe('WebhookEndpointList', () => {
     await user.click(
       await screen.findByRole('option', { name: 'page.published' })
     );
+    await user.keyboard('{Escape}');
+    await user.click(getFieldByLabel('webhooks.panels.notifyUsers'));
+    await user.click(
+      await screen.findByRole('option', { name: 'Grace Hopper' })
+    );
     await user.click(screen.getByTestId('saveButton'));
 
     await waitFor(() => expect(called('create')).toHaveLength(1));
@@ -183,6 +195,7 @@ describe('WebhookEndpointList', () => {
       description: 'Newsletter',
       eventTypes: ['page.published'],
       includePersonalData: false,
+      notifyUserIds: ['user-2'],
     });
     expect(
       await within(drawer()).findByText('whsec_created')
@@ -235,6 +248,7 @@ describe('WebhookEndpointList', () => {
       url: 'https://crm.example/hooks',
       description: 'CRM v2',
       eventTypes: ['article.published'],
+      notifyUserIds: [],
     });
   });
 

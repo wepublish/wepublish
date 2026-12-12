@@ -25,3 +25,6 @@ Webhooks**, si votre rôle peut gérer les webhooks.
   exemple.
 - Vous pouvez mettre un webhook en pause, envoyer un événement de test et
   remplacer la clé de signature ; l’ancienne reste valable 24 heures.
+- **Vous recevez un e-mail lorsqu’un webhook n’envoie plus rien**, parce
+  qu’il a été mis en pause ou désactivé. Pour chaque webhook, vous pouvez
+  choisir qui d’autre doit le recevoir.

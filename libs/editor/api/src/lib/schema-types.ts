@@ -5077,6 +5077,7 @@ export type MutationCreateWebhookEndpointArgs = {
   description?: InputMaybe<Scalars['String']['input']>;
   eventTypes: Array<Scalars['String']['input']>;
   includePersonalData?: InputMaybe<Scalars['Boolean']['input']>;
+  notifyUserIds?: InputMaybe<Array<Scalars['String']['input']>>;
   url: Scalars['String']['input'];
 };
 
@@ -6403,6 +6404,7 @@ export type MutationUpdateWebhookEndpointArgs = {
   description?: InputMaybe<Scalars['String']['input']>;
   eventTypes?: InputMaybe<Array<Scalars['String']['input']>>;
   id: Scalars['String']['input'];
+  notifyUserIds?: InputMaybe<Array<Scalars['String']['input']>>;
   url?: InputMaybe<Scalars['String']['input']>;
 };
 
@@ -8537,6 +8539,8 @@ export type Query = {
   webhookEventSamples: Array<WebhookEventSample>;
   /** Every event a webhook can carry, with an example, and whether you may subscribe an endpoint to it. */
   webhookEventTypes: Array<WebhookEventTypeInfo>;
+  /** The users who can be chosen to get a mail when a webhook endpoint is paused or switched off: active, and permitted to see webhooks. */
+  webhookNotifiableUsers: Array<User>;
   /** Returns the website settings, requires authentication to get sensitive settings. */
   websiteSettings: WebsiteSettings;
   /** How the editor starts the We.Publish login, or null where it is off. */
@@ -11320,6 +11324,10 @@ export type WebhookEndpoint = {
   /** Adds the name and email of the user an event is about to each message. Chosen when the endpoint is created; it cannot be changed afterwards. */
   includePersonalData: Scalars['Boolean']['output'];
   modifiedAt: Scalars['DateTime']['output'];
+  /** Users who get a mail, besides the creator, when the endpoint is paused or switched off. */
+  notifyUserIds: Array<Scalars['String']['output']>;
+  /** The users who get a mail, besides the creator, when the endpoint is paused or switched off. */
+  notifyUsers: Array<User>;
   status: WebhookEndpointStatus;
   /** Why the endpoint was paused or switched off, when the system did it. */
   statusReason?: Maybe<Scalars['String']['output']>;

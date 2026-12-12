@@ -26,8 +26,10 @@ export const webhookEndpointView = formView(webhookEndpointSchema, {
       fields: ['includePersonalData'],
       component: PersonalDataNotice,
     },
+    { title: 'webhooks.panels.notifications', fields: ['notifyUserIds'] },
   ],
   fields: {
     eventTypes: { hideLabel: true },
+    notifyUserIds: { hideLabel: true },
   },
 });

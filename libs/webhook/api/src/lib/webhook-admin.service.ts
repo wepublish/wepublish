@@ -17,7 +17,7 @@ import {
   WebhookWorker,
 } from '@nestjs/webhooks';
 import { PrismaClient, WebhookEndpointSettings } from '@prisma/client';
-import { CanGetUser } from '@wepublish/permissions';
+import { CanGetUser, CanGetWebhooks } from '@wepublish/permissions';
 import { getMaxTake } from '@wepublish/utils/api';
 import {
   isWebhookEventType,
@@ -26,6 +26,7 @@ import {
 } from './event-catalogue';
 import { PERSONAL_DATA_TENANT, tenantFor } from './webhook-config';
 import { WebhookEndpointAccess } from './webhook-endpoint-access';
+import { activeUsersWhoMay } from './webhook-recipients';
 import { WebhookSender } from './webhook-sender';
 import {
   WebhookDelivery,
@@ -35,7 +36,7 @@ import {
   WebhookEndpointStatus,
 } from './webhook.model';
 
-export const DEFAULT_MAX_ENDPOINTS = 20;
+export const DEFAULT_MAX_ENDPOINTS = 50;
 
 /** Message ids of test events start with this; nothing happened. */
 export const TEST_MESSAGE_PREFIX = 'msg_test_';
@@ -89,6 +90,7 @@ export type WebhookEndpointInput = {
   description?: string | null;
   eventTypes: string[];
   includePersonalData?: boolean | null;
+  notifyUserIds?: string[] | null;
 };
 
 export type WebhookEndpointChanges = Partial<
@@ -105,7 +107,7 @@ export type WebhookDeliveryFilter = {
 
 type Settings = Pick<
   WebhookEndpointSettings,
-  'createdById' | 'apiTokenId' | 'pausedReason'
+  'createdById' | 'apiTokenId' | 'pausedReason' | 'notifyUserIds'
 >;
 
 const date = (epochMs: number) => new Date(epochMs);
@@ -137,6 +139,7 @@ const toEndpoint = (
     apiTokenId: settings?.apiTokenId ?? null,
     failingSince:
       stored.failingSince === null ? null : date(stored.failingSince),
+    notifyUserIds: [...(settings?.notifyUserIds ?? [])],
   };
 };
 
@@ -247,6 +250,11 @@ export class WebhookAdminService {
       this.checkPersonalData(actor);
     }
 
+    const notifyUserIds = await this.checkedNotifyUsers(
+      input.notifyUserIds ?? [],
+      []
+    );
+
     const existing = await this.stored.list({ limit: ALL_ENDPOINTS });
 
     if (existing.length >= this.maxEndpoints) {
@@ -273,6 +281,7 @@ export class WebhookAdminService {
           includePersonalData,
           createdById: actor.userId,
           apiTokenId: actor.apiTokenId,
+          notifyUserIds,
         },
       });
     } catch (error) {
@@ -298,6 +307,24 @@ export class WebhookAdminService {
     actor: WebhookActor
   ): Promise<WebhookEndpoint> {
     const current = await this.require(id);
+
+    if (input.notifyUserIds != null) {
+      const settings = await this.prisma.webhookEndpointSettings.findUnique({
+        where: { id },
+        select: { notifyUserIds: true },
+      });
+
+      await this.prisma.webhookEndpointSettings.updateMany({
+        where: { id },
+        data: {
+          notifyUserIds: await this.checkedNotifyUsers(
+            input.notifyUserIds,
+            settings?.notifyUserIds ?? []
+          ),
+        },
+      });
+    }
+
     const stored = await this.refusing(() =>
       this.stored.update(id, {
         ...(input.url != null && input.url !== current.url ?
@@ -695,6 +722,41 @@ export class WebhookAdminService {
   private changed(endpointId: string) {
     this.sender.forgetSubscriptions();
     this.access.forget(endpointId);
+  }
+
+  /**
+   * Who can be chosen to get a mail when an endpoint stops sending: the
+   * active users who may see webhooks.
+   */
+  async notifiableUserIds(): Promise<string[]> {
+    return (await activeUsersWhoMay(this.prisma, CanGetWebhooks.id)).map(
+      ({ id }) => id
+    );
+  }
+
+  /** People the endpoint has already are kept without asking again. */
+  private async checkedNotifyUsers(
+    wanted: string[],
+    current: string[]
+  ): Promise<string[]> {
+    const unique = [...new Set(wanted)];
+    const added = unique.filter(id => !current.includes(id));
+    const allowed = new Set(
+      added.length ?
+        (
+          await activeUsersWhoMay(this.prisma, CanGetWebhooks.id, added)
+        ).map(({ id }) => id)
+      : []
+    );
+    const refused = added.filter(id => !allowed.has(id));
+
+    if (refused.length) {
+      throw new BadRequestException(
+        `Only active users who may see webhooks (${CanGetWebhooks.id}) can be told about an endpoint. Not possible for: ${refused.join(', ')}.`
+      );
+    }
+
+    return unique;
   }
 
   private checkPersonalData(actor: Pick<WebhookActor, 'permissions'>) {

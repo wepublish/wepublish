@@ -4538,6 +4538,11 @@ type Mutation {
     """Needs CAN_GET_USER. Cannot be changed afterwards."""
     includePersonalData: Boolean = false
 
+    """
+    Users who get a mail, besides the creator, when the endpoint is paused or switched off. From webhookNotifiableUsers.
+    """
+    notifyUserIds: [String!]
+
     """Where messages are sent: https, a public host."""
     url: String!
   ): WebhookEndpointWithSecret!
@@ -5362,7 +5367,17 @@ type Mutation {
   """
   Changes an endpoint. It keeps sending on behalf of its creator; you can only add event types you may read yourself. Whether it gets personal data is fixed when it is created.
   """
-  updateWebhookEndpoint(description: String, eventTypes: [String!], id: String!, url: String): WebhookEndpoint!
+  updateWebhookEndpoint(
+    description: String
+    eventTypes: [String!]
+    id: String!
+
+    """
+    Users who get a mail, besides the creator, when the endpoint is paused or switched off. From webhookNotifiableUsers.
+    """
+    notifyUserIds: [String!]
+    url: String
+  ): WebhookEndpoint!
 
   """Updates the website settings."""
   updateWebsiteSettings(ads: WebsiteAdsInput, analytics: WebsiteAnalyticsInput, fonts: [WebsiteRemoteFontInput!], theme: JSONObject): WebsiteSettings!
@@ -7937,6 +7952,11 @@ type Query {
   webhookEventTypes: [WebhookEventTypeInfo!]!
 
   """
+  The users who can be chosen to get a mail when a webhook endpoint is paused or switched off: active, and permitted to see webhooks.
+  """
+  webhookNotifiableUsers: [User!]!
+
+  """
   Returns the website settings, requires authentication to get sensitive settings.
   """
   websiteSettings: WebsiteSettings!
@@ -9850,6 +9870,16 @@ type WebhookEndpoint {
   """
   includePersonalData: Boolean!
   modifiedAt: DateTime!
+
+  """
+  Users who get a mail, besides the creator, when the endpoint is paused or switched off.
+  """
+  notifyUserIds: [String!]!
+
+  """
+  The users who get a mail, besides the creator, when the endpoint is paused or switched off.
+  """
+  notifyUsers: [User!]!
   status: WebhookEndpointStatus!
 
   """Why the endpoint was paused or switched off, when the system did it."""

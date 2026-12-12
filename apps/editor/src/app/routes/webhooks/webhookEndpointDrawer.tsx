@@ -1,10 +1,12 @@
 import { useMutation, useQuery } from '@apollo/client/react';
 import {
+  type FullWebhookEndpointFragment,
   CreateWebhookEndpointDocument,
   UpdateWebhookEndpointDocument,
   WebhookEndpointDocument,
   WebhookEndpointListDocument,
   WebhookEventTypesDocument,
+  WebhookNotifiableUsersDocument,
 } from '@wepublish/editor/api';
 import {
   FormDrawer,
@@ -22,6 +24,7 @@ import { GeneratedToken } from '../tokens/generatedToken';
 import {
   eventTypeOptions,
   fromWebhookEndpoint,
+  notifyUserOptions,
   toWebhookEndpointChanges,
   toWebhookEndpointVariables,
 } from './webhookEndpoint.schema';
@@ -53,6 +56,7 @@ export function WebhookEndpointCreateForm() {
   const { t } = useTranslation();
   const [secret, setSecret] = useState<string | null>(null);
   const { data } = useQuery(WebhookEventTypesDocument);
+  const { data: notifiable } = useQuery(WebhookNotifiableUsersDocument);
   const [createWebhookEndpoint] = useMutation(CreateWebhookEndpointDocument, {
     refetchQueries: [WebhookEndpointListDocument],
   });
@@ -66,9 +70,13 @@ export function WebhookEndpointCreateForm() {
       description: '',
       eventTypes: [],
       includePersonalData: false,
+      notifyUserIds: [],
     },
     fields: {
       eventTypes: { options: eventTypeOptions(data?.webhookEventTypes) },
+      notifyUserIds: {
+        options: notifyUserOptions(notifiable?.webhookNotifiableUsers),
+      },
     },
     result:
       secret === null ? null : (
@@ -99,7 +107,11 @@ export function WebhookEndpointEditForm({
   endpointId,
 }: WebhookEndpointEditFormProps) {
   const [current, setCurrent] = useState<readonly string[]>([]);
+  const [told, setTold] = useState<FullWebhookEndpointFragment['notifyUsers']>(
+    []
+  );
   const { data } = useQuery(WebhookEventTypesDocument);
+  const { data: notifiable } = useQuery(WebhookNotifiableUsersDocument);
   const loadEndpoint = useQueryLoader(
     WebhookEndpointDocument,
     { id: endpointId },
@@ -115,11 +127,15 @@ export function WebhookEndpointEditForm({
       eventTypes: {
         options: eventTypeOptions(data?.webhookEventTypes, current),
       },
+      notifyUserIds: {
+        options: notifyUserOptions(notifiable?.webhookNotifiableUsers, told),
+      },
     },
     load: async () => {
       const loaded = await loadEndpoint();
 
       setCurrent(loaded.eventTypes);
+      setTold(loaded.notifyUsers);
 
       return fromWebhookEndpoint(loaded);
     },

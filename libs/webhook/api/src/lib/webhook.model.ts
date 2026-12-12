@@ -96,6 +96,11 @@ export class WebhookEndpoint {
     description: `Since when no message has been accepted. After five days the endpoint is switched off.`,
   })
   failingSince?: Date | null;
+
+  @Field(() => [String], {
+    description: `Users who get a mail, besides the creator, when the endpoint is paused or switched off.`,
+  })
+  notifyUserIds!: string[];
 }
 
 @ObjectType({
@@ -278,6 +283,12 @@ export class CreateWebhookEndpointArgs {
     description: `Needs CAN_GET_USER. Cannot be changed afterwards.`,
   })
   includePersonalData?: boolean;
+
+  @Field(() => [String], {
+    nullable: true,
+    description: `Users who get a mail, besides the creator, when the endpoint is paused or switched off. From webhookNotifiableUsers.`,
+  })
+  notifyUserIds?: string[];
 }
 
 @ArgsType()
@@ -293,6 +304,12 @@ export class UpdateWebhookEndpointArgs {
 
   @Field(() => [String], { nullable: true })
   eventTypes?: string[];
+
+  @Field(() => [String], {
+    nullable: true,
+    description: `Users who get a mail, besides the creator, when the endpoint is paused or switched off. From webhookNotifiableUsers.`,
+  })
+  notifyUserIds?: string[];
 }
 
 @ArgsType()
