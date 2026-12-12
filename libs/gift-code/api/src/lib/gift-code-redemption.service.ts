@@ -15,13 +15,16 @@ import { MemberContextService } from '@wepublish/membership/api';
 import {
   isPaymentMethodRetired,
   PaymentsService,
+  SubscriptionCreatedWebhook,
 } from '@wepublish/payment/api';
+import { WebhookContext } from '@wepublish/webhook/api';
 import { logger, monthlyAmountFromPeriodAmount } from '@wepublish/utils/api';
 import { GiftCodeAttemptLimiter } from './gift-code-attempt-limiter';
 import { GiftCodeMailService } from './gift-code-mail.service';
 import { normalizeGiftCode } from './gift-code-generator';
 import { GiftCodeOfferService } from './gift-code-offer.service';
 import { GiftCodeRedemptionAction } from './gift-code-redemption.model';
+import { GiftCodeRedeemedWebhook } from './gift-code-webhook-events';
 
 export const GIFT_CODE_REJECTED = 'This gift code cannot be redeemed.';
 
@@ -116,6 +119,18 @@ export class GiftCodeRedemptionService {
     private mails: GiftCodeMailService
   ) {}
 
+  @GiftCodeRedeemedWebhook()
+  @SubscriptionCreatedWebhook(
+    ({
+      result,
+    }: WebhookContext<
+      [string, string],
+      { action: GiftCodeRedemptionAction; subscription: Subscription | null }
+    >) =>
+      result.action === GiftCodeRedemptionAction.createdSubscription ?
+        { subscription: result.subscription, origin: 'gift' }
+      : null
+  )
   async redeem(userId: string, input: string) {
     await this.attempts.reserve(userId);
 
@@ -318,6 +333,9 @@ export class GiftCodeRedemptionService {
           extendable: memberPlan.extendable,
           properties: [],
           skipMail: true,
+          // Reported by `redeem`, once the code has paid it: until then
+          // the subscription may be removed again.
+          origin: null,
         });
 
       return {

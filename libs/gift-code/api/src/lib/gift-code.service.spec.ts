@@ -13,6 +13,10 @@ import {
   SellableLineDraft,
 } from '@wepublish/payment/api';
 import { SortOrder } from '@wepublish/utils/api';
+import {
+  parseWebhookEventData,
+  WEBHOOK_SENDER_PROPERTY,
+} from '@wepublish/webhook/api';
 import { GiftCodeOfferService } from './gift-code-offer.service';
 import { GiftCodeService } from './gift-code.service';
 import { GiftCodeStatus } from './gift-code-status';
@@ -149,8 +153,15 @@ const setup = () => {
     notifier as unknown as InvoicePaidNotifier
   );
 
+  // Nest sets the sender on the service it builds; here it is set by hand.
+  const dispatch = vi.fn().mockResolvedValue(undefined);
+  Object.assign(service, {
+    [WEBHOOK_SENDER_PROPERTY]: { dispatch, prisma },
+  });
+
   return {
     service,
+    dispatch,
     prisma,
     tx,
     offers,
@@ -160,6 +171,8 @@ const setup = () => {
     notifier,
   };
 };
+
+const settle = () => new Promise(resolve => setImmediate(resolve));
 
 const checkoutLine = (checkout: { checkout: ReturnType<typeof vi.fn> }) =>
   checkout.checkout.mock.calls[0][0].lines[0] as SellableLineDraft;
@@ -612,6 +625,77 @@ describe('GiftCodeService', () => {
           issuedAt: paidAt,
           expiresAt: new Date('2027-10-20T08:00:00.000Z'),
         },
+      });
+    });
+
+    describe('the gift_code.purchased webhook', () => {
+      const issued = {
+        id: 'gc-1',
+        offerId: 'offer-1',
+        memberPlanId: 'plan-1',
+        buyerId: 'buyer-1',
+        issuedAt: paidAt,
+        expiresAt: new Date('2027-10-20T08:00:00.000Z'),
+        invoiceItem: { invoiceId: 'inv-1' },
+      };
+
+      it('reports the code this call issued, once per code and without the code itself', async () => {
+        const { service, prisma, dispatch } = setup();
+        prisma.giftCode.findUnique.mockResolvedValue(issued);
+
+        await service.issueForInvoiceItem('item-1', paidAt);
+        await settle();
+
+        expect(dispatch).toHaveBeenCalledTimes(1);
+        const [type, data, options] = dispatch.mock.calls[0];
+
+        expect(type).toBe('gift_code.purchased');
+        expect(parseWebhookEventData('gift_code.purchased', data)).toEqual({
+          giftCodeId: 'gc-1',
+          offerId: 'offer-1',
+          memberPlanId: 'plan-1',
+          userId: 'buyer-1',
+          invoiceId: 'inv-1',
+          issuedAt: '2026-10-20T08:00:00.000Z',
+          expiresAt: '2027-10-20T08:00:00.000Z',
+        });
+        expect(options).toEqual({ dedupeKey: 'gift_code.purchased:gc-1' });
+        expect(prisma.giftCode.findUnique).toHaveBeenCalledWith(
+          expect.objectContaining({ where: { id: 'gc-1' } })
+        );
+      });
+
+      it('reports a code without expiry and one whose buyer is gone', async () => {
+        const { service, prisma, dispatch } = setup();
+        prisma.giftCode.findUnique.mockResolvedValue({
+          ...issued,
+          buyerId: null,
+          expiresAt: null,
+        });
+
+        await service.issueForInvoiceItem('item-1', paidAt);
+        await settle();
+
+        expect(dispatch.mock.calls[0][1]).toMatchObject({
+          userId: null,
+          expiresAt: null,
+        });
+      });
+
+      it('reports nothing for a code that was already issued or canceled, or a line without one', async () => {
+        const again = setup();
+        again.prisma.giftCode.findUnique.mockResolvedValue(issued);
+        again.tx.giftCode.updateMany.mockResolvedValue({ count: 0 });
+        await again.service.issueForInvoiceItem('item-1', paidAt);
+
+        const none = setup();
+        none.prisma.giftCode.findUnique.mockResolvedValue(issued);
+        none.tx.giftCode.findUnique.mockResolvedValue(null);
+        await none.service.issueForInvoiceItem('item-1', paidAt);
+        await settle();
+
+        expect(again.dispatch).not.toHaveBeenCalled();
+        expect(none.dispatch).not.toHaveBeenCalled();
       });
     });
 

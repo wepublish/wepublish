@@ -25,11 +25,14 @@ import {
 } from './invoice.model';
 import {
   InvoicePaidNotifier,
+  InvoicePaidWebhooks,
   isSellableInvoice,
   PAYMENT_METHOD_CONFIG,
   PaymentMethodConfig,
+  PaymentsService,
   settleSellableInvoice,
 } from '@wepublish/payment/api';
+import { WebhookContext } from '@wepublish/webhook/api';
 
 @Injectable()
 export class InvoiceService {
@@ -39,7 +42,8 @@ export class InvoiceService {
     private prisma: PrismaClient,
     @Inject(PAYMENT_METHOD_CONFIG)
     private paymentMethodConfig: PaymentMethodConfig,
-    private invoicePaidNotifier: InvoicePaidNotifier
+    private invoicePaidNotifier: InvoicePaidNotifier,
+    private payments: PaymentsService
   ) {}
 
   @PrimeDataLoader(InvoiceDataloader)
@@ -159,6 +163,11 @@ export class InvoiceService {
     return invoice?.sellableKind != null;
   }
 
+  // Without a mail the notifier stays silent, so the webhooks for the
+  // payment hang here as well; the notifier's repeat is silent.
+  @InvoicePaidWebhooks(
+    ({ args: [id] }: WebhookContext<[string, SessionActor, boolean?]>) => id
+  )
   @PrimeDataLoader(InvoiceDataloader)
   async markInvoiceAsPaid(id: string, actor: SessionActor, sendMail = true) {
     const invoice = await this.prisma.invoice.findUnique({
@@ -327,7 +336,7 @@ export class InvoiceService {
           continue;
         }
 
-        await paymentProvider.updatePaymentWithIntentState({
+        await this.payments.applyIntentState(paymentProvider, {
           intentState,
         });
       } catch (error) {

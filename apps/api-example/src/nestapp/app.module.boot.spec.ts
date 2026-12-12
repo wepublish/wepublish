@@ -19,6 +19,8 @@ import {
   type AuthorizationState,
   PaymentAuthorizationNotifier,
 } from '@wepublish/payment/api';
+import { UserService } from '@wepublish/user/api';
+import { WEBHOOK_SENDER_PROPERTY, WebhookSender } from '@wepublish/webhook/api';
 import { AppModule } from './app.module';
 import { createPrismaStub } from './testing/prisma-stub';
 
@@ -36,6 +38,8 @@ const ENV = {
   JWT_PRIVATE_KEY: keys.privateKey,
   JWT_PUBLIC_KEY: keys.publicKey,
   REDIS_URL: '',
+  // No database here: @nestjs/webhooks keeps its rows in memory.
+  WEBHOOK_STORAGE: 'memory',
 };
 
 const LIFECYCLE_HOOKS = [
@@ -111,6 +115,16 @@ describe('AppModule', () => {
       .map(wrapper => wrapper.name);
 
     expect(offenders).toEqual([]);
+  });
+
+  // `@Webhook` relies on Nest setting the sender on the decorated class.
+  // Without it the decorator does nothing, silently.
+  it('hands the webhook sender to a service that uses @Webhook', async () => {
+    const users = (await module?.resolve(UserService, undefined, {
+      strict: false,
+    })) as unknown as Record<string, unknown>;
+
+    expect(users[WEBHOOK_SENDER_PROPERTY]).toBeInstanceOf(WebhookSender);
   });
 
   // A restricted session (a login code that confirmed no address yet) is

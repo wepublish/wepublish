@@ -20,6 +20,7 @@ import { addMonths } from 'date-fns';
 import { generateGiftCode, normalizeGiftCode } from './gift-code-generator';
 import { GiftCodeOfferService } from './gift-code-offer.service';
 import { giftCodeStatusWhere } from './gift-code-status';
+import { GiftCodePurchasedWebhook } from './gift-code-webhook-events';
 import {
   CreateGiftCodesInput,
   GIFT_CODE_ADMIN_MAX_COUNT,
@@ -200,6 +201,7 @@ export class GiftCodeService {
    * `null` when there is none or it was already issued or canceled: of all
    * the paths that may reconcile one invoice, only one gets the id.
    */
+  @GiftCodePurchasedWebhook()
   async issueForInvoiceItem(
     invoiceItemId: string,
     paidAt: Date

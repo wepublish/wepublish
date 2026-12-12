@@ -114,6 +114,7 @@ import { UserSubscriptionModule } from '@wepublish/user-subscription/api';
 import { UserModule } from '@wepublish/user/api';
 import { generateJWT, NodeApolloDriver } from '@wepublish/utils/api';
 import { VersionInformationModule } from '@wepublish/versionInformation/api';
+import { WebhookModule } from '@wepublish/webhook/api';
 import { WebsiteRevalidationModule } from '@wepublish/website-revalidation/api';
 import { readConfig } from '../readConfig';
 import {
@@ -322,6 +323,7 @@ import { API_SHARED_NAMESPACES } from './shared-namespaces';
     ChangelogModule,
     ConsentModule,
     ApiTokenModule,
+    WebhookModule,
     NewsletterModule,
     DocumentModule,
     VideoModule,

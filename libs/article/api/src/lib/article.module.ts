@@ -1,5 +1,6 @@
 import { PublicContentInvalidatorModule } from '@wepublish/public-content-cache/api';
 import { ArticlePublicationWatcher } from './article-publication.watcher';
+import { ArticleWebhookEvents } from './article-webhook-events';
 import { forwardRef, Module } from '@nestjs/common';
 import { ImageModule } from '@wepublish/image/api';
 import { PrismaModule } from '@wepublish/nest-modules';
@@ -40,6 +41,7 @@ import { ArticleTemplateService } from './article-template/article-template.serv
   ],
   providers: [
     ArticlePublicationWatcher,
+    ArticleWebhookEvents,
     ArticleDataloaderService,
     ArticleRevisionDataloaderService,
     ArticleService,

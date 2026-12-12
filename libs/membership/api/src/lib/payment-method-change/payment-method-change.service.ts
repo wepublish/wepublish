@@ -313,7 +313,7 @@ export class PaymentMethodChangeService
         });
 
         if (intentState) {
-          await provider.updatePaymentWithIntentState({ intentState });
+          await this.payments.applyIntentState(provider, { intentState });
 
           if (intentState.state === PaymentState.paid) {
             await this.invoicePaidNotifier.notify(payment.invoiceID);

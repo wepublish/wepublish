@@ -6,6 +6,7 @@ import {
 } from '@prisma/client';
 import { MailContext } from '@wepublish/mail/api';
 
+import { WEBHOOK_SENDER_PROPERTY } from '@wepublish/webhook/api';
 import { MemberContext } from './member-context';
 
 const subscription = {
@@ -14,6 +15,7 @@ const subscription = {
   memberPlanID: 'plan-1',
   paidUntil: null,
   startsAt: new Date('2026-10-01T00:00:00.000Z'),
+  createdAt: new Date('2026-09-30T08:00:00.000Z'),
 };
 const invoice = { id: 'invoice-1', items: [] };
 
@@ -51,8 +53,17 @@ const setup = () => {
     sendAsLetter: true,
   });
 
-  return { context, mailContext, prisma };
+  // Nest sets the sender on the service it builds; here it is set by hand.
+  const dispatch = vi.fn().mockResolvedValue(undefined);
+  const withWebhooks = (hookPrisma: unknown = prisma) =>
+    Object.assign(context, {
+      [WEBHOOK_SENDER_PROPERTY]: { dispatch, prisma: hookPrisma },
+    });
+
+  return { context, mailContext, prisma, dispatch, withWebhooks };
 };
+
+const settle = () => new Promise(resolve => setImmediate(resolve));
 
 const createInput = {
   userID: 'user-1',
@@ -63,7 +74,115 @@ const createInput = {
   properties: [],
   autoRenew: true,
   extendable: true,
+  origin: 'staff' as const,
 };
+
+describe('MemberContext webhooks', () => {
+  it('reports a created subscription with where it came from', async () => {
+    const { context, dispatch, withWebhooks } = setup();
+    withWebhooks();
+
+    await context.createSubscription({ ...createInput, origin: 'checkout' });
+    await settle();
+
+    expect(dispatch).toHaveBeenCalledExactlyOnceWith(
+      'subscription.created',
+      expect.objectContaining({
+        subscriptionId: 'subscription-1',
+        origin: 'checkout',
+      }),
+      { dedupeKey: 'subscription.created:subscription-1' }
+    );
+  });
+
+  // Redeeming a gift code may still discard the subscription it created;
+  // that caller reports it once it has settled.
+  it('leaves the report to the caller when it passes no origin', async () => {
+    const { context, dispatch, withWebhooks } = setup();
+    withWebhooks();
+
+    await context.createSubscription({ ...createInput, origin: null });
+    await settle();
+
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+
+  it('reports nothing for a subscription that could not get its first invoice', async () => {
+    const { context, dispatch, withWebhooks } = setup();
+    withWebhooks();
+    vi.mocked(context.renewSubscriptionForUser).mockResolvedValue(null);
+
+    await expect(context.createSubscription(createInput)).rejects.toThrow();
+    await settle();
+
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+
+  // An import brings in what happened elsewhere; a receiver must not treat
+  // thousands of migrated subscriptions as new ones.
+  it('never reports an imported subscription as created', async () => {
+    const { context, dispatch, withWebhooks } = setup();
+    withWebhooks();
+
+    await context.importSubscription({
+      ...createInput,
+      startsAt: new Date('2099-01-01T00:00:00Z'),
+      skipMail: true,
+    });
+    await settle();
+
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+
+  it('reports the cancellation it recorded', async () => {
+    const { context, dispatch, withWebhooks } = setup();
+    const state = (deactivation: object | null) => ({
+      id: 'subscription-1',
+      userID: 'user-1',
+      memberPlanID: 'plan-1',
+      deactivation,
+      replacedBy: [],
+    });
+    withWebhooks({
+      subscription: {
+        findUnique: vi
+          .fn()
+          .mockResolvedValueOnce(state(null))
+          .mockResolvedValue(
+            state({
+              id: 'deactivation-1',
+              date: new Date('2026-12-31T00:00:00.000Z'),
+              reason: 'userSelfDeactivated',
+            })
+          ),
+      },
+    });
+    vi.spyOn(context, 'cancelRemoteSubscription').mockResolvedValue(
+      undefined as never
+    );
+    vi.spyOn(context, 'cancelInvoicesForSubscription').mockResolvedValue(
+      undefined as never
+    );
+
+    await context.deactivateSubscription({
+      subscription: subscription as never,
+      deactivationReason: SubscriptionDeactivationReason.userSelfDeactivated,
+      skipMail: true,
+    });
+    await settle();
+
+    expect(dispatch).toHaveBeenCalledExactlyOnceWith(
+      'subscription.cancelled',
+      expect.objectContaining({
+        subscriptionId: 'subscription-1',
+        reason: 'userSelfDeactivated',
+      }),
+      {
+        dedupeKey: 'subscription.cancelled:deactivation-1:userSelfDeactivated',
+      }
+    );
+  });
+});
 
 describe('MemberContext.createSubscription', () => {
   it('sends the subscribe mail', async () => {

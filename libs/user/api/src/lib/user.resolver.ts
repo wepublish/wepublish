@@ -93,7 +93,7 @@ export class UserResolver {
   @Permissions(CanCreateUser)
   @Mutation(() => SensitiveDataUser, { description: `Creates a new user.` })
   public createUser(@Args() user: CreateUserInput) {
-    return this.service.createUser(user);
+    return this.service.createUser(user, 'staff');
   }
 
   @Permissions(CanCreateUser)
