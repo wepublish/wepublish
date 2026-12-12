@@ -138,16 +138,19 @@ export class WepublishLoginService {
   }
 
   private async createUser(identity: WepublishIdentity) {
-    const user = await this.userService.createUser({
-      email: identity.email,
-      ...namesOf(identity),
-      flair: null,
-      active: true,
-      emailVerifiedAt: new Date(),
-      roleIDs: ROLE_IDS,
-      properties: [],
-      skipMail: true,
-    });
+    const user = await this.userService.createUser(
+      {
+        email: identity.email,
+        ...namesOf(identity),
+        flair: null,
+        active: true,
+        emailVerifiedAt: new Date(),
+        roleIDs: ROLE_IDS,
+        properties: [],
+        skipMail: true,
+      },
+      'sso'
+    );
 
     await this.connect(user, identity);
     await this.recordUser(AuditLogAction.create, user);

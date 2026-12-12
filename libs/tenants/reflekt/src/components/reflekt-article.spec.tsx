@@ -74,7 +74,11 @@ describe('ArticleWrapper paywall', () => {
     render(
       <ThemeProvider theme={createTheme()}>
         <WebsiteBuilderProvider ContentWrapper={ContentWrapper}>
-          <ArticleWrapper hideContent hideContentAfter={4} fadeout={fadeout}>
+          <ArticleWrapper
+            hideContent
+            hideContentAfter={4}
+            fadeout={fadeout}
+          >
             <script type="application/ld+json">{'{}'}</script>
             <div>1</div>
           </ArticleWrapper>
@@ -93,6 +97,8 @@ describe('ArticleWrapper paywall', () => {
   it('fades out the last visible block, not counting scripts and styles', () => {
     const { container } = renderWrapper(true);
 
-    expect(wrapperRules(container)).toMatch(/:nth-child\(4 of :not\(script, ?style\)\)/);
+    expect(wrapperRules(container)).toMatch(
+      /:nth-child\(4 of :not\(script, ?style\)\)/
+    );
   });
 });

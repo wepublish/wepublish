@@ -294,6 +294,9 @@ catalogs:
     '@nestjs/graphql':
       specifier: ^14.0.3
       version: 14.0.3
+    '@nestjs/outbox':
+      specifier: ^1.0.0
+      version: 1.0.0
     '@nestjs/passport':
       specifier: ^12.0.0
       version: 12.0.0
@@ -312,6 +315,9 @@ catalogs:
     '@nestjs/terminus':
       specifier: ^12.1.0
       version: 12.1.0
+    '@nestjs/webhooks':
+      specifier: ^1.0.0
+      version: 1.0.0
     '@nestjs/websockets':
       specifier: 12.2.0
       version: 12.2.0
@@ -411,6 +417,9 @@ catalogs:
     i18n-iso-countries:
       specifier: ^7.14.0
       version: 7.14.0
+    ipaddr.js:
+      specifier: ^2.4.0
+      version: 2.4.0
     jose:
       specifier: ^5.10.0
       version: 5.10.0
@@ -489,6 +498,9 @@ catalogs:
     sharp:
       specifier: ^0.33.5
       version: 0.33.5
+    standardwebhooks:
+      specifier: ^1.4.2
+      version: 1.4.2
     stripe:
       specifier: ^8.222.0
       version: 8.222.0
@@ -635,6 +647,9 @@ importers:
       '@nestjs/graphql':
         specifier: 'catalog:'
         version: 14.0.3(@apollo/subgraph@2.15.1(graphql@16.14.2))(@nestjs/common@12.2.0(class-transformer@0.5.1)(reflect-metadata@0.1.14)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.2.0)(class-transformer@0.5.1)(crossws@0.4.17(srvx@1.0.8))(graphql@16.14.2)(reflect-metadata@0.1.14)(typescript@6.0.3)
+      '@nestjs/outbox':
+        specifier: 'catalog:'
+        version: 1.0.0(@nestjs/common@12.2.0(class-transformer@0.5.1)(reflect-metadata@0.1.14)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.2.0)(mysql2@3.24.4(@types/node@22.20.5))(pg@8.23.1)(reflect-metadata@0.1.14)(rxjs@7.8.2)
       '@nestjs/passport':
         specifier: 'catalog:'
         version: 12.0.0(@nestjs/common@12.2.0(class-transformer@0.5.1)(reflect-metadata@0.1.14)(rxjs@7.8.2)(supports-color@8.1.1))(passport@0.7.0)
@@ -656,6 +671,9 @@ importers:
       '@nestjs/terminus':
         specifier: 'catalog:'
         version: 12.1.0(@grpc/grpc-js@1.14.4)(@grpc/proto-loader@0.8.1)(@nestjs/axios@12.0.1(@nestjs/common@12.2.0(class-transformer@0.5.1)(reflect-metadata@0.1.14)(rxjs@7.8.2)(supports-color@8.1.1))(axios@1.20.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1))(rxjs@7.8.2))(@nestjs/common@12.2.0(class-transformer@0.5.1)(reflect-metadata@0.1.14)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.2.0)(@prisma/client@7.10.1(prisma@7.10.1(@types/node@22.20.5)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(magicast@0.5.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(typescript@6.0.3))(reflect-metadata@0.1.14)(rxjs@7.8.2)
+      '@nestjs/webhooks':
+        specifier: 'catalog:'
+        version: 1.0.0(@nestjs/common@12.2.0(class-transformer@0.5.1)(reflect-metadata@0.1.14)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.2.0)(@nestjs/outbox@1.0.0(@nestjs/common@12.2.0(class-transformer@0.5.1)(reflect-metadata@0.1.14)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.2.0)(mysql2@3.24.4(@types/node@22.20.5))(pg@8.23.1)(reflect-metadata@0.1.14)(rxjs@7.8.2))(mysql2@3.24.4(@types/node@22.20.5))(pg@8.23.1)(reflect-metadata@0.1.14)(rxjs@7.8.2)
       '@nestjs/websockets':
         specifier: 'catalog:'
         version: 12.2.0(@nestjs/common@12.2.0(class-transformer@0.5.1)(reflect-metadata@0.1.14)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.2.0)(reflect-metadata@0.1.14)(rxjs@7.8.2)
@@ -932,6 +950,9 @@ importers:
       intl-messageformat:
         specifier: ^12.1.4
         version: 12.1.4
+      ipaddr.js:
+        specifier: 'catalog:'
+        version: 2.4.0
       jose:
         specifier: 'catalog:'
         version: 5.10.0
@@ -1097,6 +1118,9 @@ importers:
       sharp:
         specifier: 'catalog:'
         version: 0.33.5
+      standardwebhooks:
+        specifier: 'catalog:'
+        version: 1.4.2
       stripe:
         specifier: 'catalog:'
         version: 8.222.0
@@ -1663,6 +1687,9 @@ importers:
       '@nestjs/graphql':
         specifier: 'catalog:'
         version: 14.0.3(@apollo/subgraph@2.15.1(graphql@16.14.2))(@nestjs/common@12.2.0(class-transformer@0.5.1)(reflect-metadata@0.1.14)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.2.0)(class-transformer@0.5.1)(crossws@0.4.17(srvx@1.0.8))(graphql@16.14.2)(reflect-metadata@0.1.14)(typescript@6.0.3)
+      '@nestjs/outbox':
+        specifier: 'catalog:'
+        version: 1.0.0(@nestjs/common@12.2.0(class-transformer@0.5.1)(reflect-metadata@0.1.14)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.2.0)(mysql2@3.24.4(@types/node@22.20.5))(pg@8.23.1)(reflect-metadata@0.1.14)(rxjs@7.8.2)
       '@nestjs/passport':
         specifier: 'catalog:'
         version: 12.0.0(@nestjs/common@12.2.0(class-transformer@0.5.1)(reflect-metadata@0.1.14)(rxjs@7.8.2)(supports-color@8.1.1))(passport@0.7.0)
@@ -1678,6 +1705,9 @@ importers:
       '@nestjs/terminus':
         specifier: 'catalog:'
         version: 12.1.0(@grpc/grpc-js@1.14.4)(@grpc/proto-loader@0.8.1)(@nestjs/axios@12.0.1(@nestjs/common@12.2.0(class-transformer@0.5.1)(reflect-metadata@0.1.14)(rxjs@7.8.2)(supports-color@8.1.1))(axios@1.20.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1))(rxjs@7.8.2))(@nestjs/common@12.2.0(class-transformer@0.5.1)(reflect-metadata@0.1.14)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.2.0)(@prisma/client@7.10.1(prisma@7.10.1(@types/node@22.20.5)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(magicast@0.5.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(typescript@6.0.3))(reflect-metadata@0.1.14)(rxjs@7.8.2)
+      '@nestjs/webhooks':
+        specifier: 'catalog:'
+        version: 1.0.0(@nestjs/common@12.2.0(class-transformer@0.5.1)(reflect-metadata@0.1.14)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.2.0)(@nestjs/outbox@1.0.0(@nestjs/common@12.2.0(class-transformer@0.5.1)(reflect-metadata@0.1.14)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.2.0)(mysql2@3.24.4(@types/node@22.20.5))(pg@8.23.1)(reflect-metadata@0.1.14)(rxjs@7.8.2))(mysql2@3.24.4(@types/node@22.20.5))(pg@8.23.1)(reflect-metadata@0.1.14)(rxjs@7.8.2)
       '@node-rs/argon2':
         specifier: 'catalog:'
         version: 2.2.2
@@ -1765,6 +1795,9 @@ importers:
       i18n-iso-countries:
         specifier: 'catalog:'
         version: 7.14.0
+      ipaddr.js:
+        specifier: 'catalog:'
+        version: 2.4.0
       jose:
         specifier: 'catalog:'
         version: 5.10.0
@@ -1828,12 +1861,18 @@ importers:
       rxjs:
         specifier: 'catalog:'
         version: 7.8.2
+      standardwebhooks:
+        specifier: 'catalog:'
+        version: 1.4.2
       stripe:
         specifier: 'catalog:'
         version: 8.222.0
       tslib:
         specifier: 'catalog:'
         version: 2.8.1
+      undici:
+        specifier: 'catalog:'
+        version: 7.29.0
       uuid:
         specifier: 'catalog:'
         version: 11.1.1
@@ -5347,6 +5386,16 @@ packages:
       class-validator:
         optional: true
 
+  '@nestjs/outbox@1.0.0':
+    resolution: {integrity: sha512-eDG4wamZPy3QpOIUrIW3QzDoa7RE9oKXBaj4hqPL3nBmeIEGozTKdJI5oP2z51YpYk11l0l4RKK4JMaXNvHm8w==}
+    engines: {node: '>=20.19.0'}
+    hasBin: true
+    peerDependencies:
+      '@nestjs/common': ^11.0.0 || ^12.0.0
+      '@nestjs/core': ^11.0.0 || ^12.0.0
+      reflect-metadata: ^0.1.13 || ^0.2.0
+      rxjs: ^7.1.0
+
   '@nestjs/passport@12.0.0':
     resolution: {integrity: sha512-FM9ioo2Dyj+cC7aeO4g19ijAXoRaHlW/GQZFbgXsM4Z9pyQedA8yOseb7ivfqlPwUKJlH9PFgeWniu6c0vb6dw==}
     peerDependencies:
@@ -5425,6 +5474,24 @@ packages:
       '@nestjs/core': ^12.1.0
       reflect-metadata: ^0.1.13 || ^0.2.0
 
+  '@nestjs/store-kit@0.1.3':
+    resolution: {integrity: sha512-vNxc7wVIVVRI3xfbmADNqOCKDqBc01w839q7n/wlzKLoaZ33sJRqX+8D6P0hrZGlaGBQ1m5b1aGsBfV1tm73lw==}
+    engines: {node: '>=20.19.0'}
+    peerDependencies:
+      drizzle-orm: '>=0.29.0 || >=1.0.0-0'
+      kysely: '>=0.27.0'
+      mysql2: ^3.0.0
+      pg: ^8.0.0
+    peerDependenciesMeta:
+      drizzle-orm:
+        optional: true
+      kysely:
+        optional: true
+      mysql2:
+        optional: true
+      pg:
+        optional: true
+
   '@nestjs/terminus@12.1.0':
     resolution: {integrity: sha512-bag1KT1Pk2KpDhXh6fhf3F7IpRGs8IMSdPaD1+9hclP3hSAIkCYN/YUhkAY+2G7OuoUmyDuKVb7MgNw+L5ZBbQ==}
     engines: {node: ^20.19.0 || ^22.12.0 || >=24.0.0}
@@ -5489,6 +5556,17 @@ packages:
         optional: true
       '@nestjs/platform-express':
         optional: true
+
+  '@nestjs/webhooks@1.0.0':
+    resolution: {integrity: sha512-rHyzPLSkAoyU7a+BztElHOdE65eQC4OdjAtPRm7YJmzROF5laMd+sqVWoC+Ho8sk2Z16ze7tt1xKaxO5c21Azw==}
+    engines: {node: '>=20.19.0'}
+    hasBin: true
+    peerDependencies:
+      '@nestjs/common': ^12.0.0
+      '@nestjs/core': ^12.0.0
+      '@nestjs/outbox': ^0.0.1 || ^0.1.0 || ^1.0.0
+      reflect-metadata: ^0.1.13 || ^0.2.0
+      rxjs: ^7.1.0
 
   '@nestjs/websockets@12.2.0':
     resolution: {integrity: sha512-WNkrmPJwYQJ7i/c2Dwc8Z08zF0TYYmPzu+yO35xEomx7Ok21AbTORAqt2j5O4Q80DYMgiD6zThdvi6ML793+yA==}
@@ -16751,6 +16829,9 @@ packages:
     resolution: {integrity: sha512-WjlahMgHmCJpqzU8bIBy4qtsZdU9lRlcZE3Lvyej6t4tuOuv1vk57OW3MBrj6hXBFx/nNoC9MPMTcr5YA7NQbg==}
     engines: {node: '>=6'}
 
+  standardwebhooks@1.4.2:
+    resolution: {integrity: sha512-o+vfJtMhDfyEYh9d8qdPcr4OWN7uhru7CARM+sGaGtvc4c8+Sc/tCCFIsixuZK+lGFexM1TRXY4rAKUe7QUHbA==}
+
   statuses@1.5.0:
     resolution: {integrity: sha512-OpZ3zP+jT1PI7I8nemJX4AKmAX070ZkYPVWV/AaKTJl+tXCTGyVdC1a4SL8RUQYEwk/f34ZX8UTykN68FwrqAA==}
     engines: {node: '>= 0.6'}
@@ -22172,6 +22253,19 @@ snapshots:
     optionalDependencies:
       class-transformer: 0.5.1
 
+  '@nestjs/outbox@1.0.0(@nestjs/common@12.2.0(class-transformer@0.5.1)(reflect-metadata@0.1.14)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.2.0)(mysql2@3.24.4(@types/node@22.20.5))(pg@8.23.1)(reflect-metadata@0.1.14)(rxjs@7.8.2)':
+    dependencies:
+      '@nestjs/common': 12.2.0(class-transformer@0.5.1)(reflect-metadata@0.1.14)(rxjs@7.8.2)(supports-color@8.1.1)
+      '@nestjs/core': 12.2.0(@nestjs/common@12.2.0(class-transformer@0.5.1)(reflect-metadata@0.1.14)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/platform-express@12.2.0)(@nestjs/websockets@12.2.0)(reflect-metadata@0.1.14)(rxjs@7.8.2)
+      '@nestjs/store-kit': 0.1.3(mysql2@3.24.4(@types/node@22.20.5))(pg@8.23.1)
+      reflect-metadata: 0.1.14
+      rxjs: 7.8.2
+    transitivePeerDependencies:
+      - drizzle-orm
+      - kysely
+      - mysql2
+      - pg
+
   '@nestjs/passport@12.0.0(@nestjs/common@12.2.0(class-transformer@0.5.1)(reflect-metadata@0.1.14)(rxjs@7.8.2)(supports-color@8.1.1))(passport@0.7.0)':
     dependencies:
       '@nestjs/common': 12.2.0(class-transformer@0.5.1)(reflect-metadata@0.1.14)(rxjs@7.8.2)(supports-color@8.1.1)
@@ -22274,6 +22368,11 @@ snapshots:
       '@nestjs/core': 12.2.0(@nestjs/common@12.2.0(class-transformer@0.5.1)(reflect-metadata@0.1.14)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/platform-express@12.2.0)(@nestjs/websockets@12.2.0)(reflect-metadata@0.1.14)(rxjs@7.8.2)
       reflect-metadata: 0.1.14
 
+  '@nestjs/store-kit@0.1.3(mysql2@3.24.4(@types/node@22.20.5))(pg@8.23.1)':
+    optionalDependencies:
+      mysql2: 3.24.4(@types/node@22.20.5)
+      pg: 8.23.1
+
   '@nestjs/terminus@12.1.0(@grpc/grpc-js@1.14.4)(@grpc/proto-loader@0.8.1)(@nestjs/axios@12.0.1(@nestjs/common@12.2.0(class-transformer@0.5.1)(reflect-metadata@0.1.14)(rxjs@7.8.2)(supports-color@8.1.1))(axios@1.20.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1))(rxjs@7.8.2))(@nestjs/common@12.2.0(class-transformer@0.5.1)(reflect-metadata@0.1.14)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.2.0)(@prisma/client@7.10.1(prisma@7.10.1(@types/node@22.20.5)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(magicast@0.5.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(typescript@6.0.3))(reflect-metadata@0.1.14)(rxjs@7.8.2)':
     dependencies:
       '@nestjs/common': 12.2.0(class-transformer@0.5.1)(reflect-metadata@0.1.14)(rxjs@7.8.2)(supports-color@8.1.1)
@@ -22293,6 +22392,20 @@ snapshots:
       tslib: 2.8.1
     optionalDependencies:
       '@nestjs/platform-express': 12.2.0(@nestjs/common@12.2.0(class-transformer@0.5.1)(reflect-metadata@0.1.14)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.2.0)(supports-color@8.1.1)
+
+  '@nestjs/webhooks@1.0.0(@nestjs/common@12.2.0(class-transformer@0.5.1)(reflect-metadata@0.1.14)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.2.0)(@nestjs/outbox@1.0.0(@nestjs/common@12.2.0(class-transformer@0.5.1)(reflect-metadata@0.1.14)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.2.0)(mysql2@3.24.4(@types/node@22.20.5))(pg@8.23.1)(reflect-metadata@0.1.14)(rxjs@7.8.2))(mysql2@3.24.4(@types/node@22.20.5))(pg@8.23.1)(reflect-metadata@0.1.14)(rxjs@7.8.2)':
+    dependencies:
+      '@nestjs/common': 12.2.0(class-transformer@0.5.1)(reflect-metadata@0.1.14)(rxjs@7.8.2)(supports-color@8.1.1)
+      '@nestjs/core': 12.2.0(@nestjs/common@12.2.0(class-transformer@0.5.1)(reflect-metadata@0.1.14)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/platform-express@12.2.0)(@nestjs/websockets@12.2.0)(reflect-metadata@0.1.14)(rxjs@7.8.2)
+      '@nestjs/outbox': 1.0.0(@nestjs/common@12.2.0(class-transformer@0.5.1)(reflect-metadata@0.1.14)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.2.0)(mysql2@3.24.4(@types/node@22.20.5))(pg@8.23.1)(reflect-metadata@0.1.14)(rxjs@7.8.2)
+      '@nestjs/store-kit': 0.1.3(mysql2@3.24.4(@types/node@22.20.5))(pg@8.23.1)
+      reflect-metadata: 0.1.14
+      rxjs: 7.8.2
+    transitivePeerDependencies:
+      - drizzle-orm
+      - kysely
+      - mysql2
+      - pg
 
   '@nestjs/websockets@12.2.0(@nestjs/common@12.2.0(class-transformer@0.5.1)(reflect-metadata@0.1.14)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.2.0)(reflect-metadata@0.1.14)(rxjs@7.8.2)':
     dependencies:
@@ -35463,6 +35576,8 @@ snapshots:
   stacktrace-parser@0.1.11:
     dependencies:
       type-fest: 0.7.1
+
+  standardwebhooks@1.4.2: {}
 
   statuses@1.5.0: {}
 
