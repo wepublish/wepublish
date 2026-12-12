@@ -208,12 +208,52 @@ export class CreatePublicSubscriptionInput extends PickType(
   skipMail?: boolean;
 }
 
+@InputType()
+export class ImportSubscriptionPeriodInput {
+  @Field()
+  startsAt!: Date;
+
+  @Field()
+  endsAt!: Date;
+
+  @Field(() => Int, { description: 'What the period cost, in cents.' })
+  amount!: number;
+
+  @Field(() => Boolean, {
+    description: 'Whether the invoice of the period was paid.',
+  })
+  paid!: boolean;
+
+  @Field({
+    nullable: true,
+    description: 'When a paid period was paid; its start when left out.',
+  })
+  paidAt?: Date;
+
+  @Field({ nullable: true })
+  invoiceDescription?: string;
+}
+
 @ArgsType()
 export class ImportPublicSubscriptionInput extends OmitType(
   CreatePublicSubscriptionInput,
   [] as const,
   ArgsType
-) {}
+) {
+  @Field(() => [ImportSubscriptionPeriodInput], {
+    nullable: true,
+    description:
+      'The billing history of the other system: one invoice and one period per entry, in place of the single one made up from startsAt and paidUntil. Without a paidUntil the subscription is paid until the end of the last paid entry.',
+  })
+  periods?: ImportSubscriptionPeriodInput[];
+
+  @Field(() => SubscriptionDeactivationReason, {
+    nullable: true,
+    description:
+      'Imports the subscription as ended, without a mail and without asking the payment provider: at paidUntil when that is still ahead, else now.',
+  })
+  deactivationReason?: SubscriptionDeactivationReason;
+}
 
 @ArgsType()
 export class UpdatePublicSubscriptionInput extends PartialType(
