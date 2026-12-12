@@ -17,7 +17,12 @@
 // flags win over env vars already set. Not `--env`: Nx's run-commands owns
 // that option.
 import { spawnSync } from 'node:child_process';
-import { e2eDatabaseUrl, websiteApps } from './support/targets';
+import {
+  e2eDatabaseUrl,
+  localDevServers,
+  resolveTarget,
+  websiteApps,
+} from './support/targets';
 
 const targetFlags: Record<string, string> = {
   '--app': 'E2E_APP',
@@ -85,11 +90,11 @@ const projectArgs: string[] = [];
 
 if (targets.length) {
   if (tenants.length) {
-    projectArgs.push('--project', 'website');
+    projectArgs.push('--project=website');
   }
 
   if (targets.includes('editor')) {
-    projectArgs.push('--project', 'editor');
+    projectArgs.push('--project=editor');
   }
 }
 
@@ -105,20 +110,20 @@ const run = (
 // Prisma finds its config (prisma.config.ts) only from the repo root.
 const repoRoot = '..';
 
-const playwright = (runEnv: NodeJS.ProcessEnv, extraArgs: string[]) => {
-  const runArgs = [...extraArgs, ...playwrightArgs];
+env.E2E_PROJECTS = [...projectArgs, ...playwrightArgs]
+  .flatMap((arg, i, runArgs) =>
+    arg === '--project' ? [runArgs[i + 1]]
+    : arg.startsWith('--project=') ? [arg.slice('--project='.length)]
+    : []
+  )
+  .join(',');
 
-  // Tells playwright.config.ts which local dev servers it needs to start.
-  runEnv.E2E_PROJECTS = runArgs
-    .flatMap((arg, i) =>
-      arg === '--project' ? [runArgs[i + 1]]
-      : arg.startsWith('--project=') ? [arg.slice('--project='.length)]
-      : []
-    )
-    .join(',');
-
-  return run('pnpm', ['exec', 'playwright', 'test', ...runArgs], runEnv);
-};
+const playwright = (runEnv: NodeJS.ProcessEnv, extraArgs: string[]) =>
+  run(
+    'pnpm',
+    ['exec', 'playwright', 'test', ...extraArgs, ...playwrightArgs],
+    runEnv
+  );
 
 // Local runs start their own API on the e2e database (support/targets.ts,
 // `localStack`): migrate it first, which creates it on the first run, and seed
@@ -180,7 +185,12 @@ const startMailpit = () => {
   env.MAILPIT_URL ||= 'http://localhost:8025';
 };
 
-if ((env.E2E_ENV || 'local') === 'local' && !env.E2E_API_URL) {
+const startsLocalApi = localDevServers(
+  resolveTarget({ ...env, ...(tenants[0] && { E2E_APP: tenants[0] }) }),
+  env
+).some(({ name }) => name === 'api-example');
+
+if (startsLocalApi) {
   prepareDatabase();
   startMailpit();
 }
