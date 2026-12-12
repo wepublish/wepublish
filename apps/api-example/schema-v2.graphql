@@ -9683,12 +9683,18 @@ type WebsiteImpersonation {
 }
 
 type WebsiteRemoteFont {
+  document: Document
+
+  """The uploaded font file; without one it is a Google font."""
+  documentId: String
   name: String!
   style: [FontStyle!]!
   weight: [FontWeight!]!
 }
 
 input WebsiteRemoteFontInput {
+  """The uploaded font file; without one it is a Google font."""
+  documentId: String
   name: String!
   style: [FontStyle!]!
   weight: [FontWeight!]!

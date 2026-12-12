@@ -25,6 +25,11 @@ export const supportedDocumentMimeTypes = [
   'text/xml',
   // Archive
   'application/zip',
+  // Font
+  'font/woff2',
+  'font/woff',
+  'font/ttf',
+  'font/otf',
 ];
 
 export type DocumentCategory =
@@ -94,6 +99,10 @@ export function getExtensionForMimeType(mimeType: string): string {
     'application/xml': '.xml',
     'text/xml': '.xml',
     'application/zip': '.zip',
+    'font/woff2': '.woff2',
+    'font/woff': '.woff',
+    'font/ttf': '.ttf',
+    'font/otf': '.otf',
   };
   return map[mimeType] ?? '';
 }
@@ -116,6 +125,10 @@ const extensionToMimeType: Record<string, string> = {
   '.json': 'application/json',
   '.xml': 'application/xml',
   '.zip': 'application/zip',
+  '.woff2': 'font/woff2',
+  '.woff': 'font/woff',
+  '.ttf': 'font/ttf',
+  '.otf': 'font/otf',
 };
 
 export function getMimeTypeForExtension(extension: string): string | undefined {
@@ -136,6 +149,6 @@ export class SupportedDocumentsValidator extends FileValidator {
   }
 
   override buildErrorMessage(file: IFile): string {
-    return `The file type ${file.mimetype} is not supported. Supported formats: PDF, Word, Excel, PowerPoint, OpenDocument, CSV, TXT, JSON, XML, ZIP.`;
+    return `The file type ${file.mimetype} is not supported. Supported formats: PDF, Word, Excel, PowerPoint, OpenDocument, CSV, TXT, JSON, XML, ZIP, WOFF2, WOFF, TTF, OTF.`;
   }
 }

@@ -4928,7 +4928,37 @@
         "description": "Uses <url>Google Fonts</url>. The best way to look for an ideal font is directly there.",
         "searchPlaceholder": "Search Google Fonts …",
         "googleFonts": "Google Fonts",
-        "font": "Font"
+        "font": "Font",
+        "file": "Font file",
+        "uploadFile": "Upload font file",
+        "removeFile": "Remove font file",
+        "invalidFile": "Only WOFF2, WOFF, TTF and OTF files can be used as a font.",
+        "namePlaceholder": "Name used in the theme",
+        "uploadedFonts": "Uploaded fonts",
+        "uploadedDescription": "Your own font files (WOFF2, WOFF, TTF or OTF), one per weight and style. The name is what the theme uses to refer to the font.",
+        "addUploadedFont": "Add uploaded font",
+        "name": "Name",
+        "fileRequired": "Upload a font file or remove the font.",
+        "files": "Files",
+        "addFile": "Add file",
+        "weight": "Weight",
+        "style": "Style",
+        "weights": {
+          "Thin": "Thin (100)",
+          "ExtraLight": "Extra light (200)",
+          "Light": "Light (300)",
+          "Regular": "Regular (400)",
+          "Medium": "Medium (500)",
+          "SemiBold": "Semi bold (600)",
+          "Bold": "Bold (700)",
+          "ExtraBold": "Extra bold (800)",
+          "Black": "Black (900)",
+          "Variable": "Variable"
+        },
+        "styles": {
+          "normal": "Normal",
+          "italic": "Italic"
+        }
       },
       "saveSuccess": "Successfully saved the website settings"
     },
