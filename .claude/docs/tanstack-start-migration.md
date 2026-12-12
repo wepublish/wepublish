@@ -354,8 +354,9 @@ combinator), so production compiled it to a selector that never matches.
 worked. The baseline is what readers see: the rule was deleted, not "fixed".
 Before porting a tenant, `git grep -nE '(&|\}) +:' libs/tenants/<tenant>`
 and look each hit up in the Next build's CSS: where the space is gone, the
-rule never applied in production. (`& :` is confirmed; bajour and hauptstadt
-have `${X} :is(` rules still to check.)
+rule never applied in production. (`& :` is confirmed, and so is `${X} :is(`:
+bajour's chunk had `"> ",CommentHeader,":is("`, so its moderation rule went;
+hauptstadt's are still to check.)
 
 ### 6.23 A small SVG background disappears
 
