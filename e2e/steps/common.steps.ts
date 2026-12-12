@@ -45,6 +45,17 @@ When(
   }
 );
 
+// What a browser sends when it opens an address: wepublish-site redirects only those to a language.
+When(
+  'I request {string} as a page view without following redirects',
+  async ({ request, ctx, baseURL }, path: string) => {
+    ctx.response = await request.get(onSite(path, baseURL), {
+      maxRedirects: 0,
+      headers: { accept: 'text/html', 'sec-fetch-dest': 'document' },
+    });
+  }
+);
+
 Then(
   'I am redirected to {string} with status {int}',
   async ({ ctx, baseURL }, destination: string, status: number) => {
