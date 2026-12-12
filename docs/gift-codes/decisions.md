@@ -1077,7 +1077,13 @@ Decision.
 - The purchase mail goes to the buyer once the code is issued, because the
   code is only shown once paid
   ([D39](#d39-codes-are-issued-and-shown-only-once-paid)). Only the run of
-  `issueForInvoiceItem` that issued the code sends it.
+  `issueForInvoiceItem` that issued the code sends it (since
+  [D47](#d47-offers-may-issue-and-redeem-codes-before-payment), the run that
+  claims `purchaseMailSentAt`).
+- `orderMailTemplateId` sends a mail to the buyer right after the checkout,
+  paid or not, with the same placeholders as the purchase mail, the code
+  included. Choosing this template means the code leaves by mail before the
+  payment, whatever the offer's profile settings are.
 - The redemption mail goes to the reader who redeemed the code, for every
   action. A new subscription still gets the plan's `SUBSCRIBE` mail as well.
 - They go through `MailContext.sendMail` like subscription mails, logged as
@@ -1090,3 +1096,39 @@ Decision.
 Consequences.
 - A failed send is not retried, and there is no resend in the editor yet.
 - Codes an admin created get the redemption mail, but no purchase mail.
+
+## D47: Offers may issue and redeem codes before payment
+
+Decided by Karl, bringing [D27](#d27-codes-can-be-issued-before-payment-per-offer)
+back as two settings on top of [D39](#d39-codes-are-issued-and-shown-only-once-paid).
+
+Context. Buyers paying by invoice waited days for their voucher, and media
+asked to hand gifts over before the money arrived.
+
+Decision.
+- `GiftCodeOffer.issueBeforePayment` (default false): the checkout's `attach`
+  creates the code issued (`issuedAt` now, `expiresAt` from the order), and
+  `GiftCode.code` shows it to the buyer on the profile while the invoice is
+  still open. The purchase mail still goes out on payment; the handler mails
+  the line's code whether this payment issued it or the order did, and
+  `GiftCode.purchaseMailSentAt` makes sure it goes out once.
+- `GiftCodeOffer.redeemBeforePayment` (default false, only with
+  `issueBeforePayment`): redemption no longer reads "issued" as "paid". A code
+  is redeemable when its purchase is paid, an admin created it, or its offer
+  has this setting.
+- The 14-day timeout ([D20](#d20-unpaid-orders-auto-cancel-after-14-days))
+  asks the sellable handler first (`SellableHandler.keepOpen`). The gift code
+  handler keeps an order open once its code is redeemed, so the order and the
+  code are not canceled; the invoice stays open and is chased like any other.
+
+Why. D39's risk was a redeemed code canceled by the timeout. Keeping the
+order open removes that, and both settings stay off unless a medium opts in.
+
+Consequences.
+- With both on, a gift can be used and never paid; the open invoice is
+  visible on the buyer's profile and in the editor's user view.
+- Turning `redeemBeforePayment` off later blocks unpaid codes of that offer
+  again, because redemption reads the offer, not a snapshot.
+- Kept-open invoices stay in the reconciler's overdue query and are skipped
+  on every run.
+

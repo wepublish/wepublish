@@ -39,6 +39,7 @@ const createPrismaMock = () => ({
       {
         purchaseMailTemplateId: null,
         redemptionMailTemplateId: 'gift-redeemed',
+        orderMailTemplateId: 'gift-ordered',
       },
     ]),
   },
@@ -57,6 +58,7 @@ describe('MailContext', () => {
         'login-link',
         'gift-bought',
         'gift-redeemed',
+        'gift-ordered',
       ]);
     });
 
@@ -82,6 +84,7 @@ describe('MailContext', () => {
         select: {
           purchaseMailTemplateId: true,
           redemptionMailTemplateId: true,
+          orderMailTemplateId: true,
         },
       });
     });

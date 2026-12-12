@@ -359,6 +359,21 @@ describe('GiftCodeList', () => {
     ).not.toBeInTheDocument();
   });
 
+  it("links the payment status to the buyer's invoices", () => {
+    renderList();
+
+    expect(
+      within(row('unpaid')).getByRole('link', {
+        name: 'giftCode.list.openInvoice',
+      })
+    ).toHaveAttribute('href', '/users/edit/user-1#invoices');
+    expect(
+      within(row('admin')).queryByRole('link', {
+        name: 'giftCode.list.openInvoice',
+      })
+    ).not.toBeInTheDocument();
+  });
+
   it('exports the date of the invoice a code paid', () => {
     renderList();
 

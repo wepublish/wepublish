@@ -1056,6 +1056,8 @@ model Page {
   tags                    TaggedPages[]
   memberPlansSuccess      MemberPlan[]            @relation("successPage")
   memberPlansFail         MemberPlan[]            @relation("failPage")
+  giftCodeOffersSuccess   GiftCodeOffer[]         @relation("GiftCodeOfferSuccessPage")
+  giftCodeOffersFail      GiftCodeOffer[]         @relation("GiftCodeOfferFailPage")
   memberPlansConfirmation MemberPlan[]            @relation("confirmationPage")
   banners                 Banner[]
   PagesRevisionPublished  PagesRevisionPublished?
@@ -1911,6 +1913,7 @@ model MailTemplate {
 
   giftCodeOfferPurchaseMails   GiftCodeOffer[] @relation("GiftCodeOfferPurchaseMail")
   giftCodeOfferRedemptionMails GiftCodeOffer[] @relation("GiftCodeOfferRedemptionMail")
+  giftCodeOfferOrderMails      GiftCodeOffer[] @relation("GiftCodeOfferOrderMail")
 
   // Stationery a letter printed from this template is set on. Null means the
   // default layout; the medium is still the send job's choice.
@@ -3389,6 +3392,17 @@ model GiftCodeOffer {
   purchaseMailTemplate     MailTemplate? @relation("GiftCodeOfferPurchaseMail", fields: [purchaseMailTemplateId], references: [id], onDelete: Restrict)
   redemptionMailTemplateId String?
   redemptionMailTemplate   MailTemplate? @relation("GiftCodeOfferRedemptionMail", fields: [redemptionMailTemplateId], references: [id], onDelete: Restrict)
+  orderMailTemplateId      String?
+  orderMailTemplate        MailTemplate? @relation("GiftCodeOfferOrderMail", fields: [orderMailTemplateId], references: [id], onDelete: Restrict)
+
+  issueBeforePayment  Boolean @default(false)
+  redeemBeforePayment Boolean @default(false)
+
+  // Where the buyer lands after paying. None, the profile.
+  successPageId String?
+  successPage   Page?   @relation("GiftCodeOfferSuccessPage", fields: [successPageId], references: [id], onDelete: SetNull)
+  failPageId    String?
+  failPage      Page?   @relation("GiftCodeOfferFailPage", fields: [failPageId], references: [id], onDelete: SetNull)
 
   @@map("gift-codes.offers")
 }
@@ -3425,6 +3439,7 @@ model GiftCode {
   recipientName String?
 
   issuedAt  DateTime? @db.Timestamptz(3)
+  purchaseMailSentAt DateTime? @db.Timestamptz(3)
   expiresAt DateTime? @db.Timestamptz(3)
 
   canceledAt         DateTime?                   @db.Timestamptz(3)

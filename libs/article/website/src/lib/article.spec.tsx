@@ -228,7 +228,10 @@ describe('ArticleWrapper paywall', () => {
 
   it('hides the blocks after the cut, not counting scripts and styles', () => {
     const { container } = renderWithProviders(
-      <ArticleWrapper hideContent hideContentAfter={4}>
+      <ArticleWrapper
+        hideContent
+        hideContentAfter={4}
+      >
         <script type="application/ld+json">{'{}'}</script>
         <div>1</div>
       </ArticleWrapper>
@@ -241,7 +244,11 @@ describe('ArticleWrapper paywall', () => {
 
   it('fades out the last visible block, not counting scripts and styles', () => {
     const { container } = renderWithProviders(
-      <ArticleWrapper hideContent hideContentAfter={4} fadeout>
+      <ArticleWrapper
+        hideContent
+        hideContentAfter={4}
+        fadeout
+      >
         <div>1</div>
       </ArticleWrapper>
     );

@@ -1500,7 +1500,6 @@
       "paidAt": "Bezahlt am",
       "panel": {
         "invoiceHistory": "Rechnungsverlauf",
-        "missingSubscriptionId": "Unerwarteter Fehler: Die subscriptionId konnte nicht gefunden werden.",
         "noInvoices": "Keine Rechnungen vorhanden."
       },
       "payManually": "Manuell bezahlen",
@@ -4165,12 +4164,22 @@
           "details": "Angebot",
           "sale": "Verkauf",
           "mails": "E-Mails",
-          "mailsDescription": "Ohne Vorlage wird keine E-Mail verschickt. Dokumente im Anhang der Vorlage werden wie die E-Mail selbst ausgefüllt."
+          "mailsDescription": "Ohne Vorlage wird keine E-Mail verschickt. Dokumente im Anhang der Vorlage werden wie die E-Mail selbst ausgefüllt.",
+          "redirects": "Weiterleitungen",
+          "redirectsDescription": "Ohne Seite landet die Käuferin oder der Käufer im Profil."
         },
         "purchaseMailTemplate": "E-Mail nach dem Kauf",
         "purchaseMailTemplateHelp": "Geht mit dem Code an die Käufer:in, sobald die Zahlung bestätigt ist.",
         "redemptionMailTemplate": "E-Mail nach dem Einlösen",
-        "redemptionMailTemplateHelp": "Geht an die Person, die den Code eingelöst hat."
+        "redemptionMailTemplateHelp": "Geht an die Person, die den Code eingelöst hat.",
+        "successPage": "Weiterleitung zur Seite bei erfolgreicher Zahlung",
+        "failPage": "Weiterleitung zur Seite bei Zahlungsfehler",
+        "issueBeforePayment": "Code vor der Zahlung anzeigen",
+        "issueBeforePaymentHelp": "Käufer:innen sehen den Code in ihrem Profil direkt nach der Bestellung, nicht erst, wenn die Zahlung eingegangen ist.",
+        "redeemBeforePayment": "Vor der Zahlung einlösbar",
+        "redeemBeforePaymentHelp": "Der Code lässt sich einlösen, bevor die Bestellung bezahlt ist. Bleibt sie unbezahlt, läuft das Abo trotzdem; die Rechnung bleibt offen.",
+        "orderMailTemplate": "E-Mail nach der Bestellung",
+        "orderMailTemplateHelp": "Geht direkt nach der Bestellung mit dem Code an die Käufer:innen, auch wenn noch nicht bezahlt ist."
       },
       "overview": {
         "title": "Geschenkangebote",
@@ -4217,7 +4226,8 @@
         "expiresAt": "Läuft ab",
         "redeemedAt": "Eingelöst",
         "canceledAt": "Storniert",
-        "date": "{{date, PP}}"
+        "date": "{{date, PP}}",
+        "openInvoice": "Rechnung beim Käufer öffnen"
       },
       "filters": {
         "search": "Code, Empfänger:in oder E-Mail der Käufer:in",

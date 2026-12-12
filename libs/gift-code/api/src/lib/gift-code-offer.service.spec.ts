@@ -515,6 +515,17 @@ describe('GiftCodeOfferService', () => {
       });
     });
 
+    it('stores and checks the template for the order mail', async () => {
+      const { service, prisma } = setup();
+      prisma.mailTemplate.findMany.mockResolvedValue([]);
+
+      await expect(
+        service.createOffer(createInput({ orderMailTemplateId: 'tpl-gone' }))
+      ).rejects.toThrow(
+        new BadRequestException('Mail template tpl-gone not found')
+      );
+    });
+
     it('refuses a template that does not exist', async () => {
       const { service, prisma } = setup();
       prisma.mailTemplate.findMany.mockResolvedValue([{ id: 'tpl-bought' }]);

@@ -515,7 +515,17 @@ function GiftCodeList() {
                   return '–';
                 }
 
-                return giftCode.paid ? '✅' : '❌';
+                const status = giftCode.paid ? '✅' : '❌';
+
+                return giftCode.invoiceId && giftCode.buyerId ?
+                    <Link
+                      to={`/users/edit/${giftCode.buyerId}#invoices`}
+                      aria-label={t('giftCode.list.openInvoice')}
+                      title={t('giftCode.list.openInvoice')}
+                    >
+                      {status}
+                    </Link>
+                  : status;
               },
               exportValue: giftCode => giftCode.paid ?? null,
             },

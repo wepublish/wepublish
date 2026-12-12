@@ -6,6 +6,7 @@ import {
 
 import { userCreateSchema, userSchema } from './user.schema';
 import { UserAccessActions } from './userAccessActions';
+import { UserInvoices } from './userInvoices';
 import { UserMails } from './userMails';
 import { UserPropertyRow } from './userPropertyRow';
 import { UserSubscriptions } from './userSubscriptions';
@@ -90,6 +91,11 @@ const editView = (mailTitle: string, managed: boolean) =>
         title: 'userCreateOrEditView.subscriptionsHeader',
         placement: 'below',
         component: UserSubscriptions,
+      },
+      {
+        title: 'invoice.panel.invoiceHistory',
+        placement: 'below',
+        component: UserInvoices,
       },
       { title: mailTitle, placement: 'below', component: UserMails },
       {

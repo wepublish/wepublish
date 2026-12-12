@@ -1,6 +1,6 @@
 import { useQuery } from '@apollo/client/react';
 import { useUser } from '@wepublish/authentication/website';
-import { InvoicesDocument } from '@wepublish/website/api';
+import { FullInvoiceFragment, InvoicesDocument } from '@wepublish/website/api';
 import { useMemo } from 'react';
 
 import { isInvoiceDue } from './invoice-due';
@@ -10,10 +10,17 @@ import { isInvoiceDue } from './invoice-due';
  * them to act now (see `isInvoiceDue`). `skip` leaves the API alone, for a
  * session it would refuse the invoices anyway.
  */
+const everyInvoice = () => true;
+
 export const useHasUnpaidInvoices = ({
   dueOnly = false,
+  filter = everyInvoice,
   skip = false,
-}: { dueOnly?: boolean; skip?: boolean } = {}) => {
+}: {
+  dueOnly?: boolean;
+  filter?: (invoice: FullInvoiceFragment) => boolean;
+  skip?: boolean;
+} = {}) => {
   const { hasUser } = useUser();
   const { data } = useQuery(InvoicesDocument, {
     fetchPolicy: 'cache-first',
@@ -24,11 +31,13 @@ export const useHasUnpaidInvoices = ({
 
   return useMemo(
     () =>
-      invoices?.some(invoice =>
-        dueOnly ?
-          isInvoiceDue(invoice, invoices)
-        : !invoice.canceledAt && !invoice.paidAt
+      invoices?.some(
+        invoice =>
+          filter(invoice) &&
+          (dueOnly ?
+            isInvoiceDue(invoice, invoices)
+          : !invoice.canceledAt && !invoice.paidAt)
       ),
-    [invoices, dueOnly]
+    [invoices, dueOnly, filter]
   );
 };

@@ -107,7 +107,9 @@ describe('SmtpMailProvider', () => {
     ])('is worth another try when %s', async (_, error) => {
       sendMail.mockRejectedValue(error);
 
-      const thrown = await (await makeProvider())
+      const thrown = await (
+        await makeProvider()
+      )
         .sendMail(sendProps)
         .catch((e: Error) => e);
 
@@ -122,9 +124,9 @@ describe('SmtpMailProvider', () => {
       });
       sendMail.mockRejectedValue(refused);
 
-      await expect(
-        (await makeProvider()).sendMail(sendProps)
-      ).rejects.toBe(refused);
+      await expect((await makeProvider()).sendMail(sendProps)).rejects.toBe(
+        refused
+      );
     });
   });
 });

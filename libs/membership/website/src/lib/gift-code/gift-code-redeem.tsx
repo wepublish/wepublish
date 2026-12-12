@@ -2,7 +2,6 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import {
   BuilderChallengeRef,
   Challenge,
-  UserFormWrapper,
   useUser,
 } from '@wepublish/authentication/website';
 import { ApiAlert } from '@wepublish/errors/website';
@@ -115,21 +114,20 @@ export const GiftCodeRedeem = <
       noValidate
     >
       <SubscribeSection area="code">
-        <UserFormWrapper>
-          <Controller
-            name="code"
-            control={control}
-            render={({ field, fieldState: { error: fieldError } }) => (
-              <TextField
-                {...field}
-                label={t('giftCode.redeem.code')}
-                autoComplete="off"
-                error={!!fieldError}
-                helperText={fieldError?.message}
-              />
-            )}
-          />
-        </UserFormWrapper>
+        <Controller
+          name="code"
+          control={control}
+          render={({ field, fieldState: { error: fieldError } }) => (
+            <TextField
+              {...field}
+              label={t('giftCode.redeem.code')}
+              autoComplete="off"
+              fullWidth
+              error={!!fieldError}
+              helperText={fieldError?.message}
+            />
+          )}
+        />
       </SubscribeSection>
 
       {!hasUser && (
@@ -188,7 +186,8 @@ export const GiftCodeRedeem = <
         <SubscribeButton
           type="submit"
           size="large"
-          disabled={loading || challenge.loading}
+          disabled={loading || (!hasUser && challenge.loading)}
+          loading={loading}
         >
           {t('giftCode.redeem.submit')}
         </SubscribeButton>

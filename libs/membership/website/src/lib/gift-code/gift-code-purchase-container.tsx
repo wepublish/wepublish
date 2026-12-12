@@ -1,4 +1,5 @@
 import { useRegister } from '@wepublish/authentication/website';
+import { useTranslation } from 'react-i18next';
 import { PaymentForm, usePurchaseGiftCode } from '@wepublish/payment/website';
 import {
   BuilderGiftCodePurchaseProps,
@@ -21,6 +22,7 @@ export const GiftCodePurchaseContainer = (
   props: GiftCodePurchaseContainerProps
 ) => {
   const { GiftCodePurchase } = useWebsiteBuilder();
+  const { t } = useTranslation();
   const {
     register: [register],
     challenge,
@@ -30,7 +32,17 @@ export const GiftCodePurchaseContainer = (
   const purchaseGiftCode = async (
     variables: BuilderGiftCodePurchaseVariables
   ) => {
-    const { error } = await purchase({ variables });
+    const offer = props.offers.find(({ id }) => id === variables.offerId);
+    const info =
+      offer?.redeemBeforePayment ? 'redeemable'
+      : offer?.issueBeforePayment ? 'visible'
+      : 'afterPayment';
+
+    const { error } = await purchase(
+      offer,
+      t(`giftCode.purchase.ordered.${info}`),
+      { variables }
+    );
 
     if (error) {
       throw error;

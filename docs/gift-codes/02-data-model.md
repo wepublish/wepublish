@@ -104,6 +104,10 @@ model GiftCodeOffer {
   purchaseMailTemplate     MailTemplate? @relation("GiftCodeOfferPurchaseMail", fields: [purchaseMailTemplateId], references: [id], onDelete: Restrict)
   redemptionMailTemplateId String?
   redemptionMailTemplate   MailTemplate? @relation("GiftCodeOfferRedemptionMail", fields: [redemptionMailTemplateId], references: [id], onDelete: Restrict)
+  successPageId            String?
+  successPage              Page?         @relation("GiftCodeOfferSuccessPage", fields: [successPageId], references: [id], onDelete: SetNull)
+  failPageId               String?
+  failPage                 Page?         @relation("GiftCodeOfferFailPage", fields: [failPageId], references: [id], onDelete: SetNull)
   @@map("gift-codes.offers")
 }
 ```
@@ -146,11 +150,15 @@ is no CHECK pairing the two columns: deleting the method sets
 `renewalPaymentMethodId` to null and must not fail, and the next save of the
 offer then asks for a new method.
 
-`purchaseMailTemplateId` and `redemptionMailTemplateId` choose the mails
+`orderMailTemplateId`, `purchaseMailTemplateId` and `redemptionMailTemplateId` choose the mails
 ([D46](decisions.md#d46-offers-choose-the-gift-code-mails)); null sends
 none. The delete rule is `Restrict`, and `deleteMailTemplate` refuses first
 with "This template is still assigned to a gift code offer", as it does for
 subscription flows and system mails.
+
+`successPageId` and `failPageId` are where the website sends the buyer after
+paying, like a member plan's pages; null falls back to `/profile`. Deleting
+the page clears them.
 
 ## GiftCode (`gift-codes`)
 
@@ -282,8 +290,9 @@ eingelöst = `redeemed`, storniert = `canceled`, abgelaufen = `expired`.
 - `issuedAt`, `expiresAt`: `GiftCodeService.issueForInvoiceItem` sets them in
   one transaction, `where {invoiceItemId, issuedAt: null, canceledAt: null}`.
   `issuedAt` is the invoice's `paidAt`. `expiresAt` is `paidAt` plus the
-  window, or null. A purchased code is always created unissued; only the
-  paid invoice issues it ([D39](decisions.md#d39-codes-are-issued-and-shown-only-once-paid)).
+  window, or null. A purchased code is created unissued and the paid invoice
+  issues it, unless the offer has `issueBeforePayment`; then `attach` issues
+  it at the order ([D47](decisions.md#d47-offers-may-issue-and-redeem-codes-before-payment)).
 - `canceledAt`, `cancellationReason`: `cancelForInvoiceItem` (chargeback,
   invoice canceled) `where {invoiceItemId, canceledAt: null}`, or `cancel`
   (manual) `where {id, canceledAt: null, redeemedAt: null}`, which also

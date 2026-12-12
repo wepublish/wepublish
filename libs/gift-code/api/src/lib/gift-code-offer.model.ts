@@ -77,6 +77,37 @@ export class GiftCodeOffer extends HasImage {
       'Mail template sent to the reader who redeemed a code. None, no mail.',
   })
   redemptionMailTemplateId?: string | null;
+
+  @Field(() => String, {
+    nullable: true,
+    description:
+      'Mail template sent to the buyer at the order, before any payment. None, no mail.',
+  })
+  orderMailTemplateId?: string | null;
+
+  @Field({
+    description:
+      'Whether codes are issued and mailed at the order instead of once paid.',
+  })
+  issueBeforePayment!: boolean;
+
+  @Field({
+    description: 'Whether codes can be redeemed before the purchase is paid.',
+  })
+  redeemBeforePayment!: boolean;
+
+  @Field(() => String, {
+    nullable: true,
+    description: 'Page the buyer lands on after paying. None, the profile.',
+  })
+  successPageId?: string | null;
+
+  @Field(() => String, {
+    nullable: true,
+    description:
+      'Page the buyer lands on when the payment failed. None, the profile.',
+  })
+  failPageId?: string | null;
 }
 
 @InputType()
@@ -152,6 +183,9 @@ export class CreateGiftCodeOfferInput extends PickType(
     'price',
     'purchaseMailTemplateId',
     'redemptionMailTemplateId',
+    'orderMailTemplateId',
+    'successPageId',
+    'failPageId',
   ] as const,
   ArgsType
 ) {
@@ -166,6 +200,12 @@ export class CreateGiftCodeOfferInput extends PickType(
 
   @Field(() => String, { nullable: true })
   renewalPaymentMethodId?: string | null;
+
+  @Field({ nullable: true })
+  issueBeforePayment?: boolean;
+
+  @Field({ nullable: true })
+  redeemBeforePayment?: boolean;
 }
 
 @ArgsType()

@@ -6,12 +6,16 @@ import {
   DeactivatedSubscriptionsPage,
   loadDeactivatedSubscriptions,
 } from '../pages/deactivated-subscriptions-page';
-import { FourOhFourPage } from '../pages/404-page';
 import {
   ConfirmEmailPageOptions,
   createConfirmEmailPage,
 } from '../pages/confirm-email-page';
+import { FourOhFourPage } from '../pages/404-page';
 import { loadLogin } from '../pages/login-page';
+import {
+  loadPastGiftCodes,
+  PastGiftCodesPage,
+} from '../pages/past-gift-codes-page';
 import { loadProfile, ProfilePage } from '../pages/profile-page';
 import { loadSubscribe } from '../pages/subscribe-page';
 import { loadSubscription, SubscriptionPage } from '../pages/subscription-page';
@@ -139,6 +143,28 @@ export const deactivatedSubscriptionsRoute = () => ({
     return { sessionToken };
   },
   component: DeactivatedSubscriptionsPage,
+});
+
+/** `pages/profile/gift-codes.tsx` */
+export const pastGiftCodesRoute = () => ({
+  validateSearch: jwtSearchSchema,
+  loaderDeps: ({ search: { jwt } }: { search: { jwt?: string } }) => ({ jwt }),
+  loader: async ({
+    context: { apolloClient },
+    deps: { jwt },
+  }: {
+    context: ApolloRouterContext;
+    deps: { jwt?: string };
+  }) => {
+    const { sessionToken, apollo } = await loadPastGiftCodes({
+      data: { jwt },
+    });
+
+    mergeApolloCache(apolloClient, apollo);
+
+    return { sessionToken };
+  },
+  component: PastGiftCodesPage,
 });
 
 /**

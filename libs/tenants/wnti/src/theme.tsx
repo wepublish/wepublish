@@ -84,13 +84,24 @@ const theme = createTheme(WePTheme, {
   },
   components: {
     MuiButton: {
-      styleOverrides: {
-        containedSizeLarge: {
-          padding: `${WePTheme.spacing(1.5)} ${WePTheme.spacing(3)}`,
-          fontSize: '1.1em',
-          color: '#000',
-          backgroundColor: '#F2BDB8',
+      variants: [
+        {
+          props: { variant: 'contained', size: 'large' },
+          style: {
+            padding: `${WePTheme.spacing(1.5)} ${WePTheme.spacing(3)}`,
+            fontSize: '1.1em',
+            color: '#000',
+            backgroundColor: '#F2BDB8',
+          },
         },
+        {
+          props: { variant: 'text', color: 'secondary' },
+          style: {
+            color: '#F2BDB8',
+          },
+        },
+      ],
+      styleOverrides: {
         contained: {
           color: '#000',
           backgroundColor: '#F2BDB8 !important',
@@ -98,9 +109,6 @@ const theme = createTheme(WePTheme, {
         outlined: {
           color: '#F2BDB8',
           borderColor: '#F2BDB8',
-        },
-        textSecondary: {
-          color: '#F2BDB8',
         },
       },
     },

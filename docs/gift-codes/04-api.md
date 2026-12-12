@@ -40,8 +40,9 @@ and its existing invoice permission.
 `memberPlanId`, `periodicity`, `redemptionWindowMonths`, `price` (`Int`, cents
 of the plan's currency, [D40](decisions.md#d40-offers-store-their-own-price)),
 `allowDiscountCodes`, `autoRenew`, `renewalPaymentMethodId`,
-`purchaseMailTemplateId`, `redemptionMailTemplateId`, `imageID`, plus
-three field resolvers: `paymentMethods: [PaymentMethod]` (the offer's methods filtered
+`purchaseMailTemplateId`, `redemptionMailTemplateId`, `successPageId`,
+`failPageId`, `imageID`, plus five field resolvers: `successPage` and
+`failPage` (through `PageDataloaderService`, null without a page), `paymentMethods: [PaymentMethod]` (the offer's methods filtered
 through `getStandalonePaymentMethods`), `paymentMethodIds: [String]` (as
 configured, for the editor form) and `renewalPaymentMethod: PaymentMethod`
 (through `PaymentMethodDataloader`, null without renewal). The offer reads accept any of the three
@@ -155,8 +156,11 @@ block can skip the question, see [D45](decisions.md#d45-a-block-to-sell-gift-cod
    line (`quantity: 1`, `amount` = price minus discount, `discountCodeId` when a
    code was used, description "plan name (periodicity)").
    Its `attach` creates the `GiftCode` with a generated code, the snapshot
-   fields, `buyerId` and the recipient name. The code is created unissued;
-   only the paid invoice issues it ([D39](decisions.md#d39-codes-are-issued-and-shown-only-once-paid)).
+   fields, `buyerId` and the recipient name. The code is created unissued and
+   the paid invoice issues it; with the offer's `issueBeforePayment` it is
+   issued at once and shown on the buyer's profile, while the purchase mail
+   still waits for the payment
+   ([D47](decisions.md#d47-offers-may-issue-and-redeem-codes-before-payment)).
 7. Returns the `Payment`. A website hands it to the shared payment handling
    (redirect, Stripe Elements, or paid at once), as it does for a
    subscription. A free gift comes back as a `paid` payment with an empty
@@ -397,9 +401,10 @@ does:
   `CanGetGiftCodes` (through `permissionsOf`, so an API token with that
   permission counts), or is the buyer, the code is issued and not canceled,
   and the purchase invoice itself has `paidAt` (read through
-  `GiftCodePurchaseDataloader`, not inferred from `issuedAt`). Everyone else
-  gets null, including the buyer of an `ordered` or unpaid code
-  ([D39](decisions.md#d39-codes-are-issued-and-shown-only-once-paid)).
+  `GiftCodePurchaseDataloader`, not inferred from `issuedAt`) or the offer
+  has `issueBeforePayment`. Everyone else gets null, including the buyer of
+  an `ordered` or unpaid code
+  ([D47](decisions.md#d47-offers-may-issue-and-redeem-codes-before-payment)).
 - `GiftCode.buyer`, `GiftCode.redeemedBy` and `GiftCode.createdBy` are typed
   `SensitiveDataUser`, so they carry `email`, and return the user only for
   callers with `CanGetGiftCodes`.

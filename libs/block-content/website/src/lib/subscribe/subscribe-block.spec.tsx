@@ -238,6 +238,31 @@ describe('SubscribeBlock', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('links to the gift code redemption page when upgrading too', async () => {
+    renderSubscribeBlock({
+      loggedIn: true,
+      memberPlans: [premium],
+      subscriptions: [subscriptionToUpgrade],
+      query: { upgradeSubscriptionId: subscriptionToUpgrade.id },
+      block: {
+        showGiftCodeRedemption: true,
+        giftCodeRedemptionPage: {
+          __typename: 'Page',
+          id: 'redeem-page',
+          url: '/geschenk-einloesen',
+        },
+      },
+    });
+
+    await screen.findByText(t('subscribe.upgrade.infoTitle'));
+
+    expect(
+      screen.getByRole('link', {
+        name: t('subscribe.giftCodeRedemption.link'),
+      })
+    ).toHaveAttribute('href', '/geschenk-einloesen');
+  });
+
   it('links to the gift code redemption page when the block offers it', () => {
     renderSubscribeBlock({
       block: {

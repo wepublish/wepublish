@@ -502,6 +502,7 @@ export class MailContext implements MailContextInterface {
         select: {
           purchaseMailTemplateId: true,
           redemptionMailTemplateId: true,
+          orderMailTemplateId: true,
         },
       }),
     ]);
@@ -516,6 +517,7 @@ export class MailContext implements MailContextInterface {
         ...(offer.redemptionMailTemplateId ?
           [offer.redemptionMailTemplateId]
         : []),
+        ...(offer.orderMailTemplateId ? [offer.orderMailTemplateId] : []),
       ]),
     ];
   }
