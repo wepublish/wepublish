@@ -72,11 +72,18 @@ const cssString = (value: string) =>
 
 export const customFontStyles = (fonts: GoogleFont[] | undefined) => {
   const faces =
-    fonts?.flatMap(({ name, document }) =>
-      name && document ?
-        `@font-face{font-family:${cssString(name)};src:url(${cssString(document.url)});font-display:swap}`
-      : []
-    ) ?? [];
+    fonts?.flatMap(({ name, document, weight: [weight], style: [style] }) => {
+      if (!name || !document) {
+        return [];
+      }
+
+      const fontWeight =
+        weight === FontWeight.Variable ?
+          '100 900'
+        : weight && fontWeightToNumber[weight];
+
+      return `@font-face{font-family:${cssString(name)};src:url(${cssString(document.url)});${fontWeight ? `font-weight:${fontWeight};` : ''}${style ? `font-style:${style};` : ''}font-display:swap}`;
+    }) ?? [];
 
   return faces.length ? [{ children: faces.join('') }] : [];
 };

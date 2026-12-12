@@ -4,9 +4,10 @@ import {
   type ItemLayoutProps,
   editorForm,
 } from '@wepublish/form/editor';
-import { useEffect } from 'react';
+import { createContext, useContext, useEffect } from 'react';
 import { useWatch } from 'react-hook-form';
 
+import { fontFaceOfFilename, fontFamilyOfFilename } from './font-file-name';
 import { loadFontFile } from './google-fonts';
 import { websiteFontsSchema } from './website-fonts.schema';
 
@@ -15,38 +16,89 @@ const UploadedFont = editorForm.fieldsFor(
   'uploadedFonts.*'
 );
 
-const Line = styled.div`
+const UploadedFile = editorForm.fieldsFor(
+  websiteFontsSchema,
+  'uploadedFonts.*.files.*'
+);
+
+const FamilyIndex = createContext(0);
+
+const Family = styled.div`
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: ${({ theme }) => theme.spacing(2)};
+`;
+
+const FileLine = styled.div`
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 160px 120px;
   align-items: start;
   gap: ${({ theme }) => theme.spacing(2)};
 `;
 
 export function UploadedFontRow({ index }: ItemLayoutProps) {
-  const [name, document] = useWatch<
+  return (
+    <FamilyIndex.Provider value={index}>
+      <Family>
+        <UploadedFont.Field name="name" />
+        <UploadedFont.Field
+          name="files"
+          props={{ addLabel: 'websiteSettings.fonts.addFile' }}
+        />
+      </Family>
+    </FamilyIndex.Provider>
+  );
+}
+
+export function UploadedFileRow({ index }: ItemLayoutProps) {
+  const family = useContext(FamilyIndex);
+  const path = `uploadedFonts.${family}.files.${index}` as const;
+  const [name, document, weight, style] = useWatch<
     FormValues<typeof websiteFontsSchema>,
-    [`uploadedFonts.${number}.name`, `uploadedFonts.${number}.document`]
+    [
+      `uploadedFonts.${number}.name`,
+      `uploadedFonts.${number}.files.${number}.document`,
+      `uploadedFonts.${number}.files.${number}.weight`,
+      `uploadedFonts.${number}.files.${number}.style`,
+    ]
   >({
-    name: [`uploadedFonts.${index}.name`, `uploadedFonts.${index}.document`],
+    name: [
+      `uploadedFonts.${family}.name`,
+      `${path}.document`,
+      `${path}.weight`,
+      `${path}.style`,
+    ],
   });
 
   useEffect(() => {
     if (name && document) {
-      loadFontFile(name, document.url);
+      loadFontFile(name, document.url, { weight, style });
     }
-  }, [name, document]);
+  }, [name, document, weight, style]);
 
   return (
-    <Line>
-      <UploadedFont.Field name="name" />
-      <UploadedFont.Field
+    <FileLine>
+      <UploadedFile.Field
         name="document"
         onValueChange={(file, { getValues, setValue }) => {
-          if (file && !getValues(`uploadedFonts.${index}.name`)) {
-            setValue(`uploadedFonts.${index}.name`, file.filename ?? '');
+          if (!file?.filename) {
+            return;
+          }
+
+          const face = fontFaceOfFilename(file.filename);
+
+          setValue(`${path}.weight`, face.weight);
+          setValue(`${path}.style`, face.style);
+
+          if (!getValues(`uploadedFonts.${family}.name`)) {
+            setValue(
+              `uploadedFonts.${family}.name`,
+              fontFamilyOfFilename(file.filename)
+            );
           }
         }}
       />
-    </Line>
+      <UploadedFile.Field name="weight" />
+      <UploadedFile.Field name="style" />
+    </FileLine>
   );
 }

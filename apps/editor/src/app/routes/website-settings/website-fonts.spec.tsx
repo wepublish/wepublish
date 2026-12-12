@@ -68,6 +68,19 @@ const houseSans: StoredFont = {
   document: houseSansFile,
 };
 
+const houseSansBoldItalic: StoredFont = {
+  name: 'House Sans',
+  weight: [FontWeight.Bold],
+  style: [FontStyle.Italic],
+  documentId: 'doc-2',
+  document: {
+    ...houseSansFile,
+    id: 'doc-2',
+    filename: 'HouseSans-BoldItalic',
+    url: 'http://localhost:4100/document/doc-2/HouseSans-BoldItalic.woff2',
+  },
+};
+
 const lato: WebsiteRemoteFontInput = {
   name: 'Lato',
   weight: [
@@ -166,11 +179,12 @@ const uploadMutation = (): MockedResponse => ({
       return true;
     },
   },
-  result: {
+  result: (variables: UploadDocumentMutationVariables) => ({
     data: {
       __typename: 'Mutation',
       uploadDocument: {
         ...houseSansFile,
+        filename: variables.filename,
         createdAt: '2026-12-11T10:00:00.000Z',
         modifiedAt: '2026-12-11T10:00:00.000Z',
         title: null,
@@ -180,7 +194,7 @@ const uploadMutation = (): MockedResponse => ({
         thumbnailURL: null,
       },
     },
-  },
+  }),
 });
 
 const fontsPath = '/settings/website/fonts';
@@ -214,6 +228,13 @@ const nameField = () => screen.getByRole('textbox', { name: 'Name*' });
 
 const addUploadedFont = () =>
   screen.getByRole('button', { name: 'Add uploaded font' });
+
+const addFile = () => screen.getByRole('button', { name: 'Add file' });
+
+const faceSelects = () =>
+  screen
+    .queryAllByRole('combobox', { name: /^(Weight|Style)/ })
+    .map(select => select.textContent);
 
 const errorSummary = () =>
   screen.queryByText('Please fix these entries before saving');
@@ -282,7 +303,7 @@ describe('WebsiteFonts', () => {
     expect(
       formSectionOf('Uploaded fonts').getByRole('group', { name: 'Fonts' })
     ).toHaveAccessibleDescription(
-      'Your own font files (WOFF2, WOFF, TTF or OTF). The name is what the theme uses to refer to the font.'
+      'Your own font files (WOFF2, WOFF, TTF or OTF), one per weight and style. The name is what the theme uses to refer to the font.'
     );
     expect(screen.getByRole('link', { name: 'Google Fonts' })).toHaveAttribute(
       'href',
@@ -548,9 +569,9 @@ describe('WebsiteFonts', () => {
     await loaded();
   });
 
-  it('shows an uploaded font with its file and a name that can be changed, and keeps the file on save', async () => {
+  it('groups the files of an uploaded font under its name and saves each as its own face', async () => {
     const { user } = renderFonts([
-      settingsQuery([roboto, houseSans]),
+      settingsQuery([roboto, houseSans, houseSansBoldItalic]),
       updateMutation(),
     ]);
     await loaded();
@@ -560,7 +581,17 @@ describe('WebsiteFonts', () => {
       formSectionOf('Uploaded fonts').getByRole('textbox', { name: 'Name*' })
     ).toHaveValue('House Sans');
     expect(screen.getByText('HouseSans.woff2')).toBeInTheDocument();
-    expect(loadFontFile).toHaveBeenCalledWith('House Sans', houseSansFile.url);
+    expect(screen.getByText('HouseSans-BoldItalic.woff2')).toBeInTheDocument();
+    expect(faceSelects()).toEqual([
+      'Regular (400)',
+      'Normal',
+      'Bold (700)',
+      'Italic',
+    ]);
+    expect(loadFontFile).toHaveBeenCalledWith('House Sans', houseSansFile.url, {
+      weight: FontWeight.Regular,
+      style: FontStyle.Normal,
+    });
 
     await user.clear(nameField());
     await user.type(nameField(), 'House Serif');
@@ -576,11 +607,17 @@ describe('WebsiteFonts', () => {
           style: [FontStyle.Normal],
           documentId: 'doc-1',
         },
+        {
+          name: 'House Serif',
+          weight: [FontWeight.Bold],
+          style: [FontStyle.Italic],
+          documentId: 'doc-2',
+        },
       ],
     });
   });
 
-  it('uploads a font file as a document and names the font after it', async () => {
+  it('uploads a font file as a document and reads family, weight and style from its name', async () => {
     const { user } = renderFonts([
       settingsQuery([roboto]),
       uploadMutation(),
@@ -591,15 +628,17 @@ describe('WebsiteFonts', () => {
     await user.click(addUploadedFont());
     await user.upload(
       fontFileInput(0),
-      new File(['font'], 'HouseSans.woff2', { type: '' })
+      new File(['font'], 'HouseSans-BoldItalic.woff2', { type: '' })
     );
 
-    expect(await screen.findByText('HouseSans.woff2')).toBeInTheDocument();
+    expect(
+      await screen.findByText('HouseSans-BoldItalic.woff2')
+    ).toBeInTheDocument();
     expect(nameField()).toHaveValue('HouseSans');
+    expect(faceSelects()).toEqual(['Bold (700)', 'Italic']);
     expect(uploaded).toHaveLength(1);
-    expect(uploaded[0].filename).toBe('HouseSans');
-    expect(uploaded[0].title).toBe('HouseSans');
-    expect((uploaded[0].file as File).name).toBe('HouseSans.woff2');
+    expect(uploaded[0].filename).toBe('HouseSans-BoldItalic');
+    expect(uploaded[0].title).toBe('HouseSans-BoldItalic');
     expect((uploaded[0].file as File).type).toBe('font/woff2');
 
     await user.click(save());
@@ -608,7 +647,50 @@ describe('WebsiteFonts', () => {
     expect(saved[0]).toStrictEqual({
       fonts: [
         roboto,
-        { name: 'HouseSans', weight: [], style: [], documentId: 'doc-1' },
+        {
+          name: 'HouseSans',
+          weight: [FontWeight.Bold],
+          style: [FontStyle.Italic],
+          documentId: 'doc-1',
+        },
+      ],
+    });
+  });
+
+  it('adds another weight to an uploaded font', async () => {
+    const { user } = renderFonts([
+      settingsQuery([houseSans]),
+      uploadMutation(),
+      updateMutation(),
+    ]);
+    await waitFor(() => expect(nameField()).toHaveValue('House Sans'));
+
+    await user.click(addFile());
+    await user.upload(
+      fontFileInput(0),
+      new File(['font'], 'HouseSans-Bold.woff2', { type: 'font/woff2' })
+    );
+
+    expect(await screen.findByText('HouseSans-Bold.woff2')).toBeInTheDocument();
+    expect(nameField()).toHaveValue('House Sans');
+
+    await user.click(save());
+
+    await confirmed();
+    expect(saved[0]).toStrictEqual({
+      fonts: [
+        {
+          name: 'House Sans',
+          weight: [FontWeight.Regular],
+          style: [FontStyle.Normal],
+          documentId: 'doc-1',
+        },
+        {
+          name: 'House Sans',
+          weight: [FontWeight.Bold],
+          style: [FontStyle.Normal],
+          documentId: 'doc-1',
+        },
       ],
     });
   });

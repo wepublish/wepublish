@@ -4822,10 +4822,30 @@
         "invalidFile": "Seuls les fichiers WOFF2, WOFF, TTF et OTF peuvent servir de police.",
         "namePlaceholder": "Nom utilisé dans le thème",
         "uploadedFonts": "Polices téléversées",
-        "uploadedDescription": "Vos propres fichiers de police (WOFF2, WOFF, TTF ou OTF). Le thème choisit la police par son nom.",
+        "uploadedDescription": "Vos propres fichiers de police (WOFF2, WOFF, TTF ou OTF), un par graisse et par style. Le thème choisit la police par son nom.",
         "addUploadedFont": "Ajouter une police téléversée",
         "name": "Nom",
-        "fileRequired": "Téléversez un fichier de police ou retirez la police."
+        "fileRequired": "Téléversez un fichier de police ou retirez la police.",
+        "files": "Fichiers",
+        "addFile": "Ajouter un fichier",
+        "weight": "Graisse",
+        "style": "Style",
+        "weights": {
+          "Thin": "Fin (100)",
+          "ExtraLight": "Extra-léger (200)",
+          "Light": "Léger (300)",
+          "Regular": "Normal (400)",
+          "Medium": "Moyen (500)",
+          "SemiBold": "Demi-gras (600)",
+          "Bold": "Gras (700)",
+          "ExtraBold": "Extra-gras (800)",
+          "Black": "Noir (900)",
+          "Variable": "Variable"
+        },
+        "styles": {
+          "normal": "Normal",
+          "italic": "Italique"
+        }
       },
       "saveSuccess": "Les paramètres du site ont été enregistrés avec succès"
     },

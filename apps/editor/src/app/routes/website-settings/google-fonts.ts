@@ -92,14 +92,39 @@ export function loadGoogleFont(family: string) {
 
 const loadedFiles = new Set<string>();
 
-export function loadFontFile(family: string, url: string) {
-  const key = `${family}\n${url}`;
+const fontWeightOf: Record<FontWeight, string> = {
+  [FontWeight.Thin]: '100',
+  [FontWeight.ExtraLight]: '200',
+  [FontWeight.Light]: '300',
+  [FontWeight.Regular]: '400',
+  [FontWeight.Medium]: '500',
+  [FontWeight.SemiBold]: '600',
+  [FontWeight.Bold]: '700',
+  [FontWeight.ExtraBold]: '800',
+  [FontWeight.Black]: '900',
+  [FontWeight.Variable]: '100 900',
+};
+
+export type FontFileFace = {
+  weight?: FontWeight | null;
+  style?: FontStyle | null;
+};
+
+export function loadFontFile(
+  family: string,
+  url: string,
+  { weight, style }: FontFileFace = {}
+) {
+  const key = `${family}\n${url}\n${weight}\n${style}`;
 
   if (loadedFiles.has(key)) {
     return;
   }
 
-  const face = new FontFace(family, `url(${JSON.stringify(url)})`);
+  const face = new FontFace(family, `url(${JSON.stringify(url)})`, {
+    weight: weight ? fontWeightOf[weight] : undefined,
+    style: style ?? undefined,
+  });
 
   loadedFiles.add(key);
   document.fonts.add(face);

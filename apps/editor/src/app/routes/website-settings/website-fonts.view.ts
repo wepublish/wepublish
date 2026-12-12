@@ -1,7 +1,7 @@
 import { bindComponent, formView } from '@wepublish/form/editor';
 
 import { FontPickerField } from './font-picker';
-import { UploadedFontRow } from './uploaded-font-row';
+import { UploadedFileRow, UploadedFontRow } from './uploaded-font-row';
 import { WebsiteFontRow } from './website-font-row';
 import { websiteFontsSchema } from './website-fonts.schema';
 
@@ -21,5 +21,6 @@ export const websiteFontsView = formView(websiteFontsSchema, {
       props: { addLabel: 'websiteSettings.fonts.addUploadedFont' },
     },
     'uploadedFonts.*': { layout: UploadedFontRow },
+    'uploadedFonts.*.files.*': { layout: UploadedFileRow },
   },
 });

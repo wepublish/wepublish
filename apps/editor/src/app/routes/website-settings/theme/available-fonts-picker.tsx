@@ -1,11 +1,12 @@
 import { useQuery } from '@apollo/client/react';
 import { MenuItem, Select, SelectChangeEvent } from '@mui/material';
 import { WebsiteSettingsDocument } from '@wepublish/editor/api';
-import { forwardRef, memo } from 'react';
+import { forwardRef, memo, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { FieldError } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
+import { loadFontFile } from '../google-fonts';
 import { fontFamilyName } from './font-family-name';
 
 type AvailableFontsPickerProps = {
@@ -23,6 +24,21 @@ export const AvailableFontsPicker = memo(
       const { t } = useTranslation();
       const { data } = useQuery(WebsiteSettingsDocument);
       const fonts = data?.websiteSettings.fonts ?? [];
+      const families = [...new Set(fonts.map(font => font.name))];
+      const googleFamilies = [
+        ...new Set(fonts.filter(font => !font.document).map(font => font.name)),
+      ];
+
+      useEffect(() => {
+        for (const { name, document, weight, style } of fonts) {
+          if (document) {
+            loadFontFile(name, document.url, {
+              weight: weight[0],
+              style: style[0],
+            });
+          }
+        }
+      }, [fonts]);
 
       const handleChange = (e: SelectChangeEvent<string>) => {
         if (!e.target.value) {
@@ -37,17 +53,13 @@ export const AvailableFontsPicker = memo(
       return (
         <>
           {createPortal(
-            fonts.map(font =>
-              font.document ?
-                <style key={font.name}>
-                  {`@font-face{font-family:${JSON.stringify(font.name)};src:url(${JSON.stringify(font.document.url)});font-display:swap}`}
-                </style>
-              : <link
-                  key={font.name}
-                  rel="stylesheet"
-                  href={`https://fonts.googleapis.com/css2?family=${font.name.replace(/ /g, '+')}&display=swap`}
-                />
-            ),
+            googleFamilies.map(family => (
+              <link
+                key={family}
+                rel="stylesheet"
+                href={`https://fonts.googleapis.com/css2?family=${family.replace(/ /g, '+')}&display=swap`}
+              />
+            )),
             document.head
           )}
           <Select
@@ -70,13 +82,13 @@ export const AvailableFontsPicker = memo(
               <em>{t('websiteSettings.fonts.default')}</em>
             </MenuItem>
 
-            {fonts.map(font => (
+            {families.map(family => (
               <MenuItem
-                key={font.name}
-                value={font.name}
-                style={{ fontFamily: font.name }}
+                key={family}
+                value={family}
+                style={{ fontFamily: family }}
               >
-                {font.name}
+                {family}
               </MenuItem>
             ))}
           </Select>
