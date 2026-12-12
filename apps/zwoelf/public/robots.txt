@@ -1,6 +1,1 @@
-# Allow all crawlers
-User-agent: *
-Allow: /
-
-
-Sitemap: https://www.zwoelf.ch/api/sitemap
+Sitemap: https://www.zwoelf.ch/sitemap.xml
