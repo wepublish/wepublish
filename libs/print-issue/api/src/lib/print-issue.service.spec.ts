@@ -155,6 +155,8 @@ const makePrisma = () => {
       deleteMany: vi.fn(async () => ({ count: 0 })),
     },
     setting: { findUnique: vi.fn(async () => null) },
+    // the subscriptions that start with an issue («Abo-Start»)
+    subscription: { count: vi.fn(async () => 0) },
     $transaction: vi.fn(async (run: (tx: unknown) => unknown) => run(prisma)),
   };
 
@@ -507,6 +509,19 @@ describe('PrintIssueService', () => {
       expect(
         prisma.printIssue.update.mock.calls.at(-1)![0].data
       ).not.toHaveProperty('pendingRun');
+    });
+
+    it('keeps an issue subscriptions start with', async () => {
+      const { service, prisma } = makeService();
+      prisma.subscription.count.mockResolvedValue(2 as never);
+
+      await expect(service.delete('issue-1')).rejects.toThrow(
+        '2 subscriptions start with this issue'
+      );
+      expect(prisma.subscription.count).toHaveBeenCalledWith({
+        where: { firstPrintIssueId: 'issue-1' },
+      });
+      expect(prisma.printIssue.delete).not.toHaveBeenCalled();
     });
 
     it('deletes an issue only while no list was handed over', async () => {

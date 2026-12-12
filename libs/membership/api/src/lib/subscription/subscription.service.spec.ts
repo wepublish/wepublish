@@ -5,20 +5,23 @@ import { PaymentMethodConfig } from '@wepublish/payment/api';
 import { FeaturesService } from '@wepublish/features/api';
 import { InvoiceDeliveryService } from '../periodic-job/invoice-delivery.service';
 import { SubscriptionService } from './subscription.service';
+import { SubscriptionCsvColumn } from './subscription-csv-columns';
 
 const makeService = (
   prisma: unknown,
   memberContext: unknown = {},
   features: unknown = { isEnabled: vi.fn(async () => false) },
   invoiceDelivery: unknown = { deliverRenewal: vi.fn() },
-  paymentProviders: unknown[] = []
+  paymentProviders: unknown[] = [],
+  csvColumns?: SubscriptionCsvColumn[]
 ) => {
   const service = new SubscriptionService(
     prisma as PrismaClient,
     memberContext as MemberContextService,
     { paymentProviders } as unknown as PaymentMethodConfig,
     features as FeaturesService,
-    invoiceDelivery as InvoiceDeliveryService
+    invoiceDelivery as InvoiceDeliveryService,
+    csvColumns
   );
 
   // @PrimeDataLoader injects the dataloader as a property, which Nest does not
@@ -286,6 +289,7 @@ describe('SubscriptionService', () => {
           update: vi.fn(async ({ data }: any) => ({ id: 's1', ...data })),
         },
         memberPlan: { findUnique: vi.fn(async () => ({ currency: 'CHF' })) },
+        printIssue: { findUnique: vi.fn(async () => ({ id: 'issue-117' })) },
       };
       const memberContext = {
         handleSubscriptionChange: vi.fn(
@@ -293,20 +297,53 @@ describe('SubscriptionService', () => {
         ),
       };
       const service = makeService(prisma, memberContext);
-      const from = new Date('2026-11-14T00:00:00.000Z');
 
       await service.updateSubscription({
         id: 's1',
         memberPlanID: 'plan-1',
         properties: [],
-        firstPrintIssueFrom: from,
+        firstPrintIssueId: 'issue-117',
+        firstPrintIssueAfter: true,
       });
 
-      expect(prisma.subscription.update).toHaveBeenCalledWith(
+      expect(prisma.subscription.update).toHaveBeenLastCalledWith(
         expect.objectContaining({
-          data: expect.objectContaining({ firstPrintIssueFrom: from }),
+          data: expect.objectContaining({
+            firstPrintIssueId: 'issue-117',
+            firstPrintIssueAfter: true,
+          }),
         })
       );
+
+      // no issue, no «after»
+      await service.updateSubscription({
+        id: 's1',
+        memberPlanID: 'plan-1',
+        properties: [],
+        firstPrintIssueId: null,
+        firstPrintIssueAfter: true,
+      });
+
+      expect(prisma.subscription.update).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            firstPrintIssueId: null,
+            firstPrintIssueAfter: false,
+          }),
+        })
+      );
+
+      // an issue that does not exist
+      prisma.printIssue.findUnique.mockResolvedValueOnce(null);
+
+      await expect(
+        service.updateSubscription({
+          id: 's1',
+          memberPlanID: 'plan-1',
+          properties: [],
+          firstPrintIssueId: 'nope',
+        })
+      ).rejects.toThrow('Print issue not found.');
     });
   });
 
@@ -412,6 +449,48 @@ describe('SubscriptionService', () => {
         makeService(prisma).reactivateSubscription('subscription-id')
       ).rejects.toThrow(BadRequestException);
       expect(prisma.subscriptionDeactivation.delete).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('exporting subscriptions as CSV', () => {
+    const subscriptions = [
+      { id: 'sub-1', user: { id: 'user-1' }, invoices: [], deactivation: null },
+      { id: 'sub-2', user: { id: 'user-2' }, invoices: [], deactivation: null },
+    ];
+    const prisma = {
+      subscription: { findMany: vi.fn(async () => subscriptions) },
+    };
+    const exportWith = (csvColumns?: SubscriptionCsvColumn[]) =>
+      makeService(
+        prisma,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        csvColumns
+      ).getSubscriptionsAsCSV({});
+
+    it('adds the columns of another library, one value per subscription', async () => {
+      const values = vi.fn(async () => ['6.26', '']);
+      const [header, first, second] = (
+        await exportWith([{ header: 'firstPrintIssue', values }])
+      )
+        .trim()
+        .split(/\r?\n/);
+
+      expect(values).toHaveBeenCalledWith(subscriptions);
+      expect(header.endsWith(',legacy,firstPrintIssue')).toBe(true);
+      expect(first.endsWith(',"6.26"')).toBe(true);
+      expect(second.endsWith(',""')).toBe(true);
+    });
+
+    it('leaves out a column that declines', async () => {
+      const csv = await exportWith([
+        { header: 'firstPrintIssue', values: async () => null },
+      ]);
+
+      expect(csv).not.toContain('firstPrintIssue');
+      expect(csv).toBe(await exportWith());
     });
   });
 });

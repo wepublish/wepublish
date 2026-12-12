@@ -4421,9 +4421,14 @@ type Mutation {
     extendable: Boolean!
 
     """
-    «Abo-Start»: the first printed issue is the first one shipped on or after this day.
+    The subscription starts with the issue shipped after firstPrintIssueId: the reader chose the upcoming issue before it was created.
     """
-    firstPrintIssueFrom: DateTime
+    firstPrintIssueAfter: Boolean
+
+    """
+    «Abo-Start»: the printed issue the subscription starts with, or with firstPrintIssueAfter the one it follows.
+    """
+    firstPrintIssueId: String
     memberPlanID: String!
     monthlyAmount: Float!
     paidUntil: DateTime
@@ -4766,9 +4771,14 @@ type Mutation {
     extendable: Boolean!
 
     """
-    «Abo-Start»: the first printed issue is the first one shipped on or after this day.
+    The subscription starts with the issue shipped after firstPrintIssueId: the reader chose the upcoming issue before it was created.
     """
-    firstPrintIssueFrom: DateTime
+    firstPrintIssueAfter: Boolean
+
+    """
+    «Abo-Start»: the printed issue the subscription starts with, or with firstPrintIssueAfter the one it follows.
+    """
+    firstPrintIssueId: String
     memberPlanID: String!
     monthlyAmount: Float!
     paidUntil: DateTime
@@ -5230,9 +5240,14 @@ type Mutation {
     extendable: Boolean
 
     """
-    «Abo-Start»: the first printed issue is the first one shipped on or after this day.
+    The subscription starts with the issue shipped after firstPrintIssueId: the reader chose the upcoming issue before it was created.
     """
-    firstPrintIssueFrom: DateTime
+    firstPrintIssueAfter: Boolean
+
+    """
+    «Abo-Start»: the printed issue the subscription starts with, or with firstPrintIssueAfter the one it follows.
+    """
+    firstPrintIssueId: String
     id: String!
     memberPlanID: String
     monthlyAmount: Float
@@ -6920,9 +6935,24 @@ type PublicSubscription implements HasMemberPlan & HasPaymentMethod & HasUser {
   externalReward: String
 
   """
-  «Abo-Start»: the first printed issue is the first one shipped on or after this day.
+  The printed issue the subscription starts with; null without a chosen «Abo-Start» or without print issues.
   """
-  firstPrintIssueFrom: DateTime
+  firstPrintIssue: SubscriptionFirstPrintIssue
+
+  """
+  The subscription starts with the issue shipped after firstPrintIssueId: the reader chose the upcoming issue before it was created.
+  """
+  firstPrintIssueAfter: Boolean
+
+  """
+  The day the printed issues of the subscription count from: the ship day of its first issue.
+  """
+  firstPrintIssueFrom: DateTime @deprecated(reason: "Use firstPrintIssue: the subscription stores the issue, this is the day read from it.")
+
+  """
+  «Abo-Start»: the printed issue the subscription starts with, or with firstPrintIssueAfter the one it follows.
+  """
+  firstPrintIssueId: String
   goodie: Goodie
   id: String!
 
@@ -8811,6 +8841,19 @@ input SubscriptionFilter {
   userHasAddress: Boolean
   userID: String
   userIDs: [String!]
+}
+
+"""The printed issue a subscription starts with («Abo-Start»)."""
+type SubscriptionFirstPrintIssue {
+  """
+  While that issue does not exist yet: the issue the subscription starts after.
+  """
+  after: PublicPrintIssue
+
+  """
+  The first issue; null while the reader chose the upcoming issue and staff have not created it.
+  """
+  issue: PublicPrintIssue
 }
 
 """

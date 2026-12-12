@@ -3277,6 +3277,8 @@
         "createdAtDate": "{{createdAtDate, ccc PP p}}",
         "deleted": "Deleted user",
         "email": "Email",
+        "firstPrintIssue": "First printed issue",
+        "firstPrintIssueAfter": "after {{label}}",
         "memberPlan": "Subscription Plan",
         "modifiedAtDate": "{{modifiedAtDate, ccc PP p}}",
         "name": "Name",
@@ -3621,8 +3623,10 @@
       "uniqueSubscription": "Unique Subscription",
       "uniqueSubscriptionHelpText": "A user can only purchase one subscription per unique subscription plan. Manual renewal by the user is not possible. Automatic renewal is possible.",
       "paidUntilInfo": "Set automatically as soon as an invoice is paid. The subscription is paid up to this date.",
-      "firstPrintIssueFrom": "First printed issue from",
-      "firstPrintIssueFromInfo": "«Abo-Start»: the first printed issue is the first one shipped on or after this day. Set when subscribing on the website (current issue: its ship day; upcoming: the day after). Empty: every issue from the subscription start."
+      "firstPrintIssue": "First printed issue",
+      "firstPrintIssueInfo": "«Abo-Start»: the printed issue the subscription starts with. Chosen when subscribing on the website (current or upcoming issue). «Next issue» stands for the one after the last issue you created. No choice: every issue from the subscription start.",
+      "firstPrintIssueNext": "Next issue (after {{label}})",
+      "firstPrintIssueNone": "No choice – every issue from the subscription start"
     },
     "userSubscriptionList": {
       "printIssuesReceived": "{{received}} / {{entitled}} issues",

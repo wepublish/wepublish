@@ -1345,10 +1345,16 @@ model Subscription {
   monthlyAmount      Float
   autoRenew          Boolean
   startsAt           DateTime                  @db.Timestamptz(3)
-  /// The first printed issue is the first one shipped on or after this Zurich
-  /// day («Abo-Start»): the ship day of the issue the reader chose, or the day
-  /// after it for the next one. Null: no choice, every issue from startsAt.
+  /// Deprecated, no longer read or written: «Abo-Start» as a day. Replaced by
+  /// firstPrintIssue; dropped once every instance runs the new code.
   firstPrintIssueFrom DateTime?                @db.Date
+  /// «Abo-Start»: the printed issue the subscription starts with, or with
+  /// firstPrintIssueAfter the one it follows (the reader chose the upcoming
+  /// issue before staff created it). Null: no choice, every issue from startsAt.
+  firstPrintIssue      PrintIssue?             @relation("SubscriptionFirstPrintIssue", fields: [firstPrintIssueId], references: [id], onDelete: Restrict)
+  firstPrintIssueId    String?
+  /// The subscription starts with the issue shipped after firstPrintIssue.
+  firstPrintIssueAfter Boolean                 @default(false)
   paidUntil          DateTime?                 @db.Timestamptz(3)
   periods            SubscriptionPeriod[]
   properties         Json                      @default("[]")
@@ -1386,6 +1392,7 @@ model Subscription {
 
   @@index([userID])
   @@index([memberPlanID, createdAt, id])
+  @@index([firstPrintIssueId])
   @@map("subscriptions")
 }
 
@@ -3271,6 +3278,8 @@ model PrintIssue {
 
   deliveries PrintIssueDelivery[]
   recipients PrintIssueRecipient[]
+  /// the subscriptions that start with this issue («Abo-Start»)
+  firstOfSubscriptions Subscription[] @relation("SubscriptionFirstPrintIssue")
 
   @@unique([year, number])
   @@index([issueDate])

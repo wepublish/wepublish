@@ -298,6 +298,17 @@ export class PrintIssueService {
       );
     }
 
+    // «Abo-Start»: the subscriptions name the issue they start with
+    const starting = await this.prisma.subscription.count({
+      where: { firstPrintIssueId: id },
+    });
+
+    if (starting > 0) {
+      throw new BadRequestException(
+        `${starting} subscriptions start with this issue («Abo-Start»); choose another first issue for them before deleting it.`
+      );
+    }
+
     await this.prisma.printIssue.delete({ where: { id } });
 
     return issue;
