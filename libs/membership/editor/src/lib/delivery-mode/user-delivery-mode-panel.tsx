@@ -9,11 +9,14 @@ import {
   DialogContent,
   DialogTitle,
   Stack,
+  Tooltip,
   Typography,
 } from '@mui/material';
 import {
   ConfirmDeliverySuggestionDocument,
+  DeliveryPreferenceOrigin,
   KeepDeliverySuggestionDocument,
+  MailChannel,
   SetUserDeliveryModeDocument,
   UserDeliveryPreferenceDocument,
   UserDeliverySuggestionDocument,
@@ -23,16 +26,20 @@ import {
   humanizeError,
   useAuthorisation,
 } from '@wepublish/ui/editor';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import {
+  ChangeDeliveryChannelDialog,
+  DeliveryChannelDecision,
+} from './change-delivery-channel-dialog';
 import {
   DEFAULT_DELIVERY_CHANNEL,
   deliveryChannel,
   suggestionMove,
   useDeliveryChannels,
 } from './channels';
-import { reasonKey } from './delivery-change';
+import { describeDeliveryChangeDetails, reasonKey } from './delivery-change';
 import { usePaperLetterFlow } from './use-paper-letter-flow';
 
 export type UserDeliveryChannelProps = {
@@ -72,6 +79,9 @@ function useUserDeliveryChannel(userId: string) {
     skip: !enabled,
   });
 
+  // What the person was on when the change was asked for: saving only whose
+  // decision the channel is moves nobody.
+  const before = useRef<MailChannel | null>(null);
   const [setMode, { loading: switching }] = useMutation(
     SetUserDeliveryModeDocument,
     {
@@ -79,9 +89,11 @@ function useUserDeliveryChannel(userId: string) {
       onError: showError,
       onCompleted: ({ setUserDeliveryMode: next }) =>
         enqueueSnackbar(
-          t('deliveryChannel.user.switched', {
-            channel: t(deliveryChannel(next.channel).labelKey),
-          }),
+          next.channel === before.current ?
+            t('deliveryChannel.user.basisSaved')
+          : t('deliveryChannel.user.switched', {
+              channel: t(deliveryChannel(next.channel).labelKey),
+            }),
           { variant: 'success' }
         ),
     }
@@ -103,8 +115,11 @@ function useUserDeliveryChannel(userId: string) {
     channels,
     preference: enabled ? preference : undefined,
     suggestion: enabled ? suggested?.userDeliverySuggestion : undefined,
-    switchTo: (channel: Parameters<typeof deliveryChannel>[0]) =>
-      setMode({ variables: { userId, channel } }),
+    change: (channel: MailChannel, decision: DeliveryChannelDecision) => {
+      before.current = preference?.channel ?? null;
+
+      return setMode({ variables: { userId, channel, ...decision } });
+    },
     switching,
     confirm: (id: string) => confirm({ variables: { id } }),
     confirming,
@@ -114,18 +129,31 @@ function useUserDeliveryChannel(userId: string) {
 }
 
 /**
- * For a card header: which way this person's automated messages go, and the
- * switch to the other channels for those who may.
+ * For a card header: which way this person's automated messages go, whether
+ * that is their own wish, and the way to change either for those who may.
+ * Nothing changes on a click: a dialog asks whose decision it is first.
  */
 export function UserDeliveryChannelControls({
   userId,
 }: UserDeliveryChannelProps) {
-  const { t, canManage, channels, preference, switchTo, switching } =
+  const { t, canManage, channels, preference, change, switching } =
     useUserDeliveryChannel(userId);
+  // The channel the open dialog is about; the current one to change only
+  // whose decision it is.
+  const [asked, setAsked] = useState<MailChannel | null>(null);
 
   if (!preference) {
     return null;
   }
+
+  const ownWish = preference.origin === DeliveryPreferenceOrigin.UserChoice;
+  // «User wünscht: Brief», or the offer to set a preference.
+  const basisLabel =
+    ownWish ?
+      t('deliveryChannel.user.basis.userChoice', {
+        channel: t(deliveryChannel(preference.channel).labelKey),
+      })
+    : t('deliveryChannel.user.basis.record');
 
   return (
     <Stack
@@ -140,8 +168,8 @@ export function UserDeliveryChannelControls({
       >
         {t('deliveryChannel.user.channelLabel')}
       </Typography>
-      {/* One pill per channel, the current one filled; clicking another is
-          the switch, for those who may. */}
+      {/* One pill per channel, the current one filled; clicking another asks
+          for the switch, for those who may. */}
       {channels.map(option => {
         const active = option.channel === preference.channel;
         const outOfReach =
@@ -157,10 +185,60 @@ export function UserDeliveryChannelControls({
             icon={<option.icon />}
             label={t(option.labelKey)}
             disabled={outOfReach}
-            onClick={clickable ? () => switchTo(option.channel) : undefined}
+            onClick={clickable ? () => setAsked(option.channel) : undefined}
           />
         );
       })}
+
+      {/* A wish is worth seeing at a glance; any other way onto the channel
+          stays with the overview. Those who may can record or withdraw it. */}
+      {canManage ?
+        <Tooltip
+          // The button keeps its own name; the tooltip only adds to it.
+          describeChild
+          title={
+            ownWish ?
+              t('deliveryChannel.user.basis.active', {
+                details: describeDeliveryChangeDetails(
+                  t,
+                  preference,
+                  formatDate
+                ),
+              })
+            : ''
+          }
+        >
+          <Button
+            size="small"
+            variant="text"
+            disabled={switching}
+            onClick={() => setAsked(preference.channel)}
+          >
+            {basisLabel}
+          </Button>
+        </Tooltip>
+      : ownWish && (
+          <Typography
+            variant="caption"
+            sx={{ color: 'text.secondary' }}
+          >
+            {basisLabel}
+          </Typography>
+        )
+      }
+
+      {asked && (
+        <ChangeDeliveryChannelDialog
+          current={preference}
+          target={asked}
+          loading={switching}
+          onClose={() => setAsked(null)}
+          onConfirm={async decision => {
+            await change(asked, decision);
+            setAsked(null);
+          }}
+        />
+      )}
     </Stack>
   );
 }

@@ -53,7 +53,11 @@ const STEP_CHANNEL = 1;
 const STEP_REVIEW = 2;
 const STEP_KEYS = ['audience', 'channel', 'review'] as const;
 
-type Result = { changed: number; skippedWithoutAddress: number };
+type Result = {
+  changed: number;
+  skippedWithoutAddress: number;
+  skippedUserChoice?: number;
+};
 
 /**
  * Switch everyone in an audience to one channel, in three steps like a manual
@@ -105,7 +109,16 @@ export function DeliveryChannelAssignView() {
   const preview = data?.deliveryModeAudiencePreview;
   const userCount = preview?.userCount ?? 0;
   const skipped = preview?.withoutAddressCount ?? 0;
+  // People who asked for another channel themselves; the switch leaves them.
+  const ownChoice = preview?.userChoiceCount ?? 0;
   const target = deliveryChannel(channel);
+  // An estimate, like the counts it is made of: the switch itself decides
+  // person by person and reports what it did.
+  const willChange =
+    userCount - (target.needsPostalAddress ? skipped : 0) - ownChoice;
+  const ownChoiceNote = t('deliveryChannel.assign.userChoice', {
+    count: ownChoice,
+  });
   // People the chosen channel will not reach; they are switched anyway.
   const unreachable = (preview?.segments ?? [])
     .filter(({ segment }) => target.unreachableEmailSegments.includes(segment))
@@ -247,6 +260,15 @@ export function DeliveryChannelAssignView() {
                 </Alert>
               )}
 
+              {settled && ownChoice > 0 && (
+                <Alert
+                  severity="info"
+                  sx={{ marginTop: 1.5 }}
+                >
+                  {ownChoiceNote}
+                </Alert>
+              )}
+
               {settled && unreachable > 0 && (
                 <Alert
                   severity="warning"
@@ -308,14 +330,23 @@ export function DeliveryChannelAssignView() {
                 {result ?
                   <Alert severity="success">
                     {t(`deliveryMode.audience.done.${channel}`, result)}
+                    {!!result.skippedUserChoice && (
+                      <div>
+                        {t('deliveryChannel.assign.userChoiceSkipped', {
+                          count: result.skippedUserChoice,
+                        })}
+                      </div>
+                    )}
                   </Alert>
-                : <Typography>
-                    {t(`deliveryChannel.assign.summary.${channel}`, {
-                      changed:
-                        userCount - (target.needsPostalAddress ? skipped : 0),
-                      skipped,
-                    })}
-                  </Typography>
+                : <>
+                    <Typography>
+                      {t(`deliveryChannel.assign.summary.${channel}`, {
+                        changed: willChange,
+                        skipped,
+                      })}
+                    </Typography>
+                    {ownChoice > 0 && <Typography>{ownChoiceNote}</Typography>}
+                  </>
                 }
               </Stack>
             </CardContent>
@@ -376,9 +407,10 @@ export function DeliveryChannelAssignView() {
         </DialogTitle>
         <DialogContent>
           {t(`deliveryChannel.assign.summary.${channel}`, {
-            changed: userCount - (target.needsPostalAddress ? skipped : 0),
+            changed: willChange,
             skipped,
           })}
+          {ownChoice > 0 && ` ${ownChoiceNote}`}
         </DialogContent>
         <DialogActions>
           <Button

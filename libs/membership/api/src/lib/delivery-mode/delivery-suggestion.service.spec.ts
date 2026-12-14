@@ -413,6 +413,40 @@ describe('DeliverySuggestionService.confirm', () => {
     });
   });
 
+  // A wish recorded after the night made its suggestion outlives it.
+  it.each([
+    [
+      'back to email for someone who asked for letters',
+      DeliverySuggestionKind.toMail,
+      MailChannel.letter,
+      EmailQualityLevel.active,
+    ],
+    [
+      'letters for someone who asked for email',
+      DeliverySuggestionKind.toLetter,
+      MailChannel.mail,
+      EmailQualityLevel.dead,
+    ],
+  ])('refuses %s', async (_title, kind, channel, level) => {
+    const { service, preferences } = setup({
+      users: [
+        fakeUser('wish', {
+          emailQuality: { level, reason: 'login', since },
+          deliveryPreference: {
+            channel,
+            origin: DeliveryPreferenceOrigin.userChoice,
+          },
+        }),
+      ],
+      suggestions: [{ id: 's3', userId: 'wish', kind, reason: 'x' }],
+    });
+
+    await expect(service.confirm('s3', by('admin'))).rejects.toThrow(
+      BadRequestException
+    );
+    expect(preferences.set).not.toHaveBeenCalled();
+  });
+
   it('confirms all of a kind and counts what no longer applied', async () => {
     const { service, preferences } = setup({
       users: [

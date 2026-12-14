@@ -215,6 +215,12 @@ export class DeliveryModeAudiencePreview {
   })
   withoutAddressCount!: number;
 
+  @Field(() => Int, {
+    description:
+      'People who asked for another channel themselves; a bulk switch leaves them alone.',
+  })
+  userChoiceCount!: number;
+
   @Field(() => [MailSegmentCount], {
     description: 'How the people split by email segment.',
   })
@@ -249,6 +255,11 @@ export class DeliveryModeBulkChangeModel {
   @Field(() => Int)
   skippedWithoutAddress!: number;
 
+  @Field(() => Int, {
+    description: 'People left on the channel they asked for themselves.',
+  })
+  skippedUserChoice!: number;
+
   @Field(() => MailLogRecipient, { nullable: true })
   changedBy?: MailLogRecipient | null;
 
@@ -276,6 +287,11 @@ export class DeliveryModeBulkResult {
 
   @Field(() => Int)
   skippedWithoutAddress!: number;
+
+  @Field(() => Int, {
+    description: 'People left on the channel they asked for themselves.',
+  })
+  skippedUserChoice!: number;
 }
 
 @ObjectType()
