@@ -8,7 +8,11 @@ import { emptyRow } from './csv/row';
 import { toCsv } from './csv/writer';
 import type { ExportResult } from './export/run';
 import type { PrintIssueExportService } from './print-issue-export.service';
-import { DEFAULT_OPTIONS, PrintIssueService } from './print-issue.service';
+import {
+  DEFAULT_OPTIONS,
+  EXPORT_TRANSACTION_TIMEOUT_MS,
+  PrintIssueService,
+} from './print-issue.service';
 
 const NOW = new Date('2026-12-20T10:00:00.000Z');
 const computedAt = new Date('2026-12-20T09:00:00.000Z');
@@ -881,6 +885,21 @@ describe('PrintIssueService', () => {
           ...extra,
         }) as never
       );
+
+    it("gives the export more time than prisma's 5 s default: ~4,200 recipients took 7.5 s on a review slot", async () => {
+      const { service, prisma } = makeService();
+      withRun(prisma, storedRun(exportResult(['R1'])));
+
+      await service.exportRun('issue-1', by('editor-2'), computedAt);
+
+      expect(prisma.$transaction).toHaveBeenCalledWith(
+        expect.any(Function),
+        expect.objectContaining({
+          timeout: EXPORT_TRANSACTION_TIMEOUT_MS,
+        })
+      );
+      expect(EXPORT_TRANSACTION_TIMEOUT_MS).toBeGreaterThanOrEqual(60_000);
+    });
 
     it('creates the export delivery as batch 0 and clears the run', async () => {
       const { service, prisma, exporter } = makeService();

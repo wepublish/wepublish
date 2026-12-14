@@ -149,6 +149,13 @@ const CLEAR_RUN = {
 /** createMany in chunks: a run has ~1,300 rows, a large medium many more */
 export const RECIPIENT_CHUNK = 500;
 
+/**
+ * How long the export may take to store its rows. Prisma's default of 5 s is
+ * too short: ~4,200 recipients took 7.5 s on a review slot, and the export then
+ * failed with "expired transaction".
+ */
+export const EXPORT_TRANSACTION_TIMEOUT_MS = 120_000;
+
 const MIN_YEAR = 2000;
 const MAX_YEAR = 2100;
 
@@ -443,25 +450,34 @@ export class PrintIssueService {
 
     const now = new Date();
 
-    await this.prisma.$transaction(async tx => {
-      const deliveryId =
-        run.mode === 'replace' ?
-          await this.replaceDelivery(tx, run, actor, now)
-        : await this.createDelivery(tx, issue, run, actor);
+    await this.prisma.$transaction(
+      async tx => {
+        const deliveryId =
+          run.mode === 'replace' ?
+            await this.replaceDelivery(tx, run, actor, now)
+          : await this.createDelivery(tx, issue, run, actor);
 
-      await this.storeRecipients(tx, id, deliveryId, run.batch, run.recipients);
-
-      const { count } = await tx.printIssue.updateMany({
-        where: { id, pendingRunAt: computedAt },
-        data: CLEAR_RUN,
-      });
-
-      if (count !== 1) {
-        throw new ConflictException(
-          'The list was computed again in the meantime; check the new one.'
+        await this.storeRecipients(
+          tx,
+          id,
+          deliveryId,
+          run.batch,
+          run.recipients
         );
-      }
-    });
+
+        const { count } = await tx.printIssue.updateMany({
+          where: { id, pendingRunAt: computedAt },
+          data: CLEAR_RUN,
+        });
+
+        if (count !== 1) {
+          throw new ConflictException(
+            'The list was computed again in the meantime; check the new one.'
+          );
+        }
+      },
+      { timeout: EXPORT_TRANSACTION_TIMEOUT_MS }
+    );
 
     return this.findById(id);
   }
