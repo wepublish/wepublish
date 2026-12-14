@@ -1500,7 +1500,6 @@
       "paidAt": "Payée le",
       "panel": {
         "invoiceHistory": "Historique de facturation",
-        "missingSubscriptionId": "Erreur inattendue : le subscriptionId n’a pas pu être trouvé.",
         "noInvoices": "Pas de factures."
       },
       "payManually": "Payer manuellement",
@@ -4157,12 +4156,22 @@
           "details": "Offre",
           "sale": "Vente",
           "mails": "E-mails",
-          "mailsDescription": "Sans modèle, aucun e-mail n’est envoyé. Les documents joints au modèle sont remplis comme l’e-mail lui-même."
+          "mailsDescription": "Sans modèle, aucun e-mail n’est envoyé. Les documents joints au modèle sont remplis comme l’e-mail lui-même.",
+          "redirects": "Redirections",
+          "redirectsDescription": "Sans page, l’acheteur arrive sur son profil."
         },
         "purchaseMailTemplate": "E-mail après l’achat",
         "purchaseMailTemplateHelp": "Envoyé avec le code à l’acheteur·euse dès que le paiement est confirmé.",
         "redemptionMailTemplate": "E-mail après l’utilisation",
-        "redemptionMailTemplateHelp": "Envoyé à la personne qui a utilisé le code."
+        "redemptionMailTemplateHelp": "Envoyé à la personne qui a utilisé le code.",
+        "successPage": "Redirection vers la page en cas de succès du paiement",
+        "failPage": "Redirection vers la page en cas d’erreur de paiement",
+        "issueBeforePayment": "Afficher le code avant le paiement",
+        "issueBeforePaymentHelp": "Les acheteurs voient le code dans leur profil dès la commande, et non seulement après réception du paiement.",
+        "redeemBeforePayment": "Utilisable avant le paiement",
+        "redeemBeforePaymentHelp": "Le code peut être utilisé avant que la commande soit payée. Si elle reste impayée, l’abonnement continue et la facture reste ouverte.",
+        "orderMailTemplate": "E-mail après la commande",
+        "orderMailTemplateHelp": "Envoyé à l’acheteur avec le code dès la commande, même avant le paiement."
       },
       "overview": {
         "title": "Offres cadeaux",
@@ -4209,7 +4218,8 @@
         "expiresAt": "Expire",
         "redeemedAt": "Utilisé",
         "canceledAt": "Annulé",
-        "date": "{{date, PP}}"
+        "date": "{{date, PP}}",
+        "openInvoice": "Ouvrir la facture chez l’acheteur"
       },
       "filters": {
         "search": "Code, destinataire ou e-mail de l’acheteur·euse",

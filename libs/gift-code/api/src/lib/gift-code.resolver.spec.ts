@@ -59,6 +59,10 @@ const setup = () => {
     pay: vi.fn().mockResolvedValue({ id: 'payment-2' }),
     cancel: vi.fn().mockResolvedValue(giftCode({ canceledAt: issuedAt })),
     createByAdmin: vi.fn().mockResolvedValue([giftCode()]),
+    cancelMine: vi.fn().mockResolvedValue(giftCode({ canceledAt: issuedAt })),
+    purchasePaymentMethod: vi
+      .fn()
+      .mockResolvedValue({ id: 'pm-bexio', slug: 'bexio-invoice' }),
   };
   const offers = { load: vi.fn().mockResolvedValue({ id: 'offer-1' }) };
   const purchases = {
@@ -97,6 +101,7 @@ describe('GiftCodeResolver', () => {
     'giftCode',
     'purchaseGiftCode',
     'payGiftCode',
+    'cancelMyGiftCode',
     'cancelGiftCode',
     'createGiftCodes',
   ] as const)('requires the gift-codes feature for %s', method => {
@@ -119,13 +124,23 @@ describe('GiftCodeResolver', () => {
     expect(metadataOf(PERMISSIONS_METADATA_KEY, method)).toEqual([permission]);
   });
 
-  it.each(['myGiftCodes', 'purchaseGiftCode', 'payGiftCode'] as const)(
-    'requires a login for %s',
-    method => {
-      expect(metadataOf(AUTHENTICATED_METADATA_KEY, method)).toBe(true);
-      expect(metadataOf(PERMISSIONS_METADATA_KEY, method)).toBeUndefined();
-    }
-  );
+  it.each([
+    'myGiftCodes',
+    'purchaseGiftCode',
+    'payGiftCode',
+    'cancelMyGiftCode',
+  ] as const)('requires a login for %s', method => {
+    expect(metadataOf(AUTHENTICATED_METADATA_KEY, method)).toBe(true);
+    expect(metadataOf(PERMISSIONS_METADATA_KEY, method)).toBeUndefined();
+  });
+
+  it('lets the session user cancel their own unpaid gift code', async () => {
+    const { resolver, service } = setup();
+
+    await resolver.cancelMyGiftCode('gc-1', session('buyer-1') as never);
+
+    expect(service.cancelMine).toHaveBeenCalledWith('buyer-1', 'gc-1');
+  });
 
   it('passes the paid filter on to the service', async () => {
     const { resolver, service } = setup();
@@ -243,6 +258,19 @@ describe('GiftCodeResolver', () => {
 
       expect(await resolver.code(giftCode(), session('buyer-1'))).toBeNull();
       expect(purchases.load).toHaveBeenCalledWith('item-1');
+    });
+
+    it('is shown to the buyer before payment when the offer issues codes before payment', async () => {
+      const { resolver, offers } = setup();
+      offers.load.mockResolvedValue({
+        id: 'offer-1',
+        issueBeforePayment: true,
+      });
+
+      expect(await resolver.code(giftCode(), session('buyer-1'))).toBe(
+        'ABCD-EFGH-JKMN'
+      );
+      expect(offers.load).toHaveBeenCalledWith('offer-1');
     });
 
     it('is shown formatted to the buyer once the purchase invoice is paid', async () => {
@@ -477,5 +505,26 @@ describe('GiftCodeResolver', () => {
     });
 
     await expect(resolver.paid(giftCode())).resolves.toBe(true);
+  });
+
+  describe('paymentMethod', () => {
+    it('resolves the method the purchase was last paid with', async () => {
+      const { resolver, service } = setup();
+
+      await expect(resolver.paymentMethod(giftCode())).resolves.toEqual({
+        id: 'pm-bexio',
+        slug: 'bexio-invoice',
+      });
+      expect(service.purchasePaymentMethod).toHaveBeenCalledWith('inv-1');
+    });
+
+    it('resolves none for a code an admin created', async () => {
+      const { resolver, service } = setup();
+
+      await expect(
+        resolver.paymentMethod(giftCode({ invoiceItemId: null }))
+      ).resolves.toBeNull();
+      expect(service.purchasePaymentMethod).not.toHaveBeenCalled();
+    });
   });
 });

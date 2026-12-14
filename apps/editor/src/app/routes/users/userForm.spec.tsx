@@ -9,6 +9,7 @@ import {
   CreateUserDocument,
   EmailQualityLevel,
   FeaturesDocument,
+  InvoicesDocument,
   MailLogsDocument,
   MailTemplateDocument,
   UpdateUserDocument,
@@ -110,7 +111,34 @@ const userMock = (user: FullUserFragment): Mock => ({
   result: { data: { __typename: 'Query', user } },
 });
 
+const invoicesRequested = vi.fn<(variables: unknown) => void>();
+
 const panelMocks: Mock[] = [
+  {
+    request: { query: InvoicesDocument, variables: anyVariables },
+    maxUsageCount: Number.POSITIVE_INFINITY,
+    result: variables => {
+      invoicesRequested(variables);
+
+      return {
+        data: {
+          __typename: 'Query',
+          invoices: {
+            __typename: 'InvoiceConnection',
+            nodes: [],
+            pageInfo: {
+              __typename: 'PageInfo',
+              startCursor: null,
+              endCursor: null,
+              hasNextPage: false,
+              hasPreviousPage: false,
+            },
+            totalCount: 0,
+          },
+        },
+      };
+    },
+  },
   {
     request: { query: UserRoleListDocument, variables: anyVariables },
     maxUsageCount: Number.POSITIVE_INFINITY,
@@ -412,6 +440,23 @@ describe('user form', () => {
     expect(
       access.queryByLabelText(/^userCreateOrEditView\.password/)
     ).not.toBeInTheDocument();
+  });
+
+  it('lists every invoice of the user, gift code purchases included', async () => {
+    renderEdit();
+
+    const invoices = await screen.findByRole('region', {
+      name: 'invoice.panel.invoiceHistory',
+    });
+
+    expect(invoices.closest('[data-placement="below"]')).not.toBeNull();
+    expect(
+      await within(invoices).findByText('invoice.panel.noInvoices')
+    ).toBeInTheDocument();
+    expect(invoices.querySelector('#invoices')).not.toBeNull();
+    expect(invoicesRequested).toHaveBeenCalledWith(
+      expect.objectContaining({ filter: { userID: 'user-1' } })
+    );
   });
 
   it('gives the subscriptions and the mails the whole page below the columns', async () => {

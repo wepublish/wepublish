@@ -9,18 +9,32 @@ import {
   InvoiceListItemContent,
   InvoiceListItemWrapper,
 } from './invoice-list-item';
-import { FullInvoiceFragment } from '@wepublish/website/api';
+import {
+  FullInvoiceFragment,
+  FullPaymentMethodFragment,
+} from '@wepublish/website/api';
 
 export const InvoiceListWrapper = styled('article')`
   display: grid;
   gap: ${({ theme }) => theme.spacing(2)};
 `;
 
+type PaymentMethodKind = Pick<
+  FullPaymentMethodFragment,
+  'description' | 'slug'
+>;
+
+export const isSepaMethod = (paymentMethod?: PaymentMethodKind | null) =>
+  paymentMethod?.description === 'sepa';
+
+export const isBexioMethod = (paymentMethod?: PaymentMethodKind | null) =>
+  !!paymentMethod?.slug.includes('bexio');
+
 export const isSepa = (invoice: FullInvoiceFragment) =>
-  invoice.subscription?.paymentMethod.description === 'sepa';
+  isSepaMethod(invoice.subscription?.paymentMethod);
 
 export const isBexio = (invoice: FullInvoiceFragment) =>
-  invoice.subscription?.paymentMethod.slug.includes('bexio');
+  isBexioMethod(invoice.subscription?.paymentMethod);
 
 export const isPayrexxSubscription = (invoice: FullInvoiceFragment) =>
   invoice.subscription?.paymentMethod.paymentProviderID ===

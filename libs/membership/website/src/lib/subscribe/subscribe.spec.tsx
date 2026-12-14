@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
   MOCK_REFERENCE_DATE,
@@ -849,6 +849,18 @@ describe('Subscribe', () => {
       await waitFor(() =>
         expect(onSubscribe).toHaveBeenCalledWith(expectedSubscribe)
       );
+    });
+
+    it('shows a spinner on the button while subscribing', async () => {
+      const { user, onSubscribe } = renderLoggedIn();
+
+      onSubscribe.mockReturnValue(new Promise(() => undefined));
+      await confirm(user);
+
+      expect(
+        await within(subscribeButton()).findByRole('progressbar')
+      ).toBeVisible();
+      expect(subscribeButton()).toBeDisabled();
     });
 
     it('does not subscribe when the reader cancels the warning', async () => {

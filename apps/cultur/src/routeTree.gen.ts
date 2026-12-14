@@ -35,6 +35,7 @@ import { Route as EventIdRouteImport } from './routes/event/$id'
 import { Route as IdIdRouteImport } from './routes/id/$id'
 import { Route as NewsletterIndexRouteImport } from './routes/newsletter/index'
 import { Route as ProfileIndexRouteImport } from './routes/profile/index'
+import { Route as ProfileGiftCodesRouteImport } from './routes/profile/gift-codes'
 import { Route as SitemapChunkRouteImport } from './routes/sitemap/$chunk'
 import { Route as AIdIdRouteImport } from './routes/a/id/$id'
 import { Route as ATagTagRouteImport } from './routes/a/tag/$tag'
@@ -171,6 +172,11 @@ const ProfileIndexRoute = ProfileIndexRouteImport.update({
   path: '/profile/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ProfileGiftCodesRoute = ProfileGiftCodesRouteImport.update({
+  id: '/profile/gift-codes',
+  path: '/profile/gift-codes',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SitemapChunkRoute = SitemapChunkRouteImport.update({
   id: '/sitemap/$chunk',
   path: '/sitemap/$chunk',
@@ -220,6 +226,7 @@ export interface FileRoutesByFullPath {
   '/author/$slug': typeof AuthorSlugRoute
   '/event/$id': typeof EventIdRoute
   '/id/$id': typeof IdIdRoute
+  '/profile/gift-codes': typeof ProfileGiftCodesRoute
   '/sitemap/$chunk': typeof SitemapChunkRoute
   '/a/': typeof AIndexRoute
   '/author/': typeof AuthorIndexRoute
@@ -253,6 +260,7 @@ export interface FileRoutesByTo {
   '/author/$slug': typeof AuthorSlugRoute
   '/event/$id': typeof EventIdRoute
   '/id/$id': typeof IdIdRoute
+  '/profile/gift-codes': typeof ProfileGiftCodesRoute
   '/sitemap/$chunk': typeof SitemapChunkRoute
   '/a': typeof AIndexRoute
   '/author': typeof AuthorIndexRoute
@@ -287,6 +295,7 @@ export interface FileRoutesById {
   '/author/$slug': typeof AuthorSlugRoute
   '/event/$id': typeof EventIdRoute
   '/id/$id': typeof IdIdRoute
+  '/profile/gift-codes': typeof ProfileGiftCodesRoute
   '/sitemap/$chunk': typeof SitemapChunkRoute
   '/a/': typeof AIndexRoute
   '/author/': typeof AuthorIndexRoute
@@ -322,6 +331,7 @@ export interface FileRouteTypes {
     | '/author/$slug'
     | '/event/$id'
     | '/id/$id'
+    | '/profile/gift-codes'
     | '/sitemap/$chunk'
     | '/a/'
     | '/author/'
@@ -355,6 +365,7 @@ export interface FileRouteTypes {
     | '/author/$slug'
     | '/event/$id'
     | '/id/$id'
+    | '/profile/gift-codes'
     | '/sitemap/$chunk'
     | '/a'
     | '/author'
@@ -388,6 +399,7 @@ export interface FileRouteTypes {
     | '/author/$slug'
     | '/event/$id'
     | '/id/$id'
+    | '/profile/gift-codes'
     | '/sitemap/$chunk'
     | '/a/'
     | '/author/'
@@ -422,6 +434,7 @@ export interface RootRouteChildren {
   AuthorSlugRoute: typeof AuthorSlugRoute
   EventIdRoute: typeof EventIdRoute
   IdIdRoute: typeof IdIdRoute
+  ProfileGiftCodesRoute: typeof ProfileGiftCodesRoute
   SitemapChunkRoute: typeof SitemapChunkRoute
   AIndexRoute: typeof AIndexRoute
   AuthorIndexRoute: typeof AuthorIndexRoute
@@ -618,6 +631,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProfileIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/profile/gift-codes': {
+      id: '/profile/gift-codes'
+      path: '/profile/gift-codes'
+      fullPath: '/profile/gift-codes'
+      preLoaderRoute: typeof ProfileGiftCodesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/sitemap/$chunk': {
       id: '/sitemap/$chunk'
       path: '/sitemap/$chunk'
@@ -678,6 +698,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthorSlugRoute: AuthorSlugRoute,
   EventIdRoute: EventIdRoute,
   IdIdRoute: IdIdRoute,
+  ProfileGiftCodesRoute: ProfileGiftCodesRoute,
   SitemapChunkRoute: SitemapChunkRoute,
   AIndexRoute: AIndexRoute,
   AuthorIndexRoute: AuthorIndexRoute,

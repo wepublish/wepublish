@@ -260,11 +260,16 @@ const theme = createTheme(WePTheme, {
   },
   components: {
     MuiButton: {
+      variants: [
+        {
+          props: { variant: 'contained', size: 'large' },
+          style: {
+            padding: `${WePTheme.spacing(1.5)} ${WePTheme.spacing(3)}`,
+            fontSize: '1.1em',
+          },
+        },
+      ],
       styleOverrides: {
-        containedSizeLarge: () => ({
-          padding: `${WePTheme.spacing(1.5)} ${WePTheme.spacing(3)}`,
-          fontSize: '1.1em',
-        }),
         '&:hover': {
           backgroundColor: colors.primary.light,
         },

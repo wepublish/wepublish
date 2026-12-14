@@ -298,6 +298,38 @@ const theme = createTheme(variablesTheme, {
       defaultProps: {
         size: 'large',
       },
+      variants: [
+        {
+          props: { variant: 'contained', size: 'large' },
+          style: {
+            border: '1px solid transparent',
+          },
+        },
+        {
+          props: { variant: 'text', color: 'primary' },
+          style: {
+            color: '#587072',
+          },
+        },
+        {
+          props: { variant: 'outlined', color: 'primary' },
+          style: ({ theme }: { theme: Theme }) => ({
+            ['&, &&:hover']: {
+              color: theme.palette.primary.dark,
+              borderColor: theme.palette.primary.dark,
+            },
+          }),
+        },
+        {
+          props: { variant: 'outlined', color: 'secondary' },
+          style: ({ theme }: { theme: Theme }) => ({
+            ['&, &&:hover']: {
+              color: theme.palette.secondary.main,
+              borderColor: theme.palette.secondary.main,
+            },
+          }),
+        },
+      ],
       styleOverrides: {
         sizeLarge: ({ theme }) => ({
           fontSize: '14px',
@@ -306,12 +338,6 @@ const theme = createTheme(variablesTheme, {
             padding: `${theme.spacing(1.5)} ${theme.spacing(2.5)}`,
           },
         }),
-        containedSizeLarge: {
-          border: '1px solid transparent',
-        },
-        textPrimary: {
-          color: '#587072',
-        },
         contained: {
           borderRadius: '4px',
           fontWeight: 300,
@@ -327,15 +353,6 @@ const theme = createTheme(variablesTheme, {
             borderWidth: '1px',
           },
         },
-        outlinedPrimary: ({ theme }: { theme: Theme }) => ({
-          ['&, &&:hover']: {
-            color: theme.palette.primary.dark,
-            borderColor: theme.palette.primary.dark,
-          },
-        }),
-        outlinedSecondary: ({ theme }: { theme: Theme }) => ({
-          color: theme.palette.secondary.main,
-        }),
         text: {
           borderRadius: '4px',
         },
