@@ -39,6 +39,7 @@ const SECURITY_PROBLEM = {
   where: 'peer.service.ts:40',
   why: 'A leaked backup gives access to every peer.',
   fix: 'Encrypt it with the key the other providers use.',
+  security: true,
 };
 
 const PACKAGE_PROBLEM = {
@@ -67,9 +68,9 @@ const decide = env => {
         BLOCKER: '',
         AUTO_APPROVE: 'true',
         HEAD_SHA: 'abc123',
-        SECURITY: JSON.stringify({ problems: [], look_first: [] }),
+        CODE_REVIEW: JSON.stringify({ problems: [], look_first: [] }),
         PACKAGES: '[]',
-        SHIP: JSON.stringify({ url: SHIP_URL, severities: [] }),
+        SHIP: '',
         ...env,
         VERDICT:
           typeof env.VERDICT === 'string' ?
@@ -310,16 +311,17 @@ Teaser is blue now.
 Checked commit: abc123`);
   });
 
-  it('lists security problems on their own and lets them set the grade', () => {
-    const SECURITY = JSON.stringify({
-      problems: [SECURITY_PROBLEM],
+  it('lists security problems on their own and lets the worst set the grade', () => {
+    const CODE_REVIEW = JSON.stringify({
+      problems: [{ ...PROBLEM, severity: 'low', security: false }, SECURITY_PROBLEM],
       look_first: [
         { what: 'Who may call it', where: 'peer.ts:9', why: 'No guard seen.' },
       ],
     });
 
     expect(
-      decide({ VERDICT: '{}', BLOCKER: 'peer.service.ts', SECURITY }).comment
+      decide({ VERDICT: '{}', BLOCKER: 'peer.service.ts', CODE_REVIEW })
+        .comment
     ).toBe(`${badge('D', 'orange')}
 
 **Not approved.** A person has to check \`peer.service.ts\`.
@@ -330,7 +332,11 @@ Checked commit: abc123`);
   **Why:** A leaked backup gives access to every peer.
   **Fix:** Encrypt it with the key the other providers use.
 
-Claude Ship found no bugs.
+**Problems**
+- **What:** Anyone can send mail to a user (low)
+  **Where:** \`mail.resolver.ts:214\`
+  **Why:** The permission check is gone.
+  **Fix:** Put @\u200bPermissions(CanSendMail) back on sendMail.
 
 **Look here first**
 - **What:** Who may call it
@@ -340,35 +346,32 @@ Claude Ship found no bugs.
 Checked commit: abc123`);
   });
 
-  it('says so and gives no grade when the security check did not finish', () => {
-    const { comment } = decide({
-      VERDICT: GOOD,
-      BLOCKER: 'guard.ts',
-      SECURITY: '{}',
-    });
-
-    expect(comment).toContain('**The security check did not finish.**');
-    expect(comment).not.toContain('Grade');
-    expect(comment).not.toContain('No security problems');
-  });
-
-  it('shows security problems even when Claude Ship has not reviewed yet', () => {
+  it('says so and gives no grade when the code review did not finish', () => {
     const { comment } = decide({
       VERDICT: '{}',
       BLOCKER: 'guard.ts',
-      SHIP: '',
-      SECURITY: JSON.stringify({
-        problems: [SECURITY_PROBLEM],
-        look_first: [],
-      }),
+      CODE_REVIEW: '{}',
+      PACKAGES: JSON.stringify([PACKAGE_PROBLEM]),
     });
 
-    expect(comment).toContain(SECURITY_PROBLEM.what);
-    expect(comment).toContain(
-      '**Claude Ship has not reviewed this commit.** Comment `@claude review`, then re-run this check.'
-    );
+    expect(comment).toContain('**The code review did not finish.**');
+    expect(comment).toContain(PACKAGE_PROBLEM.what);
     expect(comment).not.toContain('Grade');
-    expect(comment).not.toContain('no bugs');
+    expect(comment).not.toContain('problems found');
+  });
+
+  it('does not ask for Claude Ship when nobody started it', () => {
+    const { comment } = decide({ VERDICT: '{}', BLOCKER: 'guard.ts' });
+
+    expect(comment).toBe(`${badge('A+', 'brightgreen')}
+
+**Not approved.** A person has to check \`guard.ts\`.
+
+No security problems found.
+
+No other problems found.
+
+Checked commit: abc123`);
   });
 
   it.each([
@@ -444,12 +447,9 @@ Checked commit: abc123`);
     );
   });
 
-  it('leaves the review of sensitive changes to Claude Ship', () => {
-    const step = name => jobs.review.steps.find(({ id }) => id === name);
-
-    expect(step('claude').if).toBe('${{ !steps.gate.outputs.blocker }}');
-    expect(step('ship').if).toBe(
-      '${{ !cancelled() && steps.gate.outputs.blocker }}'
+  it('reviews a change only once', () => {
+    expect(jobs.review.steps.find(({ id }) => id === 'claude').if).toBe(
+      '${{ !steps.gate.outputs.blocker }}'
     );
   });
 
@@ -466,7 +466,7 @@ Checked commit: abc123`);
     const { comment } = decide({
       VERDICT: GOOD,
       BLOCKER: 'pnpm-lock.yaml',
-      SECURITY: JSON.stringify({
+      CODE_REVIEW: JSON.stringify({
         problems: [SECURITY_PROBLEM],
         look_first: [],
       }),
@@ -551,14 +551,14 @@ Checked commit: abc123`);
     expect(
       decide({
         VERDICT: GOOD,
-        SECURITY: '{}',
+        CODE_REVIEW: '{}',
         PACKAGES: '',
       }).comment.toLowerCase()
     ).not.toContain('security');
   });
 
-  it('checks security whenever the script finds more than that', () => {
-    for (const check of ['packages', 'security']) {
+  it('reviews in depth whenever the script finds more than that', () => {
+    for (const check of ['code_review', 'packages', 'ship']) {
       expect(jobs.review.steps.find(({ id }) => id === check).if).toBe(
         '${{ !cancelled() && steps.gate.outputs.blocker }}'
       );
@@ -566,10 +566,12 @@ Checked commit: abc123`);
   });
 
   it('checks security against the rules that Code Review reads too', () => {
-    const { prompt } = jobs.review.steps.find(({ id }) => id === 'security').with;
+    const { prompt } = jobs.review.steps.find(
+      ({ id }) => id === 'code_review'
+    ).with;
     const rules = readFileSync(join(__dirname, '../../REVIEW.md'), 'utf8');
 
-    expect(prompt).toContain('"Security rules" in REVIEW.md');
+    expect(prompt).toContain('read REVIEW.md in the working tree');
     expect(
       rules
         .split('## Security rules')[1]
@@ -621,7 +623,7 @@ Checked commit: abc123`);
 
   it('asks both reviewers how to fix each problem', () => {
     const schemas = jobs.review.steps
-      .filter(({ id }) => ['claude', 'security'].includes(id))
+      .filter(({ id }) => ['claude', 'code_review'].includes(id))
       .map(({ with: { claude_args } }) =>
         JSON.parse(claude_args.match(/--json-schema '(.+)'/)[1])
       );
@@ -645,12 +647,33 @@ Checked commit: abc123`);
     const reviewers = jobs.review.steps.filter(({ uses }) =>
       uses?.startsWith('anthropics/claude-code-action')
     );
+    const [quick, deep] = reviewers.map(({ with: { claude_args } }) => claude_args);
 
-    expect(reviewers.map(({ id }) => id)).toEqual(['claude', 'security']);
+    expect(reviewers.map(({ id }) => id)).toEqual(['claude', 'code_review']);
+    expect(quick).toContain('--tools Read,Grep,Glob ');
+    expect(quick).toContain('--allowedTools Read,Grep,Glob ');
+    expect(deep).toContain('--tools Read,Grep,Glob,Bash,Skill ');
+    expect(deep).toContain(
+      '--allowedTools "Read,Grep,Glob,Skill(code-review)" '
+    );
+  });
 
-    for (const { with: input } of reviewers) {
-      expect(input.claude_args).toContain('--tools Read,Grep,Glob ');
-      expect(input.claude_args).toContain('--allowedTools Read,Grep,Glob ');
-    }
+  it('refuses every command that could run code or show a secret', () => {
+    const { env, with: input } = jobs.review.steps.find(
+      ({ id }) => id === 'code_review'
+    );
+
+    expect(input.claude_args).toContain('--permission-mode default ');
+    expect(env.CLAUDE_CODE_SUBPROCESS_ENV_SCRUB).toBe(1);
+  });
+
+  it('never puts the code of the pull request into the working tree', () => {
+    const checkouts = jobs.review.steps.filter(({ uses }) =>
+      uses?.startsWith('actions/checkout')
+    );
+
+    expect(checkouts).toHaveLength(1);
+    expect(checkouts[0].with).not.toHaveProperty('ref');
+    expect(checkouts[0].with).not.toHaveProperty('repository');
   });
 });

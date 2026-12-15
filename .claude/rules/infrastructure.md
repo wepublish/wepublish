@@ -33,15 +33,17 @@ paths:
   [tools/ci/low-risk.js](../../tools/ci/low-risk.js) finds no sensitive path or
   code **and** Claude calls the change low risk (looks, wording, translations,
   or tests that lose no check) and fine. GitHub's auto-merge then merges. What
-  the script stops is reviewed by Claude Ship's Code Review, which runs outside
-  this repo: someone comments `@claude review` before turning on auto-merge, the
-  job waits for its check run and shows the result. On top of that the job runs
-  a second Claude on Opus that checks only security, with a "Look here first"
-  list for the reviewer, and a lookup of the packages the PR adds in GitHub's
-  vulnerability database. Only what the script lets through gets the job's own
-  review, on Sonnet. [REVIEW.md](../../REVIEW.md) holds the review and security
-  rules for Code Review, `/code-review` and the security check; the first two
-  read it from `master` only. `claude.yml` ignores Ship's own comment commands.
+  the script stops gets `/code-review` on Opus, bugs and security in one run,
+  with a "Look here first" list for the reviewer, and a lookup of the packages
+  the PR adds in GitHub's vulnerability database. The rest gets a short review
+  on Sonnet. [REVIEW.md](../../REVIEW.md) holds the review and security rules;
+  the job, `/code-review` and Claude Ship's Code Review all read `master`'s copy
+  only. Ship runs outside this repo, when someone comments `@claude review`; the
+  job waits for a Ship review that is running and counts it in the grade, but
+  does not need one. `claude.yml` ignores Ship's own comment commands. The
+  `code_review` step has `Bash` to read the change with `git show`, so keep its
+  `--permission-mode default` and `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`: the
+  action's own default lets Claude run other commands.
   The grade (A+ to F) is computed from the worst problem's severity,
   security included, and does not decide the approval. Approving needs the repo
   variable `AUTO_APPROVE=true`; keep that off unless branch protection
