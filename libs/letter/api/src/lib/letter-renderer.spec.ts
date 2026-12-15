@@ -190,6 +190,27 @@ describe('composeLetter', () => {
     expect(composeLetter(base)).toContain('padding-top: 70mm');
   });
 
+  it('fits a body authored wider than the column into it', () => {
+    const html = composeLetter({
+      ...base,
+      template: {
+        htmlContent:
+          '<table width="780" style="width: 780px; max-width: 780px;"><tr><td>Hallo</td></tr></table>',
+      },
+    });
+
+    expect(html).toMatch(
+      /\.content table,\s*\.content img,\s*\.content div\s*\{\s*max-width: 100% !important;/
+    );
+    expect(html).toMatch(
+      /\.content table:not\(\[width\$="%"\]\):not\(\[style\*="%"\]\) \{\s*width: auto !important;/
+    );
+  });
+
+  it('never lets the body widen the sheet and shrink the address window with it', () => {
+    expect(composeLetter(base)).toMatch(/\.sheet \{[^}]*overflow: clip;/);
+  });
+
   it('prints no stationery without a layout', () => {
     const html = composeLetter(base);
 
