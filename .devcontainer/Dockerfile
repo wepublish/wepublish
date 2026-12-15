@@ -23,8 +23,5 @@ RUN apt-get update && export DEBIAN_FRONTEND=noninteractive \
 # [Optional] Uncomment if you want to install more global node modules
 RUN corepack enable pnpm
 
-USER node
-RUN curl -fsSL https://claude.ai/install.sh | bash \
-    && export PATH="$HOME/.local/bin:$PATH" \
-    && claude mcp add --scope user --transport http sentry https://mcp.sentry.dev/mcp
-USER root
+ENV CLAUDE_CONFIG_DIR=/home/node/.claude
+RUN install -d -o node -g node $CLAUDE_CONFIG_DIR

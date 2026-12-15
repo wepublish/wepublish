@@ -77,16 +77,21 @@ const theme = createTheme({}, WepTheme, {
   },
   components: {
     MuiButton: {
-      styleOverrides: {
-        outlinedPrimary: {
-          borderWidth: '3px',
-          borderColor: '#FF0D63',
-          fontWeight: 'bold',
-          ':hover': {
-            backgroundColor: 'transparent',
+      variants: [
+        {
+          props: { variant: 'outlined', color: 'primary' },
+          style: {
             borderWidth: '3px',
+            borderColor: '#FF0D63',
+            fontWeight: 'bold',
+            ':hover': {
+              backgroundColor: 'transparent',
+              borderWidth: '3px',
+            },
           },
         },
+      ],
+      styleOverrides: {
         contained: {
           '@media (hover: none)': {
             ':hover': {

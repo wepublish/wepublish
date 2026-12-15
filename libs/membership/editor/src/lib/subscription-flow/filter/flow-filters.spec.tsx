@@ -71,6 +71,14 @@ describe('FlowFilters legacy subscriptions', () => {
     enabledFeatures.clear();
   });
 
+  it('does not name the legacy field as a condition while the feature is off', () => {
+    renderFilters({ memberPlan: undefined, createNewFlow: true });
+
+    expect(
+      screen.getByText('subscriptionFlow.openConditionsHint')
+    ).toBeInTheDocument();
+  });
+
   it('does not tell legacy subscriptions apart while the feature is off', () => {
     renderFilters({ subscriptionFlow: existingFlow([true, false]) });
 
@@ -118,6 +126,43 @@ describe('FlowFilters legacy subscriptions', () => {
       expect(client.updateSubscriptionFlow).toHaveBeenCalledWith({
         variables: expect.objectContaining({ legacy: [false] }),
       });
+    });
+
+    // «Legacy only» is condition enough for a flow for all plans.
+    it('creates a flow for all plans with nothing but legacy subscriptions set', () => {
+      const client = renderFilters({
+        memberPlan: undefined,
+        createNewFlow: true,
+      });
+
+      choose('subscriptionFlow.legacyFilter.only');
+      fireEvent.click(
+        screen.getByRole('button', { name: 'subscriptionFlow.addNew' })
+      );
+
+      expect(client.createSubscriptionFlow).toHaveBeenCalledWith({
+        variables: {
+          allMemberPlans: true,
+          paymentMethodIds: [],
+          periodicities: [],
+          autoRenewal: [],
+          legacy: [true],
+        },
+      });
+    });
+
+    // The hint speaks of the legacy field too, so it comes after it.
+    it('explains the open conditions below every field of a flow for all plans', () => {
+      renderFilters({ memberPlan: undefined, createNewFlow: true });
+
+      const hint = screen.getByText(
+        'subscriptionFlow.openConditionsHint subscriptionFlow.openConditionsLegacyHint'
+      );
+
+      expect(
+        (legacySelect() as HTMLElement).compareDocumentPosition(hint) &
+          Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
     });
 
     it('creates a new flow for legacy subscriptions only', () => {

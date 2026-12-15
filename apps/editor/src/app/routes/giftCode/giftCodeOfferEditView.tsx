@@ -26,6 +26,7 @@ const GiftCodeOfferEditForm = ({ id }: GiftCodeOfferEditFormProps) => {
   const [updateOffer] = useMutation(UpdateGiftCodeOfferDocument);
   const offer = useEditForm(giftCodeOfferView, {
     title: 'giftCodeOffer.form.editTitle',
+    collab: { resource: 'giftCodeOffer', id },
     titleParams: giftCodeOfferTitleParams,
     load,
     save: values =>

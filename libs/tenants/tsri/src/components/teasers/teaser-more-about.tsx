@@ -6,8 +6,8 @@ import { allPass } from 'ramda';
 
 import { teaserMoreAboutTheme } from '../../theme';
 import { StyledTeaserTopicMeta } from './teaser-topic-meta';
-import { TsriTeaserType } from './tsri-base-teaser';
 import { TeaserContentWrapper, TeaserLead, TeaserTitle } from './tsri-teaser';
+import { TsriTeaserType } from './tsri-teaser-type';
 
 export const isTeaserMoreAbout = allPass([
   ({ blockStyle }: BuilderTeaserProps) =>

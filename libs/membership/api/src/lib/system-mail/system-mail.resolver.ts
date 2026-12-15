@@ -73,7 +73,12 @@ export class SystemMailResolver {
     if (
       systemMail.mailTemplateId &&
       (await this.prismaService.mailTemplateAttachment.count({
-        where: { mailTemplateId: systemMail.mailTemplateId },
+        where: {
+          variant: {
+            templateId: systemMail.mailTemplateId,
+            channel: MailChannel.mail,
+          },
+        },
       }))
     ) {
       throw new BadRequestException(

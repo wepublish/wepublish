@@ -193,6 +193,10 @@ export class MolliePaymentProvider extends BasePaymentProvider {
       if (offsiteTransactionIntent.state === PaymentState.paid) {
         return offsiteTransactionIntent;
       }
+
+      if (offsiteTransactionIntent.state === PaymentState.processing) {
+        return { ...offsiteTransactionIntent, awaitsConfirmation: true };
+      }
     }
 
     return this.createGatewayIntent(createPaymentIntentProps);

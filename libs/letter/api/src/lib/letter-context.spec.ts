@@ -91,7 +91,6 @@ function createContext(
   // The log entry may exist already, written for a replacement before it was
   // posted. What an upsert would create is what a new entry holds.
   const upsert = vi.fn(async ({ create: data }) => create({ data }));
-  const documentUrl = vi.fn(async (id: string) => `https://media/${id}.pdf`);
 
   const layouts = {
     findUnique: vi.fn().mockResolvedValue(null),
@@ -109,15 +108,19 @@ function createContext(
         subject: 'Ihre Rechnung',
         htmlContent: '<p>Hallo {{user_firstName}}</p>',
         letterLayoutId: null,
-        letterAppendixId: null,
         ...template,
       }),
-    },
-    // The attachments are the template's, shared by its email and letter.
-    mailTemplate: {
-      findUnique: vi.fn().mockResolvedValue({
-        attachments: template.attachments ?? [],
-      }),
+      // The documents are the version's: the letter prints its own.
+      findMany: vi.fn().mockResolvedValue(
+        template.versions ?? [
+          {
+            channel: MailChannel.letter,
+            sameAsMail: false,
+            ownAttachments: false,
+            attachments: template.attachments ?? [],
+          },
+        ]
+      ),
     },
     letterLayout: layouts,
     settingLetterProvider: providerSettings,
@@ -132,7 +135,6 @@ function createContext(
     } as unknown as BaseLetterProvider,
     prisma,
     pdfRenderer,
-    documentUrl,
     attachmentRenderer,
   });
 
@@ -143,7 +145,6 @@ function createContext(
     upsert,
     prisma,
     layouts,
-    documentUrl,
     providerSettings,
   };
 }
@@ -269,34 +270,17 @@ describe('LetterContext automated sends', () => {
   });
 });
 
-describe('LetterContext appendix', () => {
-  const fetchMock = vi.fn();
-
-  beforeEach(async () => {
-    const appendix = await makePdf(1);
-    fetchMock.mockReset();
-    fetchMock.mockImplementation(async () => new Response(appendix));
-    vi.stubGlobal('fetch', fetchMock);
-  });
-
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
+describe('LetterContext handed-in document', () => {
   const render = (
     context: LetterContext,
     props: {
-      letterAppendixId?: string | null;
       country?: string;
       printMode?: LetterPrintMode;
       attachment?: Buffer;
     }
   ) =>
     context.renderLetter({
-      template: {
-        htmlContent: '<p>Hallo</p>',
-        letterAppendixId: props.letterAppendixId,
-      },
+      template: { htmlContent: '<p>Hallo</p>' },
       addressPosition: LetterAddressPosition.left,
       data: {},
       recipient: { ...recipient, country: props.country ?? 'CH' },
@@ -307,44 +291,10 @@ describe('LetterContext appendix', () => {
       },
     });
 
-  it('leaves the letter alone without an appendix', async () => {
+  it('leaves the letter alone without one', async () => {
     const { context } = createContext();
 
     expect(await pageCount(await render(context, {}))).toBe(1);
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it('appends the appendix for a recipient in Switzerland', async () => {
-    const { context, documentUrl } = createContext();
-
-    const pdf = await render(context, { letterAppendixId: 'qr-bill' });
-
-    expect(await pageCount(pdf)).toBe(2);
-    expect(documentUrl).toHaveBeenCalledWith('qr-bill');
-    expect(fetchMock).toHaveBeenCalledWith('https://media/qr-bill.pdf');
-  });
-
-  it('pads to an odd page for duplex printing', async () => {
-    const { context } = createContext();
-
-    const pdf = await render(context, {
-      letterAppendixId: 'qr-bill',
-      printMode: LetterPrintMode.duplex,
-    });
-
-    expect(await pageCount(pdf)).toBe(3);
-  });
-
-  it('skips the appendix for a recipient abroad', async () => {
-    const { context } = createContext();
-
-    const pdf = await render(context, {
-      letterAppendixId: 'qr-bill',
-      country: 'DE',
-    });
-
-    expect(await pageCount(pdf)).toBe(1);
-    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   // The payment provider's own invoice, with its per-invoice payment slip.
@@ -354,19 +304,6 @@ describe('LetterContext appendix', () => {
     const pdf = await render(context, { attachment: await makePdf(2) });
 
     expect(await pageCount(pdf)).toBe(3);
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it('prefers the handed-in document over the static appendix', async () => {
-    const { context } = createContext();
-
-    const pdf = await render(context, {
-      letterAppendixId: 'qr-bill',
-      attachment: await makePdf(2),
-    });
-
-    expect(await pageCount(pdf)).toBe(3);
-    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('pads a handed-in document to an odd page for duplex printing', async () => {
@@ -389,43 +326,6 @@ describe('LetterContext appendix', () => {
     });
 
     expect(await pageCount(pdf)).toBe(1);
-  });
-
-  it('fetches each appendix only once', async () => {
-    const { context } = createContext();
-
-    await render(context, { letterAppendixId: 'qr-bill' });
-    await render(context, { letterAppendixId: 'qr-bill' });
-
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-  });
-
-  it('fails when the appendix is not a pdf', async () => {
-    fetchMock.mockImplementation(async () => new Response('<html>'));
-    const { context } = createContext();
-
-    await expect(
-      render(context, { letterAppendixId: 'qr-bill' })
-    ).rejects.toThrow(/not a pdf/i);
-  });
-
-  it('sends the template appendix with the chosen print mode', async () => {
-    const sendLetter = vi.fn().mockResolvedValue({
-      providerLetterID: 'pingen-1',
-      state: LetterState.submitted,
-    });
-    const { context } = createContext(sendLetter, {
-      letterAppendixId: 'qr-bill',
-    });
-
-    await context.sendLetter({
-      mailTemplateId: 'template-1',
-      recipient: user,
-      data: { user },
-      print: { ...print, printMode: LetterPrintMode.duplex },
-    });
-
-    expect(await pageCount(sendLetter.mock.calls[0][0].file)).toBe(3);
   });
 
   it('prints a handed-in document after the letter it sends', async () => {
@@ -931,20 +831,6 @@ describe('LetterContext.isConfigured', () => {
 });
 
 describe('LetterContext attachments', () => {
-  const fetchMock = vi.fn();
-
-  beforeEach(async () => {
-    const appendix = await makePdf(1);
-
-    fetchMock.mockReset();
-    fetchMock.mockImplementation(async () => new Response(appendix));
-    vi.stubGlobal('fetch', fetchMock);
-  });
-
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
   const attachmentRenderer = (
     pages: Record<string, number> = { contract: 2, terms: 1 },
     size: [number, number] = PageSizes.A4
@@ -972,7 +858,6 @@ describe('LetterContext attachments', () => {
     context: LetterContext,
     props: {
       attachmentIds?: string[];
-      letterAppendixId?: string | null;
       country?: string;
       printMode?: LetterPrintMode;
       invoice?: { name: string; content: Buffer };
@@ -982,7 +867,6 @@ describe('LetterContext attachments', () => {
       template: {
         htmlContent: '<p>Hallo</p>',
         attachmentIds: props.attachmentIds,
-        letterAppendixId: props.letterAppendixId,
       },
       addressPosition: LetterAddressPosition.left,
       data: { user },
@@ -1015,30 +899,28 @@ describe('LetterContext attachments', () => {
     expect(await pageCount(pdf)).toBe(5);
   });
 
-  it('prints the attachments abroad too, where the QR-bill is left out', async () => {
+  // A slip among them goes abroad as well: what a version lists is printed.
+  it('prints the attachments abroad too', async () => {
+    const { context } = createContext(undefined, {}, attachmentRenderer());
+
+    const pdf = await render(context, {
+      attachmentIds: ['contract', 'terms'],
+      country: 'DE',
+    });
+
+    expect(await pageCount(pdf)).toBe(4);
+  });
+
+  it('prints the attachments abroad where the invoice handed in is left out', async () => {
     const { context } = createContext(undefined, {}, attachmentRenderer());
 
     const pdf = await render(context, {
       attachmentIds: ['terms'],
-      letterAppendixId: 'qr-bill',
       country: 'DE',
+      invoice: { name: 'Rechnung.pdf', content: await makePdf(1) },
     });
 
     expect(await pageCount(pdf)).toBe(2);
-  });
-
-  it('keeps the QR-bill last', async () => {
-    const { context } = createContext(undefined, {}, attachmentRenderer());
-
-    const pdf = await render(context, {
-      attachmentIds: ['contract'],
-      letterAppendixId: 'qr-bill',
-      printMode: LetterPrintMode.duplex,
-    });
-
-    // letter, blank, contract (two pages), QR-bill. With the bill before the
-    // contract it would be six: letter, blank, bill, blank, contract.
-    expect(await pageCount(pdf)).toBe(5);
   });
 
   it('keeps the invoice the sender hands in last', async () => {
@@ -1093,17 +975,91 @@ describe('LetterContext attachments', () => {
       print,
     });
 
-    expect(prisma.mailTemplate.findUnique).toHaveBeenCalledWith(
+    expect(prisma.mailTemplateVariant.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        select: {
+        where: { templateId: 'template-1' },
+        select: expect.objectContaining({
           attachments: {
             select: { documentId: true },
             orderBy: { position: 'asc' },
           },
-        },
+        }),
       })
     );
     expect(await pageCount(sendLetter.mock.calls[0][0].file)).toBe(3);
+  });
+
+  const emailWith = (documentId: string) => ({
+    channel: MailChannel.mail,
+    sameAsMail: false,
+    ownAttachments: false,
+    attachments: [{ documentId }],
+  });
+
+  const sentPages = async (versions: unknown[]) => {
+    const sendLetter = vi.fn().mockResolvedValue({
+      providerLetterID: 'pingen-1',
+      state: LetterState.submitted,
+    });
+    const renderer = attachmentRenderer();
+    const { context } = createContext(sendLetter, { versions }, renderer);
+
+    await context.sendLetter({
+      mailTemplateId: 'template-1',
+      recipient: user,
+      data: { user },
+      print,
+    });
+
+    return {
+      pages: await pageCount(sendLetter.mock.calls[0][0].file),
+      render: renderer.render,
+    };
+  };
+
+  it('prints what the email attaches after a letter that says what the email says', async () => {
+    const { pages, render: rendered } = await sentPages([
+      emailWith('contract'),
+      {
+        channel: MailChannel.letter,
+        sameAsMail: true,
+        ownAttachments: false,
+        attachments: [],
+      },
+    ]);
+
+    expect(rendered).toHaveBeenCalledWith(['contract'], { user });
+    expect(pages).toBe(3);
+  });
+
+  it('prints its own pages after such a letter once it was given its own', async () => {
+    const { pages, render: rendered } = await sentPages([
+      emailWith('contract'),
+      {
+        channel: MailChannel.letter,
+        sameAsMail: true,
+        ownAttachments: true,
+        attachments: [{ documentId: 'terms' }],
+      },
+    ]);
+
+    expect(rendered).toHaveBeenCalledWith(['terms'], { user });
+    expect(pages).toBe(2);
+  });
+
+  it('prints only the letter when its own pages are none, while the email attaches', async () => {
+    const { pages, render: rendered } = await sentPages([
+      emailWith('contract'),
+      {
+        channel: MailChannel.letter,
+        sameAsMail: true,
+        ownAttachments: true,
+        attachments: [],
+      },
+    ]);
+
+    expect(rendered).not.toHaveBeenCalled();
+    expect(pages).toBe(1);
   });
 
   it('posts nothing when an attachment cannot be rendered, and logs why', async () => {

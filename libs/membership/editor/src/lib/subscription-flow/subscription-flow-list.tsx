@@ -41,6 +41,8 @@ import {
   CanUpdateSubscriptionFlow,
 } from '@wepublish/permissions';
 
+import { PaymentMethodsContext } from './renewal-failed-coverage';
+
 export const MailTemplatesContext = createContext<TinyMailTemplateFragment[]>(
   []
 );
@@ -218,129 +220,135 @@ function SubscriptionFlow() {
 
   return (
     <MailTemplatesContext.Provider value={mailTemplates?.mailTemplates || []}>
-      <SubscriptionClientContext.Provider
-        value={{
-          createSubscriptionInterval,
-          updateSubscriptionInterval,
-          deleteSubscriptionInterval,
-          createSubscriptionFlow,
-          updateSubscriptionFlow,
-          deleteSubscriptionFlow,
-        }}
+      <PaymentMethodsContext.Provider
+        value={paymentMethods?.paymentMethods ?? []}
       >
-        <PageIntro>
-          {backLink}
+        <SubscriptionClientContext.Provider
+          value={{
+            createSubscriptionInterval,
+            updateSubscriptionInterval,
+            deleteSubscriptionInterval,
+            createSubscriptionFlow,
+            updateSubscriptionFlow,
+            deleteSubscriptionFlow,
+          }}
+        >
+          <PageIntro>
+            {backLink}
 
-          <Typography
-            variant="h2"
-            component="h1"
-          >
-            {subscriptionFlow.default ?
-              t('subscriptionFlow.defaultFlow')
-            : subscriptionFlow.memberPlan ?
-              `«${subscriptionFlow.memberPlan.name}»`
-            : subscriptionFlow.allMemberPlans ?
-              t('subscriptionFlow.overview.allMemberPlans')
-            : t('subscriptionFlow.overview.noMemberPlan')}
-          </Typography>
+            <Typography
+              variant="h2"
+              component="h1"
+            >
+              {subscriptionFlow.default ?
+                t('subscriptionFlow.defaultFlow')
+              : subscriptionFlow.memberPlan ?
+                `«${subscriptionFlow.memberPlan.name}»`
+              : subscriptionFlow.allMemberPlans ?
+                t('subscriptionFlow.overview.allMemberPlans')
+              : t('subscriptionFlow.overview.noMemberPlan')}
+            </Typography>
 
-          {/* A flow has no name: its conditions tell it from the plan's
+            {/* A flow has no name: its conditions tell it from the plan's
               other flows. */}
-          {conditions && (
-            <Typography
-              variant="subtitle1"
-              component="p"
-            >
-              {conditions}
-            </Typography>
-          )}
-
-          <Typography
-            variant="body1"
-            color="textSecondary"
-          >
-            {subscriptionFlow.default ?
-              t('subscriptionFlow.defaultFlowDescription')
-            : [
-                subscriptionFlow.memberPlan ?
-                  t('subscriptionFlow.planFlowDescriptionFor', {
-                    memberPlan: subscriptionFlow.memberPlan.name,
-                  })
-                : subscriptionFlow.allMemberPlans ?
-                  t('subscriptionFlow.allPlansFlowDescription')
-                : t('subscriptionFlow.planFlowDescription'),
-                t('subscriptionFlow.noFallback'),
-              ].join(' ')
-            }
-          </Typography>
-
-          {subscriptionFlow.active === false && (
-            <Alert severity="info">
-              {t('subscriptionFlow.inactiveNotice')}
-            </Alert>
-          )}
-
-          {warnings.map(warning => (
-            <Alert
-              key={warning}
-              severity="warning"
-            >
-              {warning}
-            </Alert>
-          ))}
-        </PageIntro>
-
-        <MailBlocks>
-          {/* Which messages print at all is decided here, per event; who gets
-              them printed is decided in the delivery channel area. */}
-          {paperLetterFlow && (
-            // One quiet line across the whole grid, not a block of its own.
-            <Typography
-              variant="caption"
-              sx={{ gridColumn: '1 / -1', color: 'text.secondary' }}
-            >
-              {t('deliveryChannel.flows.letterHint')}{' '}
-              <MuiLink
-                component={Link}
-                to="/deliverychannel"
-                variant="caption"
+            {conditions && (
+              <Typography
+                variant="subtitle1"
+                component="p"
               >
-                {t('deliveryChannel.flows.manage')}
-              </MuiLink>
-            </Typography>
-          )}
+                {conditions}
+              </Typography>
+            )}
 
-          {subscriptionFlow.default ?
-            <FlowBlock
-              subscriptionFlow={subscriptionFlow}
-              userActionEvents={userActionEvents}
-              title={t('subscriptionFlow.subscriptionEvents')}
-              icon={<MdCelebration size={20} />}
-              description={t('subscriptionFlow.subscriptionEventsDescription')}
-              example={t('subscriptionFlow.subscriptionEventsExample')}
-              showAffected
-            />
-          : <FlowBlock
-              subscriptionFlow={subscriptionFlow}
-              userActionEvents={userActionEvents}
-              title={t('subscriptionFlow.flow')}
-              icon={<MdAltRoute size={20} />}
-              filters={
-                (subscriptionFlow.memberPlan ||
-                  subscriptionFlow.allMemberPlans) && (
-                  <FlowFilters
-                    memberPlan={subscriptionFlow.memberPlan ?? undefined}
-                    subscriptionFlow={subscriptionFlow}
-                    paymentMethods={paymentMethods}
-                  />
-                )
+            <Typography
+              variant="body1"
+              color="textSecondary"
+            >
+              {subscriptionFlow.default ?
+                t('subscriptionFlow.defaultFlowDescription')
+              : [
+                  subscriptionFlow.memberPlan ?
+                    t('subscriptionFlow.planFlowDescriptionFor', {
+                      memberPlan: subscriptionFlow.memberPlan.name,
+                    })
+                  : subscriptionFlow.allMemberPlans ?
+                    t('subscriptionFlow.allPlansFlowDescription')
+                  : t('subscriptionFlow.planFlowDescription'),
+                  t('subscriptionFlow.noFallback'),
+                ].join(' ')
               }
-              showAffected
-              groupEvents
-            />
-          }
-        </MailBlocks>
-      </SubscriptionClientContext.Provider>
+            </Typography>
+
+            {subscriptionFlow.active === false && (
+              <Alert severity="info">
+                {t('subscriptionFlow.inactiveNotice')}
+              </Alert>
+            )}
+
+            {warnings.map(warning => (
+              <Alert
+                key={warning}
+                severity="warning"
+              >
+                {warning}
+              </Alert>
+            ))}
+          </PageIntro>
+
+          <MailBlocks>
+            {/* Which messages print at all is decided here, per event; who gets
+              them printed is decided in the delivery channel area. */}
+            {paperLetterFlow && (
+              // One quiet line across the whole grid, not a block of its own.
+              <Typography
+                variant="caption"
+                sx={{ gridColumn: '1 / -1', color: 'text.secondary' }}
+              >
+                {t('deliveryChannel.flows.letterHint')}{' '}
+                <MuiLink
+                  component={Link}
+                  to="/deliverychannel"
+                  variant="caption"
+                >
+                  {t('deliveryChannel.flows.manage')}
+                </MuiLink>
+              </Typography>
+            )}
+
+            {subscriptionFlow.default ?
+              <FlowBlock
+                subscriptionFlow={subscriptionFlow}
+                userActionEvents={userActionEvents}
+                title={t('subscriptionFlow.subscriptionEvents')}
+                icon={<MdCelebration size={20} />}
+                description={t(
+                  'subscriptionFlow.subscriptionEventsDescription'
+                )}
+                example={t('subscriptionFlow.subscriptionEventsExample')}
+                showAffected
+              />
+            : <FlowBlock
+                subscriptionFlow={subscriptionFlow}
+                userActionEvents={userActionEvents}
+                title={t('subscriptionFlow.flow')}
+                icon={<MdAltRoute size={20} />}
+                filters={
+                  (subscriptionFlow.memberPlan ||
+                    subscriptionFlow.allMemberPlans) && (
+                    <FlowFilters
+                      memberPlan={subscriptionFlow.memberPlan ?? undefined}
+                      subscriptionFlow={subscriptionFlow}
+                      paymentMethods={paymentMethods}
+                    />
+                  )
+                }
+                showAffected
+                groupEvents
+              />
+            }
+          </MailBlocks>
+        </SubscriptionClientContext.Provider>
+      </PaymentMethodsContext.Provider>
     </MailTemplatesContext.Provider>
   );
 }

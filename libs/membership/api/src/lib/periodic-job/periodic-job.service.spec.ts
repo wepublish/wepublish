@@ -34,6 +34,12 @@ import {
 } from '@wepublish/mail/api';
 
 const createMockPrisma = () => ({
+  mailTemplate: {
+    findUnique: vi.fn().mockResolvedValue(null),
+  },
+  mailTemplateVariant: {
+    findUnique: vi.fn().mockResolvedValue(null),
+  },
   subscriptionFlow: {
     findMany: vi.fn().mockResolvedValue([
       {
@@ -148,6 +154,7 @@ const createMockPrisma = () => ({
   },
   mailLog: {
     findMany: vi.fn().mockResolvedValue([]),
+    findFirst: vi.fn().mockResolvedValue(null),
     create: vi.fn().mockResolvedValue({}),
     count: vi.fn().mockResolvedValue(0),
   },
@@ -192,6 +199,26 @@ const createMockMailContext = () => ({
   prisma: null,
   kv: null,
   jwtGenerator: vi.fn().mockResolvedValue('test-jwt-token'),
+  isPlaceholderEmail: vi.fn().mockResolvedValue(false),
+  buildMailData: vi.fn(
+    async ({
+      recipient,
+      optionalData,
+      jwtOverride,
+    }: {
+      recipient: Record<string, unknown>;
+      optionalData: Record<string, unknown>;
+      jwtOverride?: string;
+    }) => ({
+      user: recipient,
+      optional: optionalData,
+      jwt: jwtOverride ?? 'test-jwt-token',
+      currentDate: new Date(),
+      purl: '',
+      purlCode: '',
+      purlQr: '',
+    })
+  ),
   sendComposedMail: vi.fn().mockResolvedValue({ subject: 'Test subject' }),
 });
 
@@ -661,6 +688,68 @@ describe('PeriodicJobService', () => {
     ]);
   });
 
+  it('charges again but keeps the failed-charge mail back until its days are up', async () => {
+    const mail = 'dev-mail@test.wepublish.com';
+    const renewalDate = new Date();
+
+    const mockInvoice = {
+      id: 'inv-1',
+      dueAt: renewalDate,
+      mail,
+      paidAt: null,
+      canceledAt: null,
+      manuallySetAsPaidByUserId: null,
+      scheduledDeactivationAt: add(renewalDate, { days: 5 }),
+      currency: Currency.CHF,
+      items: [{ amount: 2400, quantity: 1, name: 'Yearly Sub' }],
+      subscriptionPeriods: [],
+      subscription: {
+        id: 'sub-1',
+        memberPlanID: 'plan-yearly',
+        paymentMethodID: 'payrexx',
+        paymentPeriodicity: PaymentPeriodicity.yearly,
+        paidUntil: renewalDate,
+        autoRenew: true,
+        monthlyAmount: 200,
+        currency: Currency.CHF,
+        paymentMethod: {
+          id: 'payrexx',
+          paymentProviderID: 'payrexx',
+        },
+        memberPlan: { name: 'yearly' },
+        user: {
+          id: 'user-1',
+          email: mail,
+          paymentProviderCustomers: [],
+        },
+      },
+    };
+
+    mockSubscriptionController.findUnpaidDueInvoices.mockResolvedValue([
+      mockInvoice,
+    ]);
+    mockSubscriptionController.chargeInvoice.mockResolvedValue({
+      action: {
+        type: SubscriptionEvent.RENEWAL_FAILED,
+        daysAwayFromEnding: null,
+        mailTemplateId: 'template-failed',
+        sendAsLetter: false,
+        mailRepeatDays: 7,
+        letterRepeatDays: null,
+      },
+      errorCode: 'card_declined',
+    });
+
+    mockPrisma.mailLog.findFirst.mockResolvedValueOnce({
+      sentDate: sub(new Date(), { days: 2 }),
+    });
+
+    await service.execute();
+
+    expect(mockSubscriptionController.chargeInvoice).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.mailLog.create).not.toHaveBeenCalled();
+  });
+
   it('disable subscription', async () => {
     const mail = 'dev-mail@test.wepublish.com';
     const renewalDate = sub(new Date(), { days: 1 });
@@ -1005,6 +1094,25 @@ describe('PeriodicJobService', () => {
         recipient: undefined,
         mailTemplateId: 'template',
       })
+    );
+  });
+
+  it('lets the mails of the nightly run try again after a provider hiccup', async () => {
+    const action: Action = {
+      type: SubscriptionEvent.INVOICE_CREATION,
+      daysAwayFromEnding: 10,
+      mailTemplateId: 'template',
+      sendAsLetter: false,
+    };
+    await service['sendTemplateMail'](
+      action,
+      { id: 'user-1', email: 'jane@example.com' } as User,
+      false,
+      {},
+      new Date()
+    );
+    expect(mockMailContext.sendComposedMail).toHaveBeenCalledWith(
+      expect.objectContaining({ retryTransient: true })
     );
   });
 

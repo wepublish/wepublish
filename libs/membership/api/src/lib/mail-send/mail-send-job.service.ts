@@ -19,18 +19,20 @@ import {
 } from '@prisma/client';
 import { v7 as uuidv7 } from 'uuid';
 import {
-  attachmentIdsOf,
   composeMail,
   findTemplateVariant,
-  MAIL_TEMPLATE_ATTACHMENT_IDS,
+  loadAttachmentIds,
   MailAttachmentError,
   MailContext,
   mailLogType,
+  templateUsesJwt,
+  templateUsesPurl,
 } from '@wepublish/mail/api';
 import {
   canReceiveLetters,
   DocumentAttachmentRenderer,
   LetterContext,
+  LetterPrintSettings,
   printSettings,
   toLetterAddress,
 } from '@wepublish/letter/api';
@@ -128,17 +130,20 @@ export class MailSendJobService {
   }
 
   /**
-   * Manually send a template to a single user. Runs inline (one mail), but is
-   * recorded as a job with one queue entry so it shows up and behaves like
-   * every other send.
+   * Manually send a template to a single user, on the channel the editor
+   * picked. Runs inline (one mail or letter), but is recorded as a job with
+   * one queue entry so it shows up and behaves like every other send.
    */
   async sendToUser(
     templateId: string,
     userId: string,
-    currentUserId: string
+    currentUserId: string,
+    channel: MailChannel = MailChannel.mail
   ): Promise<MailSendJob> {
+    await this.assertChannelAllowed(channel);
+
     const template = await this.loadTemplate(templateId);
-    await this.loadVariant(template.id, MailChannel.mail);
+    await this.loadVariant(template.id, channel);
 
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
@@ -153,6 +158,10 @@ export class MailSendJobService {
       data: {
         mailTemplateId: template.id,
         createdByUserId: currentUserId,
+        channel,
+        ...(channel === MailChannel.letter ?
+          await this.letterPrintFor(user)
+        : {}),
         audience: MailSendAudience.singleUser,
         status: MailSendJobState.running,
         startedAt: new Date(),
@@ -174,6 +183,27 @@ export class MailSendJobService {
     }
 
     return this.finish(job.id);
+  }
+
+  /**
+   * How a single letter to this person is printed: the medium's defaults, as
+   * nobody chooses print options for one letter. Refuses what could only fail
+   * at the vendor, before a job is recorded.
+   */
+  private async letterPrintFor(
+    user: Parameters<typeof canReceiveLetters>[0]
+  ): Promise<LetterPrintSettings> {
+    if (!(await this.letterContext.isConfigured())) {
+      throw new BadRequestException('Letters are not set up for this medium.');
+    }
+
+    if (!canReceiveLetters(user)) {
+      throw new BadRequestException(
+        'This person has no postal address a letter can be sent to.'
+      );
+    }
+
+    return this.letterContext.resolvePrintDefaults();
   }
 
   /**
@@ -606,10 +636,25 @@ export class MailSendJobService {
       const optionalData = await this.buildOptionalData(template, recipient);
 
       if (isLetter) {
+        // The words printed are the letter variant's (the template's own
+        // content columns are a stale pre-variant copy).
+        const variant = await findTemplateVariant(
+          this.prisma,
+          template.id,
+          MailChannel.letter
+        );
+
         await this.letterContext.sendLetter({
           mailTemplateId: template.id,
           recipient: recipient.user,
-          data: { user: recipient.user, optional: optionalData },
+          data: await this.mailContext.buildMailData({
+            recipient: recipient.user,
+            optionalData,
+            mode: 'send',
+            purlOrigin: 'letter',
+            mintJwt: !!variant && templateUsesJwt(variant),
+            mintPurl: !!variant && templateUsesPurl(variant),
+          }),
           print: {
             addressPosition: job.addressPosition,
             deliveryProduct: job.deliveryProduct,
@@ -821,13 +866,17 @@ export class MailSendJobService {
       const pdf = await this.letterContext.renderLetter({
         template: {
           htmlContent: variant.htmlContent,
-          letterAppendixId: variant.letterAppendixId,
-          attachmentIds: attachmentIdsOf(template),
+          attachmentIds: await this.attachmentIds(template, input.channel),
         },
         layout: await this.letterContext.resolveLayout(variant.letterLayoutId),
         addressPosition: print.addressPosition,
         printMode: print.printMode,
-        data: { user: recipient.user, optional: optionalData },
+        data: await this.mailContext.buildMailData({
+          recipient: recipient.user,
+          optionalData,
+          mode: 'preview',
+          purlOrigin: 'letter',
+        }),
         recipient: toLetterAddress(recipient.user),
       });
 
@@ -840,12 +889,11 @@ export class MailSendJobService {
       };
     }
 
-    const data = {
-      user: recipient.user,
-      optional: optionalData,
-      jwt: await this.mailContext.jwtGenerator(recipient.user.id),
-      currentDate: new Date(),
-    };
+    const data = await this.mailContext.buildMailData({
+      recipient: recipient.user,
+      optionalData,
+      mode: 'preview',
+    });
     const composed = composeMail(
       {
         subject: variant.subject,
@@ -856,7 +904,7 @@ export class MailSendJobService {
     );
     // Not caught: a document that cannot be rendered fails the send for this
     // recipient too, so the preview says why before anything goes out.
-    const attachmentIds = attachmentIdsOf(template);
+    const attachmentIds = await this.attachmentIds(template, input.channel);
     const attachments =
       attachmentIds.length ?
         await this.attachments.render(attachmentIds, data)
@@ -976,7 +1024,21 @@ export class MailSendJobService {
     return findMissingPlaceholders(
       { ...variant, context: template.context },
       withSubscriptionData,
-      await this.attachmentPlaceholders(attachmentIdsOf(template))
+      await this.attachmentPlaceholders(
+        await this.attachmentIds(template, channel)
+      )
+    );
+  }
+
+  /** The documents a send of the template on this channel carries. */
+  private attachmentIds(
+    template: MailTemplate,
+    channel?: MailChannel | null
+  ): Promise<string[]> {
+    return loadAttachmentIds(
+      this.prisma,
+      template.id,
+      channel ?? MailChannel.mail
     );
   }
 
@@ -1014,12 +1076,9 @@ export class MailSendJobService {
     return (template.context ?? 'custom') as MailTemplateContextId;
   }
 
-  private async loadTemplate(
-    id: string
-  ): Promise<MailTemplate & { attachments?: { documentId: string }[] }> {
+  private async loadTemplate(id: string): Promise<MailTemplate> {
     const template = await this.prisma.mailTemplate.findUnique({
       where: { id },
-      include: MAIL_TEMPLATE_ATTACHMENT_IDS,
     });
 
     if (!template) {

@@ -12,6 +12,7 @@ import { EmailQualityService } from '../email-quality/email-quality.service';
 import { DeliverySuggestionService } from '../delivery-mode/delivery-suggestion.service';
 import { BexioContactSyncService } from '@wepublish/payment/api';
 import { LetterLogSyncService } from '@wepublish/letter/api';
+import { ProviderNotConfiguredError } from '@wepublish/utils/api';
 import type { NightStepRecord } from './periodic-job.service';
 
 describe('PeriodicJobExecutor', () => {
@@ -354,6 +355,21 @@ describe('PeriodicJobExecutor', () => {
           error: 'provider down',
         })
       );
+    });
+
+    it('records a step whose provider is not set up as skipped, not as failed', async () => {
+      vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      const { executor, letterLogSync, recorded } = setup('claimed');
+      letterLogSync.syncOpenStates.mockRejectedValue(
+        new ProviderNotConfiguredError('letter provider')
+      );
+
+      await executor.handleCron();
+
+      expect(recorded()[3]).toEqual(
+        expect.objectContaining({ key: 'letterLogSync', status: 'skipped' })
+      );
+      expect(recorded()[3].error).toBeUndefined();
     });
 
     it('records the letter states on their own, apart from the mail states', async () => {

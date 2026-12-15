@@ -48,6 +48,11 @@ fragment TinyUser on SensitiveDataUser {
   modifiedAt
   name
   firstName
+  address {
+    zipCode
+    city
+    country
+  }
   active
   lastLogin
   email

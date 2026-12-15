@@ -5,6 +5,11 @@ and the React/Nest style rules live in
 [code-style.md](../.claude/docs/code-style.md); the schema → codegen flow is in
 [graphql-prisma.md](../.claude/docs/graphql-prisma.md).
 
+- GraphQL is the standard for all API communication; REST only for external
+  CMS connections.
+- `@wepublish/form/*` and its form schemas use the zod 4 API via `zod/v4`;
+  everything else is classic `zod`.
+
 ## NestJS
 
 ### Module shape

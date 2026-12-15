@@ -40,7 +40,7 @@ const template = (overrides: Record<string, unknown>) => ({
   channels: ['mail'],
   attachmentIds: [],
   letterLayoutName: null,
-  letterAppendixName: null,
+  letterAttachmentNames: [],
   attachmentNames: [],
   memberPlans: [],
   ...overrides,

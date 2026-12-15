@@ -199,8 +199,16 @@ mutation CancelMailSendJob($id: String!) {
   }
 }
 
-mutation SendMailTemplateToUser($templateId: String!, $userId: String!) {
-  sendMailTemplateToUser(templateId: $templateId, userId: $userId) {
+mutation SendMailTemplateToUser(
+  $templateId: String!
+  $userId: String!
+  $channel: MailChannel
+) {
+  sendMailTemplateToUser(
+    templateId: $templateId
+    userId: $userId
+    channel: $channel
+  ) {
     ...FullMailSendJob
   }
 }

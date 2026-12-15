@@ -1,3 +1,4 @@
+import styled from '@emotion/styled';
 import { Alert } from '@mui/material';
 import {
   LoadState,
@@ -15,9 +16,12 @@ import {
 import { flushSync } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 
+import { CollabContext } from '../collab/collab-context';
+import { useCollaboration } from '../collab/use-collaboration';
 import type { EditorComponents } from '../components';
 import { editorForm } from '../editor-form';
 import { FormErrorSummary } from '../form-error-summary';
+import { hasResult } from './create-result';
 import { FormSections } from './form-sections';
 import type { FormViewSection } from './form-view';
 import {
@@ -48,6 +52,10 @@ function ImplicitSubmitBlocker() {
   );
 }
 
+const FocusTracker = styled.div`
+  display: contents;
+`;
+
 function FormServerError() {
   const { serverError } = useFormStatus();
 
@@ -67,6 +75,7 @@ export function FormRoot<S extends AnyFormSchema>({
   const drawer = useContext(FormDrawerContext);
   const [leaving, setLeaving] = useState(false);
   const erased = controller as unknown as FormController<AnyFormSchema>;
+  const { collab, onSaved, onFocus, onBlur } = useCollaboration(erased, formId);
   const fields = {
     fields: erased.fields,
   } as FieldsProp<AnyFormSchema, EditorComponents>;
@@ -83,30 +92,53 @@ export function FormRoot<S extends AnyFormSchema>({
 
   return (
     <FormViewContext.Provider value={context}>
-      <editorForm.Form
-        form={erased.handle}
-        onSubmit={erased.onSubmit}
-        onInvalid={erased.onInvalid}
-        disabled={erased.readOnly}
-        warnOnUnsavedChanges={!leaving && (drawer === null || !drawer.leaving)}
-        id={formId}
-        as={as}
-        {...fields}
-      >
-        {erased.confirmation === undefined ? null : <ImplicitSubmitBlocker />}
-        {children}
-      </editorForm.Form>
+      <CollabContext.Provider value={collab}>
+        <FocusTracker
+          onFocus={onFocus}
+          onBlur={onBlur}
+        >
+          <editorForm.Form
+            form={erased.handle}
+            onSubmit={erased.onSubmit}
+            onInvalid={erased.onInvalid}
+            onSaved={onSaved}
+            disabled={erased.readOnly}
+            warnOnUnsavedChanges={
+              !leaving && (drawer === null || !drawer.leaving)
+            }
+            id={formId}
+            as={as}
+            {...fields}
+          >
+            {erased.confirmation === undefined ? null : (
+              <ImplicitSubmitBlocker />
+            )}
+            {children}
+          </editorForm.Form>
+        </FocusTracker>
+      </CollabContext.Provider>
     </FormViewContext.Provider>
   );
 }
 
 export function FormBody() {
   const { controller } = useFormViewContext();
+
+  if (hasResult(controller.result)) {
+    return <Body>{controller.result}</Body>;
+  }
+
   const sections: readonly FormViewSection<AnyFormSchema>[] =
     controller.view.sections;
+  const shown = sections.filter(
+    section =>
+      section.modes === undefined || section.modes.includes(controller.mode)
+  );
   const wide =
-    controller.view.layout === 'cards' ||
-    sections.some(section => section.placement === 'aside');
+    shown.some(section => section.placement === 'below') ? 'full' : (
+      controller.view.layout === 'cards' ||
+      shown.some(section => section.placement === 'aside')
+    );
 
   return (
     <Body data-wide={wide}>

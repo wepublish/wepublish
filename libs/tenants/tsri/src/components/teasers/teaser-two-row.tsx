@@ -5,7 +5,6 @@ import { BuilderTeaserProps } from '@wepublish/website/builder';
 import { allPass } from 'ramda';
 
 import { teaserTwoRowTheme } from '../../theme';
-import { TsriTeaserType } from './tsri-base-teaser';
 import {
   TeaserContentWrapper,
   TeaserImage,
@@ -16,6 +15,7 @@ import {
   TeaserTitle,
   TsriTeaser,
 } from './tsri-teaser';
+import { TsriTeaserType } from './tsri-teaser-type';
 
 export const isTeaserTwoRow = allPass([
   ({ blockStyle }: BuilderTeaserProps) =>

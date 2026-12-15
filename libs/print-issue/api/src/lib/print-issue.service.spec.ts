@@ -779,6 +779,8 @@ describe('PrintIssueService', () => {
       prisma.printIssueRecipient.findMany.mockResolvedValue([
         { subscriptionId: 's0', bexioInvoiceId: null, bexioContactId: null },
         { subscriptionId: null, bexioInvoiceId: 42, bexioContactId: 7 },
+        // a contact linked to a payer of a contact group: no invoice
+        { subscriptionId: null, bexioInvoiceId: null, bexioContactId: 9 },
       ] as never);
       exporter.compute.mockResolvedValue(exportResult(['Late']));
 
@@ -798,7 +800,7 @@ describe('PrintIssueService', () => {
         evaluateAt: '2027-01-15',
         excludeSubscriptionIds: ['s0'],
         // per invoice and recipient: another recipient of invoice 42 is still due
-        excludeBexioRecipients: ['42:7'],
+        excludeBexioRecipients: ['42:7', 'link:9'],
       });
       expect(run).toMatchObject({
         mode: 'supplement',

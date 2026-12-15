@@ -8,7 +8,7 @@ describe('DocumentUploadService.deleteDocument', () => {
     const prisma = {
       mailTemplateAttachment: {
         findMany: vi.fn(async () =>
-          attachedTo.map(name => ({ mailTemplate: { name } }))
+          attachedTo.map(name => ({ variant: { template: { name } } }))
         ),
       },
       document: { delete: vi.fn(async () => undefined) },
@@ -36,12 +36,17 @@ describe('DocumentUploadService.deleteDocument', () => {
   // The file would be gone from the media server before the database refused,
   // and every mail of the template would fail from then on.
   it('keeps a document a mail template attaches, naming the templates', async () => {
-    const { service, prisma, mediaAdapter } = setup(['Rechnung', 'Vertrag']);
+    // The email and the letter of «Rechnung» both carry it.
+    const { service, prisma, mediaAdapter } = setup([
+      'Rechnung',
+      'Rechnung',
+      'Vertrag',
+    ]);
 
     const error = await service.deleteDocument('doc-1').catch(e => e);
 
     expect(error).toBeInstanceOf(BadRequestException);
-    expect(error.message).toContain('Rechnung, Vertrag');
+    expect(error.message).toContain('the mail templates Rechnung, Vertrag.');
     expect(mediaAdapter.deleteDocument).not.toHaveBeenCalled();
     expect(prisma.document.delete).not.toHaveBeenCalled();
     expect(prisma.mailTemplateAttachment.findMany).toHaveBeenCalledWith(

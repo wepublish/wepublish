@@ -23,9 +23,9 @@ import {
   PaymentPeriodicity,
 } from '@prisma/client';
 import { PaginatedType } from '@wepublish/utils/api';
-// Registers `MailChannel` for GraphQL: a template's versions use it too, and
-// an enum is registered once.
-import '../mail-template/mail-template.model';
+// Also registers `MailChannel` for GraphQL: a template's versions use it too,
+// and an enum is registered once.
+import { MailSendPreviewAttachment } from '../mail-template/mail-template.model';
 
 /**
  * The base set of users an audience is drawn from. `hasSubscription` is the only
@@ -856,18 +856,6 @@ export class MailSendPreviewInput {
       'Row id of the recipient to render for. Defaults to the first of the audience.',
   })
   recipientId?: string;
-}
-
-@ObjectType()
-export class MailSendPreviewAttachment {
-  @Field({ description: 'The name the pdf is attached under.' })
-  filename!: string;
-
-  @Field({
-    description:
-      'The document filled in for the recipient, as pdf, base64 encoded, exactly as the mail carries it.',
-  })
-  pdf!: string;
 }
 
 @ObjectType()

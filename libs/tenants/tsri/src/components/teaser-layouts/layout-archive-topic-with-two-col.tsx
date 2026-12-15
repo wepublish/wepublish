@@ -1,7 +1,7 @@
 import { BuilderTeaserSlotsBlockProps } from '@wepublish/website/builder';
 import { allPass } from 'ramda';
 
-import { TsriTeaserType } from '../teasers/tsri-base-teaser';
+import { TsriTeaserType } from '../teasers/tsri-teaser-type';
 import { TeaserSlotsArchiveTopic } from './layout-archive-topic';
 import { TsriLayoutType } from './tsri-layout';
 

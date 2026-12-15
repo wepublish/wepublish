@@ -142,6 +142,8 @@ const answer = (name: string) => {
               context: 'custom',
               channels: ['mail', 'letter'],
               attachmentIds: [],
+              // What the letter prints after its pages is its own.
+              letterAttachmentIds: ['contract'],
             },
             {
               id: 'tpl-2',
@@ -540,6 +542,27 @@ describe('MailSendPage (accessibility)', () => {
         `mailSend.attachments:${JSON.stringify({
           count: 2,
           names: 'agb.docx, Vertrag 2026',
+        })}`
+      )
+    ).toBeTruthy();
+  });
+
+  it('names what a letter prints after its pages, not what the email attaches', () => {
+    renderPage();
+
+    pickTemplateNamed('Rechnung');
+
+    expect(
+      screen.queryByText(/^mailSend\.(attachments|letterPages)/)
+    ).toBeNull();
+
+    fireEvent.click(channelRadio('letter'));
+
+    expect(
+      screen.getByText(
+        `mailSend.letterPages:${JSON.stringify({
+          count: 1,
+          names: 'Vertrag 2026',
         })}`
       )
     ).toBeTruthy();

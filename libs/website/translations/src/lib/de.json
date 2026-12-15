@@ -1,4 +1,43 @@
 {
+  "welcome": {
+    "title": "Willkommen in deinem Konto",
+    "intro": "Du hast dich erfolgreich mit deinem persönlichen Code angemeldet.<br><br>Als Erstes prüfen wir kurz deine E-Mail-Adresse, damit du dich künftig auch ohne persönlichen Code und ohne Brief anmelden kannst.",
+    "introPlaceholder": "Du bist jetzt angemeldet. Für dein Konto ist noch keine E-Mail-Adresse hinterlegt – bitte gib sie als Erstes an, damit du dich künftig auch ohne Brief anmelden kannst.",
+    "continue": "Weiter",
+    "toProfile": "Direkt zum Profil",
+    "emailTitle": "Deine E-Mail-Adresse",
+    "emailPlaceholderInfo": "Wir senden dir eine Bestätigungs-E-Mail an diese Adresse.",
+    "emailLabel": "E-Mail-Adresse",
+    "emailSubmit": "Bestätigungs-E-Mail senden",
+    "emailVerifyInfo": "Wir haben <bold>{email}</bold> für dich hinterlegt. Bestätige kurz, dass diese Adresse stimmt.",
+    "emailVerify": "Adresse bestätigen",
+    "emailChange": "Andere Adresse verwenden",
+    "emailOutdated": "Diese Adresse stimmt nicht mehr",
+    "skip": "Überspringen",
+    "back": "Einen Schritt zurück",
+    "emailSentTitle": "Bitte bestätige deine E-Mail-Adresse",
+    "emailSent": "Wir haben eine E-Mail an <bold>{email}</bold> gesendet. Öffne den Link darin in diesem Browser – diese Seite geht dann automatisch weiter.",
+    "sessionEndedTitle": "Bitte melde dich neu an",
+    "sessionEnded": "Deine E-Mail-Adresse wurde in einem anderen Browser bestätigt. Zu deinem Schutz wurde die Anmeldung in diesem Browser beendet.",
+    "resend": "Erneut senden",
+    "resendIn": "Erneut senden in {seconds} s",
+    "resendTooSoon": "Bitte warte einen Moment, bevor du noch eine Bestätigungs-E-Mail anforderst.",
+    "passwordTitle": "Passwort definieren",
+    "passwordInfo": "Mit einem Passwort kannst du dich künftig auch ohne Login-Link anmelden <br>(mindestens 12 Zeichen, nicht einfach zu erraten).",
+    "password": "Passwort",
+    "passwordRepeat": "Passwort wiederholen",
+    "passwordSubmit": "Passwort speichern",
+    "redirecting": "Einen Moment, du wirst weitergeleitet …",
+    "secondFactorInfo": "Zur Sicherheit brauchen wir noch eine Angabe, die auf deinem Brief steht.",
+    "secondFactor": {
+      "postalCode": "Postleitzahl",
+      "city": "Ort",
+      "firstName": "Vorname",
+      "lastName": "Nachname"
+    },
+    "secondFactorInvalid": "Diese Angabe stimmt nicht mit unseren Daten überein. Bitte prüfe sie und versuche es erneut.",
+    "tooManyAttempts": "Zu viele Fehlversuche. Bitte melde dich später erneut mit deinem Login-Link an."
+  },
   "navbar": {
     "subscribe": "Member werden",
     "unpaid": "Offene",
@@ -88,6 +127,28 @@
     }
   },
   "login": {
+    "code": {
+      "label": "Login-Code",
+      "helper": "Der Code aus deinem Brief, z.B. ABCDE-FGHJK",
+      "submit": "Anmelden",
+      "haveCode": "Ich habe einen Login-Code",
+      "confirm": {
+        "title": "Mit deinem persönlichen Code anmelden",
+        "info": "Klicke auf «Anmelden», um dein Konto zu öffnen."
+      },
+      "backToLogin": "Zurück zur Anmeldung",
+      "invalid": "Dieser Code ist ungültig oder abgelaufen.",
+      "challengeRequired": "Zu viele Versuche – bitte fordere stattdessen einen Login-Link per E-Mail an oder versuche es später erneut.",
+      "failed": {
+        "title": "Dieser Login-Link funktioniert nicht",
+        "invalid": "Dieser Login-Link ist nicht mehr gültig. Er wurde schon zu oft verwendet, ist abgelaufen oder wurde durch einen neuen ersetzt.",
+        "disabled": "Die Anmeldung mit persönlichen Login-Codes ist zurzeit nicht möglich.",
+        "inactive": "Dieses Konto ist deaktiviert. Bitte melde dich bei uns.",
+        "tooManyAttempts": "Zu viele Versuche. Bitte versuche es später noch einmal oder melde dich mit deiner E-Mail-Adresse an.",
+        "toLogin": "Zur Anmeldung",
+        "continue": "Weiter"
+      }
+    },
     "email": "Email",
     "password": "Passwort",
     "loginWithLink": "Mit Link einloggen",
@@ -232,6 +293,10 @@
     "emailChangeRequested": "Eine Bestätigungs-E-Mail wurde an deine aktuelle E-Mail-Adresse gesendet. Bitte klicke auf den Link in der E-Mail, um die Änderung zu bestätigen.",
     "pendingEmailChange": "Eine Änderung zu {email} wartet auf Bestätigung. Bitte prüfe deinen Posteingang.",
     "emailChangeConfirmed": "Deine E-Mail-Adresse wurde erfolgreich geändert.",
+    "emailConfirmed": "Deine E-Mail-Adresse ist bestätigt.",
+    "emailConfirmedSignedOut": "Deine E-Mail-Adresse ist bestätigt. Zu deinem Schutz wurde die Anmeldung in diesem Browser beendet. Bitte melde dich neu an.",
+    "emailConfirming": "Deine E-Mail-Adresse wird bestätigt …",
+    "emailConfirmedLogin": "Jetzt anmelden",
     "emailChangeExpired": "Die Bestätigung ist abgelaufen. Bitte beantrage die Änderung erneut.",
     "activeSubscriptions": "Aktive {type, select, Donation {Spenden} other {Abos}}",
     "cancelledSubscriptions": "Gekündigte Abos & Inaktive Spenden",
@@ -280,11 +345,7 @@
       "suggested": "Vorgeschlagen",
       "occupation": "Funktion / Beruf",
       "passwordsDoNotMatch": "Passwörter stimmen nicht überein.",
-      "emailsDoNotMatch": "E-Mailadressen stimmen nicht überein.",
-      "errors": {
-        "minLength": "{minimum, plural, one {Darf nicht leer sein} other {Mind. # Zeichen}}",
-        "chooseOption": "Bitte eine Option wählen"
-      }
+      "emailsDoNotMatch": "E-Mailadressen stimmen nicht überein."
     },
     "sections": {
       "personalData": "Benutzerdaten",
@@ -342,83 +403,83 @@
   },
   "zod": {
     "errors": {
-      "invalid_type": "{expected} erwartet, {received} erhalten",
-      "invalid_type_received_undefined": "Darf nicht leer sein",
-      "invalid_type_received_null": "Darf nicht leer sein",
-      "invalid_literal": "Ungültiger Literalwert, {expected} erwartet",
-      "unrecognized_keys": "Unbekannte Schlüssel im Objekt: {keys}",
-      "invalid_union": "Ungültige Eingabe",
-      "invalid_union_discriminator": "Ungültiger Diskriminatorwert, {options} erwartet",
-      "invalid_enum_value": "Ungültiger Enum-Wert. {options} erwartet, \"{received}\" erhalten",
-      "invalid_arguments": "Ungültige Funktionsargumente",
-      "invalid_return_type": "Ungültiger Funktionsrückgabewert",
-      "invalid_date": "Ungültiges Datum",
-      "custom": "Ungültige Eingabe",
-      "invalid_intersection_types": "Schnittmengenergebnisse konnten nicht zusammengeführt werden",
-      "not_multiple_of": "Zahl muss ein Vielfaches von {multipleOf} sein",
-      "not_finite": "Zahl muss endlich sein",
+      "invalid_type": "Bitte überprüfe deine Eingabe",
+      "invalid_type_received_undefined": "Bitte ausfüllen",
+      "invalid_type_received_null": "Bitte ausfüllen",
+      "invalid_literal": "Bitte überprüfe deine Eingabe",
+      "unrecognized_keys": "Bitte überprüfe deine Eingabe",
+      "invalid_union": "Bitte überprüfe deine Eingabe",
+      "invalid_union_discriminator": "Bitte wähle eine Option aus",
+      "invalid_enum_value": "Bitte wähle eine Option aus",
+      "invalid_arguments": "Bitte überprüfe deine Eingabe",
+      "invalid_return_type": "Bitte überprüfe deine Eingabe",
+      "invalid_date": "Bitte gib ein gültiges Datum ein",
+      "custom": "Bitte überprüfe deine Eingabe",
+      "invalid_intersection_types": "Bitte überprüfe deine Eingabe",
+      "not_multiple_of": "Bitte gib ein Vielfaches von {multipleOf} ein",
+      "not_finite": "Bitte gib eine gültige Zahl ein",
       "invalid_string": {
-        "email": "Ungültige {validation}",
-        "url": "Ungültige {validation}",
-        "uuid": "Ungültige {validation}",
-        "cuid": "Ungültige {validation}",
-        "regex": "Ungültig",
-        "datetime": "Ungültiger {validation}",
-        "startsWith": "Ungültige Eingabe: muss mit \"{startsWith}\" beginnen",
-        "endsWith": "Ungültige Eingabe: muss mit \"{endsWith}\" enden"
+        "email": "Bitte gib eine gültige E-Mail-Adresse ein",
+        "url": "Bitte gib einen gültigen Link ein, z. B. https://…",
+        "uuid": "Bitte überprüfe deine Eingabe",
+        "cuid": "Bitte überprüfe deine Eingabe",
+        "regex": "Bitte überprüfe deine Eingabe",
+        "datetime": "Bitte gib ein gültiges Datum ein",
+        "startsWith": "Bitte beginne mit «{startsWith}»",
+        "endsWith": "Bitte ende mit «{endsWith}»"
       },
       "too_small": {
         "array": {
-          "exact": "Array muss genau {minimum} Element(e) enthalten",
-          "inclusive": "Array muss mindestens {minimum} Element(e) enthalten",
-          "not_inclusive": "Array muss mehr als {minimum} Element(e) enthalten"
+          "exact": "{minimum, plural, one {Bitte wähle genau eine Option aus} other {Bitte wähle genau # Optionen aus}}",
+          "inclusive": "{minimum, plural, one {Bitte wähle mindestens eine Option aus} other {Bitte wähle mindestens # Optionen aus}}",
+          "not_inclusive": "{minimum, plural, one {Bitte wähle mehr als eine Option aus} other {Bitte wähle mehr als # Optionen aus}}"
         },
         "string": {
-          "exact": "String muss genau {minimum} Zeichen enthalten",
-          "inclusive": "String muss mindestens {minimum} Zeichen enthalten",
-          "not_inclusive": "String muss mehr als {minimum} Zeichen enthalten"
+          "exact": "{minimum, plural, one {Bitte gib genau ein Zeichen ein} other {Bitte gib genau # Zeichen ein}}",
+          "inclusive": "{minimum, plural, one {Bitte ausfüllen} other {Bitte gib mindestens # Zeichen ein}}",
+          "not_inclusive": "{minimum, plural, one {Bitte gib mehr als ein Zeichen ein} other {Bitte gib mehr als # Zeichen ein}}"
         },
         "number": {
-          "exact": "Zahl muss genau {minimum} sein",
-          "inclusive": "Zahl muss größer oder gleich {minimum} sein",
-          "not_inclusive": "Zahl muss größer als {minimum} sein"
-        },
-        "set": {
-          "exact": "Ungültige Eingabe",
-          "inclusive": "Ungültige Eingabe",
-          "not_inclusive": "Ungültige Eingabe"
+          "exact": "Bitte gib {minimum} ein",
+          "inclusive": "Bitte gib mindestens {minimum} ein",
+          "not_inclusive": "Bitte gib mehr als {minimum} ein"
         },
         "date": {
-          "exact": "Datum muss genau {minimum, date, medium} sein",
-          "inclusive": "Datum muss größer oder gleich {minimum, date, medium} sein",
-          "not_inclusive": "Datum muss größer als {minimum, date, medium} sein"
+          "exact": "Bitte wähle den {minimum, date, medium}",
+          "inclusive": "Bitte wähle ein Datum ab dem {minimum, date, medium}",
+          "not_inclusive": "Bitte wähle ein Datum nach dem {minimum, date, medium}"
+        },
+        "set": {
+          "exact": "Bitte überprüfe deine Eingabe",
+          "inclusive": "Bitte überprüfe deine Eingabe",
+          "not_inclusive": "Bitte überprüfe deine Eingabe"
         }
       },
       "too_big": {
         "array": {
-          "exact": "Array muss genau {maximum} Element(e) enthalten",
-          "inclusive": "Array darf höchstens {maximum} Element(e) enthalten",
-          "not_inclusive": "Array muss weniger als {maximum} Element(e) enthalten"
+          "exact": "{maximum, plural, one {Bitte wähle genau eine Option aus} other {Bitte wähle genau # Optionen aus}}",
+          "inclusive": "{maximum, plural, one {Bitte wähle höchstens eine Option aus} other {Bitte wähle höchstens # Optionen aus}}",
+          "not_inclusive": "{maximum, plural, one {Bitte wähle weniger als eine Option aus} other {Bitte wähle weniger als # Optionen aus}}"
         },
         "string": {
-          "exact": "String muss genau {maximum} Zeichen enthalten",
-          "inclusive": "String darf höchstens {maximum} Zeichen enthalten",
-          "not_inclusive": "String muss weniger als {maximum} Zeichen enthalten"
+          "exact": "{maximum, plural, one {Bitte gib genau ein Zeichen ein} other {Bitte gib genau # Zeichen ein}}",
+          "inclusive": "{maximum, plural, one {Bitte gib höchstens ein Zeichen ein} other {Bitte gib höchstens # Zeichen ein}}",
+          "not_inclusive": "{maximum, plural, one {Bitte gib weniger als ein Zeichen ein} other {Bitte gib weniger als # Zeichen ein}}"
         },
         "number": {
-          "exact": "Zahl muss genau {maximum} sein",
-          "inclusive": "Zahl muss kleiner oder gleich {maximum} sein",
-          "not_inclusive": "Zahl muss kleiner als {maximum} sein"
-        },
-        "set": {
-          "exact": "Ungültige Eingabe",
-          "inclusive": "Ungültige Eingabe",
-          "not_inclusive": "Ungültige Eingabe"
+          "exact": "Bitte gib {maximum} ein",
+          "inclusive": "Bitte gib höchstens {maximum} ein",
+          "not_inclusive": "Bitte gib weniger als {maximum} ein"
         },
         "date": {
-          "exact": "Datum muss genau {maximum, date, medium} sein",
-          "inclusive": "Datum muss kleiner oder gleich {maximum, date, medium} sein",
-          "not_inclusive": "Datum muss kleiner als {maximum, date, medium} sein"
+          "exact": "Bitte wähle den {maximum, date, medium}",
+          "inclusive": "Bitte wähle ein Datum bis zum {maximum, date, medium}",
+          "not_inclusive": "Bitte wähle ein Datum vor dem {maximum, date, medium}"
+        },
+        "set": {
+          "exact": "Bitte überprüfe deine Eingabe",
+          "inclusive": "Bitte überprüfe deine Eingabe",
+          "not_inclusive": "Bitte überprüfe deine Eingabe"
         }
       }
     },
@@ -537,19 +598,62 @@
   },
   "giftCode": {
     "redeem": {
-      "code": "Geschenkcode",
+      "code": "Code des Geschenk-Abos",
       "submit": "Code einlösen",
       "loginLink": "Du hast schon ein Konto? Hier anmelden.",
       "success": {
         "createdSubscription": "Dein Abo «{memberPlan}» ist jetzt aktiv.",
         "extendedSubscription": "Dein Abo «{memberPlan}» wurde verlängert.",
         "paidInvoice": "Die offene Rechnung deines Abos «{memberPlan}» ist bezahlt."
-      }
+      },
+      "open": "Geschenk-Abo einlösen",
+      "title": "Geschenk-Abo einlösen",
+      "intro": "Gib den Code von deinem Gutschein ein. Wir verbinden das Geschenk-Abo direkt mit deinem Konto.",
+      "close": "Schliessen"
     },
     "purchase": {
       "chooseOffer": "Geschenk-Abo wählen",
       "recipientName": "Name der beschenkten Person",
-      "submit": "Geschenk-Abo für {amount} kaufen"
+      "recipientNameHint": "Optional, erscheint auf dem Gutschein",
+      "submit": "Geschenk-Abo für {amount} kaufen",
+      "yourDetails": "Deine Angaben",
+      "yourDetailsHint": "Mit diesen Angaben erstellen wir dein Konto. Den Geschenkgutschein schicken wir an diese E-Mail-Adresse.",
+      "ordered": {
+        "afterPayment": "Danke, dass du ein Geschenk-Abo gekauft hast! Sobald die Zahlung eingegangen ist, findest du es in deinem Profil oder in deinem E-Mail-Postfach.",
+        "visible": "Danke, dass du ein Geschenk-Abo gekauft hast! Du findest es in deinem Profil oder in deinem E-Mail-Postfach. Einlösen lässt es sich, sobald die Zahlung eingegangen ist.",
+        "redeemable": "Danke, dass du ein Geschenk-Abo gekauft hast! Du findest es in deinem Profil oder in deinem E-Mail-Postfach, es lässt sich sofort einlösen."
+      }
+    },
+    "profile": {
+      "title": "Geschenk-Abos",
+      "forRecipient": "Für {name}",
+      "unpaid": "Noch nicht bezahlt",
+      "codeAfterPayment": "Der Code erscheint hier, sobald die Zahlung eingegangen ist.",
+      "redeemableUntil": "Einlösbar bis {date}",
+      "redeemableAnytime": "Jederzeit einlösbar",
+      "paymentThanks": "Danke für deine Zahlung! Sobald sie eingegangen ist, gilt das Geschenk-Abo als bezahlt.",
+      "cancel": "Geschenk-Abo stornieren",
+      "cancelTitle": "Willst du dieses Geschenk-Abo wirklich stornieren?",
+      "cancelConfirmation": "Die Bestellung und ihre offene Rechnung werden storniert. Das Geschenk-Abo lässt sich danach nicht mehr einlösen.",
+      "redeemedAt": "Eingelöst am {date}",
+      "canceled": "Storniert",
+      "expired": "Abgelaufen",
+      "past": "Entwertete Geschenk-Abos",
+      "showPast": "Entwertete Geschenk-Abos anzeigen"
     }
+  },
+  "apiErrors": {
+    "emailAlreadyInUse": "Es besteht bereits ein Konto mit dieser E-Mail-Adresse.",
+    "paymentAlreadyRunning": "Es läuft bereits eine Zahlung für diese Rechnung. Bitte warte mindestens eine Minute, bevor du es erneut versuchst.",
+    "giftCodeRejected": "Dieses Geschenk-Abo lässt sich nicht einlösen. Prüfe bitte, ob du den Code richtig abgetippt hast.",
+    "giftCodeTooManyAttempts": "Zu viele Versuche. Bitte versuche es in einer Stunde noch einmal.",
+    "giftCodeCannotBePaid": "Dieses Geschenk-Abo lässt sich nicht mehr bezahlen.",
+    "giftCodeCannotBeCanceled": "Dieses Geschenk-Abo lässt sich nicht mehr stornieren.",
+    "giftCodeOfferUnavailable": "Dieses Geschenk-Abo ist nicht mehr erhältlich.",
+    "giftCodeNoDiscount": "Für dieses Geschenk-Abo lassen sich keine Rabattcodes verwenden.",
+    "discountCodeInvalid": "Dieser Rabattcode ist ungültig.",
+    "discountCodeExpired": "Dieser Rabattcode ist abgelaufen.",
+    "paymentMethodNotAllowed": "Mit dieser Zahlungsmethode lässt sich das nicht bezahlen.",
+    "giftCodeNotFound": "Dieses Geschenk-Abo wurde nicht gefunden."
   }
 }

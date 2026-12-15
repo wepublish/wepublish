@@ -457,6 +457,7 @@ function UserSubscriptionsList({
                   <TableCell>
                     <ConfirmedIcon
                       isConfirmed={subscription.confirmed}
+                      role="img"
                       aria-label={
                         subscription.confirmed ?
                           t('userSubscriptionList.confirmed')
@@ -485,6 +486,11 @@ function UserSubscriptionsList({
                         {
                           status: 'paid' as const,
                           title: t('userSubscriptionList.invoicePaid'),
+                        }
+                      : period.isCanceled ?
+                        {
+                          status: 'canceled' as const,
+                          title: t('userSubscriptionList.invoiceCanceled'),
                         }
                       : {
                           status: 'unpaid' as const,

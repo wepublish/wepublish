@@ -60,7 +60,7 @@ const renderPanel = (
   );
 
 const canImpersonate = (value: boolean) =>
-  (useQuery as Mock).mockReturnValue({
+  (useQuery as unknown as Mock).mockReturnValue({
     data: { currentSession: { canImpersonate: value } },
   });
 

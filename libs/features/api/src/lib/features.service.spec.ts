@@ -5,11 +5,14 @@ import {
 } from '@wepublish/kv-ttl-cache/api/testing';
 import type { Feature } from '@wepublish/features';
 import type { Mock } from 'vitest';
-import {
-  FEATURES_CACHE_NAMESPACE,
-  FeaturesService,
-  parseFeatureList,
-} from './features.service';
+import { FeaturesService, parseFeatureList } from './features.service';
+import { FEATURES_CACHE_NAMESPACE, FEATURES_SHARED_NAMESPACES } from '../index';
+
+describe('FEATURES_SHARED_NAMESPACES', () => {
+  it('shares the enabled features through Dragonfly', () => {
+    expect(FEATURES_SHARED_NAMESPACES).toEqual(['features']);
+  });
+});
 
 const registry: readonly Feature[] = [
   { key: 'newsletter', description: 'Newsletter editor', stage: 'alpha' },

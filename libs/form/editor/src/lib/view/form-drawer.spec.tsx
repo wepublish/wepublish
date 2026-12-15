@@ -42,6 +42,7 @@ function DemoCreateForm() {
 function DemoEditForm({ id, load }: { id: string; load: Load }) {
   const demo = useEditForm(demoView, {
     title: 'demo.titleEdit',
+    collab: false,
     load: () => load(id),
     save: async () => undefined,
   });

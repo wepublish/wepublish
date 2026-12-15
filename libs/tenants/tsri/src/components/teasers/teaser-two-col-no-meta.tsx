@@ -4,8 +4,8 @@ import { BuilderTeaserProps } from '@wepublish/website/builder';
 import { allPass } from 'ramda';
 
 import { TeaserTwoCol } from './teaser-two-col';
-import { TsriTeaserType } from './tsri-base-teaser';
 import { TeaserMetadata } from './tsri-teaser';
+import { TsriTeaserType } from './tsri-teaser-type';
 
 export const isTeaserTwoColNoMeta = allPass([
   ({ blockStyle }: BuilderTeaserProps) =>

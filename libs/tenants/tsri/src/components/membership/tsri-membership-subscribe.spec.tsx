@@ -74,11 +74,21 @@ const mega = plan(
   'Damit finanzieren wir unabhängigen Journalismus.',
   'Du ermöglichst grössere Recherchen'
 );
-const legendaer = plan(
-  'Legendär',
-  3000,
-  'Für alle, die möglichst viel bewirken wollen.',
-  'Einladung zum Apéro auf der Redaktion'
+const fixedPrice = (memberPlan: FullMemberPlanFragment) => ({
+  ...memberPlan,
+  periodicityPricing: memberPlan.periodicityPricing.map(price => ({
+    ...price,
+    amountMax: price.amountMin,
+  })),
+});
+
+const legendaer = fixedPrice(
+  plan(
+    'Legendär',
+    3000,
+    'Für alle, die möglichst viel bewirken wollen.',
+    'Einladung zum Apéro auf der Redaktion'
+  )
 );
 
 const fixedAmount = (memberPlan: FullMemberPlanFragment, isDefault = false) =>
@@ -299,6 +309,11 @@ describe('TsriMembershipSubscribe', () => {
 
     expect(amountInput()).not.toBeInTheDocument();
 
+    await user.click(card('Legendär'));
+
+    expect(customAmount()).not.toBeInTheDocument();
+
+    await user.click(card('Mega'));
     await user.click(
       screen.getByRole('button', {
         name: t('tsri.membership.customAmount') as string,
@@ -308,10 +323,85 @@ describe('TsriMembershipSubscribe', () => {
     expect(amountInput()).toBeInTheDocument();
     expect(customAmount()).not.toBeInTheDocument();
 
-    await user.click(card('Chlii'));
+    await user.click(card('Legendär'));
 
     expect(amountInput()).not.toBeInTheDocument();
     expect(customAmount()).not.toBeInTheDocument();
+  });
+
+  it('lets the reader set an own amount for a plan with a fixed amount layout but an open price', async () => {
+    const { user } = renderBlock();
+    await user.click(card('Chlii'));
+
+    expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: t('tsri.membership.customAmount') as string,
+      })
+    );
+
+    const amountInput = screen.getByRole('spinbutton');
+    expect(amountInput).toHaveValue(120);
+
+    await user.clear(amountInput);
+    await user.type(amountInput, '200');
+
+    expect(summary('Chlii', 'CHF 200', 'Jahr')).toBeInTheDocument();
+  });
+
+  it('shows an own amount on the selected plan and in the summary', async () => {
+    setTestViewportWidth(375);
+    const { user } = renderBlock();
+    const selectedPlan = () =>
+      within(
+        screen.getByRole('region', {
+          name: t('tsri.membership.selectedPlan') as string,
+        })
+      );
+
+    await user.click(
+      screen.getByRole('button', {
+        name: t('tsri.membership.customAmount') as string,
+      })
+    );
+
+    const amountInput = screen.getByRole('textbox', { name: /^CHF Min/ });
+    await user.clear(amountInput);
+    await user.type(amountInput, '300');
+
+    expect(selectedPlan().getByText('CHF 25')).toBeInTheDocument();
+    expect(within(card('Mega')).getByText('CHF 25')).toBeInTheDocument();
+    expect(within(card('Chlii')).getByText('CHF 10')).toBeInTheDocument();
+    expect(summary('Mega', 'CHF 300', 'Jahr')).toBeInTheDocument();
+  });
+
+  it('closes the own amount again and goes back to the plan price', async () => {
+    const { user } = renderBlock();
+    const openButton = () =>
+      screen.queryByRole('button', {
+        name: t('tsri.membership.customAmount') as string,
+      });
+    const closeButton = () =>
+      screen.queryByRole('button', {
+        name: t('tsri.membership.customAmountClose') as string,
+      });
+
+    expect(closeButton()).not.toBeInTheDocument();
+
+    await user.click(openButton() as HTMLElement);
+
+    const amountInput = screen.getByRole('textbox', { name: /^CHF Min/ });
+    await user.clear(amountInput);
+    await user.type(amountInput, '300');
+    await user.click(closeButton() as HTMLElement);
+
+    expect(
+      screen.queryByRole('textbox', { name: /^CHF Min/ })
+    ).not.toBeInTheDocument();
+    expect(closeButton()).not.toBeInTheDocument();
+    expect(openButton()).toBeInTheDocument();
+    expect(summary('Mega', 'CHF 180', 'Jahr')).toBeInTheDocument();
   });
 
   it('asks for the personal data with a plain submit button and the tsri texts', async () => {

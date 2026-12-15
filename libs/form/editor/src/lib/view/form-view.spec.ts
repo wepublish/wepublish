@@ -125,6 +125,29 @@ describe('formView', () => {
     ).toThrow('cards layout has no aside');
   });
 
+  it('throws for a below section in the cards layout', () => {
+    expect(() =>
+      formView(schema.omit({ body: true }), {
+        layout: 'cards',
+        sections: [
+          { fields: ['name', 'slug'] },
+          { placement: 'below', fields: ['seo'] } as never,
+        ],
+      })
+    ).toThrow('cards layout has no below');
+  });
+
+  it('accepts rich text below the columns', () => {
+    const view = formView(schema, {
+      sections: [
+        { fields: ['name', 'slug', 'seo'] },
+        { placement: 'below', fields: ['body'] },
+      ],
+    });
+
+    expect(view.sections[1].placement).toBe('below');
+  });
+
   it('throws for a span outside the cards layout', () => {
     expect(() =>
       formView(schema, {

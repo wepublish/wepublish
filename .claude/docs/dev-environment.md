@@ -41,14 +41,16 @@ Skipping a step fails in a way that looks like an application bug:
   and resolvers fail at query time rather than at boot.
 
 ```bash
-pnpm run dev            # everything: docker → migrate → api, editor, media, website-example
+pnpm run dev            # everything: docker → migrate → api, editor, media, collab, website-example
 pnpm run start:docker   # just Postgres + MinIO + Dragonfly
 pnpm run migrate        # prisma migrate deploy + seed
 ```
 
 To run one service, still bring up Docker and migrate first, then
 `pnpm run watch:api-example` / `watch:editor` / `watch:media` /
-`watch:website-example`.
+`watch:collab` / `watch:website-example`. Collab needs the API running (it
+authenticates through it) but no database of its own; without it the editor's
+forms still work, they just don't collaborate.
 
 ## Which URL is which
 
@@ -79,7 +81,7 @@ table, one place.
   anything and say exactly what is lost.
 - **"Why is my GraphQL type missing?"** → almost always a stale
   `schema-v2.graphql`. Start the API to regenerate it, then `pnpm run generate-api`.
-  See [gotchas.md](gotchas.md).
+  See [graphql-prisma.md](graphql-prisma.md).
 - **"Is my setup healthy?"** → `docker ps` (database + storage + dragonfly up?), then check the
   service ports. Do not start services to answer this.
 

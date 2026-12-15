@@ -8,6 +8,8 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MdVisibility, MdVisibilityOff } from 'react-icons/md';
 
+import { useSharedLeaf } from '../collab/collab-context';
+import { useCollabInput } from '../collab/use-collab-input';
 import { fieldAnatomy, textFieldProps } from '../field-anatomy';
 
 export type TextFieldProps = {
@@ -28,6 +30,8 @@ export function TextField({
 }: TextFieldProps) {
   const { t } = useTranslation();
   const { ref, ...field } = useField<string | null | undefined>();
+  const inputRef = useCollabInput(field.name, ref);
+  const live = useSharedLeaf(field.name) !== null;
   const [visible, setVisible] = useState(false);
   const password = type === 'password';
   const inputType =
@@ -35,6 +39,7 @@ export function TextField({
       visible ? 'text'
       : 'password'
     : (type ?? FORMAT_TYPES[field.info.format ?? ''] ?? 'text');
+  const liveEmail = live && inputType === 'email';
 
   const adornmentId = `${field.id}-adornment`;
   const hasAdornment = endAdornment !== undefined && endAdornment !== null;
@@ -76,11 +81,12 @@ export function TextField({
           : {},
         htmlInput: {
           'aria-describedby': describedBy === '' ? undefined : describedBy,
+          inputMode: liveEmail ? 'email' : undefined,
         },
       })}
-      type={inputType}
+      type={liveEmail ? 'text' : inputType}
       autoComplete={autoComplete}
-      inputRef={ref}
+      inputRef={inputRef}
       value={field.value ?? ''}
       onChange={event => field.onChange(event.target.value)}
       onBlur={field.onBlur}

@@ -41,7 +41,7 @@ export type FormViewLayout = 'sections' | 'cards';
 export type FormViewSection<S extends AnyFormSchema> = {
   readonly title?: string;
   readonly description?: string;
-  readonly placement?: 'main' | 'aside';
+  readonly placement?: 'main' | 'aside' | 'below';
   readonly span?: 'full';
   readonly modes?: readonly FormMode[];
   readonly hidden?: Dynamic<boolean, FormValues<S>>;
@@ -90,7 +90,7 @@ export type FormView<S extends AnyFormSchema> = FormViewConfig<S> & {
 
 type LooseSection = {
   readonly title?: string;
-  readonly placement?: 'main' | 'aside';
+  readonly placement?: 'main' | 'aside' | 'below';
   readonly span?: 'full';
   readonly collapsible?: 'open' | 'closed';
   readonly fields?: readonly unknown[];
@@ -175,6 +175,12 @@ function checkSections(
     if (layout === 'cards' && section.placement === 'aside') {
       throw new Error(
         'formView: the cards layout has no aside. Place the section in the grid; span: "full" gives it the whole row.'
+      );
+    }
+
+    if (layout === 'cards' && section.placement === 'below') {
+      throw new Error(
+        'formView: the cards layout has no below placement. Place the section in the grid; span: "full" gives it the whole row.'
       );
     }
 

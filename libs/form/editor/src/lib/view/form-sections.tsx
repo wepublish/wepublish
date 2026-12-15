@@ -5,7 +5,13 @@ import { useWatch } from 'react-hook-form';
 import { FormRow, FormSection, FormToggleGroup } from './form-section';
 import type { FormViewSection, SectionEntry } from './form-view';
 import { useFormViewContext } from './form-view-context';
-import { AsidePanel, CardGrid, Columns, MainColumn } from './form-view-layout';
+import {
+  AsidePanel,
+  BelowColumn,
+  CardGrid,
+  Columns,
+  MainColumn,
+} from './form-view-layout';
 import { isLoneGroup, isRow, pathsOf } from './view-runtime';
 
 type AnySection = FormViewSection<AnyFormSchema>;
@@ -43,30 +49,49 @@ export function FormSections() {
     );
   }
 
-  const main = visible.filter(section => section.placement !== 'aside');
+  const main = visible.filter(
+    section => section.placement !== 'aside' && section.placement !== 'below'
+  );
   const aside = visible.filter(section => section.placement === 'aside');
+  const below = visible.filter(section => section.placement === 'below');
+  const cap =
+    below.length === 0 ? undefined
+    : aside.length === 0 ? 'narrow'
+    : 'wide';
 
   return (
-    <Columns>
-      <MainColumn>
-        {main.map((section, index) => (
-          <SectionSlot
-            key={index}
-            section={section}
-          />
-        ))}
-      </MainColumn>
-      {aside.length === 0 ? null : (
-        <AsidePanel>
-          {aside.map((section, index) => (
+    <>
+      <Columns data-cap={cap}>
+        <MainColumn>
+          {main.map((section, index) => (
             <SectionSlot
               key={index}
               section={section}
             />
           ))}
-        </AsidePanel>
+        </MainColumn>
+        {aside.length === 0 ? null : (
+          <AsidePanel>
+            {aside.map((section, index) => (
+              <SectionSlot
+                key={index}
+                section={section}
+              />
+            ))}
+          </AsidePanel>
+        )}
+      </Columns>
+      {below.length === 0 ? null : (
+        <BelowColumn data-placement="below">
+          {below.map((section, index) => (
+            <SectionSlot
+              key={index}
+              section={section}
+            />
+          ))}
+        </BelowColumn>
       )}
-    </Columns>
+    </>
   );
 }
 

@@ -1,20 +1,26 @@
 import { useQuery } from '@apollo/client/react';
 import { Typography } from '@mui/material';
-import { DocumentListDocument } from '@wepublish/editor/api';
+import { DocumentListDocument, MailChannel } from '@wepublish/editor/api';
 import { useTranslation } from 'react-i18next';
 
 export type TemplateAttachmentsNoteProps = {
-  /** The documents the chosen template attaches, in their order. */
+  /**
+   * The documents the chosen template carries on the channel of the send, in
+   * their order.
+   */
   attachmentIds: string[];
+  /** A letter prints them after its pages; an email, the default, attaches them. */
+  channel?: MailChannel;
 };
 
 /**
- * Says which documents every mail of the send carries, so nobody sends a
- * contract or an invoice without knowing. Their names come from the document
- * list; one the list cannot name is shown by its id.
+ * Says which documents every mail or letter of the send carries, so nobody
+ * sends a contract or an invoice without knowing. Their names come from the
+ * document list; one the list cannot name is shown by its id.
  */
 export function TemplateAttachmentsNote({
   attachmentIds,
+  channel = MailChannel.Mail,
 }: TemplateAttachmentsNoteProps) {
   const { t } = useTranslation();
   const { data } = useQuery(DocumentListDocument, {
@@ -42,7 +48,12 @@ export function TemplateAttachmentsNote({
       color="text.secondary"
       sx={{ marginTop: 1.5 }}
     >
-      {t('mailSend.attachments', { count: attachmentIds.length, names })}
+      {t(
+        channel === MailChannel.Letter ?
+          'mailSend.letterPages'
+        : 'mailSend.attachments',
+        { count: attachmentIds.length, names }
+      )}
     </Typography>
   );
 }

@@ -21,7 +21,7 @@ const row = (overrides: Partial<TemplateRow> & { id: string }): TemplateRow =>
     status: 'unused',
     channels: [MailChannel.Mail],
     letterLayoutName: null,
-    letterAppendixName: null,
+    letterAttachmentNames: [],
     memberPlans: [],
     attachmentNames: [],
     ...overrides,
@@ -36,7 +36,7 @@ const welcome = row({
   status: 'ok',
   channels: [MailChannel.Mail, MailChannel.Letter],
   letterLayoutName: 'Briefpapier Verlag',
-  letterAppendixName: 'QR-Rechnung',
+  letterAttachmentNames: ['QR-Rechnung', 'Flyer'],
   memberPlans: [{ id: 'digital', name: 'Digital' }],
   attachmentNames: ['Zahlschein', 'AGB'],
 });
@@ -127,6 +127,10 @@ describe('filterTemplates', () => {
     expect(ids(filterTemplates(rows, { appendices: ['QR-Rechnung'] }))).toEqual(
       ['welcome']
     );
+    // Any of the pages a letter prints finds it.
+    expect(ids(filterTemplates(rows, { appendices: ['Flyer'] }))).toEqual([
+      'welcome',
+    ]);
     expect(ids(filterTemplates(rows, { appendices: [NO_APPENDIX] }))).toEqual([
       'invoice',
     ]);
@@ -211,12 +215,12 @@ describe('sortTemplates', () => {
   });
 
   it('puts rows without a value last, and first when the order is reversed', () => {
-    expect(sorted('letterAppendixName')).toEqual([
+    expect(sorted('letterAttachmentNames')).toEqual([
       'welcome',
       'login',
       'invoice',
     ]);
-    expect(sorted('letterAppendixName', 'desc')).toEqual([
+    expect(sorted('letterAttachmentNames', 'desc')).toEqual([
       'login',
       'invoice',
       'welcome',

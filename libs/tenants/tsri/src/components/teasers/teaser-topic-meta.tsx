@@ -16,7 +16,6 @@ import {
 import { allPass } from 'ramda';
 
 import { teaserTopicMetaTheme } from '../../theme';
-import { TsriTeaserType } from './tsri-base-teaser';
 import {
   TeaserContentWrapper,
   TeaserLead,
@@ -24,6 +23,7 @@ import {
   TeaserTitle,
   TeaserWrapper,
 } from './tsri-teaser';
+import { TsriTeaserType } from './tsri-teaser-type';
 
 export const isTeaserTopicMeta = allPass([
   ({ blockStyle }: BuilderTeaserProps) =>

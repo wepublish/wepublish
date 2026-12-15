@@ -5,6 +5,7 @@ import {
   ApolloRouterContext,
   loadPage,
   mergeApolloCache,
+  pageJsonLdHead,
   useQueryParams,
 } from '@wepublish/utils/website/tanstack';
 
@@ -34,6 +35,7 @@ export const Route = createFileRoute('/newsletter/')({
 
     return { shell };
   },
+  head: pageJsonLdHead({ slug: NEWSLETTER_SLUG }),
   component: NewsletterPage,
 });
 

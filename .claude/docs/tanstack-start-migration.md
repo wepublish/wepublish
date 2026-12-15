@@ -329,7 +329,7 @@ headers, always says `https` and keeps a trailing slash on `WEBSITE_URL`.
 built, *even when `ssrMode` is true*. The Next apps got away with it by building
 the client during the render; TanStack builds it at request start, so the timer
 always wins. `libs/website/api/src/lib/client.tsx` sets it to `0` on the server.
-See the gotchas entry — do not "simplify" it back.
+Do not "simplify" it back.
 
 ### 6.4 `Cannot find module './langs/br.json'`
 
@@ -376,6 +376,13 @@ React 19 hoists metadata but does not deduplicate, and the **first** wins
 (`next/head` merged by `key` and the last won). The shell must never render a
 default title: either a route's `head()` sets it, or an SEO component does —
 never both.
+
+JSON-LD is the exception: React does not hoist an inline `<script>`, so the
+`Head` shim drops the SEO components' `ld+json` script and the route's `head()`
+emits it instead, read back from the Apollo cache (`tanstack/routes/json-ld.ts`).
+The factories do this already; a route with its own loader that renders a page,
+article, event or tag needs `head: pageJsonLdHead({ slug })` (or the matching
+`*JsonLd` helper) with exactly the loader's variables, or it ships no JSON-LD.
 
 ### 6.10 Spurious 307 on first load
 

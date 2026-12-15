@@ -13,6 +13,7 @@ import {
 
 import { SidebarContentWrapper } from './break-blocks/tsri-sidebar-content';
 import { TsriMembershipWrapper } from './membership/tsri-membership-subscribe';
+import { DossierSlots } from './teaser-layouts/layout-dossier';
 
 export const TSRI_TWO_COLUMN_CONTENT_CLASS = 'tsri-two-column-content';
 
@@ -30,7 +31,8 @@ export const twoColumnContentStyles = (theme: Theme) => css`
         ${TeaserSlotsBlockWrapper},
         ${ImageGalleryBlockWrapper},
         ${FlexBlockWrapper},
-        ${TsriMembershipWrapper}
+        ${TsriMembershipWrapper},
+        ${DossierSlots}
     ) {
     grid-column: 1 / 2;
   }
@@ -43,7 +45,8 @@ export const twoColumnContentStyles = (theme: Theme) => css`
         ${TeaserSlotsBlockWrapper},
         ${ImageGalleryBlockWrapper},
         ${FlexBlockWrapper},
-        ${TsriMembershipWrapper}
+        ${TsriMembershipWrapper},
+        ${DossierSlots}
     ) {
     grid-column: -1 / 1;
   }

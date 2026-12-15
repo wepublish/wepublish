@@ -49,7 +49,7 @@ const apiToken = {
   prefix: 'wep_abcd1234',
   scopes: ['CAN_GET_ARTICLE'],
   expiresAt: '2027-12-31T10:00:00.000Z',
-  revokedAt: null,
+  revokedAt: null as string | null,
   lastUsedAt: null,
   createdById: 'user-1',
   createdBy: { id: 'user-1', name: 'Ada Lovelace' },
@@ -161,14 +161,6 @@ describe('ApiTokenList', () => {
     renderList();
 
     expect(screen.queryByText('apiTokenList.panels.generateToken')).toBeNull();
-  });
-
-  it('opens the create drawer straight from the route', async () => {
-    renderAt('/api-tokens/generate');
-
-    expect(
-      await screen.findByText('apiTokenList.panels.generateToken')
-    ).toBeInTheDocument();
   });
 
   it('leads with the status, so a dead key is seen before it is read', async () => {

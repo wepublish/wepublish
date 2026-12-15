@@ -10,15 +10,21 @@ export class PaymentProviderDataloader extends DataLoaderService<PaymentProvider
   }
 
   protected async loadByKeys(ids: string[]) {
+    const providers = await this.prisma.settingPaymentProvider.findMany({
+      where: { id: { in: ids } },
+      select: {
+        id: true,
+        name: true,
+        offSessionPayments: true,
+      },
+    });
+
     return createOptionalsArray(
       ids,
-      await this.prisma.settingPaymentProvider.findMany({
-        where: { id: { in: ids } },
-        select: {
-          id: true,
-          name: true,
-        },
-      }),
+      providers.map(provider => ({
+        ...provider,
+        offSessionPayments: !!provider.offSessionPayments,
+      })),
       'id'
     );
   }

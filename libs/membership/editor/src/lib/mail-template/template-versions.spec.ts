@@ -2,6 +2,7 @@ import { MailChannel, MailTemplateContext } from '@wepublish/editor/api';
 
 import {
   allowsLetterVersion,
+  attachmentsFor,
   draftsFromVariants,
   newVersionDraft,
   removedChannels,
@@ -16,8 +17,10 @@ const variant = (channel: MailChannel, over = {}) => ({
   subject: `Subject ${channel}`,
   htmlContent: `<p>${channel}</p>`,
   textContent: null,
+  sameAsMail: false,
   letterLayoutId: null,
-  letterAppendixId: null,
+  attachmentIds: [] as string[],
+  ownAttachments: false,
   ...over,
 });
 
@@ -53,10 +56,10 @@ describe('allowsLetterVersion', () => {
 describe('draftsFromVariants', () => {
   it('keys the saved versions by channel', () => {
     const drafts = draftsFromVariants([
-      variant(MailChannel.Mail),
+      variant(MailChannel.Mail, { attachmentIds: ['terms', 'contract'] }),
       variant(MailChannel.Letter, {
         letterLayoutId: 'layout-1',
-        letterAppendixId: 'doc-1',
+        attachmentIds: ['slip'],
       }),
     ]);
 
@@ -65,11 +68,12 @@ describe('draftsFromVariants', () => {
       html: '<p>mail</p>',
       sameAsMail: false,
       letterLayoutId: null,
-      letterAppendixId: null,
+      attachmentIds: ['terms', 'contract'],
+      ownAttachments: false,
     });
     expect(drafts[MailChannel.Letter]).toMatchObject({
       letterLayoutId: 'layout-1',
-      letterAppendixId: 'doc-1',
+      attachmentIds: ['slip'],
     });
   });
 
@@ -88,14 +92,17 @@ describe('newVersionDraft', () => {
         html: '<p>Hi</p>',
         sameAsMail: false,
         letterLayoutId: 'layout-1',
-        letterAppendixId: 'doc-1',
+        attachmentIds: ['contract'],
+        ownAttachments: false,
       })
     ).toEqual({
       subject: 'Hello',
       html: '<p>Hi</p>',
       sameAsMail: false,
       letterLayoutId: null,
-      letterAppendixId: null,
+      // The documents come along like the text: adapted, not chosen again.
+      attachmentIds: ['contract'],
+      ownAttachments: false,
     });
   });
 
@@ -118,14 +125,16 @@ describe('variantInputs', () => {
           html: '<p>l</p>',
           sameAsMail: false,
           letterLayoutId: 'layout-1',
-          letterAppendixId: 'doc-1',
+          attachmentIds: ['slip'],
+          ownAttachments: false,
         },
         [MailChannel.Mail]: {
           subject: 'M',
           html: '<p>m</p>',
           sameAsMail: false,
           letterLayoutId: 'stale',
-          letterAppendixId: 'stale',
+          attachmentIds: ['terms', 'contract'],
+          ownAttachments: false,
         },
       },
       toText
@@ -137,6 +146,7 @@ describe('variantInputs', () => {
         subject: 'M',
         htmlContent: '<p>m</p>',
         textContent: 'text of <p>m</p>',
+        attachmentIds: ['terms', 'contract'],
       },
       {
         channel: MailChannel.Letter,
@@ -144,9 +154,32 @@ describe('variantInputs', () => {
         htmlContent: '<p>l</p>',
         sameAsMail: false,
         letterLayoutId: 'layout-1',
-        letterAppendixId: 'doc-1',
+        attachmentIds: ['slip'],
+        ownAttachments: false,
       },
     ]);
+  });
+
+  // Without the feature the api refuses them, and leaving them out keeps
+  // whatever the versions have.
+  it('leaves the documents out where the medium has none', () => {
+    const inputs = variantInputs(
+      {
+        [MailChannel.Mail]: { ...newVersionDraft(), attachmentIds: ['terms'] },
+        [MailChannel.Letter]: {
+          ...sharedLetterDraft(),
+          ownAttachments: true,
+          attachmentIds: ['slip'],
+        },
+      },
+      toText,
+      { attachments: false }
+    );
+
+    for (const input of inputs) {
+      expect(input).not.toHaveProperty('attachmentIds');
+      expect(input).not.toHaveProperty('ownAttachments');
+    }
   });
 
   it('sends only the versions that exist', () => {
@@ -158,7 +191,8 @@ describe('variantInputs', () => {
             html: '',
             sameAsMail: false,
             letterLayoutId: null,
-            letterAppendixId: null,
+            attachmentIds: [],
+            ownAttachments: false,
           },
         },
         toText
@@ -205,7 +239,8 @@ describe('a letter that says what the email says', () => {
       subject: '',
       sameAsMail: true,
       letterLayoutId: null,
-      letterAppendixId: null,
+      attachmentIds: [],
+      ownAttachments: false,
     });
   });
 
@@ -229,7 +264,69 @@ describe('a letter that says what the email says', () => {
       htmlContent: '',
       sameAsMail: true,
       letterLayoutId: 'layout-1',
-      letterAppendixId: null,
+      attachmentIds: [],
+      ownAttachments: false,
     });
+  });
+
+  const mail = { ...newVersionDraft(), attachmentIds: ['terms', 'contract'] };
+
+  it('prints what the email attaches', () => {
+    const drafts = {
+      [MailChannel.Mail]: mail,
+      // A list left over from when it had its own is neither shown nor saved.
+      [MailChannel.Letter]: { ...sharedLetterDraft(), attachmentIds: ['old'] },
+    };
+
+    expect(attachmentsFor(drafts, MailChannel.Letter)).toEqual([
+      'terms',
+      'contract',
+    ]);
+    expect(variantInputs(drafts, html => html)[1]).toMatchObject({
+      attachmentIds: [],
+      ownAttachments: false,
+    });
+  });
+
+  it('prints its own pages once it is given its own, or none', () => {
+    const own = (attachmentIds: string[]) => ({
+      [MailChannel.Mail]: mail,
+      [MailChannel.Letter]: {
+        ...sharedLetterDraft(),
+        ownAttachments: true,
+        attachmentIds,
+      },
+    });
+
+    expect(attachmentsFor(own(['slip']), MailChannel.Letter)).toEqual(['slip']);
+    expect(attachmentsFor(own([]), MailChannel.Letter)).toEqual([]);
+    expect(variantInputs(own(['slip']), html => html)[1]).toMatchObject({
+      sameAsMail: true,
+      attachmentIds: ['slip'],
+      ownAttachments: true,
+    });
+  });
+});
+
+describe('attachmentsFor', () => {
+  const drafts = {
+    [MailChannel.Mail]: { ...newVersionDraft(), attachmentIds: ['terms'] },
+    [MailChannel.Letter]: {
+      ...newVersionDraft(),
+      attachmentIds: ['slip'],
+      // Only read for a letter that says what the email says.
+      ownAttachments: false,
+    },
+  };
+
+  it('gives each version with its own text its own documents', () => {
+    expect(attachmentsFor(drafts, MailChannel.Mail)).toEqual(['terms']);
+    expect(attachmentsFor(drafts, MailChannel.Letter)).toEqual(['slip']);
+  });
+
+  it('has none for a version that does not exist', () => {
+    expect(
+      attachmentsFor({ [MailChannel.Mail]: drafts.mail }, MailChannel.Letter)
+    ).toEqual([]);
   });
 });

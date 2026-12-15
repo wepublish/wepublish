@@ -16,6 +16,12 @@ export class PaymentProvider {
 
   @Field(() => String, { nullable: true })
   name?: string | null;
+
+  @Field({
+    description:
+      'Renewals are charged to the saved means of payment without the subscriber. Only then is there a charge that can fail, and with it the RENEWAL_FAILED message of a subscription flow.',
+  })
+  offSessionPayments!: boolean;
 }
 
 @ObjectType({

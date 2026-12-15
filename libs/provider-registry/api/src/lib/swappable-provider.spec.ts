@@ -1,5 +1,9 @@
 import { ScheduleModule } from '@nestjs/schedule';
 import { Test } from '@nestjs/testing';
+import {
+  isProviderLoaded,
+  ProviderNotConfiguredError,
+} from '@wepublish/utils/api';
 import { createSwappableProvider } from './swappable-provider';
 
 class Greeter {
@@ -19,6 +23,18 @@ class Greeter {
 }
 
 describe('createSwappableProvider', () => {
+  test('tells callers whether an integration is loaded', () => {
+    let current: Greeter | null = null;
+    const provider = createSwappableProvider<Greeter>('greeter', () => current);
+
+    expect(isProviderLoaded(provider)).toBe(false);
+    expect(() => provider.greet('world')).toThrow(ProviderNotConfiguredError);
+
+    current = new Greeter('Hello');
+
+    expect(isProviderLoaded(provider)).toBe(true);
+  });
+
   test('forwards to whatever is current at call time', () => {
     let current: Greeter | null = new Greeter('Hello');
     const provider = createSwappableProvider<Greeter>('greeter', () => current);

@@ -140,6 +140,9 @@ export type BuilderMemberPlanItemProps = Pick<
     amountLayout?: BuilderMemberPlanLayout;
     amount?: number;
     onAmountChange?: (monthlyAmount: number) => void;
+    // shown in place of `name` on the card, e.g. a tenant's own line breaks;
+    // the radio keeps the plain `name`
+    displayName?: ReactNode;
   };
 
 export type MemberPlanOffer = {
@@ -431,4 +434,6 @@ export type BuilderUpgradeProps = {
   termsOfServiceUrl?: string;
   transactionFee?: (monthlyAmount: number) => number;
   transactionFeeText?: string;
+  giftCodeRedemptionUrl?: string | null;
+  giftCodeRedemptionText?: string | null;
 };

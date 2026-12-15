@@ -9,6 +9,7 @@ import {
   DOCX_MIME_TYPE,
   DocumentAttachmentRenderer,
   MAX_ATTACHMENT_BYTES,
+  PDF_MIME_TYPE,
   RecentCache,
 } from './document-attachment-renderer';
 
@@ -217,34 +218,133 @@ describe('DocumentAttachmentRenderer', () => {
       expect(pdfRenderer.convertDocument).not.toHaveBeenCalled();
     });
 
-    it('is not available', async () => {
+    it('is not available, for no kind of document', async () => {
       const { renderer } = setup({ enabled: async () => false });
 
       expect(await renderer.isAvailable()).toBe(false);
+      expect(await renderer.canConvert()).toBe(false);
     });
   });
 
-  describe('isAvailable', () => {
-    it('is available with a renderer that converts documents', async () => {
+  describe('what can be attached', () => {
+    it('takes Word documents with a renderer that converts them', async () => {
       const { renderer } = setup();
 
       expect(await renderer.isAvailable()).toBe(true);
+      expect(await renderer.canConvert()).toBe(true);
     });
 
-    it('is not available with a renderer that only prints html', async () => {
+    it('still takes pdfs with a renderer that only prints html', async () => {
       const { renderer, pdfRenderer } = setup();
       pdfRenderer.canConvertDocuments.mockResolvedValue(false);
 
-      expect(await renderer.isAvailable()).toBe(false);
+      expect(await renderer.isAvailable()).toBe(true);
+      expect(await renderer.canConvert()).toBe(false);
     });
 
-    it('is not available without any renderer', async () => {
+    it('still takes pdfs without any renderer', async () => {
       const { renderer, pdfRenderer } = setup();
       pdfRenderer.canConvertDocuments.mockRejectedValue(
         new Error('No pdf renderer is configured.')
       );
 
-      expect(await renderer.isAvailable()).toBe(false);
+      expect(await renderer.isAvailable()).toBe(true);
+      expect(await renderer.canConvert()).toBe(false);
+    });
+  });
+
+  describe('a pdf', () => {
+    const flyer = document('flyer', {
+      title: 'Flyer.pdf',
+      filename: 'flyer.pdf',
+      mimeType: PDF_MIME_TYPE,
+      extension: '.pdf',
+    });
+    const file = strToU8('%PDF-1.7 {{user_firstName}}');
+
+    it('is attached as it was uploaded, under its name', async () => {
+      const { renderer, pdfRenderer } = setup({
+        documents: [flyer],
+        files: { flyer: file },
+      });
+
+      expect(await renderer.render(['flyer'], data)).toEqual([
+        {
+          filename: 'Flyer.pdf',
+          contentType: 'application/pdf',
+          content: Buffer.from(file),
+        },
+      ]);
+      // Nothing is filled in and nothing converted.
+      expect(pdfRenderer.convertDocument).not.toHaveBeenCalled();
+    });
+
+    it('needs no renderer that converts documents', async () => {
+      const { renderer, pdfRenderer } = setup({
+        documents: [flyer],
+        files: { flyer: file },
+      });
+      pdfRenderer.canConvertDocuments.mockResolvedValue(false);
+      pdfRenderer.convertDocument.mockRejectedValue(
+        new PdfRendererError('This renderer converts no documents')
+      );
+
+      await expect(renderer.render(['flyer'], data)).resolves.toHaveLength(1);
+    });
+
+    it('keeps its place among Word documents', async () => {
+      const { renderer } = setup({
+        documents: [document('contract', { title: 'Vertrag' }), flyer],
+        files: { contract: docx('Hallo'), flyer: file },
+      });
+
+      const rendered = await renderer.render(['flyer', 'contract'], data);
+
+      expect(rendered.map(({ filename }) => filename)).toEqual([
+        'Flyer.pdf',
+        'Vertrag.pdf',
+      ]);
+    });
+
+    it('is refused when the file is no pdf', async () => {
+      const { renderer } = setup({
+        documents: [flyer],
+        files: { flyer: strToU8('<html>') },
+      });
+
+      const failure = renderer.render(['flyer'], data);
+
+      await expect(failure).rejects.toThrow(
+        'Attachment "Flyer.pdf" could not be rendered: Not a pdf'
+      );
+      await expect(failure).rejects.toBeInstanceOf(MailAttachmentError);
+    });
+
+    it('counts towards what a mail can carry', async () => {
+      const { renderer } = setup({
+        documents: [flyer],
+        files: {
+          flyer: new Uint8Array([
+            ...strToU8('%PDF-'),
+            ...new Uint8Array(MAX_ATTACHMENT_BYTES),
+          ]),
+        },
+      });
+
+      await expect(renderer.render(['flyer'], data)).rejects.toThrow(
+        /too large for a mail/
+      );
+    });
+
+    it('has no placeholders to check', async () => {
+      const { renderer } = setup({
+        documents: [document('contract'), flyer],
+        files: { contract: docx('Hallo {{user_firstName}}'), flyer: file },
+      });
+
+      expect(await renderer.placeholders(['flyer', 'contract'])).toEqual([
+        'user_firstName',
+      ]);
     });
   });
 
@@ -359,19 +459,19 @@ describe('DocumentAttachmentRenderer', () => {
     );
   });
 
-  it('fails for a document that is not a Word document', async () => {
+  it('fails for a document that is neither a Word document nor a pdf', async () => {
     const { renderer, fetchMock } = setup({
       documents: [
-        document('flyer', {
-          title: 'Flyer',
-          mimeType: 'application/pdf',
-          extension: '.pdf',
+        document('photo', {
+          title: 'Foto',
+          mimeType: 'image/png',
+          extension: '.png',
         }),
       ],
     });
 
-    await expect(renderer.render(['flyer'], data)).rejects.toThrow(
-      /Attachment "Flyer" is not a Word document/
+    await expect(renderer.render(['photo'], data)).rejects.toThrow(
+      /Attachment "Foto" is neither a Word document \(.docx\) nor a pdf/
     );
     expect(fetchMock).not.toHaveBeenCalled();
   });

@@ -61,7 +61,7 @@ export const zwoelfSubscribeExtras = ({
 };
 
 /** Gift subscriptions are still sold in the external shop. */
-export const ZWOELF_SHOP_URL = 'https://shop.zwoelf.ch/produkt-kategorie/abos/';
+export const ZWOELF_SHOP_URL = 'https://shop.zwoelf.ch/products/geschenkabo';
 
 /** Left out while the reader chooses duration and plan. */
 export const ZWOELF_STEP_1_HIDDEN_AREAS: readonly SubscribeArea[] = [

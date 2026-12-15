@@ -3,6 +3,7 @@ import { PageContainer } from '@wepublish/page/website';
 import { mergeApolloCache } from '../apollo';
 import { FourOhFourPage } from '../pages/404-page';
 import { loadPage } from '../pages/page-page';
+import { JsonLdHeadContext, pageJsonLd, pageJsonLdHead } from './json-ld';
 import { ApolloRouterContext, bailOutNotFound, useRouteParams } from './shared';
 
 /** The home page: `pages/index.tsx`. */
@@ -18,6 +19,7 @@ export const homePageRoute = () => ({
 
     return { shell };
   },
+  head: pageJsonLdHead({ slug: '' }),
   component: () => <PageContainer slug={''} />,
 });
 
@@ -42,6 +44,8 @@ export const pageBySlugRoute = () => ({
 
     return { shell };
   },
+  head: ({ match, params }: JsonLdHeadContext & { params: { slug: string } }) =>
+    pageJsonLd(match.context, { slug: params.slug }),
   component: PageBySlug,
   notFoundComponent: FourOhFourPage,
 });
@@ -67,6 +71,8 @@ export const pageByIdRoute = () => ({
 
     return { shell };
   },
+  head: ({ match, params }: JsonLdHeadContext & { params: { id: string } }) =>
+    pageJsonLd(match.context, { id: params.id }),
   component: PageById,
   notFoundComponent: FourOhFourPage,
 });

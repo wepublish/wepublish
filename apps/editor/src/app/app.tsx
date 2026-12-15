@@ -34,7 +34,8 @@ import {
   LetterLayoutList,
   MailTemplateEdit,
   MailTemplateList,
-  MemberPlanEdit,
+  MemberPlanCreateView,
+  MemberPlanEditView,
   SubscriptionFlowOverview,
   SubscriptionFlowPage,
 } from '@wepublish/membership/editor';
@@ -134,6 +135,7 @@ import { ApiTokenGenerateRoute } from './routes/apiTokens/apiTokenGenerateRoute'
 import { ApiTokenList } from './routes/apiTokens/apiTokenList';
 import { TokenList } from './routes/tokens/tokenList';
 import { UserRoleList } from './routes/userRoles/userRoleList';
+import { UserCreateView } from './routes/users/userCreateView';
 import { UserEditView } from './routes/users/userEditView';
 import { UserList } from './routes/users/userList';
 import { WebsiteSettingsItem } from './routes/website-settings/website-settings-item';
@@ -283,6 +285,22 @@ function AppRoutes() {
           }
         />
         <Route
+          path="dashboard/apps/create"
+          element={
+            <Base>
+              <ExternalApps />
+            </Base>
+          }
+        />
+        <Route
+          path="dashboard/apps/edit/:id"
+          element={
+            <Base>
+              <ExternalApps />
+            </Base>
+          }
+        />
+        <Route
           path="external-app/:id"
           element={
             <Base>
@@ -351,7 +369,7 @@ function AppRoutes() {
           path="articles/tags/edit/:id"
           element={
             <Base>
-              <TagEditView />
+              <TagEditView type={TagType.Article} />
             </Base>
           }
         />
@@ -432,7 +450,7 @@ function AppRoutes() {
           path="pages/tags/edit/:id"
           element={
             <Base>
-              <TagEditView />
+              <TagEditView type={TagType.Page} />
             </Base>
           }
         />
@@ -554,7 +572,7 @@ function AppRoutes() {
           path="comments/tags/edit/:id"
           element={
             <Base>
-              <TagEditView />
+              <TagEditView type={TagType.Comment} />
             </Base>
           }
         />
@@ -616,7 +634,7 @@ function AppRoutes() {
           path="events/tags/edit/:id"
           element={
             <Base>
-              <TagEditView />
+              <TagEditView type={TagType.Event} />
             </Base>
           }
         />
@@ -871,7 +889,7 @@ function AppRoutes() {
           path="authors/tags/edit/:id"
           element={
             <Base>
-              <TagEditView />
+              <TagEditView type={TagType.Author} />
             </Base>
           }
         />
@@ -889,7 +907,7 @@ function AppRoutes() {
           path="users/create"
           element={
             <Base>
-              <UserEditView />
+              <UserCreateView />
             </Base>
           }
         />
@@ -975,7 +993,7 @@ function AppRoutes() {
           path="memberplans/create"
           element={
             <Base>
-              <MemberPlanEdit />
+              <MemberPlanCreateView />
             </Base>
           }
         />
@@ -983,7 +1001,7 @@ function AppRoutes() {
           path="memberplans/edit/:id"
           element={
             <Base>
-              <MemberPlanEdit />
+              <MemberPlanEditView />
             </Base>
           }
         />
@@ -1354,6 +1372,14 @@ function AppRoutes() {
         />
         <Route
           path="integrations/:type"
+          element={
+            <Base>
+              <IntegrationEditView />
+            </Base>
+          }
+        />
+        <Route
+          path="integrations/:type/edit/:id"
           element={
             <Base>
               <IntegrationEditView />

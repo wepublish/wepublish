@@ -16,6 +16,7 @@ export interface SellableHandler {
     reason: SellableRevokeReason
   ): Promise<void>;
   isAvailable?(): Promise<boolean>;
+  keepOpen?(item: InvoiceItem, invoice: SellableInvoice): Promise<boolean>;
   allowedPaymentMethodIds?(
     item: InvoiceItem,
     invoice: SellableInvoice

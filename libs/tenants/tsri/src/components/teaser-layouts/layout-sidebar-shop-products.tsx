@@ -3,12 +3,12 @@ import { BuilderTeaserSlotsBlockProps } from '@wepublish/website/builder';
 import { allPass } from 'ramda';
 
 import { StyledTeaserTopicMeta } from '../teasers/teaser-topic-meta';
-import { TsriTeaserType } from '../teasers/tsri-base-teaser';
 import {
   TeaserLead,
   TeaserPreTitle,
   TeaserTitle,
 } from '../teasers/tsri-teaser';
+import { TsriTeaserType } from '../teasers/tsri-teaser-type';
 import { TeaserSlots, TsriLayoutType } from './tsri-layout';
 
 export const isTeaserSlotsShopProductsSidebar = allPass([

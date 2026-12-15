@@ -2,6 +2,7 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
   mockInvoice,
+  mockInvoiceItem,
   mockMemberPlan,
   mockSubscription,
   renderWithProviders,
@@ -97,8 +98,19 @@ describe('InvoiceListItem', () => {
     expect(queryPayButton()).not.toBeInTheDocument();
   });
 
-  it('leaves out the plan when the invoice has no subscription', () => {
-    renderInvoiceListItem({ subscription: null });
+  it('names what was bought when the invoice has no subscription', () => {
+    renderInvoiceListItem({
+      subscription: null,
+      items: [mockInvoiceItem({ name: 'Geschenk Abo Plus' })],
+    });
+
+    expect(screen.getByRole('heading')).toHaveTextContent(
+      `${t('invoice.paid')} ${t('invoice.forPlan', { plan: 'Geschenk Abo Plus' })}`
+    );
+  });
+
+  it('leaves out the plan when the invoice has neither a subscription nor items', () => {
+    renderInvoiceListItem({ subscription: null, items: [] });
 
     expect(screen.getByRole('heading')).toHaveTextContent(t('invoice.paid'));
     expect(screen.getByRole('heading')).toHaveTextContent(
