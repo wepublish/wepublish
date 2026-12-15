@@ -309,6 +309,7 @@ export function composeLetter({
     min-height: 297mm;
     box-sizing: border-box;
     padding: 0 ${SHEET_PADDING_MM}mm;
+    overflow: clip;
   }
   .flow {
     width: 100%;
@@ -335,6 +336,18 @@ export function composeLetter({
     padding-top: ${CONTENT_TOP_MM - headerSpace}mm;
     orphans: 2;
     widows: 2;
+    overflow-wrap: anywhere;
+  }
+  .content table,
+  .content img,
+  .content div {
+    max-width: 100% !important;
+  }
+  .content table:not([width$="%"]):not([style*="%"]) {
+    width: auto !important;
+  }
+  .content img {
+    height: auto !important;
   }
   /* Only what the author wrote: the table carrying it has to break. */
   .content h1, .content h2, .content h3, .content h4, .content h5, .content h6 {
