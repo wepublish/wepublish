@@ -1,5 +1,7 @@
 export { COLLAB_PROTOCOL } from '@wepublish/permissions';
 
+export const COLLAB_LEGACY_PROTOCOL = 'wepublish-collab';
+
 export const CloseCode = {
   BadRequest: 4400,
   Unauthorized: 4401,

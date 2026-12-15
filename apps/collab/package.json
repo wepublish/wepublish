@@ -13,8 +13,6 @@
     "jose": "catalog:",
     "lib0": "catalog:",
     "rxjs": "catalog:",
-    "tslib": "catalog:",
-    "y-protocols": "catalog:",
-    "yjs": "catalog:"
+    "tslib": "catalog:"
   }
 }

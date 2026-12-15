@@ -1194,10 +1194,12 @@
         }
       },
       "collab": {
+        "changedBy": "{{names}} changed this field since it was last saved",
         "editing": "{{names}} is editing this field",
         "more": "Show {{count}} more",
         "present": "Also editing: {{names}}",
-        "unavailable": "Live collaboration unavailable"
+        "unavailable": "Live collaboration unavailable",
+        "unsaved": "Unsaved changes by {{names}}"
       }
     },
     "errorMessages": {
@@ -5904,6 +5906,7 @@
         "filterBySession": "Filter by this session",
         "tokenActor": "API token: {{name}}",
         "tokenActorOnBehalf": "API key: {{name}} · {{user}}",
+        "coEditedActor": "{{actor}}, with {{coEditors}}",
         "impersonatedActor": "{{impersonator}} as {{actor}}",
         "unknownActor": "Unknown",
         "notSupported": "This installation does not keep an audit log. Entries will appear once the migration has been applied.",

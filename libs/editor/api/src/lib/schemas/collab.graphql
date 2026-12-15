@@ -1,3 +1,7 @@
 mutation CreateCollabTicket($room: String!) {
   createCollabTicket(room: $room)
 }
+
+query CollabRoomKey($room: String!) {
+  collabRoomKey(room: $room)
+}

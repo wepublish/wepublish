@@ -30,9 +30,12 @@ export type CollabAdmission = CollabDenial | (CollabGrant & { room: string });
 
 type KeySet = JWTVerifyGetKey | CollabDenial;
 
+type KeyEntry = { set: Promise<KeySet>; fetchedAt: number; failed?: boolean };
+
 const API_TIMEOUT = 10_000;
 const KEYS_TTL = 10 * 60_000;
 const KEYS_COOLDOWN = 30_000;
+const KEYS_RETRY = 15_000;
 const TICKET_MAX_AGE = 5 * 60;
 
 const deny = (code: number): CollabDenial => ({ ok: false, code });
@@ -44,10 +47,7 @@ const isUnknownHost = (error: unknown) =>
 @Injectable()
 export class CollabAuthService {
   private readonly logger = new Logger(CollabAuthService.name);
-  private readonly keys = new Map<
-    string,
-    { set: Promise<KeySet>; fetchedAt: number }
-  >();
+  private readonly keys = new Map<string, KeyEntry>();
 
   constructor(private readonly api: CollabApi) {}
 
@@ -159,20 +159,29 @@ export class CollabAuthService {
   private keySet(tenant: string, apiURL: string, refresh: boolean) {
     const cached = this.keys.get(tenant);
 
-    if (
-      cached &&
-      Date.now() - cached.fetchedAt < (refresh ? KEYS_COOLDOWN : KEYS_TTL)
-    ) {
+    const keep =
+      cached?.failed ? KEYS_RETRY
+      : refresh ? KEYS_COOLDOWN
+      : KEYS_TTL;
+
+    if (cached && Date.now() - cached.fetchedAt < keep) {
       return cached.set;
     }
 
-    const entry = {
+    const entry: KeyEntry = {
       set: this.fetchKeys(tenant, apiURL),
       fetchedAt: Date.now(),
     };
     this.keys.set(tenant, entry);
     void entry.set.then(set => {
-      if (typeof set !== 'function' && this.keys.get(tenant) === entry) {
+      if (typeof set === 'function' || this.keys.get(tenant) !== entry) {
+        return;
+      }
+
+      if (set.code === CloseCode.InternalError) {
+        entry.fetchedAt = Date.now();
+        entry.failed = true;
+      } else {
         this.keys.delete(tenant);
       }
     });

@@ -17,6 +17,7 @@ import type { Mock } from 'vitest';
 
 class FakeSocket {
   closed?: number;
+  bufferedAmount = 0;
   frames: Uint8Array[] = [];
 
   get received(): OnlineNews[] {

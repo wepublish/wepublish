@@ -176,4 +176,81 @@ describe('CollabTicketResolver', () => {
       } as never)
     ).rejects.toBeInstanceOf(ForbiddenException);
   });
+
+  describe('collabRoomKey', () => {
+    const tagEditor = editor(['CAN_LOGIN_EDITOR', 'CAN_UPDATE_TAG']);
+
+    it('requires an editor login', () => {
+      expect(
+        Reflect.getMetadata(
+          PERMISSIONS_METADATA_KEY,
+          CollabTicketResolver.prototype.collabRoomKey
+        )
+      ).toEqual([CanLoginEditor]);
+    });
+
+    it('hands everyone in a room the same 256-bit key, and another room another one', async () => {
+      const key = await resolver.collabRoomKey('tag:abc', tagEditor);
+
+      expect(Buffer.from(key, 'base64url')).toHaveLength(32);
+      expect(await resolver.collabRoomKey('tag:abc', tagEditor)).toBe(key);
+      expect(await resolver.collabRoomKey('tag:abd', tagEditor)).not.toBe(key);
+    });
+
+    it('derives the key from the private key and the tenant, which the collab server holds neither of', async () => {
+      const other = generateKeyPairSync('ed25519', {
+        publicKeyEncoding: { type: 'spki', format: 'pem' },
+        privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+      });
+      const key = await resolver.collabRoomKey('tag:abc', tagEditor);
+
+      expect(
+        await new CollabTicketResolver(
+          new JwtService(
+            other.privateKey as string,
+            other.publicKey as string,
+            'https://api.example.com',
+            'https://www.example.com'
+          ),
+          prisma as never,
+          media as never
+        ).collabRoomKey('tag:abc', tagEditor)
+      ).not.toBe(key);
+
+      vi.stubEnv('APP_NAME', 'Hauptstadt');
+      expect(await resolver.collabRoomKey('tag:abc', tagEditor)).not.toBe(key);
+    });
+
+    it('refuses a room the editor may not write to', async () => {
+      await expect(
+        resolver.collabRoomKey('tag:abc', editor(['CAN_LOGIN_EDITOR']))
+      ).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
+    it.each(['nope:abc', COLLAB_ONLINE_ROOM])(
+      'has no key for the room %j',
+      async room => {
+        await expect(
+          resolver.collabRoomKey(room, tagEditor)
+        ).rejects.toBeInstanceOf(NotFoundException);
+      }
+    );
+
+    it('has no key while the API does not know its tenant', async () => {
+      vi.stubEnv('APP_NAME', '');
+
+      await expect(
+        resolver.collabRoomKey('tag:abc', tagEditor)
+      ).rejects.toThrow('APP_NAME');
+    });
+
+    it('refuses API keys, which have no user', async () => {
+      await expect(
+        resolver.collabRoomKey('tag:abc', {
+          type: 'apiToken',
+          permissions: ['CAN_LOGIN_EDITOR', 'CAN_UPDATE_TAG'],
+        } as never)
+      ).rejects.toBeInstanceOf(ForbiddenException);
+    });
+  });
 });

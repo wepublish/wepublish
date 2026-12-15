@@ -1194,10 +1194,12 @@
         }
       },
       "collab": {
+        "changedBy": "{{names}} hat dieses Feld seit dem letzten Speichern geändert",
         "editing": "{{names}} bearbeitet dieses Feld",
         "more": "{{count}} weitere anzeigen",
         "present": "Ebenfalls am Bearbeiten: {{names}}",
-        "unavailable": "Live-Zusammenarbeit nicht verfügbar"
+        "unavailable": "Live-Zusammenarbeit nicht verfügbar",
+        "unsaved": "Ungespeicherte Änderungen von {{names}}"
       }
     },
     "errorMessages": {
@@ -5885,6 +5887,7 @@
         "filterBySession": "Nach dieser Session filtern",
         "tokenActor": "API-Token: {{name}}",
         "tokenActorOnBehalf": "API-Schlüssel: {{name}} · {{user}}",
+        "coEditedActor": "{{actor}}, mit {{coEditors}}",
         "impersonatedActor": "{{impersonator}} als {{actor}}",
         "unknownActor": "Unbekannt",
         "notSupported": "Diese Installation führt kein Audit-Log. Sobald die Migration eingespielt ist, erscheinen hier die Einträge.",

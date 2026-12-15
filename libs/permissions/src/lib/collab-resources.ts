@@ -40,13 +40,22 @@ export const CollabResources = {
 
 export type CollabResource = keyof typeof CollabResources;
 
-export const COLLAB_PROTOCOL = 'wepublish-collab';
+export const COLLAB_PROTOCOL = 'wepublish-collab.2';
+export const COLLAB_FRAME_BYTES = 512 * 1024;
+export const CollabToServer = { Broadcast: 0, Direct: 1 } as const;
+export const CollabFromServer = {
+  Welcome: 0,
+  Joined: 1,
+  Left: 2,
+  Message: 3,
+} as const;
 export const COLLAB_ONLINE_ROOM = 'online';
 export const COLLAB_ONLINE_MESSAGE = 5;
 export const COLLAB_TENANT_PATTERN = /^[a-z0-9][a-z0-9-]{0,62}$/;
 export const COLLAB_TICKET_AUDIENCE = 'collab';
 export const COLLAB_TICKET_MESSAGE = 4;
 export const COLLAB_TICKET_EXPIRED = 4000;
+export const COLLAB_CO_EDITORS_HEADER = 'x-wep-co-editors';
 
 const ROOM_PATTERN = /^([a-zA-Z]+)(?::([\w-]{1,64}))?$/;
 

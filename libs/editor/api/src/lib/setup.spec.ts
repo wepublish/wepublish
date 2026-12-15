@@ -1,3 +1,5 @@
+import { COLLAB_CO_EDITORS_HEADER } from '@wepublish/permissions';
+
 const importSetup = async () => {
   vi.resetModules();
 
@@ -89,5 +91,83 @@ describe('getSettings', () => {
     const { getSettings } = await importSetup();
 
     expect(getSettings().collabURL).toBe('ws://localhost:4300/bajour');
+  });
+});
+
+describe('withCoEditors', () => {
+  const fetchMock = vi.fn(
+    async () =>
+      new Response(JSON.stringify({ data: { save: true } }), {
+        headers: { 'content-type': 'application/json' },
+      })
+  );
+
+  beforeEach(() => {
+    vi.stubGlobal('fetch', fetchMock);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    fetchMock.mockClear();
+  });
+
+  const headersOf = (call: number) =>
+    new Headers(
+      (fetchMock.mock.calls[call] as unknown as [string, RequestInit])[1]
+        .headers
+    );
+
+  it('names the co-editors on the mutations of a save, and only there', async () => {
+    const { getApiClientV2, withCoEditors } = await importSetup();
+    const { gql } = await import('@apollo/client');
+    const client = getApiClientV2();
+
+    await withCoEditors(['user-2', 'user-3'], () =>
+      client.mutate({
+        mutation: gql`
+          mutation Save {
+            save
+          }
+        `,
+      })
+    );
+    await withCoEditors(['user-2'], () =>
+      client.query({
+        query: gql`
+          query Read {
+            save
+          }
+        `,
+      })
+    );
+    await client.mutate({
+      mutation: gql`
+        mutation Later {
+          save
+        }
+      `,
+    });
+
+    expect(headersOf(0).get(COLLAB_CO_EDITORS_HEADER)).toBe('user-2,user-3');
+    expect(headersOf(0).get('authorization')).not.toBeNull();
+    expect(headersOf(1).get(COLLAB_CO_EDITORS_HEADER)).toBeNull();
+    expect(headersOf(2).get(COLLAB_CO_EDITORS_HEADER)).toBeNull();
+  });
+
+  it('names nobody when nobody edited along', async () => {
+    const { getApiClientV2, withCoEditors } = await importSetup();
+    const { gql } = await import('@apollo/client');
+
+    await withCoEditors([], () =>
+      getApiClientV2().mutate({
+        mutation: gql`
+          mutation Save {
+            save
+          }
+        `,
+      })
+    );
+
+    expect(headersOf(0).get(COLLAB_CO_EDITORS_HEADER)).toBeNull();
   });
 });

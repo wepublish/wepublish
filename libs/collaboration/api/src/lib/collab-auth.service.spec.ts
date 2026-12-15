@@ -15,7 +15,11 @@ import {
   COLLAB_TICKET_EXPIRED,
 } from '@wepublish/permissions';
 import { CollabAuthService } from './collab-auth.service';
-import { CloseCode } from './close-codes';
+import {
+  CloseCode,
+  COLLAB_LEGACY_PROTOCOL,
+  COLLAB_PROTOCOL,
+} from './close-codes';
 import { CollabApi } from './collab-api';
 
 type Keys = { privateKey: KeyLike; jwk: JWK };
@@ -55,7 +59,7 @@ const jwks = (...published: Keys[]) =>
 const request = (
   ticket: string | null,
   room: string | null = 'tag:abc',
-  protocol = ticket === null ? null : `wepublish-collab, ${ticket}`
+  protocol = ticket === null ? null : `${COLLAB_PROTOCOL}, ${ticket}`
 ) => ({
   url: room === null ? '/v1/collab' : `/v1/collab?room=${room}`,
   headers: protocol === null ? {} : { 'sec-websocket-protocol': protocol },
@@ -237,9 +241,10 @@ describe('CollabAuthService', () => {
 
   it.each([
     [null],
-    ['wepublish-collab'],
+    [COLLAB_PROTOCOL],
     ['other, ticket'],
-    ['wepublish-collab, ticket, extra'],
+    [`${COLLAB_LEGACY_PROTOCOL}, ticket`],
+    [`${COLLAB_PROTOCOL}, ticket, extra`],
   ])(
     'refuses the protocols %s with 4404 without fetching keys',
     async protocol => {
@@ -336,6 +341,26 @@ describe('CollabAuthService', () => {
       expect(logged.join('\n')).not.toContain(ticket);
     }
   );
+
+  it('remembers for fifteen seconds that the API failed, without asking it again', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });
+    fetchMock.mockImplementation(async () => new Response('', { status: 502 }));
+    const failed = { ok: false, code: CloseCode.InternalError };
+
+    expect(await service.admit('test', request(ticket))).toEqual(failed);
+    fetchMock.mockImplementation(async () => jwks(current));
+
+    expect(await service.admit('test', request(ticket))).toEqual(failed);
+    expect(await service.verify('test', ticket, 'tag:abc')).toEqual(failed);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    vi.setSystemTime(Date.now() + 15_000);
+
+    expect(await service.admit('test', request(ticket))).toMatchObject({
+      ok: true,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
 
   it('fetches the keys again when the API has rotated its key', async () => {
     vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });

@@ -3,18 +3,19 @@ import { Test } from '@nestjs/testing';
 import { NodeAdapter } from '@nestjs/platform-node';
 import { randomBytes } from 'crypto';
 import { AddressInfo, connect as connectTcp, Socket } from 'net';
-import { WebsocketProvider } from 'y-websocket';
 import * as decoding from 'lib0/decoding';
 import * as encoding from 'lib0/encoding';
-import * as syncProtocol from 'y-protocols/sync';
 import * as Y from 'yjs';
 import { websocketTransport } from '@wepublish/form/editor';
 import {
+  COLLAB_FRAME_BYTES,
   COLLAB_ONLINE_MESSAGE,
   COLLAB_ONLINE_ROOM,
   COLLAB_TICKET_AUDIENCE,
   COLLAB_TICKET_EXPIRED,
   COLLAB_TICKET_MESSAGE,
+  CollabFromServer,
+  CollabToServer,
 } from '@wepublish/permissions';
 import {
   exportJWK,
@@ -26,25 +27,37 @@ import {
 } from 'jose';
 import { CollaborationModule } from './collaboration.module';
 import { CollabWsAdapter } from './collab-ws-adapter';
-import { CloseCode, COLLAB_PROTOCOL } from './close-codes';
+import {
+  CloseCode,
+  COLLAB_LEGACY_PROTOCOL,
+  COLLAB_PROTOCOL,
+} from './close-codes';
 import {
   clientAddress,
   CollabGatewayLimits,
   CollabTimings,
 } from './collab.gateway';
-import { CollabLimits, CollabRooms, MessageType } from './collab-rooms.service';
+import { CollabRooms } from './collab-rooms.service';
+import { CollabAuthService } from './collab-auth.service';
 import { CollabOnline } from './collab-online.service';
 
 const TENANTS = ['test', 'other', 'third', 'fourth', 'fifth'];
 const FORGED = 'not-a-ticket';
 
-const settings = vi.hoisted(() => ({ collabURL: '', ticket: '' }));
+const settings = vi.hoisted(() => ({
+  collabURL: '',
+  tickets: [] as string[],
+  roomKey: Buffer.alloc(32, 7).toString('base64url'),
+}));
 
 vi.mock('@wepublish/editor/api', async importActual => ({
   ...(await importActual<typeof import('@wepublish/editor/api')>()),
   getSettings: () => settings,
   getApiClientV2: () => ({
-    mutate: async () => ({ data: { createCollabTicket: settings.ticket } }),
+    mutate: async () => ({
+      data: { createCollabTicket: settings.tickets.shift() },
+    }),
+    query: async () => ({ data: { collabRoomKey: settings.roomKey } }),
   }),
 }));
 
@@ -80,11 +93,33 @@ const renewal = (ticket: string) => {
   return encoding.toUint8Array(encoder);
 };
 
-const update = (doc: Y.Doc) => {
+const broadcast = (payload: number[]) => {
   const encoder = encoding.createEncoder();
-  encoding.writeVarUint(encoder, MessageType.Sync);
-  syncProtocol.writeUpdate(encoder, Y.encodeStateAsUpdate(doc));
+  encoding.writeVarUint(encoder, CollabToServer.Broadcast);
+  encoding.writeVarUint8Array(encoder, new Uint8Array(payload));
   return encoding.toUint8Array(encoder);
+};
+
+type Relayed = {
+  type: number;
+  peer?: number;
+  payload?: number[];
+  text?: string;
+};
+
+const read = (data: ArrayBuffer): Relayed => {
+  const decoder = decoding.createDecoder(new Uint8Array(data));
+  const type = decoding.readVarUint(decoder);
+
+  if (type === CollabFromServer.Message) {
+    return {
+      type,
+      peer: decoding.readVarUint(decoder),
+      payload: [...decoding.readVarUint8Array(decoder)],
+    };
+  }
+
+  return { type, text: new TextDecoder().decode(data) };
 };
 
 const pendingForever = () => new Promise<Response>(() => undefined);
@@ -120,7 +155,6 @@ describe('CollabGateway', () => {
   const fetchMock = vi.fn();
   let app: INestApplication;
   let base: string;
-  const providers: WebsocketProvider[] = [];
   const sockets: WebSocket[] = [];
 
   beforeAll(async () => {
@@ -176,24 +210,24 @@ describe('CollabGateway', () => {
       new Promise(resolve => setTimeout(() => resolve('still open'), ms)),
     ]);
 
-  const provider = (
-    doc = new Y.Doc(),
-    room = 'tag:abc',
-    tenant = 'test',
-    ticket = TICKET
-  ) => {
-    const result = new WebsocketProvider(
-      `${base}/${tenant}/v1`,
-      'collab',
-      doc,
-      {
-        params: { room },
-        protocols: [COLLAB_PROTOCOL, ticket],
-        disableBc: true,
-      }
+  const member = (room = 'tag:abc', tenant = 'test', ticket = TICKET) => {
+    const socket = open(
+      room,
+      [COLLAB_PROTOCOL, ticket],
+      `/${tenant}/v1/collab`
     );
-    providers.push(result);
-    return result;
+    const frames: Relayed[] = [];
+    socket.addEventListener('message', event =>
+      frames.push(read((event as MessageEvent<ArrayBuffer>).data))
+    );
+
+    return {
+      socket,
+      frames,
+      welcomed: () => frames[0]?.type === CollabFromServer.Welcome,
+      messages: () =>
+        frames.filter(({ type }) => type === CollabFromServer.Message),
+    };
   };
 
   beforeEach(async () => {
@@ -215,7 +249,6 @@ describe('CollabGateway', () => {
   });
 
   afterEach(async () => {
-    providers.splice(0).forEach(p => p.destroy());
     sockets.splice(0).forEach(s => s.close());
     await app.close();
     vi.useRealTimers();
@@ -223,31 +256,22 @@ describe('CollabGateway', () => {
     vi.unstubAllEnvs();
   });
 
-  it('syncs two editors through y-websocket and stamps their presence', async () => {
-    const docA = new Y.Doc();
-    const docB = new Y.Doc();
-    const a = provider(docA);
-    await waitFor(() => a.synced);
-    const b = provider(docB, 'tag:abc', 'test', TICKET_B);
-    await waitFor(() => b.synced);
+  it('relays what one editor sends to the others in the room as it came, naming the sender', async () => {
+    const a = member();
+    await waitFor(a.welcomed);
+    const b = member('tag:abc', 'test', TICKET_B);
+    await waitFor(b.welcomed);
 
-    docA.getMap('draft').set('title', '"hello"');
-    await waitFor(() => docB.getMap('draft').get('title') === '"hello"');
+    expect(b.frames[0].text).toContain('"id":"user-a","name":"user-a Tester"');
+    await waitFor(() => a.frames.length === 2);
+    expect(a.frames[1].text).toContain('"id":"user-b"');
 
-    a.awareness.setLocalStateField('focus', 'title');
-    await waitFor(() =>
-      [...b.awareness.getStates().values()].some(
-        state => state?.['focus'] === 'title'
-      )
-    );
+    a.socket.send(broadcast([1, 2, 3]));
+    await waitFor(() => b.messages().length === 1);
 
-    const states = [...b.awareness.getStates().values()];
-    expect(states).toContainEqual({
-      user: { id: 'user-a', name: 'user-a Tester' },
-      focus: 'title',
-    });
+    expect(b.messages()[0].payload).toEqual([1, 2, 3]);
+    expect(a.messages()).toEqual([]);
   });
-
   it('checks tickets against the keys of the tenant and never sends them anywhere', async () => {
     const socket = open();
     const other = open('tag:abc', [COLLAB_PROTOCOL, TICKET_B]);
@@ -261,46 +285,70 @@ describe('CollabGateway', () => {
   });
 
   it('replays frames sent before authentication finished', async () => {
+    const b = member('tag:abc', 'test', TICKET_B);
+    await waitFor(b.welcomed);
+    const auth = app.get(CollabAuthService);
+    const admit = auth.admit.bind(auth);
     let release!: () => void;
-    fetchMock.mockImplementationOnce(
-      () =>
-        new Promise<Response>(resolve => {
-          release = () => resolve(jwks());
+    vi.spyOn(auth, 'admit').mockImplementationOnce(
+      (...args) =>
+        new Promise(resolve => {
+          release = () => resolve(admit(...args));
         })
     );
-    const early = new Y.Doc();
-    early.getMap('draft').set('title', '"early"');
+
     const socket = open();
     await new Promise(resolve => socket.addEventListener('open', resolve));
-    socket.send(update(early));
+    socket.send(broadcast([7]));
     await new Promise(resolve => setTimeout(resolve, 50));
     release();
 
-    const docB = new Y.Doc();
-    const b = provider(docB);
-    await waitFor(() => b.synced);
-    await waitFor(() => docB.getMap('draft').get('title') === '"early"');
+    await waitFor(() => b.messages().length === 1);
+    expect(b.messages()[0].payload).toEqual([7]);
   });
-
-  it('connects the editor transport to the collab server', async () => {
+  it('connects editor transports, which sync through the server without it reading anything', async () => {
     settings.collabURL = `${base}/test`;
-    settings.ticket = TICKET;
+    settings.tickets = [TICKET, TICKET_B];
     vi.stubGlobal('localStorage', { getItem: () => 'session-token' });
+    const relayed: Uint8Array[] = [];
+    const rooms = app.get(CollabRooms);
+    const receive = rooms.receive.bind(rooms);
+    vi.spyOn(rooms, 'receive').mockImplementation((conn, data) => {
+      relayed.push(data);
+      receive(conn, data);
+    });
     const docA = new Y.Doc();
     const docB = new Y.Doc();
     const a = websocketTransport('tag:abc', docA, vi.fn());
+    await a?.synced;
     const b = websocketTransport('tag:abc', docB, vi.fn());
 
     try {
-      docA.getMap('draft').set('title', '"shared"');
+      await b?.synced;
+      docA.getMap('draft').set('title', '"shared secret"');
+      a?.awareness.setLocalStateField('focus', 'confidential-field');
 
-      await waitFor(() => docB.getMap('draft').get('title') === '"shared"');
+      await waitFor(
+        () => docB.getMap('draft').get('title') === '"shared secret"'
+      );
+      await waitFor(() =>
+        [...(b?.awareness.getStates().values() ?? [])].some(
+          state => state['focus'] === 'confidential-field'
+        )
+      );
+      const seen = relayed.map(data => Buffer.from(data).toString('latin1'));
+      expect(seen.join()).not.toContain('shared secret');
+      expect(seen.join()).not.toContain('confidential');
+      expect(
+        [...(b?.awareness.getStates().values() ?? [])].find(
+          state => state['focus'] === 'confidential-field'
+        )?.['user']
+      ).toEqual({ id: 'user-a', name: 'user-a Tester' });
     } finally {
       a?.destroy();
       b?.destroy();
     }
   });
-
   it('closes a socket buffering too many bytes before admission with 4429', async () => {
     fetchMock.mockImplementation(pendingForever);
     const socket = open();
@@ -366,38 +414,34 @@ describe('CollabGateway', () => {
         goneWithin(socket, CollabTimings.closeGrace + 1500)
       )
     );
-    const again = provider();
+    const again = member();
 
-    await waitFor(() => again.synced);
+    await waitFor(again.welcomed);
   });
 
-  it('keeps documents and sockets not admitted yet within 192 MiB at worst', () => {
-    const heapPerDocumentByte = 64;
-
+  it('keeps sockets not admitted yet within 64 MiB at worst, and takes every frame an editor may send', () => {
     expect(
-      heapPerDocumentByte * CollabLimits.totalDocumentBytes +
-        CollabGatewayLimits.unadmittedSockets *
-          (CollabGatewayLimits.maxPayload + CollabGatewayLimits.pendingBytes)
-    ).toBeLessThanOrEqual(192 * 1024 * 1024);
-    expect(CollabGatewayLimits.maxPayload).toBeGreaterThan(
-      CollabLimits.documentBytes
-    );
+      CollabGatewayLimits.unadmittedSockets *
+        (CollabGatewayLimits.maxPayload + CollabGatewayLimits.pendingBytes)
+    ).toBeLessThanOrEqual(64 * 1024 * 1024);
+    expect(CollabGatewayLimits.maxPayload).toBe(COLLAB_FRAME_BYTES);
   });
-
-  it('closes a document update larger than the document limit with 4413', async () => {
+  it('closes a frame larger than an editor may send with 1009', async () => {
     const socket = open();
     const closed = closeCode(socket);
     await admitted(socket);
-    const huge = new Y.Doc();
-    huge
-      .getMap('draft')
-      .set('title', 'x'.repeat(CollabLimits.documentBytes + 1024));
 
-    socket.send(update(huge));
+    socket.send(new Uint8Array(COLLAB_FRAME_BYTES + 1));
 
-    expect(await closed).toBe(CloseCode.TooLarge);
+    expect(await closed).toBe(1009);
   });
 
+  it('turns an editor speaking the old protocol away with 4404, so it stops retrying', async () => {
+    const socket = open('tag:abc', [COLLAB_LEGACY_PROTOCOL, TICKET]);
+
+    expect(await closeCode(socket)).toBe(CloseCode.NotFound);
+    expect(socket.protocol).toBe(COLLAB_LEGACY_PROTOCOL);
+  });
   it.each([
     ['garbage', async () => FORGED],
     [
@@ -460,15 +504,18 @@ describe('CollabGateway', () => {
     expect(await closeCode(open())).toBe(CloseCode.TryAgainLater);
   });
 
-  it('does not hold an unreachable API against the address', async () => {
+  it('does not hold an unreachable API against the address, and asks it once until it may be back', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });
     fetchMock.mockRejectedValue(new TypeError('fetch failed'));
 
     for (let i = 0; i < CollabGatewayLimits.failedAdmissionsPerAddress; i++) {
       expect(await closeCode(open())).toBe(CloseCode.InternalError);
     }
 
+    expect(fetchMock).toHaveBeenCalledTimes(1);
     fetchMock.mockReset();
     fetchMock.mockImplementation(async () => jwks());
+    vi.setSystemTime(Date.now() + 15_000);
     const socket = open();
     await admitted(socket);
 
@@ -567,21 +614,6 @@ describe('CollabGateway', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('stops y-websocket from retrying a URL without a tenant', async () => {
-    const p = new WebsocketProvider(`${base}/v1`, 'collab', new Y.Doc(), {
-      params: { room: 'tag:abc' },
-      protocols: [COLLAB_PROTOCOL, TICKET],
-      disableBc: true,
-    });
-    providers.push(p);
-    const terminal = vi.fn();
-    p.on('closed', terminal);
-    await waitFor(() => terminal.mock.calls.length > 0);
-
-    expect(terminal.mock.calls[0][0].code).toBe(CloseCode.NotFound);
-    expect(p.shouldConnect).toBe(false);
-  });
-
   it.each(['TEST', '%74est', '-x', 'a.b'])(
     'closes the tenant %s that is no slug with 4404 without asking any API',
     async tenant => {
@@ -603,21 +635,6 @@ describe('CollabGateway', () => {
     );
   });
 
-  it('stops y-websocket from retrying a tenant whose API does not exist', async () => {
-    fetchMock.mockImplementation(async () => new Response('', { status: 404 }));
-    const p = provider(new Y.Doc(), 'tag:abc', 'nope');
-    const closes = vi.fn();
-    const terminal = vi.fn();
-    p.on('connection-close', closes);
-    p.on('closed', terminal);
-    await waitFor(() => terminal.mock.calls.length > 0);
-    await new Promise(resolve => setTimeout(resolve, 200));
-
-    expect(terminal.mock.calls[0][0].code).toBe(CloseCode.NotFound);
-    expect(p.shouldConnect).toBe(false);
-    expect(closes).toHaveBeenCalledTimes(1);
-  });
-
   it('reads the keys of the tenant in the path', async () => {
     await admitted(
       open(undefined, [COLLAB_PROTOCOL, TICKET_OTHER], '/other/v1/collab')
@@ -629,26 +646,17 @@ describe('CollabGateway', () => {
   });
 
   it('keeps the same room in two tenants apart', async () => {
-    const docA = new Y.Doc();
-    const docB = new Y.Doc();
-    const a = provider(docA, 'tag:abc', 'test');
-    const b = provider(docB, 'tag:abc', 'other', TICKET_OTHER);
-    const c = provider(new Y.Doc(), 'tag:abc', 'test');
-    await waitFor(() => a.synced && b.synced && c.synced);
+    const a = member('tag:abc', 'test');
+    const b = member('tag:abc', 'other', TICKET_OTHER);
+    const c = member('tag:abc', 'test', TICKET_B);
+    await waitFor(() => a.welcomed() && b.welcomed() && c.welcomed());
 
-    docA.getMap('draft').set('title', '"mine"');
-    a.awareness.setLocalStateField('focus', 'title');
-    await waitFor(() => c.awareness.getStates().size > 1);
+    a.socket.send(broadcast([1]));
+    await waitFor(() => c.messages().length === 1);
     await new Promise(resolve => setTimeout(resolve, 50));
 
-    expect(docB.getMap('draft').get('title')).toBeUndefined();
-    expect(
-      [...b.awareness.getStates().keys()].filter(
-        id => id !== b.awareness.clientID
-      )
-    ).toEqual([]);
+    expect(b.frames).toHaveLength(1);
   });
-
   it('asks clients of a busy tenant to come back later while others still sync', async () => {
     fetchMock.mockImplementation(pendingForever);
     const waiting = Array.from(
@@ -670,8 +678,8 @@ describe('CollabGateway', () => {
     expect(await closeCode(open())).toBe(CloseCode.TryAgainLater);
 
     fetchMock.mockImplementation(async () => jwks());
-    const other = provider(new Y.Doc(), 'tag:abc', 'other', TICKET_OTHER);
-    await waitFor(() => other.synced);
+    const other = member('tag:abc', 'other', TICKET_OTHER);
+    await waitFor(other.welcomed);
   });
 
   it('admits a busy tenant again once its pending admissions settle', async () => {
@@ -696,9 +704,9 @@ describe('CollabGateway', () => {
 
     release();
     await Promise.all(refused);
-    const again = provider(new Y.Doc(), 'tag:abc', 'test');
+    const again = member();
 
-    await waitFor(() => again.synced);
+    await waitFor(again.welcomed);
   });
 
   it('closes with 4000 once the ticket expires, so the editor fetches a new one', async () => {
@@ -765,8 +773,8 @@ describe('CollabGateway', () => {
   });
 
   it('closes while sockets are still open', async () => {
-    const a = provider();
-    await waitFor(() => a.synced);
+    const a = member();
+    await waitFor(a.welcomed);
 
     await expect(app.close()).resolves.toBeUndefined();
   });

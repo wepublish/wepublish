@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { Awareness } from 'y-protocols/awareness';
 import * as Y from 'yjs';
 
+import { CONTRIBUTORS, createChangeStore } from './attribution';
 import { CollabContext, type CollabState } from './collab-context';
 import { peerColor } from './peer-color';
 import { PresenceAvatars } from './presence-avatars';
@@ -23,8 +24,7 @@ const people = (count: number) =>
     peer(`u${index + 1}`, `Person ${index + 1}`, null)
   );
 
-function renderWith(peers: Peer[]) {
-  const doc = new Y.Doc();
+function renderWith(peers: Peer[], doc = new Y.Doc()) {
   const presence: PresenceStore = {
     subscribe: () => () => undefined,
     peers: () => peers,
@@ -36,6 +36,8 @@ function renderWith(peers: Peer[]) {
     registry: new Map(),
     awareness: new Awareness(doc),
     presence,
+    changes: createChangeStore(doc),
+    self: () => ({ id: 'me', name: 'Me Myself' }),
     unavailable: false,
     kinds: new Map(),
   };
@@ -47,6 +49,25 @@ function renderWith(peers: Peer[]) {
 }
 
 describe('PresenceAvatars', () => {
+  it('names who changed something since the last save, even after they left, but not oneself', () => {
+    const doc = new Y.Doc();
+    doc.getMap(CONTRIBUTORS).set('me', 'Me Myself');
+    doc.getMap(CONTRIBUTORS).set('u2', 'Grace Hopper');
+
+    renderWith([], doc);
+
+    expect(screen.getByText('form.collab.unsaved')).toBeInTheDocument();
+  });
+
+  it('says nothing about changes while only oneself changed something', () => {
+    const doc = new Y.Doc();
+    doc.getMap(CONTRIBUTORS).set('me', 'Me Myself');
+
+    const { container } = renderWith([], doc);
+
+    expect(container).toBeEmptyDOMElement();
+  });
+
   it('shows the profile picture of a peer who has one and initials otherwise', () => {
     const { container } = renderWith([
       peer('u1', 'Grace Hopper', 'https://media.test/grace.webp'),

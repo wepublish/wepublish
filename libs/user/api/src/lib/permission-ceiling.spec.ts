@@ -1,4 +1,4 @@
-import { ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import {
   ApiTokenSession,
   AuthSessionType,
@@ -123,6 +123,15 @@ describe('Granting no more than one holds', () => {
 
     expect(users.createUser).toHaveBeenCalled();
     expect(users.updateUser).toHaveBeenCalled();
+  });
+
+  it('refuses to update without saying which user', async () => {
+    const { users, userResolver } = setup();
+
+    await expect(
+      userResolver.updateUser({ roleIDs: ['admin'] } as never, admin)
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(users.updateUser).not.toHaveBeenCalled();
   });
 
   it('lets an admin grant any role', async () => {

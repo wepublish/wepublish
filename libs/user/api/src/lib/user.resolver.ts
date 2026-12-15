@@ -31,7 +31,7 @@ import {
   Permissions,
   permissionsOf,
 } from '@wepublish/permissions/api';
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import {
   Authenticated,
   CurrentUser,
@@ -113,6 +113,10 @@ export class UserResolver {
     @Args() input: UpdateUserInput,
     @CurrentUser() session: AuthSession
   ) {
+    if (!input.id) {
+      throw new BadRequestException('updateUser needs the id of a user');
+    }
+
     assertNotManagedByWepublishLogin(await this.dataloader.load(input.id));
     await this.ceiling.assertOutranksUser(session, input.id);
     await this.ceiling.assertMayGrantRoles(session, input.roleIDs);

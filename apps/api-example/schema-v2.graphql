@@ -410,6 +410,11 @@ type AudioStorageUsage {
 type AuditLog {
   action: AuditLogAction!
   actorType: AuditLogActorType!
+
+  """
+  Who edited the record along with the actor in a collaborative form since its last save, as the editor named them.
+  """
+  coEditors: [String!]!
   createdAt: DateTime!
   entity: String
   errorMessage: String
@@ -7215,6 +7220,11 @@ type Query {
   Checks whether a given email requires a TOTP code for login. Always returns true to prevent user enumeration.
   """
   checkLoginOtp(email: String!): Boolean!
+
+  """
+  The key that encrypts what the editors in one room of the collaboration server send each other, so the server cannot read or change it.
+  """
+  collabRoomKey(room: String!): String!
 
   """Returns a comment by id."""
   comment(id: String!): Comment!

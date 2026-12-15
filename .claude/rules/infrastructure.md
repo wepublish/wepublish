@@ -88,7 +88,7 @@ Rooms, and the per-user and per-tenant limits, are keyed by tenant.
 `?room=online` (ticket needs only `CanLoginEditor`) is the sidebar's presence
 socket, one per editor tab; see [gotchas-collab.md](gotchas-collab.md).
 
-**Exactly one pod.** Rooms live in memory, so two pods would split a room
+**Exactly one pod.** Rooms (who is connected) live in memory, so two pods would split a room
 without any error. The chart hard-codes `replicas: 1` with a `Recreate`
 strategy (a rolling update would briefly run two); scaling out needs a shared
 transport first. A deploy drops every connection, and the clients reconnect.

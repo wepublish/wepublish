@@ -3,6 +3,7 @@ import { IncomingMessage } from 'http';
 import { BlockList, isIP } from 'net';
 import { OnGatewayConnection, WebSocketGateway } from '@nestjs/websockets';
 import {
+  COLLAB_FRAME_BYTES,
   COLLAB_ONLINE_ROOM,
   COLLAB_TICKET_EXPIRED,
 } from '@wepublish/permissions';
@@ -13,14 +14,17 @@ import {
 } from './collab-auth.service';
 import {
   CollabConnection,
-  CollabLimits,
   CollabRooms,
   CollabSocket,
 } from './collab-rooms.service';
 import { CollabApi } from './collab-api';
 import { CollabOnline } from './collab-online.service';
 import { CLOSE_GRACE, RoutedRequest } from './collab-ws-adapter';
-import { CloseCode, COLLAB_PROTOCOL } from './close-codes';
+import {
+  CloseCode,
+  COLLAB_LEGACY_PROTOCOL,
+  COLLAB_PROTOCOL,
+} from './close-codes';
 import { adjust, count } from './counts';
 
 const OPEN = 1;
@@ -31,7 +35,7 @@ export const CollabGatewayLimits = {
   pendingAdmissionsPerTenant: 25,
   failedAdmissionsPerAddress: 30,
   trackedAddresses: 10_000,
-  maxPayload: CollabLimits.documentBytes * 2,
+  maxPayload: COLLAB_FRAME_BYTES,
 } as const;
 
 export const CollabTimings = {
@@ -116,7 +120,9 @@ const toBytes = (data: Buffer | Buffer[]) =>
   maxPayload: CollabGatewayLimits.maxPayload,
   closeTimeout: CollabTimings.closeGrace,
   handleProtocols: (protocols: Set<string>) =>
-    protocols.has(COLLAB_PROTOCOL) ? COLLAB_PROTOCOL : false,
+    [COLLAB_PROTOCOL, COLLAB_LEGACY_PROTOCOL].find(protocol =>
+      protocols.has(protocol)
+    ) ?? false,
 })
 export class CollabGateway implements OnGatewayConnection {
   private readonly logger = new Logger(CollabGateway.name);
