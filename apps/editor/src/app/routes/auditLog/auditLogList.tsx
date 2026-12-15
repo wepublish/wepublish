@@ -201,6 +201,14 @@ function AuditLogList() {
 
     const actor = entry.userEmail ?? t('auditLogList.overview.unknownActor');
 
+    // a person acting through an MCP client (sessions `mcp:<grant>`)
+    if (entry.sessionId?.startsWith('mcp:')) {
+      return t('auditLogList.overview.mcpActor', {
+        actor,
+        client: entry.tokenName ?? t('auditLogList.overview.unknownActor'),
+      });
+    }
+
     if (entry.impersonatedBy) {
       return t('auditLogList.overview.impersonatedActor', {
         actor,

@@ -36,6 +36,7 @@ catalog:
   '@google-analytics/data': '^4.12.1'
   '@mailchimp/mailchimp_marketing': '^3.0.80'
   '@mailchimp/mailchimp_transactional': '~1.1.2'
+  '@modelcontextprotocol/server': 2.5.0
   '@mollie/api-client': '^4.6.0'
   '@mui/material': '^9.5.0'
   '@nestjs/apollo': '^14.0.3'
@@ -96,6 +97,7 @@ catalog:
   node-cache: '^5.1.2'
   node-fetch: 2.7.0
   nodemailer: '^9.1.1'
+  oidc-provider: 9.16.1
   otpauth: '^9.5.2'
   passport-http-bearer: '^1.0.1'
   pdf-lib: '^1.17.1'

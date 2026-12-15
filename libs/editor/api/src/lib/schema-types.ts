@@ -1175,6 +1175,13 @@ export type CreatedApiToken = {
   token: Scalars['String']['output'];
 };
 
+export type CreatedMcpClient = {
+  __typename: 'CreatedMcpClient';
+  client: McpClient;
+  /** Shown once: only its hash is stored. */
+  clientSecret: Scalars['String']['output'];
+};
+
 export type Crowdfunding = {
   __typename: 'Crowdfunding';
   activeGoal?: Maybe<CrowdfundingGoalWithProgress>;
@@ -3475,6 +3482,50 @@ export type MailchimpSyncProgressType = {
   updated: Scalars['Int']['output'];
 };
 
+export type McpAuthorizationApproval = {
+  __typename: 'McpAuthorizationApproval';
+  /** Send the browser here; it finishes the connection at the API. */
+  redirectUrl: Scalars['String']['output'];
+};
+
+/** A client asking to connect for the signed-in user, as the consent page shows it. */
+export type McpAuthorizationRequest = {
+  __typename: 'McpAuthorizationRequest';
+  /** Where "Deny" sends the browser. */
+  abortUrl: Scalars['String']['output'];
+  clientName: Scalars['String']['output'];
+  /** The host of this instance. */
+  instance: Scalars['String']['output'];
+  /** mcp:read, and mcp:write if asked for and allowed. */
+  scopes: Array<Scalars['String']['output']>;
+};
+
+/** An OAuth client allowed to connect to /mcp, e.g. one Open WebUI instance. */
+export type McpClient = {
+  __typename: 'McpClient';
+  /** The OAuth client_id. */
+  clientId: Scalars['String']['output'];
+  createdAt: Scalars['DateTime']['output'];
+  id: Scalars['String']['output'];
+  name: Scalars['String']['output'];
+  /** The one redirect URI the client may use, compared exactly. */
+  redirectUri: Scalars['String']['output'];
+  /** Set once the client was revoked; its tokens stopped working then. */
+  revokedAt?: Maybe<Scalars['DateTime']['output']>;
+};
+
+/** What a client needs to connect to this instance. */
+export type McpServerInfo = {
+  __typename: 'McpServerInfo';
+  /** MCP_ENABLED is on. */
+  enabled: Scalars['Boolean']['output'];
+  issuer?: Maybe<Scalars['String']['output']>;
+  mcpUrl?: Maybe<Scalars['String']['output']>;
+  scopes: Array<Scalars['String']['output']>;
+  /** MCP_WRITE_ENABLED is on. */
+  writeEnabled: Scalars['Boolean']['output'];
+};
+
 export type MediumAccountStats = {
   __typename: 'MediumAccountStats';
   activeSessions: Scalars['Int']['output'];
@@ -3780,6 +3831,8 @@ export type Mutation = {
   applyMediumFeatures: Array<Scalars['String']['output']>;
   /** Approves a comment */
   approveComment: Comment;
+  /** Allows the client of this connection request to act as the signed-in user. */
+  approveMcpAuthorization: McpAuthorizationApproval;
   /** Hides the campaign from the default list. Campaigns are never deleted. */
   archiveNewsletterCampaign: NewsletterCampaign;
   /** Cancels a gift code. Refunds of paid codes happen outside We.Publish. */
@@ -3869,6 +3922,8 @@ export type Mutation = {
   createMailSendJob: MailSendJobModel;
   /** Create a new mail template */
   createMailTemplate: MailTemplateModel;
+  /** Creates an MCP client. Its secret is returned once and cannot be retrieved again. */
+  createMcpClient: CreatedMcpClient;
   /** Creates a new memberplan. */
   createMemberPlan: MemberPlan;
   /** Creates a new navigation. */
@@ -4162,6 +4217,8 @@ export type Mutation = {
   revokeActiveSession: Scalars['Boolean']['output'];
   /** Revokes one of your api tokens, or anyone's with CAN_REVOKE_ALL_API_TOKENS. The token stops working immediately. */
   revokeApiToken: ApiToken;
+  /** Revokes an MCP client; all its connections end at once. */
+  revokeMcpClient: McpClient;
   /** Revokes all personal login links of a user. */
   revokeUserLoginCode: Scalars['Boolean']['output'];
   /** Runs today's periodic job again now, also when it already ran tonight. For load tests: only on review, development and local instances. Answers once the run has started; it goes on in the background. Refused while a run is going on. */
@@ -4358,6 +4415,11 @@ export type MutationApplyMediumFeaturesArgs = {
 
 
 export type MutationApproveCommentArgs = {
+  id: Scalars['String']['input'];
+};
+
+
+export type MutationApproveMcpAuthorizationArgs = {
   id: Scalars['String']['input'];
 };
 
@@ -4710,6 +4772,12 @@ export type MutationCreateMailSendJobArgs = {
 
 export type MutationCreateMailTemplateArgs = {
   input: MailTemplateInput;
+};
+
+
+export type MutationCreateMcpClientArgs = {
+  name: Scalars['String']['input'];
+  redirectUri: Scalars['String']['input'];
 };
 
 
@@ -5624,6 +5692,11 @@ export type MutationRevertUserSubscriptionUpgradeArgs = {
 
 
 export type MutationRevokeApiTokenArgs = {
+  id: Scalars['String']['input'];
+};
+
+
+export type MutationRevokeMcpClientArgs = {
   id: Scalars['String']['input'];
 };
 
@@ -8254,6 +8327,11 @@ export type Query = {
   mailchimpSyncErrors: MailchimpSyncErrorList;
   /** Returns the current sync progress for a config. */
   mailchimpSyncProgress?: Maybe<MailchimpSyncProgressType>;
+  /** The connection request the consent page shows; null once it expired. */
+  mcpAuthorizationRequest?: Maybe<McpAuthorizationRequest>;
+  /** All MCP clients, newest first. */
+  mcpClients: Array<McpClient>;
+  mcpServerInfo: McpServerInfo;
   /** This query returns the user. */
   me?: Maybe<SensitiveDataUser>;
   mediumAuditLogs: MediumAuditLogPage;
@@ -9032,6 +9110,11 @@ export type QueryMailchimpSyncErrorsArgs = {
 
 export type QueryMailchimpSyncProgressArgs = {
   configId: Scalars['String']['input'];
+};
+
+
+export type QueryMcpAuthorizationRequestArgs = {
+  id: Scalars['String']['input'];
 };
 
 

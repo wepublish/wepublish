@@ -190,6 +190,13 @@ export const CanRevokeAllApiTokens: Permission = {
   deprecated: false,
 };
 
+export const CanManageMcpClients: Permission = {
+  id: 'CAN_MANAGE_MCP_CLIENTS',
+  description:
+    'Allows to create, list and revoke the OAuth clients that connect to /mcp',
+  deprecated: false,
+};
+
 export const CanCreateVideo: Permission = {
   id: 'CAN_CREATE_VIDEO',
   description: 'Allows to create videos',
@@ -1498,6 +1505,7 @@ export const AllPermissions = [
   CanGetAllApiTokens,
   CanRevokeApiToken,
   CanRevokeAllApiTokens,
+  CanManageMcpClients,
   CanCreateVideo,
   CanGetVideo,
   CanGetVideos,

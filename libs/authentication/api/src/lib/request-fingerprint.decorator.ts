@@ -36,7 +36,7 @@ function fingerprintRequest(
   return null;
 }
 
-function IPFromRequest(req: IncomingMessage | null): string | undefined {
+export function IPFromRequest(req: IncomingMessage | null): string | undefined {
   const headers = req?.headers;
   if (headers) {
     return (

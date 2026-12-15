@@ -1,0 +1,53 @@
+fragment FullMcpClient on McpClient {
+  id
+  name
+  clientId
+  redirectUri
+  createdAt
+  revokedAt
+}
+
+query McpClients {
+  mcpClients {
+    ...FullMcpClient
+  }
+
+  mcpServerInfo {
+    enabled
+    writeEnabled
+    mcpUrl
+    issuer
+    scopes
+  }
+}
+
+mutation CreateMcpClient($name: String!, $redirectUri: String!) {
+  createMcpClient(name: $name, redirectUri: $redirectUri) {
+    clientSecret
+
+    client {
+      ...FullMcpClient
+    }
+  }
+}
+
+mutation RevokeMcpClient($id: String!) {
+  revokeMcpClient(id: $id) {
+    ...FullMcpClient
+  }
+}
+
+query McpAuthorizationRequest($id: String!) {
+  mcpAuthorizationRequest(id: $id) {
+    clientName
+    instance
+    scopes
+    abortUrl
+  }
+}
+
+mutation ApproveMcpAuthorization($id: String!) {
+  approveMcpAuthorization(id: $id) {
+    redirectUrl
+  }
+}

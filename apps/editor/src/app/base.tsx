@@ -61,6 +61,7 @@ import {
   CanCreateApiToken,
   CanGetApiTokens,
   CanRevokeApiToken,
+  CanManageMcpClients,
   CanDeleteToken,
   CanDeleteUser,
   CanDeleteUserRole,
@@ -222,6 +223,7 @@ import {
   MdTranslate,
   MdTravelExplore,
   MdKey,
+  MdCable,
   MdVpnKey,
 } from 'react-icons/md';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -1557,6 +1559,7 @@ export function Base({ children }: BaseProps) {
                   CanCreateUserRole.id,
                   CanDeleteUserRole.id,
                   CanGetAuditLogs.id,
+                  CanManageMcpClients.id,
                 ]}
               >
                 <SidebarNavMenu
@@ -1578,6 +1581,17 @@ export function Base({ children }: BaseProps) {
                       icon={<MdKey />}
                     >
                       {t('navbar.apiTokens')}
+                    </SidebarNavItem>
+                  </PermissionControl>
+
+                  <PermissionControl
+                    qualifyingPermissions={[CanManageMcpClients.id]}
+                  >
+                    <SidebarNavItem
+                      href="/mcp-clients"
+                      icon={<MdCable />}
+                    >
+                      {t('navbar.mcpClients')}
                     </SidebarNavItem>
                   </PermissionControl>
 

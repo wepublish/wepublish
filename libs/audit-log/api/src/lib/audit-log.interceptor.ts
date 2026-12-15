@@ -59,7 +59,8 @@ export const describeActor = (session: AuthSession | undefined): Actor => {
       actorType: AuditLogActorType.user,
       userId: session.user.id,
       userEmail: session.user.email,
-      tokenName: null,
+      // the MCP client, when the person acted through /mcp
+      tokenName: session.mcpClient ?? null,
       sessionId: session.id,
       impersonatedBy: session.impersonatedBy ?? null,
     };

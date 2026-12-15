@@ -66,6 +66,23 @@ describe('describeActor', () => {
     });
   });
 
+  it('names the MCP client a user session acts through', () => {
+    expect(
+      describeActor({
+        ...userSession,
+        id: 'mcp:grant-1',
+        mcpClient: 'Open WebUI',
+      })
+    ).toEqual({
+      actorType: AuditLogActorType.user,
+      userId: 'user-1',
+      userEmail: 'editor@example.com',
+      tokenName: 'Open WebUI',
+      sessionId: 'mcp:grant-1',
+      impersonatedBy: null,
+    });
+  });
+
   it('carries impersonation through', () => {
     expect(
       describeActor({ ...userSession, impersonatedBy: 'admin-9' })
