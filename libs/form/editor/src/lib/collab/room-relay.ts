@@ -18,6 +18,8 @@ export const SYNC_TIMEOUT = 3000;
 
 const CLIENT_IDS_PER_PEER = 4;
 const FOCUS_LENGTH = 200;
+const NAME_LENGTH = 200;
+const IMAGE_LENGTH = 2048;
 const STATE_BYTES = 4 * 1024;
 
 const Payload = { Sync: 0, Awareness: 1 } as const;
@@ -47,10 +49,22 @@ const encode = (type: number, write: (encoder: encoding.Encoder) => void) => {
   return encoding.toUint8Array(encoder);
 };
 
-const readIdentity = (decoder: decoding.Decoder): Identity => {
+const readIdentity = (decoder: decoding.Decoder): Identity | undefined => {
   const { id, name, image } = JSON.parse(decoding.readVarString(decoder));
 
-  return image === undefined ? { id, name } : { id, name, image };
+  if (typeof id !== 'string' || !id || typeof name !== 'string') {
+    return undefined;
+  }
+
+  const identity = { id, name: name.slice(0, NAME_LENGTH) };
+
+  return (
+      typeof image === 'string' &&
+        image.length <= IMAGE_LENGTH &&
+        /^https?:\/\//i.test(image)
+    ) ?
+      { ...identity, image }
+    : identity;
 };
 
 export function createRoomRelay({
@@ -274,10 +288,11 @@ export function createRoomRelay({
 
         for (let i = 0; i < count; i++) {
           const id = decoding.readVarUint(decoder);
-          peers.set(id, {
-            identity: readIdentity(decoder),
-            clientIds: new Set(),
-          });
+          const identity = readIdentity(decoder);
+
+          if (identity) {
+            peers.set(id, { identity, clientIds: new Set() });
+          }
         }
 
         welcomed = true;
@@ -293,10 +308,13 @@ export function createRoomRelay({
       }
       case CollabFromServer.Joined: {
         const id = decoding.readVarUint(decoder);
-        peers.set(id, {
-          identity: readIdentity(decoder),
-          clientIds: new Set(),
-        });
+        const identity = readIdentity(decoder);
+
+        if (!identity) {
+          return;
+        }
+
+        peers.set(id, { identity, clientIds: new Set() });
 
         return greet(id);
       }

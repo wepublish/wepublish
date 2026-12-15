@@ -278,6 +278,29 @@ describe('createRoomRelay', () => {
     );
   });
 
+  it('ignores a peer the server names oddly, and keeps only a short name and a web image', async () => {
+    const server = createServer();
+    const a = await editor(server, ADA);
+    await editor(server, {
+      id: 'user-x',
+      name: { first: 'Mallory' },
+    } as unknown as Identity);
+    await editor(server, {
+      id: 'user-y',
+      name: 'Y'.repeat(500),
+      image: 'javascript:alert(1)',
+    });
+    await editor(server, { ...CY, image: 'https://example.com/c.png' });
+
+    await vi.waitFor(() => expect(remoteStates(a.awareness)).toHaveLength(2));
+    expect(remoteStates(a.awareness)).toEqual(
+      expect.arrayContaining([
+        { user: { id: 'user-y', name: 'Y'.repeat(200) }, focus: null },
+        { user: { ...CY, image: 'https://example.com/c.png' }, focus: null },
+      ])
+    );
+  });
+
   it('shows everyone in the room, also those who have not focused a field yet', async () => {
     const server = createServer();
     const a = await editor(server, ADA);

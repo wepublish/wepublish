@@ -92,6 +92,8 @@ socket, one per editor tab; see [gotchas-collab.md](gotchas-collab.md).
 without any error. The chart hard-codes `replicas: 1` with a `Recreate`
 strategy (a rolling update would briefly run two); scaling out needs a shared
 transport first. A deploy drops every connection, and the clients reconnect.
+The pod runs with a read-only root filesystem and no service account token:
+collab must not write to disk.
 
 **Idle timeouts.** The chart's `Ingress` gets ingress-nginx
 `proxy-read-timeout`/`proxy-send-timeout` of 3600 s (the default 60 s would cut

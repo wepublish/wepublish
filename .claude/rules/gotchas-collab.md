@@ -141,7 +141,9 @@ pass it off as someone else's. It can still drop, delay or replay old frames,
 and sees who is in which room.
 
 - **Each browser checks what peers send**, as the server used to: `user` is
-  the identity the server names for that peer, at most four client ids per
+  the identity the server names for that peer (a peer without string `id` and
+  `name` is ignored, the name cut to 200 characters, an `image` kept only as an
+  http(s) URL), at most four client ids per
   peer and never another's or our own, `focus` at most 200 characters, and the
   cursor sanitizer ([collab-cursor.ts](../../libs/form/editor/src/lib/collab/collab-cursor.ts)).
   Since Yjs 13.6 a cursor inside a nested text carries both `type` and
