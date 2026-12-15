@@ -239,6 +239,24 @@ export class UpdateSubscriptionPaymentMethodArgs {
 }
 
 @ArgsType()
+export class UpdateDeactivatedSubscriptionTermsArgs {
+  @Field()
+  subscriptionId!: string;
+
+  @Field({ nullable: true })
+  autoRenew?: boolean;
+
+  @Field({ nullable: true })
+  extendable?: boolean;
+
+  @Field(type => Int, {
+    nullable: true,
+    description: `What a month costs from the next renewal on, in cents.`,
+  })
+  monthlyAmount?: number;
+}
+
+@ArgsType()
 export class CancelPublicSubscriptionInput extends PickType(
   SubscriptionDeactivation,
   ['reason'] as const,

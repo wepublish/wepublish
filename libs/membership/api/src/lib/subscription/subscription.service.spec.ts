@@ -543,4 +543,121 @@ describe('SubscriptionService', () => {
       expect(prisma.subscription.updateMany).not.toHaveBeenCalled();
     });
   });
+
+  describe('updateDeactivatedSubscriptionTerms', () => {
+    const makePrisma = (
+      subscription: {
+        id: string;
+        deactivation: { id: string } | null;
+      } | null = {
+        id: 'sub-1',
+        deactivation: { id: 'deactivation-1' },
+      }
+    ) => ({
+      subscription: {
+        findUnique: vi.fn(async () => subscription),
+        updateMany: vi.fn(async () => ({ count: 1 })),
+      },
+      invoice: { update: vi.fn(), delete: vi.fn() },
+      subscriptionPeriod: { delete: vi.fn() },
+    });
+
+    const args = {
+      subscriptionId: 'sub-1',
+      autoRenew: true,
+      extendable: true,
+      monthlyAmount: 492,
+    };
+
+    it('sets the terms a restart would use', async () => {
+      const prisma = makePrisma();
+
+      await expect(
+        makeService(prisma).updateDeactivatedSubscriptionTerms(args)
+      ).resolves.toBe(true);
+      // only while it is still deactivated, so a restart made since is kept
+      expect(prisma.subscription.updateMany).toHaveBeenCalledWith({
+        where: { id: 'sub-1', deactivation: { isNot: null } },
+        data: { autoRenew: true, extendable: true, monthlyAmount: 492 },
+      });
+    });
+
+    it('changes only the terms given', async () => {
+      const prisma = makePrisma();
+
+      await makeService(prisma).updateDeactivatedSubscriptionTerms({
+        subscriptionId: 'sub-1',
+        autoRenew: false,
+      });
+
+      expect(prisma.subscription.updateMany).toHaveBeenCalledWith({
+        where: { id: 'sub-1', deactivation: { isNot: null } },
+        data: { autoRenew: false },
+      });
+    });
+
+    it('touches no invoice, period, renewal or payment provider', async () => {
+      const prisma = makePrisma();
+      const memberContext = {
+        handleSubscriptionChange: vi.fn(),
+        renewSubscriptionForUser: vi.fn(),
+        updateRemoteSubscription: vi.fn(),
+      };
+
+      await makeService(
+        prisma,
+        memberContext
+      ).updateDeactivatedSubscriptionTerms(args);
+
+      expect(memberContext.handleSubscriptionChange).not.toHaveBeenCalled();
+      expect(memberContext.renewSubscriptionForUser).not.toHaveBeenCalled();
+      expect(memberContext.updateRemoteSubscription).not.toHaveBeenCalled();
+      expect(prisma.invoice.update).not.toHaveBeenCalled();
+      expect(prisma.invoice.delete).not.toHaveBeenCalled();
+      expect(prisma.subscriptionPeriod.delete).not.toHaveBeenCalled();
+    });
+
+    // a running subscription goes through updateSubscription, which also
+    // tells the payment provider and renews
+    it('refuses a subscription that is not deactivated', async () => {
+      const prisma = makePrisma({ id: 'sub-1', deactivation: null });
+
+      await expect(
+        makeService(prisma).updateDeactivatedSubscriptionTerms(args)
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.subscription.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('refuses an unknown subscription', async () => {
+      const prisma = makePrisma(null);
+
+      await expect(
+        makeService(prisma).updateDeactivatedSubscriptionTerms(args)
+      ).rejects.toThrow(NotFoundException);
+      expect(prisma.subscription.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('refuses a call without any term', async () => {
+      const prisma = makePrisma();
+
+      await expect(
+        makeService(prisma).updateDeactivatedSubscriptionTerms({
+          subscriptionId: 'sub-1',
+        })
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.subscription.updateMany).not.toHaveBeenCalled();
+    });
+
+    it.each([-1, 1.5])('refuses the monthly amount %s', async monthlyAmount => {
+      const prisma = makePrisma();
+
+      await expect(
+        makeService(prisma).updateDeactivatedSubscriptionTerms({
+          subscriptionId: 'sub-1',
+          monthlyAmount,
+        })
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.subscription.updateMany).not.toHaveBeenCalled();
+    });
+  });
 });

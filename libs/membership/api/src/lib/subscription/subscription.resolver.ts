@@ -14,6 +14,7 @@ import {
   ImportPublicSubscriptionInput,
   PublicSubscription,
   PublicSubscriptionConnection,
+  UpdateDeactivatedSubscriptionTermsArgs,
   UpdateSubscriptionPaymentMethodArgs,
   SubscriptionDeactivation,
   SubscriptionListArgs,
@@ -136,6 +137,16 @@ export class PublicSubscriptionResolver {
     @Args() args: UpdateSubscriptionPaymentMethodArgs
   ) {
     return this.service.updateSubscriptionPaymentMethod(args);
+  }
+
+  @Permissions(CanCreateSubscription)
+  @Mutation(returns => Boolean, {
+    description: `Data correction: sets what a deactivated subscription renews with once it is restarted (auto-renewal, extendable, monthly amount) and changes nothing else. Only the terms given change. Never touches invoices, periods or the payment provider, and refuses a subscription that is not deactivated. Returns whether it changed the subscription.`,
+  })
+  public updateDeactivatedSubscriptionTerms(
+    @Args() args: UpdateDeactivatedSubscriptionTermsArgs
+  ) {
+    return this.service.updateDeactivatedSubscriptionTerms(args);
   }
 
   @Permissions(CanCreateSubscription)

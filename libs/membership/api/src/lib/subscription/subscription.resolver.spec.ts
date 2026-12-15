@@ -114,6 +114,51 @@ describe('PublicSubscriptionResolver', () => {
     });
   });
 
+  describe('updateDeactivatedSubscriptionTerms', () => {
+    const args = {
+      subscriptionId: 'sub-1',
+      autoRenew: true,
+      extendable: true,
+      monthlyAmount: 492,
+    };
+
+    it('sets the terms with the service', async () => {
+      const service = {
+        updateDeactivatedSubscriptionTerms: vi.fn().mockResolvedValue(true),
+      };
+      const resolver = new PublicSubscriptionResolver(
+        service as unknown as SubscriptionService,
+        null as any,
+        null as any,
+        null as any,
+        null as any,
+        null as any,
+        null as any,
+        null as any,
+        null as any,
+        null as any,
+        null as any
+      );
+
+      await expect(
+        resolver.updateDeactivatedSubscriptionTerms(args)
+      ).resolves.toBe(true);
+      expect(service.updateDeactivatedSubscriptionTerms).toHaveBeenCalledWith(
+        args
+      );
+    });
+
+    it('needs the permission to create subscriptions', () => {
+      expect(
+        Reflect.getMetadata(
+          PERMISSIONS_METADATA_KEY,
+          PublicSubscriptionResolver.prototype
+            .updateDeactivatedSubscriptionTerms
+        )
+      ).toEqual([CanCreateSubscription]);
+    });
+  });
+
   describe('canExtend', () => {
     const now = new Date('2026-10-20T12:00:00Z');
     const inDays = (days: number) =>

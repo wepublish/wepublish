@@ -4228,6 +4228,8 @@ export type Mutation = {
   updateCrowdfunding: Crowdfunding;
   /** Updates the current logged in user. */
   updateCurrentUser: SensitiveDataUser;
+  /** Data correction: sets what a deactivated subscription renews with once it is restarted (auto-renewal, extendable, monthly amount) and changes nothing else. Only the terms given change. Never touches invoices, periods or the payment provider, and refuses a subscription that is not deactivated. Returns whether it changed the subscription. */
+  updateDeactivatedSubscriptionTerms: Scalars['Boolean']['output'];
   /** Updates an existing discountCode. */
   updateDiscountCode: DiscountCode;
   /** Updates an existing document. */
@@ -5864,6 +5866,14 @@ export type MutationUpdateCurrentUserArgs = {
   firstName?: InputMaybe<Scalars['String']['input']>;
   flair?: InputMaybe<Scalars['String']['input']>;
   name?: InputMaybe<Scalars['String']['input']>;
+};
+
+
+export type MutationUpdateDeactivatedSubscriptionTermsArgs = {
+  autoRenew?: InputMaybe<Scalars['Boolean']['input']>;
+  extendable?: InputMaybe<Scalars['Boolean']['input']>;
+  monthlyAmount?: InputMaybe<Scalars['Int']['input']>;
+  subscriptionId: Scalars['String']['input'];
 };
 
 
