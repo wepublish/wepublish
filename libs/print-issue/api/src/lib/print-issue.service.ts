@@ -146,16 +146,6 @@ const CLEAR_RUN = {
   pendingRunByApiTokenId: null,
 };
 
-/** createMany in chunks: a run has ~1,300 rows, a large medium many more */
-export const RECIPIENT_CHUNK = 500;
-
-/**
- * How long the export may take to store its rows. Prisma's default of 5 s is
- * too short: ~4,200 recipients took 7.5 s on a review slot, and the export then
- * failed with "expired transaction".
- */
-export const EXPORT_TRANSACTION_TIMEOUT_MS = 120_000;
-
 const MIN_YEAR = 2000;
 const MAX_YEAR = 2100;
 
@@ -167,16 +157,6 @@ const fileBase = (
 
 /** «2027-01-15» → 2027 */
 const yearOf = (ymd: string) => Number(ymd.slice(0, 4));
-
-const chunked = <T>(items: T[], size: number): T[][] => {
-  const chunks: T[][] = [];
-
-  for (let i = 0; i < items.length; i += size) {
-    chunks.push(items.slice(i, i + size));
-  }
-
-  return chunks;
-};
 
 const newestDelivery = <T extends { batch: number }>(
   deliveries: T[]
@@ -450,34 +430,37 @@ export class PrintIssueService {
 
     const now = new Date();
 
-    await this.prisma.$transaction(
-      async tx => {
-        const deliveryId =
-          run.mode === 'replace' ?
-            await this.replaceDelivery(tx, run, actor, now)
-          : await this.createDelivery(tx, issue, run, actor);
+    await this.prisma.$transaction(async tx => {
+      const deliveryId =
+        run.mode === 'replace' ?
+          await this.replaceDelivery(tx, run, actor, now)
+        : await this.createDelivery(tx, issue, run, actor);
 
-        await this.storeRecipients(
-          tx,
-          id,
-          deliveryId,
-          run.batch,
-          run.recipients
+      const stored = await this.copyRecipients(
+        tx,
+        id,
+        deliveryId,
+        run.batch,
+        computedAt
+      );
+
+      if (stored !== run.recipients.length) {
+        throw new ConflictException(
+          'The list was computed again in the meantime; check the new one.'
         );
+      }
 
-        const { count } = await tx.printIssue.updateMany({
-          where: { id, pendingRunAt: computedAt },
-          data: CLEAR_RUN,
-        });
+      const { count } = await tx.printIssue.updateMany({
+        where: { id, pendingRunAt: computedAt },
+        data: CLEAR_RUN,
+      });
 
-        if (count !== 1) {
-          throw new ConflictException(
-            'The list was computed again in the meantime; check the new one.'
-          );
-        }
-      },
-      { timeout: EXPORT_TRANSACTION_TIMEOUT_MS }
-    );
+      if (count !== 1) {
+        throw new ConflictException(
+          'The list was computed again in the meantime; check the new one.'
+        );
+      }
+    });
 
     return this.findById(id);
   }
@@ -954,31 +937,43 @@ export class PrintIssueService {
     return deliveryId;
   }
 
-  private async storeRecipients(
+  /**
+   * Copies the rows of the stored run (`pendingRun.recipients`) into the
+   * recipient table in one statement, inside the database: a list of thousands
+   * of rows never travels to the API and back, and the export stays within
+   * prisma's default transaction time. Copies only the run computed at
+   * `computedAt`; returns how many rows it wrote.
+   */
+  private copyRecipients(
     tx: Prisma.TransactionClient,
     issueId: string,
     deliveryId: string,
     batch: number,
-    recipients: RecipientDraft[]
-  ) {
-    const rows = recipients.map((recipient, position) => ({
-      issueId,
-      deliveryId,
-      batch,
-      position,
-      ...recipient,
-      bexioPeriodFrom:
-        recipient.bexioPeriodFrom ?
-          ymdToDbDate(recipient.bexioPeriodFrom)
-        : null,
-      bexioPeriodTo:
-        recipient.bexioPeriodTo ? ymdToDbDate(recipient.bexioPeriodTo) : null,
-      snapshot: recipient.snapshot as unknown as Prisma.InputJsonValue,
-    }));
-
-    for (const chunk of chunked(rows, RECIPIENT_CHUNK)) {
-      await tx.printIssueRecipient.createMany({ data: chunk });
-    }
+    computedAt: Date
+  ): Promise<number> {
+    return tx.$executeRaw(Prisma.sql`
+      INSERT INTO "print.issue_recipients" (
+        "issueId", "deliveryId", "batch", "position",
+        "source", "reason", "copies",
+        "userId", "subscriptionId", "periodId",
+        "bexioInvoiceId", "bexioContactId", "bexioPeriodFrom", "bexioPeriodTo",
+        "snapshot"
+      )
+      SELECT
+        issue."id", ${deliveryId}, ${batch}, (item.n - 1)::int,
+        (item.r->>'source')::"PrintIssueRecipientSource",
+        (item.r->>'reason')::"PrintIssueRecipientReason",
+        (item.r->>'copies')::int,
+        item.r->>'userId', item.r->>'subscriptionId', item.r->>'periodId',
+        (item.r->>'bexioInvoiceId')::int,
+        (item.r->>'bexioContactId')::int,
+        (item.r->>'bexioPeriodFrom')::date,
+        (item.r->>'bexioPeriodTo')::date,
+        item.r->'snapshot'
+      FROM "print.issues" issue
+      CROSS JOIN LATERAL jsonb_array_elements(issue."pendingRun"->'recipients') WITH ORDINALITY AS item(r, n)
+      WHERE issue."id" = ${issueId} AND issue."pendingRunAt" = ${computedAt}
+    `);
   }
 
   private clearRun(
