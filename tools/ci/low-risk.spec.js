@@ -1,6 +1,12 @@
 const { execFileSync } = require('node:child_process');
-const { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } =
-  require('node:fs');
+const {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} = require('node:fs');
 const { tmpdir } = require('node:os');
 const { dirname, join } = require('node:path');
 const { blockers } = require('./low-risk');
@@ -35,6 +41,23 @@ const blockersFor = files => {
   Object.entries(files).forEach(([path, content]) => write(path, content));
   commit();
   return blockers('main...feature', repo);
+};
+
+const outputFor = files => {
+  Object.entries(files).forEach(([path, content]) => write(path, content));
+  commit();
+  const output = join(repo, '.git', 'output');
+  execFileSync(
+    process.execPath,
+    [join(__dirname, 'low-risk.js'), 'main...feature'],
+    {
+      cwd: repo,
+      stdio: 'pipe',
+      env: { ...process.env, GITHUB_OUTPUT: output },
+    }
+  );
+
+  return readFileSync(output, 'utf8');
 };
 
 beforeEach(() => {
@@ -100,6 +123,11 @@ describe('low-risk', () => {
     'const a = process.env.SECRET;',
     'const a = window.name;',
     "background: url('https://example.com/a.png');",
+    'background: url(//example.com/a.png);',
+    "background: url( '//example.com/a.png');",
+    '<img src="//example.com/a.png" />',
+    '<img src={`//${host}/a.png`} />',
+    '<img src="\\\\example.com/a.png" />',
     'fetch(target);',
   ])('keeps a changed line with %s for a person', line => {
     expect(blockersFor({ [TEASER]: `${STYLE}${line}\n` })).toEqual([
@@ -208,6 +236,39 @@ describe('low-risk', () => {
     git('checkout', '-q', 'feature');
 
     expect(blockersFor({ [TEASER]: STYLE.replace('red', 'blue') })).toEqual([]);
+  });
+
+  it.each([
+    'const a = 1; // the gap',
+    '// the gap',
+    'const a = b(/* the gap */);',
+  ])('does not mistake the comment in %s for a link', line => {
+    expect(blockersFor({ [TEASER]: `${STYLE}${line}\n` })).toEqual([]);
+  });
+
+  it('tells the workflow nothing when only low-risk files change', () => {
+    expect(outputFor({ [TEASER]: STYLE.replace('red', 'blue') })).toBe(
+      'blocker=\n'
+    );
+  });
+
+  it('tells the workflow the first file a person has to check', () => {
+    expect(outputFor({ 'package.json': '{}\n' })).toBe('blocker=package.json\n');
+  });
+
+  it.each(['\n', '\r\n', '`', ' ', '\t', '`\n` '])(
+    'still blocks when the first file is named %j',
+    name => {
+      expect(outputFor({ [name]: 'x\n', 'package.json': '{}\n' })).toMatch(
+        /^blocker=\S.*\n$/
+      );
+    }
+  );
+
+  it('keeps a file name from writing a second output', () => {
+    expect(
+      outputFor({ 'a\nblocker=': 'x\n' }).trimEnd().split('\n')
+    ).toHaveLength(1);
   });
 
   it('never calls an empty diff low risk', () => {

@@ -15,7 +15,7 @@ const VISUAL_FILE = new RegExp(
 const SENSITIVE_PATH =
   /auth(?!or)|login|password|session|permission|role|payment|checkout|invoice|subscri|membership|paywall|consent|user|secret|api|(^|\/)(_app|_document|__root|app|router|server|middleware|proxy)\./i;
 const SENSITIVE_CODE =
-  /innerHTML|srcDoc|sanitize|<script|<iframe|foreignObject|javascript:|\bon[a-z]+\s*=|\beval\(|new Function|\bfetch\(|axios|XMLHttpRequest|sendBeacon|WebSocket|postMessage|process\.env|import\.meta|localStorage|sessionStorage|cookie|\b(window|document|globalThis)\.\w|use(Lazy|Suspense)?(Query|Mutation)|\bgql\b|getServerSideProps|getStaticProps|require\(|import\(|\.(spec|test)(\.[jt]sx?)?['"]|https?:\/\/(?!www\.w3\.org\/)/i;
+  /innerHTML|srcDoc|sanitize|<script|<iframe|foreignObject|javascript:|\bon[a-z]+\s*=|\beval\(|new Function|\bfetch\(|axios|XMLHttpRequest|sendBeacon|WebSocket|postMessage|process\.env|import\.meta|localStorage|sessionStorage|cookie|\b(window|document|globalThis)\.\w|use(Lazy|Suspense)?(Query|Mutation)|\bgql\b|getServerSideProps|getStaticProps|require\(|import\(|\.(spec|test)(\.[jt]sx?)?['"]|https?:\/\/(?!www\.w3\.org\/)|['"`(=]\s*[/\\]{2}[\w[$]/i;
 
 const REGULAR_FILE = ['100644', '000000'];
 
@@ -71,10 +71,15 @@ module.exports = { blockers };
 
 if (require.main === module) {
   const found = blockers(process.argv[2]);
+  const blocker =
+    found.length ?
+      found[0].replace(/[`\r\n]/g, '').trim().slice(0, 200) ||
+      'a file with an unusual name'
+    : '';
 
   console.log(found.join('\n') || 'Only low-risk files changed.');
   appendFileSync(
     process.env.GITHUB_OUTPUT || '/dev/stdout',
-    `blocker=${(found[0] || '').replace(/[`\r\n]/g, '').slice(0, 200)}\n`
+    `blocker=${blocker}\n`
   );
 }
