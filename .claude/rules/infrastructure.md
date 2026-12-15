@@ -29,15 +29,20 @@ paths:
 - **Auto review** (`auto-review.yml`): Claude reviews a PR to `master` from a
   branch in this repo once someone turns on auto-merge, and again on each push
   while it stays on; earlier pushes cost no tokens. It keeps one comment up to
-  date and approves only if
+  date, with a fix for each problem, and approves only if
   [tools/ci/low-risk.js](../../tools/ci/low-risk.js) finds no sensitive path or
   code **and** Claude calls the change low risk (looks, wording, translations,
   or tests that lose no check) and fine. GitHub's auto-merge then merges. What
-  the script stops gets a deep review on Opus, with a "Look here first" list
-  for the reviewer, a second Claude that checks only security against the rules
-  in its prompt (component login, storage, responses, hashing, …), and a lookup
-  of the packages it adds in GitHub's vulnerability database; the rest runs on
-  Sonnet. The grade (A+ to F) is computed from the worst problem's severity,
+  the script stops is reviewed by Claude Ship's Code Review, which runs outside
+  this repo: someone comments `@claude review` before turning on auto-merge, the
+  job waits for its check run and shows the result. On top of that the job runs
+  a second Claude on Opus that checks only security, with a "Look here first"
+  list for the reviewer, and a lookup of the packages the PR adds in GitHub's
+  vulnerability database. Only what the script lets through gets the job's own
+  review, on Sonnet. [REVIEW.md](../../REVIEW.md) holds the review and security
+  rules for Code Review, `/code-review` and the security check; the first two
+  read it from `master` only. `claude.yml` ignores Ship's own comment commands.
+  The grade (A+ to F) is computed from the worst problem's severity,
   security included, and does not decide the approval. Approving needs the repo
   variable `AUTO_APPROVE=true`; keep that off unless branch protection
   dismisses stale approvals, or an approval outlives the next push. It runs on

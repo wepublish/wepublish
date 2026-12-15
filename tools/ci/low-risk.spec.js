@@ -101,6 +101,7 @@ describe('low-risk', () => {
     'package.json',
     'pnpm-lock.yaml',
     'CLAUDE.md',
+    'REVIEW.md',
     'apps/tsri/next.config.js',
     'apps/tsri/pages/_app.tsx',
     'apps/tsri/pages/api/revalidate.tsx',
