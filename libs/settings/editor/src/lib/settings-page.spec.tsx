@@ -32,7 +32,6 @@ const storedSettings: Record<SettingName, unknown> = {
   [SettingName.EmailQualityEvidenceWarnAfterDays]: 14,
   [SettingName.EmailQualityMinMailsForUnresponsive]: 1,
   [SettingName.EmailQualityUnresponsiveAfterDays]: 180,
-  [SettingName.FeedPaywalledContent]: 'lead',
   [SettingName.LoginCodeEnabled]: false,
   [SettingName.LoginCodeMaxUses]: 5,
   [SettingName.LoginCodeSecondFactor]: 'none',
@@ -316,7 +315,6 @@ describe('SettingList', () => {
       'settingList.subscriptionPlans',
       'settingList.peering',
       'settingList.emailQuality',
-      'settingList.feeds',
       'settingList.publicApi',
     ].map(region);
 
@@ -505,31 +503,101 @@ describe('SettingList', () => {
     expect(sent).toEqual([SettingName.NewArticlePaywall]);
   });
 
-  it('saves the email quality and the feed settings', async () => {
+  it('saves the email quality settings', async () => {
     const { sent, mocks } = updateMocks({
       [SettingName.EmailQualityUnresponsiveAfterDays]: 90,
-      [SettingName.FeedPaywalledContent]: 'full',
     });
     const { user } = renderSettings({ mocks });
 
     await loaded();
     await retype(user, 'settingList.emailQualityUnresponsiveAfterDays', '90');
+    await confirmSave(user);
+
+    expect(await screen.findByText('toast.updatedSuccess')).toBeInTheDocument();
+    expect(sent).toEqual([SettingName.EmailQualityUnresponsiveAfterDays]);
+  });
+
+  it('offers no choice of what the feeds carry', async () => {
+    renderSettings();
+
+    await loaded();
+
+    expect(
+      screen.queryByRole('region', { name: 'settingList.feeds' })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(startsWith('settingList.feedPaywalledContent'))
+    ).not.toBeInTheDocument();
+  });
+
+  it('keeps the login code settings with the other login settings', async () => {
+    renderSettings();
+
+    await loaded();
+
+    const login = formSectionOf('settingList.login');
+
+    expect(
+      login.getByRole('checkbox', {
+        name: startsWith('settingList.loginCodeEnabled'),
+      })
+    ).not.toBeChecked();
+    expect(
+      login.getByLabelText(startsWith('settingList.loginCodeMaxUses'), {
+        selector: 'input',
+      })
+    ).toHaveValue(5);
+    expect(
+      login.getByLabelText(startsWith('settingList.loginCodeValidDays'), {
+        selector: 'input',
+      })
+    ).toHaveValue(90);
+    expect(
+      login.getByRole('combobox', {
+        name: startsWith('settingList.loginCodeSecondFactor'),
+      })
+    ).toHaveTextContent('settingList.loginCodeSecondFactorOptions.none');
+    expect(
+      login.getByLabelText(startsWith('settingList.placeholderEmailPatterns'), {
+        selector: 'input',
+      })
+    ).toHaveValue('');
+  });
+
+  it('saves the login code settings', async () => {
+    const { sent, mocks } = updateMocks({
+      [SettingName.LoginCodeEnabled]: true,
+      [SettingName.LoginCodeMaxUses]: 3,
+      [SettingName.LoginCodeSecondFactor]: 'postalCode',
+      [SettingName.PlaceholderEmailPatterns]: '@placeholder.example.org',
+    });
+    const { user } = renderSettings({ mocks });
+
+    await loaded();
+    await user.click(checkbox('settingList.loginCodeEnabled'));
+    await retype(user, 'settingList.loginCodeMaxUses', '3');
     await user.click(
       screen.getByRole('combobox', {
-        name: startsWith('settingList.feedPaywalledContent'),
+        name: startsWith('settingList.loginCodeSecondFactor'),
       })
     );
     await user.click(
       await screen.findByRole('option', {
-        name: 'settingList.feedPaywalledContentChoice.full',
+        name: 'settingList.loginCodeSecondFactorOptions.postalCode',
       })
+    );
+    await user.type(
+      getFieldByLabel(startsWith('settingList.placeholderEmailPatterns')),
+      '@placeholder.example.org'
     );
     await confirmSave(user);
 
     expect(await screen.findByText('toast.updatedSuccess')).toBeInTheDocument();
     expect([...sent].sort()).toEqual([
-      SettingName.EmailQualityUnresponsiveAfterDays,
-      SettingName.FeedPaywalledContent,
+      SettingName.LoginCodeEnabled,
+      SettingName.LoginCodeMaxUses,
+      SettingName.LoginCodeSecondFactor,
+      SettingName.PlaceholderEmailPatterns,
     ]);
   });
 

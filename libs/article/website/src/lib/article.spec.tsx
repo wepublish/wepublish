@@ -12,7 +12,6 @@ import {
   mockTitleBlock,
   renderWithProviders,
 } from '@wepublish/mocks/website';
-import { FullArticleFragment } from '@wepublish/website/api';
 import { BuilderArticleProps } from '@wepublish/website/builder';
 import { t } from 'i18next';
 import { Article, ArticleWrapper } from './article';
@@ -212,9 +211,10 @@ describe('Article', () => {
   });
 });
 
-// The paywall hides blocks by position. On TanStack the JSON-LD of ArticleSEO
-// is a <script> inside the wrapper (no next/head to move it into <head>): it
-// must not count as a block, or one block fewer stays visible.
+// The paywall hides blocks by position, so anything else a direct child of the
+// wrapper can be must not count: scripts (ArticleSEO's JSON-LD and a Bildwurf
+// block's script stay in the body on TanStack) and emotion's inline <style> tags when a tenant does not
+// extract them into <head>.
 describe('ArticleWrapper paywall', () => {
   const wrapperRules = (container: HTMLElement) => {
     const classes = [...(container.firstElementChild as HTMLElement).classList];
@@ -226,28 +226,35 @@ describe('ArticleWrapper paywall', () => {
     );
   };
 
-  it('hides the blocks after the cut, not counting scripts', () => {
+  it('hides the blocks after the cut, not counting scripts and styles', () => {
     const { container } = renderWithProviders(
-      <ArticleWrapper hideContent hideContentAfter={4}>
+      <ArticleWrapper
+        hideContent
+        hideContentAfter={4}
+      >
         <script type="application/ld+json">{'{}'}</script>
         <div>1</div>
       </ArticleWrapper>
     );
 
     expect(wrapperRules(container).join(' ')).toMatch(
-      /:nth-child\(n \+ 5 of :not\(script\)\)[^{]*\{display:none/
+      /:nth-child\(n \+ 5 of :not\(script, ?style\)\)[^{]*\{display:none/
     );
   });
 
-  it('fades out the last visible block, not counting scripts', () => {
+  it('fades out the last visible block, not counting scripts and styles', () => {
     const { container } = renderWithProviders(
-      <ArticleWrapper hideContent hideContentAfter={4} fadeout>
+      <ArticleWrapper
+        hideContent
+        hideContentAfter={4}
+        fadeout
+      >
         <div>1</div>
       </ArticleWrapper>
     );
 
     expect(wrapperRules(container).join(' ')).toMatch(
-      /:nth-child\(4 of :not\(script\)\)/
+      /:nth-child\(4 of :not\(script, ?style\)\)/
     );
   });
 });

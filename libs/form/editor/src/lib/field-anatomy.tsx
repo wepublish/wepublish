@@ -5,6 +5,8 @@ import { InfoTooltip } from '@wepublish/ui/editor';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { FieldPresence } from './collab/field-presence';
+
 export type FieldAnatomy = {
   label: ReactNode;
   notchLabel: ReactNode;
@@ -64,9 +66,11 @@ export function FieldDescription({ description }: { description: ReactNode }) {
 export function FieldLabel({
   field,
   textId,
+  nested = false,
 }: {
   field: FieldPresentation;
   textId?: string;
+  nested?: boolean;
 }) {
   const text = (
     <>
@@ -79,6 +83,10 @@ export function FieldLabel({
     <>
       {textId === undefined ? text : <span id={textId}>{text}</span>}
       <FieldDescription description={field.description} />
+      <FieldPresence
+        path={field.name}
+        nested={nested}
+      />
     </>
   );
 }
@@ -99,6 +107,7 @@ export function fieldAnatomy(field: FieldPresentation): FieldAnatomy {
               <NotchSpacer />
             </>
           : null}
+          <FieldPresence path={field.name} />
         </>
       ),
     ariaLabel: accessibleLabel(field),

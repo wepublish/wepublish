@@ -19,7 +19,16 @@ export type BexioContact = {
   country_id: number | null;
   mail: string | null;
   remarks: string | null;
+  /** the ids of its contact groups, comma separated */
+  contact_group_ids?: string | null;
 };
+
+/** The ids of the contact groups a contact is in. */
+export const contactGroupIds = (contact: BexioContact): number[] =>
+  (contact.contact_group_ids ?? '')
+    .split(',')
+    .map(id => Number(id.trim()))
+    .filter(id => Number.isInteger(id) && id > 0);
 
 export type Lookups = {
   countries: Map<number, string>;
@@ -36,8 +45,9 @@ const personName = (contact: BexioContact) =>
 
 /**
  * The CSV row of one recipient: the address of `contact`, the kind's label
- * (with the issue for single copies), the period and, when someone else pays,
- * who that is.
+ * (with the issue for single copies), the period — or, for a contact linked to
+ * a payer of a contact group, the invoice that keeps it listed or that the
+ * link alone does — and, when someone else pays, who that is.
  */
 export function contactToRow(
   contact: BexioContact,
@@ -50,6 +60,10 @@ export function contactToRow(
   const { invoice, kind, copies, period, issue, owed } = order;
   const notes = [
     period && `Zeitraum ${formatDe(period.from)}–${formatDe(period.to)}`,
+    kind.refersTo === 'group' && 'über Kontaktverknüpfung',
+    kind.refersTo === 'groupInvoice' &&
+      invoice &&
+      `Rechnung ${invoice.document_nr ?? invoice.id}`,
     payer && payer.id !== contact.id && `bezahlt von ${personName(payer)}`,
   ].filter(Boolean);
 
@@ -79,7 +93,10 @@ export function contactToRow(
     aboTyp: issue ? `${kind.label} ${issue}` : kind.label,
     zahlungsstatus:
       owed ? restexemplar(owed.delivered, owed.entitled, owed.countsAs) : '',
-    beginn: formatDe(period?.from ?? invoice.is_valid_from.slice(0, 10)),
+    beginn:
+      period ? formatDe(period.from)
+      : invoice ? formatDe(invoice.is_valid_from.slice(0, 10))
+      : '',
     email: text(contact.mail),
     hinweis: notes.join(' · '),
   };

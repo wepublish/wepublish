@@ -6,7 +6,11 @@ export type {
 } from './lib/bind-component';
 export { getChangedEntries, getChangedValues } from './lib/changed-values';
 export type { ChangedEntry } from './lib/changed-values';
-export { clearedValue, isRequired } from './lib/cleared-value';
+export {
+  clearedValue,
+  clearedValueOver,
+  isRequired,
+} from './lib/cleared-value';
 export type {
   AnyComponent,
   ComponentAt,
@@ -20,6 +24,7 @@ export type { CrossFieldOptions, CrossFieldValue } from './lib/cross-field';
 export type { FormErrorEntry } from './lib/error-entries';
 export { formErrorKeys } from './lib/error-keys';
 export { fieldOptions } from './lib/field-info';
+export { formLeafPaths } from './lib/form-leaf-paths';
 export type { FieldInfo, FieldOption, OptionValue } from './lib/field-info';
 export type { FieldPresentation } from './lib/field-presentation';
 export type { FieldOptionItem } from './lib/field-text';
@@ -39,6 +44,7 @@ export type {
   SubmitContext,
   Translate,
 } from './lib/form-types';
+export { SUBMIT_CANCELLED } from './lib/form-types';
 export { resolveKind, withKind } from './lib/kind';
 export type { KindMark, ResolvedKind } from './lib/kind';
 export { LoadState } from './lib/load-state';
@@ -88,6 +94,7 @@ export type {
   ScopePath,
   TopLevelKey,
 } from './lib/path-types';
+export { isSameValue } from './lib/same-value';
 export { schemaAt, topLevelKeys } from './lib/schema-at';
 export type { BranchChoice } from './lib/schema-at';
 export type { FormFieldError } from './lib/schema-resolver';

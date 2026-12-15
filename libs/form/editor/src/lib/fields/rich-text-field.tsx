@@ -1,20 +1,17 @@
 import { Box, FormControl, FormHelperText, FormLabel } from '@mui/material';
 import { useField } from '@wepublish/form/core';
-import type {
-  RichtextElements,
-  RichtextJSONDocument,
-} from '@wepublish/richtext';
+import type { RichtextJSONDocument } from '@wepublish/richtext';
 import { RichTextBlock } from '@wepublish/ui/editor';
 import { equals } from 'ramda';
-import { useState, type FocusEvent } from 'react';
+import { useContext, useEffect, useState, type FocusEvent } from 'react';
+import * as Y from 'yjs';
 
+import { CollabContext, useSharedLeaf } from '../collab/collab-context';
+import { peerColor } from '../collab/peer-color';
+import { isEmptyDocument } from '../collab/rich-value';
 import { fieldAnatomy } from '../field-anatomy';
 
-const isBlankParagraph = (node: RichtextElements) =>
-  node.type === 'paragraph' && !node.content?.length;
-
-const isEmptyDocument = (document: RichtextJSONDocument) =>
-  (document.content ?? []).every(isBlankParagraph);
+const EDITOR = { editor: true } as const;
 
 const staysInside = (event: FocusEvent<HTMLElement>) =>
   event.relatedTarget instanceof Node &&
@@ -32,6 +29,26 @@ export function RichTextField() {
       undefined
     : labelId;
   const value = field.value ?? null;
+  const collab = useContext(CollabContext);
+  const shared = useSharedLeaf(field.name);
+  const fragment = shared instanceof Y.XmlFragment ? shared : null;
+  const registry = collab === null ? null : collab.registry;
+  const awareness = collab === null ? null : collab.awareness;
+  const path = field.name;
+
+  useEffect(() => {
+    if (fragment === null || registry === null) {
+      return;
+    }
+
+    registry.set(path, EDITOR);
+
+    return () => {
+      if (registry.get(path) === EDITOR) {
+        registry.delete(path);
+      }
+    };
+  }, [fragment, registry, path]);
 
   const change = (document: RichtextJSONDocument | null | undefined) => {
     const next =
@@ -78,7 +95,14 @@ export function RichTextField() {
         }}
       >
         <RichTextBlock
-          value={equals(value, emitted) ? undefined : value}
+          value={
+            fragment !== null || equals(value, emitted) ? undefined : value
+          }
+          collaboration={
+            fragment === null || awareness === null ?
+              undefined
+            : { fragment, awareness, colorOf: peerColor }
+          }
           disabled={field.disabled || field.readOnly}
           aria-label={anatomy.ariaLabel}
           aria-labelledby={labelledBy}

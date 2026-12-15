@@ -90,7 +90,7 @@ export const userCreateSchema = userSchema.extend({
   password: z
     .string()
     .min(12, { error: 'errorMessages.passwordTooShortErrorMessage' })
-    .meta({ label: 'userCreateOrEditView.password' }),
+    .meta({ label: 'userCreateOrEditView.password', secret: true }),
 });
 
 export type UserFormValues = FormValues<typeof userSchema>;

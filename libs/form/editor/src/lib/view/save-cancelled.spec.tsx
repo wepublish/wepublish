@@ -16,7 +16,12 @@ const demoView = formView(schema, {
   sections: [{ title: 'demo.details', fields: ['name'] }],
 });
 
-function CreateView({ save }: { save: () => Promise<string | undefined> }) {
+type Save = (
+  values: unknown,
+  context: { changedKeys: readonly string[] }
+) => Promise<string | undefined>;
+
+function CreateView({ save }: { save: Save }) {
   const demo = useCreateForm(demoView, { title: 'demo.titleCreate', save });
 
   return <FormPage controller={demo} />;
@@ -40,6 +45,29 @@ describe('cancelSave', () => {
     expect(screen.queryByText('form.errors.server')).not.toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(getFieldByLabel('demo.name*')).toHaveValue('Konzert');
+  });
+
+  it('keeps the cancelled change pending for the next save', async () => {
+    const changedKeys: unknown[] = [];
+    const save = vi.fn(
+      async (_: unknown, context: { changedKeys: readonly string[] }) => {
+        changedKeys.push(context.changedKeys);
+
+        return changedKeys.length === 1 ? cancelSave() : undefined;
+      }
+    );
+    const { user } = renderFormRoutes(
+      { '/demo/create': <CreateView save={save} /> },
+      { route: '/demo/create' }
+    );
+
+    await user.type(getFieldByLabel('demo.name*'), 'Konzert');
+    await user.click(screen.getByTestId('saveButton'));
+    await waitFor(() => expect(screen.getByTestId('saveButton')).toBeEnabled());
+    await user.click(screen.getByTestId('saveButton'));
+
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+    expect(changedKeys).toEqual([['name'], ['name']]);
   });
 
   it('still reports any other error', async () => {

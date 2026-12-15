@@ -1,9 +1,27 @@
-import { fieldMeta, fieldOptions, resolveKind } from '@wepublish/form/core';
+import {
+  fieldMeta,
+  fieldOptions,
+  formLeafPaths,
+  resolveKind,
+} from '@wepublish/form/core';
 import { z } from 'zod/v4';
 
 import { formFields } from './form-fields';
 
 describe('formFields', () => {
+  it('marks secrets so collaboration never syncs them', () => {
+    const schema = z.object({
+      name: z.string(),
+      apiKey: formFields.secret().meta({ label: 'demo.apiKey' }),
+    });
+
+    expect(fieldMeta(schema.shape.apiKey)).toMatchObject({
+      label: 'demo.apiKey',
+      secret: true,
+    });
+    expect(formLeafPaths(schema)).toEqual(['name']);
+  });
+
   it('marks a multi-line text that keeps its kind through checks, wrappers and meta', () => {
     const html = formFields
       .textarea()

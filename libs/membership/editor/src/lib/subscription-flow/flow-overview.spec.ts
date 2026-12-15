@@ -343,7 +343,7 @@ describe('flowWarnings', () => {
     ).toEqual(['subscriptionFlow.overview.warnings.matchesNothing']);
   });
 
-  it('still warns about a plan\'s flow without a payment method, whatever it says about legacy', () => {
+  it("still warns about a plan's flow without a payment method, whatever it says about legacy", () => {
     expect(
       flowWarnings(planFlow({ paymentMethods: [], legacy: [true] }), translate)
     ).toEqual(['subscriptionFlow.overview.warnings.matchesNothing']);

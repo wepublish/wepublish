@@ -33,8 +33,11 @@ describe('ZwoelfMemberPlanPicker', () => {
 
   // On desktop «Nummer ZWÖLF» gets a line of its own (ZwoelfPlanName); the
   // plan keeps its full name for the radio and its label.
-  it('lays out a supporter plan\'s name in two parts, keeping its full name for the radio', () => {
-    const nummerZwoelf = mockMemberPlan({ name: 'Nummer ZWÖLF - Fankurve', tags: ['supporter'] });
+  it("lays out a supporter plan's name in two parts, keeping its full name for the radio", () => {
+    const nummerZwoelf = mockMemberPlan({
+      name: 'Nummer ZWÖLF - Fankurve',
+      tags: ['supporter'],
+    });
     renderWithProviders(
       <ZwoelfMemberPlanPicker
         memberPlans={[basic, nummerZwoelf]}
@@ -48,7 +51,9 @@ describe('ZwoelfMemberPlanPicker', () => {
 
     expect(within(group).getByText('Nummer ZWÖLF')).toBeInTheDocument();
     expect(within(group).getByText('Fankurve')).toBeInTheDocument();
-    expect(within(group).getByLabelText('Nummer ZWÖLF - Fankurve', { exact: false })).toBeChecked();
+    expect(
+      within(group).getByLabelText('Nummer ZWÖLF - Fankurve', { exact: false })
+    ).toBeChecked();
   });
 
   it('groups the supporter plans under their own title and description', () => {

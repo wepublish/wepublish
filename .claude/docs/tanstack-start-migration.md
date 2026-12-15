@@ -377,6 +377,13 @@ React 19 hoists metadata but does not deduplicate, and the **first** wins
 default title: either a route's `head()` sets it, or an SEO component does —
 never both.
 
+JSON-LD is the exception: React does not hoist an inline `<script>`, so the
+`Head` shim drops the SEO components' `ld+json` script and the route's `head()`
+emits it instead, read back from the Apollo cache (`tanstack/routes/json-ld.ts`).
+The factories do this already; a route with its own loader that renders a page,
+article, event or tag needs `head: pageJsonLdHead({ slug })` (or the matching
+`*JsonLd` helper) with exactly the loader's variables, or it ships no JSON-LD.
+
 ### 6.10 Spurious 307 on first load
 
 A zod `.default()` in `validateSearch` makes TanStack canonicalise the URL and

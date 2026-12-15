@@ -1953,7 +1953,7 @@ export type GiftCode = HasMemberPlanLc & {
   buyerId?: Maybe<Scalars['String']['output']>;
   canceledAt?: Maybe<Scalars['DateTime']['output']>;
   cancellationReason?: Maybe<GiftCodeCancellationReason>;
-  /** Only visible to admins and to the buyer of an issued, uncanceled code whose purchase is paid. */
+  /** Only visible to admins and to the buyer of an issued, uncanceled code whose purchase is paid, or whose offer issues codes before payment. */
   code?: Maybe<Scalars['String']['output']>;
   createdAt: Scalars['DateTime']['output'];
   /** The admin who created the code. Only visible to admins. */
@@ -1969,6 +1969,8 @@ export type GiftCode = HasMemberPlanLc & {
   offerId: Scalars['String']['output'];
   /** Whether the invoice of the purchase is paid. Null for codes created by an admin. */
   paid?: Maybe<Scalars['Boolean']['output']>;
+  /** The payment method the purchase was last paid with. Null for codes created by an admin. */
+  paymentMethod?: Maybe<PaymentMethod>;
   periodicity: PaymentPeriodicity;
   recipientName?: Maybe<Scalars['String']['output']>;
   redeemedAt?: Maybe<Scalars['DateTime']['output']>;
@@ -2009,13 +2011,20 @@ export type GiftCodeOffer = HasImage & HasMemberPlanLc & {
   autoRenew: Scalars['Boolean']['output'];
   createdAt: Scalars['DateTime']['output'];
   description?: Maybe<Scalars['RichText']['output']>;
+  failPage?: Maybe<Page>;
+  /** Page the buyer lands on when the payment failed. None, the profile. */
+  failPageId?: Maybe<Scalars['String']['output']>;
   id: Scalars['String']['output'];
   image?: Maybe<Image>;
   imageID?: Maybe<Scalars['String']['output']>;
+  /** Whether codes are issued and mailed at the order instead of once paid. */
+  issueBeforePayment: Scalars['Boolean']['output'];
   memberPlan: MemberPlan;
   memberPlanId: Scalars['String']['output'];
   modifiedAt: Scalars['DateTime']['output'];
   name: Scalars['String']['output'];
+  /** Mail template sent to the buyer at the order, before any payment. None, no mail. */
+  orderMailTemplateId?: Maybe<Scalars['String']['output']>;
   /** The payment methods configured on this offer. */
   paymentMethodIds: Array<Scalars['String']['output']>;
   /** The payment methods a buyer can use for this offer. */
@@ -2025,12 +2034,17 @@ export type GiftCodeOffer = HasImage & HasMemberPlanLc & {
   price: Scalars['Int']['output'];
   /** Mail template sent to the buyer once the code is issued. None, no mail. */
   purchaseMailTemplateId?: Maybe<Scalars['String']['output']>;
+  /** Whether codes can be redeemed before the purchase is paid. */
+  redeemBeforePayment: Scalars['Boolean']['output'];
   /** Mail template sent to the reader who redeemed a code. None, no mail. */
   redemptionMailTemplateId?: Maybe<Scalars['String']['output']>;
   redemptionWindowMonths?: Maybe<Scalars['Int']['output']>;
   /** The payment method of subscriptions that renew automatically. */
   renewalPaymentMethod?: Maybe<PaymentMethod>;
   renewalPaymentMethodId?: Maybe<Scalars['String']['output']>;
+  successPage?: Maybe<Page>;
+  /** Page the buyer lands on after paying. None, the profile. */
+  successPageId?: Maybe<Scalars['String']['output']>;
 };
 
 export type GiftCodeOfferFilter = {
@@ -3791,6 +3805,8 @@ export type Mutation = {
   cancelGiftCode: GiftCode;
   /** Stop a running send job. Unsent recipients stay open and can be continued. */
   cancelMailSendJob: MailSendJobModel;
+  /** Cancels an unpaid gift code the current user bought, together with its order. */
+  cancelMyGiftCode: GiftCode;
   /** Cancels a subscription. */
   cancelSubscription: PublicSubscription;
   /** Cancels a pending payment method change; the subscription keeps its current payment method. */
@@ -4380,6 +4396,11 @@ export type MutationCancelMailSendJobArgs = {
 };
 
 
+export type MutationCancelMyGiftCodeArgs = {
+  id: Scalars['String']['input'];
+};
+
+
 export type MutationCancelSubscriptionArgs = {
   id: Scalars['String']['input'];
   reason: SubscriptionDeactivationReason;
@@ -4611,16 +4632,21 @@ export type MutationCreateGiftCodeOfferArgs = {
   allowDiscountCodes?: InputMaybe<Scalars['Boolean']['input']>;
   autoRenew?: InputMaybe<Scalars['Boolean']['input']>;
   description?: InputMaybe<Scalars['RichText']['input']>;
+  failPageId?: InputMaybe<Scalars['String']['input']>;
   imageID?: InputMaybe<Scalars['String']['input']>;
+  issueBeforePayment?: InputMaybe<Scalars['Boolean']['input']>;
   memberPlanId: Scalars['String']['input'];
   name: Scalars['String']['input'];
+  orderMailTemplateId?: InputMaybe<Scalars['String']['input']>;
   paymentMethodIds: Array<Scalars['String']['input']>;
   periodicity: PaymentPeriodicity;
   price: Scalars['Int']['input'];
   purchaseMailTemplateId?: InputMaybe<Scalars['String']['input']>;
+  redeemBeforePayment?: InputMaybe<Scalars['Boolean']['input']>;
   redemptionMailTemplateId?: InputMaybe<Scalars['String']['input']>;
   redemptionWindowMonths?: InputMaybe<Scalars['Int']['input']>;
   renewalPaymentMethodId?: InputMaybe<Scalars['String']['input']>;
+  successPageId?: InputMaybe<Scalars['String']['input']>;
 };
 
 
@@ -4801,6 +4827,7 @@ export type MutationCreatePaymentProviderSettingArgs = {
   bexio_invoiceMailByWePublish?: InputMaybe<Scalars['Boolean']['input']>;
   bexio_invoiceMailSubjectNewMembership?: InputMaybe<Scalars['String']['input']>;
   bexio_invoiceMailSubjectRenewalMembership?: InputMaybe<Scalars['String']['input']>;
+  bexio_invoiceTemplateAbroad?: InputMaybe<Scalars['String']['input']>;
   bexio_invoiceTemplateNewMembership?: InputMaybe<Scalars['String']['input']>;
   bexio_invoiceTemplateRenewalMembership?: InputMaybe<Scalars['String']['input']>;
   bexio_invoiceTitleNewMembership?: InputMaybe<Scalars['String']['input']>;
@@ -5910,17 +5937,22 @@ export type MutationUpdateGiftCodeOfferArgs = {
   allowDiscountCodes?: InputMaybe<Scalars['Boolean']['input']>;
   autoRenew?: InputMaybe<Scalars['Boolean']['input']>;
   description?: InputMaybe<Scalars['RichText']['input']>;
+  failPageId?: InputMaybe<Scalars['String']['input']>;
   id: Scalars['String']['input'];
   imageID?: InputMaybe<Scalars['String']['input']>;
+  issueBeforePayment?: InputMaybe<Scalars['Boolean']['input']>;
   memberPlanId?: InputMaybe<Scalars['String']['input']>;
   name?: InputMaybe<Scalars['String']['input']>;
+  orderMailTemplateId?: InputMaybe<Scalars['String']['input']>;
   paymentMethodIds?: InputMaybe<Array<Scalars['String']['input']>>;
   periodicity?: InputMaybe<PaymentPeriodicity>;
   price?: InputMaybe<Scalars['Int']['input']>;
   purchaseMailTemplateId?: InputMaybe<Scalars['String']['input']>;
+  redeemBeforePayment?: InputMaybe<Scalars['Boolean']['input']>;
   redemptionMailTemplateId?: InputMaybe<Scalars['String']['input']>;
   redemptionWindowMonths?: InputMaybe<Scalars['Int']['input']>;
   renewalPaymentMethodId?: InputMaybe<Scalars['String']['input']>;
+  successPageId?: InputMaybe<Scalars['String']['input']>;
 };
 
 
@@ -6107,6 +6139,7 @@ export type MutationUpdatePaymentProviderSettingArgs = {
   bexio_invoiceMailByWePublish?: InputMaybe<Scalars['Boolean']['input']>;
   bexio_invoiceMailSubjectNewMembership?: InputMaybe<Scalars['String']['input']>;
   bexio_invoiceMailSubjectRenewalMembership?: InputMaybe<Scalars['String']['input']>;
+  bexio_invoiceTemplateAbroad?: InputMaybe<Scalars['String']['input']>;
   bexio_invoiceTemplateNewMembership?: InputMaybe<Scalars['String']['input']>;
   bexio_invoiceTemplateRenewalMembership?: InputMaybe<Scalars['String']['input']>;
   bexio_invoiceTitleNewMembership?: InputMaybe<Scalars['String']['input']>;
@@ -8403,6 +8436,8 @@ export type Query = {
    *
    */
   settings: Array<Setting>;
+  /** Returns the published articles of a time range with only what a sitemap entry needs. */
+  sitemapArticles: Array<SitemapArticle>;
   stats?: Maybe<Stats>;
   /** Returns a subscription by id. */
   subscription: PublicSubscription;
@@ -9307,6 +9342,14 @@ export type QuerySettingsArgs = {
 };
 
 
+export type QuerySitemapArticlesArgs = {
+  order?: InputMaybe<SortOrder>;
+  publishedFrom?: InputMaybe<Scalars['DateTime']['input']>;
+  publishedTo?: InputMaybe<Scalars['DateTime']['input']>;
+  take?: InputMaybe<Scalars['Int']['input']>;
+};
+
+
 export type QuerySubscriptionArgs = {
   id: Scalars['String']['input'];
 };
@@ -9917,7 +9960,6 @@ export enum SettingName {
   EmailQualityEvidenceWarnAfterDays = 'EMAIL_QUALITY_EVIDENCE_WARN_AFTER_DAYS',
   EmailQualityMinMailsForUnresponsive = 'EMAIL_QUALITY_MIN_MAILS_FOR_UNRESPONSIVE',
   EmailQualityUnresponsiveAfterDays = 'EMAIL_QUALITY_UNRESPONSIVE_AFTER_DAYS',
-  FeedPaywalledContent = 'FEED_PAYWALLED_CONTENT',
   LoginCodeEnabled = 'LOGIN_CODE_ENABLED',
   LoginCodeMaxUses = 'LOGIN_CODE_MAX_USES',
   LoginCodeSecondFactor = 'LOGIN_CODE_SECOND_FACTOR',
@@ -9960,6 +10002,7 @@ export type SettingPaymentProvider = SettingProvider & {
   bexio_invoiceMailByWePublish?: Maybe<Scalars['Boolean']['output']>;
   bexio_invoiceMailSubjectNewMembership?: Maybe<Scalars['String']['output']>;
   bexio_invoiceMailSubjectRenewalMembership?: Maybe<Scalars['String']['output']>;
+  bexio_invoiceTemplateAbroad?: Maybe<Scalars['String']['output']>;
   bexio_invoiceTemplateNewMembership?: Maybe<Scalars['String']['output']>;
   bexio_invoiceTemplateRenewalMembership?: Maybe<Scalars['String']['output']>;
   bexio_invoiceTitleNewMembership?: Maybe<Scalars['String']['output']>;
@@ -10092,6 +10135,31 @@ export type SettingTrackingPixelProvider = SettingProvider & {
 export type SingleEventFilter = {
   id: Scalars['String']['input'];
   source: Scalars['String']['input'];
+};
+
+export type SitemapArticle = {
+  __typename: 'SitemapArticle';
+  id: Scalars['String']['output'];
+  latest: SitemapArticleRevision;
+  peerId?: Maybe<Scalars['String']['output']>;
+  publishedAt?: Maybe<Scalars['DateTime']['output']>;
+  slug?: Maybe<Scalars['String']['output']>;
+  tags: Array<SitemapTag>;
+  url: Scalars['String']['output'];
+};
+
+export type SitemapArticleRevision = {
+  __typename: 'SitemapArticleRevision';
+  publishedAt?: Maybe<Scalars['DateTime']['output']>;
+  seoTitle?: Maybe<Scalars['String']['output']>;
+  socialMediaTitle?: Maybe<Scalars['String']['output']>;
+  title?: Maybe<Scalars['String']['output']>;
+};
+
+export type SitemapTag = {
+  __typename: 'SitemapTag';
+  id: Scalars['String']['output'];
+  tag?: Maybe<Scalars['String']['output']>;
 };
 
 export enum SortOrder {

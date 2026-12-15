@@ -60,6 +60,12 @@ describe('fieldMeta', () => {
     expect(fieldMeta(orEmpty)).toEqual({ label: 'inner', helperText: 'outer' });
   });
 
+  it('reads the secret flag through wrapper layers', () => {
+    expect(fieldMeta(z.string().meta({ secret: true }).nullish())).toEqual({
+      secret: true,
+    });
+  });
+
   it('takes the description from describe()', () => {
     expect(fieldMeta(z.string().describe('a.description'))).toEqual({
       description: 'a.description',
@@ -99,6 +105,7 @@ describe('fieldMeta', () => {
       'helperText',
       'placeholder',
       'optionLabelPrefix',
+      'secret',
     ]);
   });
 });

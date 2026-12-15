@@ -409,7 +409,7 @@ describe('selectBexioOrders — copies still owed after a period', () => {
       }
     );
     // only the latest ended period of a recipient is topped up
-    expect(older.selected.map(s => s.invoice.id)).toEqual([1]);
+    expect(older.selected.map(s => s.invoice?.id)).toEqual([1]);
   });
 
   it('owes nothing to a recipient who gets this issue through a running period', async () => {
@@ -423,7 +423,7 @@ describe('selectBexioOrders — copies still owed after a period', () => {
       }
     );
 
-    expect(selected.map(s => [s.invoice.id, s.owed ?? null])).toEqual([
+    expect(selected.map(s => [s.invoice?.id, s.owed ?? null])).toEqual([
       [2, null],
     ]);
   });
@@ -596,5 +596,221 @@ describe('selectBexioOrders — what is left out', () => {
 
     expect(fetchPositions).toHaveBeenCalledTimes(2);
     expect(stats).toMatchObject({ detailFetched: 2, ungeprueft: 1 });
+  });
+});
+
+describe('selectBexioOrders — contacts linked to the payers of a contact group', () => {
+  const GROUP_KINDS: BexioKind[] = [
+    { id: 'broker', label: 'Broker-Abo', word: 'NW Broker', refersTo: 'group' },
+    {
+      id: 'gift',
+      label: 'Geschenkabo',
+      word: 'NW Abo Schenker:in',
+      refersTo: 'groupInvoice',
+    },
+    {
+      id: 'single',
+      label: 'Einzelheft',
+      word: 'Einzelheft',
+      refersTo: 'issue',
+    },
+  ];
+  const GROUPS = { ...BASE, kinds: GROUP_KINDS };
+  const link = (contactId: number, description = ''): BexioLink => ({
+    contactId,
+    description,
+  });
+  const groups = (entries: [number, string[]][]) => new Map(entries);
+
+  it('gives every contact linked to a payer of a «group» kind one copy, without any invoice', async () => {
+    const { selected, stats } = await selectBexioOrders([], {
+      ...GROUPS,
+      payerGroups: groups([
+        [101, ['NW Broker']],
+        [102, ['nw broker ', 'Kunden']],
+        [103, ['Kunden']],
+      ]),
+      links: links([
+        [101, [link(201, 'NW Abo Endkund:in'), link(202, 'irgendwas')]],
+        [102, [link(203)]],
+        [103, [link(204)]],
+      ]),
+      fetchPositions: positions({}),
+    });
+
+    expect(
+      selected.map(s => [
+        s.recipientId,
+        s.payerId,
+        s.kind.id,
+        s.copies,
+        s.invoice,
+        s.period,
+      ])
+    ).toEqual([
+      [201, 101, 'broker', 1, null, null],
+      [202, 101, 'broker', 1, null, null],
+      [203, 102, 'broker', 1, null, null],
+    ]);
+    expect(stats.detailFetched).toBe(0);
+  });
+
+  it('lists a recipient linked twice to the same payer once', async () => {
+    const { selected } = await selectBexioOrders([], {
+      ...GROUPS,
+      payerGroups: groups([[101, ['NW Broker']]]),
+      links: links([[101, [link(201), link(201)]]]),
+      fetchPositions: positions({}),
+    });
+
+    expect(selected.map(s => [s.recipientId, s.copies])).toEqual([[201, 1]]);
+  });
+
+  it('does not multiply the recipients of a «group» payer by its invoices', async () => {
+    const { selected } = await selectBexioOrders(
+      [
+        invoice(1, { title: 'EBSCO Auftragsnummer: M3121597' }),
+        invoice(2, {
+          contact_id: 101,
+          title: 'EBSCO Auftragsnummer: H0767740',
+        }),
+      ],
+      {
+        ...GROUPS,
+        payerGroups: groups([[101, ['NW Broker']]]),
+        links: links([[101, [link(201), link(202)]]]),
+        fetchPositions: positions({
+          1: [{ text: 'Jahresabo Produktcode: nw-jahresabo', quantity: 1 }],
+          2: [{ text: 'Jahresabo Produktcode: nw-jahresabo', quantity: 1 }],
+        }),
+      }
+    );
+
+    expect(selected.map(s => s.recipientId)).toEqual([201, 202]);
+  });
+
+  it('gives the linked contacts of a «groupInvoice» payer a copy while an invoice of the last 12 months bills something other than single copies', async () => {
+    const { selected, stats, warnings } = await selectBexioOrders(
+      [
+        invoice(1, {
+          title: 'Geschenkabos Eamon und Liam Collins',
+          is_valid_from: '2026-11-19',
+          kb_item_status_id: OPEN,
+        }),
+      ],
+      {
+        ...GROUPS,
+        payerGroups: groups([[101, ['NW Abo Schenker:in']]]),
+        links: links([[101, [link(201, 'NW Geschenkabo'), link(202)]]]),
+        fetchPositions: positions({
+          1: [{ text: 'Jahresabo Produktcode: nw-jahresabo', quantity: 2 }],
+        }),
+      }
+    );
+
+    expect(
+      selected.map(s => [s.recipientId, s.payerId, s.kind.id, s.copies])
+    ).toEqual([
+      [201, 101, 'gift', 1],
+      [202, 101, 'gift', 1],
+    ]);
+    expect(selected[0]!.invoice?.id).toBe(1);
+    expect(selected[0]!.period).toBeNull();
+    expect(stats.noValidPeriod).toBe(0);
+    expect(warnings).toEqual([]);
+  });
+
+  it('gives nothing without such an invoice: none, canceled, older than 12 months, after the ship day, or single copies only', async () => {
+    const select = (invoices: BexioInvoice[], text = 'Jahresabo') =>
+      selectBexioOrders(invoices, {
+        ...GROUPS,
+        payerGroups: groups([[101, ['NW Abo Schenker:in']]]),
+        links: links([[101, [link(201)]]]),
+        fetchPositions: positions({ 1: [{ text, quantity: 1 }] }),
+      });
+
+    for (const result of [
+      await select([]),
+      await select([invoice(1, { kb_item_status_id: CANCELED })]),
+      await select([invoice(1, { is_valid_from: '2026-01-14' })]),
+      await select([invoice(1, { is_valid_from: '2027-01-16' })]),
+      await select([invoice(1)], 'Einzelheft 6.26'),
+      await select([invoice(1)], 'Einzelheft'),
+    ]) {
+      expect(result.selected).toEqual([]);
+      expect(result.stats.otherPeriod).toBeGreaterThanOrEqual(1);
+    }
+
+    // exactly 12 months before the ship day still counts
+    expect(
+      (await select([invoice(1, { is_valid_from: '2026-01-15' })])).selected
+    ).toHaveLength(1);
+  });
+
+  it('ignores invoices we.publish or the import created, and unpaid ones while «offen» is left out', async () => {
+    const select = (overrides: Partial<BexioInvoice>, includeOpen = true) =>
+      selectBexioOrders([invoice(1, overrides)], {
+        ...GROUPS,
+        includeOpen,
+        payerGroups: groups([[101, ['NW Abo Schenker:in']]]),
+        links: links([[101, [link(201)]]]),
+        fetchPositions: positions({ 1: [{ text: 'Jahresabo', quantity: 1 }] }),
+      });
+
+    expect(
+      (
+        await select({
+          api_reference: '3f2b8a1e-0c4d-4e5f-9a6b-7c8d9e0f1a2b',
+        })
+      ).selected
+    ).toEqual([]);
+    expect((await select({ api_reference: 'nw-rg:123' })).selected).toEqual([]);
+    expect((await select({ kb_item_status_id: OPEN }, false)).selected).toEqual(
+      []
+    );
+    expect(
+      (await select({ kb_item_status_id: PAID }, false)).selected
+    ).toHaveLength(1);
+  });
+
+  it('keeps the earliest such invoice as the row’s invoice, and still reads single copies on it', async () => {
+    const { selected } = await selectBexioOrders(
+      [
+        invoice(2, { contact_id: 101, is_valid_from: '2026-12-01' }),
+        invoice(1, { is_valid_from: '2026-11-30' }),
+      ],
+      {
+        ...GROUPS,
+        payerGroups: groups([[101, ['NW Abo Schenker:in']]]),
+        links: links([[101, [link(201)]]]),
+        fetchPositions: positions({
+          1: [
+            { text: 'Jahresabo Produktcode: nw-jahresabo', quantity: 1 },
+            { text: 'Einzelheft 1.27', quantity: 1 },
+          ],
+          2: [{ text: 'Jahresabo', quantity: 1 }],
+        }),
+      }
+    );
+
+    expect(
+      selected.map(s => [s.recipientId, s.kind.id, s.invoice?.id, s.issue])
+    ).toEqual([
+      [101, 'single', 1, '1.27'],
+      [201, 'gift', 1, null],
+    ]);
+  });
+
+  it('leaves out the kinds the options exclude', async () => {
+    const { selected, stats } = await selectBexioOrders([], {
+      ...GROUPS,
+      kindIds: ['gift'],
+      payerGroups: groups([[101, ['NW Broker']]]),
+      links: links([[101, [link(201), link(202)]]]),
+      fetchPositions: positions({}),
+    });
+
+    expect(selected).toEqual([]);
+    expect(stats.excludedKind).toBe(2);
   });
 });

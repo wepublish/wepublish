@@ -368,6 +368,55 @@ export class ArticleFilter {
   excludeIds?: string[];
 }
 
+/** The most URLs one sitemap file may hold. */
+export const MAX_SITEMAP_ARTICLES = 50_000;
+
+@ArgsType()
+export class SitemapArticleListArgs {
+  @Field({ nullable: true, description: 'Published at or after this date.' })
+  publishedFrom?: Date;
+
+  @Field({ nullable: true, description: 'Published before this date.' })
+  publishedTo?: Date;
+
+  @Field(() => SortOrder, {
+    nullable: true,
+    defaultValue: SortOrder.Descending,
+  })
+  order?: SortOrder;
+
+  @Field(() => Int, { nullable: true, defaultValue: MAX_SITEMAP_ARTICLES })
+  take?: number;
+}
+
+@ObjectType()
+export class SitemapArticleRevision extends PickType(ArticleRevision, [
+  'publishedAt',
+  'title',
+  'seoTitle',
+  'socialMediaTitle',
+] as const) {}
+
+@ObjectType()
+export class SitemapTag extends PickType(Tag, ['id', 'tag'] as const) {}
+
+@ObjectType()
+export class SitemapArticle extends PickType(Article, [
+  'id',
+  'slug',
+  'url',
+  'publishedAt',
+] as const) {
+  @Field({ nullable: true })
+  peerId?: string;
+
+  @Field(() => [SitemapTag])
+  tags!: SitemapTag[];
+
+  @Field(() => SitemapArticleRevision)
+  latest!: SitemapArticleRevision;
+}
+
 @ArgsType()
 export class ArticleListArgs {
   @Field(() => ArticleFilter, { nullable: true })

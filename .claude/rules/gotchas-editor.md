@@ -349,3 +349,12 @@ error, as `libs/ui/editor/src/lib/panel/exportSubscriptions.tsx` and
 
 Pinned by `libs/print-issue/editor/src/lib/print-issue-list-view.spec.tsx`
 («lists the draft with its options, CSV, edit, delivered and delete, and the merged list»).
+
+---
+
+### ⚠️ A secret form field must carry `.meta({ secret: true })`
+
+Collaborative forms sync every leaf of the form's zod schema to everyone in the
+room. `formLeafPaths` skips only paths marked `.meta({ secret: true })`, so a
+new password or API-key field without it is broadcast in plain text to every
+peer's browser. Grep `SecretField|type: 'password'` when adding one.

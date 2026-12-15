@@ -53,9 +53,10 @@ describe('ReflektArticle', () => {
   });
 });
 
-// The paywall hides blocks by position. On TanStack the JSON-LD of ArticleSEO
-// is a <script> inside the wrapper (no next/head to move it into <head>): it
-// must not count as a block, or one block fewer stays visible.
+// The paywall hides blocks by position, so anything else a direct child of the
+// wrapper can be must not count: scripts (ArticleSEO's JSON-LD and a Bildwurf
+// block's script stay in the body on TanStack) and <style> tags (articleGlobalStyles, emotion's inline
+// styles when a tenant does not extract them into <head>).
 describe('ArticleWrapper paywall', () => {
   const wrapperRules = (container: HTMLElement) => {
     const classes = [...(container.firstElementChild as HTMLElement).classList];
@@ -73,7 +74,11 @@ describe('ArticleWrapper paywall', () => {
     render(
       <ThemeProvider theme={createTheme()}>
         <WebsiteBuilderProvider ContentWrapper={ContentWrapper}>
-          <ArticleWrapper hideContent hideContentAfter={4} fadeout={fadeout}>
+          <ArticleWrapper
+            hideContent
+            hideContentAfter={4}
+            fadeout={fadeout}
+          >
             <script type="application/ld+json">{'{}'}</script>
             <div>1</div>
           </ArticleWrapper>
@@ -81,17 +86,19 @@ describe('ArticleWrapper paywall', () => {
       </ThemeProvider>
     );
 
-  it('hides the blocks after the cut, not counting scripts', () => {
+  it('hides the blocks after the cut, not counting scripts and styles', () => {
     const { container } = renderWrapper(false);
 
     expect(wrapperRules(container)).toMatch(
-      /:nth-child\(n \+ 5 of :not\(script\)\)[^{]*\{display:none/
+      /:nth-child\(n \+ 5 of :not\(script, ?style\)\)[^{]*\{display:none/
     );
   });
 
-  it('fades out the last visible block, not counting scripts', () => {
+  it('fades out the last visible block, not counting scripts and styles', () => {
     const { container } = renderWrapper(true);
 
-    expect(wrapperRules(container)).toMatch(/:nth-child\(4 of :not\(script\)\)/);
+    expect(wrapperRules(container)).toMatch(
+      /:nth-child\(4 of :not\(script, ?style\)\)/
+    );
   });
 });

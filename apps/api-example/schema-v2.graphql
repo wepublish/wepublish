@@ -2039,7 +2039,7 @@ type GiftCode implements HasMemberPlanLc {
   cancellationReason: GiftCodeCancellationReason
 
   """
-  Only visible to admins and to the buyer of an issued, uncanceled code whose purchase is paid.
+  Only visible to admins and to the buyer of an issued, uncanceled code whose purchase is paid, or whose offer issues codes before payment.
   """
   code: String
   createdAt: DateTime!
@@ -2060,6 +2060,11 @@ type GiftCode implements HasMemberPlanLc {
   Whether the invoice of the purchase is paid. Null for codes created by an admin.
   """
   paid: Boolean
+
+  """
+  The payment method the purchase was last paid with. Null for codes created by an admin.
+  """
+  paymentMethod: PaymentMethod
   periodicity: PaymentPeriodicity!
   recipientName: String
   redeemedAt: DateTime
@@ -2107,13 +2112,25 @@ type GiftCodeOffer implements HasImage & HasMemberPlanLc {
   autoRenew: Boolean!
   createdAt: DateTime!
   description: RichText
+  failPage: Page
+
+  """Page the buyer lands on when the payment failed. None, the profile."""
+  failPageId: String
   id: String!
   image: Image
   imageID: String
+
+  """Whether codes are issued and mailed at the order instead of once paid."""
+  issueBeforePayment: Boolean!
   memberPlan: MemberPlan!
   memberPlanId: String!
   modifiedAt: DateTime!
   name: String!
+
+  """
+  Mail template sent to the buyer at the order, before any payment. None, no mail.
+  """
+  orderMailTemplateId: String
 
   """The payment methods configured on this offer."""
   paymentMethodIds: [String!]!
@@ -2132,6 +2149,9 @@ type GiftCodeOffer implements HasImage & HasMemberPlanLc {
   """
   purchaseMailTemplateId: String
 
+  """Whether codes can be redeemed before the purchase is paid."""
+  redeemBeforePayment: Boolean!
+
   """Mail template sent to the reader who redeemed a code. None, no mail."""
   redemptionMailTemplateId: String
   redemptionWindowMonths: Int
@@ -2139,6 +2159,10 @@ type GiftCodeOffer implements HasImage & HasMemberPlanLc {
   """The payment method of subscriptions that renew automatically."""
   renewalPaymentMethod: PaymentMethod
   renewalPaymentMethodId: String
+  successPage: Page
+
+  """Page the buyer lands on after paying. None, the profile."""
+  successPageId: String
 }
 
 input GiftCodeOfferFilter {
@@ -4137,6 +4161,11 @@ type Mutation {
   """
   cancelMailSendJob(id: String!): MailSendJobModel!
 
+  """
+  Cancels an unpaid gift code the current user bought, together with its order.
+  """
+  cancelMyGiftCode(id: String!): GiftCode!
+
   """Cancels a subscription."""
   cancelSubscription(
     id: String!
@@ -4283,9 +4312,18 @@ type Mutation {
     allowDiscountCodes: Boolean
     autoRenew: Boolean
     description: RichText
+
+    """Page the buyer lands on when the payment failed. None, the profile."""
+    failPageId: String
     imageID: String
+    issueBeforePayment: Boolean
     memberPlanId: String!
     name: String!
+
+    """
+    Mail template sent to the buyer at the order, before any payment. None, no mail.
+    """
+    orderMailTemplateId: String
     paymentMethodIds: [String!]!
     periodicity: PaymentPeriodicity!
 
@@ -4298,11 +4336,15 @@ type Mutation {
     Mail template sent to the buyer once the code is issued. None, no mail.
     """
     purchaseMailTemplateId: String
+    redeemBeforePayment: Boolean
 
     """Mail template sent to the reader who redeemed a code. None, no mail."""
     redemptionMailTemplateId: String
     redemptionWindowMonths: Int
     renewalPaymentMethodId: String
+
+    """Page the buyer lands on after paying. None, the profile."""
+    successPageId: String
   ): GiftCodeOffer!
 
   """
@@ -4395,7 +4437,7 @@ type Mutation {
   createPaymentMethod(active: Boolean!, description: String!, gracePeriod: Int!, imageId: String, name: String!, paymentProviderID: String!, slug: Slug!): PaymentMethod!
 
   """Creates a new payment provider setting."""
-  createPaymentProviderSetting(apiKey: String, bexio_accountId: Float, bexio_contactSync: Boolean, bexio_countryId: Float, bexio_invoiceMailBodyNewMembership: String, bexio_invoiceMailBodyRenewalMembership: String, bexio_invoiceMailByWePublish: Boolean, bexio_invoiceMailSubjectNewMembership: String, bexio_invoiceMailSubjectRenewalMembership: String, bexio_invoiceTemplateNewMembership: String, bexio_invoiceTemplateRenewalMembership: String, bexio_invoiceTitleNewMembership: String, bexio_invoiceTitleRenewalMembership: String, bexio_markInvoiceAsOpen: Boolean, bexio_taxId: Float, bexio_testMailbox: String, bexio_unitId: Float, bexio_userId: Float, id: String!, mollie_apiBaseUrl: String, mollie_methods: [PaymentMethodMollie!], name: String, offSessionPayments: Boolean, payrexx_instancename: String, payrexx_pm: [PayrexxPM!], payrexx_psp: [PayrexxPSP!], payrexx_vatrate: String, simulated_declineRenewals: Boolean, stripe_methods: [StripePaymentMethod!], type: PaymentProviderType!, webhookEndpointSecret: String): SettingPaymentProvider!
+  createPaymentProviderSetting(apiKey: String, bexio_accountId: Float, bexio_contactSync: Boolean, bexio_countryId: Float, bexio_invoiceMailBodyNewMembership: String, bexio_invoiceMailBodyRenewalMembership: String, bexio_invoiceMailByWePublish: Boolean, bexio_invoiceMailSubjectNewMembership: String, bexio_invoiceMailSubjectRenewalMembership: String, bexio_invoiceTemplateAbroad: String, bexio_invoiceTemplateNewMembership: String, bexio_invoiceTemplateRenewalMembership: String, bexio_invoiceTitleNewMembership: String, bexio_invoiceTitleRenewalMembership: String, bexio_markInvoiceAsOpen: Boolean, bexio_taxId: Float, bexio_testMailbox: String, bexio_unitId: Float, bexio_userId: Float, id: String!, mollie_apiBaseUrl: String, mollie_methods: [PaymentMethodMollie!], name: String, offSessionPayments: Boolean, payrexx_instancename: String, payrexx_pm: [PayrexxPM!], payrexx_psp: [PayrexxPSP!], payrexx_vatrate: String, simulated_declineRenewals: Boolean, stripe_methods: [StripePaymentMethod!], type: PaymentProviderType!, webhookEndpointSecret: String): SettingPaymentProvider!
 
   """Creates a paywall."""
   createPaywall(active: Boolean!, alternativeSubscribeUrl: String, anyMemberPlan: Boolean!, bypassTokens: [String!]!, circumventDescription: RichText, description: RichText, fadeout: Boolean!, hideContentAfter: Int!, memberPlanIds: [String!]!, name: String, upgradeCircumventDescription: RichText, upgradeDescription: RichText): Paywall!
@@ -5145,10 +5187,19 @@ type Mutation {
     allowDiscountCodes: Boolean
     autoRenew: Boolean
     description: RichText
+
+    """Page the buyer lands on when the payment failed. None, the profile."""
+    failPageId: String
     id: String!
     imageID: String
+    issueBeforePayment: Boolean
     memberPlanId: String
     name: String
+
+    """
+    Mail template sent to the buyer at the order, before any payment. None, no mail.
+    """
+    orderMailTemplateId: String
     paymentMethodIds: [String!]
     periodicity: PaymentPeriodicity
 
@@ -5161,11 +5212,15 @@ type Mutation {
     Mail template sent to the buyer once the code is issued. None, no mail.
     """
     purchaseMailTemplateId: String
+    redeemBeforePayment: Boolean
 
     """Mail template sent to the reader who redeemed a code. None, no mail."""
     redemptionMailTemplateId: String
     redemptionWindowMonths: Int
     renewalPaymentMethodId: String
+
+    """Page the buyer lands on after paying. None, the profile."""
+    successPageId: String
   ): GiftCodeOffer!
 
   """Updates an existing goodie."""
@@ -5243,7 +5298,7 @@ type Mutation {
   updatePaymentMethod(active: Boolean, description: String, gracePeriod: Int, id: String!, imageId: String, name: String, paymentProviderID: String, slug: Slug): PaymentMethod!
 
   """Updates an existing payment provider setting."""
-  updatePaymentProviderSetting(apiKey: String, bexio_accountId: Float, bexio_contactSync: Boolean, bexio_countryId: Float, bexio_invoiceMailBodyNewMembership: String, bexio_invoiceMailBodyRenewalMembership: String, bexio_invoiceMailByWePublish: Boolean, bexio_invoiceMailSubjectNewMembership: String, bexio_invoiceMailSubjectRenewalMembership: String, bexio_invoiceTemplateNewMembership: String, bexio_invoiceTemplateRenewalMembership: String, bexio_invoiceTitleNewMembership: String, bexio_invoiceTitleRenewalMembership: String, bexio_markInvoiceAsOpen: Boolean, bexio_taxId: Float, bexio_testMailbox: String, bexio_unitId: Float, bexio_userId: Float, id: String, mollie_apiBaseUrl: String, mollie_methods: [PaymentMethodMollie!], name: String, offSessionPayments: Boolean, payrexx_instancename: String, payrexx_pm: [PayrexxPM!], payrexx_psp: [PayrexxPSP!], payrexx_vatrate: String, simulated_declineRenewals: Boolean, stripe_methods: [StripePaymentMethod!], webhookEndpointSecret: String): SettingPaymentProvider!
+  updatePaymentProviderSetting(apiKey: String, bexio_accountId: Float, bexio_contactSync: Boolean, bexio_countryId: Float, bexio_invoiceMailBodyNewMembership: String, bexio_invoiceMailBodyRenewalMembership: String, bexio_invoiceMailByWePublish: Boolean, bexio_invoiceMailSubjectNewMembership: String, bexio_invoiceMailSubjectRenewalMembership: String, bexio_invoiceTemplateAbroad: String, bexio_invoiceTemplateNewMembership: String, bexio_invoiceTemplateRenewalMembership: String, bexio_invoiceTitleNewMembership: String, bexio_invoiceTitleRenewalMembership: String, bexio_markInvoiceAsOpen: Boolean, bexio_taxId: Float, bexio_testMailbox: String, bexio_unitId: Float, bexio_userId: Float, id: String, mollie_apiBaseUrl: String, mollie_methods: [PaymentMethodMollie!], name: String, offSessionPayments: Boolean, payrexx_instancename: String, payrexx_pm: [PayrexxPM!], payrexx_psp: [PayrexxPSP!], payrexx_vatrate: String, simulated_declineRenewals: Boolean, stripe_methods: [StripePaymentMethod!], webhookEndpointSecret: String): SettingPaymentProvider!
 
   """Updates a paywall."""
   updatePaywall(active: Boolean, alternativeSubscribeUrl: String, anyMemberPlan: Boolean, bypassTokens: [String!], circumventDescription: RichText, description: RichText, fadeout: Boolean, hideContentAfter: Int, id: String!, memberPlanIds: [String!], name: String, upgradeCircumventDescription: RichText, upgradeDescription: RichText): Paywall!
@@ -7735,6 +7790,20 @@ type Query {
 
   "\n      Returns all settings.\n    "
   settings(filter: SettingFilter): [Setting!]!
+
+  """
+  Returns the published articles of a time range with only what a sitemap entry needs.
+  """
+  sitemapArticles(
+    order: SortOrder = Descending
+
+    """Published at or after this date."""
+    publishedFrom: DateTime
+
+    """Published before this date."""
+    publishedTo: DateTime
+    take: Int = 50000
+  ): [SitemapArticle!]!
   stats: Stats
 
   """Returns a subscription by id."""
@@ -8389,7 +8458,6 @@ enum SettingName {
   EMAIL_QUALITY_EVIDENCE_WARN_AFTER_DAYS
   EMAIL_QUALITY_MIN_MAILS_FOR_UNRESPONSIVE
   EMAIL_QUALITY_UNRESPONSIVE_AFTER_DAYS
-  FEED_PAYWALLED_CONTENT
   LOGIN_CODE_ENABLED
   LOGIN_CODE_MAX_USES
   LOGIN_CODE_SECOND_FACTOR
@@ -8431,6 +8499,7 @@ type SettingPaymentProvider implements SettingProvider {
   bexio_invoiceMailByWePublish: Boolean
   bexio_invoiceMailSubjectNewMembership: String
   bexio_invoiceMailSubjectRenewalMembership: String
+  bexio_invoiceTemplateAbroad: String
   bexio_invoiceTemplateNewMembership: String
   bexio_invoiceTemplateRenewalMembership: String
   bexio_invoiceTitleNewMembership: String
@@ -8567,6 +8636,28 @@ type SettingTrackingPixelProvider implements SettingProvider {
 input SingleEventFilter {
   id: String!
   source: String!
+}
+
+type SitemapArticle {
+  id: String!
+  latest: SitemapArticleRevision!
+  peerId: String
+  publishedAt: DateTime
+  slug: String
+  tags: [SitemapTag!]!
+  url: String!
+}
+
+type SitemapArticleRevision {
+  publishedAt: DateTime
+  seoTitle: String
+  socialMediaTitle: String
+  title: String
+}
+
+type SitemapTag {
+  id: String!
+  tag: String
 }
 
 scalar Slug

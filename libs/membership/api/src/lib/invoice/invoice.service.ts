@@ -271,11 +271,7 @@ export class InvoiceService {
   @PrimeDataLoader(InvoiceDataloader)
   async getUserInvoices(userId: string) {
     return this.prisma.invoice.findMany({
-      where: {
-        subscription: {
-          userID: userId,
-        },
-      },
+      where: createUserFilter({ userID: userId }),
       include: {
         items: true,
       },

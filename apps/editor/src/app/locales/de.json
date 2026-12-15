@@ -1168,6 +1168,12 @@
             "exclusive": "Bitte wähle ein Datum vor dem {{maximum, P}}"
           }
         }
+      },
+      "collab": {
+        "editing": "{{names}} bearbeitet dieses Feld",
+        "more": "{{count}} weitere anzeigen",
+        "present": "Ebenfalls am Bearbeiten: {{names}}",
+        "unavailable": "Live-Zusammenarbeit nicht verfügbar"
       }
     },
     "errorMessages": {
@@ -1494,7 +1500,6 @@
       "paidAt": "Bezahlt am",
       "panel": {
         "invoiceHistory": "Rechnungsverlauf",
-        "missingSubscriptionId": "Unerwarteter Fehler: Die subscriptionId konnte nicht gefunden werden.",
         "noInvoices": "Keine Rechnungen vorhanden."
       },
       "payManually": "Manuell bezahlen",
@@ -3057,13 +3062,6 @@
       "newArticlePaywall": "Neu erstellte Artikel benötigen ein Abo, um gelesen zu werden.",
       "subscriptionPlans": "Abo-Pläne",
       "subscriptionUpgradeModel": "Beim Upgrade die volle Preisdifferenz verrechnen (statt des anteiligen Restguthabens)",
-      "feeds": "Feeds",
-      "feedPaywalledContent": "Artikel hinter der Paywall in RSS-, Atom- und JSON-Feeds",
-      "feedPaywalledContentChoice": {
-        "lead": "Nur der Lead",
-        "visible": "Der vor der Paywall sichtbare Teil",
-        "full": "Der ganze Text"
-      },
       "subscriptionExtendWindowDays": "Verlängerungsfenster (Tage vor Ablauf)",
       "paymentMethodChangeExpiryDays": "Wartezeit für Zahlungsmethoden-Wechsel (Tage)",
       "warnings": {
@@ -3079,7 +3077,6 @@
         "newArticlePeering": "Hat keinen Einfluss auf bereits erstellte Artikel",
         "newArticlePaywall": "Hat keinen Einfluss auf bereits erstellte Artikel",
         "subscriptionUpgradeModel": "Wenn aktiviert, wird bei einem Upgrade immer die Differenz zwischen dem neuen und dem aktuellen Plan-Preis verrechnet, unabhängig davon, wie viel Zeit in der aktuellen Periode noch verbleibt. Wenn deaktiviert, wird nur das ungenutzte (anteilige) Restguthaben der aktuellen Periode angerechnet.",
-        "feedPaywalledContent": "Freie Artikel erscheinen in den Feeds immer mit dem ganzen Text. Diese Einstellung gilt für Artikel hinter einer aktiven Paywall. Feeds werden u. a. von der Schweizer Mediendatenbank (SMD) und Feed-Readern gelesen; Änderungen erscheinen nach höchstens zehn Minuten.",
         "sessionTtlDays": "Wie lange eine Anmeldung gültig bleibt, bevor man sich neu anmelden muss. Gilt ab der nächsten Anmeldung; bestehende Sitzungen behalten ihre Laufzeit.",
         "emailQualityUnresponsiveAfterDays": "Eine E-Mail-Adresse gilt als «reagiert nicht», wenn so viele Tage lang weder ein Login noch ein Klick in einer Mail erfolgt ist, obwohl Mails zugestellt wurden. Wird nächtlich und über «Status aktualisieren» neu bewertet.",
         "emailQualityMinMailsForUnresponsive": "So viele Mails müssen an die Adresse zugestellt worden sein, bevor sie als «reagiert nicht» gelten kann.",
@@ -3123,7 +3120,7 @@
         "passwordToken": "Wie lange der E-Mail-Link zum Zurücksetzen des Passworts gültig bleibt, in Minuten (60 = 1 Stunde, 1440 = 1 Tag).",
         "peerToken": "Wie lange beim Laden von Artikeln auf Partnermedien (Peers) gewartet wird, in Millisekunden (1000 = 1 Sekunde). Danach wird die Anfrage abgebrochen.",
         "printExportDefaults": "Womit eine neue Druckausgabe startet. Pro Ausgabe anpassbar; jede Lieferung behält die Optionen, mit denen sie berechnet wurde.",
-        "printBexioKinds": "Woran die Druckliste Bestellungen in bexio erkennt. «Zeitraum»: das Stichwort steht in der Beschreibung der Kontaktverknüpfung (z. B. «NW Geschenkabo»), der Zeitraum im Titel der Rechnung (Jahr «2027» oder «15.03.2026–14.03.2027»); jede verknüpfte Person erhält ein Exemplar. «Ausgabe»: das Stichwort steht am Anfang einer Rechnungsposition, gefolgt von der Ausgabe (z. B. «Einzelheft 6.26»); die Menge der Position zählt."
+        "printBexioKinds": "Woran die Druckliste Bestellungen in bexio erkennt. «Zeitraum»: das Stichwort steht in der Beschreibung der Kontaktverknüpfung (z. B. «NW Geschenkabo»), der Zeitraum im Titel der Rechnung (Jahr «2027» oder «15.03.2026–14.03.2027»); jede verknüpfte Person erhält ein Exemplar. «Ausgabe»: das Stichwort steht am Anfang einer Rechnungsposition, gefolgt von der Ausgabe (z. B. «Einzelheft 6.26»); die Menge der Position zählt. «Kontaktgruppe»: das Stichwort ist der Name der bexio-Kontaktgruppe der Zahlenden (z. B. «NW Broker»); jeder mit ihnen verknüpfte Kontakt erhält von jeder Ausgabe ein Exemplar, auch ohne Rechnung, bis die Verknüpfung gelöscht wird. «Kontaktgruppe mit Rechnung»: dasselbe, solange die zahlende Person eine nicht stornierte Rechnung aus den 12 Monaten vor dem Versandtag hat, die mehr als Einzelhefte verrechnet (z. B. «NW Abo Schenker:in»)."
       },
       "printExportDefaults": "Druckliste: Standard-Optionen",
       "printBexioKinds": "bexio-Bezugsarten",
@@ -4194,12 +4191,22 @@
           "details": "Angebot",
           "sale": "Verkauf",
           "mails": "E-Mails",
-          "mailsDescription": "Ohne Vorlage wird keine E-Mail verschickt. Dokumente im Anhang der Vorlage werden wie die E-Mail selbst ausgefüllt."
+          "mailsDescription": "Ohne Vorlage wird keine E-Mail verschickt. Dokumente im Anhang der Vorlage werden wie die E-Mail selbst ausgefüllt.",
+          "redirects": "Weiterleitungen",
+          "redirectsDescription": "Ohne Seite landet die Käuferin oder der Käufer im Profil."
         },
         "purchaseMailTemplate": "E-Mail nach dem Kauf",
         "purchaseMailTemplateHelp": "Geht mit dem Code an die Käufer:in, sobald die Zahlung bestätigt ist.",
         "redemptionMailTemplate": "E-Mail nach dem Einlösen",
-        "redemptionMailTemplateHelp": "Geht an die Person, die den Code eingelöst hat."
+        "redemptionMailTemplateHelp": "Geht an die Person, die den Code eingelöst hat.",
+        "successPage": "Weiterleitung zur Seite bei erfolgreicher Zahlung",
+        "failPage": "Weiterleitung zur Seite bei Zahlungsfehler",
+        "issueBeforePayment": "Code vor der Zahlung anzeigen",
+        "issueBeforePaymentHelp": "Käufer:innen sehen den Code in ihrem Profil direkt nach der Bestellung, nicht erst, wenn die Zahlung eingegangen ist.",
+        "redeemBeforePayment": "Vor der Zahlung einlösbar",
+        "redeemBeforePaymentHelp": "Der Code lässt sich einlösen, bevor die Bestellung bezahlt ist. Bleibt sie unbezahlt, läuft das Abo trotzdem; die Rechnung bleibt offen.",
+        "orderMailTemplate": "E-Mail nach der Bestellung",
+        "orderMailTemplateHelp": "Geht direkt nach der Bestellung mit dem Code an die Käufer:innen, auch wenn noch nicht bezahlt ist."
       },
       "overview": {
         "title": "Geschenkangebote",
@@ -4246,7 +4253,8 @@
         "expiresAt": "Läuft ab",
         "redeemedAt": "Eingelöst",
         "canceledAt": "Storniert",
-        "date": "{{date, PP}}"
+        "date": "{{date, PP}}",
+        "openInvoice": "Rechnung beim Käufer öffnen"
       },
       "filters": {
         "search": "Code, Empfänger:in oder E-Mail der Käufer:in",
@@ -4382,6 +4390,7 @@
         "bexioAccountId": "Bexio-Konto-ID",
         "bexioInvoiceTemplateNewMembership": "Rechnungsvorlage (Neue Mitgliedschaft)",
         "bexioInvoiceTemplateRenewalMembership": "Rechnungsvorlage (Mitgliedschafts-Erneuerung)",
+        "bexioInvoiceTemplateAbroad": "Rechnungsvorlage (Empfänger:innen im Ausland)",
         "bexioInvoiceMailSubjectNewMembership": "Rechnungs-E-Mail-Betreff (Neue Mitgliedschaft)",
         "bexioInvoiceMailSubjectRenewalMembership": "Rechnungs-E-Mail-Betreff (Mitgliedschafts-Erneuerung)",
         "bexioInvoiceMailBodyNewMembership": "Rechnungs-E-Mail-Inhalt (Neue Mitgliedschaft)",
@@ -4405,6 +4414,7 @@
         "bexioTaxIdInfo": "Die numerische Bexio-ID des Mehrwertsteuersatzes, der auf die Rechnungsposition angewendet wird.",
         "bexioAccountIdInfo": "Die numerische Bexio-ID des Ertragskontos, auf das die Abo-Einnahmen gebucht werden.",
         "bexioInvoiceTemplateInfo": "Die Bexio-Dokumentvorlage (ihr Slug), die das Layout der Rechnung bestimmt. Für neue Abos und Verlängerungen kannst du verschiedene Vorlagen verwenden.",
+        "bexioInvoiceTemplateAbroadInfo": "Die Bexio-Dokumentvorlage (ihr Slug) für Rechnungen an Kontakte, deren Land in Bexio nicht das Land dieser Integration ist. Sie gilt für neue Abos und Verlängerungen. Leer: auch diese Rechnungen verwenden die Vorlagen oben.",
         "bexioInvoiceTitleInfo": "Der Titel, der auf der Rechnung steht. Für neue Abos und Verlängerungen kannst du verschiedene Titel verwenden.",
         "bexioInvoiceMailSubjectInfo": "Der Betreff der E-Mail, mit der Bexio die Rechnung verschickt. Platzhalter wie :user.firstName: oder :memberPlan.name: werden automatisch ersetzt.",
         "bexioInvoiceMailBodyInfo": "Der Text der E-Mail, mit der Bexio die Rechnung verschickt; das PDF wird angehängt. Platzhalter wie :user.firstName: oder :memberPlan.name: werden automatisch ersetzt. Bexio verlangt den Platzhalter [Network Link] im Text.",
@@ -6317,6 +6327,8 @@
       "refersTo": "Bezieht sich auf",
       "refersToPeriod": "Zeitraum",
       "refersToIssue": "Ausgabe",
+      "refersToGroup": "Kontaktgruppe",
+      "refersToGroupInvoice": "Kontaktgruppe mit Rechnung",
       "add": "bexio-Bezugsart hinzufügen",
       "delete": "bexio-Bezugsart {{label}} löschen",
       "empty": "Noch keine bexio-Bezugsarten. Ohne bexio-Bezugsart wird aus bexio nichts gelistet."

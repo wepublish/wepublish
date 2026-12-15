@@ -17,6 +17,7 @@ export const EventEditForm = ({ id }: EventEditFormProps) => {
   const [updateEvent] = useMutation(UpdateEventDocument);
   const event = useEditForm(eventView, {
     title: 'event.edit.title',
+    collab: { resource: 'event', id },
     load,
     save: values =>
       updateEvent({ variables: toUpdateEventVariables(id, values) }),

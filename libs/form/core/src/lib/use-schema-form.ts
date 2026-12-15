@@ -94,6 +94,10 @@ export function createUseSchemaForm<C extends ComponentMap>(
       retry: () => {
         void retry();
       },
+      loadDefaults: async () =>
+        loader ?
+          loadedValues(schema, await loader())
+        : (staticValues as FormValues<S>),
     };
   }
 

@@ -19,9 +19,10 @@ on the answer, but changing a default later means the change listed under it.
 
 ## Decided by Karl
 
-A code is issued and shown to its buyer only once its purchase is paid; the
-earlier per-offer switch to issue it before payment is gone
-([D39](decisions.md#d39-codes-are-issued-and-shown-only-once-paid)). Each offer stores the price the buyer pays, which may differ
+A code is issued and shown to its buyer once its purchase is paid, unless
+its offer issues codes before payment; a second setting lets such codes be
+redeemed before payment too
+([D47](decisions.md#d47-offers-may-issue-and-redeem-codes-before-payment)). Each offer stores the price the buyer pays, which may differ
 from the plan's price; the subscription a code starts keeps the plan's price
 ([D40](decisions.md#d40-offers-store-their-own-price)). The payment methods are configured per offer
 ([D19](decisions.md#d19-payment-methods-are-configured-per-offer-filtered-by-capability)).
@@ -60,10 +61,6 @@ refused.
 
 ## Not decided yet
 
-- Sending the code before payment comes back later as an email setting: once
-  gift codes send mails, an offer (or the medium) may say whether the buyer
-  gets the code by email right after ordering. The API does not show it
-  before payment today ([D39](decisions.md#d39-codes-are-issued-and-shown-only-once-paid)).
 - `createGiftCodes` creates at most 500 codes per call. Is that enough for the
   largest event, or should bigger batches run as a job?
 - Codes an admin created carry no revenue: no invoice, no amount, and they
@@ -89,13 +86,10 @@ The two gift code blocks and the subscribe block link are built
 [D45](decisions.md#d45-a-block-to-sell-gift-codes)). The gift block sells a
 chosen set of offers. Still open:
 
-- The profile page: the buyer's codes (`myGiftCodes`) and a redeem field.
-  The plan is to mount `GiftCodeRedeemContainer` there as is
-  ([05-editor-and-website.md](05-editor-and-website.md#not-built-yet-the-profile)).
-  Should the profile show it to every reader, or only on tenants with the
-  feature on?
-- Buyers land on `/profile` after paying, which shows no code and no
-  thank-you note yet. Should a purchase get a success page of its own?
+- The profile page: the buyer's codes (`myGiftCodes`). Redeeming is there,
+  behind the feature
+  ([05-editor-and-website.md](05-editor-and-website.md#the-profile)). The
+  subscription history layout has no redeem button yet.
 - An active offer whose payment methods are all unusable still shows in the
   block, and its form cannot be sent. Should the block leave such offers
   out, as it does offers of inactive plans?

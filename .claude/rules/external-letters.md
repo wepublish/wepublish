@@ -272,6 +272,30 @@ Gotenberg with `--libreoffice-deny-private-ips` so nothing a document points
 at (e.g. an `INCLUDEPICTURE` field) reaches internal networks; the `.rels`
 stripping is only defence in depth.
 
+### The address block
+
+`toLetterAddress` (`libs/letter/api/src/lib/letter-recipient.ts`) reads a
+user's two address lines: the first is the street, the second
+(`streetAddress2`, the editor's «Zusatz») is the `addition` printed between
+name and street — for every reader, with or without a company. A line that is
+a P.O. box or ends in one after a comma («Redaktion, Postfach 334») gives its
+box to `pobox`, printed below the street as Swiss Post wants it. An empty
+first line still leaves the street to the second. Nothing guesses which line
+«looks like» a street: a street stored in the second line is a data error.
+
+The country goes through `letterCountry`: `normalizeCountry` first (the
+short list shared with the bexio contact), then any country name in German,
+French, Italian or English from `i18n-iso-countries` («USA», «Niederlande»).
+Postcodes keep 10 characters.
+
+`formatAddressLines` (`letter-renderer.ts`) breaks name and addition over at
+most two lines each by their measured width (Helvetica widths from pdf-lib;
+Gotenberg prints Liberation Sans, same widths) and never returns more than
+six lines, Pingen's limit: the P.O. box goes first when there is a street,
+then the addition. Six lines print at 10pt so they fit the 25.5mm window;
+`MailLog.addressSnapshot` goes through the same function, so the mail log
+shows what was printed.
+
 ### Letter layouts (Briefpapier)
 
 `LetterLayout` rows (`letter_layouts`, CRUD in `libs/letter/api/src/lib/letter-layout/`,

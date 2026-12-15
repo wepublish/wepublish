@@ -93,6 +93,10 @@ const settingsFields = z.object({
     label: 'settingList.loginMinutes',
     description: 'settingList.info.loginMinutes',
   }),
+  [SettingName.ResetPasswordJwtExpiresMin]: z.int().min(10).max(10080).meta({
+    label: 'settingList.passwordToken',
+    description: 'settingList.info.passwordToken',
+  }),
   [SettingName.LoginCodeEnabled]: z.boolean().meta({
     label: 'settingList.loginCodeEnabled',
     description: 'settingList.warnings.loginCodeEnabled',
@@ -113,10 +117,6 @@ const settingsFields = z.object({
   [SettingName.PlaceholderEmailPatterns]: z.string().max(1000).meta({
     label: 'settingList.placeholderEmailPatterns',
     description: 'settingList.warnings.placeholderEmailPatterns',
-  }),
-  [SettingName.ResetPasswordJwtExpiresMin]: z.int().min(10).max(10080).meta({
-    label: 'settingList.passwordToken',
-    description: 'settingList.info.passwordToken',
   }),
   [SettingName.PeeringTimeoutMs]: z.int().min(1000).max(10000).meta({
     label: 'settingList.peerToken',
@@ -146,11 +146,6 @@ const settingsFields = z.object({
       label: 'settingList.emailQualityEvidenceWarnAfterDays',
       description: 'settingList.warnings.emailQualityEvidenceWarnAfterDays',
     }),
-  [SettingName.FeedPaywalledContent]: z.enum(['lead', 'visible', 'full']).meta({
-    label: 'settingList.feedPaywalledContent',
-    description: 'settingList.warnings.feedPaywalledContent',
-    optionLabelPrefix: 'settingList.feedPaywalledContentChoice.',
-  }),
   [SettingName.PrintIssuesPerYear]: z.int().min(0).max(52).meta({
     label: 'settingList.printIssuesPerYear',
     description: 'settingList.info.printIssuesPerYear',
@@ -202,21 +197,20 @@ export const settingsSchema = (
 ).reduce(labelFormatRule, settingsFields);
 
 const defaults = {
-  [SettingName.LoginCodeEnabled]: false,
-  [SettingName.LoginCodeMaxUses]: 5,
-  [SettingName.LoginCodeValidDays]: 90,
-  [SettingName.LoginCodeSecondFactor]: LoginCodeSecondFactor.None,
-  [SettingName.PlaceholderEmailPatterns]: '',
   [SettingName.EmailQualityUnresponsiveAfterDays]: 180,
   [SettingName.EmailQualityMinMailsForUnresponsive]: 1,
   [SettingName.EmailQualityEvidenceWarnAfterDays]: 14,
-  [SettingName.FeedPaywalledContent]: 'lead',
   [SettingName.PrintIssuesPerYear]: 0,
   [SettingName.PrintIssueCounting]: 'perPeriod',
   [SettingName.PrintIssueNumbering]: DEFAULT_ISSUE_NUMBERING.counting,
   [SettingName.PrintIssueLabelFormat]: DEFAULT_ISSUE_NUMBERING.format,
   [SettingName.PrintBexioKinds]: [],
   [SettingName.PrintExportDefaults]: DEFAULT_PRINT_EXPORT_OPTIONS,
+  [SettingName.LoginCodeEnabled]: false,
+  [SettingName.LoginCodeMaxUses]: 5,
+  [SettingName.LoginCodeValidDays]: 90,
+  [SettingName.LoginCodeSecondFactor]: LoginCodeSecondFactor.None,
+  [SettingName.PlaceholderEmailPatterns]: '',
 } as const;
 
 export const fromSettings = ({

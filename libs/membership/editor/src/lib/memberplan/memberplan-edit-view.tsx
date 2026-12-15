@@ -30,6 +30,7 @@ export const MemberPlanEditForm = ({
   const [updateMemberPlan] = useMutation(UpdateMemberPlanDocument);
   const memberPlan = useEditForm(memberPlanView, {
     title: 'memberPlanEdit.editTitle',
+    collab: { resource: 'memberPlan', id: memberPlanId },
     titleParams: editTitleParams,
     load,
     fields,

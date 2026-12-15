@@ -278,23 +278,3 @@ must be static asset imports and the proof is
 Only `ganzgraz` and `munotgloeggli` take `settingsTheme`; every other tenant's
 `createTheme: () => theme` ignores it deliberately, so wiring the prop
 elsewhere is a behaviour change, not a fix.
-
----
-
-### ⚠️ Feeds must load `FeedArticleList`; with `ArticleList` they shrink to the lead
-
-`generateFeed` serialises `latest.blocks` into `content:encoded`, but
-`ArticleList`/`SlimArticle` never selects blocks. Every tenant feed shipped
-lead-only for years while `feed-generator.spec.ts` stayed green, because
-`mockArticle()` carries blocks the production query never fetched. Found
-2026-11-12: the Schweizer Mediendatenbank, which ingests online sources from
-publisher feeds, showed reflekt articles with their lead only.
-
-Widening `SlimArticle` is the wrong fix: every list on every site would fetch
-bodies.
-
-**Load-bearing:** `feed.graphql` (`FeedBlock`, `paywall { active
-hideContentAfter }`); `generateFeed` typed on `FeedArticleFragment` without a
-cast, so a tenant on the wrong document fails `tsc`. Pinned by
-`libs/feed/website/src/lib/feed-article-list.spec.ts`, which runs the real
-document against `schema-v2.graphql`.

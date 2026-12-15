@@ -85,25 +85,21 @@ describe('SettingsService', () => {
     await expect(service.settingsList()).resolves.toEqual([known]);
   });
 
-  test('lists the choice of what feeds carry for paywalled articles', async () => {
-    const feedPaywalledContent: Setting = {
-      id: '1',
-      name: 'feedPaywalledContent',
-      value: 'lead',
-      createdAt: new Date('1/1/2020'),
-      modifiedAt: new Date('2/1/2020'),
-      settingRestriction: {
-        allowedValues: { stringChoice: ['lead', 'visible', 'full'] },
-      },
-    };
-
+  test('no longer lists the retired choice of what feeds carry', async () => {
     vi.spyOn(prisma.setting, 'findMany').mockResolvedValue([
-      feedPaywalledContent,
+      {
+        id: '1',
+        name: 'feedPaywalledContent',
+        value: 'full',
+        createdAt: new Date('1/1/2020'),
+        modifiedAt: new Date('2/1/2020'),
+        settingRestriction: {
+          allowedValues: { stringChoice: ['lead', 'visible', 'full'] },
+        },
+      },
     ]);
 
-    await expect(service.settingsList()).resolves.toEqual([
-      feedPaywalledContent,
-    ]);
+    await expect(service.settingsList()).resolves.toEqual([]);
   });
 
   test('should fetch a single setting by ID', async () => {

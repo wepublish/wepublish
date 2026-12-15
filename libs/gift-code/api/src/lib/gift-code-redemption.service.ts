@@ -37,7 +37,16 @@ const redeemable = (now: Date): Prisma.GiftCodeWhereInput => ({
   issuedAt: { not: null },
   canceledAt: null,
   redeemedAt: null,
-  OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+  AND: [
+    { OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
+    {
+      OR: [
+        { invoiceItemId: null },
+        { invoiceItem: { invoices: { paidAt: { not: null } } } },
+        { offer: { redeemBeforePayment: true } },
+      ],
+    },
+  ],
 });
 
 type InvoiceState = {

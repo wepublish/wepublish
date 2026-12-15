@@ -179,6 +179,7 @@ const bexio: BexioClient = {
   ),
   countries: vi.fn(async () => new Map([[1, 'Schweiz']])),
   salutations: vi.fn(async () => new Map()),
+  contactGroups: vi.fn(async () => new Map([[6, 'NW Broker']])),
 };
 
 const KINDS = [
@@ -609,5 +610,104 @@ describe('runExport', () => {
     expect(result.summary.warnings).toContain(
       'Keine Adressnummern gefunden (nw_adressnummer) – Import prüfen'
     );
+  });
+
+  describe('contacts linked to the payers of a bexio contact group', () => {
+    const GROUP_KINDS = [
+      {
+        id: 'broker',
+        label: 'Broker-Abo',
+        word: 'NW Broker',
+        refersTo: 'group' as const,
+      },
+    ];
+    // the broker is in the contact group «NW Broker»; nothing is invoiced
+    const grouped = async (): Promise<BexioClient> => {
+      const contacts = await bexio.contacts();
+
+      return {
+        ...bexio,
+        invoicesInWindow: vi.fn(async () => ({
+          path: 'search' as const,
+          invoices: [],
+        })),
+        contacts: vi.fn(
+          async () =>
+            new Map(
+              [...contacts].map(([id, contact]) => [
+                id,
+                { ...contact, contact_group_ids: id === 10 ? '2,6' : null },
+              ])
+            )
+        ),
+      };
+    };
+
+    it('lists them without an invoice and stores the row without one', async () => {
+      const result = await runExport(
+        { ...INPUT, bexioKinds: GROUP_KINDS },
+        { members: membersOf([]), bexio: await grouped() }
+      );
+
+      expect(
+        result.rows.map(r => [r.quelle, r.firma, r.aboTyp, r.hinweis])
+      ).toEqual([
+        [
+          'bexio',
+          'Stadtbibliothek',
+          'Broker-Abo',
+          'über Kontaktverknüpfung · bezahlt von Lehmanns Media',
+        ],
+      ]);
+      expect(result.recipients[0]).toMatchObject({
+        source: 'bexio',
+        reason: 'external',
+        bexioInvoiceId: null,
+        bexioContactId: 11,
+        bexioPeriodFrom: null,
+      });
+      expect(result.summary.byKind).toEqual({ 'Broker-Abo': 1 });
+      expect(result.summary.warnings).toEqual([]);
+    });
+
+    it('leaves out a linked contact an earlier batch already listed', async () => {
+      const result = await runExport(
+        {
+          ...INPUT,
+          bexioKinds: GROUP_KINDS,
+          excludeBexioRecipients: ['link:11'],
+        },
+        { members: membersOf([]), bexio: await grouped() }
+      );
+
+      expect(result.rows).toEqual([]);
+      expect(result.summary.alreadyExported).toBe(1);
+    });
+
+    it('says so when bexio has no contact group of a kind’s name', async () => {
+      const result = await runExport(
+        {
+          ...INPUT,
+          bexioKinds: [{ ...GROUP_KINDS[0]!, word: 'NW Brocker' }],
+        },
+        { members: membersOf([]), bexio: await grouped() }
+      );
+
+      expect(result.rows).toEqual([]);
+      expect(result.summary.warnings).toEqual([
+        'bexio: Kontaktgruppe «NW Brocker» (Broker-Abo) nicht gefunden – daraus wird nichts gelistet',
+      ]);
+    });
+
+    it('does not read the contact groups while no kind refers to one', async () => {
+      const contactGroups = vi.fn(async () => new Map<number, string>());
+
+      await runExport(INPUT, {
+        members: membersOf([]),
+        bexio: { ...(await grouped()), contactGroups },
+      });
+
+      expect(contactGroups).not.toHaveBeenCalled();
+    });
   });
 });

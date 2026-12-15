@@ -1,4 +1,7 @@
-import { isProviderLoaded, ProviderNotConfiguredError } from './provider-loaded';
+import {
+  isProviderLoaded,
+  ProviderNotConfiguredError,
+} from './provider-loaded';
 
 /** What the provider registry hands out while no integration is set up. */
 const unloadedProvider = () =>

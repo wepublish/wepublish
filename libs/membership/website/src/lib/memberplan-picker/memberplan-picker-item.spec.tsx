@@ -35,12 +35,17 @@ describe('MemberPlanItem', () => {
     renderItem(<span data-testid="display-name">Nummer ZWÖLF</span>);
 
     expect(screen.getByTestId('display-name')).toBeInTheDocument();
-    expect(screen.queryByText('Nummer ZWÖLF - Fankurve')).not.toBeInTheDocument();
+    expect(
+      screen.queryByText('Nummer ZWÖLF - Fankurve')
+    ).not.toBeInTheDocument();
   });
 
   it('keeps the plan name on the radio', () => {
     renderItem(<span>Nummer ZWÖLF</span>);
 
-    expect(screen.getByRole('radio')).toHaveAttribute('name', 'Nummer ZWÖLF - Fankurve');
+    expect(screen.getByRole('radio')).toHaveAttribute(
+      'name',
+      'Nummer ZWÖLF - Fankurve'
+    );
   });
 });

@@ -49,6 +49,7 @@ import {
   withRequestTimeout,
 } from './bexio-timeout';
 import { BexioCountries, BexioCountry } from './bexio-countries';
+import { invoiceTemplate } from './bexio-invoice-template';
 import { invoiceMailRecipient } from './bexio-test-mailbox';
 
 const BEXIO_BASE_URL = 'https://api.bexio.com/2.0';
@@ -784,10 +785,7 @@ export class BexioPaymentProvider extends BasePaymentProvider {
       mwst_type: 0,
       mwst_is_net: false,
       api_reference: invoice.id,
-      template_slug:
-        isRenewal ?
-          config.bexio_invoiceTemplateRenewalMembership || ''
-        : config.bexio_invoiceTemplateNewMembership || '',
+      template_slug: invoiceTemplate(config, contact, isRenewal),
       positions: [
         {
           amount: '1',

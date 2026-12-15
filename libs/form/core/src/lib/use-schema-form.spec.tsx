@@ -101,6 +101,61 @@ describe('useSchemaForm', () => {
     expect(result.current.handle.loadError).toBeInstanceOf(Error);
   });
 
+  it('loads fresh merged defaults through loadDefaults without resetting', async () => {
+    let title = 'first';
+    const { result } = renderHook(() =>
+      useLoadingState(schema, { defaultValues: async () => ({ title }) })
+    );
+
+    await settle();
+    result.current.handle.form.setValue('title', 'edited', {
+      shouldDirty: true,
+    });
+    title = 'second';
+
+    await expect(result.current.handle.loadDefaults()).resolves.toEqual({
+      ...empty,
+      title: 'second',
+    });
+    expect(result.current.handle.form.getValues('title')).toBe('edited');
+    expect(result.current.handle.loadError).toBeUndefined();
+  });
+
+  it('rejects loadDefaults when the loader fails, leaving loadError alone', async () => {
+    const error = new Error('gone');
+    let fail = false;
+    const { result } = renderHook(() =>
+      useLoadingState(schema, {
+        defaultValues: async () => {
+          if (fail) {
+            throw error;
+          }
+
+          return { title: 'ok' };
+        },
+      })
+    );
+
+    await settle();
+    fail = true;
+    onLoadError.mockClear();
+
+    await expect(result.current.handle.loadDefaults()).rejects.toBe(error);
+    expect(result.current.handle.loadError).toBeUndefined();
+    expect(onLoadError).not.toHaveBeenCalled();
+  });
+
+  it('resolves loadDefaults to the static defaults without a loader', async () => {
+    const { result } = renderHook(() =>
+      form.useSchemaForm(schema, { defaultValues: { title: 'x' } })
+    );
+
+    await expect(result.current.loadDefaults()).resolves.toEqual({
+      ...empty,
+      title: 'x',
+    });
+  });
+
   it('validates against the schema of the current render', async () => {
     const loose = z.object({ title: z.string() });
     const strict = z.object({ title: z.string().min(3) });
