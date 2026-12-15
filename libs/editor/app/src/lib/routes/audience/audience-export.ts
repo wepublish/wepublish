@@ -13,8 +13,7 @@ interface AudienceExportColumn {
 }
 
 type PredictedRenewalProbability =
-  | 'perDayHighProbability'
-  | 'perDayLowProbability';
+  'perDayHighProbability' | 'perDayLowProbability';
 
 function getPredictedRenewalCount(
   stat: AudienceStatsComputed,

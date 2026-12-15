@@ -15,8 +15,7 @@ export interface RenewalFigures {
 }
 
 export interface AudienceStatsComputed
-  extends DailySubscriptionStats,
-    RenewalFigures {
+  extends DailySubscriptionStats, RenewalFigures {
   totalNewSubscriptions: number;
   renewalRate: number;
   cancellationRate: number;
