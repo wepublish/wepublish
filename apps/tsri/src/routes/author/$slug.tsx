@@ -5,6 +5,8 @@ import { AuthorPage, authorRoute } from '@wepublish/utils/website/tanstack';
 
 import { defaultHead, notFoundHead } from '../../integration/default-head';
 
+const take = 12;
+
 const TsriAuthorPage = styled(AuthorPage)`
   & > h2.MuiTypography-root {
     background-color: ${theme.palette.common.black};
@@ -26,8 +28,13 @@ const TsriAuthorPage = styled(AuthorPage)`
 `;
 
 export const Route = createFileRoute('/author/$slug')({
-  ...authorRoute(),
-  component: TsriAuthorPage,
+  ...authorRoute({ take }),
+  component: () => (
+    <TsriAuthorPage
+      take={take}
+      resetScroll={false}
+    />
+  ),
   // A 404 keeps the CMS 404 page's PageSEO title, the one next/head kept over _app.tsx's.
   head: ctx =>
     ctx.match.status === 'notFound' ? notFoundHead(ctx) : defaultHead(),
