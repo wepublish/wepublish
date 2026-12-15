@@ -195,7 +195,13 @@ export class McpOAuthService {
    * audience, the grant, the client and the user are checked here, and the
    * user's roles come fresh from the database.
    */
-  async verifyAccessToken(token: string): Promise<VerifiedToken | null> {
+  async verifyAccessToken(
+    token: string | undefined
+  ): Promise<VerifiedToken | null> {
+    if (!token) {
+      return null;
+    }
+
     const accessToken = await this.provider.AccessToken.find(token).catch(
       () => undefined
     );

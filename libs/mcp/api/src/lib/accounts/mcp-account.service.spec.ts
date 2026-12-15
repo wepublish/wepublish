@@ -1,4 +1,5 @@
 import { AuthSessionType } from '@wepublish/authentication/api';
+import assert from 'node:assert';
 import { sha256 } from '../oauth/oauth-adapter';
 import { memoryPrisma } from '../testing/memory-prisma';
 import { McpAccountService } from './mcp-account.service';
@@ -185,8 +186,9 @@ describe('McpAccountService.session', () => {
     const eligible = await service.eligibleUser('ada');
     const expiresAt = new Date(Date.now() + 60_000);
 
+    assert.ok(eligible);
     expect(
-      service.session(eligible!, {
+      service.session(eligible, {
         grantId: 'grant-1',
         expiresAt,
         clientName: 'Open WebUI',

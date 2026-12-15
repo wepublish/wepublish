@@ -1,8 +1,8 @@
 import { useMutation, useQuery } from '@apollo/client/react';
 import styled from '@emotion/styled';
 import {
-  CreateMcpClientDocument,
   type CreateMcpClientMutation,
+  CreateMcpClientDocument,
   McpClientsDocument,
 } from '@wepublish/editor/api';
 import {

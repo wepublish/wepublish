@@ -27,9 +27,9 @@ import {
   InfoTooltip,
   ListViewContainer,
   ListViewHeader,
+  PageTitle,
   Pagination,
   TableWrapper,
-  PageTitle,
   useListViewState,
   useTableExportQuery,
 } from '@wepublish/ui/editor';

@@ -77,7 +77,7 @@ const refusingApproveMock = {
 function LoginProbe() {
   const { search } = useLocation();
 
-  return <p>login{search}</p>;
+  return <output data-testid="login">{search}</output>;
 }
 
 const renderConsent = (
@@ -107,11 +107,9 @@ describe('McpConsent', () => {
   it('sends a visitor without a session to the login, and back here after it', async () => {
     renderConsent([requestMock()], { session: null });
 
-    expect(
-      await screen.findByText(
-        `login?next=${encodeURIComponent('/login/mcp/uid-1')}`
-      )
-    ).toBeInTheDocument();
+    expect(await screen.findByTestId('login')).toHaveTextContent(
+      `?next=${encodeURIComponent('/login/mcp/uid-1')}`
+    );
   });
 
   it('shows the client, the instance, the account and the rights asked for', async () => {

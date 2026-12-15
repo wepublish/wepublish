@@ -51,7 +51,7 @@ export class McpController {
     }
 
     const token = /^Bearer (\S+)$/i.exec(req.headers.authorization ?? '')?.[1];
-    const caller = token ? await this.oauth.verifyAccessToken(token) : null;
+    const caller = await this.oauth.verifyAccessToken(token);
 
     if (!caller) {
       res.setHeader(

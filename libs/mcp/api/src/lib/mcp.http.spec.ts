@@ -3,6 +3,7 @@ import { GraphQLSchemaHost } from '@nestjs/graphql';
 import { NodeAdapter, type NodeRequest } from '@nestjs/platform-node';
 import { json } from '@nestjs/platform-node/body-parser/body-parser.js';
 import { Test } from '@nestjs/testing';
+import assert from 'node:assert';
 import { PrismaClient } from '@prisma/client';
 import { AuditLogModule, AuditLogService } from '@wepublish/audit-log/api';
 import {
@@ -749,10 +750,11 @@ describe('/mcp over HTTP, writing off', () => {
     const client = await instance.oauth.provider.Client.find(
       instance.client.clientId
     );
+    assert.ok(real && client);
     const foreign = await new instance.oauth.provider.AccessToken({
-      client: client!,
-      accountId: real!.accountId,
-      grantId: real!.grantId,
+      client,
+      accountId: real.accountId,
+      grantId: real.grantId,
       gty: 'authorization_code',
       scope: 'mcp:read',
       aud: 'https://other.example/mcp',
@@ -818,7 +820,8 @@ describe('/mcp over HTTP, writing off', () => {
     ],
   ])('ends every connection of a user who %s', async (_, change) => {
     const tokens = await connect(instance, { userId: 'bob' });
-    const bob = instance.prisma.user.rows.find(row => row['id'] === 'bob')!;
+    const bob = instance.prisma.user.rows.find(row => row['id'] === 'bob');
+    assert.ok(bob);
     const before = { ...bob };
 
     change(bob);
