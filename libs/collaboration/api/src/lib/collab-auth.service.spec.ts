@@ -1,32 +1,56 @@
 import { Logger } from '@nestjs/common';
+import { createServer } from 'http';
+import { AddressInfo } from 'net';
+import {
+  exportJWK,
+  generateKeyPair,
+  type JWK,
+  type JWTPayload,
+  type KeyLike,
+  SignJWT,
+} from 'jose';
+import {
+  COLLAB_ONLINE_ROOM,
+  COLLAB_TICKET_AUDIENCE,
+  COLLAB_TICKET_EXPIRED,
+} from '@wepublish/permissions';
 import { CollabAuthService } from './collab-auth.service';
 import { CloseCode } from './close-codes';
 import { CollabApi } from './collab-api';
 
-const TOKEN = 'secret-session-token';
+type Keys = { privateKey: KeyLike; jwk: JWK };
 
-const user = (permissions: string[]) => ({
-  data: {
-    me: {
-      id: 'user-1',
-      firstName: 'Ada',
-      name: 'Lovelace',
-      email: 'ada@example.com',
-      permissions,
-    },
-    currentSession: { expiresAt: '2030-01-01T00:00:00.000Z' },
-  },
-});
+const keys = async (kid: string): Promise<Keys> => {
+  const { privateKey, publicKey } = await generateKeyPair('EdDSA');
 
-const reply = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), {
-    status,
+  return {
+    privateKey,
+    jwk: { ...(await exportJWK(publicKey)), kid, alg: 'EdDSA', use: 'sig' },
+  };
+};
+
+const sign = (
+  { privateKey, jwk }: Keys,
+  claims: JWTPayload = {},
+  expiresIn: string | number = '2m'
+) =>
+  new SignJWT({ room: 'tag:abc', name: 'Ada Lovelace', ...claims })
+    .setProtectedHeader({ alg: 'EdDSA', kid: jwk.kid })
+    .setIssuedAt()
+    .setSubject('user-1')
+    .setAudience(COLLAB_TICKET_AUDIENCE)
+    .setExpirationTime(expiresIn)
+    .sign(privateKey);
+
+const jwks = (...published: Keys[]) =>
+  new Response(JSON.stringify({ keys: published.map(({ jwk }) => jwk) }), {
     headers: { 'content-type': 'application/json' },
   });
 
 const request = (
+  ticket: string | null,
   room: string | null = 'tag:abc',
-  protocol: string | null = `wepublish-collab, ${TOKEN}`
+  protocol = ticket === null ? null : `wepublish-collab, ${ticket}`
 ) => ({
   url: room === null ? '/v1/collab' : `/v1/collab?room=${room}`,
   headers: protocol === null ? {} : { 'sec-websocket-protocol': protocol },
@@ -36,133 +60,203 @@ describe('CollabAuthService', () => {
   const fetchMock = vi.fn();
   let service: CollabAuthService;
   let logged: string[];
+  let current: Keys;
+  let other: Keys;
+  let ticket: string;
 
-  beforeEach(() => {
+  beforeAll(async () => {
+    current = await keys('current');
+    other = await keys('other');
+  });
+
+  beforeEach(async () => {
     vi.stubGlobal('fetch', fetchMock);
     vi.stubEnv('API_URL', 'http://{tenant}.api.test');
     fetchMock.mockReset();
-    fetchMock.mockResolvedValue(
-      reply(user(['CAN_LOGIN_EDITOR', 'CAN_UPDATE_TAG']))
-    );
+    fetchMock.mockImplementation(async () => jwks(current));
     logged = [];
     vi.spyOn(Logger.prototype, 'error').mockImplementation((...args) => {
       logged.push(args.map(String).join(' '));
     });
-    vi.spyOn(Logger.prototype, 'warn').mockImplementation((...args) => {
-      logged.push(args.map(String).join(' '));
-    });
     service = new CollabAuthService(new CollabApi());
+    ticket = await sign(current);
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
     vi.restoreAllMocks();
   });
 
-  it('admits an editor with write permission', async () => {
-    const result = await service.admit('test', request());
+  it('admits a ticket signed by the API of the tenant', async () => {
+    const result = await service.admit('test', request(ticket));
 
-    expect(result).toEqual({
+    expect(result).toMatchObject({
       ok: true,
       room: 'tag:abc',
-      resource: 'tag',
-      token: TOKEN,
       identity: { id: 'user-1', name: 'Ada Lovelace' },
-      expiresAt: new Date('2030-01-01T00:00:00.000Z'),
     });
+    expect(result.ok && result.expiresAt.getTime()).toBeGreaterThan(Date.now());
   });
 
-  it('asks the API for the session user with the bearer token', async () => {
-    await service.admit('test', request());
+  it('reads the keys from the JWKS of the tenant, without following redirects', async () => {
+    await service.admit('test', request(ticket));
 
     const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe('http://test.api.test/v1');
-    expect(init.method).toBe('POST');
-    expect(init.headers).toMatchObject({
-      'content-type': 'application/json',
-      authorization: `Bearer ${TOKEN}`,
-    });
-    expect(JSON.parse(init.body).query).toContain('permissions');
-    expect(JSON.parse(init.body).query).toContain('currentSession');
+    expect(url).toBe('http://test.api.test/.well-known/jwks.json');
+    expect(init).toMatchObject({ redirect: 'error' });
   });
 
-  it('admits singleton rooms without an id', async () => {
-    fetchMock.mockResolvedValue(
-      reply(user(['CAN_LOGIN_EDITOR', 'CAN_UPDATE_SETTINGS']))
+  it('never sends the ticket anywhere', async () => {
+    await service.admit('test', request(ticket));
+
+    expect(JSON.stringify(fetchMock.mock.calls)).not.toContain(ticket);
+  });
+
+  it('keeps the keys of a tenant instead of fetching them for every socket', async () => {
+    await service.admit('test', request(ticket));
+    await service.admit('test', request(ticket));
+    await Promise.all([
+      service.admit('other', request(ticket)),
+      service.admit('other', request(ticket)),
+    ]);
+
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      'http://test.api.test/.well-known/jwks.json',
+      'http://other.api.test/.well-known/jwks.json',
+    ]);
+  });
+
+  it('hands out the profile picture of the ticket', async () => {
+    const result = await service.admit(
+      'test',
+      request(await sign(current, { image: 'https://media.test/ada.webp' }))
     );
 
-    expect(await service.admit('test', request('settings'))).toMatchObject({
-      ok: true,
-      room: 'settings',
-      resource: 'settings',
+    expect(result).toMatchObject({
+      identity: { image: 'https://media.test/ada.webp' },
     });
   });
 
-  it('hands out the small square variant of the profile picture', async () => {
-    const body = user(['CAN_LOGIN_EDITOR', 'CAN_UPDATE_TAG']);
-    fetchMock.mockResolvedValue(
-      reply({
-        ...body,
-        data: {
-          ...body.data,
-          me: {
-            ...body.data.me,
-            image: { xxsSquare: 'https://media.test/ada-200x200.webp' },
-          },
-        },
-      })
-    );
-
-    expect(await service.admit('test', request())).toMatchObject({
-      identity: {
-        id: 'user-1',
-        name: 'Ada Lovelace',
-        image: 'https://media.test/ada-200x200.webp',
-      },
-    });
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body).query).toContain(
-      'image { xxsSquare: transformURL(input: { width: 200, height: 200 }) }'
-    );
-  });
-
-  it('leaves the picture out when the user has none', async () => {
-    const result = await service.admit('test', request());
+  it('leaves the picture out when the ticket has none', async () => {
+    const result = await service.admit('test', request(ticket));
 
     expect(result.ok && 'image' in result.identity).toBe(false);
   });
 
-  it('falls back to the email when the user has no name', async () => {
-    const body = user(['CAN_LOGIN_EDITOR', 'CAN_UPDATE_TAG']);
-    body.data.me.firstName = null as unknown as string;
-    body.data.me.name = '';
-    fetchMock.mockResolvedValue(reply(body));
+  it.each([
+    ['another room', () => sign(current, { room: 'tag:xyz' })],
+    ['no name', () => sign(current, { name: undefined })],
+    [
+      'another audience',
+      () =>
+        new SignJWT({ room: 'tag:abc', name: 'Ada' })
+          .setProtectedHeader({ alg: 'EdDSA', kid: 'current' })
+          .setIssuedAt()
+          .setSubject('user-1')
+          .setAudience('https://www.example.com')
+          .setExpirationTime('2m')
+          .sign(current.privateKey),
+    ],
+    [
+      'no subject',
+      () =>
+        new SignJWT({ room: 'tag:abc', name: 'Ada' })
+          .setProtectedHeader({ alg: 'EdDSA', kid: 'current' })
+          .setIssuedAt()
+          .setAudience(COLLAB_TICKET_AUDIENCE)
+          .setExpirationTime('2m')
+          .sign(current.privateKey),
+    ],
+    ['a key the tenant does not publish', () => sign(other)],
+    [
+      'a shared secret instead of the key',
+      () =>
+        new SignJWT({ room: 'tag:abc', name: 'Ada' })
+          .setProtectedHeader({ alg: 'HS256', kid: 'current' })
+          .setIssuedAt()
+          .setSubject('user-1')
+          .setAudience(COLLAB_TICKET_AUDIENCE)
+          .setExpirationTime('2m')
+          .sign(new TextEncoder().encode('x'.repeat(32))),
+    ],
+    ['garbage', async () => 'not-a-ticket'],
+  ])(
+    'refuses a ticket with %s with 4404, like an unknown tenant',
+    async (_, make) => {
+      expect(await service.admit('test', request(await make()))).toEqual({
+        ok: false,
+        code: CloseCode.NotFound,
+      });
+    }
+  );
 
-    expect(await service.admit('test', request())).toMatchObject({
-      identity: { id: 'user-1', name: 'ada@example.com' },
+  it('lets the client come back with a new ticket when its ticket has expired', async () => {
+    const expired = await sign(
+      current,
+      {},
+      Math.floor(Date.now() / 1000) - 120
+    );
+
+    expect(await service.admit('test', request(expired))).toEqual({
+      ok: false,
+      code: COLLAB_TICKET_EXPIRED,
     });
+  });
+
+  it('treats a ticket older than five minutes as expired, whatever its expiry says', async () => {
+    const old = await new SignJWT({ room: 'tag:abc', name: 'Ada' })
+      .setProtectedHeader({ alg: 'EdDSA', kid: 'current' })
+      .setIssuedAt(Math.floor(Date.now() / 1000) - 600)
+      .setSubject('user-1')
+      .setAudience(COLLAB_TICKET_AUDIENCE)
+      .setExpirationTime('1h')
+      .sign(current.privateKey);
+
+    expect(await service.admit('test', request(old))).toEqual({
+      ok: false,
+      code: COLLAB_TICKET_EXPIRED,
+    });
+  });
+
+  it('never lets a socket live more than five minutes past the ticket issue time', async () => {
+    const long = await sign(current, {}, '1y');
+
+    const result = await service.admit('test', request(long));
+
+    expect(result.ok && result.expiresAt.getTime()).toBeLessThanOrEqual(
+      Date.now() + 5 * 60_000
+    );
   });
 
   it.each([
-    null,
-    '',
-    'tag:',
-    'tag:a/b',
-    'tag:abc:def',
-    '1tag',
-    'tag:' + 'a'.repeat(65),
-  ])('rejects the room %s with 4400', async room => {
-    expect(await service.admit('test', request(room))).toEqual({
-      ok: false,
-      code: CloseCode.BadRequest,
-    });
-    expect(fetchMock).not.toHaveBeenCalled();
+    [null],
+    ['wepublish-collab'],
+    ['other, ticket'],
+    ['wepublish-collab, ticket, extra'],
+  ])(
+    'refuses the protocols %s with 4404 without fetching keys',
+    async protocol => {
+      expect(
+        await service.admit('test', request('ticket', 'tag:abc', protocol))
+      ).toEqual({ ok: false, code: CloseCode.NotFound });
+      expect(fetchMock).not.toHaveBeenCalled();
+    }
+  );
+
+  it('admits a ticket for the online room', async () => {
+    const ticketOnline = await sign(current, { room: COLLAB_ONLINE_ROOM });
+
+    expect(
+      await service.admit('test', request(ticketOnline, COLLAB_ONLINE_ROOM))
+    ).toMatchObject({ ok: true, room: COLLAB_ONLINE_ROOM });
   });
 
-  it.each(['unknown:abc', 'toString', 'constructor:x'])(
-    'rejects the unknown resource %s with 4404',
+  it.each([null, 'nope:abc', 'tag:a/b', 'tag:', 'online:abc'])(
+    'refuses the room %s with 4404 without fetching keys',
     async room => {
-      expect(await service.admit('test', request(room))).toEqual({
+      expect(await service.admit('test', request(ticket, room))).toEqual({
         ok: false,
         code: CloseCode.NotFound,
       });
@@ -170,217 +264,140 @@ describe('CollabAuthService', () => {
     }
   );
 
-  it.each([
-    null,
-    'wepublish-collab',
-    TOKEN,
-    `other, ${TOKEN}`,
-    `wepublish-collab, ${TOKEN}, extra`,
-    'wepublish-collab, wep_apikey',
-  ])('rejects the protocols %s with 4401 without asking the API', async p => {
-    expect(await service.admit('test', request('tag:abc', p))).toEqual({
-      ok: false,
-      code: CloseCode.Unauthorized,
-    });
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it('rejects an invalid session with 4401', async () => {
-    fetchMock.mockResolvedValue(
-      reply({
-        errors: [
-          { message: 'Forbidden resource', extensions: { code: 'FORBIDDEN' } },
-        ],
-        data: null,
-      })
-    );
-
-    expect(await service.admit('test', request())).toEqual({
-      ok: false,
-      code: CloseCode.Unauthorized,
-    });
-  });
-
-  it('rejects an unauthenticated answer with 4401', async () => {
-    fetchMock.mockResolvedValue(
-      reply({
-        errors: [
-          { message: 'Unauthorized', extensions: { code: 'UNAUTHENTICATED' } },
-        ],
-        data: null,
-      })
-    );
-
-    expect(await service.admit('test', request())).toMatchObject({
-      code: CloseCode.Unauthorized,
-    });
-  });
-
-  it('rejects a null user with 4401', async () => {
-    fetchMock.mockResolvedValue(
-      reply({ data: { me: null, currentSession: { expiresAt: null } } })
-    );
-
-    expect(await service.admit('test', request())).toMatchObject({
-      code: CloseCode.Unauthorized,
-    });
-  });
-
-  it('rejects an HTTP 401 with 4401', async () => {
-    fetchMock.mockResolvedValue(reply({}, 401));
-
-    expect(await service.admit('test', request())).toMatchObject({
-      code: CloseCode.Unauthorized,
-    });
-  });
-
-  it('rejects a user who cannot log into the editor with 4403', async () => {
-    fetchMock.mockResolvedValue(reply(user(['CAN_UPDATE_TAG'])));
-
-    expect(await service.admit('test', request())).toEqual({
-      ok: false,
-      code: CloseCode.Forbidden,
-    });
-  });
-
-  it('keeps read-only users out with 4403', async () => {
-    fetchMock.mockResolvedValue(
-      reply(user(['CAN_LOGIN_EDITOR', 'CAN_GET_TAGS']))
-    );
-
-    expect(await service.admit('test', request())).toEqual({
-      ok: false,
-      code: CloseCode.Forbidden,
-    });
-  });
-
-  it.each([
-    ['a 5xx', () => Promise.resolve(reply({}, 502))],
-    ['a network error', () => Promise.reject(new TypeError('fetch failed'))],
-    [
-      'a refused connection',
-      () =>
-        Promise.reject(
-          new TypeError('fetch failed', {
-            cause: Object.assign(new Error('connect ECONNREFUSED'), {
-              code: 'ECONNREFUSED',
-            }),
-          })
-        ),
-    ],
-    [
-      'an internal GraphQL error',
-      () =>
-        Promise.resolve(
-          reply({
-            errors: [
-              {
-                message: 'boom',
-                extensions: { code: 'INTERNAL_SERVER_ERROR' },
-              },
-            ],
-            data: null,
-          })
-        ),
-    ],
-    ['a non-JSON answer', () => Promise.resolve(new Response('<html>'))],
-  ])('answers %s with 1011 and never logs the token', async (_, impl) => {
-    fetchMock.mockImplementation(impl);
-
-    expect(await service.admit('test', request())).toEqual({
-      ok: false,
-      code: CloseCode.InternalError,
-    });
-    expect(logged.length).toBeGreaterThan(0);
-    expect(logged.join('\n')).not.toContain(TOKEN);
-  });
-
-  it('asks the API of the tenant the socket connected to', async () => {
-    expect(await service.admit('other', request())).toMatchObject({ ok: true });
-
-    expect(fetchMock.mock.calls[0][0]).toBe('http://other.api.test/v1');
-  });
-
-  it('rejects a tenant that is no slug with 4404 without asking any API', async () => {
+  it('rejects a tenant that is no slug with 4404 without fetching keys', async () => {
     for (const tenant of ['', 'TEST', 'a.b', 'a@evil.com']) {
-      expect(await service.admit(tenant, request())).toEqual({
-        ok: false,
-        code: CloseCode.NotFound,
-      });
-      expect(await service.authorize(tenant, TOKEN, 'tag')).toEqual({
+      expect(await service.admit(tenant, request(ticket))).toEqual({
         ok: false,
         code: CloseCode.NotFound,
       });
     }
+
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it.each([
-    ['an HTTP 404', () => Promise.resolve(reply({}, 404))],
+    ['answers 404', async () => new Response('', { status: 404 })],
     [
-      'an unknown API host',
-      () =>
-        Promise.reject(
-          new TypeError('fetch failed', {
-            cause: Object.assign(
-              new Error('getaddrinfo ENOTFOUND nope.api.test'),
-              { code: 'ENOTFOUND' }
-            ),
-          })
-        ),
+      'does not resolve',
+      async () => {
+        throw new TypeError('fetch failed', {
+          cause: Object.assign(new Error('getaddrinfo ENOTFOUND'), {
+            code: 'ENOTFOUND',
+          }),
+        });
+      },
     ],
-  ])('rejects a tenant whose API answers %s with 4404', async (_, impl) => {
-    fetchMock.mockImplementation(impl);
+  ])(
+    'rejects a tenant whose API %s with 4404 and does not keep it',
+    async (_, reply) => {
+      fetchMock.mockImplementation(reply);
 
-    expect(await service.admit('nope', request())).toEqual({
+      expect(await service.admit('nope', request(ticket))).toEqual({
+        ok: false,
+        code: CloseCode.NotFound,
+      });
+
+      fetchMock.mockImplementation(async () => jwks(current));
+
+      expect(await service.admit('nope', request(ticket))).toMatchObject({
+        ok: true,
+      });
+    }
+  );
+
+  it.each([
+    ['a 5xx', async () => new Response('', { status: 502 })],
+    [
+      'a network error',
+      async () => {
+        throw new TypeError('fetch failed');
+      },
+    ],
+    ['a non-JSON answer', async () => new Response('<html>')],
+    ['an empty key set', async () => new Response('{"keys": 1}')],
+  ])(
+    'answers %s with 1011, names the tenant and never logs the ticket',
+    async (_, reply) => {
+      fetchMock.mockImplementation(reply);
+
+      expect(await service.admit('other', request(ticket))).toEqual({
+        ok: false,
+        code: CloseCode.InternalError,
+      });
+      expect(logged.join('\n')).toContain('[other]');
+      expect(logged.join('\n')).not.toContain(ticket);
+    }
+  );
+
+  it('fetches the keys again when the API has rotated its key', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });
+    await service.admit('test', request(ticket));
+    const rotated = await keys('rotated');
+    fetchMock.mockImplementation(async () => jwks(rotated));
+    const fresh = await sign(rotated);
+
+    expect(await service.admit('test', request(fresh))).toEqual({
       ok: false,
       code: CloseCode.NotFound,
     });
-    expect(await service.authorize('nope', TOKEN, 'tag')).toEqual({
-      ok: false,
-      code: CloseCode.NotFound,
-    });
-  });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
 
-  it('names the tenant when a session lookup fails', async () => {
-    fetchMock.mockResolvedValue(reply({}, 502));
+    vi.setSystemTime(Date.now() + 60_000);
 
-    await service.admit('other', request());
-
-    expect(logged.join('\n')).toContain('[other]');
-  });
-
-  it('rechecks a session through the same call', async () => {
-    expect(await service.authorize('test', TOKEN, 'tag')).toMatchObject({
+    expect(await service.admit('test', request(fresh))).toMatchObject({
       ok: true,
     });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
 
-    fetchMock.mockResolvedValue(reply(user(['CAN_LOGIN_EDITOR'])));
-    expect(await service.authorize('test', TOKEN, 'tag')).toEqual({
+  it('verifies a renewed ticket only for the same room and user', async () => {
+    expect(
+      await service.verify('test', ticket, 'tag:abc', 'user-1')
+    ).toMatchObject({ ok: true });
+    expect(await service.verify('test', ticket, 'tag:abc', 'user-2')).toEqual({
       ok: false,
-      code: CloseCode.Forbidden,
+      code: CloseCode.NotFound,
     });
+    expect(await service.verify('test', ticket, 'tag:xyz', 'user-1')).toEqual({
+      ok: false,
+      code: CloseCode.NotFound,
+    });
+  });
 
-    fetchMock.mockResolvedValue(
-      reply({
-        errors: [{ message: 'Forbidden', extensions: { code: 'FORBIDDEN' } }],
-        data: null,
-      })
+  it('does not follow a redirect from the API', async () => {
+    const hits: string[] = [];
+    const elsewhere = createServer((req, res) => {
+      hits.push(req.url ?? '');
+      res.end(JSON.stringify({ keys: [current.jwk] }));
+    });
+    const api = createServer((_, res) => {
+      const { port } = elsewhere.address() as AddressInfo;
+      res.writeHead(307, { location: `http://127.0.0.1:${port}/internal` });
+      res.end();
+    });
+    await Promise.all(
+      [elsewhere, api].map(
+        server =>
+          new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+      )
     );
-    expect(await service.authorize('test', TOKEN, 'tag')).toEqual({
-      ok: false,
-      code: CloseCode.Unauthorized,
-    });
-  });
+    vi.unstubAllGlobals();
+    vi.stubEnv(
+      'API_URL',
+      `http://127.0.0.1:${(api.address() as AddressInfo).port}`
+    );
 
-  it('accepts sessions without an expiry', async () => {
-    const body = user(['CAN_LOGIN_EDITOR', 'CAN_UPDATE_TAG']);
-    (body.data.currentSession as { expiresAt: string | null }).expiresAt = null;
-    fetchMock.mockResolvedValue(reply(body));
-
-    expect(await service.admit('test', request())).toMatchObject({
-      ok: true,
-      expiresAt: null,
-    });
+    try {
+      expect(
+        await new CollabAuthService(new CollabApi()).admit(
+          'test',
+          request(ticket)
+        )
+      ).toEqual({ ok: false, code: CloseCode.InternalError });
+      expect(hits).toEqual([]);
+    } finally {
+      api.close();
+      elsewhere.close();
+    }
   });
 });

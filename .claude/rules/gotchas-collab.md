@@ -26,7 +26,7 @@ Load-bearing constraints that only matter when working on live form collaboratio
   `@nestjs/core/internal`, so bumping core alone breaks the gateway at boot.
 - **`handleConnection` is not awaited** (`web-sockets-controller.js` calls
   `connection.next(args)` without waiting), so a `message` listener attached
-  after an `await` (the auth call to the API) misses the client's first sync
+  after an `await` (the ticket check) misses the client's first sync
   frame. Attach listeners synchronously and buffer until auth resolves. With a
   global request-scoped enhancer, the connect and disconnect hooks also run on
   fresh gateway instances, so per-connection state belongs in the singleton
@@ -41,17 +41,62 @@ Load-bearing constraints that only matter when working on live form collaboratio
   y-websocket only stops retrying on 4400–4499; an HTTP refusal or
   `socket.destroy()` at upgrade reaches the browser as 1006 and loops forever.
   That covers unmatched paths (`/v1/collab` from a tenantless `COLLAB_URL`),
-  non-slug tenants (no fetch: the slug is the SSRF guard) and tenants whose API
-  404s or does not resolve, at admission only: the 60 s recheck ignores a 404
-  or unknown host like a 1011, or a DNS blip would end every live session of
-  the tenant for good. Stock `WsAdapter` matches paths exactly, so
-  `/:tenant/v1/collab` needs `CollabWsAdapter`.
+  non-slug tenants (no fetch: the slug is the SSRF guard) and tenants whose
+  JWKS 404s or does not resolve. A refused ticket closes with 4404 as well, so
+  a probe cannot tell a forged ticket from an unknown tenant. Stock `WsAdapter`
+  matches paths exactly, so `/:tenant/v1/collab` needs `CollabWsAdapter`.
 - **Per-tenant caps close with 1013, not 4429.** Tenant room, connection and
   admission caps free up over time, so the client must retry; 4429 is terminal
   and stays for the per-user and per-room limits.
+- **Failed admissions are limited per client address** (30 a minute, then 1013
+  without checking the ticket; a 1011 or 4000 does not count). The address is
+  `cf-connecting-ip`, else the *last* `X-Forwarded-For` entry (the earlier ones
+  come from the client), else the socket. `cf-connecting-ip` is only as
+  trustworthy as the origin's refusal of traffic that bypasses Cloudflare.
+  Count before the `readyState` check, or a client that hangs up early is
+  never counted. `fetch` uses `redirect: 'error'`: a redirect from an API
+  would otherwise send the key lookup anywhere.
 
 Pinned by `apps/collab/src/bootstrap.spec.ts` (a real WsAdapter app on port 0).
 The version lockstep is unguarded.
+
+---
+
+### ⚠️ Collab admits two-minute tickets, never session tokens
+
+The editor gets a ticket from `createCollabTicket(room)` (`libs/session/api`,
+needs the room's write permission) and sends it as the second
+`Sec-WebSocket-Protocol`; collab verifies it against the tenant's JWKS, so a
+breached collab server holds nothing that works against an API.
+
+- **Each tenant must sign with its own key** (`${app_name}-jwt-keys-${env}`).
+  Collab only checks that the tenant in the path published the key; a key
+  shared by two tenants would let one tenant's tickets into the other's rooms.
+- **`aud: collab` keeps a ticket from being an API login:** `verifyJWT` wants
+  the website audience, `verifyScopedJWT` a scope. Pinned by
+  `collab-ticket.resolver.spec.ts`.
+- **A socket lives until its ticket's `exp`, never past `iat` + 5 min**, then
+  closes with 4000 (`COLLAB_TICKET_EXPIRED`). 4000 is outside 4400–4499, so
+  y-websocket reconnects, and the transport fetches a ticket on that close.
+  Every 60 s it sends a fresh ticket in band (message type 4,
+  `COLLAB_TICKET_MESSAGE`, through the frame budget); a ticket for another
+  user or room closes with 4401. Revoking a session therefore ends collab
+  access within two minutes.
+
+Pinned by `collab.gateway.spec.ts`, `collab-auth.service.spec.ts` and
+`websocket-transport.spec.ts`.
+
+---
+
+### ⚠️ Forms with secrets, money, access or other people's data stay out of collab
+
+Everyone in a room writes into the saver's form, and the API judges a save by
+the saver's rights (`PermissionCeiling`, `apiTokenId`). So users, roles,
+external apps, peers, payment, AI, analytics, challenge and tracking settings,
+the settings page, website analytics and ads, subscriptions, user consents
+and comments pass `collab: false` with explicit `writePermissions` and are not
+in `CollabResources`; banner `html` and `embedUrl` are `secret: true`. Do not
+put one back without asking. Pinned by `collab-resources.spec.ts`.
 
 ---
 
@@ -85,3 +130,18 @@ server's 100 frames/s limit and the socket is closed.
 
 **Load-bearing:** `contentClientID` and the replaced awareness handler. Pinned
 by `seed.spec.ts` and `websocket-transport.spec.ts`.
+
+---
+
+### ⚠️ The online room is one socket per editor tab, without Y.js
+
+`?room=online` goes to `CollabOnline`, not `CollabRooms`: one entry per person
+(tabs merged), changes sent to the whole tenant as one frame every 5 s, a
+person reported gone 5 min after the last tab closed. Limits: 1000 sockets per
+tenant (1013), 20 per user (4429), 10 frames/s. The sidebar
+(`collabOnline.ts`, `CollabStatus`) reports `[5][area][active]` at most every
+10 s and closes after 60 s hidden; the area is the navbar label key from
+`apps/editor/src/app/onlineArea.ts`, never a record. Sending per change, or
+more than area and activity, makes the load grow with the square of the
+people online. Pinned by `collab-online.service.spec.ts` (1000-socket case)
+and `collabStatus.spec.tsx`.

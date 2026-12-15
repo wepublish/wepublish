@@ -12,12 +12,14 @@ import {
 } from '@wepublish/authentication/api';
 import { Permissions } from '@wepublish/permissions/api';
 import { CanResetUserTotp } from '@wepublish/permissions';
+import { PermissionCeiling } from '@wepublish/user/api';
 
 @Resolver()
 export class TotpResolver {
   constructor(
     private totpService: TotpService,
-    private authenticationService: AuthenticationService
+    private authenticationService: AuthenticationService,
+    private ceiling: PermissionCeiling
   ) {}
 
   @Authenticated()
@@ -71,7 +73,12 @@ export class TotpResolver {
     description:
       'Resets the two-factor authentication configuration for a user. The user will need to set up 2FA again on next login.',
   })
-  async resetUserTotp(@Args('userId') userId: string) {
+  async resetUserTotp(
+    @Args('userId') userId: string,
+    @CurrentUser() session: AuthSession
+  ) {
+    await this.ceiling.assertOutranksUser(session, userId);
+
     const reset = await this.totpService.resetTotp(userId);
 
     await this.authenticationService.revokeUserSessions(userId);

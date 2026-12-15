@@ -4,6 +4,7 @@ import * as encoding from 'lib0/encoding';
 import * as awarenessProtocol from 'y-protocols/awareness';
 import * as syncProtocol from 'y-protocols/sync';
 import * as Y from 'yjs';
+import { COLLAB_TICKET_MESSAGE } from '@wepublish/permissions';
 import { CollabIdentity } from './collab-auth.service';
 import { CloseCode } from './close-codes';
 import { sanitizeCursor } from './collab-cursor';
@@ -37,6 +38,7 @@ export type CollabConnection = {
   tenant: string;
   room: string;
   identity: CollabIdentity;
+  renew?: (ticket: string) => void;
 };
 
 type Peer = {
@@ -72,6 +74,8 @@ export class CollabRooms implements OnApplicationShutdown {
   private readonly tenantRooms = new Map<string, number>();
   private readonly tenantConnections = new Map<string, number>();
   readonly tenantAdmissions = new Map<string, number>();
+  readonly addressFailures = new Map<string, number>();
+  addressFailuresSince = 0;
   admitting = 0;
 
   get size() {
@@ -155,6 +159,8 @@ export class CollabRooms implements OnApplicationShutdown {
           return this.receiveAwareness(room, conn, peer, decoder);
         case MessageType.QueryAwareness:
           return conn.socket.send(this.awarenessFrame(room));
+        case COLLAB_TICKET_MESSAGE:
+          return conn.renew?.(decoding.readVarString(decoder));
         default:
           return this.close(conn, peer, CloseCode.BadRequest);
       }

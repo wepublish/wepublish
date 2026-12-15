@@ -3,6 +3,7 @@ import * as encoding from 'lib0/encoding';
 import * as awarenessProtocol from 'y-protocols/awareness';
 import * as syncProtocol from 'y-protocols/sync';
 import * as Y from 'yjs';
+import { COLLAB_TICKET_MESSAGE } from '@wepublish/permissions';
 import { CloseCode } from './close-codes';
 import {
   CollabConnection,
@@ -593,6 +594,24 @@ describe('CollabRooms', () => {
     rooms.receive(a.conn, new Uint8Array([0, 2, 200, 1, 2]));
 
     expect(a.socket.closed).toBe(CloseCode.BadRequest);
+  });
+
+  it('hands a ticket frame to the renewal of its connection, within the frame budget', () => {
+    const a = connect(rooms);
+    const renew = vi.fn();
+    a.conn.renew = renew;
+    const ticket = frame(encoder => {
+      encoding.writeVarUint(encoder, COLLAB_TICKET_MESSAGE);
+      encoding.writeVarString(encoder, 'next-ticket');
+    });
+
+    rooms.receive(a.conn, ticket);
+    expect(renew).toHaveBeenCalledWith('next-ticket');
+
+    for (let i = 0; i < CollabLimits.framesPerSecond; i++) {
+      rooms.receive(a.conn, ticket);
+    }
+    expect(a.socket.closed).toBe(CloseCode.TooMany);
   });
 
   it('closes unknown message types with 4400', () => {

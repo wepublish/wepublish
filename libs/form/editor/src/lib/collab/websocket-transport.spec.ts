@@ -1,4 +1,13 @@
-import { LocalStorageKey } from '@wepublish/editor/api';
+import { CombinedGraphQLErrors } from '@apollo/client';
+import {
+  CreateCollabTicketDocument,
+  liveCollabConnection,
+  LocalStorageKey,
+} from '@wepublish/editor/api';
+import {
+  COLLAB_TICKET_EXPIRED,
+  COLLAB_TICKET_MESSAGE,
+} from '@wepublish/permissions';
 import * as decoding from 'lib0/decoding';
 import { Awareness } from 'y-protocols/awareness';
 import * as Y from 'yjs';
@@ -6,6 +15,7 @@ import * as Y from 'yjs';
 import { COLLAB_PROTOCOL, websocketTransport } from './websocket-transport';
 
 const providers = vi.hoisted(() => [] as FakeProvider[]);
+const mutate = vi.hoisted(() => vi.fn());
 
 type FakeProvider = {
   url: string;
@@ -14,6 +24,7 @@ type FakeProvider = {
     params: Record<string, string>;
     WebSocketPolyfill: new (url: string) => unknown;
     disableBc: boolean;
+    connect: boolean;
   };
   listeners: Map<string, (...args: unknown[]) => void>;
   awareness: Awareness;
@@ -21,6 +32,8 @@ type FakeProvider = {
   wsconnected: boolean;
   echoed: number;
   emit: (event: string, ...args: unknown[]) => void;
+  connect: ReturnType<typeof vi.fn>;
+  disconnect: ReturnType<typeof vi.fn>;
   destroy: ReturnType<typeof vi.fn>;
 };
 
@@ -35,6 +48,8 @@ vi.mock('y-websocket', async importActual => {
       ws = { readyState: 1, OPEN: 1, send: vi.fn() };
       wsconnected = true;
       echoed = 0;
+      connect = vi.fn();
+      disconnect = vi.fn();
       destroy = vi.fn();
       _awarenessUpdateHandler = () => {
         this.echoed += 1;
@@ -62,6 +77,19 @@ vi.mock('y-websocket', async importActual => {
   };
 });
 
+const sentTickets = (provider: FakeProvider | undefined) =>
+  (provider?.ws.send.mock.calls ?? []).flatMap(([data]) => {
+    const decoder = decoding.createDecoder(data as Uint8Array);
+
+    return decoding.readVarUint(decoder) === COLLAB_TICKET_MESSAGE ?
+        [decoding.readVarString(decoder)]
+      : [];
+  });
+
+const ticket = (value: string) => ({ data: { createCollabTicket: value } });
+
+const settle = () => new Promise(resolve => setTimeout(resolve));
+
 const sentClients = (provider: FakeProvider | undefined) =>
   (provider?.ws.send.mock.calls ?? []).map(([data]) => {
     const outer = decoding.createDecoder(data as Uint8Array);
@@ -84,6 +112,7 @@ const sentClients = (provider: FakeProvider | undefined) =>
 vi.mock('@wepublish/editor/api', async importActual => ({
   ...(await importActual<typeof import('@wepublish/editor/api')>()),
   getSettings: () => ({ collabURL: 'wss://collab.example.org' }),
+  getApiClientV2: () => ({ mutate }),
 }));
 
 describe('websocketTransport', () => {
@@ -94,6 +123,8 @@ describe('websocketTransport', () => {
     providers.length = 0;
     opened.length = 0;
     localStorage.clear();
+    mutate.mockReset();
+    mutate.mockResolvedValue(ticket('ticket'));
     globalThis.WebSocket = class {
       constructor(url: string, protocols?: unknown) {
         opened.push({ url, protocols });
@@ -103,15 +134,18 @@ describe('websocketTransport', () => {
 
   afterEach(() => {
     globalThis.WebSocket = OriginalWebSocket;
+    vi.useRealTimers();
   });
 
   it('does not connect without a session', () => {
     expect(websocketTransport('tag:1', new Y.Doc(), vi.fn())).toBeNull();
     expect(providers).toHaveLength(0);
+    expect(mutate).not.toHaveBeenCalled();
   });
 
-  it('joins the room and sends the current session token as a subprotocol', () => {
-    localStorage.setItem(LocalStorageKey.SessionToken, 'first');
+  it('joins the room once the API signed a ticket for it, and sends the ticket instead of the session token', async () => {
+    localStorage.setItem(LocalStorageKey.SessionToken, 'session');
+    mutate.mockResolvedValueOnce(ticket('first'));
 
     const connection = websocketTransport('tag:1', new Y.Doc(), vi.fn());
     const [provider] = providers;
@@ -119,19 +153,129 @@ describe('websocketTransport', () => {
     expect(provider).toMatchObject({
       url: 'wss://collab.example.org/v1',
       room: 'collab',
-      options: { params: { room: 'tag:1' }, disableBc: true },
+      options: { params: { room: 'tag:1' }, disableBc: true, connect: false },
     });
     expect(connection?.awareness).toBe(provider?.awareness);
+    expect(provider?.connect).not.toHaveBeenCalled();
 
-    localStorage.setItem(LocalStorageKey.SessionToken, 'second');
+    await settle();
     new (provider?.options.WebSocketPolyfill ?? Object)('wss://x');
 
+    expect(mutate).toHaveBeenCalledWith({
+      mutation: CreateCollabTicketDocument,
+      variables: { room: 'tag:1' },
+    });
+    expect(provider?.connect).toHaveBeenCalledTimes(1);
     expect(opened).toEqual([
-      { url: 'wss://x', protocols: [COLLAB_PROTOCOL, 'second'] },
+      { url: 'wss://x', protocols: [COLLAB_PROTOCOL, 'first'] },
     ]);
   });
 
-  it('reports a terminal close and destroys the provider', () => {
+  it('renews the ticket every minute, in the open socket and for the next one', async () => {
+    vi.useFakeTimers();
+    localStorage.setItem(LocalStorageKey.SessionToken, 'session');
+    mutate
+      .mockResolvedValueOnce(ticket('first'))
+      .mockResolvedValueOnce(ticket('second'));
+
+    websocketTransport('tag:1', new Y.Doc(), vi.fn());
+    const [provider] = providers;
+    await vi.advanceTimersByTimeAsync(59_000);
+
+    expect(sentTickets(provider)).toEqual([]);
+
+    await vi.advanceTimersByTimeAsync(1_000);
+    new (provider?.options.WebSocketPolyfill ?? Object)('wss://x');
+
+    expect(sentTickets(provider)).toEqual(['second']);
+    expect(opened).toEqual([
+      { url: 'wss://x', protocols: [COLLAB_PROTOCOL, 'second'] },
+    ]);
+    expect(provider?.connect).toHaveBeenCalledTimes(1);
+  });
+
+  it('fetches a new ticket at once when the server says the old one expired', async () => {
+    localStorage.setItem(LocalStorageKey.SessionToken, 'session');
+
+    websocketTransport('tag:1', new Y.Doc(), vi.fn());
+    const [provider] = providers;
+    await settle();
+
+    provider?.emit('connection-close', { code: 1006 });
+    await settle();
+    expect(mutate).toHaveBeenCalledTimes(1);
+
+    provider?.emit('connection-close', { code: COLLAB_TICKET_EXPIRED });
+    await settle();
+    expect(mutate).toHaveBeenCalledTimes(2);
+  });
+
+  it('gives up once the API refuses a ticket', async () => {
+    vi.useFakeTimers();
+    localStorage.setItem(LocalStorageKey.SessionToken, 'session');
+    mutate
+      .mockResolvedValueOnce(ticket('first'))
+      .mockRejectedValueOnce(
+        new CombinedGraphQLErrors({ errors: [{ message: 'Forbidden' }] })
+      );
+    const onUnavailable = vi.fn();
+
+    websocketTransport('tag:1', new Y.Doc(), onUnavailable);
+    const [provider] = providers;
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(provider?.disconnect).toHaveBeenCalledTimes(1);
+    expect(onUnavailable).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(180_000);
+
+    expect(mutate).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps going on the old ticket while the API cannot be reached', async () => {
+    vi.useFakeTimers();
+    localStorage.setItem(LocalStorageKey.SessionToken, 'session');
+    mutate
+      .mockResolvedValueOnce(ticket('first'))
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce(ticket('third'));
+    const onUnavailable = vi.fn();
+
+    websocketTransport('tag:1', new Y.Doc(), onUnavailable);
+    const [provider] = providers;
+    await vi.advanceTimersByTimeAsync(120_000);
+
+    expect(provider?.disconnect).not.toHaveBeenCalled();
+    expect(onUnavailable).not.toHaveBeenCalled();
+    expect(sentTickets(provider)).toEqual(['third']);
+  });
+
+  it('is unavailable when it cannot get a first ticket', async () => {
+    localStorage.setItem(LocalStorageKey.SessionToken, 'session');
+    mutate.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    const onUnavailable = vi.fn();
+
+    websocketTransport('tag:1', new Y.Doc(), onUnavailable);
+    const [provider] = providers;
+    await settle();
+
+    expect(provider?.connect).not.toHaveBeenCalled();
+    expect(onUnavailable).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not connect when destroyed before the first ticket arrives', async () => {
+    localStorage.setItem(LocalStorageKey.SessionToken, 'session');
+    const onUnavailable = vi.fn();
+
+    websocketTransport('tag:1', new Y.Doc(), onUnavailable)?.destroy();
+    const [provider] = providers;
+    await settle();
+
+    expect(provider?.connect).not.toHaveBeenCalled();
+    expect(onUnavailable).not.toHaveBeenCalled();
+  });
+
+  it('reports a terminal close and destroys the provider', async () => {
     localStorage.setItem(LocalStorageKey.SessionToken, 'token');
 
     const onUnavailable = vi.fn();
@@ -139,10 +283,46 @@ describe('websocketTransport', () => {
     const [provider] = providers;
 
     provider?.listeners.get('closed')?.();
+    await settle();
     connection?.destroy();
 
     expect(onUnavailable).toHaveBeenCalledTimes(1);
     expect(provider?.destroy).toHaveBeenCalledTimes(1);
+  });
+
+  it('tells the editor how its live connection is doing until it is destroyed', async () => {
+    localStorage.setItem(LocalStorageKey.SessionToken, 'token');
+
+    const before = liveCollabConnection();
+    const connection = websocketTransport('tag:1', new Y.Doc(), vi.fn());
+    const [provider] = providers;
+    await settle();
+
+    provider?.emit('status', { status: 'connected' });
+    expect(liveCollabConnection()).toBe(before);
+
+    provider?.emit('sync', true);
+    expect(liveCollabConnection()).toMatchObject({ state: 'connected' });
+
+    provider?.emit('connection-close', { code: COLLAB_TICKET_EXPIRED });
+    provider?.emit('connection-close', null);
+    expect(liveCollabConnection()).toMatchObject({ state: 'connected' });
+
+    provider?.emit('connection-close', { code: 1013 });
+    expect(liveCollabConnection()).toMatchObject({
+      state: 'failing',
+      cause: 1013,
+      lastSuccessAt: expect.any(Date),
+    });
+
+    provider?.listeners.get('closed')?.({ code: 4429 });
+    expect(liveCollabConnection()).toMatchObject({
+      state: 'failing',
+      cause: 4429,
+    });
+
+    connection?.destroy();
+    expect(liveCollabConnection()).toBe(before);
   });
 
   it('resolves synced only once the provider reports a completed sync', async () => {

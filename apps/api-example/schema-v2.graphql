@@ -4257,6 +4257,11 @@ type Mutation {
   """
   createChallengeProviderSetting(id: String!, name: String, secret: String, siteKey: String, type: ChallengeProviderType!): SettingChallengeProvider!
 
+  """
+  Signs a ticket that lets the editor join one room of the collaboration server for two minutes.
+  """
+  createCollabTicket(room: String!): String!
+
   """Creates a comment for any user"""
   createComment(itemID: String!, itemType: CommentItemType!, lead: String, parentID: String, publish: Boolean = false, tagIds: [String!], text: RichText): Comment!
 

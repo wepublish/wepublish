@@ -1,10 +1,18 @@
 import { Injectable, Logger } from '@nestjs/common';
 import {
-  CanLoginEditor,
-  CollabResource,
-  CollabResources,
+  COLLAB_ONLINE_ROOM,
+  COLLAB_TICKET_AUDIENCE,
+  COLLAB_TICKET_EXPIRED,
+  collabResourceOf,
 } from '@wepublish/permissions';
 import { IncomingHttpHeaders } from 'http';
+import {
+  createLocalJWKSet,
+  errors,
+  type JSONWebKeySet,
+  jwtVerify,
+  type JWTVerifyGetKey,
+} from 'jose';
 import { CloseCode, COLLAB_PROTOCOL } from './close-codes';
 import { CollabApi } from './collab-api';
 
@@ -15,39 +23,17 @@ export type CollabDenial = { ok: false; code: number };
 export type CollabGrant = {
   ok: true;
   identity: CollabIdentity;
-  expiresAt: Date | null;
+  expiresAt: Date;
 };
 
-export type CollabAdmission =
-  | CollabDenial
-  | (CollabGrant & { room: string; resource: CollabResource; token: string });
+export type CollabAdmission = CollabDenial | (CollabGrant & { room: string });
 
-type SessionAnswer = {
-  data?: {
-    me?: {
-      id: string;
-      firstName?: string | null;
-      name?: string | null;
-      email: string;
-      permissions: string[];
-      image?: { xxsSquare?: string | null } | null;
-    } | null;
-    currentSession?: { expiresAt?: string | null } | null;
-  } | null;
-  errors?: { extensions?: { code?: string } }[];
-};
+type KeySet = JWTVerifyGetKey | CollabDenial;
 
-const SESSION_QUERY = `query CollabSession {
-  me {
-    id firstName name email permissions
-    image { xxsSquare: transformURL(input: { width: 200, height: 200 }) }
-  }
-  currentSession { expiresAt }
-}`;
-
-const ROOM_PATTERN = /^([a-zA-Z]+)(?::([\w-]{1,64}))?$/;
-const AUTH_ERROR_CODES = new Set(['FORBIDDEN', 'UNAUTHENTICATED']);
 const API_TIMEOUT = 10_000;
+const KEYS_TTL = 10 * 60_000;
+const KEYS_COOLDOWN = 30_000;
+const TICKET_MAX_AGE = 5 * 60;
 
 const deny = (code: number): CollabDenial => ({ ok: false, code });
 
@@ -58,6 +44,10 @@ const isUnknownHost = (error: unknown) =>
 @Injectable()
 export class CollabAuthService {
   private readonly logger = new Logger(CollabAuthService.name);
+  private readonly keys = new Map<
+    string,
+    { set: Promise<KeySet>; fetchedAt: number }
+  >();
 
   constructor(private readonly api: CollabApi) {}
 
@@ -74,45 +64,30 @@ export class CollabAuthService {
 
     const room =
       new URL(req.url ?? '/', 'ws://collab').searchParams.get('room') ?? '';
-    const resource = ROOM_PATTERN.exec(room)?.[1];
 
-    if (!resource) {
-      return deny(CloseCode.BadRequest);
-    }
-
-    if (!Object.hasOwn(CollabResources, resource)) {
+    if (room !== COLLAB_ONLINE_ROOM && !collabResourceOf(room)) {
       return deny(CloseCode.NotFound);
     }
 
     const protocols = (req.headers['sec-websocket-protocol'] ?? '')
       .split(',')
       .map(protocol => protocol.trim());
-    const [protocol, token] = protocols;
+    const [protocol, ticket] = protocols;
 
-    if (
-      protocols.length !== 2 ||
-      protocol !== COLLAB_PROTOCOL ||
-      !token ||
-      token.startsWith('wep_')
-    ) {
-      return deny(CloseCode.Unauthorized);
+    if (protocols.length !== 2 || protocol !== COLLAB_PROTOCOL || !ticket) {
+      return deny(CloseCode.NotFound);
     }
 
-    const result = await this.authorize(
-      tenant,
-      token,
-      resource as CollabResource
-    );
+    const result = await this.verify(tenant, ticket, room);
 
-    return result.ok ?
-        { ...result, room, resource: resource as CollabResource, token }
-      : result;
+    return result.ok ? { ...result, room } : result;
   }
 
-  async authorize(
+  async verify(
     tenant: string,
-    token: string,
-    resource: CollabResource
+    ticket: string,
+    room: string,
+    subject?: string
   ): Promise<CollabGrant | CollabDenial> {
     const apiURL = this.api.url(tenant);
 
@@ -120,22 +95,96 @@ export class CollabAuthService {
       return deny(CloseCode.NotFound);
     }
 
-    let answer: SessionAnswer;
+    const attempt = async (refresh: boolean) => {
+      const keys = await this.keySet(tenant, apiURL, refresh);
+
+      return typeof keys === 'function' ?
+          jwtVerify(ticket, keys, {
+            algorithms: ['EdDSA'],
+            audience: COLLAB_TICKET_AUDIENCE,
+            maxTokenAge: TICKET_MAX_AGE,
+            clockTolerance: 30,
+            requiredClaims: ['sub', 'exp', 'iat'],
+          })
+        : keys;
+    };
 
     try {
-      const res = await fetch(`${apiURL}/v1`, {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          authorization: `Bearer ${token}`,
+      const verified = await attempt(false).catch(error =>
+        error instanceof errors.JWKSNoMatchingKey ?
+          attempt(true)
+        : Promise.reject(error)
+      );
+
+      if (!('payload' in verified)) {
+        return verified;
+      }
+
+      const { payload } = verified;
+
+      if (
+        payload['room'] !== room ||
+        typeof payload['name'] !== 'string' ||
+        (subject !== undefined && payload.sub !== subject)
+      ) {
+        return deny(CloseCode.NotFound);
+      }
+
+      return {
+        ok: true,
+        identity: {
+          id: payload.sub as string,
+          name: payload['name'],
+          ...(typeof payload['image'] === 'string' ?
+            { image: payload['image'] }
+          : {}),
         },
-        body: JSON.stringify({ query: SESSION_QUERY }),
+        expiresAt: new Date(
+          Math.min(
+            payload.exp as number,
+            (payload.iat as number) + TICKET_MAX_AGE
+          ) * 1000
+        ),
+      };
+    } catch (error) {
+      return deny(
+        error instanceof errors.JWTExpired ?
+          COLLAB_TICKET_EXPIRED
+        : CloseCode.NotFound
+      );
+    }
+  }
+
+  private keySet(tenant: string, apiURL: string, refresh: boolean) {
+    const cached = this.keys.get(tenant);
+
+    if (
+      cached &&
+      Date.now() - cached.fetchedAt < (refresh ? KEYS_COOLDOWN : KEYS_TTL)
+    ) {
+      return cached.set;
+    }
+
+    const entry = {
+      set: this.fetchKeys(tenant, apiURL),
+      fetchedAt: Date.now(),
+    };
+    this.keys.set(tenant, entry);
+    void entry.set.then(set => {
+      if (typeof set !== 'function' && this.keys.get(tenant) === entry) {
+        this.keys.delete(tenant);
+      }
+    });
+
+    return entry.set;
+  }
+
+  private async fetchKeys(tenant: string, apiURL: string): Promise<KeySet> {
+    try {
+      const res = await fetch(`${apiURL}/.well-known/jwks.json`, {
+        redirect: 'error',
         signal: AbortSignal.timeout(API_TIMEOUT),
       });
-
-      if (res.status === 401) {
-        return deny(CloseCode.Unauthorized);
-      }
 
       if (res.status === 404) {
         return deny(CloseCode.NotFound);
@@ -143,57 +192,21 @@ export class CollabAuthService {
 
       if (!res.ok) {
         this.logger.error(
-          `[${tenant}] Session lookup failed with HTTP ${res.status}`
+          `[${tenant}] Key lookup failed with HTTP ${res.status}`
         );
         return deny(CloseCode.InternalError);
       }
 
-      answer = await res.json();
+      return createLocalJWKSet((await res.json()) as JSONWebKeySet);
     } catch (error) {
       if (isUnknownHost(error)) {
         return deny(CloseCode.NotFound);
       }
 
       this.logger.error(
-        `[${tenant}] Session lookup failed: ${error instanceof Error ? error.message : 'unknown error'}`
+        `[${tenant}] Key lookup failed: ${error instanceof Error ? error.message : 'unknown error'}`
       );
       return deny(CloseCode.InternalError);
     }
-
-    const me = answer.data?.me;
-
-    if (!me) {
-      const failed = answer.errors?.find(
-        error => !AUTH_ERROR_CODES.has(error.extensions?.code ?? '')
-      );
-
-      if (failed) {
-        this.logger.error(
-          `[${tenant}] Session lookup failed with ${failed.extensions?.code ?? 'an unknown GraphQL error'}`
-        );
-        return deny(CloseCode.InternalError);
-      }
-
-      return deny(CloseCode.Unauthorized);
-    }
-
-    const granted = new Set(me.permissions);
-    const required = [CanLoginEditor, ...CollabResources[resource].write];
-
-    if (!required.every(permission => granted.has(permission.id))) {
-      return deny(CloseCode.Forbidden);
-    }
-
-    const expiresAt = answer.data?.currentSession?.expiresAt;
-
-    return {
-      ok: true,
-      identity: {
-        id: me.id,
-        name: [me.firstName, me.name].filter(Boolean).join(' ') || me.email,
-        ...(me.image?.xxsSquare ? { image: me.image.xxsSquare } : {}),
-      },
-      expiresAt: expiresAt ? new Date(expiresAt) : null,
-    };
   }
 }

@@ -1,3 +1,5 @@
+export { COLLAB_PROTOCOL } from '@wepublish/permissions';
+
 export const CloseCode = {
   BadRequest: 4400,
   Unauthorized: 4401,
@@ -8,5 +10,3 @@ export const CloseCode = {
   InternalError: 1011,
   TryAgainLater: 1013,
 } as const;
-
-export const COLLAB_PROTOCOL = 'wepublish-collab';

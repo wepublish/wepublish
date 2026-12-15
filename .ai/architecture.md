@@ -18,13 +18,15 @@ not add `renderToString` there expecting the app to hydrate.
 
 **Collaborative forms.** Edit and singleton forms built with the form builder
 open a Y.js websocket (`y-websocket` client) to `collab` at
-`<COLLAB_URL>/v1/collab?room=<resource>[:<id>]`; `COLLAB_URL` is
-`wss://<collab host>/<tenant>` (one collab server serves every tenant). When the editor has no `collabURL` (deployed without `COLLAB_URL`), or
-the form is read-only, the form does not connect. `collab` admits a
-connection only for a user holding `CanLoginEditor` plus the write permissions
-of the resource in `CollabResources` (`@wepublish/permissions`), which it
-learns by querying that tenant's API GraphQL (`me`, `currentSession`) with the
-user's token. It never touches the database. Rooms hold the unsaved shared
+`<collabURL>/v1/collab?room=<resource>[:<id>]`; `main.server.ts` builds
+`collabURL` as `<COLLAB_URL>/<APP_NAME lowercased>`, i.e.
+`wss://<collab host>/<tenant>` (one collab server serves every tenant). Without
+`COLLAB_URL` or a slug `APP_NAME`, or when the form is read-only, the form does
+not connect. `collab` admits a connection only with a two-minute ticket from
+`createCollabTicket` (needs the resource's write permission in
+`CollabResources`, `@wepublish/permissions`), checked against that tenant's
+JWKS. It never touches the database. Forms that hold secrets, money, access or
+other people's data pass `collab: false`. Rooms hold the unsaved shared
 draft and presence in memory and die with their last client. In the Y doc,
 plain string and textarea leaves live in the `shared` map as `Y.Text` and
 richText leaves as `Y.XmlFragment` (a present key means the leaf is seeded),

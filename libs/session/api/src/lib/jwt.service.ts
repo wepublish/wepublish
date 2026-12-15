@@ -1,5 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { SignJWT, jwtVerify, importPKCS8, importSPKI } from 'jose';
+import {
+  SignJWT,
+  jwtVerify,
+  importPKCS8,
+  importSPKI,
+  type JWTPayload,
+} from 'jose';
 import {
   IMPERSONATION_AUDIENCE,
   IMPERSONATION_GRANT_TTL_SECONDS,
@@ -135,16 +141,19 @@ export class JwtService {
     expiresInMinutes = 5,
     audience,
     subject,
+    claims,
   }: {
     scope: string;
     expiresInMinutes?: number;
     audience?: string;
     subject?: string;
+    claims?: JWTPayload;
   }): Promise<string> {
     const key = await this.privateKey;
 
-    return new SignJWT({ scope })
+    return new SignJWT({ ...claims, scope })
       .setProtectedHeader({ alg: 'EdDSA', kid: this.kid })
+      .setIssuedAt()
       .setSubject(subject ?? 'website-service')
       .setIssuer(this.hostURL)
       .setAudience(audience ?? this.websiteURL)

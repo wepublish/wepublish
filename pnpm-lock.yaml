@@ -1876,6 +1876,9 @@ importers:
       '@sentry/profiling-node':
         specifier: 'catalog:'
         version: 11.10.0(rollup@4.64.0)(webpack@5.112.0)
+      jose:
+        specifier: 'catalog:'
+        version: 5.10.0
       lib0:
         specifier: 'catalog:'
         version: 0.2.117

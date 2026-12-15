@@ -17,6 +17,7 @@ describe('UserResolver.userEmailSegments', () => {
     const resolver = new UserResolver(
       service as never,
       {} as never,
+      {} as never,
       {} as never
     );
 

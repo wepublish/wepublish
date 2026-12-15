@@ -3831,6 +3831,8 @@ export type Mutation = {
   createBlockTemplate: BlockTemplate;
   /** Sets up the challenge provider. Only possible while none is configured. */
   createChallengeProviderSetting: SettingChallengeProvider;
+  /** Signs a ticket that lets the editor join one room of the collaboration server for two minutes. */
+  createCollabTicket: Scalars['String']['output'];
   /** Creates a comment for any user */
   createComment: Comment;
   /**
@@ -4550,6 +4552,11 @@ export type MutationCreateChallengeProviderSettingArgs = {
   secret?: InputMaybe<Scalars['String']['input']>;
   siteKey?: InputMaybe<Scalars['String']['input']>;
   type: ChallengeProviderType;
+};
+
+
+export type MutationCreateCollabTicketArgs = {
+  room: Scalars['String']['input'];
 };
 
 
