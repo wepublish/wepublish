@@ -3172,7 +3172,7 @@
       "allPlansFlowDescription": "Dieser Ablauf ersetzt den Standard-Ablauf vollständig für die Abos aller Abo-Pläne, welche zu den weiter unten definierten Filterkriterien passen. Hat ein Abo-Plan für solche Abos einen eigenen Ablauf, geht dieser vor.",
       "inactiveNotice": "Dieser Ablauf ist ausgeschaltet. Seine Abos erhalten die Mitteilungen des nächsten passenden Ablaufs.",
       "openConditionsHint": "Ein leeres Feld schränkt nicht ein: Der Ablauf gilt dann für jeden Wert. Mindestens ein Feld muss ausgefüllt sein.",
-      "openConditionsLegacyHint": "Auch «Nur Altabos» oder «Ohne Altabos» genügt.",
+      "openConditionsLegacyHint": "Auch «Nur importierte Abos» oder «Ohne importierte Abos» genügt.",
       "planFlowDescriptionFor": "Dieser Ablauf ersetzt den Standard-Ablauf vollständig für die Abos des Abo-Plans «{{memberPlan}}», welche zu den weiter unten definierten Filterkriterien passen.",
       "noFallback": "Ereignisse ohne Vorlage verschicken nichts – der Standard-Ablauf springt nicht ein.",
       "notFound": "Diesen Ablauf gibt es nicht (mehr).",
@@ -3194,12 +3194,12 @@
       "paymentMethod": "Zahlungsmethode",
       "periodicity": "Laufzeit",
       "autoRenewal": "Automatische Verlängerung?",
-      "legacy": "Altabos",
-      "legacyHint": "Altabo: importiert und hier noch nicht bezahlt. Ein Ablauf nur für Altabos braucht jede Nachricht selbst; der Standardablauf ergänzt fehlende nicht.",
+      "legacy": "Importierte Abos",
+      "legacyHint": "Importiertes Abo: aus dem bisherigen System übernommen und hier noch nicht bezahlt. Ein Ablauf nur für importierte Abos braucht jede Nachricht selbst; der Standardablauf ergänzt fehlende nicht.",
       "legacyFilter": {
         "all": "Alle Abos",
-        "only": "Nur Altabos",
-        "none": "Ohne Altabos"
+        "only": "Nur importierte Abos",
+        "none": "Ohne importierte Abos"
       },
       "booleanFilter": {
         "true": "Ja",
@@ -3528,7 +3528,7 @@
         }
       },
       "imported": {
-        "legacy": "Altabo: am {{date, PP}} importiert und hier noch nicht bezahlt.",
+        "legacy": "Importiertes Abo: am {{date, PP}} übernommen und hier noch nicht bezahlt.",
         "paidHere": "Am {{date, PP}} importiert; seither hier bezahlt."
       },
       "revertUpgrade": {
@@ -3778,9 +3778,11 @@
     },
     "subscriptionListFilter": {
       "extendable": "Verlängerbar",
-      "legacy": "Altabo",
-      "legacyHint": "Importiert und hier noch nicht bezahlt",
-      "legacyAll": "Alle"
+      "legacy": "Importiertes Abo",
+      "legacyHint": "Ein Abo gilt nicht mehr als «importiert», sobald es nach dem Import mindestens einmal erfolgreich verlängert wurde.",
+      "all": "Alle",
+      "legacyOnly": "Nur importierte",
+      "legacyNone": "Ohne importierte"
     },
     "resources": {
       "teaserType": {
@@ -5211,7 +5213,7 @@
       "isCanceledHint": "Enthält auch Kündigungen, die erst später wirksam werden.",
       "hasReplacedSubscription": "Hat ein anderes Abo ersetzt (z.B. Upgrade)",
       "hasReplacedSubscriptionHint": "Enthält auch Downgrades und Plan-Wechsel; manuelle oder importierte Änderungen werden nicht erkannt.",
-      "isLegacy": "Altabo",
+      "isLegacy": "Importiertes Abo",
       "isLegacyHint": "Aus dem alten System importiert und hier noch nicht bezahlt. Mit der ersten hier erfassten Zahlung endet der Status.",
       "startsAt": "Abo-Beginn",
       "endsAt": "Abo-Ende",

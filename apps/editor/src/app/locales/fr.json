@@ -3779,8 +3779,10 @@
     "subscriptionListFilter": {
       "extendable": "Extensible",
       "legacy": "Ancien abonnement",
-      "legacyHint": "Importé et pas encore payé ici",
-      "legacyAll": "Tous"
+      "legacyHint": "Un abonnement n’est plus considéré comme « ancien » dès qu’il a été renouvelé avec succès au moins une fois après l’import.",
+      "all": "Tous",
+      "legacyOnly": "Anciens seulement",
+      "legacyNone": "Sans anciens"
     },
     "resources": {
       "teaserType": {

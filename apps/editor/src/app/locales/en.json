@@ -3850,8 +3850,10 @@
     "subscriptionListFilter": {
       "extendable": "Extendable",
       "legacy": "Legacy subscription",
-      "legacyHint": "Imported and not paid for here yet",
-      "legacyAll": "All"
+      "legacyHint": "A subscription no longer counts as “imported” once it has been renewed successfully at least once after the import.",
+      "all": "All",
+      "legacyOnly": "Legacy only",
+      "legacyNone": "No legacy"
     },
     "resources": {
       "teaserType": {
