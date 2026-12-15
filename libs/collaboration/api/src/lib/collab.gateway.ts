@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { IncomingMessage } from 'http';
+import { BlockList, isIP } from 'net';
 import { OnGatewayConnection, WebSocketGateway } from '@nestjs/websockets';
 import {
   COLLAB_ONLINE_ROOM,
@@ -18,37 +19,85 @@ import {
 } from './collab-rooms.service';
 import { CollabApi } from './collab-api';
 import { CollabOnline } from './collab-online.service';
-import { RoutedRequest } from './collab-ws-adapter';
+import { CLOSE_GRACE, RoutedRequest } from './collab-ws-adapter';
 import { CloseCode, COLLAB_PROTOCOL } from './close-codes';
 import { adjust, count } from './counts';
 
 const OPEN = 1;
 
 export const CollabGatewayLimits = {
-  pendingBytes: 256 * 1024,
-  pendingAdmissions: 100,
+  pendingBytes: 64 * 1024,
+  unadmittedSockets: 100,
   pendingAdmissionsPerTenant: 25,
   failedAdmissionsPerAddress: 30,
+  trackedAddresses: 10_000,
+  maxPayload: CollabLimits.documentBytes * 2,
 } as const;
 
 export const CollabTimings = {
   ping: 30_000,
   failureWindow: 60_000,
+  closeGrace: CLOSE_GRACE,
 } as const;
 
-export const clientAddress = (req: IncomingMessage) => {
-  const cloudflare = req.headers['cf-connecting-ip'];
-  const proxied = String(req.headers['x-forwarded-for'] ?? '')
-    .split(',')
-    .at(-1)
-    ?.trim();
+const OTHER_ADDRESSES = '*';
 
-  return (
-    (typeof cloudflare === 'string' && cloudflare) ||
-    proxied ||
-    req.socket.remoteAddress ||
-    ''
-  );
+const cloudflare = new BlockList();
+[
+  '173.245.48.0/20',
+  '103.21.244.0/22',
+  '103.22.200.0/22',
+  '103.31.4.0/22',
+  '141.101.64.0/18',
+  '108.162.192.0/18',
+  '190.93.240.0/20',
+  '188.114.96.0/20',
+  '197.234.240.0/22',
+  '198.41.128.0/17',
+  '162.158.0.0/15',
+  '104.16.0.0/13',
+  '104.24.0.0/14',
+  '172.64.0.0/13',
+  '131.0.72.0/22',
+].forEach(range => {
+  const [address, prefix] = range.split('/');
+  cloudflare.addSubnet(address, Number(prefix), 'ipv4');
+});
+[
+  '2400:cb00::/32',
+  '2606:4700::/32',
+  '2803:f800::/32',
+  '2405:b500::/32',
+  '2405:8100::/32',
+  '2a06:98c0::/29',
+  '2c0f:f248::/32',
+].forEach(range => {
+  const [address, prefix] = range.split('/');
+  cloudflare.addSubnet(address, Number(prefix), 'ipv6');
+});
+
+const plainAddress = (value: unknown) => {
+  const address =
+    typeof value === 'string' ? value.trim().replace(/^::ffff:/i, '') : '';
+
+  return isIP(address) ? address : undefined;
+};
+
+const fromCloudflare = (address: string) =>
+  cloudflare.check(address, isIP(address) === 6 ? 'ipv6' : 'ipv4');
+
+export const clientAddress = (req: IncomingMessage) => {
+  const hop =
+    plainAddress(
+      String(req.headers['x-forwarded-for'] ?? '')
+        .split(',')
+        .at(-1)
+    ) ??
+    plainAddress(req.socket.remoteAddress) ??
+    '';
+  const visitor = plainAddress(req.headers['cf-connecting-ip']);
+
+  return visitor && hop && fromCloudflare(hop) ? visitor : hop;
 };
 
 type CollabClient = CollabSocket & {
@@ -64,7 +113,8 @@ const toBytes = (data: Buffer | Buffer[]) =>
 
 @WebSocketGateway({
   path: '/:tenant/v1/collab',
-  maxPayload: CollabLimits.documentBytes * 2,
+  maxPayload: CollabGatewayLimits.maxPayload,
+  closeTimeout: CollabTimings.closeGrace,
   handleProtocols: (protocols: Set<string>) =>
     protocols.has(COLLAB_PROTOCOL) ? COLLAB_PROTOCOL : false,
 })
@@ -79,22 +129,21 @@ export class CollabGateway implements OnGatewayConnection {
   ) {}
 
   handleConnection(client: CollabClient, req: RoutedRequest) {
+    if (this.rooms.unadmitted >= CollabGatewayLimits.unadmittedSockets) {
+      return client.terminate();
+    }
+
     const tenant = req.params?.['tenant'] ?? '';
-    const address = clientAddress(req);
+    const address = this.addressKey(clientAddress(req));
+    let unadmitted = true;
+    this.rooms.unadmitted++;
 
-    if (!this.api.url(tenant)) {
-      return client.close(CloseCode.NotFound);
-    }
-
-    if (
-      this.failures(address) >=
-        CollabGatewayLimits.failedAdmissionsPerAddress ||
-      this.rooms.admitting >= CollabGatewayLimits.pendingAdmissions ||
-      count(this.rooms.tenantAdmissions, tenant) >=
-        CollabGatewayLimits.pendingAdmissionsPerTenant
-    ) {
-      return client.close(CloseCode.TryAgainLater);
-    }
+    const admitted = () => {
+      if (unadmitted) {
+        unadmitted = false;
+        this.rooms.unadmitted--;
+      }
+    };
 
     const pending: Buffer[] = [];
     let conn: CollabConnection | undefined;
@@ -177,6 +226,7 @@ export class CollabGateway implements OnGatewayConnection {
     });
 
     client.on('close', () => {
+      admitted();
       clearTimeout(expiry);
       clearInterval(ping);
 
@@ -185,8 +235,20 @@ export class CollabGateway implements OnGatewayConnection {
       }
     });
 
+    if (!this.api.url(tenant)) {
+      return refuse(CloseCode.NotFound);
+    }
+
+    if (
+      count(this.rooms.addressFailures, address) >=
+        CollabGatewayLimits.failedAdmissionsPerAddress ||
+      count(this.rooms.tenantAdmissions, tenant) >=
+        CollabGatewayLimits.pendingAdmissionsPerTenant
+    ) {
+      return refuse(CloseCode.TryAgainLater);
+    }
+
     const start = async () => {
-      this.rooms.admitting++;
       adjust(this.rooms.tenantAdmissions, tenant, 1);
       const admission = await this.auth
         .admit(tenant, req)
@@ -197,7 +259,6 @@ export class CollabGateway implements OnGatewayConnection {
           return { ok: false, code: CloseCode.InternalError };
         })
         .finally(() => {
-          this.rooms.admitting--;
           adjust(this.rooms.tenantAdmissions, tenant, -1);
         });
 
@@ -234,6 +295,7 @@ export class CollabGateway implements OnGatewayConnection {
       }
 
       conn = joining;
+      admitted();
       expireAt(expiresAt);
       pending.splice(0).forEach(data => hub.receive(joining, data));
 
@@ -250,14 +312,20 @@ export class CollabGateway implements OnGatewayConnection {
     void start();
   }
 
-  private failures(address: string) {
+  private addressKey(address: string) {
     const now = Date.now();
+    const failures = this.rooms.addressFailures;
 
     if (now - this.rooms.addressFailuresSince >= CollabTimings.failureWindow) {
-      this.rooms.addressFailures.clear();
+      failures.clear();
       this.rooms.addressFailuresSince = now;
     }
 
-    return count(this.rooms.addressFailures, address);
+    return (
+        failures.has(address) ||
+          failures.size < CollabGatewayLimits.trackedAddresses
+      ) ?
+        address
+      : OTHER_ADDRESSES;
   }
 }

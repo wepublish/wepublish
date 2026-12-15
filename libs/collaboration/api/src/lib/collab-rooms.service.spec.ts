@@ -142,6 +142,22 @@ function connect(
   return { socket, doc, awareness, conn, code, send };
 }
 
+const syncUpdate = (update: Uint8Array) =>
+  frame(encoder => {
+    encoding.writeVarUint(encoder, MessageType.Sync);
+    syncProtocol.writeUpdate(encoder, update);
+  });
+
+const detached = (clientID: number, bytes: number) => {
+  const doc = new Y.Doc();
+  doc.clientID = clientID;
+  const text = doc.getText('t');
+  text.insert(0, 'x');
+  const before = Y.encodeStateVector(doc);
+  text.insert(1, 'y'.repeat(bytes));
+  return Y.encodeStateAsUpdate(doc, before);
+};
+
 const remoteStates = (awareness: awarenessProtocol.Awareness) =>
   [...awareness.getStates()]
     .filter(([clientID]) => clientID !== awareness.clientID)
@@ -558,6 +574,72 @@ describe('CollabRooms', () => {
     expect(a.socket.closed).toBe(CloseCode.TooLarge);
     expect(b.doc.getMap('draft').size).toBeLessThan(5);
     expect(b.socket.closed).toBeUndefined();
+  });
+
+  it('counts updates Yjs has to hold back toward the document limit', () => {
+    const a = connect(rooms);
+
+    for (let i = 0; i < 8 && a.socket.closed === undefined; i++) {
+      rooms.receive(
+        a.conn,
+        syncUpdate(detached(1000 + i, CollabLimits.documentBytes / 4))
+      );
+    }
+
+    expect(a.socket.closed).toBe(CloseCode.TooLarge);
+  });
+
+  const fill = (tenant: string, i: number) => {
+    const peer = connect(
+      rooms,
+      { id: `user-${tenant}-${i}`, name: 'Uma' },
+      `tag:${i}`,
+      undefined,
+      tenant
+    );
+    peer.doc
+      .getMap('draft')
+      .set('body', 'x'.repeat(CollabLimits.documentBytes / 2));
+    return peer;
+  };
+
+  it('asks a tenant to come back later once its documents together reach its budget', () => {
+    const peers = [];
+
+    for (let i = 0; i < 50; i++) {
+      peers.push(fill('test', i));
+
+      if (peers.at(-1)?.socket.closed !== undefined) {
+        break;
+      }
+    }
+
+    expect(peers.at(-1)?.socket.closed).toBe(CloseCode.TryAgainLater);
+    expect(
+      ((peers.length - 1) * CollabLimits.documentBytes) / 2
+    ).toBeLessThanOrEqual(CollabLimits.tenantDocumentBytes);
+    expect(fill('other', 0).socket.closed).toBeUndefined();
+  });
+
+  it('asks everyone to come back later once all documents together reach the server budget, until a room closes', () => {
+    const peers = [];
+
+    for (let i = 0; i < 200; i++) {
+      peers.push(fill(`tenant-${i}`, i));
+
+      if (peers.at(-1)?.socket.closed !== undefined) {
+        break;
+      }
+    }
+
+    expect(peers.at(-1)?.socket.closed).toBe(CloseCode.TryAgainLater);
+    expect(
+      ((peers.length - 1) * CollabLimits.documentBytes) / 2
+    ).toBeLessThanOrEqual(CollabLimits.totalDocumentBytes);
+
+    rooms.leave(peers[0].conn);
+
+    expect(fill('fresh', 0).socket.closed).toBeUndefined();
   });
 
   it('does not re-encode the whole document for every update', () => {

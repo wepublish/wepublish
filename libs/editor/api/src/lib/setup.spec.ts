@@ -21,6 +21,7 @@ describe('getSettings', () => {
   afterEach(() => {
     process.env.API_URL = originalApiUrl;
     process.env.COLLAB_URL = originalCollabUrl;
+    vi.unstubAllEnvs();
     document.getElementById('settings')?.remove();
   });
 
@@ -74,9 +75,19 @@ describe('getSettings', () => {
 
   it('falls back to the local collaboration server', async () => {
     delete process.env.COLLAB_URL;
+    vi.stubEnv('APP_NAME', '');
 
     const { getSettings } = await importSetup();
 
     expect(getSettings().collabURL).toBe('ws://localhost:4300/local');
+  });
+
+  it('joins the local collaboration server as the tenant the API signs tickets for', async () => {
+    delete process.env.COLLAB_URL;
+    vi.stubEnv('APP_NAME', 'Bajour');
+
+    const { getSettings } = await importSetup();
+
+    expect(getSettings().collabURL).toBe('ws://localhost:4300/bajour');
   });
 });

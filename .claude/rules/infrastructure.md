@@ -67,8 +67,9 @@ The websocket server for collaborative form editing, **one per environment,
 shared by all tenants** (chart `helm/charts/wepublish-collab`, image
 `ghcr.io/wepublish/collab:master`, built on master only). It has no database
 and never sees a session token: the editor asks its API for a two-minute ticket
-(`createCollabTicket(room)`, an EdDSA JWT with `aud: collab`, the room and the
-user's name) and collab checks it against the tenant's `/.well-known/jwks.json`
+(`createCollabTicket(room)`, an EdDSA JWT with `aud: collab`, the room, the
+user's name and `tenant`, the API's lowercased `APP_NAME`; without a valid
+`APP_NAME` the API signs none) and collab checks it against the tenant's `/.well-known/jwks.json`
 (cached 10 min). Its config is `API_URL`, a
 template whose `{tenant}` is replaced by the path's tenant (e.g.
 `http://{tenant}-app-wepublish-api`, no `/v1`), plus the Sentry vars; missing or

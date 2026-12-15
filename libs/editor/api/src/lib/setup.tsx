@@ -65,7 +65,9 @@ export function getSettings(): ClientSettings {
   if (!settings) {
     const defaultSettings = {
       apiURL: process.env.API_URL || 'http://localhost:4000',
-      collabURL: process.env.COLLAB_URL || 'ws://localhost:4300/local',
+      collabURL:
+        process.env.COLLAB_URL ||
+        `ws://localhost:4300/${(process.env.APP_NAME || 'local').toLowerCase()}`,
       wepOneURL: 'https://one-admin.wepublish.cloud',
       medium: '',
       imgMinSizeToCompress: 10,

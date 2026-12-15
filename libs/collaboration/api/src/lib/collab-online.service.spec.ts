@@ -13,6 +13,7 @@ import {
   type OnlineNews,
 } from './collab-online.service';
 import type { CollabConnection } from './collab-rooms.service';
+import type { Mock } from 'vitest';
 
 class FakeSocket {
   closed?: number;
@@ -41,7 +42,7 @@ const connection = (
   tenant = 'test'
 ): CollabConnection & {
   socket: FakeSocket;
-  renew: ReturnType<typeof vi.fn>;
+  renew: Mock<(ticket: string) => void>;
 } => ({
   socket: new FakeSocket(),
   tenant,

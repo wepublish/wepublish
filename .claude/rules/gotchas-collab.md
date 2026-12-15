@@ -35,9 +35,19 @@ Load-bearing constraints that only matter when working on live form collaboratio
   do not drop it, and keep it above `CollabLimits.documentBytes`. A frame over
   `maxPayload` closes with 1009, which y-websocket retries forever, while an
   oversized document must reach the room's terminal 4413.
+- **Memory is budgeted for the worst case.** Y.js needs up to 64 times a
+  document's encoded size on the heap (nested maps in arrays), so documents
+  are capped at 256 KiB per room, 1 MiB per tenant and 2 MiB in all (1013
+  past a budget), and at most 100 sockets wait for admission (more are
+  terminated). A room's size includes what Y.js holds back in
+  `store.pendingStructs`/`pendingDs`: updates with missing dependencies never
+  reach the `update` event. The invariant test keeps the sum under 192 MiB for
+  the chart's 512Mi limit (Node 22's heap limit there is 259 MiB).
 - **Only one collab pod per environment.** Rooms are in memory (keyed
   `<tenant>/<room>`); see [infrastructure.md](infrastructure.md).
-- **Bad paths and unknown tenants are accepted, then closed with 4404.**
+- **Bad paths and unknown tenants are accepted, then closed with 4404**, and
+  cut off a second later if the client does not answer the close
+  (`closeTimeout`; unmatched paths are paused and terminated by the adapter).
   y-websocket only stops retrying on 4400–4499; an HTTP refusal or
   `socket.destroy()` at upgrade reaches the browser as 1006 and loops forever.
   That covers unmatched paths (`/v1/collab` from a tenantless `COLLAB_URL`),
@@ -50,9 +60,11 @@ Load-bearing constraints that only matter when working on live form collaboratio
   and stays for the per-user and per-room limits.
 - **Failed admissions are limited per client address** (30 a minute, then 1013
   without checking the ticket; a 1011 or 4000 does not count). The address is
-  `cf-connecting-ip`, else the *last* `X-Forwarded-For` entry (the earlier ones
-  come from the client), else the socket. `cf-connecting-ip` is only as
-  trustworthy as the origin's refusal of traffic that bypasses Cloudflare.
+  the *last* `X-Forwarded-For` entry (the earlier ones come from the client),
+  else the socket; `cf-connecting-ip` replaces it only when that hop is in
+  Cloudflare's published ranges (update them in `collab.gateway.ts` when
+  Cloudflare changes them). Only 10,000 addresses are tracked per minute; the
+  rest share one counter.
   Count before the `readyState` check, or a client that hangs up early is
   never counted. `fetch` uses `redirect: 'error'`: a redirect from an API
   would otherwise send the key lookup anywhere.
@@ -69,9 +81,11 @@ needs the room's write permission) and sends it as the second
 `Sec-WebSocket-Protocol`; collab verifies it against the tenant's JWKS, so a
 breached collab server holds nothing that works against an API.
 
-- **Each tenant must sign with its own key** (`${app_name}-jwt-keys-${env}`).
-  Collab only checks that the tenant in the path published the key; a key
-  shared by two tenants would let one tenant's tickets into the other's rooms.
+- **A ticket names its tenant** (`tenant` claim); another tenant's path closes
+  it with 4404. Each tenant still signs with its own key
+  (`${app_name}-jwt-keys-${env}`): with a shared key, one tenant's API could
+  sign tickets for the other. Deploy every API with `APP_NAME` before collab,
+  or tickets without the claim are refused.
 - **`aud: collab` keeps a ticket from being an API login:** `verifyJWT` wants
   the website audience, `verifyScopedJWT` a scope. Pinned by
   `collab-ticket.resolver.spec.ts`.

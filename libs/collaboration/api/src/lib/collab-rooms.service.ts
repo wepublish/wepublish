@@ -23,7 +23,9 @@ export const CollabLimits = {
   connectionsPerUser: 10,
   clientIdsPerConnection: 4,
   framesPerSecond: 100,
-  documentBytes: 4 * 1024 * 1024,
+  documentBytes: 256 * 1024,
+  tenantDocumentBytes: 1024 * 1024,
+  totalDocumentBytes: 2 * 1024 * 1024,
   focusLength: 200,
   awarenessStateBytes: 4 * 1024,
 } as const;
@@ -50,11 +52,13 @@ type Peer = {
 };
 
 type Room = {
+  tenant: string;
   doc: Y.Doc;
   awareness: awarenessProtocol.Awareness;
   peers: Map<CollabConnection, Peer>;
   owners: Map<number, CollabConnection>;
   bytes: number;
+  pending: number;
   measuredAt: number;
 };
 
@@ -67,16 +71,23 @@ const frame = (type: number, write: (encoder: encoding.Encoder) => void) => {
 
 const roomKey = (conn: CollabConnection) => `${conn.tenant}/${conn.room}`;
 
+const pendingBytes = ({ store }: Y.Doc) =>
+  (store.pendingStructs?.update.byteLength ?? 0) +
+  (store.pendingDs?.byteLength ?? 0);
+
 @Injectable()
 export class CollabRooms implements OnApplicationShutdown {
   private readonly rooms = new Map<string, Room>();
   private readonly userConnections = new Map<string, number>();
   private readonly tenantRooms = new Map<string, number>();
   private readonly tenantConnections = new Map<string, number>();
+  private readonly tenantBytes = new Map<string, number>();
+  private totalBytes = 0;
+  private measuredAt = -Infinity;
   readonly tenantAdmissions = new Map<string, number>();
   readonly addressFailures = new Map<string, number>();
   addressFailuresSince = 0;
-  admitting = 0;
+  unadmitted = 0;
 
   get size() {
     return this.rooms.size;
@@ -187,6 +198,7 @@ export class CollabRooms implements OnApplicationShutdown {
     }
 
     if (room.peers.size === 0) {
+      this.grow(room, -room.bytes);
       room.doc.destroy();
       this.rooms.delete(key);
       adjust(this.tenantRooms, conn.tenant, -1);
@@ -209,6 +221,8 @@ export class CollabRooms implements OnApplicationShutdown {
     this.userConnections.clear();
     this.tenantRooms.clear();
     this.tenantConnections.clear();
+    this.tenantBytes.clear();
+    this.totalBytes = 0;
   }
 
   private createRoom(tenant: string, key: string) {
@@ -217,16 +231,18 @@ export class CollabRooms implements OnApplicationShutdown {
     awareness.setLocalState(null);
 
     const room: Room = {
+      tenant,
       doc,
       awareness,
       peers: new Map(),
       owners: new Map(),
       bytes: 0,
+      pending: 0,
       measuredAt: -Infinity,
     };
 
     doc.on('update', (update: Uint8Array, origin: unknown) => {
-      room.bytes += update.byteLength;
+      this.grow(room, update.byteLength);
       const data = frame(MessageType.Sync, encoder =>
         syncProtocol.writeUpdate(encoder, update)
       );
@@ -298,28 +314,63 @@ export class CollabRooms implements OnApplicationShutdown {
 
     const update = decoding.readVarUint8Array(decoder);
 
-    if (!this.fits(room, update.byteLength)) {
-      return this.close(conn, peer, CloseCode.TooLarge);
+    const code = this.refusal(room, update.byteLength);
+
+    if (code !== undefined) {
+      return this.close(conn, peer, code);
     }
 
     Y.applyUpdate(room.doc, update, conn);
+    const pending = pendingBytes(room.doc);
+    this.grow(room, pending - room.pending);
+    room.pending = pending;
   }
 
-  private fits(room: Room, incoming: number) {
-    if (room.bytes + incoming <= CollabLimits.documentBytes) {
-      return true;
-    }
-
+  private refusal(room: Room, incoming: number) {
     const now = Date.now();
 
-    if (now - room.measuredAt < 1000) {
-      return false;
+    if (room.bytes + incoming > CollabLimits.documentBytes) {
+      if (now - room.measuredAt >= 1000) {
+        this.measure(room, now);
+      }
+
+      if (room.bytes + incoming > CollabLimits.documentBytes) {
+        return CloseCode.TooLarge;
+      }
     }
 
-    room.measuredAt = now;
-    room.bytes = Y.encodeStateAsUpdate(room.doc).byteLength;
+    if (!this.withinBudget(room.tenant, incoming)) {
+      if (now - this.measuredAt >= 1000) {
+        this.measuredAt = now;
+        this.rooms.forEach(each => this.measure(each, now));
+      }
 
-    return room.bytes + incoming <= CollabLimits.documentBytes;
+      if (!this.withinBudget(room.tenant, incoming)) {
+        return CloseCode.TryAgainLater;
+      }
+    }
+
+    return undefined;
+  }
+
+  private withinBudget(tenant: string, incoming: number) {
+    return (
+      count(this.tenantBytes, tenant) + incoming <=
+        CollabLimits.tenantDocumentBytes &&
+      this.totalBytes + incoming <= CollabLimits.totalDocumentBytes
+    );
+  }
+
+  private measure(room: Room, now: number) {
+    room.measuredAt = now;
+    room.pending = pendingBytes(room.doc);
+    this.grow(room, Y.encodeStateAsUpdate(room.doc).byteLength - room.bytes);
+  }
+
+  private grow(room: Room, by: number) {
+    room.bytes += by;
+    adjust(this.tenantBytes, room.tenant, by);
+    this.totalBytes += by;
   }
 
   private receiveAwareness(

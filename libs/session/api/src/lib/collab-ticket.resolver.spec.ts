@@ -53,6 +53,11 @@ describe('CollabTicketResolver', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.stubEnv('APP_NAME', 'Bajour');
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
   });
 
   it('requires an editor login', () => {
@@ -77,10 +82,25 @@ describe('CollabTicketResolver', () => {
       aud: COLLAB_TICKET_AUDIENCE,
       room: 'tag:abc',
       name: 'Ada Lovelace',
+      tenant: 'bajour',
     });
     expect(payload['image']).toBeUndefined();
     expect(payload.exp).toBeLessThanOrEqual(before + 2 * 60 + 1);
   });
+
+  it.each(['', 'not a slug'])(
+    'signs no ticket while the API does not know its tenant (APP_NAME %j)',
+    async appName => {
+      vi.stubEnv('APP_NAME', appName);
+
+      await expect(
+        resolver.createCollabTicket(
+          'tag:abc',
+          editor(['CAN_LOGIN_EDITOR', 'CAN_UPDATE_TAG'])
+        )
+      ).rejects.toThrow('APP_NAME');
+    }
+  );
 
   it('cannot be used as a website or API token', async () => {
     const ticket = await resolver.createCollabTicket(

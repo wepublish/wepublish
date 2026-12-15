@@ -1,7 +1,8 @@
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { NodeAdapter } from '@nestjs/platform-node';
-import { AddressInfo } from 'net';
+import { randomBytes } from 'crypto';
+import { AddressInfo, connect as connectTcp, Socket } from 'net';
 import { WebsocketProvider } from 'y-websocket';
 import * as decoding from 'lib0/decoding';
 import * as encoding from 'lib0/encoding';
@@ -31,7 +32,7 @@ import {
   CollabGatewayLimits,
   CollabTimings,
 } from './collab.gateway';
-import { CollabRooms, MessageType } from './collab-rooms.service';
+import { CollabLimits, CollabRooms, MessageType } from './collab-rooms.service';
 import { CollabOnline } from './collab-online.service';
 
 const TENANTS = ['test', 'other', 'third', 'fourth', 'fifth'];
@@ -50,6 +51,7 @@ vi.mock('@wepublish/editor/api', async importActual => ({
 let key: { privateKey: KeyLike; jwk: JWK };
 let TICKET: string;
 let TICKET_B: string;
+let TICKET_OTHER: string;
 
 const sign = (
   claims: JWTPayload = {},
@@ -60,6 +62,7 @@ const sign = (
     room: 'tag:abc',
     name: 'user-a Tester',
     sub: 'user-a',
+    tenant: 'test',
     ...claims,
   })
     .setProtectedHeader({ alg: 'EdDSA', kid: 'test' })
@@ -128,6 +131,7 @@ describe('CollabGateway', () => {
     };
     TICKET = await sign();
     TICKET_B = await sign({ sub: 'user-b', name: 'user-b Tester' });
+    TICKET_OTHER = await sign({ tenant: 'other' });
   });
 
   const open = (
@@ -143,6 +147,34 @@ describe('CollabGateway', () => {
     sockets.push(socket);
     return socket;
   };
+
+  const ignoringClose = (path: string, protocols: string) =>
+    new Promise<Socket>((resolve, reject) => {
+      const { port } = app.getHttpServer().address() as AddressInfo;
+      const socket = connectTcp(port, '127.0.0.1', () =>
+        socket.write(
+          [
+            `GET ${path} HTTP/1.1`,
+            'Host: 127.0.0.1',
+            'Upgrade: websocket',
+            'Connection: Upgrade',
+            `Sec-WebSocket-Key: ${randomBytes(16).toString('base64')}`,
+            'Sec-WebSocket-Version: 13',
+            `Sec-WebSocket-Protocol: ${protocols}`,
+            '',
+            '',
+          ].join('\r\n')
+        )
+      );
+      socket.once('data', () => resolve(socket));
+      socket.once('error', reject);
+    });
+
+  const goneWithin = (socket: Socket, ms: number) =>
+    Promise.race([
+      new Promise(resolve => socket.once('close', () => resolve('gone'))),
+      new Promise(resolve => setTimeout(() => resolve('still open'), ms)),
+    ]);
 
   const provider = (
     doc = new Y.Doc(),
@@ -283,10 +315,10 @@ describe('CollabGateway', () => {
     expect(await closed).toBe(CloseCode.TooMany);
   });
 
-  it('asks clients to come back later while too many admissions are pending', async () => {
+  it('cuts new sockets off at once while too many are not admitted yet', async () => {
     fetchMock.mockImplementation(pendingForever);
     const waiting = Array.from(
-      { length: CollabGatewayLimits.pendingAdmissions },
+      { length: CollabGatewayLimits.unadmittedSockets },
       (_, i) =>
         open(undefined, undefined, `/${TENANTS[i % TENANTS.length]}/v1/collab`)
     );
@@ -298,11 +330,58 @@ describe('CollabGateway', () => {
     );
     await waitFor(
       () =>
-        app.get(CollabRooms).admitting === CollabGatewayLimits.pendingAdmissions
+        app.get(CollabRooms).unadmitted ===
+        CollabGatewayLimits.unadmittedSockets
     );
 
-    expect(await closeCode(open())).toBe(CloseCode.TryAgainLater);
+    expect(await closeCode(open())).toBe(1006);
     expect(fetchMock).toHaveBeenCalledTimes(TENANTS.length);
+  });
+
+  it.each([
+    ['a socket without a ticket', '/test/v1/collab?room=tag:abc'],
+    ['a path without a tenant', '/v1/collab?room=tag:abc'],
+  ])(
+    'cuts off %s a second after asking it to close, if it does not answer',
+    async (_, path) => {
+      const socket = await ignoringClose(path, COLLAB_PROTOCOL);
+
+      expect(await goneWithin(socket, CollabTimings.closeGrace + 1500)).toBe(
+        'gone'
+      );
+    }
+  );
+
+  it('counts a refused socket as not admitted until it is gone', async () => {
+    const lingering = await Promise.all(
+      Array.from({ length: CollabGatewayLimits.unadmittedSockets }, () =>
+        ignoringClose('/Not_A_Tenant/v1/collab?room=tag:abc', COLLAB_PROTOCOL)
+      )
+    );
+
+    expect(await closeCode(open())).toBe(1006);
+
+    await Promise.all(
+      lingering.map(socket =>
+        goneWithin(socket, CollabTimings.closeGrace + 1500)
+      )
+    );
+    const again = provider();
+
+    await waitFor(() => again.synced);
+  });
+
+  it('keeps documents and sockets not admitted yet within 192 MiB at worst', () => {
+    const heapPerDocumentByte = 64;
+
+    expect(
+      heapPerDocumentByte * CollabLimits.totalDocumentBytes +
+        CollabGatewayLimits.unadmittedSockets *
+          (CollabGatewayLimits.maxPayload + CollabGatewayLimits.pendingBytes)
+    ).toBeLessThanOrEqual(192 * 1024 * 1024);
+    expect(CollabGatewayLimits.maxPayload).toBeGreaterThan(
+      CollabLimits.documentBytes
+    );
   });
 
   it('closes a document update larger than the document limit with 4413', async () => {
@@ -310,7 +389,9 @@ describe('CollabGateway', () => {
     const closed = closeCode(socket);
     await admitted(socket);
     const huge = new Y.Doc();
-    huge.getMap('draft').set('title', 'x'.repeat(5 * 1024 * 1024));
+    huge
+      .getMap('draft')
+      .set('title', 'x'.repeat(CollabLimits.documentBytes + 1024));
 
     socket.send(update(huge));
 
@@ -409,6 +490,21 @@ describe('CollabGateway', () => {
     expect(socket.readyState).toBe(WebSocket.OPEN);
   });
 
+  it('keeps a bounded number of addresses and counts the rest together', async () => {
+    const rooms = app.get(CollabRooms);
+    const failures = rooms.addressFailures;
+    rooms.addressFailuresSince = Date.now();
+
+    for (let i = 0; failures.size < CollabGatewayLimits.trackedAddresses; i++) {
+      failures.set(`192.0.2.${i}`, 1);
+    }
+
+    await refuse(CollabGatewayLimits.failedAdmissionsPerAddress);
+
+    expect(await closeCode(open())).toBe(CloseCode.TryAgainLater);
+    expect(failures.size).toBe(CollabGatewayLimits.trackedAddresses + 1);
+  });
+
   it('lets an address in again once the window has passed', async () => {
     vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });
     await refuse(CollabGatewayLimits.failedAdmissionsPerAddress);
@@ -438,6 +534,14 @@ describe('CollabGateway', () => {
 
     socket.close();
     await waitFor(() => leave.mock.calls.length === 1);
+  });
+
+  it('closes a ticket for another tenant with 4404', async () => {
+    expect(
+      await closeCode(
+        open('tag:abc', [COLLAB_PROTOCOL, TICKET_OTHER], '/test/v1/collab')
+      )
+    ).toBe(CloseCode.NotFound);
   });
 
   it('closes an unknown resource with 4404', async () => {
@@ -515,7 +619,9 @@ describe('CollabGateway', () => {
   });
 
   it('reads the keys of the tenant in the path', async () => {
-    await admitted(open(undefined, undefined, '/other/v1/collab'));
+    await admitted(
+      open(undefined, [COLLAB_PROTOCOL, TICKET_OTHER], '/other/v1/collab')
+    );
 
     expect(fetchMock.mock.calls[0][0]).toBe(
       'http://other.api.test/.well-known/jwks.json'
@@ -526,7 +632,7 @@ describe('CollabGateway', () => {
     const docA = new Y.Doc();
     const docB = new Y.Doc();
     const a = provider(docA, 'tag:abc', 'test');
-    const b = provider(docB, 'tag:abc', 'other');
+    const b = provider(docB, 'tag:abc', 'other', TICKET_OTHER);
     const c = provider(new Y.Doc(), 'tag:abc', 'test');
     await waitFor(() => a.synced && b.synced && c.synced);
 
@@ -564,7 +670,7 @@ describe('CollabGateway', () => {
     expect(await closeCode(open())).toBe(CloseCode.TryAgainLater);
 
     fetchMock.mockImplementation(async () => jwks());
-    const other = provider(new Y.Doc(), 'tag:abc', 'other');
+    const other = provider(new Y.Doc(), 'tag:abc', 'other', TICKET_OTHER);
     await waitFor(() => other.synced);
   });
 
@@ -675,15 +781,48 @@ describe('clientAddress', () => {
       typeof clientAddress
     >[0];
 
-  it('takes the address Cloudflare saw', () => {
+  it('takes the address Cloudflare saw when the request came from Cloudflare', () => {
     expect(
       clientAddress(
         request({
           'cf-connecting-ip': '203.0.113.7',
-          'x-forwarded-for': '198.51.100.1, 10.0.0.2',
+          'x-forwarded-for': '198.51.100.1, 162.158.1.1',
         })
       )
     ).toBe('203.0.113.7');
+    expect(
+      clientAddress(
+        request({ 'cf-connecting-ip': '2001:db8::7' }, '2606:4700:10::6814:1')
+      )
+    ).toBe('2001:db8::7');
+  });
+
+  it('ignores a Cloudflare header that did not come through Cloudflare', () => {
+    expect(
+      clientAddress(
+        request({
+          'cf-connecting-ip': '203.0.113.7',
+          'x-forwarded-for': '198.51.100.9',
+        })
+      )
+    ).toBe('198.51.100.9');
+    expect(clientAddress(request({ 'cf-connecting-ip': '203.0.113.7' }))).toBe(
+      '10.0.0.1'
+    );
+  });
+
+  it('ignores header values that are no address', () => {
+    expect(
+      clientAddress(
+        request({
+          'cf-connecting-ip': 'x'.repeat(5000),
+          'x-forwarded-for': '162.158.1.1',
+        })
+      )
+    ).toBe('162.158.1.1');
+    expect(clientAddress(request({ 'x-forwarded-for': 'garbage' }))).toBe(
+      '10.0.0.1'
+    );
   });
 
   it('takes the last X-Forwarded-For entry, the one the proxy appended', () => {

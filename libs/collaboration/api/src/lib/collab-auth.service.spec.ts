@@ -34,7 +34,12 @@ const sign = (
   claims: JWTPayload = {},
   expiresIn: string | number = '2m'
 ) =>
-  new SignJWT({ room: 'tag:abc', name: 'Ada Lovelace', ...claims })
+  new SignJWT({
+    room: 'tag:abc',
+    name: 'Ada Lovelace',
+    tenant: 'test',
+    ...claims,
+  })
     .setProtectedHeader({ alg: 'EdDSA', kid: jwk.kid })
     .setIssuedAt()
     .setSubject('user-1')
@@ -299,9 +304,12 @@ describe('CollabAuthService', () => {
 
       fetchMock.mockImplementation(async () => jwks(current));
 
-      expect(await service.admit('nope', request(ticket))).toMatchObject({
-        ok: true,
-      });
+      expect(
+        await service.admit(
+          'nope',
+          request(await sign(current, { tenant: 'nope' }))
+        )
+      ).toMatchObject({ ok: true });
     }
   );
 
@@ -348,6 +356,15 @@ describe('CollabAuthService', () => {
       ok: true,
     });
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ['for another tenant', { tenant: 'other' }],
+    ['that names no tenant', { tenant: undefined }],
+  ])('refuses a ticket %s with 4404', async (_, claims) => {
+    expect(
+      await service.admit('test', request(await sign(current, claims)))
+    ).toEqual({ ok: false, code: CloseCode.NotFound });
   });
 
   it('verifies a renewed ticket only for the same room and user', async () => {

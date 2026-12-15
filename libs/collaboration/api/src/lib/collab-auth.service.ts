@@ -123,6 +123,7 @@ export class CollabAuthService {
       const { payload } = verified;
 
       if (
+        payload['tenant'] !== tenant ||
         payload['room'] !== room ||
         typeof payload['name'] !== 'string' ||
         (subject !== undefined && payload.sub !== subject)

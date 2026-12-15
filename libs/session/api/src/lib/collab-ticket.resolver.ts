@@ -1,4 +1,8 @@
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { Args, Mutation, Resolver } from '@nestjs/graphql';
 import { PrismaClient } from '@prisma/client';
 import {
@@ -10,6 +14,7 @@ import { MediaAdapter } from '@wepublish/image/api';
 import {
   CanLoginEditor,
   COLLAB_ONLINE_ROOM,
+  COLLAB_TENANT_PATTERN,
   COLLAB_TICKET_AUDIENCE,
   collabResourceOf,
   CollabResources,
@@ -38,6 +43,13 @@ export class CollabTicketResolver {
   ) {
     const { user, roles } = requireUserSession(session);
     const resource = collabResourceOf(room);
+    const tenant = (process.env['APP_NAME'] ?? '').toLowerCase();
+
+    if (!COLLAB_TENANT_PATTERN.test(tenant)) {
+      throw new ServiceUnavailableException(
+        'Collaboration needs APP_NAME to name this tenant'
+      );
+    }
 
     if (!resource && room !== COLLAB_ONLINE_ROOM) {
       throw new NotFoundException(`Unknown collaboration room ${room}`);
@@ -65,6 +77,7 @@ export class CollabTicketResolver {
       audience: COLLAB_TICKET_AUDIENCE,
       expiresInMinutes: TICKET_MINUTES,
       claims: {
+        tenant,
         room,
         name:
           [user.firstName, user.name].filter(Boolean).join(' ') || user.email,
