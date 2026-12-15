@@ -12,7 +12,6 @@ import {
   DeleteMemberPlanDocument,
   FullMemberPlanFragment,
   MemberPlanListDocument,
-  MemberPlanListQuery,
   MemberPlanSort,
 } from '@wepublish/editor/api';
 import {
@@ -88,7 +87,11 @@ function MemberPlanList() {
     [filter, sortField, sortOrder]
   );
 
-  const { data, loading: isLoading } = useQuery(MemberPlanListDocument, {
+  const {
+    data,
+    loading: isLoading,
+    refetch,
+  } = useQuery(MemberPlanListDocument, {
     variables,
   });
 
@@ -281,37 +284,28 @@ function MemberPlanList() {
                 return;
               }
 
-              await deleteMemberPlan({
-                variables: { id: currentMemberPlan.id },
-                update: cache => {
-                  const query = cache.readQuery<MemberPlanListQuery>({
-                    query: MemberPlanListDocument,
-                    variables: {
-                      filter: filter ? { name: filter } : undefined,
-                      take: 50,
-                    },
-                  });
-
-                  if (!query) {
-                    return;
-                  }
-
-                  cache.writeQuery<MemberPlanListQuery>({
-                    query: MemberPlanListDocument,
-                    data: {
-                      __typename: 'Query',
-                      memberPlans: {
-                        ...query.memberPlans,
-                        nodes: query.memberPlans.nodes.filter(
-                          memberPlan => memberPlan.id !== currentMemberPlan.id
-                        ),
-                      },
-                    },
-                  });
-                },
-              });
-
-              setConfirmationDialogOpen(false);
+              try {
+                await deleteMemberPlan({
+                  variables: { id: currentMemberPlan.id },
+                  // Evicting the plan takes it out of every cached list,
+                  // whichever sort order or filter it was loaded with.
+                  update: cache => {
+                    cache.evict({
+                      id: cache.identify({
+                        __typename: 'MemberPlan',
+                        id: currentMemberPlan.id,
+                      }),
+                    });
+                    cache.gc();
+                  },
+                });
+              } catch {
+                // onError has told the editor already. The list is loaded
+                // again, because the plan may be gone even so.
+                refetch();
+              } finally {
+                setConfirmationDialogOpen(false);
+              }
             }}
             color="error"
           >

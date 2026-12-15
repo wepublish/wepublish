@@ -1,6 +1,7 @@
+import { gql, InMemoryCache } from '@apollo/client';
 import { useMutation, useQuery } from '@apollo/client/react';
 import { createTheme, ThemeProvider } from '@mui/material';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import {
   DeleteMemberPlanDocument,
   MemberPlanSort,
@@ -76,8 +77,23 @@ beforeEach(() => {
       },
     },
     loading: false,
+    refetch: vi.fn(),
   });
+  mockedUseMutation.mockReset();
+  mockedUseMutation.mockImplementation(() => [vi.fn(), { loading: false }]);
 });
+
+const mockDelete = (mutate: Mock) =>
+  mockedUseMutation.mockImplementation(document =>
+    document === DeleteMemberPlanDocument ?
+      [mutate, { loading: false }]
+    : [vi.fn(), { loading: false }]
+  );
+
+const confirmDelete = async () => {
+  fireEvent.click(await screen.findByLabelText('delete'));
+  fireEvent.click(await screen.findByText('confirm'));
+};
 
 describe('MemberPlanList', () => {
   it('lists the most recently edited plans first by default', () => {
@@ -126,5 +142,77 @@ describe('MemberPlanList', () => {
       expect.stringContaining('The plan still has sold gift codes'),
       expect.objectContaining({ variant: 'error' })
     );
+  });
+
+  it('closes the confirmation once the plan is deleted', async () => {
+    mockDelete(vi.fn().mockResolvedValue({ data: { deleteMemberPlan: plan } }));
+    renderList();
+
+    await confirmDelete();
+
+    await waitFor(() =>
+      expect(screen.queryByText('memberPlanList.deleteModalTitle')).toBeNull()
+    );
+  });
+
+  // Confirming again would delete a plan that may already be gone.
+  it('closes the confirmation and reloads the list when the delete failed', async () => {
+    mockDelete(vi.fn().mockRejectedValue(new Error('Something went wrong')));
+    renderList();
+
+    await confirmDelete();
+
+    await waitFor(() =>
+      expect(screen.queryByText('memberPlanList.deleteModalTitle')).toBeNull()
+    );
+    expect(
+      mockedUseQuery.mock.results.at(-1)?.value.refetch
+    ).toHaveBeenCalled();
+  });
+
+  it('removes the deleted plan from the list whatever its sort order', async () => {
+    const mutate = vi.fn().mockResolvedValue({});
+    mockDelete(mutate);
+    renderList();
+
+    await confirmDelete();
+    await waitFor(() => expect(mutate).toHaveBeenCalled());
+
+    const cache = new InMemoryCache();
+    const list = gql`
+      query List($sort: String) {
+        memberPlans(sort: $sort) {
+          nodes {
+            id
+          }
+        }
+      }
+    `;
+    const nodes = [
+      { __typename: 'MemberPlan', id: 'plan-1' },
+      { __typename: 'MemberPlan', id: 'plan-2' },
+    ];
+    for (const sort of ['CreatedAt', 'ModifiedAt']) {
+      cache.writeQuery({
+        query: list,
+        variables: { sort },
+        data: { memberPlans: { __typename: 'MemberPlanConnection', nodes } },
+      });
+    }
+
+    mutate.mock.calls[0][0].update(cache, {
+      data: { deleteMemberPlan: { __typename: 'MemberPlan', id: 'plan-1' } },
+    });
+
+    for (const sort of ['CreatedAt', 'ModifiedAt']) {
+      expect(
+        cache
+          .readQuery<{ memberPlans: { nodes: { id: string }[] } }>({
+            query: list,
+            variables: { sort },
+          })
+          ?.memberPlans.nodes.map(({ id }) => id)
+      ).toEqual(['plan-2']);
+    }
   });
 });

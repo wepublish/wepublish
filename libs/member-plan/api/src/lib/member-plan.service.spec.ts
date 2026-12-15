@@ -1,5 +1,5 @@
 import type { Mock } from 'vitest';
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { PaymentPeriodicity, Prisma, PrismaClient } from '@prisma/client';
 import {
@@ -195,8 +195,12 @@ describe('MemberPlanService cache', () => {
     expect(prisma.subscriptionFlow.deleteMany).toHaveBeenCalledWith({
       where: { memberPlanId: 'plan-1', default: false },
     });
+    // The mutation returns the full plan, whose prices and payment methods
+    // are non-null lists in GraphQL: without them the delete reports an
+    // error even though it went through.
     expect(prisma.memberPlan.delete).toHaveBeenCalledWith({
       where: { id: 'plan-1' },
+      include: { availablePaymentMethods: true, periodicityPricing: true },
     });
     expect(prisma.$transaction).toHaveBeenCalledWith([
       'delete flows',
@@ -243,6 +247,19 @@ describe('MemberPlanService cache', () => {
     );
   });
 
+  it('says so when the member plan to delete no longer exists', async () => {
+    prisma.$transaction.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError('Record to delete not found', {
+        code: 'P2025',
+        clientVersion: 'test',
+      })
+    );
+
+    await expect(service.deleteMemberPlan('plan-1')).rejects.toThrow(
+      new NotFoundException('This member plan no longer exists.')
+    );
+  });
+
   // Prisma rejects the transaction as a whole, and rolls the flows back with
   // the plan: the plan stays, and so do its flows.
   it('refuses to delete a member plan whose transaction was refused', async () => {
@@ -282,8 +299,8 @@ describe('MemberPlanService cache', () => {
   });
 
   it('passes other delete errors through', async () => {
-    const error = new Prisma.PrismaClientKnownRequestError('Not found', {
-      code: 'P2025',
+    const error = new Prisma.PrismaClientKnownRequestError('Write conflict', {
+      code: 'P2034',
       clientVersion: 'test',
     });
     prisma.memberPlan.delete.mockRejectedValue(error);
