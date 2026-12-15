@@ -4,6 +4,7 @@ paths:
   - "Dockerfile"
   - "docker-compose.yml"
   - ".github/**"
+  - "tools/ci/**"
   - "apps/*/package.json"
   - "pnpm-workspace.yaml"
   - "helm/**"
@@ -40,14 +41,17 @@ paths:
   the job, `/code-review` and Claude Ship's Code Review all read `master`'s copy
   only. Ship runs outside this repo, when someone comments `@claude review`; the
   job waits for a Ship review that is running and counts it in the grade, but
-  does not need one. `claude.yml` ignores Ship's own comment commands. The
+  does not need one. `claude.yml` ignores Ship's own comment commands on pull
+  requests. The
   `code_review` step has `Bash` to read the change with `git show`, so keep its
   `--permission-mode default` and `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`: the
   action's own default lets Claude run other commands.
   The grade (A+ to F) is computed from the worst problem's severity,
   security included, and does not decide the approval. Approving needs the repo
-  variable `AUTO_APPROVE=true`; keep that off unless branch protection
-  dismisses stale approvals, or an approval outlives the next push. It runs on
+  variable `AUTO_APPROVE=true`. A run that does not approve dismisses the job's
+  earlier approvals, but only once it ends: keep the variable off unless branch
+  protection dismisses stale approvals, or an approval outlives the next push
+  until then. It runs on
   `pull_request_target` from `master`'s copy: never check out or run the PR's
   code there, and never give the `review` job write access. Specs:
   `pnpm nx test ci-scripts`.

@@ -10,12 +10,13 @@ const TEXT =
 const VISUAL_FOLDER =
   /^(apps\/[^/]+\/(src|pages|public)|libs\/tenants\/[^/]+\/src|libs\/[^/]+\/(website|editor)\/src|libs\/ui\/src)\//;
 const VISUAL_FILE = new RegExp(
-  `(\\.(tsx|css|scss|svg|${BINARY.join('|')})|(theme|tokens?|colors?|palette|fonts?|styles?)\\.ts)$`
+  `(\\.(tsx|css|scss|svg|${BINARY.join('|')})|(theme|tokens|colors?|palette|fonts?|styles?)\\.ts)$`
 );
 const SENSITIVE_PATH =
-  /auth(?!or)|login|password|session|permission|role|payment|checkout|invoice|subscri|membership|paywall|consent|user|secret|api|(^|\/)(_app|_document|__root|app|router|server|middleware|proxy)\./i;
+  /auth(?!or(?!i[zst]))|login|sign-?up|password|totp|token(?!s\.ts$)|session|permission|role|profile|payment|checkout|invoice|subscri|membership|paywall|consent|user|secret|api|(^|\/)(_app|_document|__root|app|router|server|middleware|proxy)\./i;
 const SENSITIVE_CODE =
-  /innerHTML|srcDoc|sanitize|<script|<iframe|foreignObject|javascript:|\bon[a-z]+\s*=|\beval\(|new Function|\bfetch\(|axios|XMLHttpRequest|sendBeacon|WebSocket|postMessage|process\.env|import\.meta|localStorage|sessionStorage|cookie|\b(window|document|globalThis)\.\w|use(Lazy|Suspense)?(Query|Mutation)|\bgql\b|getServerSideProps|getStaticProps|require\(|import\(|\.(spec|test)(\.[jt]sx?)?['"]|https?:\/\/(?!www\.w3\.org\/)|['"`(=]\s*[/\\]{2}[\w[$]/i;
+  /innerHTML|srcDoc|sanitize|<([\w-]+:)?(script|iframe)|foreignObject|javascript:|\bon[a-z]+\s*=|\beval\(|new Function|\bfetch\(|axios|XMLHttpRequest|sendBeacon|WebSocket|postMessage|process\.env|import\.meta|localStorage|sessionStorage|cookie|\b(window|document|globalThis|location|navigator|history|router)\s*(\?\.|\[|\.\s*\w)|use(Router|Navigate)|\b(navigate|redirect)\(|\bhref\s*[=:]|\b(action|formAction|to)\s*=|use(?!Media)\w*(Query|Mutation|Subscription)|\.(query|mutate|subscribe|refetch)\(|ApiClient|ApolloClient|createServerFn|\b(loader|beforeLoad)\s*:|\bgql\b|getServerSideProps|getStaticProps|require\(|import\(|\.(spec|test)(\.[jt]sx?)?['"]|https?:\/\/(?!www\.w3\.org\/)|['"`(=]\s*[/\\]{2}[\w[$]|\\(u[\da-f{]|x[\da-f]{2}|\/)/i;
+const HANDLER = /\bon[A-Z]\w*/;
 
 const REGULAR_FILE = ['100644', '000000'];
 
@@ -57,14 +58,28 @@ const blockers = (range, cwd = process.cwd()) => {
     .filter(
       ({ path }) => !TEST.test(path) && !BINARY.includes(path.split('.').pop())
     )
-    .flatMap(({ path }) =>
-      diff('--text', '--no-ext-diff', '-U0', range, '--', `:(literal)${path}`)
-        .split(/^@@.*$/m)
-        .slice(1)
-        .flatMap(hunk => hunk.split('\n'))
-        .filter(line => SENSITIVE_CODE.test(line))
-        .map(line => `${path}: ${line.slice(1).trim()}`)
-    );
+    .flatMap(({ path }) => {
+      const lines = diff(
+        '--text',
+        '--no-ext-diff',
+        '-U0',
+        range,
+        '--',
+        `:(literal)${path}`
+      ).split('\n');
+      const firstHunk = lines.findIndex(line => line.startsWith('@@'));
+
+      return firstHunk < 0 ?
+          []
+        : lines
+            .slice(firstHunk)
+            .filter(
+              line =>
+                !line.startsWith('@@') &&
+                (SENSITIVE_CODE.test(line) || HANDLER.test(line))
+            )
+            .map(line => `${path}: ${line.slice(1).trim()}`);
+    });
 };
 
 module.exports = { blockers };

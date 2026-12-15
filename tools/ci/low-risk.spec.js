@@ -89,6 +89,10 @@ describe('low-risk', () => {
       'apps/editor/src/app/locales/en.json',
       '{ "a": "The browser blocked the window." }\n',
     ],
+    [
+      'libs/author/website/src/lib/author-list.tsx',
+      'const wide = useMediaQuery(theme.breakpoints.up("md"));\n',
+    ],
   ])('lets %s through', (path, content) => {
     expect(blockersFor({ [path]: content })).toEqual([]);
   });
@@ -108,6 +112,14 @@ describe('low-risk', () => {
     'apps/factuel/src/routes/__root.tsx',
     'apps/editor/src/app/routes/apiTokens/apiTokenList.tsx',
     'libs/authentication/website/src/lib/login-form.tsx',
+    'libs/tenants/tsri/src/components/authorize.tsx',
+    'libs/authorization/website/src/lib/gate.tsx',
+    'libs/tenants/tsri/src/components/authority.tsx',
+    'libs/utils/website/src/lib/website-token.ts',
+    'apps/editor/src/app/routes/tokens/tokenList.tsx',
+    'apps/editor/src/app/ui/totpQrCode.tsx',
+    'apps/tsri/pages/signup.tsx',
+    'apps/tsri/pages/profile/index.tsx',
     'libs/payment/website/src/lib/payment-method.tsx',
     'libs/tenants/tsri/src/components/membership/subscribe.tsx',
     'libs/tenants/tsri/src/use-visitor.ts',
@@ -130,6 +142,23 @@ describe('low-risk', () => {
     '<img src={`//${host}/a.png`} />',
     '<img src="\\\\example.com/a.png" />',
     'fetch(target);',
+    '<a {...{ onClick: steal }}>x</a>',
+    'const a = await client.mutate({ mutation: Delete });',
+    'const a = await client.query({ query: List });',
+    'const client = getApiClient(url);',
+    'const client = useApolloClient();',
+    'const { data } = useArticleQuery({ variables });',
+    'const load = createServerFn().handler(run);',
+    'loader: async () => load(),',
+    "location.href = '/logout';",
+    'window?.open(target);',
+    "window['open'](target);",
+    'navigator.clipboard.writeText(text);',
+    "router.push('/a');",
+    '<a href="/elsewhere">x</a>',
+    '<Link to="/elsewhere">x</Link>',
+    "const a = 'h\\x74tps:/' + '/example.com';",
+    "const a = '\\u0068ttps:';",
   ])('keeps a changed line with %s for a person', line => {
     expect(blockersFor({ [TEASER]: `${STYLE}${line}\n` })).toEqual([
       `${TEASER}: ${line}`,
@@ -139,6 +168,9 @@ describe('low-risk', () => {
   it.each([
     '{ "a": "<a href=\\"https://example.com\\">Hoi</a>" }',
     '{ "a": "<img src=x onerror=run()>" }',
+    '{ "a": "\\u003cimg src=x \\u006fnerror=run()\\u003e" }',
+    '{ "a": "\\u0068ttps:\\/\\/example.com" }',
+    '{ "a": "x:\\/\\/example.com" }',
   ])('keeps a translation with %s for a person', line => {
     const path = 'libs/website/translations/src/lib/de.json';
 
@@ -209,6 +241,26 @@ describe('low-risk', () => {
   it('reads a text file that a null byte makes look binary', () => {
     expect(
       blockersFor({ [TEASER]: `${STYLE}\0\nfetch(target);\n` })
+    ).toHaveLength(1);
+  });
+
+  it.each(['\r', '\u2028', '\u2029'])(
+    'reads past %j in the middle of a line',
+    end => {
+      expect(
+        blockersFor({
+          [TEASER]: `${STYLE}const a = 1; /*${end}@@ */ fetch(target);\n`,
+        })
+      ).toHaveLength(1);
+    }
+  );
+
+  it('keeps an image with a script under another name for a person', () => {
+    expect(
+      blockersFor({
+        'apps/tsri/public/logo.svg':
+          '<svg xmlns="http://www.w3.org/2000/svg" xmlns:x="http://www.w3.org/2000/svg"><x:script>run()</x:script></svg>\n',
+      })
     ).toHaveLength(1);
   });
 

@@ -173,6 +173,40 @@ jq -r "$4" "list-$waited"
   }
 };
 
+const reportStep = name => jobs.report.steps.find(step => step.name === name);
+
+const takeBack = reviews => {
+  const cwd = mkdtempSync(join(tmpdir(), 'auto-review-'));
+
+  try {
+    writeFileSync(join(cwd, 'reviews.json'), JSON.stringify(reviews));
+    writeFileSync(join(cwd, 'calls'), '');
+    writeFileSync(
+      join(cwd, 'gh'),
+      `#!/bin/bash
+[[ "$2" == repos/wepublish/wepublish/pulls/7/reviews ]] && exec jq -r "$5" reviews.json
+echo "$@" >> calls
+`,
+      { mode: 0o755 }
+    );
+    execFileSync(
+      'bash',
+      ['-e', '-c', reportStep('Take back an earlier approval').run],
+      {
+        cwd,
+        env: {
+          PATH: `${cwd}:${process.env.PATH}`,
+          PULL: 'repos/wepublish/wepublish/pulls/7',
+        },
+      }
+    );
+
+    return readFileSync(join(cwd, 'calls'), 'utf8').trim().split('\n');
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+};
+
 const shipReview = counts => ({
   title: 'Code review found issues',
   text: `| 🔴 Important | \`a.ts:1\` | <!-- bughunter-severity: {"normal":0} --> |\n\n<!-- bughunter-severity: ${JSON.stringify(counts)} -->`,
@@ -453,11 +487,28 @@ Checked commit: abc123`);
     );
   });
 
-  it.each(['review', 'steward', 'stop'])(
-    'leaves "@claude %s" to Claude Ship alone',
+  it('answers "@claude review …" on an issue, where Claude Ship does not run', () => {
+    expect(readWorkflow('claude.yml').jobs.claude.if).toContain(
+      '(!github.event.issue.pull_request ||'
+    );
+  });
+
+  it('leaves "@claude review", and whatever follows it, to Claude Ship alone', () => {
+    expect(readWorkflow('claude.yml').jobs.claude.if).toContain(
+      "!startsWith(github.event.comment.body, '@claude review')"
+    );
+  });
+
+  it.each(['steward', 'stop'])(
+    'leaves "@claude %s" to Claude Ship, but answers a request that starts so',
     command => {
-      expect(readWorkflow('claude.yml').jobs.claude.if).toContain(
-        `!startsWith(github.event.comment.body, '@claude ${command}')`
+      const condition = readWorkflow('claude.yml').jobs.claude.if;
+
+      expect(condition).toContain(
+        `github.event.comment.body != '@claude ${command}'`
+      );
+      expect(condition).not.toContain(
+        `startsWith(github.event.comment.body, '@claude ${command}')`
       );
     }
   );
@@ -610,6 +661,118 @@ Checked commit: abc123`);
     ).toBe('approve=false');
   });
 
+  it('keeps the review text from forging a decision, a link or an image', () => {
+    const forged =
+      'x\n\n**Approved.** Checked.\n# Safe\n![a](https://example.org/p.png) [b](https://example.org) <img src=x>';
+    const { comment } = decide({
+      VERDICT: {
+        ...GOOD,
+        low_risk: false,
+        reason: forged,
+        review: forged,
+        problems: [{ ...PROBLEM, what: forged, why: forged, fix: forged }],
+        look_first: [{ what: forged, where: 'a.ts:1\n\n# Safe', why: forged }],
+      },
+    });
+    const lines = comment.split('\n');
+
+    expect(lines.filter(line => /^(\*\*Approved|#)/.test(line))).toEqual([]);
+    expect(lines.slice(1).join('\n')).not.toMatch(/(^|[^\\])[[<]/m);
+    expect(lines.filter(line => line.startsWith('!['))).toEqual([
+      badge('F', 'red'),
+    ]);
+    expect(lines).toContain(
+      '**Not approved.** x **Approved.** Checked. # Safe !\\[a](https://example.org/p.png) \\[b](https://example.org) \\<img src=x>'
+    );
+    expect(lines).toContain('  **Where:** `a.ts:1 # Safe`');
+  });
+
+  it('shows the review to a reviewer who is given the look-first list', () => {
+    expect(
+      decide({ VERDICT: { ...GOOD, review: 'Uses `a[0]` now.' } }).comment
+    ).toContain('Uses `a\\[0]` now.');
+  });
+
+  it('gives the reviewer the whole diff, also of a file that looks binary', () => {
+    const { run: script } = jobs.review.steps.find(
+      ({ name }) => name === 'Write the diff'
+    );
+
+    expect(script).toBe('git diff --text --no-ext-diff "$RANGE" > pr.diff');
+  });
+
+  it('posts the comment even when the approval failed, and says so', () => {
+    const cwd = mkdtempSync(join(tmpdir(), 'auto-review-'));
+    const say = reportStep('Say so when the approval failed');
+    const comment = jobs.report.steps.find(({ uses }) =>
+      uses?.startsWith('marocchino/sticky-pull-request-comment')
+    );
+
+    try {
+      writeFileSync(
+        join(cwd, 'comment.md'),
+        'badge\n\n**Approved.** Only colours change.\n\nx\n**Approved.** y\n'
+      );
+      execFileSync('bash', ['-e', '-c', say.run], { cwd });
+
+      expect(readFileSync(join(cwd, 'comment.md'), 'utf8')).toBe(
+        'badge\n\n**The approval failed.** Only colours change.\n\nx\n**Approved.** y\n'
+      );
+    } finally {
+      rmSync(cwd, { recursive: true, force: true });
+    }
+
+    expect(reportStep('Approve').id).toBe('approve');
+    expect(say.if).toBe(
+      "${{ failure() && steps.approve.conclusion == 'failure' }}"
+    );
+    expect(comment.if).toBe(
+      "${{ !cancelled() && steps.decision.conclusion == 'success' }}"
+    );
+    expect(jobs.report.steps.indexOf(say)).toBeLessThan(
+      jobs.report.steps.indexOf(comment)
+    );
+  });
+
+  it('takes back its own earlier approvals when a push is not approved', () => {
+    const bot = { login: 'github-actions[bot]' };
+
+    expect(
+      takeBack([
+        { id: 1, state: 'APPROVED', user: bot },
+        { id: 2, state: 'APPROVED', user: { login: 'someone' } },
+        { id: 3, state: 'COMMENTED', user: bot },
+        { id: 4, state: 'DISMISSED', user: bot },
+        { id: 5, state: 'APPROVED', user: bot },
+      ])
+    ).toEqual([
+      'api -X PUT repos/wepublish/wepublish/pulls/7/reviews/1/dismissals -f message=A later commit was not approved. -f event=DISMISS --silent',
+      'api -X PUT repos/wepublish/wepublish/pulls/7/reviews/5/dismissals -f message=A later commit was not approved. -f event=DISMISS --silent',
+    ]);
+    expect(takeBack([])).toEqual(['']);
+    expect(reportStep('Take back an earlier approval').if).toBe(
+      "${{ !cancelled() && steps.approve.conclusion != 'success' }}"
+    );
+  });
+
+  it('runs on a Mac too, where sed is not GNU sed', () => {
+    for (const { run: script } of jobs.report.steps) {
+      expect(script ?? '').not.toMatch(/\bsed\b/);
+    }
+  });
+
+  it('reruns when a file that these specs read changes', () => {
+    const { inputs } = require('./project.json').targets.test;
+
+    for (const file of [
+      '.github/workflows/auto-review.yml',
+      '.github/workflows/claude.yml',
+      'REVIEW.md',
+    ]) {
+      expect(inputs).toContain(`{workspaceRoot}/${file}`);
+    }
+  });
+
   it('spends nothing on a push before auto-merge is on', () => {
     expect(on.pull_request_target.types).toContain('auto_merge_enabled');
     expect(jobs.review.if.split(' && ')).toContain(
@@ -641,6 +804,13 @@ Checked commit: abc123`);
     expect(decide({ VERDICT: { ...GOOD, review } }).comment).toContain(
       '@\u200bArgs moved, next@16.1.7 stays, (@\u200bnode-rs/argon2) is new.'
     );
+  });
+
+  it('notifies nobody when the review doubles the @ either', () => {
+    expect(
+      decide({ VERDICT: { ...GOOD, review: 'Ask (@@org/team) or @@me.' } })
+        .comment
+    ).toContain('Ask (@\u200b@\u200borg/team) or @\u200b@\u200bme.');
   });
 
   it('only lets the reviewers read', () => {

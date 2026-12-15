@@ -39,7 +39,7 @@ jobs:
           fetch-depth: 0
           filter: blob:none
       - name: Write the diff
-        run: git diff "$RANGE" > pr.diff
+        run: git diff --text --no-ext-diff "$RANGE" > pr.diff
       - name: Look for anything that is not low risk
         id: gate
         run: node ./tools/ci/low-risk.js "$RANGE"
@@ -247,7 +247,7 @@ jobs:
             missing: [if .problems then empty else "code review" end, if $packages then empty else "package check" end],
             problems: ((.problems // []) + ($packages // [] | map(.security = true)) | sort_by(.severity as $severity | ["critical", "high", "medium", "low"] | index($severity)))
           }' <<<"$CODE_REVIEW")"
-          reason="$(jq -r '.reason // "The review did not finish."' <<<"$VERDICT")"
+          reason="$(jq -r '.reason // "The review did not finish." | gsub("\\s+"; " ") | gsub("(?<mark>[\\[<])"; "\\\(.mark)")' <<<"$VERDICT")"
 
           if [[ -n "$BLOCKER" ]]; then
             reason="A person has to check \`$BLOCKER\`."
@@ -274,9 +274,11 @@ jobs:
             ' <<<"$VERDICT"
             echo "**$decision** $reason"
             jq -r --arg decision "$decision" --arg blocker "$BLOCKER" --argjson checks "$checks" '
+              def line: gsub("\\s+"; " ");
+              def text: line | gsub("(?<mark>[\\[<])"; "\\\(.mark)");
               def list(title): select(length > 0) | "\n**\(title)**", (.[] |
-                "- **What:** \(.what)\(if .severity then " (\(.severity))" else "" end)\n  **Where:** `\(.where | gsub("`"; ""))`\n  **Why:** \(.why)\(if .fix then "\n  **Fix:** \(.fix)" else "" end)");
-              (.review // empty | "\n" + .),
+                "- **What:** \(.what | text)\(if .severity then " (\(.severity))" else "" end)\n  **Where:** `\(.where | line | gsub("`"; ""))`\n  **Why:** \(.why | text)\(if .fix then "\n  **Fix:** \(.fix | text)" else "" end)");
+              (.review // empty | "\n" + text),
               if $blocker == "" then .problems // empty | if . == [] then "\nNo problems found." else list("Problems") end
               else $checks |
                 (.missing[] | "\n**The \(.) did not finish.**"),
@@ -292,9 +294,10 @@ jobs:
             ' <<<"$VERDICT"
             printf '\nChecked commit: %s\n' "$HEAD_SHA"
           } > comment.md
-          sed -i -E 's/(^|[^[:alnum:]_])@/\1@\xe2\x80\x8b/g' comment.md
+          perl -pi -e 's/(?<![[:alnum:]_])@/@\xe2\x80\x8b/g' comment.md
           echo "approve=$approve" >> "$GITHUB_OUTPUT"
       - name: Approve
+        id: approve
         if: steps.decision.outputs.approve == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -303,7 +306,21 @@ jobs:
         run: |
           [[ "$(gh api "$PULL" --jq .head.sha)" == "$HEAD_SHA" ]]
           gh api "$PULL/reviews" -f event=APPROVE -f commit_id="$HEAD_SHA" --silent
+      - name: Say so when the approval failed
+        if: ${{ failure() && steps.approve.conclusion == 'failure' }}
+        run: perl -pi -e '$done ||= s/^\*\*Approved\.\*\*/**The approval failed.**/' comment.md
+      - name: Take back an earlier approval
+        if: ${{ !cancelled() && steps.approve.conclusion != 'success' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PULL: repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}
+        run: |
+          approvals="$(gh api "$PULL/reviews" --paginate --jq '.[] | select(.user.login == "github-actions[bot]" and .state == "APPROVED") | .id')"
+          for id in $approvals; do
+            gh api -X PUT "$PULL/reviews/$id/dismissals" -f message='A later commit was not approved.' -f event=DISMISS --silent
+          done
       - uses: marocchino/sticky-pull-request-comment@5770ad5eb8f42dd2c4f34da00c94c5381e49af88 # v3.0.5
+        if: ${{ !cancelled() && steps.decision.conclusion == 'success' }}
         with:
           header: auto-review
           path: comment.md

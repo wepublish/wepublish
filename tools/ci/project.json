@@ -10,6 +10,8 @@
         "default",
         "{workspaceRoot}/vitest.shared.ts",
         "{workspaceRoot}/.github/workflows/auto-review.yml",
+        "{workspaceRoot}/.github/workflows/claude.yml",
+        "{workspaceRoot}/REVIEW.md",
         { "externalDependencies": ["vitest"] }
       ],
       "options": {
