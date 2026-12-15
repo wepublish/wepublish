@@ -34,7 +34,12 @@ vi.mock('@wepublish/ui/editor', async () => {
   };
 });
 
-vi.mock('./impersonation', () => ({ endEditorImpersonation: vi.fn() }));
+const { reloadTo } = vi.hoisted(() => ({ reloadTo: vi.fn() }));
+
+vi.mock('./impersonation', () => ({
+  endEditorImpersonation: vi.fn(),
+  useReloadTo: () => reloadTo,
+}));
 
 const endImpersonation = vi.fn();
 
@@ -77,7 +82,9 @@ describe('ImpersonationBar', () => {
     render(<ImpersonationBar />);
     fireEvent.click(screen.getByRole('button', { name: 'impersonation.end' }));
 
-    await waitFor(() => expect(endEditorImpersonation).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(endEditorImpersonation).toHaveBeenCalledWith(reloadTo)
+    );
     expect(endImpersonation).toHaveBeenCalled();
   });
 

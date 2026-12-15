@@ -45,6 +45,7 @@ import {
   MdTrackChanges,
   MdTravelExplore,
 } from 'react-icons/md';
+import { Link as RouterLink } from 'react-router-dom';
 import { z } from 'zod';
 
 import {
@@ -448,13 +449,13 @@ function ArticleMetadataPanel({
                   {
                     <Trans i18nKey={'articleEditor.panels.seoTitleHelpBlock'}>
                       text{' '}
-                      <a
-                        href="/settings/seo"
+                      <RouterLink
+                        to="/settings/seo"
                         target="_blank"
                         rel="noreferrer"
                       >
                         more text
-                      </a>
+                      </RouterLink>
                     </Trans>
                   }
                   {' · '}

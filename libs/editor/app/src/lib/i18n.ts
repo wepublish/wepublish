@@ -1,3 +1,4 @@
+import { editorI18n } from '@wepublish/editor/api';
 import { humanizeError } from '@wepublish/ui/editor';
 import { format as formatDate, isDate, Locale } from 'date-fns';
 import {
@@ -5,13 +6,17 @@ import {
   enGB as enLocale,
   fr as frLocale,
 } from 'date-fns/locale';
-import i18n from 'i18next';
 import LanguageDetector from 'i18next-browser-languagedetector';
-import { initReactI18next } from 'react-i18next';
 
 import de from './locales/de.json';
 import en from './locales/en.json';
 import fr from './locales/fr.json';
+
+export const i18n = editorI18n;
+
+export const LANGUAGE_STORAGE_KEY = 'wepublish:editor:language';
+
+const SHARED_LANGUAGE_STORAGE_KEY = 'i18nextLng';
 
 const dateFormatMap = new Map<string, Locale>([
   ['de', deLocale],
@@ -19,8 +24,28 @@ const dateFormatMap = new Map<string, Locale>([
   ['fr', frLocale],
 ]);
 
+const adoptSharedLanguage = () => {
+  const shared = localStorage.getItem(SHARED_LANGUAGE_STORAGE_KEY);
+
+  if (shared && !localStorage.getItem(LANGUAGE_STORAGE_KEY)) {
+    localStorage.setItem(LANGUAGE_STORAGE_KEY, shared);
+  }
+};
+
 export const initI18N = () => {
-  i18n.init({
+  adoptSharedLanguage();
+
+  return i18n.use(LanguageDetector).init({
+    fallbackLng: 'en',
+    debug: false,
+    resources: {
+      en,
+      de,
+      fr,
+    },
+    detection: {
+      lookupLocalStorage: LANGUAGE_STORAGE_KEY,
+    },
     interpolation: {
       escapeValue: false,
       alwaysFormat: true,
@@ -34,16 +59,6 @@ export const initI18N = () => {
         }
         return value;
       },
-    },
-  });
-
-  i18n.use(LanguageDetector).use(initReactI18next).init({
-    fallbackLng: 'en',
-    debug: false,
-    resources: {
-      en,
-      de,
-      fr,
     },
   });
 };

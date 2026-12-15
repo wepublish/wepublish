@@ -37,11 +37,11 @@ import {
   ListViewActions,
   ListViewContainer,
   ListViewHeader,
+  PageTitle,
   Pagination,
   PermissionControl,
   TableWrapper,
   useListViewState,
-  PageTitle,
 } from '@wepublish/ui/editor';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -165,7 +165,7 @@ function ImageList() {
   const { id } = params;
 
   const isUploadRoute = location.pathname.includes('upload');
-  const isEditRoute = location.pathname.includes('edit');
+  const isEditRoute = id !== undefined;
 
   const { filter, setFilter, limit, setLimit } = useListViewState<string>(
     'images',

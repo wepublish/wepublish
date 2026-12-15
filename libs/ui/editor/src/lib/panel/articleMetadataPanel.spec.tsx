@@ -3,6 +3,7 @@ import '@testing-library/jest-dom/vitest';
 import { MockedProvider } from '@apollo/client/testing/react';
 import { createTheme, ThemeProvider } from '@mui/material';
 import { fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 
 import { ArticleMetadata, ArticleMetadataPanel } from './articleMetadataPanel';
 
@@ -40,19 +41,33 @@ const renderPanel = (isTemplate?: boolean, onCreateTemplate?: () => void) =>
   render(
     <ThemeProvider theme={theme}>
       <MockedProvider>
-        <ArticleMetadataPanel
-          articleID={null}
-          peerId={null}
-          value={metadata}
-          infoData={{ charCount: 0 }}
-          isTemplate={isTemplate}
-          onCreateTemplate={onCreateTemplate}
-        />
+        <MemoryRouter
+          basename="/editor"
+          initialEntries={['/editor']}
+        >
+          <ArticleMetadataPanel
+            articleID={null}
+            peerId={null}
+            value={metadata}
+            infoData={{ charCount: 0 }}
+            isTemplate={isTemplate}
+            onCreateTemplate={onCreateTemplate}
+          />
+        </MemoryRouter>
       </MockedProvider>
     </ThemeProvider>
   );
 
 describe('ArticleMetadataPanel', () => {
+  it('links to the SEO settings inside the editor', () => {
+    renderPanel();
+
+    expect(screen.getByRole('link', { name: 'more text' })).toHaveAttribute(
+      'href',
+      '/editor/settings/seo'
+    );
+  });
+
   it('should show article specific metadata for articles', () => {
     renderPanel();
 

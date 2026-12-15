@@ -21,6 +21,7 @@ import {
 } from '@wepublish/ui/editor';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link as RouterLink } from 'react-router-dom';
 import {
   IoMdCheckmarkCircle,
   IoMdCheckmarkCircleOutline,
@@ -325,7 +326,8 @@ export function SelectMailTemplatePanel({
       <DrawerFooter>
         {/* In another tab: the page behind this drawer stays as it is. */}
         <MuiLink
-          href="/mailtemplates/create"
+          component={RouterLink}
+          to="/mailtemplates/create"
           target="_blank"
           rel="noopener"
           variant="body2"

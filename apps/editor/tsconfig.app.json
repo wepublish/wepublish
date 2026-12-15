@@ -4,7 +4,7 @@
     "outDir": "../../dist/out-tsc",
     "types": ["node", "vite/client"]
   },
-  "files": ["src/emotion.d.ts"],
+  "files": ["../../libs/editor/app/src/emotion.d.ts"],
   "exclude": [
     "vitest.config.ts",
     "**/*.spec.ts",
@@ -16,5 +16,12 @@
     "**/*.spec.jsx",
     "**/*.test.jsx"
   ],
-  "include": ["**/*.js", "**/*.jsx", "**/*.ts", "**/*.tsx"]
+  "include": [
+    "**/*.js",
+    "**/*.jsx",
+    "**/*.ts",
+    "**/*.tsx",
+    "../../libs/editor/app/src/theme-vars.d.ts",
+    "../../libs/editor/app/src/apollo-upload-client.d.ts"
+  ]
 }

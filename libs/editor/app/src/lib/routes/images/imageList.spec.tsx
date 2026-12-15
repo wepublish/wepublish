@@ -167,6 +167,31 @@ describe('ImageList accessibility', () => {
     expect(tile.contains(remove)).toBe(false);
   });
 
+  it('opens no drawer on the list when a parent path contains "edit"', () => {
+    render(
+      <ThemeProvider theme={createTheme({ cssVariables: true })}>
+        <MemoryRouter initialEntries={['/editor/images']}>
+          <Routes>
+            <Route
+              path="/editor/*"
+              element={
+                <Routes>
+                  <Route
+                    path="images"
+                    element={<ImageList />}
+                  />
+                </Routes>
+              }
+            />
+          </Routes>
+        </MemoryRouter>
+      </ThemeProvider>
+    );
+
+    expect(screen.getByRole('link', { name: 'Sunset' })).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('names the list view thumbnail link after the image', () => {
     localStorage.setItem('imageListLayout', 'list');
     renderAt('/images');

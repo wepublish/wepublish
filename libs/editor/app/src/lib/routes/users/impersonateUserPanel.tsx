@@ -22,7 +22,7 @@ import {
 import { FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { startEditorImpersonation } from '../../impersonation';
+import { startEditorImpersonation, useReloadTo } from '../../impersonation';
 import { startPreviewHandshake } from '../../openPreview';
 
 type Target = 'editor' | 'website';
@@ -50,6 +50,7 @@ export function ImpersonateUserPanel({
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const reloadTo = useReloadTo();
 
   if (
     !data?.currentSession.canImpersonate ||
@@ -81,7 +82,7 @@ export function ImpersonateUserPanel({
         throw new Error('No session');
       }
 
-      startEditorImpersonation(token);
+      startEditorImpersonation(token, reloadTo);
     } catch {
       setBusy(false);
       setError(t('impersonation.failed'));

@@ -26,7 +26,7 @@ import {
   useState,
 } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 
 import { Background } from './ui/loginBackground';
 import { TotpQrCode } from './ui/totpQrCode';
@@ -77,7 +77,7 @@ const AppLinks = styled.p`
   }
 `;
 
-const ForgotPasswordLink = styled.a`
+const ForgotPasswordLink = styled(Link)`
   display: block;
   color: ${({ theme }) => theme.vars.palette.primary.main};
   font-size: 13px;
@@ -419,7 +419,7 @@ export function Login() {
             {t('login.login')}
           </Button>
           <ForgotPasswordLink
-            href={`/login/reset-password${email ? `?email=${encodeURIComponent(email)}` : ''}`}
+            to={`/login/reset-password${email ? `?email=${encodeURIComponent(email)}` : ''}`}
           >
             {t('login.forgotPassword')}
           </ForgotPasswordLink>

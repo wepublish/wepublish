@@ -5,7 +5,7 @@ import { SendPasswordResetEmailDocument } from '@wepublish/editor/api';
 import { enqueueSnackbar, LoginTemplate } from '@wepublish/ui/editor';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 
 import { Background } from './ui/loginBackground';
 
@@ -22,7 +22,7 @@ const Description = styled.p`
   color: ${({ theme }) => theme.vars.palette.text.secondary};
 `;
 
-const BackLink = styled.a`
+const BackLink = styled(Link)`
   display: block;
   text-align: center;
   margin-top: 12px;
@@ -120,7 +120,7 @@ export function ResetPassword() {
 
           <BackLink
             ref={backLinkRef}
-            href="/login"
+            to="/login"
           >
             {t('resetPassword.backToLogin')}
           </BackLink>

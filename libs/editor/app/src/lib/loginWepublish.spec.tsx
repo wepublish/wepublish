@@ -13,6 +13,9 @@ const authenticate = vi.fn();
 const authDispatch = vi.fn();
 vi.mock('react-router-dom', () => ({
   useNavigate: () => navigate,
+  Link: ({ to, children }: { to: string; children: React.ReactNode }) => (
+    <a href={`router:${to}`}>{children}</a>
+  ),
 }));
 
 vi.mock('react-i18next', () => ({
@@ -109,6 +112,16 @@ describe('LoginWepublish', () => {
 
     await screen.findByText('login.wepublish.failed');
     expect(authenticate).not.toHaveBeenCalled();
+  });
+
+  it('leads back to the login through the router, so it stays inside the editor', async () => {
+    (takeCapturedWepublishLoginResult as Mock).mockReturnValue(null);
+
+    render(<LoginWepublish />);
+
+    expect(
+      await screen.findByRole('link', { name: 'login.wepublish.backToLogin' })
+    ).toHaveAttribute('href', 'router:/login');
   });
 
   it('refuses a login this tab did not start, without asking the api', async () => {

@@ -18,9 +18,10 @@ import {
   formSectionOf,
   renderFormRoutes,
 } from '@wepublish/form/editor/testing';
-import i18n from 'i18next';
+import { ReactNode } from 'react';
+import { I18nextProvider } from 'react-i18next';
 
-import { initI18N } from '../../i18n';
+import { i18n, initI18N } from '../../i18n';
 import { loadGoogleFont } from './google-fonts';
 import { WebsiteFonts } from './website-fonts';
 
@@ -132,7 +133,7 @@ const fontsPath = '/settings/website/fonts';
 const renderFonts = (mocks: MockedResponse[] = [settingsQuery()]) =>
   renderFormRoutes(
     { [fontsPath]: <WebsiteFonts /> },
-    { route: fontsPath, mocks }
+    { route: fontsPath, mocks, wrapper: EditorI18n }
   );
 
 const pickers = () =>
@@ -174,6 +175,10 @@ const clearFont = (user: User, input: HTMLElement) => {
     })
   );
 };
+
+const EditorI18n = ({ children }: { children: ReactNode }) => (
+  <I18nextProvider i18n={i18n}>{children}</I18nextProvider>
+);
 
 beforeAll(async () => {
   initI18N();

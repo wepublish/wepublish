@@ -24,8 +24,11 @@ vi.mock('@wepublish/editor/api', () => ({
   CreateWebsiteImpersonationDocument: 'CreateWebsiteImpersonation',
 }));
 
+const { reloadTo } = vi.hoisted(() => ({ reloadTo: vi.fn() }));
+
 vi.mock('../../impersonation', () => ({
   startEditorImpersonation: vi.fn(),
+  useReloadTo: () => reloadTo,
 }));
 
 vi.mock('../../openPreview', () => ({
@@ -136,7 +139,10 @@ describe('ImpersonateUserPanel', () => {
     fireEvent.click(confirm);
 
     await waitFor(() =>
-      expect(startEditorImpersonation).toHaveBeenCalledWith('user-token')
+      expect(startEditorImpersonation).toHaveBeenCalledWith(
+        'user-token',
+        reloadTo
+      )
     );
     expect(impersonateUser).toHaveBeenCalledWith({
       variables: { userId: 'user-2', reason: 'Ticket 4711' },
@@ -155,7 +161,10 @@ describe('ImpersonateUserPanel', () => {
     );
 
     await waitFor(() =>
-      expect(startEditorImpersonation).toHaveBeenCalledWith('user-token')
+      expect(startEditorImpersonation).toHaveBeenCalledWith(
+        'user-token',
+        reloadTo
+      )
     );
   });
 

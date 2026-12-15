@@ -3,11 +3,11 @@ phrase:
   project_id: f686ad4e7ae0c4960dc1d5ae7a56a6cb
   push:
     sources:
-    - file: ./apps/editor/src/app/locales/<locale_name>.json
+    - file: ./libs/editor/app/src/lib/locales/<locale_name>.json
       params:
         file_format: i18next
   pull:
     targets:
-    - file: ./apps/editor/src/app/locales/<locale_name>.json
+    - file: ./libs/editor/app/src/lib/locales/<locale_name>.json
       params:
         file_format: i18next

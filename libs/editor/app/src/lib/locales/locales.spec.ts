@@ -8,10 +8,12 @@ import fr from './fr.json';
 
 type Catalog = { [key: string]: string | Catalog };
 
-const root = resolve(__dirname, '../../../../..');
+const root = resolve(__dirname, '../../../../../..');
+
+const appDir = 'libs/editor/app/src';
 
 const sourceDirs = [
-  'apps/editor/src',
+  appDir,
   'libs/form/core/src',
   ...readdirSync(join(root, 'libs')).map(lib => `libs/${lib}/editor/src`),
 ];
@@ -185,6 +187,14 @@ const hasKey = (lang: keyof typeof keys, key: string) =>
   [...keys[lang]].some(existing => existing.startsWith(`${key}_`));
 
 describe('editor translations', () => {
+  it('scans the editor app sources', () => {
+    const files = readdirSync(join(root, appDir), {
+      recursive: true,
+    }) as string[];
+
+    expect(files.filter(isScannedSource)).not.toEqual([]);
+  });
+
   it.each(['en', 'de', 'fr'] as const)('have no duplicate keys (%s)', lang => {
     expect(
       duplicateKeys(readFileSync(join(__dirname, `${lang}.json`), 'utf8'))

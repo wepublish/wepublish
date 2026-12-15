@@ -28,6 +28,7 @@ import {
   MdSpaceBar,
   MdStopCircle,
 } from 'react-icons/md';
+import { Link as RouterLink } from 'react-router-dom';
 
 import { AudienceCsvBtn } from './audience-csv-btn';
 import { TimeResolution } from './audience-filter-params';
@@ -208,9 +209,11 @@ export function AudienceDetailDrawer({
                   render: (entry: DailySubscriptionStatsUser) => (
                     <Button
                       variant="outlined"
-                      href={`/users/edit/${entry.id}`}
+                      component={RouterLink}
+                      to={`/users/edit/${entry.id}`}
                       size="small"
-                      target={'__blank'}
+                      target="_blank"
+                      rel="noopener"
                       endIcon={<MdOpenInNew />}
                     >
                       {t('audienceDetailDrawer.userBtn')}

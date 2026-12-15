@@ -11,7 +11,7 @@ import { Placeholder } from '@tiptap/extensions';
 import TextAlign from '@tiptap/extension-text-align';
 import Typography from '@tiptap/extension-typography';
 import { TableKit } from '@tiptap/extension-table';
-import i18next from 'i18next';
+import { editorI18n } from '@wepublish/editor/api';
 import { Commands } from './editor/extensions/commands';
 import { commandSuggestions } from './editor/extensions/commands/command-suggestions';
 import { InvisibleCharacters } from './editor/extensions/invisible-characters';
@@ -75,11 +75,11 @@ export const richtextExtensions = (undoRedo = true) => [
       }
 
       if (node.type.name === 'heading') {
-        content = i18next.t('richtext.placeholder.heading');
+        content = editorI18n.t('richtext.placeholder.heading');
       }
 
       if (node.type.name === 'paragraph') {
-        content = i18next.t('richtext.placeholder.paragraph');
+        content = editorI18n.t('richtext.placeholder.paragraph');
       }
 
       return prefix + content;

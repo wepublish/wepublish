@@ -5,7 +5,7 @@ import {
   LocalStorageKey,
 } from '@wepublish/editor/api';
 import { useCallback, useEffect, useMemo, useReducer, useState } from 'react';
-import { useLocation, useSearchParams } from 'react-router-dom';
+import { useHref, useLocation, useSearchParams } from 'react-router-dom';
 
 import {
   AudienceApiFilter,
@@ -60,6 +60,7 @@ export function useAudienceFilter({
 }: UseAudienceFilterProps) {
   const [searchParams, setSearchParams] = useSearchParams();
   const { pathname } = useLocation();
+  const href = useHref(pathname);
 
   const [initialState] = useState<AudienceFilterState>(() => {
     const defaults: AudienceFilterState = {
@@ -163,8 +164,8 @@ export function useAudienceFilter({
       encodeAudienceFilter(filterState, { absoluteDates: true })
     );
 
-    return `${window.location.origin}${pathname}?${params}`;
-  }, [filterState, pathname, searchParams]);
+    return new URL(`${href}?${params}`, window.location.href).toString();
+  }, [filterState, href, searchParams]);
 
   return {
     audienceApiFilter,

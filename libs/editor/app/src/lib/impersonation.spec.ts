@@ -1,9 +1,13 @@
+import { renderHook } from '@testing-library/react';
 import { LocalStorageKey } from '@wepublish/editor/api';
+import { createElement, ReactNode } from 'react';
+import { MemoryRouter } from 'react-router-dom';
 
 import {
-  IMPERSONATOR_SESSION_KEY,
   endEditorImpersonation,
+  IMPERSONATOR_SESSION_KEY,
   startEditorImpersonation,
+  useReloadTo,
 } from './impersonation';
 
 describe('editor impersonation', () => {
@@ -46,5 +50,37 @@ describe('editor impersonation', () => {
 
     expect(localStorage.getItem(LocalStorageKey.SessionToken)).toBeNull();
     expect(navigate).toHaveBeenCalledWith('/login');
+  });
+});
+
+describe('useReloadTo', () => {
+  const reloadAt = (basename?: string) => {
+    const assign = vi.fn();
+    const { result } = renderHook(() => useReloadTo(assign), {
+      wrapper: ({ children }: { children: ReactNode }) =>
+        createElement(
+          MemoryRouter,
+          { basename, initialEntries: [`${basename ?? ''}/users/edit/u1`] },
+          children
+        ),
+    });
+
+    return { reloadTo: result.current, assign };
+  };
+
+  it('loads the page under the base path the editor runs at', () => {
+    const { reloadTo, assign } = reloadAt('/editor');
+
+    reloadTo('/users');
+
+    expect(assign).toHaveBeenCalledWith('/editor/users');
+  });
+
+  it('loads the plain path when the editor runs at the root', () => {
+    const { reloadTo, assign } = reloadAt();
+
+    reloadTo('/users');
+
+    expect(assign).toHaveBeenCalledWith('/users');
   });
 });

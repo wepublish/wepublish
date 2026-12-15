@@ -8,7 +8,7 @@ import { AuthContext } from '@wepublish/ui/editor';
 import { useContext, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { endEditorImpersonation } from './impersonation';
+import { endEditorImpersonation, useReloadTo } from './impersonation';
 
 export function ImpersonationBar() {
   const { t } = useTranslation();
@@ -16,6 +16,7 @@ export function ImpersonationBar() {
   const { data } = useQuery(CurrentSessionDocument);
   const [endImpersonation] = useMutation(EndImpersonationDocument);
   const [ending, setEnding] = useState(false);
+  const reloadTo = useReloadTo();
 
   const supporter = data?.currentSession.impersonatedBy;
 
@@ -26,7 +27,7 @@ export function ImpersonationBar() {
   const end = async () => {
     setEnding(true);
     await endImpersonation().catch(() => undefined);
-    endEditorImpersonation();
+    endEditorImpersonation(reloadTo);
   };
 
   return (

@@ -54,10 +54,15 @@ vi.mock('./wepublishLoginButton', () => ({ WepublishLoginButton: () => null }));
 
 const theme = createTheme({ cssVariables: true });
 
-const renderPage = (page: ReactNode, url = '/login') =>
+const renderPage = (page: ReactNode, url = '/login', basename?: string) =>
   render(
     <ThemeProvider theme={theme}>
-      <MemoryRouter initialEntries={[url]}>{page}</MemoryRouter>
+      <MemoryRouter
+        basename={basename}
+        initialEntries={[url]}
+      >
+        {page}
+      </MemoryRouter>
     </ThemeProvider>
   );
 
@@ -159,7 +164,25 @@ describe('Login', () => {
   });
 });
 
+describe('Login under a base path', () => {
+  it('links to the password reset inside the editor', () => {
+    renderPage(<Login />, '/editor/login', '/editor');
+
+    expect(
+      screen.getByRole('link', { name: 'login.forgotPassword' })
+    ).toHaveAttribute('href', '/editor/login/reset-password');
+  });
+});
+
 describe('ResetPassword', () => {
+  it('links back to the login inside the editor', () => {
+    renderPage(<ResetPassword />, '/editor/login/reset-password', '/editor');
+
+    expect(
+      screen.getByRole('link', { name: 'resetPassword.backToLogin' })
+    ).toHaveAttribute('href', '/editor/login');
+  });
+
   it('has a page heading', () => {
     renderPage(<ResetPassword />, '/login/reset-password');
 
@@ -190,6 +213,14 @@ describe('ResetPassword', () => {
 
 describe('SetNewPassword', () => {
   const url = '/login/set-password?jwt=token';
+
+  it('links back to the login inside the editor', () => {
+    renderPage(<SetNewPassword />, `/editor${url}`, '/editor');
+
+    expect(
+      screen.getByRole('link', { name: 'resetPassword.backToLogin' })
+    ).toHaveAttribute('href', '/editor/login');
+  });
 
   it('has a page heading', () => {
     renderPage(<SetNewPassword />, url);

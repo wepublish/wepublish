@@ -25,11 +25,15 @@ function SearchProbe() {
 const renderFilter = ({
   search = '',
   persist = true,
-}: { search?: string; persist?: boolean } = {}) => {
+  basename,
+}: { search?: string; persist?: boolean; basename?: string } = {}) => {
   const fetchStats = vi.fn();
 
   const wrapper = ({ children }: PropsWithChildren) => (
-    <MemoryRouter initialEntries={[`${ROUTE}${search}`]}>
+    <MemoryRouter
+      basename={basename}
+      initialEntries={[`${basename ?? ''}${ROUTE}${search}`]}
+    >
       {children}
       <SearchProbe />
     </MemoryRouter>
@@ -173,5 +177,15 @@ describe('useAudienceFilter', () => {
     expect(permalink.startsWith(`${window.location.origin}${ROUTE}?`)).toBe(
       true
     );
+  });
+
+  it('keeps the base path the editor runs at in a permalink', () => {
+    const { result } = renderFilter({ basename: '/editor' });
+
+    expect(
+      result.current
+        .buildPermalink()
+        .startsWith(`${window.location.origin}/editor${ROUTE}?`)
+    ).toBe(true);
   });
 });

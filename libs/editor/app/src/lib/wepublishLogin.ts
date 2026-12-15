@@ -22,18 +22,17 @@ export const isForbidden = (error: unknown) =>
   error.errors.some(({ extensions }) => extensions?.['code'] === 'FORBIDDEN');
 
 export function captureWepublishLoginResult(): void {
-  if (
-    window.location.pathname !== WEPUBLISH_LOGIN_PATH ||
-    !window.location.hash
-  ) {
+  const { pathname, hash } = window.location;
+
+  if (!pathname.endsWith(WEPUBLISH_LOGIN_PATH) || !hash) {
     return;
   }
 
-  const fragment = new URLSearchParams(window.location.hash.slice(1));
+  const fragment = new URLSearchParams(hash.slice(1));
   const code = fragment.get('code');
   const state = fragment.get('state');
 
-  window.history.replaceState(null, '', WEPUBLISH_LOGIN_PATH);
+  window.history.replaceState(null, '', pathname);
 
   captured = code && state ? { code, state } : null;
 }

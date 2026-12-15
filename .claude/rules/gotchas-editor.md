@@ -2,6 +2,7 @@
 paths:
   - "apps/editor/**"
   - "libs/*/editor/**"
+  - "libs/editor/app/**"
   - "libs/ui/**"
   - "libs/form/**"
 ---
@@ -83,7 +84,7 @@ regression here is caught by the build, but the message will mislead you.
 
 ### ⚠️ A `!` non-null assertion inside a handler can crash the page under the React Compiler
 
-`apps/editor` compiles with `babel-plugin-react-compiler`. The compiler reads
+`apps/editor` compiles itself and `libs/editor/app` with `babel-plugin-react-compiler`. The compiler reads
 values out of a handler to decide what to memoise, so
 
 ```tsx
@@ -114,7 +115,7 @@ onClick={() => {
 `@typescript-eslint/no-non-null-assertion` warns on these; under the compiler
 the warnings on optional _state_ are worth treating as errors.
 
-**Load-bearing:** `RouteErrorBoundary` in `apps/editor/src/app/app.tsx` is what
+**Load-bearing:** `RouteErrorBoundary` in `libs/editor/app/src/lib/app.tsx` is what
 makes this class of bug visible at all — without it React unmounts the tree and
 Sentry swallows the message, leaving a blank page and an empty console. Pinned
 by `routeErrorBoundary.spec.tsx`.
@@ -143,7 +144,7 @@ after one is enabled, and an analytics toggle whose id field never appears.
 Nothing throws, so it reads as a layout bug rather than a stale read.
 
 `useWatch({ control, name })` is a hook: it subscribes, and the compiler leaves
-it alone. Every editor read is one (`grep "[^e]watch("` under `apps/editor` and
+it alone. Every editor read is one (`grep "[^e]watch("` under `libs/editor/app` and
 the editor libs comes back empty). Where a hook cannot go — a `map` over
 settings, `bypasses.${index}.token` — subscribe to the parent once with
 `useWatch({ control })` or `useWatch({control, name: 'bypasses'})` and index
@@ -269,7 +270,7 @@ Without it any `useLocalStorage` write re-renders every other consumer in the
 app. The redundant `refetch` effect is gone from `pageList` as well — `useQuery`
 already refetches when its variables change.
 
-Pinned by `apps/editor/src/app/routes/pages/pageList.spec.tsx` ("does not
+Pinned by `libs/editor/app/src/lib/routes/pages/pageList.spec.tsx` ("does not
 refetch when a column is hidden"), which seeds the stored list state first: with
 nothing in storage the hook falls back to a stable default and the bug cannot
 reproduce.
@@ -295,7 +296,7 @@ take a CSS variable — and pairs it with an explicit
 **Load-bearing:** `theme.vars.` in every styled rule that names a palette
 colour. A grep for `theme.palette.` outside a dark-mode branch is the check.
 
-Pinned by `apps/editor/src/app/routes/dashboard/dashboardConfig.spec.tsx`,
+Pinned by `libs/editor/app/src/lib/routes/dashboard/dashboardConfig.spec.tsx`,
 which reads the _emitted_ rule rather than the computed value — jsdom resolves
 `var(--mui-palette-background-paper, #fff)` to the light fallback baked into
 it, so `getComputedStyle` cannot tell the two apart.
@@ -310,7 +311,7 @@ The API sends ``Unique constraint failed on the constraint: `consents_slug_key` 
 
 ### ⚠️ A long editor page must opt out of shrinking, or its tables and cards scroll inside themselves
 
-The editor shell (`apps/editor/src/app/base.tsx`) is `100vh` with the content
+The editor shell (`libs/editor/app/src/lib/base.tsx`) is `100vh` with the content
 frame as a flex column that scrolls (`flex: 1 1 auto; overflow-y: auto`). A
 page that returns a fragment hands every top-level block to that column as a
 flex item. A block with its own overflow, which MUI's `TableContainer`
@@ -358,3 +359,18 @@ Collaborative forms sync every leaf of the form's zod schema to everyone in the
 room. `formLeafPaths` skips only paths marked `.meta({ secret: true })`, so a
 new password or API-key field without it is broadcast in plain text to every
 peer's browser. Grep `SecretField|type: 'password'` when adding one.
+
+---
+
+### ⚠️ Editor code translates with `editorI18n`, never the default `i18next`
+
+The editor has its own instance (`editorI18n` from `@wepublish/editor/api`,
+initialised by `initI18N` in `libs/editor/app/src/lib/i18n.ts`, provided through
+`I18nextProvider`, language stored under `wepublish:editor:language`). It does
+not call `initReactI18next`, so the default `i18next` stays uninitialised and
+free for the website the editor will run inside. `import i18next from
+'i18next'` + `i18next.t(...)` in editor code returns `undefined`; outside React
+use `editorI18n.t`. A spec that needs real texts wraps the tree in
+`<I18nextProvider i18n={i18n}>` after `initI18N()` (see `website-ads.spec.tsx`).
+
+Pinned by `libs/editor/app/src/lib/i18n.spec.ts`.

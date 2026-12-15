@@ -1,5 +1,6 @@
 import { createTheme, ThemeProvider } from '@mui/material';
 import { fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 
 import { AudienceDetailDrawer } from './audience-detail-drawer';
 
@@ -16,26 +17,31 @@ vi.mock('./audience-csv-btn', () => ({
 
 const theme = createTheme({ cssVariables: true });
 
-const renderDrawer = () =>
+const renderDrawer = (deactivatedSubscriptionUsers: unknown[] = []) =>
   render(
     <ThemeProvider theme={theme}>
-      <AudienceDetailDrawer
-        audienceStats={
-          {
-            date: '2026-09-25T00:00:00.000Z',
-            createdSubscriptionUsers: [],
-            overdueSubscriptionUsers: [],
-            deactivatedSubscriptionUsers: [],
-            renewedSubscriptionUsers: [],
-            replacedSubscriptionUsers: [],
-            predictedSubscriptionRenewalUsersHighProbability: [],
-            predictedSubscriptionRenewalUsersLowProbability: [],
-            endingSubscriptionUsers: [],
-          } as never
-        }
-        setOpen={vi.fn()}
-        timeResolution="daily"
-      />
+      <MemoryRouter
+        basename="/editor"
+        initialEntries={['/editor']}
+      >
+        <AudienceDetailDrawer
+          audienceStats={
+            {
+              date: '2026-09-25T00:00:00.000Z',
+              createdSubscriptionUsers: [],
+              overdueSubscriptionUsers: [],
+              deactivatedSubscriptionUsers,
+              renewedSubscriptionUsers: [],
+              replacedSubscriptionUsers: [],
+              predictedSubscriptionRenewalUsersHighProbability: [],
+              predictedSubscriptionRenewalUsersLowProbability: [],
+              endingSubscriptionUsers: [],
+            } as never
+          }
+          setOpen={vi.fn()}
+          timeResolution="daily"
+        />
+      </MemoryRouter>
     </ThemeProvider>
   );
 
@@ -65,6 +71,19 @@ describe('AudienceDetailDrawer', () => {
         name: 'audience.legend.createdSubscriptionUsers (0)',
       })
     ).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('opens a user inside the editor in a new tab', () => {
+    renderDrawer([
+      { id: 'user-1', firstName: 'Ada', name: 'L', email: 'a@b.c' },
+    ]);
+
+    const link = screen.getByRole('link', {
+      name: 'audienceDetailDrawer.userBtn',
+    });
+
+    expect(link).toHaveAttribute('href', '/editor/users/edit/user-1');
+    expect(link).toHaveAttribute('target', '_blank');
   });
 
   it('is named after its date', () => {

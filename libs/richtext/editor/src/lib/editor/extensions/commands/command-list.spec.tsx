@@ -2,7 +2,7 @@ import { MockedProvider } from '@apollo/client/testing/react';
 import { createTheme, ThemeProvider } from '@mui/material';
 import { render, screen, waitFor } from '@testing-library/react';
 import { Editor } from '@tiptap/core';
-import i18next from 'i18next';
+import { editorI18n } from '@wepublish/editor/api';
 import { RichtextEditor } from '../../../richtext-editor';
 
 const theme = createTheme({ cssVariables: true });
@@ -29,7 +29,7 @@ const renderEditor = () => {
 };
 
 describe('slash commands', () => {
-  beforeAll(() => i18next.init({ lng: 'cimode' }));
+  beforeAll(() => editorI18n.init({ lng: 'cimode' }));
 
   it('opens the command list when typing a forward slash', async () => {
     const editor = renderEditor();

@@ -14,9 +14,10 @@ import {
   formSectionOf,
   renderFormRoutes,
 } from '@wepublish/form/editor/testing';
-import i18n from 'i18next';
+import { ReactNode } from 'react';
+import { I18nextProvider } from 'react-i18next';
 
-import { initI18N } from '../../i18n';
+import { i18n, initI18N } from '../../i18n';
 import { WebsiteAnalytics } from './website-analytics';
 
 type Provider = { enabled: boolean; key: string | null };
@@ -113,7 +114,7 @@ const analyticsPath = '/settings/website/analytics';
 const renderAnalytics = (mocks: MockedResponse[] = [settingsQuery()]) =>
   renderFormRoutes(
     { [analyticsPath]: <WebsiteAnalytics /> },
-    { route: analyticsPath, mocks }
+    { route: analyticsPath, mocks, wrapper: EditorI18n }
   );
 
 const loaded = () =>
@@ -134,6 +135,10 @@ const errorSummary = () =>
 const back = () => screen.getByRole('link', { name: 'Back' });
 
 const discard = () => screen.getByRole('button', { name: 'Discard changes' });
+
+const EditorI18n = ({ children }: { children: ReactNode }) => (
+  <I18nextProvider i18n={i18n}>{children}</I18nextProvider>
+);
 
 beforeAll(async () => {
   initI18N();

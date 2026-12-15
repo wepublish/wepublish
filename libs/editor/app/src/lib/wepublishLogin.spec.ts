@@ -1,10 +1,10 @@
 import {
-  WEPUBLISH_LOGIN_PATH,
   captureWepublishLoginResult,
   codeChallengeFor,
   startWepublishLogin,
   takeCapturedWepublishLoginResult,
   takeWepublishLoginAttempt,
+  WEPUBLISH_LOGIN_PATH,
 } from './wepublishLogin';
 
 const client = {
@@ -146,6 +146,36 @@ describe('capturing the code We.Publish sends back', () => {
     captureWepublishLoginResult();
 
     expect(window.location.hash).toBe('');
+    expect(takeCapturedWepublishLoginResult()).toBeNull();
+  });
+
+  it('takes the code out of the address bar when the editor runs under a base path', () => {
+    window.history.replaceState(
+      null,
+      '',
+      `/editor${WEPUBLISH_LOGIN_PATH}#code=the-code&state=state-1`
+    );
+
+    captureWepublishLoginResult();
+
+    expect(window.location.hash).toBe('');
+    expect(window.location.pathname).toBe(`/editor${WEPUBLISH_LOGIN_PATH}`);
+    expect(takeCapturedWepublishLoginResult()).toEqual({
+      code: 'the-code',
+      state: 'state-1',
+    });
+  });
+
+  it('leaves a page that only starts like the login page alone', () => {
+    window.history.replaceState(
+      null,
+      '',
+      `${WEPUBLISH_LOGIN_PATH}/other#code=the-code&state=state-1`
+    );
+
+    captureWepublishLoginResult();
+
+    expect(window.location.hash).toBe('#code=the-code&state=state-1');
     expect(takeCapturedWepublishLoginResult()).toBeNull();
   });
 

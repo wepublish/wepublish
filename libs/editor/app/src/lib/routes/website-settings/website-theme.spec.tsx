@@ -13,9 +13,10 @@ import {
   WebsiteSettingsDocument,
 } from '@wepublish/editor/api';
 import { formHeader, renderFormRoutes } from '@wepublish/form/editor/testing';
-import i18n from 'i18next';
+import { ReactNode } from 'react';
+import { I18nextProvider } from 'react-i18next';
 
-import { initI18N } from '../../i18n';
+import { i18n, initI18N } from '../../i18n';
 import { downloadJson } from './theme/download-json';
 import { mediaQuery } from './theme/typography-breakpoints';
 import { WebsiteTheme } from './website-theme';
@@ -130,7 +131,7 @@ const renderTheme = (
 ) =>
   renderFormRoutes(
     { [themePath]: <WebsiteTheme /> },
-    { route: themePath, mocks }
+    { route: themePath, mocks, wrapper: EditorI18n }
   );
 
 const save = () => screen.getByRole('button', { name: 'Save' });
@@ -172,6 +173,10 @@ type SavedTheme = {
 };
 
 const savedTheme = (index = 0) => saved[index].theme as SavedTheme;
+
+const EditorI18n = ({ children }: { children: ReactNode }) => (
+  <I18nextProvider i18n={i18n}>{children}</I18nextProvider>
+);
 
 beforeAll(async () => {
   initI18N();

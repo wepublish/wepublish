@@ -1,10 +1,11 @@
 import {
+  editorI18n,
   getSettings,
   PaymentPeriodicity,
   SortOrder,
 } from '@wepublish/editor/api';
 import { DocumentNode, OperationDefinitionNode } from 'graphql';
-import i18n, { TOptions } from 'i18next';
+import { TOptions } from 'i18next';
 import nanoid from 'nanoid';
 import {
   SetStateAction,
@@ -23,7 +24,7 @@ import {
  */
 export const lazyMessage =
   (key: string, options?: TOptions) => (): { message: string } => ({
-    message: i18n.t(key, options) as string,
+    message: editorI18n.t(key, options) as string,
   });
 
 export const addOrUpdateOneInArray = (

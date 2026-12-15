@@ -11,7 +11,7 @@ import type {
 } from './networkContent.types';
 import { normalizeUrl } from './networkContent.utils';
 
-const WEP_ONE_URL = process.env.WEP_ONE_URL || getSettings().wepOneURL;
+const wepOneUrl = () => process.env.WEP_ONE_URL || getSettings().wepOneURL;
 
 export const ARTICLES_PER_PAGE = 20;
 export const CLIENTS_PER_PAGE = 20;
@@ -86,7 +86,7 @@ export function usePeerArticles(filters?: ArticleFilterParams, page = 0) {
       try {
         const params = buildArticleParams(filters, page);
         const response = await fetch(
-          `${WEP_ONE_URL}/items/PeerArticles?${params}`
+          `${wepOneUrl()}/items/PeerArticles?${params}`
         );
 
         if (!response.ok) {
@@ -139,7 +139,7 @@ export function useNetworkClients(page = 0) {
           meta: 'filter_count',
         });
 
-        const response = await fetch(`${WEP_ONE_URL}/items/Clients?${params}`);
+        const response = await fetch(`${wepOneUrl()}/items/Clients?${params}`);
 
         if (!response.ok) {
           throw new Error(`HTTP ${response.status}`);
@@ -184,7 +184,7 @@ export function useAllNetworkClients() {
           'fields[]': 'name',
           limit: '200',
         });
-        const response = await fetch(`${WEP_ONE_URL}/items/Clients?${params}`);
+        const response = await fetch(`${wepOneUrl()}/items/Clients?${params}`);
         if (!response.ok) {
           return;
         }

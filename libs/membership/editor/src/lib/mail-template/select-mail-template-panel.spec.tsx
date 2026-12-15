@@ -81,7 +81,10 @@ const renderPanel = (
   props: Partial<Parameters<typeof SelectMailTemplatePanel>[0]> = {}
 ) =>
   render(
-    <MemoryRouter>
+    <MemoryRouter
+      basename="/editor"
+      initialEntries={['/editor']}
+    >
       <ThemeProvider theme={createTheme({ cssVariables: true })}>
         <SelectMailTemplatePanel
           eventLabel="Rechnungserstellung"
@@ -393,7 +396,7 @@ describe('SelectMailTemplatePanel', () => {
       name: 'mailTemplateSelect.chooser.create',
     });
 
-    expect(link.getAttribute('href')).toBe('/mailtemplates/create');
+    expect(link.getAttribute('href')).toBe('/editor/mailtemplates/create');
     expect(link.getAttribute('target')).toBe('_blank');
   });
 

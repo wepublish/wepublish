@@ -5,7 +5,7 @@ import { ResetPasswordWithTokenDocument } from '@wepublish/editor/api';
 import { LoginTemplate } from '@wepublish/ui/editor';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 
 import { Background } from './ui/loginBackground';
 
@@ -22,7 +22,7 @@ const Description = styled.p`
   color: ${({ theme }) => theme.vars.palette.text.secondary};
 `;
 
-const BackLink = styled.a`
+const BackLink = styled(Link)`
   display: block;
   text-align: center;
   margin-top: 12px;
@@ -109,7 +109,7 @@ export function SetNewPassword() {
           {success ?
             <BackLink
               ref={goToLoginRef}
-              href="/login"
+              to="/login"
             >
               {t('setNewPassword.goToLogin')}
             </BackLink>
@@ -155,9 +155,7 @@ export function SetNewPassword() {
                 {t('setNewPassword.submit')}
               </Button>
 
-              <BackLink href="/login">
-                {t('resetPassword.backToLogin')}
-              </BackLink>
+              <BackLink to="/login">{t('resetPassword.backToLogin')}</BackLink>
             </>
           }
         </Stack>

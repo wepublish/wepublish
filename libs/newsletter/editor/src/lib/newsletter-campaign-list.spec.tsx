@@ -38,7 +38,10 @@ const renderWith = (mocks: MockedResponse[]) =>
   render(
     <ThemeProvider theme={createTheme({ cssVariables: true })}>
       <MockedProvider mocks={mocks}>
-        <MemoryRouter>
+        <MemoryRouter
+          basename="/editor"
+          initialEntries={['/editor']}
+        >
           <NewsletterCampaignList />
         </MemoryRouter>
       </MockedProvider>
@@ -46,6 +49,14 @@ const renderWith = (mocks: MockedResponse[]) =>
   );
 
 describe('NewsletterCampaignList', () => {
+  it('opens the preview inside the editor', async () => {
+    renderWith([list(false, [active])]);
+
+    expect(
+      await screen.findByRole('link', { name: 'newsletter.editor.preview' })
+    ).toHaveAttribute('href', '/editor/newsletter/preview/campaign-1');
+  });
+
   it('archives an issue, which then leaves the list', async () => {
     const archive = vi.fn(() => ({
       data: {

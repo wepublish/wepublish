@@ -1,10 +1,12 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 
-const root = resolve(__dirname, '../../../..');
+const root = resolve(__dirname, '../../../../..');
+
+const appDir = 'libs/editor/app/src';
 
 const sourceDirs = [
-  'apps/editor/src',
+  appDir,
   ...readdirSync(join(root, 'libs'))
     .filter(lib => lib !== 'form')
     .map(lib => `libs/${lib}/editor/src`),
@@ -80,6 +82,12 @@ const readSource: Read = file =>
   existsSync(file) ? readFileSync(file, 'utf8') : undefined;
 
 describe('FormErrorSummary', () => {
+  it('scans the editor app sources', () => {
+    expect(
+      sourceFiles().filter(file => file.startsWith(join(root, appDir)))
+    ).not.toEqual([]);
+  });
+
   it('reports a form whose layout renders no summary, directly or through a local import', () => {
     const sources: Record<string, string> = {
       '/lib/a-view.tsx': `import { AForm } from './a-form';\n<editorForm.Form form={a}><AForm /></editorForm.Form>`,
@@ -115,20 +123,20 @@ describe('FormErrorSummary', () => {
 
     expect(relativeTo(forms)).toEqual(
       expect.arrayContaining([
-        'apps/editor/src/app/routes/authors/authorDrawer.tsx',
-        'apps/editor/src/app/routes/events/eventCreateView.tsx',
-        'apps/editor/src/app/routes/events/eventEditView.tsx',
-        'apps/editor/src/app/routes/navigations/navigationDrawer.tsx',
-        'apps/editor/src/app/routes/paywall/paywallCreateView.tsx',
-        'apps/editor/src/app/routes/paywall/paywallEditView.tsx',
-        'apps/editor/src/app/routes/tags/tagCreateView.tsx',
-        'apps/editor/src/app/routes/tags/tagEditView.tsx',
-        'apps/editor/src/app/routes/users/userCreateView.tsx',
-        'apps/editor/src/app/routes/users/userEditView.tsx',
-        'apps/editor/src/app/routes/website-settings/website-ads.tsx',
-        'apps/editor/src/app/routes/website-settings/website-analytics.tsx',
-        'apps/editor/src/app/routes/website-settings/website-fonts.tsx',
-        'apps/editor/src/app/routes/website-settings/website-theme.tsx',
+        'libs/editor/app/src/lib/routes/authors/authorDrawer.tsx',
+        'libs/editor/app/src/lib/routes/events/eventCreateView.tsx',
+        'libs/editor/app/src/lib/routes/events/eventEditView.tsx',
+        'libs/editor/app/src/lib/routes/navigations/navigationDrawer.tsx',
+        'libs/editor/app/src/lib/routes/paywall/paywallCreateView.tsx',
+        'libs/editor/app/src/lib/routes/paywall/paywallEditView.tsx',
+        'libs/editor/app/src/lib/routes/tags/tagCreateView.tsx',
+        'libs/editor/app/src/lib/routes/tags/tagEditView.tsx',
+        'libs/editor/app/src/lib/routes/users/userCreateView.tsx',
+        'libs/editor/app/src/lib/routes/users/userEditView.tsx',
+        'libs/editor/app/src/lib/routes/website-settings/website-ads.tsx',
+        'libs/editor/app/src/lib/routes/website-settings/website-analytics.tsx',
+        'libs/editor/app/src/lib/routes/website-settings/website-fonts.tsx',
+        'libs/editor/app/src/lib/routes/website-settings/website-theme.tsx',
         'libs/banner/editor/src/lib/create-banner-form.tsx',
         'libs/banner/editor/src/lib/edit-banner-form.tsx',
         'libs/consent/editor/src/lib/consent-create-view.tsx',

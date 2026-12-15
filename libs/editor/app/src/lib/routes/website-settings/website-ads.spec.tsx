@@ -14,9 +14,10 @@ import {
   formSectionOf,
   renderFormRoutes,
 } from '@wepublish/form/editor/testing';
-import i18n from 'i18next';
+import { ReactNode } from 'react';
+import { I18nextProvider } from 'react-i18next';
 
-import { initI18N } from '../../i18n';
+import { i18n, initI18N } from '../../i18n';
 import { WebsiteAds } from './website-ads';
 
 type SparkLoop = { enabled: boolean; key: string | null };
@@ -98,7 +99,10 @@ const updateMutation = (
 const adsPath = '/settings/website/ads';
 
 const renderAds = (mocks: MockedResponse[] = [settingsQuery()]) =>
-  renderFormRoutes({ [adsPath]: <WebsiteAds /> }, { route: adsPath, mocks });
+  renderFormRoutes(
+    { [adsPath]: <WebsiteAds /> },
+    { route: adsPath, mocks, wrapper: EditorI18n }
+  );
 
 const toggle = () =>
   screen.getByRole<HTMLInputElement>('checkbox', { name: 'Enable SparkLoop' });
@@ -132,6 +136,10 @@ const leavePage = () => {
 
   return event.defaultPrevented;
 };
+
+const EditorI18n = ({ children }: { children: ReactNode }) => (
+  <I18nextProvider i18n={i18n}>{children}</I18nextProvider>
+);
 
 beforeAll(async () => {
   initI18N();

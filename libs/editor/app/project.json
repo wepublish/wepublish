@@ -1,0 +1,27 @@
+{
+  "name": "editor-app",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/editor/app/src",
+  "projectType": "library",
+  "tags": [],
+  "targets": {
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          "tsc --noEmit -p libs/editor/app/tsconfig.lib.json --incremental --tsBuildInfoFile tmp/tsc-cache/editor-app-lib.tsbuildinfo",
+          "tsc --noEmit -p libs/editor/app/tsconfig.spec.json --incremental --tsBuildInfoFile tmp/tsc-cache/editor-app-spec.tsbuildinfo"
+        ],
+        "parallel": false,
+        "env": {
+          "NODE_OPTIONS": "--max-old-space-size=8192"
+        }
+      }
+    },
+    "test": {
+      "options": {
+        "config": "../../../{projectRoot}/vitest.config.ts"
+      }
+    }
+  }
+}

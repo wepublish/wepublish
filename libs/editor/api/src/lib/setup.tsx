@@ -34,6 +34,7 @@ export interface ClientSettings {
   sentryDSN?: string;
   appName?: string;
   appEnvironment?: string;
+  editorURL?: string;
 }
 
 export enum LocalStorageKey {
@@ -61,6 +62,22 @@ const authLink = new ApolloLink((operation, forward) => {
 
 let settings: ClientSettings;
 
+type RuntimeEnv = Partial<Record<string, string>>;
+
+const settingsFromRuntimeEnv = (env: RuntimeEnv): ClientSettings => ({
+  apiURL: env.API_URL ?? '',
+  collabURL: env.COLLAB_URL || undefined,
+  wepOneURL: env.WEP_ONE_URL || 'https://one-admin.wepublish.cloud',
+  medium: (env.APP_NAME || '').toLowerCase(),
+  peerByDefault: false,
+  imgMinSizeToCompress:
+    env.IMG_MIN_SIZE_TO_COMPRESS ? parseInt(env.IMG_MIN_SIZE_TO_COMPRESS) : 10,
+  sentryDSN: env.SENTRY_DSN || '',
+  appName: env.APP_NAME || '',
+  appEnvironment: env.APP_ENVIRONMENT || '',
+  editorURL: env.EDITOR_URL || '',
+});
+
 export function getSettings(): ClientSettings {
   if (!settings) {
     const defaultSettings = {
@@ -74,12 +91,16 @@ export function getSettings(): ClientSettings {
       appEnvironment: '',
     };
 
+    const runtimeEnv = (window as Window & { PUBLIC_ENV?: RuntimeEnv })
+      .PUBLIC_ENV;
     const settingsJson = document.getElementById(ElementID.Settings);
 
-    settings =
-      settingsJson ?
-        JSON.parse(document.getElementById(ElementID.Settings)!.textContent!)
-      : defaultSettings;
+    if (runtimeEnv?.API_URL) {
+      settings = settingsFromRuntimeEnv(runtimeEnv);
+    } else {
+      settings =
+        settingsJson ? JSON.parse(settingsJson.textContent!) : defaultSettings;
+    }
   }
 
   return settings;

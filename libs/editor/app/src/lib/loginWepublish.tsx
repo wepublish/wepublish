@@ -10,7 +10,7 @@ import {
 } from '@wepublish/ui/editor';
 import { useContext, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 
 import { Background } from './ui/loginBackground';
 import {
@@ -93,7 +93,7 @@ export function LoginWepublish() {
   return (
     <LoginTemplate backgroundChildren={<Background />}>
       <p>{t(error ?? 'login.wepublish.pending')}</p>
-      {error && <a href="/login">{t('login.wepublish.backToLogin')}</a>}
+      {error && <Link to="/login">{t('login.wepublish.backToLogin')}</Link>}
     </LoginTemplate>
   );
 }

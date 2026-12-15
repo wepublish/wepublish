@@ -26,12 +26,12 @@ import {
 } from '@wepublish/editor/api';
 import { ImportableEventListView } from '@wepublish/event/import/editor';
 import {
-  MailLogList,
-  MailSendPage,
   DeliveryChannelPage,
   LegacyFlowRedirect,
   LetterLayoutEdit,
   LetterLayoutList,
+  MailLogList,
+  MailSendPage,
   MailTemplateEdit,
   MailTemplateList,
   MemberPlanCreateView,
@@ -63,16 +63,21 @@ import { EditorCommandPaletteSurface } from './commandPalette/editorCommandPalet
 import { EditorGlobalStyles } from './editorGlobalStyles';
 import { Login } from './login';
 import { LoginJwt } from './loginJwt';
-import { loginRedirectUrl } from './loginRedirect';
+import { useLoginRedirect } from './loginRedirect';
 import { LoginWepublish } from './loginWepublish';
 import { DocumentTitle } from './pageTitle/documentTitle';
 import { ResetPassword } from './resetPassword';
-import { ArticleTemplateEditView } from './routes/articleTemplate/articleTemplateEditView';
-import { ArticleTemplateList } from './routes/articleTemplate/articleTemplateList';
 import { RouteErrorBoundary } from './routeErrorBoundary';
+import { ApiTokenGenerateRoute } from './routes/apiTokens/apiTokenGenerateRoute';
+import { ApiTokenList } from './routes/apiTokens/apiTokenList';
 import { ArticleEditor } from './routes/articles/articleEditor';
 import { ArticleList } from './routes/articles/articleList';
+import { ArticleTemplateEditView } from './routes/articleTemplate/articleTemplateEditView';
+import { ArticleTemplateList } from './routes/articleTemplate/articleTemplateList';
 import { AudienceDashboard } from './routes/audience/audience-dashboard';
+import { AudioEditRoute } from './routes/audio/audioEditRoute';
+import { AudioList as UncheckedAudioList } from './routes/audio/audioList';
+import { AudioUploadRoute } from './routes/audio/audioUploadRoute';
 import { AuditLogList } from './routes/auditLog/auditLogList';
 import { AuthorList } from './routes/authors/authorList';
 import { BlockStyleList } from './routes/blockStyles/blockStyleList';
@@ -87,35 +92,29 @@ import { DiscountCodeEditView } from './routes/discountCode/discountCodeEditView
 import { DiscountCodeList } from './routes/discountCode/discountCodeList';
 import { DiscountCodeUsageView } from './routes/discountCode/discountCodeUsageView';
 import { DocumentList } from './routes/documents/documentList';
-import { AudioEditRoute } from './routes/audio/audioEditRoute';
-import { AudioList as UncheckedAudioList } from './routes/audio/audioList';
-import { AudioUploadRoute } from './routes/audio/audioUploadRoute';
-import { VideoEditRoute } from './routes/videos/videoEditRoute';
-import { VideoList as UncheckedVideoList } from './routes/videos/videoList';
-import { VideoUploadRoute } from './routes/videos/videoUploadRoute';
 import { EventCreateView } from './routes/events/eventCreateView';
 import { EventEditView } from './routes/events/eventEditView';
 import { EventListView } from './routes/events/eventListView';
 import { ExternalAppIframeView } from './routes/externalApps/externalAppIframeView';
 import { ExternalApps } from './routes/externalApps/externalAppsEdit';
-import { GoodieCreateView } from './routes/goodie/goodieCreateView';
-import { GoodieEditView } from './routes/goodie/goodieEditView';
-import { GoodieList } from './routes/goodie/goodieList';
 import { GiftCodeList as GiftCodeListRoute } from './routes/giftCode/giftCodeList';
 import { GiftCodeOfferCreateView as GiftCodeOfferCreateRoute } from './routes/giftCode/giftCodeOfferCreateView';
 import { GiftCodeOfferEditView as GiftCodeOfferEditRoute } from './routes/giftCode/giftCodeOfferEditView';
 import { GiftCodeOfferList as GiftCodeOfferListRoute } from './routes/giftCode/giftCodeOfferList';
+import { GoodieCreateView } from './routes/goodie/goodieCreateView';
+import { GoodieEditView } from './routes/goodie/goodieEditView';
+import { GoodieList } from './routes/goodie/goodieList';
 import { ImageList } from './routes/images/imageList';
 import { IntegrationEditView } from './routes/integrations/integrationEditView';
 import { IntegrationList } from './routes/integrations/integrationList';
 import { MemberPlanList } from './routes/memberPlans/memberPlanList';
 import { NavigationList } from './routes/navigations/navigationList';
 import { NetworkContentPage } from './routes/networkContent/networkContentPage';
-import { PageTemplateEditView } from './routes/pageTemplate/pageTemplateEditView';
-import { PageTemplateList } from './routes/pageTemplate/pageTemplateList';
 import { NotificationsPage } from './routes/notifications/notificationsPage';
 import { PageEditor } from './routes/pages/pageEditor';
 import { PageList } from './routes/pages/pageList';
+import { PageTemplateEditView } from './routes/pageTemplate/pageTemplateEditView';
+import { PageTemplateList } from './routes/pageTemplate/pageTemplateList';
 import { PaymentMethodList } from './routes/paymentMethods/paymentMethodList';
 import { PaywallCreateView } from './routes/paywall/paywallCreateView';
 import { PaywallEditView } from './routes/paywall/paywallEditView';
@@ -131,13 +130,14 @@ import { SubscriptionList } from './routes/subscriptions/subscriptionList';
 import { TagCreateView } from './routes/tags/tagCreateView';
 import { TagEditView } from './routes/tags/tagEditView';
 import { TagList } from './routes/tags/tagList';
-import { ApiTokenGenerateRoute } from './routes/apiTokens/apiTokenGenerateRoute';
-import { ApiTokenList } from './routes/apiTokens/apiTokenList';
 import { TokenList } from './routes/tokens/tokenList';
 import { UserRoleList } from './routes/userRoles/userRoleList';
 import { UserCreateView } from './routes/users/userCreateView';
 import { UserEditView } from './routes/users/userEditView';
 import { UserList } from './routes/users/userList';
+import { VideoEditRoute } from './routes/videos/videoEditRoute';
+import { VideoList as UncheckedVideoList } from './routes/videos/videoList';
+import { VideoUploadRoute } from './routes/videos/videoUploadRoute';
 import { WebsiteSettingsItem } from './routes/website-settings/website-settings-item';
 import { WebsiteSettingsList } from './routes/website-settings/website-settings-list';
 import { SetNewPassword } from './setNewPassword';
@@ -216,6 +216,8 @@ const PaperLetterDeliveryChannel =
   createCheckedFeatureComponent('paper-letter-flow')(DeliveryChannelPage);
 
 function AppRoutes() {
+  useLoginRedirect();
+
   return (
     <RouteErrorBoundary>
       <EditorCommandPaletteSurface />
@@ -1432,16 +1434,9 @@ function AppRoutes() {
 const router = createBrowserRouter([{ path: '*', element: <AppRoutes /> }]);
 
 export function App() {
-  const { session } = useContext(AuthContext);
   const { t } = useTranslation();
 
   useReportQueryErrors();
-
-  useEffect(() => {
-    if (session === null && !window.location.pathname.startsWith('/login')) {
-      window.location.href = loginRedirectUrl(window.location);
-    }
-  }, [session]);
 
   return (
     <>
