@@ -25,7 +25,16 @@ const redeemable = {
   issuedAt: { not: null },
   canceledAt: null,
   redeemedAt: null,
-  OR: [{ expiresAt: null }, { expiresAt: { gt: NOW } }],
+  AND: [
+    { OR: [{ expiresAt: null }, { expiresAt: { gt: NOW } }] },
+    {
+      OR: [
+        { invoiceItemId: null },
+        { invoiceItem: { invoices: { paidAt: { not: null } } } },
+        { offer: { redeemBeforePayment: true } },
+      ],
+    },
+  ],
 };
 
 const giftCode = (overrides: Record<string, unknown> = {}) => ({

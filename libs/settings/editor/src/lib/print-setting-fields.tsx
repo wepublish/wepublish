@@ -64,7 +64,9 @@ export function LabelFormatHint() {
             }
           >
             {formatIssueLabel(
-              previewIssues(preset.includes('{y') ? 'perYear' : 'continuous')[0],
+              previewIssues(
+                preset.includes('{y') ? 'perYear' : 'continuous'
+              )[0],
               preset
             )}
           </Button>

@@ -116,9 +116,7 @@ export const flowWarnings = (
   // subscriptions only, or for the others only, is one too.
   const narrowsByLegacy = legacyChoiceOf(flow.legacy) !== 'all';
 
-  if (
-    flow.allMemberPlans ? given === 0 && !narrowsByLegacy : given < 3
-  ) {
+  if (flow.allMemberPlans ? given === 0 && !narrowsByLegacy : given < 3) {
     return [t('subscriptionFlow.overview.warnings.matchesNothing')];
   }
 

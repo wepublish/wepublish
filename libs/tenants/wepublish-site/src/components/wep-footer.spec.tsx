@@ -7,20 +7,9 @@ import {
   renderWithProviders,
   resetTranslations,
 } from '@wepublish/mocks/website';
-import { RouterContext } from 'next/dist/shared/lib/router-context.shared-runtime';
-import { useRouter } from 'next/router';
-import { PropsWithChildren } from 'react';
 
 import { wepublishSiteTenant } from '../wepublish-site-tenant';
 import { WepFooter } from './wep-footer';
-
-// next/link reads the router from a context of Next.js. Giving it the test
-// router makes a click on a link navigate (router.push) as in the app.
-const WithNextRouter = ({ children }: PropsWithChildren) => (
-  <RouterContext.Provider value={useRouter()}>
-    {children}
-  </RouterContext.Provider>
-);
 
 const group = (key: string, name: string, links: [string, string][]) =>
   mockNavigation({
@@ -53,19 +42,17 @@ const navigations = [
 
 const renderFooter = () =>
   renderWithProviders(
-    <WithNextRouter>
-      <WepFooter
-        data={{ __typename: 'Query', navigations }}
-        loading={false}
-        slug="footer-services-de"
-        categorySlugs={[
-          ['footer-network-de', 'footer-missing-de', 'footer-contact-de'],
-        ]}
-        iconSlug="footer-icons-de"
-        wepublishLogo="light"
-      />
-    </WithNextRouter>,
-    { tenant: wepublishSiteTenant, router: { locale: 'de' } }
+    <WepFooter
+      data={{ __typename: 'Query', navigations }}
+      loading={false}
+      slug="footer-services-de"
+      categorySlugs={[
+        ['footer-network-de', 'footer-missing-de', 'footer-contact-de'],
+      ]}
+      iconSlug="footer-icons-de"
+      wepublishLogo="light"
+    />,
+    { tenant: wepublishSiteTenant, router: { asPath: '/de' } }
   );
 
 describe('WepFooter', () => {
@@ -163,16 +150,16 @@ describe('WepFooter', () => {
 
   // The footer stays mounted when the language changes (client navigation)
   it('lets the reader switch the language and closes the list', async () => {
-    const { router } = renderFooter();
+    renderFooter();
 
     await userEvent.click(screen.getByRole('button', { name: 'DE' }));
-    await userEvent.click(screen.getByRole('link', { name: 'FR' }));
 
-    expect(router.push).toHaveBeenCalledWith(
-      '/',
-      '/',
-      expect.objectContaining({ locale: 'fr' })
-    );
+    const french = screen.getByRole('link', { name: 'FR' });
+
+    expect(french).toHaveAttribute('href', '/fr');
+
+    await userEvent.click(french);
+
     expect(screen.queryByRole('link', { name: 'FR' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'DE' })).toHaveAttribute(
       'aria-expanded',

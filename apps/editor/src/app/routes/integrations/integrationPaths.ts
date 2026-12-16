@@ -2,11 +2,7 @@ import type { SettingProvider } from '@wepublish/editor/api';
 import type { FormPaths } from '@wepublish/form/editor';
 
 export type IntegrationType =
-  | 'ai'
-  | 'analytics'
-  | 'challenge'
-  | 'payment'
-  | 'tracking-pixel';
+  'ai' | 'analytics' | 'challenge' | 'payment' | 'tracking-pixel';
 
 export const integrationRoutes = (type: IntegrationType) =>
   ({

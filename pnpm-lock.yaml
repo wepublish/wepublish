@@ -468,6 +468,9 @@ catalogs:
     prosemirror-model:
       specifier: ^1.25.12
       version: 1.25.12
+    qrcode-generator:
+      specifier: ^1.5.2
+      version: 1.5.2
     qs:
       specifier: ^6.16.1
       version: 6.16.1
@@ -1016,6 +1019,9 @@ importers:
       qr-code-styling:
         specifier: ^1.9.2
         version: 1.9.2
+      qrcode-generator:
+        specifier: 'catalog:'
+        version: 1.5.2
       qs:
         specifier: 'catalog:'
         version: 6.16.1
@@ -1115,9 +1121,6 @@ importers:
       y-protocols:
         specifier: 'catalog:'
         version: 1.0.7(yjs@13.6.33)
-      y-websocket:
-        specifier: ^3.1.0
-        version: 3.1.0(yjs@13.6.33)
       yaml:
         specifier: 'catalog:'
         version: 1.10.3
@@ -1804,6 +1807,9 @@ importers:
       prosemirror-model:
         specifier: 'catalog:'
         version: 1.25.12
+      qrcode-generator:
+        specifier: 'catalog:'
+        version: 1.5.2
       qs:
         specifier: 'catalog:'
         version: 6.16.1
@@ -1861,9 +1867,15 @@ importers:
       '@sentry/nestjs':
         specifier: 'catalog:'
         version: 11.10.0(@nestjs/common@12.2.0(class-transformer@0.5.1)(reflect-metadata@0.1.14)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.2.0)(rollup@4.64.0)(webpack@5.112.0)
+      '@sentry/node-native':
+        specifier: 'catalog:'
+        version: 11.10.0(rollup@4.64.0)(webpack@5.112.0)
       '@sentry/profiling-node':
         specifier: 'catalog:'
         version: 11.10.0(rollup@4.64.0)(webpack@5.112.0)
+      jose:
+        specifier: 'catalog:'
+        version: 5.10.0
       lib0:
         specifier: 'catalog:'
         version: 0.2.117
@@ -1873,12 +1885,6 @@ importers:
       tslib:
         specifier: 'catalog:'
         version: 2.8.1
-      y-protocols:
-        specifier: 'catalog:'
-        version: 1.0.7(yjs@13.6.33)
-      yjs:
-        specifier: 'catalog:'
-        version: 13.6.33
 
   apps/editor:
     dependencies:
@@ -18192,12 +18198,6 @@ packages:
     engines: {node: '>=16.0.0', npm: '>=8.0.0'}
     peerDependencies:
       yjs: ^13.0.0
-
-  y-websocket@3.1.0:
-    resolution: {integrity: sha512-ZNzwH84Ysxv7zjpFNZHjTJvrBZgcAqMljTe+6zrWciAML9LQ18aVylyPNH9faxCXqEOV8I0JY4TGtrIHFX+Xwg==}
-    engines: {node: '>=16.0.0', npm: '>=8.0.0'}
-    peerDependencies:
-      yjs: ^13.5.6
 
   y18n@5.0.8:
     resolution: {integrity: sha512-0pfFzegeDWJHJIAmTLRP2DwHjdF5s7jo9tuztdQxAhINCdvS+3nGINqPd00AphqJR/0LhANUS6/+7SCb98YOfA==}
@@ -37057,12 +37057,6 @@ snapshots:
   y-protocols@1.0.7(yjs@13.6.33):
     dependencies:
       lib0: 0.2.117
-      yjs: 13.6.33
-
-  y-websocket@3.1.0(yjs@13.6.33):
-    dependencies:
-      lib0: 0.2.117
-      y-protocols: 1.0.7(yjs@13.6.33)
       yjs: 13.6.33
 
   y18n@5.0.8: {}

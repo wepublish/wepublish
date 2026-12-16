@@ -10,7 +10,9 @@ export type SubscriptionContextValue = {
   readonly subscription: LoadedSubscription | null;
   readonly deactivated: boolean;
   readonly reload: () => void;
-  readonly askMail: (question: ActionMailQuestion) => Promise<ActionMailDecision>;
+  readonly askMail: (
+    question: ActionMailQuestion
+  ) => Promise<ActionMailDecision>;
 };
 
 const askNothing = async (): Promise<ActionMailDecision> => 'cancel';

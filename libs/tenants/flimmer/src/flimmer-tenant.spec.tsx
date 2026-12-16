@@ -154,4 +154,12 @@ describe('a page rendered with the flimmer tenant', () => {
       ancestorBackgrounds(screen.getByText('Flimmer braucht dich'))
     ).toContain(theme.palette.accent.main);
   });
+
+  it('styles buttons only through overrides MUI still applies', () => {
+    const keys = Object.keys(theme.components?.MuiButton?.styleOverrides ?? {});
+
+    expect(
+      keys.filter(key => /^(text|outlined|contained)[A-Z]/.test(key))
+    ).toEqual([]);
+  });
 });

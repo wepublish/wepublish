@@ -96,7 +96,8 @@ root `wepublish` project. The three workflow files are `sharedGlobals` in
 `nx.json`, so editing one marks every project affected.
 
 A PR that only touches docs and AI tooling (`docs/`, `agent/`, `.agents/`,
-`.ai/`, `.claude/`, any `*.md`, the editor rule files) skips lint, tests,
+`.ai/`, `.claude/`, any `*.md` but `REVIEW.md`, which a spec reads, the editor
+rule files) skips lint, tests,
 typecheck, the `api-example` build and CodeQL. The reusable
 [changes.yml](../../.github/workflows/changes.yml) workflow runs
 [tools/ci/changes.sh](../../tools/ci/changes.sh) to decide. The gate is a

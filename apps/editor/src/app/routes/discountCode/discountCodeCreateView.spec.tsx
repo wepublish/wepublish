@@ -237,9 +237,7 @@ describe('DiscountCodeCreateView', () => {
     expect(getFieldByLabel('discountCode.form.discountPercent*')).toBe(
       discountPercent()
     );
-    expect(getFieldByLabel('discountCode.form.memberPlan*')).toBe(
-      memberPlan()
-    );
+    expect(getFieldByLabel('discountCode.form.memberPlan*')).toBe(memberPlan());
     expect(getFieldByLabel('discountCode.form.validFrom*')).toBe(validFrom());
     expect(getFieldByLabel('discountCode.form.validTo*')).toBe(validTo());
   });

@@ -57,6 +57,7 @@ export function InvoiceListItem({
   canceledAt,
   dueAt,
   subscription,
+  items,
   isSepa,
   isBexio,
   isPayrexxSubscription,
@@ -74,31 +75,27 @@ export function InvoiceListItem({
   const [error, setError] = useState<Error>();
   const callAction = useAsyncAction(setLoading, setError);
   const { t } = useTranslation();
+  const planName = subscription?.memberPlan.name ?? items?.[0]?.name;
+  const forPlan = planName && t('invoice.forPlan', { plan: planName });
 
   return (
     <InvoiceListItemWrapper className={className}>
       <InvoiceListItemContent>
         {!paidAt && !canceledAt && (
           <H6>
-            {t('invoice.unpaid')}{' '}
-            {subscription &&
-              t('invoice.forPlan', { plan: subscription.memberPlan.name })}
+            {t('invoice.unpaid')} {forPlan}
           </H6>
         )}
 
         {paidAt && (
           <H6>
-            {t('invoice.paid')}{' '}
-            {subscription &&
-              t('invoice.forPlan', { plan: subscription.memberPlan.name })}
+            {t('invoice.paid')} {forPlan}
           </H6>
         )}
 
         {canceledAt && (
           <H6>
-            {t('invoice.canceled')}{' '}
-            {subscription &&
-              t('invoice.forPlan', { plan: subscription.memberPlan.name })}
+            {t('invoice.canceled')} {forPlan}
           </H6>
         )}
 

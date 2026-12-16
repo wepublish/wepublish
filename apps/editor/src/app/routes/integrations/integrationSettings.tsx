@@ -29,12 +29,7 @@ type IntegrationSettingsProps<
 
 export function IntegrationSettings<
   TSetting extends SettingProvider & { type?: string },
->({
-  type,
-  getLogo,
-  children,
-  ...list
-}: IntegrationSettingsProps<TSetting>) {
+>({ type, getLogo, children, ...list }: IntegrationSettingsProps<TSetting>) {
   const { t } = useTranslation();
   const drawer = useRouteDrawer(integrationRoutes(type));
   const paths = integrationPaths(type);

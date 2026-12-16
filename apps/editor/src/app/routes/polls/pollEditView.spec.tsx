@@ -249,9 +249,7 @@ const deleteSource: MockLink.MockedResponse = {
     deletedSources(variables);
 
     const id = variables.deletePollExternalVoteSourceId;
-    const [source] = server.externalVoteSources.filter(
-      item => item.id === id
-    );
+    const [source] = server.externalVoteSources.filter(item => item.id === id);
 
     server = {
       ...server,
@@ -270,9 +268,7 @@ const deleteSource: MockLink.MockedResponse = {
 };
 
 function Editor({ children }: { children: ReactNode }) {
-  return (
-    <AuthContext.Provider value={editor}>{children}</AuthContext.Provider>
-  );
+  return <AuthContext.Provider value={editor}>{children}</AuthContext.Provider>;
 }
 
 const renderEdit = () =>
@@ -309,9 +305,11 @@ const answerInput = (index: number) => {
 
 const answerRow = (index: number) => {
   const field = answerFields()[index];
-  const [button] = screen.getAllByRole('button', {
-    name: 'pollEditView.deleteAnswer',
-  }).slice(index);
+  const [button] = screen
+    .getAllByRole('button', {
+      name: 'pollEditView.deleteAnswer',
+    })
+    .slice(index);
   let row = button.parentElement;
 
   while (row !== null && !row.contains(field)) {

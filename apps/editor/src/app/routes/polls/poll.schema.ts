@@ -37,9 +37,7 @@ export const pollSchema = z.object({
     label: 'pollEditView.infoText',
     description: 'pollEditView.infoTextInfo',
   }),
-  opensAt: formFields
-    .dateTime()
-    .meta({ label: 'pollEditView.opensAtLabel' }),
+  opensAt: formFields.dateTime().meta({ label: 'pollEditView.opensAtLabel' }),
   closedAt: formFields.dateTime().nullish().meta({
     label: 'pollEditView.closesAtLabel',
     description: 'pollEditView.closesAtInfo',

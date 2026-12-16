@@ -147,8 +147,7 @@ export function updateCrowdfundingMock(
 
 export function failingMutationMock(
   document:
-    | typeof CreateCrowdfundingDocument
-    | typeof UpdateCrowdfundingDocument,
+    typeof CreateCrowdfundingDocument | typeof UpdateCrowdfundingDocument,
   message: string
 ): Mock {
   return {

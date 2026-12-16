@@ -1,5 +1,5 @@
-import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Test, TestingModule } from '@nestjs/testing';
+import { NamespacedCacheTestingModule } from '@wepublish/kv-ttl-cache/api/testing';
 import { EventStatus, PrismaClient } from '@prisma/client';
 import { ImageFetcherService, MediaAdapter } from '@wepublish/image/api';
 import { AgendaBaselService } from './agenda-basel.service';
@@ -29,6 +29,7 @@ describe('AgendaBaselService', () => {
 
   beforeAll(async () => {
     const module: TestingModule = await Test.createTestingModule({
+      imports: [NamespacedCacheTestingModule.forRoot()],
       providers: [
         AgendaBaselService,
         {
@@ -40,13 +41,6 @@ describe('AgendaBaselService', () => {
         {
           provide: EVENT_IMPORT_PROVIDER,
           useValue: [AgendaBaselService],
-        },
-        {
-          provide: CACHE_MANAGER,
-          useValue: {
-            get: vi.fn(),
-            set: vi.fn(),
-          },
         },
         {
           provide: PrismaClient,

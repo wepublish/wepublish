@@ -18,6 +18,7 @@ import {
 import { getMaxTake, logger, SortOrder } from '@wepublish/utils/api';
 import { addMonths } from 'date-fns';
 import { generateGiftCode, normalizeGiftCode } from './gift-code-generator';
+import { GiftCodeMailService } from './gift-code-mail.service';
 import { GiftCodeOfferService } from './gift-code-offer.service';
 import { giftCodeStatusWhere } from './gift-code-status';
 import {
@@ -65,7 +66,8 @@ export class GiftCodeService {
     private offers: GiftCodeOfferService,
     private payments: PaymentsService,
     private checkout: SellableCheckoutService,
-    private invoicePaidNotifier: InvoicePaidNotifier
+    private invoicePaidNotifier: InvoicePaidNotifier,
+    private mails: GiftCodeMailService
   ) {}
 
   async purchase(
@@ -117,6 +119,9 @@ export class GiftCodeService {
         amount - Math.round((amount * discount.discountPercent) / 100)
       : amount;
 
+    const issuedAt = offer.issueBeforePayment ? new Date() : null;
+    let orderedId: string | undefined;
+
     const { payment } = await this.checkout.checkout({
       userId: user.id,
       mail: user.email,
@@ -134,8 +139,12 @@ export class GiftCodeService {
           quantity: 1,
           discountCodeId: discount?.id,
           attach: async (tx, item) => {
-            await tx.giftCode.create({
+            const created = await tx.giftCode.create({
               data: {
+                ...(issuedAt && {
+                  issuedAt,
+                  expiresAt: expiryFrom(issuedAt, offer.redemptionWindowMonths),
+                }),
                 code: generateGiftCode(),
                 offerId: offer.id,
                 memberPlanId: offer.memberPlanId,
@@ -148,10 +157,16 @@ export class GiftCodeService {
                 renewalPaymentMethodId: offer.renewalPaymentMethodId,
               },
             });
+
+            orderedId = created?.id;
           },
         },
       ],
     });
+
+    if (orderedId) {
+      await this.mails.sendOrderMail(orderedId);
+    }
 
     return payment;
   }
@@ -174,7 +189,6 @@ export class GiftCodeService {
 
     if (
       giftCode.canceledAt ||
-      giftCode.redeemedAt ||
       !invoice ||
       invoice.paidAt ||
       invoice.canceledAt
@@ -227,6 +241,67 @@ export class GiftCodeService {
 
       return count === 1 ? giftCode.id : null;
     });
+  }
+
+  async cancelMine(userId: string, id: string) {
+    const giftCode = await this.prisma.giftCode.findFirst({
+      where: { id, buyerId: userId },
+      include: { invoiceItem: { include: { invoices: true } } },
+    });
+
+    if (!giftCode) {
+      throw new NotFoundException(`Gift code ${id} was not found.`);
+    }
+
+    const invoice = giftCode.invoiceItem?.invoices;
+
+    if (
+      giftCode.canceledAt ||
+      giftCode.redeemedAt ||
+      !invoice ||
+      invoice.paidAt ||
+      invoice.canceledAt
+    ) {
+      throw new BadRequestException('Gift code cannot be canceled');
+    }
+
+    const { count } = await this.prisma.invoice.updateMany({
+      where: { id: invoice.id, paidAt: null, canceledAt: null },
+      data: { canceledAt: new Date() },
+    });
+
+    if (count) {
+      await this.invoicePaidNotifier.notify(invoice.id);
+    }
+
+    return this.prisma.giftCode.findUniqueOrThrow({ where: { id } });
+  }
+
+  async purchasePaymentMethod(invoiceId: string) {
+    const payment = await this.prisma.payment.findFirst({
+      where: { invoiceID: invoiceId },
+      orderBy: { createdAt: 'desc' },
+      include: { paymentMethod: true },
+    });
+
+    return payment?.paymentMethod ?? null;
+  }
+
+  async codeIdForInvoiceItem(invoiceItemId: string) {
+    const giftCode = await this.prisma.giftCode.findFirst({
+      where: { invoiceItemId, canceledAt: null },
+      select: { id: true },
+    });
+
+    return giftCode?.id ?? null;
+  }
+
+  async isRedeemedForInvoiceItem(invoiceItemId: string) {
+    const count = await this.prisma.giftCode.count({
+      where: { invoiceItemId, redeemedAt: { not: null } },
+    });
+
+    return count > 0;
   }
 
   async cancelForInvoiceItem(

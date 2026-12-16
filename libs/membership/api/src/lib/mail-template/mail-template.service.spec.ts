@@ -53,6 +53,7 @@ describe('MailTemplateService', () => {
       mailLog: number;
       giftCodeOfferPurchaseMails?: number;
       giftCodeOfferRedemptionMails?: number;
+      giftCodeOfferOrderMails?: number;
     }) => ({
       mailTemplate: {
         findUnique: vi.fn(async () => ({ id: 't1', _count: counts })),
@@ -94,22 +95,23 @@ describe('MailTemplateService', () => {
       ).rejects.toThrow(BadRequestException);
     });
 
-    it.each(['giftCodeOfferPurchaseMails', 'giftCodeOfferRedemptionMails'])(
-      'refuses when a gift code offer sends it (%s)',
-      async relation => {
-        const prisma = prismaWithCounts({
-          subscriptionIntervals: 0,
-          userFlowMails: 0,
-          mailLog: 0,
-          [relation]: 1,
-        });
+    it.each([
+      'giftCodeOfferPurchaseMails',
+      'giftCodeOfferRedemptionMails',
+      'giftCodeOfferOrderMails',
+    ])('refuses when a gift code offer sends it (%s)', async relation => {
+      const prisma = prismaWithCounts({
+        subscriptionIntervals: 0,
+        userFlowMails: 0,
+        mailLog: 0,
+        [relation]: 1,
+      });
 
-        await expect(
-          makeService(prisma).deleteMailTemplate('t1')
-        ).rejects.toThrow('gift code offer');
-        expect(prisma.mailTemplate.delete).not.toHaveBeenCalled();
-      }
-    );
+      await expect(
+        makeService(prisma).deleteMailTemplate('t1')
+      ).rejects.toThrow('gift code offer');
+      expect(prisma.mailTemplate.delete).not.toHaveBeenCalled();
+    });
 
     it('deletes when unused', async () => {
       const prisma = prismaWithCounts({
@@ -738,13 +740,22 @@ describe('MailTemplateService', () => {
       file('bigger', 'Preisliste', PDF_MIME_TYPE, MAX_ATTACHMENT_BYTES / 2 + 1),
     ];
 
-    const prismaMock = ({ systemMail = null as string | null } = {}) => ({
+    const prismaMock = ({
+      systemMail = null as string | null,
+      channel = MailChannel.mail as MailChannel,
+      stored = [] as string[],
+    } = {}) => ({
       mailTemplate: {
         create: vi.fn(async () => ({ id: 't1' })),
         update: vi.fn(async () => ({ id: 't1' })),
       },
       mailTemplateVariant: {
-        findMany: vi.fn(async () => [{ channel: MailChannel.mail }]),
+        findMany: vi.fn(async () => [
+          {
+            channel,
+            attachments: stored.map(documentId => ({ documentId })),
+          },
+        ]),
       },
       document: {
         findMany: vi.fn(async ({ where }: any) =>
@@ -1004,6 +1015,57 @@ describe('MailTemplateService', () => {
         )
       ).rejects.toThrow(BadRequestException);
       expect(prisma.mailTemplate.create).not.toHaveBeenCalled();
+    });
+
+    describe('a version that already carries too many documents', () => {
+      const ids = Array.from(
+        { length: MAX_TEMPLATE_ATTACHMENTS + 1 },
+        (_, index) => `d${index}`
+      );
+
+      it('can still be saved, in another order too', async () => {
+        const prisma = prismaMock({ stored: ids });
+
+        await makeService(prisma).updateMailTemplate(
+          't1',
+          withDocuments(...[...ids].reverse())
+        );
+
+        expect(prisma.mailTemplate.update).toHaveBeenCalled();
+      });
+
+      it('is still refused when they are too large for any send', async () => {
+        const prisma = prismaMock({ stored: ['big', 'bigger'] });
+
+        await expect(
+          makeService(prisma).updateMailTemplate(
+            't1',
+            withDocuments('big', 'bigger')
+          )
+        ).rejects.toThrow(/too large/);
+        expect(prisma.mailTemplate.update).not.toHaveBeenCalled();
+      });
+
+      it('takes no further document', async () => {
+        const prisma = prismaMock({ stored: ids });
+
+        await expect(
+          makeService(prisma).updateMailTemplate(
+            't1',
+            withDocuments(...ids.slice(1), 'slip')
+          )
+        ).rejects.toThrow(/at most/);
+        expect(prisma.mailTemplate.update).not.toHaveBeenCalled();
+      });
+
+      it('does not lift the limit for the other version', async () => {
+        const prisma = prismaMock({ channel: MailChannel.letter, stored: ids });
+
+        await expect(
+          makeService(prisma).updateMailTemplate('t1', withDocuments(...ids))
+        ).rejects.toThrow(/at most/);
+        expect(prisma.mailTemplate.update).not.toHaveBeenCalled();
+      });
     });
 
     it('counts the documents of each version on their own', async () => {

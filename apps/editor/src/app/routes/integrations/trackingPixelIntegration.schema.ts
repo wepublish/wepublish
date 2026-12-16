@@ -21,7 +21,8 @@ const trackingPixelFields = z.object({
     description: 'integrations.trackingPixelSettings.prolitterisMemberNrInfo',
   }),
   prolitteris_onlyPaidContentAccess: z.boolean().nullish().meta({
-    label: 'integrations.trackingPixelSettings.prolitterisOnlyPaidContentAccess',
+    label:
+      'integrations.trackingPixelSettings.prolitterisOnlyPaidContentAccess',
     description:
       'integrations.trackingPixelSettings.prolitterisOnlyPaidContentAccessInfo',
   }),

@@ -1,20 +1,20 @@
-import { CACHE_MANAGER } from '@nestjs/cache-manager';
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import { ImageFetcherService, MediaAdapter } from '@wepublish/image/api';
-import { Cache } from 'cache-manager';
+import { NamespacedCache } from '@wepublish/kv-ttl-cache/api';
 import { EventFromSource } from './events-import.model';
 import {
   CreateEventParams,
   EventsProvider,
   ImportedEventParams,
 } from './events-import.service';
+import { loadFeedEvents } from './events-import-cache';
 import { KulturagendaParser } from './kulturagenda-parser';
 
 @Injectable()
 export class KulturZueriService implements EventsProvider {
   constructor(
-    @Inject(CACHE_MANAGER) private cacheManager: Cache,
+    private kv: NamespacedCache,
     private prisma: PrismaClient,
     private mediaAdapter: MediaAdapter,
     private imageFetcher: ImageFetcherService,
@@ -24,24 +24,10 @@ export class KulturZueriService implements EventsProvider {
   readonly name = 'KulturZueri';
   readonly url = 'https://www.kulturzueri.ch/xmlexport/kzexport.xml';
 
-  private async getEvents() {
-    const cachedEvents = await this.cacheManager.get<EventFromSource[]>(
-      'kultur-zueri-events'
+  private getEvents() {
+    return loadFeedEvents(this.kv, this.name, () =>
+      this.parser.fetchAndParseKulturagenda(this.url, this.name)
     );
-
-    if (cachedEvents) {
-      return cachedEvents;
-    }
-
-    const events = await this.parser.fetchAndParseKulturagenda(
-      this.url,
-      this.name
-    );
-    const ttl = 8 * 60 * 60 * 1000; // 8 hours
-
-    await this.cacheManager.set('kultur-zueri-events', events, ttl);
-
-    return events;
   }
 
   async importedEvents(): Promise<EventFromSource[]> {

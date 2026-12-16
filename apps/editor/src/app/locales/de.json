@@ -29,6 +29,28 @@
       "popupBlocked": "Das Vorschau-Fenster wurde vom Browser blockiert. Bitte Pop-ups für den Editor erlauben und erneut versuchen.",
       "notResponding": "Das Vorschau-Fenster antwortet nicht. Die Anmeldung für die Vorschau ist möglicherweise fehlgeschlagen."
     },
+    "collabChannel": {
+      "connected": "Zusammenarbeit: verbunden",
+      "connecting": "Zusammenarbeit: verbindet …",
+      "failing": "Zusammenarbeit: Verbindung gestört",
+      "notConfigured": "Zusammenarbeit: nicht konfiguriert",
+      "notConfiguredHint": "Ohne COLLAB_URL bearbeiten alle Formulare allein.",
+      "lastSuccess": "Letzte erfolgreiche Verbindung: {{value}}",
+      "lastSuccessNever": "Letzte erfolgreiche Verbindung: nie",
+      "short": "Team",
+      "online": "{{count}} online",
+      "away": "abwesend",
+      "more": "und {{count}} weitere",
+      "nobody": "Sonst ist niemand online.",
+      "cause": {
+        "ticket": "Die API hat kein Ticket für den Collab-Server ausgestellt.",
+        "1006": "Der Collab-Server ist nicht erreichbar.",
+        "1011": "Der Collab-Server erreicht die API nicht.",
+        "1013": "Der Collab-Server ist ausgelastet und versucht es wieder.",
+        "4404": "Der Collab-Server hat das Ticket oder diese Instanz abgelehnt.",
+        "other": "Der Collab-Server hat die Verbindung beendet (Code {{code}})."
+      }
+    },
     "oneChannel": {
       "connected": "We.Publish Connector: verbunden",
       "failing": "We.Publish Connector: Verbindung gestört",
@@ -37,10 +59,10 @@
       "lastSuccess": "Letzter erfolgreicher Kontakt: {{value}}",
       "lastSuccessNever": "Letzter erfolgreicher Kontakt: nie",
       "lastAttemptFailed": "Letzter Versuch: {{value}} – fehlgeschlagen: {{error}}",
-      "label": "We.Publish Connector",
       "outageTitle": "We.Publish Connector antwortet nicht",
       "outageText": "Seit {{value}} kein erfolgreicher Kontakt mehr. Statistiken und Nachrichten werden derzeit nicht mit We.Publish ausgetauscht.",
-      "outageTextNever": "Es gab noch nie erfolgreichen Kontakt. Bitte URL und Zugang des Connectors prüfen."
+      "outageTextNever": "Es gab noch nie erfolgreichen Kontakt. Bitte URL und Zugang des Connectors prüfen.",
+      "short": "Connector"
     },
     "oneMessages": {
       "header": "Nachrichten vom We.Publish-Team",
@@ -1022,6 +1044,8 @@
       "uniqueField": "Dieser Wert ist bereits vergeben ({{field}}).",
       "inUse": "Dieser Eintrag wird noch verwendet und kann deshalb nicht gelöscht werden.",
       "forbidden": "Dir fehlt die Berechtigung für diese Aktion.",
+      "grantsPermissionsNotHeld": "Du kannst keine Rechte vergeben, die du selbst nicht hast.",
+      "holdsPermissionsNotHeld": "Dieses Konto oder diese Rolle hat Rechte, die du selbst nicht hast. Du kannst es deshalb nicht ändern.",
       "network": "Keine Verbindung zum Server. Bitte prüfe deine Internetverbindung und versuche es erneut.",
       "unexpected": "Das hat leider nicht geklappt. Bitte versuche es erneut – falls das Problem bleibt, melde dich beim Support."
     },
@@ -1170,10 +1194,12 @@
         }
       },
       "collab": {
+        "changedBy": "{{names}} hat dieses Feld seit dem letzten Speichern geändert",
         "editing": "{{names}} bearbeitet dieses Feld",
         "more": "{{count}} weitere anzeigen",
         "present": "Ebenfalls am Bearbeiten: {{names}}",
-        "unavailable": "Live-Zusammenarbeit nicht verfügbar"
+        "unavailable": "Live-Zusammenarbeit nicht verfügbar",
+        "unsaved": "Ungespeicherte Änderungen von {{names}}"
       }
     },
     "errorMessages": {
@@ -1500,7 +1526,6 @@
       "paidAt": "Bezahlt am",
       "panel": {
         "invoiceHistory": "Rechnungsverlauf",
-        "missingSubscriptionId": "Unerwarteter Fehler: Die subscriptionId konnte nicht gefunden werden.",
         "noInvoices": "Keine Rechnungen vorhanden."
       },
       "payManually": "Manuell bezahlen",
@@ -1843,6 +1868,9 @@
         "user_lastLogin": "Letzter Login",
         "user_createdAt": "Konto erstellt am",
         "jwt": "Login-Token (JWT)",
+        "purl": "Persönlicher Login-Link",
+        "purlCode": "Persönlicher Login-Code",
+        "purlQr": "Persönlicher Login-QR-Code",
         "currentDate": "Aktuelles Datum",
         "optional_subscription_id": "Abo-ID",
         "optional_subscription_monthlyAmount": "Monatlicher Betrag",
@@ -3010,6 +3038,19 @@
       "guestPollVote": "Erlaube Gast-Abstimmungen bei Umfragen",
       "login": "Login",
       "loginMinutes": "Gültigkeitsdauer E-Mail-Login-Token",
+      "loginCodeEnabled": "Persönliche Login-Codes aktivieren",
+      "loginCodeMaxUses": "Persönlicher Login-Code: maximale Verwendungen",
+      "loginCodeValidDays": "Persönlicher Login-Code: Gültigkeitsdauer",
+      "loginCodeSecondFactor": "Persönlicher Login-Code: zweiter Faktor",
+      "placeholderEmailPatterns": "Platzhalter-E-Mail-Adressen (Muster)",
+      "loginCodeSecondFactorOptions": {
+        "none": "Keiner",
+        "postalCode": "Postleitzahl",
+        "city": "Ort",
+        "firstName": "Vorname",
+        "lastName": "Nachname"
+      },
+      "loginCodeUses": "Verwendungen",
       "minutes": "Minuten",
       "ms": "Millisekunden",
       "passwordToken": "Gültigkeitsdauer E-Mail-Passwort-Reset-Token",
@@ -3031,6 +3072,11 @@
         "guestCommenting": "Erlaube Gastbesuchern (nicht eingeloggt), Kommentare zu schreiben und zu veröffentlichen.",
         "guestCommentRating": "Erlaube (nicht eingeloggten) Gastbesuchern, die Kommentare anderer Personen zu bewerten.",
         "guestPollVote": "Erlaube Gastbesuchern (nicht eingeloggt), an Umfragen teilzunehmen.",
+        "loginCodeEnabled": "Erlaubt das Anmelden mit persönlichen Login-Codes aus E-Mails und Briefen ({{purl}}, {{purlCode}}, {{purlQr}}). Ausgeschaltet bleiben diese Platzhalter leer, es werden keine Codes ausgestellt und die Login-Seite bietet die Anmeldung mit Code nicht an. Login-Links per E-Mail ({{jwt}}) sind davon nicht betroffen und funktionieren immer.",
+        "loginCodeMaxUses": "Wie oft ein persönlicher Login-Code (z. B. aus einem Brief, {{purl}}) verwendet werden darf, bevor er erlischt. Standard: 5.",
+        "loginCodeValidDays": "Wie viele Tage ein persönlicher Login-Code gültig bleibt. Standard: 90.",
+        "loginCodeSecondFactor": "Angabe aus dem Brief, die zusätzlich abgefragt wird, wenn jemand nach dem Login mit einem persönlichen Login-Code eine echte E-Mail-Adresse hinterlegt (nur bei Konten mit Platzhalter-E-Mail). Schützt vor erratenen Codes – Postleitzahl empfohlen. Nach 5 Fehlversuchen wird die Sitzung beendet.",
+        "placeholderEmailPatterns": "Kommagetrennte Textmuster, z. B. @platzhalter.zwoelf.ch. Konten, deren E-Mail-Adresse eines der Muster enthält, gelten als Platzhalter: an sie wird keine E-Mail versendet, und ihre Sitzungen bleiben eingeschränkt, bis eine echte Adresse bestätigt ist.",
         "newArticlePeering": "Hat keinen Einfluss auf bereits erstellte Artikel",
         "newArticlePaywall": "Hat keinen Einfluss auf bereits erstellte Artikel",
         "subscriptionUpgradeModel": "Wenn aktiviert, wird bei einem Upgrade immer die Differenz zwischen dem neuen und dem aktuellen Plan-Preis verrechnet, unabhängig davon, wie viel Zeit in der aktuellen Periode noch verbleibt. Wenn deaktiviert, wird nur das ungenutzte (anteilige) Restguthaben der aktuellen Periode angerechnet.",
@@ -3358,6 +3404,19 @@
       "passwordChangeSuccess": "Passwort erfolgreich geändert!",
       "passwordHeader": "Passwörter & Zugänge",
       "totpHeader": "Zwei-Faktor-Authentifizierung",
+      "loginCode": {
+        "header": "Persönlicher Login-Code",
+        "status": "Gültig bis {{expiresAt}} · noch {{usesRemaining}} von {{maxUses}} Verwendungen · zuletzt genutzt: {{lastUsedAt}}",
+        "never": "nie",
+        "none": "Für diese Person wurde noch kein persönlicher Login-Code ausgestellt. Er entsteht automatisch beim ersten Versand einer E-Mail oder eines Briefs mit {{purl}}.",
+        "revoke": "Widerrufen",
+        "reissue": "Neu ausstellen",
+        "issued": "Neuer Code (wird nur einmal angezeigt):",
+        "secondFactorAvailable": "Zweiter Faktor «{{factor}}» ist bei dieser Person hinterlegt.",
+        "secondFactorMissing": "Zweiter Faktor «{{factor}}» fehlt bei dieser Person – ohne diese Angabe kann sie keine E-Mail-Adresse hinterlegen.",
+        "notForStaff": "Personen mit Rollen, die mehr erlauben als das Lesen hinter der Paywall, erhalten keinen persönlichen Login-Code. In ihren E-Mails und Briefen bleibt {{purl}} leer.",
+        "staffConflict": "Diese Person hat einen persönlichen Login-Code, aber eine Rolle, die mehr erlaubt als das Lesen hinter der Paywall. Mit dem Code kann sie sich nicht mehr anmelden; er wird beim nächsten Versuch widerrufen. Widerrufe ihn jetzt oder entferne die Rolle."
+      },
       "totpEnabled": "Zwei-Faktor-Authentifizierung ist für diesen Benutzer aktiviert.",
       "totpDisabled": "Zwei-Faktor-Authentifizierung ist noch nicht eingerichtet. Der Benutzer wird beim nächsten Editor-Login aufgefordert, diese einzurichten.",
       "totpExemptInfo": "Dieser Benutzer ist von der Zwei-Faktor-Authentifizierungspflicht befreit.",
@@ -4131,12 +4190,22 @@
           "details": "Angebot",
           "sale": "Verkauf",
           "mails": "E-Mails",
-          "mailsDescription": "Ohne Vorlage wird keine E-Mail verschickt. Dokumente im Anhang der Vorlage werden wie die E-Mail selbst ausgefüllt."
+          "mailsDescription": "Ohne Vorlage wird keine E-Mail verschickt. Dokumente im Anhang der Vorlage werden wie die E-Mail selbst ausgefüllt.",
+          "redirects": "Weiterleitungen",
+          "redirectsDescription": "Ohne Seite landet die Käuferin oder der Käufer im Profil."
         },
         "purchaseMailTemplate": "E-Mail nach dem Kauf",
         "purchaseMailTemplateHelp": "Geht mit dem Code an die Käufer:in, sobald die Zahlung bestätigt ist.",
         "redemptionMailTemplate": "E-Mail nach dem Einlösen",
-        "redemptionMailTemplateHelp": "Geht an die Person, die den Code eingelöst hat."
+        "redemptionMailTemplateHelp": "Geht an die Person, die den Code eingelöst hat.",
+        "successPage": "Weiterleitung zur Seite bei erfolgreicher Zahlung",
+        "failPage": "Weiterleitung zur Seite bei Zahlungsfehler",
+        "issueBeforePayment": "Code vor der Zahlung anzeigen",
+        "issueBeforePaymentHelp": "Käufer:innen sehen den Code in ihrem Profil direkt nach der Bestellung, nicht erst, wenn die Zahlung eingegangen ist.",
+        "redeemBeforePayment": "Vor der Zahlung einlösbar",
+        "redeemBeforePaymentHelp": "Der Code lässt sich einlösen, bevor die Bestellung bezahlt ist. Bleibt sie unbezahlt, läuft das Abo trotzdem; die Rechnung bleibt offen.",
+        "orderMailTemplate": "E-Mail nach der Bestellung",
+        "orderMailTemplateHelp": "Geht direkt nach der Bestellung mit dem Code an die Käufer:innen, auch wenn noch nicht bezahlt ist."
       },
       "overview": {
         "title": "Geschenkangebote",
@@ -4183,7 +4252,8 @@
         "expiresAt": "Läuft ab",
         "redeemedAt": "Eingelöst",
         "canceledAt": "Storniert",
-        "date": "{{date, PP}}"
+        "date": "{{date, PP}}",
+        "openInvoice": "Rechnung beim Käufer öffnen"
       },
       "filters": {
         "search": "Code, Empfänger:in oder E-Mail der Käufer:in",
@@ -5012,6 +5082,7 @@
         "login_link": "Login-Link",
         "password_reset": "Passwort zurücksetzen",
         "email_change": "E-Mail-Adresse geändert",
+        "email_verification": "E-Mail-Adresse bestätigt",
         "test_mail": "Test-E-Mail"
       },
       "eventInfo": {
@@ -5034,6 +5105,11 @@
           "userAction": "Ändert die eigene E-Mail-Adresse",
           "description": "Geht an die neue Adresse, wenn jemand seine E-Mail-Adresse ändert. Die Änderung gilt erst nach der Bestätigung.",
           "example": "«Bitte bestätige deine neue E-Mail-Adresse.»"
+        },
+        "email_verification": {
+          "short": "Aktuelle Adresse bestätigen.",
+          "description": "Geht an die aktuelle Adresse, wenn jemand sie bestätigt – zum Beispiel nach dem Login mit einem persönlichen Link aus einem Brief.",
+          "example": "«Bitte bestätigen Sie Ihre E-Mail-Adresse.»"
         },
         "test_mail": {
           "userAction": "Keine – nur für deine eigenen Tests",
@@ -5841,6 +5917,7 @@
         "filterBySession": "Nach dieser Session filtern",
         "tokenActor": "API-Token: {{name}}",
         "tokenActorOnBehalf": "API-Schlüssel: {{name}} · {{user}}",
+        "coEditedActor": "{{actor}}, mit {{coEditors}}",
         "impersonatedActor": "{{impersonator}} als {{actor}}",
         "unknownActor": "Unbekannt",
         "notSupported": "Diese Installation führt kein Audit-Log. Sobald die Migration eingespielt ist, erscheinen hier die Einträge.",

@@ -87,7 +87,10 @@ const storageRequests = vi.fn();
 const updated = vi.fn<(variables: UpdateDocumentMutationVariables) => void>();
 const uploads =
   vi.fn<
-    (variables: Omit<UploadDocumentMutationVariables, 'file'>, file: File) => void
+    (
+      variables: Omit<UploadDocumentMutationVariables, 'file'>,
+      file: File
+    ) => void
   >();
 
 const listMock: MockLink.MockedResponse = {

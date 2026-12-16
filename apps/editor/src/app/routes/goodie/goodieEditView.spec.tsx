@@ -304,9 +304,7 @@ describe('GoodieEditView', () => {
 
     await loaded();
 
-    expect(
-      formHeader().getByText('Edit goodie «Tasche»')
-    ).toBeInTheDocument();
+    expect(formHeader().getByText('Edit goodie «Tasche»')).toBeInTheDocument();
   });
 
   it('loads the other goodie when the route changes', async () => {

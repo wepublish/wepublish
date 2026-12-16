@@ -38,7 +38,9 @@ describe('WepublishLoginButton', () => {
   });
 
   it('offers the We.Publish login where the api has one', () => {
-    (useQuery as unknown as Mock).mockReturnValue({ data: { wepublishLogin: client } });
+    (useQuery as unknown as Mock).mockReturnValue({
+      data: { wepublishLogin: client },
+    });
 
     render(<WepublishLoginButton navigate={vi.fn()} />);
 
@@ -60,7 +62,9 @@ describe('WepublishLoginButton', () => {
   });
 
   it('sends the browser to We.Publish for this editor', async () => {
-    (useQuery as unknown as Mock).mockReturnValue({ data: { wepublishLogin: client } });
+    (useQuery as unknown as Mock).mockReturnValue({
+      data: { wepublishLogin: client },
+    });
     const navigate = vi.fn();
 
     render(<WepublishLoginButton navigate={navigate} />);
@@ -80,7 +84,9 @@ describe('WepublishLoginButton', () => {
   });
 
   it('stays on the login page and says so when the login cannot start', async () => {
-    (useQuery as unknown as Mock).mockReturnValue({ data: { wepublishLogin: client } });
+    (useQuery as unknown as Mock).mockReturnValue({
+      data: { wepublishLogin: client },
+    });
     (startWepublishLogin as Mock).mockRejectedValue(new Error('refused'));
     const navigate = vi.fn();
 

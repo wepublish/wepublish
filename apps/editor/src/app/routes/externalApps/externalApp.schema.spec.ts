@@ -80,8 +80,8 @@ describe('external app schema', () => {
   });
 
   it('requires a name', () => {
-    expect(
-      externalAppSchema.safeParse({ ...values, name: '' }).success
-    ).toBe(false);
+    expect(externalAppSchema.safeParse({ ...values, name: '' }).success).toBe(
+      false
+    );
   });
 });

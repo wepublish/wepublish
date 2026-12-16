@@ -11,6 +11,7 @@ import {
   loadArticle,
 } from '../pages/article-page';
 import { loadTag, TagPage } from '../pages/tag-page';
+import { articleJsonLd, JsonLdHeadContext, tagJsonLd } from './json-ld';
 import {
   ApolloRouterContext,
   bailOutNotFound,
@@ -55,7 +56,7 @@ const articleRouteFor =
       context: ApolloRouterContext;
       params: Record<string, string>;
     }) => {
-      const { apollo, notFound } = await loadArticle({
+      const { apollo, notFound, missing } = await loadArticle({
         data: { [by]: params[by], relatedTake: props.relatedTake },
       });
 
@@ -64,7 +65,14 @@ const articleRouteFor =
       if (notFound) {
         await bailOutNotFound(context);
       }
+
+      return { missing };
     },
+    head: ({
+      match,
+      params,
+    }: JsonLdHeadContext & { params: Record<string, string> }) =>
+      articleJsonLd(match.context, { [by]: params[by] }),
     component: () => <ArticlePage {...props} />,
     notFoundComponent: FourOhFourPage,
   });
@@ -78,14 +86,19 @@ export const articleByIdRoute = articleRouteFor('id');
 /** `pages/a/tag/[tag].tsx` */
 export const tagRoute = () => ({
   validateSearch: pageSearchSchema,
+  loaderDeps: ({ search: { page } }: { search: { page?: number } }) => ({
+    page,
+  }),
   loader: async ({
     context,
     params: { tag },
+    deps: { page },
   }: {
     context: ApolloRouterContext;
     params: { tag: string };
+    deps: { page?: number };
   }) => {
-    const { apollo, found } = await loadTag({ data: { tag } });
+    const { apollo, found } = await loadTag({ data: { tag, page } });
 
     mergeApolloCache(context.apolloClient, apollo);
 
@@ -93,6 +106,8 @@ export const tagRoute = () => ({
       await bailOutNotFound(context);
     }
   },
+  head: ({ match, params }: JsonLdHeadContext & { params: { tag: string } }) =>
+    tagJsonLd(match.context, params),
   component: TagPage,
   notFoundComponent: FourOhFourPage,
 });

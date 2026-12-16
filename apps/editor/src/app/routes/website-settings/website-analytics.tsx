@@ -1,4 +1,5 @@
 import { useMutation } from '@apollo/client/react';
+import { CanUpdateWebsiteSettings } from '@wepublish/permissions';
 import {
   UpdateWebsiteSettingsDocument,
   WebsiteSettingsDocument,
@@ -80,7 +81,8 @@ export const WebsiteAnalytics = () => {
   const [updateWebsiteSettings] = useMutation(UpdateWebsiteSettingsDocument);
   const analytics = useSingletonForm(websiteAnalyticsView, {
     title: 'websiteSettings.analytics.title',
-    collab: { resource: 'websiteAnalytics' },
+    collab: false,
+    writePermissions: [CanUpdateWebsiteSettings.id],
     closePath: '/settings/website',
     fields: hints,
     load,

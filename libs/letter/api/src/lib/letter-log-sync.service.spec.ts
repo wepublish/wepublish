@@ -50,14 +50,12 @@ const makeService = ({
             has: () => false,
           }
         )
-      : (
-        {
+      : {
           id: 'pingen',
           isConfigured: async () => provider === 'configured',
           getMessageStates,
           getName: async () => 'Pingen',
-        }
-      ),
+        },
   };
 
   return {

@@ -62,12 +62,15 @@ const theme = createTheme(WePTheme, {
   },
   components: {
     MuiButton: {
-      styleOverrides: {
-        containedSizeLarge: () => ({
-          padding: `${WePTheme.spacing(1.5)} ${WePTheme.spacing(3)}`,
-          fontSize: '1.1em',
-        }),
-      },
+      variants: [
+        {
+          props: { variant: 'contained', size: 'large' },
+          style: {
+            padding: `${WePTheme.spacing(1.5)} ${WePTheme.spacing(3)}`,
+            fontSize: '1.1em',
+          },
+        },
+      ],
     },
   },
 } as PartialDeep<Theme> | ThemeOptions);

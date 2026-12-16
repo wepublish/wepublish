@@ -410,9 +410,7 @@ describe('ExternalApps', () => {
     const row = within(link.closest('tr') as HTMLElement);
 
     expect(link).toHaveAttribute('href', '/dashboard/apps/edit/app-1');
-    expect(
-      row.getByText('externalAppForm.targets.IFRAME')
-    ).toBeInTheDocument();
+    expect(row.getByText('externalAppForm.targets.IFRAME')).toBeInTheDocument();
     expect(row.getByText('https://export.neuewege.ch/')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Matomo' })).toHaveAttribute(
       'href',
@@ -778,9 +776,7 @@ describe('ExternalAppDrawer', () => {
     await user.click(screen.getByTestId('saveAndCloseButton'));
 
     await waitFor(() => expect(createdWith).toHaveBeenCalledTimes(1));
-    expect(createdWith.mock.calls[0][0].input).not.toHaveProperty(
-      'apiTokenId'
-    );
+    expect(createdWith.mock.calls[0][0].input).not.toHaveProperty('apiTokenId');
   });
 
   it('is read-only without CanUpdateExternalApp', async () => {

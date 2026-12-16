@@ -1,4 +1,4 @@
-import { NextWepublishLink } from '@wepublish/utils/website/link';
+import { WepublishLink } from '@wepublish/utils/website/tanstack';
 import { WebsiteTenantConfig } from '@wepublish/website/builder';
 import { format } from 'date-fns';
 import { de } from 'date-fns/locale';
@@ -48,7 +48,7 @@ export const onlinereportsTenant: WebsiteTenantConfig = {
     RegistrationForm: OnlineReportsRegistrationForm,
     PaymentAmountPicker: OnlineReportsPaymentAmount,
     richtext: { RenderElement: OnlineReportsRenderElement },
-    elements: { Link: NextWepublishLink },
+    elements: { Link: WepublishLink },
     blocks: {
       BaseTeaser: OnlineReportsTeaser,
       Renderer: OnlineReportsBlockRenderer,

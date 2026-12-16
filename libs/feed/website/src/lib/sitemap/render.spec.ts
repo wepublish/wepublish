@@ -79,7 +79,8 @@ const fakeClient = ({
     byDate(
       articles.filter(
         ({ publishedAt }) =>
-          (!publishedFrom || new Date(publishedAt!) >= new Date(publishedFrom)) &&
+          (!publishedFrom ||
+            new Date(publishedAt!) >= new Date(publishedFrom)) &&
           (!publishedTo || new Date(publishedAt!) < new Date(publishedTo))
       ),
       order

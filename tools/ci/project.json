@@ -1,0 +1,22 @@
+{
+  "name": "ci-scripts",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "tools/ci",
+  "tags": [],
+  "targets": {
+    "test": {
+      "inputs": [
+        "default",
+        "{workspaceRoot}/vitest.shared.ts",
+        "{workspaceRoot}/.github/workflows/auto-review.yml",
+        "{workspaceRoot}/.github/workflows/claude.yml",
+        "{workspaceRoot}/REVIEW.md",
+        { "externalDependencies": ["vitest"] }
+      ],
+      "options": {
+        "config": "../../{projectRoot}/vitest.config.ts"
+      }
+    }
+  }
+}

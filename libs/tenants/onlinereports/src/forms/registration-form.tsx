@@ -1,12 +1,12 @@
 import styled from '@emotion/styled';
 import { Checkbox } from '@mui/material';
+import { useNavigate } from '@tanstack/react-router';
 import { RegistrationForm } from '@wepublish/authentication/website';
 import { RegisterMutationVariables } from '@wepublish/website/api';
 import {
   BuilderRegistrationFormProps,
   BuilderUserFormFields,
 } from '@wepublish/website/builder';
-import { useRouter } from 'next/router';
 import { PropsWithChildren, useCallback, useState } from 'react';
 import { DeepPartial } from 'react-hook-form';
 
@@ -20,22 +20,22 @@ export const SubscribeCheckboxWrapper = styled('div')`
 export function OnlineReportsRegistrationForm<
   T extends Exclude<BuilderUserFormFields, 'flair'>,
 >(props: PropsWithChildren<BuilderRegistrationFormProps<T>>) {
-  const { push } = useRouter();
+  const navigate = useNavigate();
   const [formValues, setFormValues] = useState<
     DeepPartial<RegisterMutationVariables>
   >({});
 
   const handleSubscribe = useCallback(async () => {
     const { email, firstName, name } = formValues;
-    await push({
-      pathname: '/mitmachen',
-      query: {
-        firstName,
+    await navigate({
+      to: '/mitmachen',
+      search: {
+        firstName: firstName ?? undefined,
         mail: email,
-        lastName: name,
+        lastName: name ?? undefined,
       },
     });
-  }, [formValues, push]);
+  }, [formValues, navigate]);
 
   return (
     <RegistrationForm

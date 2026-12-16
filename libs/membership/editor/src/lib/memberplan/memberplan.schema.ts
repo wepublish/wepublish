@@ -299,7 +299,14 @@ export const fromMemberPlan = (
   currency: memberPlan.currency,
   defaultPaymentPeriodicity: memberPlan.defaultPaymentPeriodicity,
   periodicityPricing: (memberPlan.periodicityPricing ?? []).map(
-    ({ periodicity, label, amountMin, amountTarget, amountMax, printIssues }) => ({
+    ({
+      periodicity,
+      label,
+      amountMin,
+      amountTarget,
+      amountMax,
+      printIssues,
+    }) => ({
       periodicity,
       label: label ?? null,
       amountMin: amountMin ?? null,

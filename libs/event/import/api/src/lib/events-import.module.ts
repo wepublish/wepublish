@@ -6,7 +6,6 @@ import {
   Provider,
   Type,
 } from '@nestjs/common';
-import { CacheModule } from '@nestjs/cache-manager';
 import { PrismaModule } from '@wepublish/nest-modules';
 import { EventsImportResolver } from './import/events-import.resolver';
 import {
@@ -38,7 +37,6 @@ export interface EventsImportAsyncOptions extends Pick<
   imports: [
     PublicContentInvalidatorModule,
     PrismaModule,
-    CacheModule.register(),
     ImageFetcherModule,
     HttpModule.register({
       timeout: 5000,

@@ -8,6 +8,7 @@ import {
 } from '@wepublish/website/api';
 import { z } from 'zod';
 
+import { revalidateFor } from '../../lib/revalidate-for';
 import { useQueryParams, useReplaceSearch } from '../router-hooks';
 import { runContentQueries } from '../ssr';
 
@@ -20,7 +21,7 @@ const pageSchema = z.object({
 
 /** Server-side half of the tag loader. See `runContentQueries`. */
 export const loadTag = createServerFn({ method: 'GET' })
-  .validator((data: { tag: string }) => data)
+  .validator((data: { tag: string; page?: number }) => data)
   .handler(async ({ data }) => {
     let found = false;
 
@@ -38,11 +39,12 @@ export const loadTag = createServerFn({ method: 'GET' })
 /**
  * TanStack port of `TagPageGetStaticProps`. Returns `null` when the tag does
  * not exist so the route can answer with a 404 — Next returned
- * `{ notFound: true, revalidate: 1 }` here.
+ * `{ notFound: true, revalidate: 1 }` here. A failing api throws instead
+ * (`revalidateFor`), so the page cache keeps the last good page.
  */
 export const prefetchTag = async (
   client: ApolloClient,
-  { tag }: { tag: string }
+  { tag, page = 1 }: { tag: string; page?: number }
 ) => {
   const tagResult = await client.query({
     query: TagDocument,
@@ -50,6 +52,8 @@ export const prefetchTag = async (
   });
 
   if (tagResult.error || !tagResult.data?.tag) {
+    revalidateFor(tagResult.data?.tag, tagResult.error);
+
     return null;
   }
 
@@ -57,7 +61,7 @@ export const prefetchTag = async (
     query: ArticleListDocument,
     variables: {
       take,
-      skip: 0,
+      skip: (page - 1) * take,
       filter: { tags: [tagResult.data.tag.id] },
     },
   });

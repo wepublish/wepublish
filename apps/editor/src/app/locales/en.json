@@ -29,6 +29,28 @@
       "popupBlocked": "The preview window was blocked by the browser. Please allow pop-ups for the editor and try again.",
       "notResponding": "The preview window is not responding. The preview login may have failed."
     },
+    "collabChannel": {
+      "connected": "Collaboration: connected",
+      "connecting": "Collaboration: connecting …",
+      "failing": "Collaboration: connection disrupted",
+      "notConfigured": "Collaboration: not configured",
+      "notConfiguredHint": "Without COLLAB_URL every form is edited alone.",
+      "lastSuccess": "Last successful connection: {{value}}",
+      "lastSuccessNever": "Last successful connection: never",
+      "short": "Team",
+      "online": "{{count}} online",
+      "away": "away",
+      "more": "and {{count}} more",
+      "nobody": "Nobody else is online.",
+      "cause": {
+        "ticket": "The API issued no ticket for the collaboration server.",
+        "1006": "The collaboration server cannot be reached.",
+        "1011": "The collaboration server cannot reach the API.",
+        "1013": "The collaboration server is busy and will try again.",
+        "4404": "The collaboration server refused the ticket or this instance.",
+        "other": "The collaboration server closed the connection (code {{code}})."
+      }
+    },
     "oneChannel": {
       "connected": "We.Publish connector: connected",
       "failing": "We.Publish connector: connection disrupted",
@@ -37,10 +59,10 @@
       "lastSuccess": "Last successful contact: {{value}}",
       "lastSuccessNever": "Last successful contact: never",
       "lastAttemptFailed": "Last attempt: {{value}} – failed: {{error}}",
-      "label": "We.Publish connector",
       "outageTitle": "We.Publish connector is not responding",
       "outageText": "No successful contact since {{value}}. Statistics and messages are currently not being exchanged with We.Publish.",
-      "outageTextNever": "There has never been successful contact. Please check the connector URL and credentials."
+      "outageTextNever": "There has never been successful contact. Please check the connector URL and credentials.",
+      "short": "Connector"
     },
     "oneMessages": {
       "header": "Messages from the We.Publish team",
@@ -1022,6 +1044,8 @@
       "uniqueField": "This value is already taken ({{field}}).",
       "inUse": "This entry is still in use and therefore can't be deleted.",
       "forbidden": "You don't have permission for this action.",
+      "grantsPermissionsNotHeld": "You cannot grant permissions you do not hold yourself.",
+      "holdsPermissionsNotHeld": "This account or role holds permissions you do not hold yourself, so you cannot change it.",
       "network": "No connection to the server. Please check your internet connection and try again.",
       "unexpected": "Something went wrong. Please try again – if the problem persists, contact support."
     },
@@ -1170,10 +1194,12 @@
         }
       },
       "collab": {
+        "changedBy": "{{names}} changed this field since it was last saved",
         "editing": "{{names}} is editing this field",
         "more": "Show {{count}} more",
         "present": "Also editing: {{names}}",
-        "unavailable": "Live collaboration unavailable"
+        "unavailable": "Live collaboration unavailable",
+        "unsaved": "Unsaved changes by {{names}}"
       }
     },
     "errorMessages": {
@@ -1500,7 +1526,6 @@
       "paidAt": "Paid at",
       "panel": {
         "invoiceHistory": "Invoice history",
-        "missingSubscriptionId": "Unexpected error: subscriptionId is missing.",
         "noInvoices": "No invoices."
       },
       "payManually": "Pay manually",
@@ -1843,6 +1868,9 @@
         "user_lastLogin": "Last login",
         "user_createdAt": "Account created",
         "jwt": "Login token (JWT)",
+        "purl": "Personal login link",
+        "purlCode": "Personal login code",
+        "purlQr": "Personal login QR code",
         "currentDate": "Current date",
         "optional_subscription_id": "Subscription ID",
         "optional_subscription_monthlyAmount": "Monthly amount",
@@ -3017,6 +3045,19 @@
       "guestPollVote": "Allow guest votes on polls",
       "login": "Login",
       "loginMinutes": "Email login token validity period",
+      "loginCodeEnabled": "Enable personal login codes",
+      "loginCodeMaxUses": "Personal login code: maximum uses",
+      "loginCodeValidDays": "Personal login code: validity period",
+      "loginCodeSecondFactor": "Personal login code: second factor",
+      "placeholderEmailPatterns": "Placeholder email addresses (patterns)",
+      "loginCodeSecondFactorOptions": {
+        "none": "None",
+        "postalCode": "Postal code",
+        "city": "City",
+        "firstName": "First name",
+        "lastName": "Last name"
+      },
+      "loginCodeUses": "uses",
       "memberships": "Memberships",
       "minutes": "minutes",
       "ms": "milliseconds",
@@ -3045,6 +3086,11 @@
         "guestCommenting": "Allow guest visitors (not logged in) to write and publish comments on articles.",
         "guestCommentRating": "Allow guest visitors (not logged in) to rate other people's comments.",
         "guestPollVote": "Allow guest visitors (not logged in) to take a vote in polls.",
+        "loginCodeEnabled": "Allows logging in with personal login codes from emails and letters ({{purl}}, {{purlCode}}, {{purlQr}}). While off, these placeholders stay empty, no codes are issued and the login page does not offer logging in with a code. Login links sent by email ({{jwt}}) are not affected and always work.",
+        "loginCodeMaxUses": "How often a personal login code (e.g. from a letter, {{purl}}) may be used before it expires. Default: 5.",
+        "loginCodeValidDays": "How many days a personal login code stays valid. Default: 90.",
+        "loginCodeSecondFactor": "Detail from the letter that is asked for in addition when someone who logged in with a personal login code stores a real email address (only for accounts with a placeholder email). Protects against guessed codes – postal code recommended. After 5 failed attempts the session is ended.",
+        "placeholderEmailPatterns": "Comma-separated text patterns, e.g. @placeholder.example.org. Accounts whose email contains one of the patterns count as placeholders: no email is sent to them and their sessions stay restricted until a real address is confirmed.",
         "showPendingWhenNotPublished": "This will expose pending articles & pages to the public (and thus also crawlers) even though they have never been published before.",
         "newArticlePeering": "Will not affect already created articles",
         "newArticlePaywall": "Will not affect already created articles",
@@ -3287,6 +3333,7 @@
         "login_link": "Login link",
         "password_reset": "Password reset",
         "email_change": "Email address changed",
+        "email_verification": "Email address confirmed",
         "test_mail": "Test mail"
       },
       "eventInfo": {
@@ -3309,6 +3356,11 @@
           "userAction": "Changes their email address",
           "description": "Goes to the new address when someone changes their email address. The change only takes effect after the confirmation.",
           "example": "“Please confirm your new email address.”"
+        },
+        "email_verification": {
+          "short": "Confirm the current address.",
+          "description": "Goes to the current address when someone verifies it, for example after logging in with a personal link from a letter.",
+          "example": "«Please confirm your email address.»"
         },
         "test_mail": {
           "userAction": "None – for your own tests only",
@@ -3411,6 +3463,19 @@
       "passwordChangeSuccess": "Password successfully changed!",
       "passwordHeader": "Passwords & Access",
       "totpHeader": "Two-Factor Authentication",
+      "loginCode": {
+        "header": "Personal login code",
+        "status": "Valid until {{expiresAt}} · {{usesRemaining}} of {{maxUses}} uses left · last used: {{lastUsedAt}}",
+        "never": "never",
+        "none": "No personal login code has been issued for this user yet. One is created automatically the first time a mail or letter containing {{purl}} is sent.",
+        "revoke": "Revoke",
+        "reissue": "Reissue",
+        "issued": "New code (shown once):",
+        "secondFactorAvailable": "Second factor “{{factor}}” is on file for this user.",
+        "secondFactorMissing": "Second factor “{{factor}}” is missing for this user – without it they cannot store an email address.",
+        "notForStaff": "People whose roles allow more than reading past the paywall never get a personal login code. {{purl}} stays empty in their emails and letters.",
+        "staffConflict": "This person holds a personal login code but has a role that allows more than reading past the paywall. The code no longer logs them in and is revoked when it is used. Revoke it now, or remove the role."
+      },
       "totpEnabled": "Two-factor authentication is enabled for this user.",
       "totpDisabled": "Two-factor authentication is not yet configured. The user will be prompted to set it up on their next editor login.",
       "totpExemptInfo": "This user is exempt from the two-factor authentication requirement.",
@@ -4196,12 +4261,22 @@
           "details": "Offer",
           "sale": "Sale",
           "mails": "Emails",
-          "mailsDescription": "Without a template, no mail is sent. Documents attached to the template are filled in like the mail itself."
+          "mailsDescription": "Without a template, no mail is sent. Documents attached to the template are filled in like the mail itself.",
+          "redirects": "Redirects",
+          "redirectsDescription": "Without a page, buyers land on their profile."
         },
         "purchaseMailTemplate": "Mail when bought",
         "purchaseMailTemplateHelp": "Sent to the buyer once the payment is confirmed, with the code.",
         "redemptionMailTemplate": "Mail when redeemed",
-        "redemptionMailTemplateHelp": "Sent to the reader who redeemed the code."
+        "redemptionMailTemplateHelp": "Sent to the reader who redeemed the code.",
+        "successPage": "Redirect to page on payment success",
+        "failPage": "Redirect to page on payment error",
+        "issueBeforePayment": "Show the code before payment",
+        "issueBeforePaymentHelp": "Buyers see the code in their profile right after ordering, not only once the payment has arrived.",
+        "redeemBeforePayment": "Redeemable before payment",
+        "redeemBeforePaymentHelp": "The code can be redeemed before the order is paid. If it stays unpaid, the subscription still runs and the invoice stays open.",
+        "orderMailTemplate": "Mail when ordered",
+        "orderMailTemplateHelp": "Sent to the buyer with the code right after ordering, even before the payment."
       },
       "overview": {
         "title": "Gift offers",
@@ -4248,7 +4323,8 @@
         "expiresAt": "Expires",
         "redeemedAt": "Redeemed",
         "canceledAt": "Canceled",
-        "date": "{{date, PP}}"
+        "date": "{{date, PP}}",
+        "openInvoice": "Open the invoice at the buyer"
       },
       "filters": {
         "search": "Code, recipient or buyer email",
@@ -5860,6 +5936,7 @@
         "filterBySession": "Filter by this session",
         "tokenActor": "API token: {{name}}",
         "tokenActorOnBehalf": "API key: {{name}} · {{user}}",
+        "coEditedActor": "{{actor}}, with {{coEditors}}",
         "impersonatedActor": "{{impersonator}} as {{actor}}",
         "unknownActor": "Unknown",
         "notSupported": "This installation does not keep an audit log. Entries will appear once the migration has been applied.",

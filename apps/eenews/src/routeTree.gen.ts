@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as SplatRouteImport } from './routes/$'
 import { Route as SlugRouteImport } from './routes/$slug'
 import { Route as AtomDotxmlRouteImport } from './routes/atom[.]xml'
+import { Route as ConfirmEmailRouteImport } from './routes/confirm-email'
 import { Route as FeedDotjsonRouteImport } from './routes/feed[.]json'
 import { Route as LlmsDottxtRouteImport } from './routes/llms[.]txt'
 import { Route as LoginRouteImport } from './routes/login'
@@ -29,6 +30,7 @@ import { Route as ApiRssFeedRouteImport } from './routes/api/rss-feed'
 import { Route as ApiSitemapRouteImport } from './routes/api/sitemap'
 import { Route as IdIdRouteImport } from './routes/id/$id'
 import { Route as ProfileIndexRouteImport } from './routes/profile/index'
+import { Route as ProfileGiftCodesRouteImport } from './routes/profile/gift-codes'
 import { Route as ProfileRechnungenRouteImport } from './routes/profile/rechnungen'
 import { Route as SitemapChunkRouteImport } from './routes/sitemap/$chunk'
 import { Route as AIdIdRouteImport } from './routes/a/id/$id'
@@ -56,6 +58,11 @@ const SlugRoute = SlugRouteImport.update({
 const AtomDotxmlRoute = AtomDotxmlRouteImport.update({
   id: '/atom.xml',
   path: '/atom.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ConfirmEmailRoute = ConfirmEmailRouteImport.update({
+  id: '/confirm-email',
+  path: '/confirm-email',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FeedDotjsonRoute = FeedDotjsonRouteImport.update({
@@ -138,6 +145,11 @@ const ProfileIndexRoute = ProfileIndexRouteImport.update({
   path: '/profile/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ProfileGiftCodesRoute = ProfileGiftCodesRouteImport.update({
+  id: '/profile/gift-codes',
+  path: '/profile/gift-codes',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProfileRechnungenRoute = ProfileRechnungenRouteImport.update({
   id: '/profile/rechnungen',
   path: '/profile/rechnungen',
@@ -186,6 +198,7 @@ export interface FileRoutesByFullPath {
   '/$': typeof SplatRoute
   '/$slug': typeof SlugRoute
   '/atom.xml': typeof AtomDotxmlRoute
+  '/confirm-email': typeof ConfirmEmailRoute
   '/feed.json': typeof FeedDotjsonRoute
   '/llms.txt': typeof LlmsDottxtRoute
   '/login': typeof LoginRoute
@@ -201,6 +214,7 @@ export interface FileRoutesByFullPath {
   '/api/rss-feed': typeof ApiRssFeedRoute
   '/api/sitemap': typeof ApiSitemapRoute
   '/id/$id': typeof IdIdRoute
+  '/profile/gift-codes': typeof ProfileGiftCodesRoute
   '/profile/rechnungen': typeof ProfileRechnungenRoute
   '/sitemap/$chunk': typeof SitemapChunkRoute
   '/profile/': typeof ProfileIndexRoute
@@ -216,6 +230,7 @@ export interface FileRoutesByTo {
   '/$': typeof SplatRoute
   '/$slug': typeof SlugRoute
   '/atom.xml': typeof AtomDotxmlRoute
+  '/confirm-email': typeof ConfirmEmailRoute
   '/feed.json': typeof FeedDotjsonRoute
   '/llms.txt': typeof LlmsDottxtRoute
   '/login': typeof LoginRoute
@@ -231,6 +246,7 @@ export interface FileRoutesByTo {
   '/api/rss-feed': typeof ApiRssFeedRoute
   '/api/sitemap': typeof ApiSitemapRoute
   '/id/$id': typeof IdIdRoute
+  '/profile/gift-codes': typeof ProfileGiftCodesRoute
   '/profile/rechnungen': typeof ProfileRechnungenRoute
   '/sitemap/$chunk': typeof SitemapChunkRoute
   '/profile': typeof ProfileIndexRoute
@@ -247,6 +263,7 @@ export interface FileRoutesById {
   '/$': typeof SplatRoute
   '/$slug': typeof SlugRoute
   '/atom.xml': typeof AtomDotxmlRoute
+  '/confirm-email': typeof ConfirmEmailRoute
   '/feed.json': typeof FeedDotjsonRoute
   '/llms.txt': typeof LlmsDottxtRoute
   '/login': typeof LoginRoute
@@ -262,6 +279,7 @@ export interface FileRoutesById {
   '/api/rss-feed': typeof ApiRssFeedRoute
   '/api/sitemap': typeof ApiSitemapRoute
   '/id/$id': typeof IdIdRoute
+  '/profile/gift-codes': typeof ProfileGiftCodesRoute
   '/profile/rechnungen': typeof ProfileRechnungenRoute
   '/sitemap/$chunk': typeof SitemapChunkRoute
   '/profile/': typeof ProfileIndexRoute
@@ -279,6 +297,7 @@ export interface FileRouteTypes {
     | '/$'
     | '/$slug'
     | '/atom.xml'
+    | '/confirm-email'
     | '/feed.json'
     | '/llms.txt'
     | '/login'
@@ -294,6 +313,7 @@ export interface FileRouteTypes {
     | '/api/rss-feed'
     | '/api/sitemap'
     | '/id/$id'
+    | '/profile/gift-codes'
     | '/profile/rechnungen'
     | '/sitemap/$chunk'
     | '/profile/'
@@ -309,6 +329,7 @@ export interface FileRouteTypes {
     | '/$'
     | '/$slug'
     | '/atom.xml'
+    | '/confirm-email'
     | '/feed.json'
     | '/llms.txt'
     | '/login'
@@ -324,6 +345,7 @@ export interface FileRouteTypes {
     | '/api/rss-feed'
     | '/api/sitemap'
     | '/id/$id'
+    | '/profile/gift-codes'
     | '/profile/rechnungen'
     | '/sitemap/$chunk'
     | '/profile'
@@ -339,6 +361,7 @@ export interface FileRouteTypes {
     | '/$'
     | '/$slug'
     | '/atom.xml'
+    | '/confirm-email'
     | '/feed.json'
     | '/llms.txt'
     | '/login'
@@ -354,6 +377,7 @@ export interface FileRouteTypes {
     | '/api/rss-feed'
     | '/api/sitemap'
     | '/id/$id'
+    | '/profile/gift-codes'
     | '/profile/rechnungen'
     | '/sitemap/$chunk'
     | '/profile/'
@@ -370,6 +394,7 @@ export interface RootRouteChildren {
   SplatRoute: typeof SplatRoute
   SlugRoute: typeof SlugRoute
   AtomDotxmlRoute: typeof AtomDotxmlRoute
+  ConfirmEmailRoute: typeof ConfirmEmailRoute
   FeedDotjsonRoute: typeof FeedDotjsonRoute
   LlmsDottxtRoute: typeof LlmsDottxtRoute
   LoginRoute: typeof LoginRoute
@@ -385,6 +410,7 @@ export interface RootRouteChildren {
   ApiRssFeedRoute: typeof ApiRssFeedRoute
   ApiSitemapRoute: typeof ApiSitemapRoute
   IdIdRoute: typeof IdIdRoute
+  ProfileGiftCodesRoute: typeof ProfileGiftCodesRoute
   ProfileRechnungenRoute: typeof ProfileRechnungenRoute
   SitemapChunkRoute: typeof SitemapChunkRoute
   ProfileIndexRoute: typeof ProfileIndexRoute
@@ -424,6 +450,13 @@ declare module '@tanstack/react-router' {
       path: '/atom.xml'
       fullPath: '/atom.xml'
       preLoaderRoute: typeof AtomDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/confirm-email': {
+      id: '/confirm-email'
+      path: '/confirm-email'
+      fullPath: '/confirm-email'
+      preLoaderRoute: typeof ConfirmEmailRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/feed.json': {
@@ -538,6 +571,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProfileIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/profile/gift-codes': {
+      id: '/profile/gift-codes'
+      path: '/profile/gift-codes'
+      fullPath: '/profile/gift-codes'
+      preLoaderRoute: typeof ProfileGiftCodesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/profile/rechnungen': {
       id: '/profile/rechnungen'
       path: '/profile/rechnungen'
@@ -602,6 +642,7 @@ const rootRouteChildren: RootRouteChildren = {
   SplatRoute: SplatRoute,
   SlugRoute: SlugRoute,
   AtomDotxmlRoute: AtomDotxmlRoute,
+  ConfirmEmailRoute: ConfirmEmailRoute,
   FeedDotjsonRoute: FeedDotjsonRoute,
   LlmsDottxtRoute: LlmsDottxtRoute,
   LoginRoute: LoginRoute,
@@ -617,6 +658,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiRssFeedRoute: ApiRssFeedRoute,
   ApiSitemapRoute: ApiSitemapRoute,
   IdIdRoute: IdIdRoute,
+  ProfileGiftCodesRoute: ProfileGiftCodesRoute,
   ProfileRechnungenRoute: ProfileRechnungenRoute,
   SitemapChunkRoute: SitemapChunkRoute,
   ProfileIndexRoute: ProfileIndexRoute,

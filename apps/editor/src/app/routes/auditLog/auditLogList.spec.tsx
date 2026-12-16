@@ -35,6 +35,7 @@ const entry = {
   userEmail: 'ada@example.test' as string | null,
   tokenName: null as string | null,
   impersonatedBy: null,
+  coEditors: [] as string[],
   action: AuditLogAction.Update,
   mutation: 'updateArticle',
   entity: 'Article',
@@ -115,6 +116,15 @@ describe('AuditLogList', () => {
     renderList();
 
     expect(screen.getByText('auditLogList.overview.tokenActor')).toBeTruthy();
+  });
+
+  it('names who edited along with the person who saved', () => {
+    showing({ coEditors: ['grace@example.test'] });
+    renderList();
+
+    expect(
+      screen.getByText('auditLogList.overview.coEditedActor')
+    ).toBeTruthy();
   });
 
   const openFilters = () =>

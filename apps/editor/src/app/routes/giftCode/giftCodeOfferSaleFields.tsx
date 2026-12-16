@@ -198,6 +198,18 @@ export function GiftCodeOfferSaleFields() {
       />
       <Field name="allowDiscountCodes" />
       <Field
+        name="issueBeforePayment"
+        onValueChange={(checked, { setValue }) => {
+          if (!checked) {
+            setValue('redeemBeforePayment', false);
+          }
+        }}
+      />
+      <Field
+        name="redeemBeforePayment"
+        disabled={({ issueBeforePayment }) => !issueBeforePayment}
+      />
+      <Field
         name="autoRenew"
         disabled={({ autoRenew }) => !canRenew && !autoRenew}
         helperText={
