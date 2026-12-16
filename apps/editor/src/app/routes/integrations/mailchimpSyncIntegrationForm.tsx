@@ -1,5 +1,5 @@
 import { CombinedGraphQLErrors } from '@apollo/client';
-import { useLazyQuery, useMutation, useQuery } from '@apollo/client/react';
+import { useMutation, useQuery } from '@apollo/client/react';
 import styled from '@emotion/styled';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
@@ -7,6 +7,7 @@ import {
   AccordionDetails,
   AccordionSummary,
   Alert,
+  AlertTitle,
   Autocomplete,
   Box,
   Button,
@@ -64,6 +65,11 @@ import { secretPlaceholder } from './secretPlaceholder';
 import { lazyMessage } from '../../utility';
 import mailChimpLogo from './assets/mailchimp.webp';
 import { CreateFixedIntegrationButton } from './integrationRegistryActions';
+import {
+  NamedId,
+  NamedIdAutocomplete,
+  namedIdLabel,
+} from './namedIdAutocomplete';
 
 /**
  * Apollo Client 4 throws `CombinedGraphQLErrors` instead of an error carrying
@@ -209,11 +215,11 @@ function buildSlugExpression(op: SlugOp, value: string): string {
 function InterestExpressionEditor({
   value,
   onChange,
-  memberPlanSlugs,
+  memberPlans,
 }: {
   value: string;
   onChange: (v: string) => void;
-  memberPlanSlugs: { slug: string; name: string }[];
+  memberPlans: NamedId[];
 }) {
   const { t } = useTranslation();
   const parsed = parseSlugExpression(value);
@@ -240,38 +246,12 @@ function InterestExpressionEditor({
       </Select>
 
       {op === 'equals' ?
-        <Autocomplete
-          freeSolo
-          options={memberPlanSlugs.map(p => p.slug)}
-          getOptionLabel={slug => {
-            const plan = memberPlanSlugs.find(p => p.slug === slug);
-            return plan ? `${plan.name} (${plan.slug})` : slug;
-          }}
-          filterOptions={(options, { inputValue }) =>
-            inputValue ?
-              options.filter(slug => {
-                const plan = memberPlanSlugs.find(p => p.slug === slug);
-                const label = plan ? `${plan.name} ${plan.slug}` : slug;
-                return label.toLowerCase().includes(inputValue.toLowerCase());
-              })
-            : options
-          }
+        <NamedIdAutocomplete
           value={exprValue}
-          onChange={(_, newValue) => {
-            onChange(buildSlugExpression(op, newValue ?? ''));
-          }}
-          onInputChange={(_, inputValue, reason) => {
-            if (reason === 'input') {
-              onChange(buildSlugExpression(op, inputValue));
-            }
-          }}
+          onChange={slug => onChange(buildSlugExpression(op, slug))}
+          options={memberPlans}
+          placeholder={t('articleEditor.panels.slug')}
           sx={{ flex: 1 }}
-          renderInput={params => (
-            <TextField
-              {...params}
-              placeholder={t('articleEditor.panels.slug')}
-            />
-          )}
         />
       : <TextField
           value={exprValue}
@@ -389,13 +369,13 @@ function buildMergeFieldExpression(
 function MergeFieldExpressionEditor({
   value,
   onChange,
-  memberPlanSlugs,
-  paymentMethodSlugs,
+  memberPlans,
+  paymentMethods,
 }: {
   value: string;
   onChange: (v: string) => void;
-  memberPlanSlugs: { slug: string; name: string }[];
-  paymentMethodSlugs: { slug: string; name: string }[];
+  memberPlans: NamedId[];
+  paymentMethods: NamedId[];
 }) {
   const { t } = useTranslation();
   const parsed = parseMergeFieldExpression(value);
@@ -435,36 +415,12 @@ function MergeFieldExpressionEditor({
       </Select>
 
       {parsed.type === 'slug:equals' && (
-        <Autocomplete
-          freeSolo
-          options={memberPlanSlugs.map(p => p.slug)}
-          getOptionLabel={slug => {
-            const plan = memberPlanSlugs.find(p => p.slug === slug);
-            return plan ? `${plan.name} (${plan.slug})` : slug;
-          }}
-          filterOptions={(options, { inputValue }) =>
-            inputValue ?
-              options.filter(slug => {
-                const plan = memberPlanSlugs.find(p => p.slug === slug);
-                const label = plan ? `${plan.name} ${plan.slug}` : slug;
-                return label.toLowerCase().includes(inputValue.toLowerCase());
-              })
-            : options
-          }
+        <NamedIdAutocomplete
           value={parsed.args[0] ?? ''}
-          onChange={(_, newValue) => handleArgChange(0, newValue ?? '')}
-          onInputChange={(_, inputValue, reason) => {
-            if (reason === 'input') {
-              handleArgChange(0, inputValue);
-            }
-          }}
+          onChange={slug => handleArgChange(0, slug)}
+          options={memberPlans}
+          placeholder={t('articleEditor.panels.slug')}
           sx={{ flex: 1 }}
-          renderInput={params => (
-            <TextField
-              {...params}
-              placeholder={t('articleEditor.panels.slug')}
-            />
-          )}
         />
       )}
 
@@ -484,38 +440,14 @@ function MergeFieldExpressionEditor({
 
       {parsed.type === 'active_abo_with_payment' && (
         <>
-          <Autocomplete
-            freeSolo
-            options={paymentMethodSlugs.map(p => p.slug)}
-            getOptionLabel={slug => {
-              const pm = paymentMethodSlugs.find(p => p.slug === slug);
-              return pm ? `${pm.name} (${pm.slug})` : slug;
-            }}
-            filterOptions={(options, { inputValue }) =>
-              inputValue ?
-                options.filter(slug => {
-                  const pm = paymentMethodSlugs.find(p => p.slug === slug);
-                  const label = pm ? `${pm.name} ${pm.slug}` : slug;
-                  return label.toLowerCase().includes(inputValue.toLowerCase());
-                })
-              : options
-            }
+          <NamedIdAutocomplete
             value={parsed.args[0] ?? ''}
-            onChange={(_, newValue) => handleArgChange(0, newValue ?? '')}
-            onInputChange={(_, inputValue, reason) => {
-              if (reason === 'input') {
-                handleArgChange(0, inputValue);
-              }
-            }}
-            sx={{ flex: 1 }}
-            renderInput={params => (
-              <TextField
-                {...params}
-                placeholder={t(
-                  'integrations.mailchimpSyncSettings.paymentMethodSlug'
-                )}
-              />
+            onChange={slug => handleArgChange(0, slug)}
+            options={paymentMethods}
+            placeholder={t(
+              'integrations.mailchimpSyncSettings.paymentMethodSlug'
             )}
+            sx={{ flex: 1 }}
           />
           <TextField
             type="number"
@@ -711,7 +643,11 @@ function SyncProviderSettingCard({
   const [updateSettings, { loading: updating }] = useMutation(
     UpdateSyncProviderSettingDocument,
     {
-      refetchQueries: [{ query: SyncProviderSettingsDocument }],
+      // asking Mailchimp again shows the inputs as soon as a working key is saved
+      refetchQueries: [
+        { query: SyncProviderSettingsDocument },
+        MailchimpListsDocument,
+      ],
     }
   );
 
@@ -752,49 +688,29 @@ function SyncProviderSettingCard({
   const { data: memberPlanData } = useQuery(MemberPlanListDocument, {
     variables: { take: 200 },
   });
-  const memberPlanSlugs = (memberPlanData?.memberPlans?.nodes ?? []).map(p => ({
-    slug: p.slug,
-    name: p.name,
-  }));
+  const memberPlans: NamedId[] = (memberPlanData?.memberPlans?.nodes ?? []).map(
+    p => ({ id: p.slug, name: p.name })
+  );
 
   const { data: paymentMethodData } = useQuery(PaymentMethodListDocument);
-  const paymentMethodSlugs = (paymentMethodData?.paymentMethods ?? []).map(
-    p => ({ slug: p.slug, name: p.name })
-  );
+  const paymentMethods: NamedId[] = (
+    paymentMethodData?.paymentMethods ?? []
+  ).map(p => ({ id: p.slug, name: p.name }));
 
-  const [fetchLists, { data: listsData, loading: listsLoading }] = useLazyQuery(
-    MailchimpListsDocument
+  // Mailchimp's names for the saved IDs. Without them (no working key, no
+  // right to run the sync, Mailchimp down) the IDs stay editable as they are.
+  const { data: listsData, error: listsError } = useQuery(
+    MailchimpListsDocument,
+    { variables: { configId: setting.id } }
   );
-  const [fetchMergeFields, { data: mergeFieldsData }] = useLazyQuery(
-    MailchimpMergeFieldsDocument
-  );
-  const [fetchInterestGroups, { data: interestGroupsData }] = useLazyQuery(
-    MailchimpInterestGroupsDocument
-  );
-
-  const availableLists = listsData?.mailchimpLists ?? [];
-  const availableMergeFields = mergeFieldsData?.mailchimpMergeFields ?? [];
-  const availableInterestGroups =
-    interestGroupsData?.mailchimpInterestGroups ?? [];
-
-  useEffect(() => {
-    fetchLists({ variables: { configId: setting.id } });
-
-    if (setting.mailchimp_listId) {
-      fetchMergeFields({
-        variables: { configId: setting.id, listId: setting.mailchimp_listId },
-      });
-      fetchInterestGroups({
-        variables: { configId: setting.id, listId: setting.mailchimp_listId },
-      });
-    }
-  }, [
-    setting.id,
-    setting.mailchimp_listId,
-    fetchLists,
-    fetchMergeFields,
-    fetchInterestGroups,
-  ]);
+  const mailchimpLists = listsData?.mailchimpLists;
+  const listOptions: NamedId[] = (mailchimpLists ?? []).map(l => ({
+    id: l.id,
+    name: l.name,
+    description: t('integrations.mailchimpSyncSettings.memberCount', {
+      count: l.memberCount,
+    }),
+  }));
 
   const {
     control,
@@ -859,16 +775,26 @@ function SyncProviderSettingCard({
     name: 'mailchimp_defaultInterestGroupIds',
   });
 
-  useEffect(() => {
-    if (watchedListId) {
-      fetchMergeFields({
-        variables: { configId: setting.id, listId: watchedListId },
-      });
-      fetchInterestGroups({
-        variables: { configId: setting.id, listId: watchedListId },
-      });
-    }
-  }, [watchedListId, setting.id, fetchMergeFields, fetchInterestGroups]);
+  const listQueryOptions = {
+    variables: { configId: setting.id, listId: watchedListId ?? '' },
+    skip: !mailchimpLists || !watchedListId,
+  };
+  const { data: mergeFieldsData } = useQuery(
+    MailchimpMergeFieldsDocument,
+    listQueryOptions
+  );
+  const { data: interestGroupsData } = useQuery(
+    MailchimpInterestGroupsDocument,
+    listQueryOptions
+  );
+
+  const availableMergeFields = mergeFieldsData?.mailchimpMergeFields ?? [];
+  const mergeFieldOptions: NamedId[] = availableMergeFields.map(f => ({
+    id: f.tag,
+    name: f.name,
+  }));
+  const availableInterestGroups =
+    interestGroupsData?.mailchimpInterestGroups ?? [];
 
   const {
     fields: mergeFields,
@@ -1137,6 +1063,21 @@ function SyncProviderSettingCard({
                 />
               </FormControl>
 
+              {!mailchimpLists &&
+                (listsError ?
+                  <Alert
+                    severity="info"
+                    sx={{ mb: 3 }}
+                  >
+                    <AlertTitle>
+                      {t(
+                        'integrations.mailchimpSyncSettings.mailchimpNamesUnavailable'
+                      )}
+                    </AlertTitle>
+                    {errorDetail(listsError)}
+                  </Alert>
+                : <LinearProgress sx={{ mb: 3 }} />)}
+
               <FormControl
                 fullWidth
                 sx={{ marginBottom: 3 }}
@@ -1153,50 +1094,13 @@ function SyncProviderSettingCard({
                   name="mailchimp_listId"
                   control={control}
                   render={({ field: { value, onChange } }) => (
-                    <Autocomplete
-                      freeSolo
-                      options={availableLists.map(l => l.id)}
-                      getOptionLabel={id => {
-                        const list = availableLists.find(l => l.id === id);
-                        return list ?
-                            `${list.name} (${t('integrations.mailchimpSyncSettings.memberCount', { count: list.memberCount })})`
-                          : id;
-                      }}
-                      filterOptions={(options, { inputValue }) =>
-                        inputValue ?
-                          options.filter(id => {
-                            const list = availableLists.find(l => l.id === id);
-                            const label = list ? `${list.name} ${list.id}` : id;
-                            return label
-                              .toLowerCase()
-                              .includes(inputValue.toLowerCase());
-                          })
-                        : options
-                      }
+                    <NamedIdAutocomplete
                       value={value ?? ''}
-                      onChange={(_, newValue) => {
-                        onChange(newValue ?? '');
-                      }}
-                      onInputChange={(_, inputValue, reason) => {
-                        if (reason === 'input') {
-                          onChange(inputValue);
-                        }
-                      }}
-                      loading={listsLoading}
-                      renderInput={params => (
-                        <TextField
-                          {...params}
-                          slotProps={{
-                            ...params.slotProps,
-                            htmlInput: {
-                              ...params.slotProps.htmlInput,
-                              'aria-labelledby': listIdLabelId,
-                            },
-                          }}
-                          placeholder={t(
-                            'integrations.mailchimpSyncSettings.listId'
-                          )}
-                        />
+                      onChange={onChange}
+                      options={listOptions}
+                      labelledBy={listIdLabelId}
+                      placeholder={t(
+                        'integrations.mailchimpSyncSettings.listId'
                       )}
                     />
                   )}
@@ -1221,46 +1125,14 @@ function SyncProviderSettingCard({
                     name={`mailchimp_mergeFieldMappings.${index}.tag`}
                     control={control}
                     render={({ field: { value, onChange } }) => (
-                      <Autocomplete
-                        freeSolo
-                        options={availableMergeFields.map(f => f.tag)}
-                        getOptionLabel={tag => {
-                          const mf = availableMergeFields.find(
-                            f => f.tag === tag
-                          );
-                          return mf ? `${mf.tag} (${mf.name})` : tag;
-                        }}
-                        filterOptions={(options, { inputValue }) =>
-                          inputValue ?
-                            options.filter(tag => {
-                              const mf = availableMergeFields.find(
-                                f => f.tag === tag
-                              );
-                              const label = mf ? `${mf.tag} ${mf.name}` : tag;
-                              return label
-                                .toLowerCase()
-                                .includes(inputValue.toLowerCase());
-                            })
-                          : options
-                        }
+                      <NamedIdAutocomplete
                         value={value ?? ''}
-                        onChange={(_, newValue) => {
-                          onChange(newValue ?? '');
-                        }}
-                        onInputChange={(_, inputValue, reason) => {
-                          if (reason === 'input') {
-                            onChange(inputValue);
-                          }
-                        }}
-                        sx={{ flex: 1 }}
-                        renderInput={params => (
-                          <TextField
-                            {...params}
-                            placeholder={t(
-                              'integrations.mailchimpSyncSettings.mergeFieldTag'
-                            )}
-                          />
+                        onChange={onChange}
+                        options={mergeFieldOptions}
+                        placeholder={t(
+                          'integrations.mailchimpSyncSettings.mergeFieldTag'
                         )}
+                        sx={{ flex: 1 }}
                       />
                     )}
                   />
@@ -1271,8 +1143,8 @@ function SyncProviderSettingCard({
                       <MergeFieldExpressionEditor
                         value={value ?? ''}
                         onChange={onChange}
-                        memberPlanSlugs={memberPlanSlugs}
-                        paymentMethodSlugs={paymentMethodSlugs}
+                        memberPlans={memberPlans}
+                        paymentMethods={paymentMethods}
                       />
                     )}
                   />
@@ -1315,47 +1187,14 @@ function SyncProviderSettingCard({
                     name={`mailchimp_interestGroupMappings.${index}.groupId`}
                     control={control}
                     render={({ field: { value, onChange } }) => (
-                      <Autocomplete
-                        freeSolo
-                        options={availableInterestGroups.map(g => g.id)}
-                        getOptionLabel={id => {
-                          const group = availableInterestGroups.find(
-                            g => g.id === id
-                          );
-                          return group ? `${group.name} (${group.id})` : id;
-                        }}
-                        filterOptions={(options, { inputValue }) =>
-                          inputValue ?
-                            options.filter(id => {
-                              const group = availableInterestGroups.find(
-                                g => g.id === id
-                              );
-                              const label =
-                                group ? `${group.name} ${group.id}` : id;
-                              return label
-                                .toLowerCase()
-                                .includes(inputValue.toLowerCase());
-                            })
-                          : options
-                        }
+                      <NamedIdAutocomplete
                         value={value ?? ''}
-                        onChange={(_, newValue) => {
-                          onChange(newValue ?? '');
-                        }}
-                        onInputChange={(_, inputValue, reason) => {
-                          if (reason === 'input') {
-                            onChange(inputValue);
-                          }
-                        }}
-                        sx={{ flex: 1 }}
-                        renderInput={params => (
-                          <TextField
-                            {...params}
-                            placeholder={t(
-                              'integrations.mailchimpSyncSettings.interestGroupId'
-                            )}
-                          />
+                        onChange={onChange}
+                        options={availableInterestGroups}
+                        placeholder={t(
+                          'integrations.mailchimpSyncSettings.interestGroupId'
                         )}
+                        sx={{ flex: 1 }}
                       />
                     )}
                   />
@@ -1366,7 +1205,7 @@ function SyncProviderSettingCard({
                       <InterestExpressionEditor
                         value={value ?? ''}
                         onChange={onChange}
-                        memberPlanSlugs={memberPlanSlugs}
+                        memberPlans={memberPlans}
                       />
                     )}
                   />
@@ -1460,7 +1299,7 @@ function SyncProviderSettingCard({
                     options={availableInterestGroups}
                     getOptionLabel={option =>
                       typeof option === 'string' ? option : (
-                        `${option.name} (${option.id})`
+                        namedIdLabel(availableInterestGroups, option.id)
                       )
                     }
                     value={(value ?? []).map(
@@ -1597,34 +1436,17 @@ function SyncProviderSettingCard({
                     name="mailchimp_extensions.click-tracking.config.mergeFieldTag"
                     control={control}
                     render={({ field: { value, onChange } }) => (
-                      <Autocomplete
-                        freeSolo
-                        options={availableMergeFields.map(f => f.tag)}
-                        getOptionLabel={tag => {
-                          const field = availableMergeFields.find(
-                            f => f.tag === tag
-                          );
-                          return field ? `${field.name} (${field.tag})` : tag;
-                        }}
+                      <NamedIdAutocomplete
                         value={value ?? ''}
-                        onChange={(_, newValue) => onChange(newValue ?? '')}
-                        onInputChange={(_, inputValue, reason) => {
-                          if (reason === 'input') {
-                            onChange(inputValue);
-                          }
-                        }}
-                        sx={{ mt: 2 }}
-                        renderInput={params => (
-                          <TextField
-                            {...params}
-                            label={t(
-                              'integrations.mailchimpSyncSettings.clickTracking.mergeFieldTag'
-                            )}
-                            helperText={t(
-                              'integrations.mailchimpSyncSettings.clickTracking.mergeFieldTagHelp'
-                            )}
-                          />
+                        onChange={onChange}
+                        options={mergeFieldOptions}
+                        label={t(
+                          'integrations.mailchimpSyncSettings.clickTracking.mergeFieldTag'
                         )}
+                        helperText={t(
+                          'integrations.mailchimpSyncSettings.clickTracking.mergeFieldTagHelp'
+                        )}
+                        sx={{ mt: 2 }}
                       />
                     )}
                   />
