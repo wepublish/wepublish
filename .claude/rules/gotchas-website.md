@@ -76,7 +76,7 @@ The same reason makes a bare `…?preview` website URL useless anywhere else (ne
 tab, the editor tab, a colleague): no opener, no frame, so no handshake and no
 login. The editor's "copy preview link" therefore copies an **editor** link
 (`/articles/edit/:id?preview=<device>`, `editorPreviewLink` in
-`apps/editor/src/app/previewFrame.tsx`). Don't switch it back to the website
+`libs/editor/app/src/lib/previewFrame.tsx`). Don't switch it back to the website
 URL or put the JWT into a URL; a login token in history and chat is the leak
 the handshake exists to avoid.
 

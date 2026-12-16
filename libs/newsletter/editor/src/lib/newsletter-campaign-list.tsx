@@ -39,7 +39,7 @@ import {
   MdUnarchive,
   MdVisibility,
 } from 'react-icons/md';
-import { useNavigate } from 'react-router-dom';
+import { Link as RouterLink, useNavigate } from 'react-router-dom';
 
 // Query errors are reported editor-wide by useReportQueryErrors; mutations are not.
 const toastError = (error: Error) =>
@@ -210,7 +210,8 @@ function NewsletterCampaignList() {
                 <>
                   <IconButtonTooltip caption={t('newsletter.editor.preview')}>
                     <IconButton
-                      href={`/newsletter/preview/${campaign.id}`}
+                      component={RouterLink}
+                      to={`/newsletter/preview/${campaign.id}`}
                       target="_blank"
                       rel="noreferrer"
                       size="small"

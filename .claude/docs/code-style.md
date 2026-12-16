@@ -41,7 +41,7 @@ Styling rules for `.tsx` files live in [emotion.md](../rules/emotion.md), loaded
 
 ## Translations
 
-Editor copy lives in `apps/editor/src/app/locales/{en,de,fr}.json`; add every
+Editor copy lives in `libs/editor/app/src/lib/locales/{en,de,fr}.json`; add every
 key to all three. `locales.spec.ts` fails when a literal `t('…')` key is
 missing or the three catalogs drift apart. It also checks `formErrorKeys` and,
 in files importing `@wepublish/form/*` or `*.schema.ts` files importing
@@ -52,7 +52,7 @@ write those as string literals. A form component prop that takes text, like
 a new one joins that list in `locales.spec.ts`. Inside `libs/form/*/src` every `'form.…'`
 literal counts as a key. Classic-zod schemas of forms not yet migrated that
 live at module level use `lazyMessage('key')` from
-`apps/editor/src/app/utility.ts` instead of `t()`.
+`libs/editor/app/src/lib/utility.ts` instead of `t()`.
 
 Website copy lives in `libs/website/translations/src/lib/{de,fr}.json`, and
 `catalogs.spec.ts` fails when the two drift apart. A tenant overrides single

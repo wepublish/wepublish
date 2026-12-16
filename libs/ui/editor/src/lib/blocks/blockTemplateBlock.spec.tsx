@@ -9,6 +9,7 @@ import {
   FullBlockTemplateFragment,
 } from '@wepublish/editor/api';
 import { useState } from 'react';
+import { MemoryRouter } from 'react-router-dom';
 
 import { BlockList, BlockProps } from '../atoms/blockList';
 import { BlockMap } from './blockMap';
@@ -115,12 +116,17 @@ const renderBlock = ({
 
   const result = render(
     <ThemeProvider theme={theme}>
-      <BlockTemplateBlock
-        value={value}
-        onChange={onChange}
-        onReplace={onReplace}
-        {...props}
-      />
+      <MemoryRouter
+        basename="/editor"
+        initialEntries={['/editor']}
+      >
+        <BlockTemplateBlock
+          value={value}
+          onChange={onChange}
+          onReplace={onReplace}
+          {...props}
+        />
+      </MemoryRouter>
     </ThemeProvider>
   );
 
@@ -132,11 +138,13 @@ const BlockListHarness = ({ initialValue }: { initialValue: BlockValue[] }) => {
 
   return (
     <MockedProvider mocks={blockStylesMock}>
-      <BlockList
-        value={value}
-        onChange={setValue}
-        blockMap={BlockMap}
-      />
+      <MemoryRouter>
+        <BlockList
+          value={value}
+          onChange={setValue}
+          blockMap={BlockMap}
+        />
+      </MemoryRouter>
     </MockedProvider>
   );
 };
@@ -286,6 +294,17 @@ describe('BlockTemplateBlock', () => {
         screen.getByRole('link', { name: 'blocks.blockTemplate.editTemplate' })
       ).toHaveClass('MuiButton-text');
       expect(useContentButton()).toHaveClass('MuiButton-text');
+    });
+
+    it('should link to the template inside the editor', () => {
+      renderBlock();
+
+      expect(
+        screen.getByRole('link', { name: 'blocks.blockTemplate.editTemplate' })
+      ).toHaveAttribute(
+        'href',
+        '/editor/block-content/templates/edit/template-1'
+      );
     });
 
     it('should explain that the block stays linked to the template', () => {

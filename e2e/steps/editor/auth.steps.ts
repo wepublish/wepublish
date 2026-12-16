@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 import { Then } from '../fixtures';
 
-// Editor copy (apps/editor/src/app/locales, en + de + fr).
+// Editor copy (libs/editor/app/src/lib/locales, en + de + fr).
 const emailField = /^e-?mail$/i;
 const passwordField = /^(password|passwort|mot de passe)$/i;
 

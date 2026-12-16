@@ -31,7 +31,7 @@ keys in `.meta()`, a form view, `useCreateForm` / `useEditForm` and
 `FormPage`. The routes are gated in `app.tsx` with `createCheckedFeatureComponent('gift-codes')`,
 the same way as the newsletter routes.
 
-### Routes (`apps/editor/src/app/routes/giftCode/`)
+### Routes (`libs/editor/app/src/lib/routes/giftCode/`)
 
 | Route | File | Permission |
 | --- | --- | --- |
@@ -225,7 +225,7 @@ used by subscriptions or gift codes" message is visible.
 ### Locales
 
 `giftCodeOffer.*`, `giftCode.*`, page title and command palette keys in `en`,
-`de` and `fr` of `apps/editor/src/app/locales/`. German is Swiss German (no ß, «»
+`de` and `fr` of `libs/editor/app/src/lib/locales/`. German is Swiss German (no ß, «»
 quotes, lowercase du); French uses vous. `locales.spec.ts` checks parity.
 
 ## Website

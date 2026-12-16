@@ -3,6 +3,7 @@ import { Button, Drawer, LinearProgress, Typography } from '@mui/material';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MdOpenInNew } from 'react-icons/md';
+import { Link as RouterLink } from 'react-router-dom';
 
 import { BlockProps } from '../atoms/blockList';
 import { BlockPreviewCard } from '../atoms/blockPreviewCard';
@@ -42,7 +43,8 @@ export const CrowdfundingBlock = ({
           crowdfunding && (
             <Button
               size="small"
-              href={`/crowdfundings/edit/${crowdfunding.id}`}
+              component={RouterLink}
+              to={`/crowdfundings/edit/${crowdfunding.id}`}
               target="_blank"
               endIcon={<MdOpenInNew />}
               sx={{ mr: 1 }}

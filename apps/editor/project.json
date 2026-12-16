@@ -22,6 +22,7 @@
     },
     "typecheck": {
       "executor": "nx:run-commands",
+      "dependsOn": [{ "projects": ["editor-app"], "target": "typecheck" }],
       "options": {
         "commands": [
           "tsc --noEmit -p apps/editor/tsconfig.app.json",

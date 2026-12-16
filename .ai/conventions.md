@@ -120,7 +120,7 @@ Reference: `SUBSCRIPTION_EXTEND_WINDOW_DAYS`. Adding one touches four places:
 3. Editor: the key with its bounds, `label` and `description` in
    `libs/settings/editor/src/lib/settings.schema.ts`, placed in a section of
    `settings.view.ts` (numbers get a `form.units.*` `unit` there); labels in
-   all three `apps/editor/src/app/locales/*.json`; the `storedSettings`
+   all three `libs/editor/app/src/lib/locales/*.json`; the `storedSettings`
    fixture in `settings-page.spec.tsx` (typecheck asks for it).
 4. A changelog entry (`libs/api/changelogs/README.md`).
 
@@ -164,7 +164,7 @@ The trigger's shortcut label comes from `formatForDisplay` on the same
 Its commands are
 plain data, split across `navigationCommands.tsx`, `createCommands.tsx` and
 `accountCommands.tsx`, and brought together by
-[apps/editor/src/app/commandPalette/commands.tsx](../apps/editor/src/app/commandPalette/commands.tsx).
+[libs/editor/app/src/lib/commandPalette/commands.tsx](../libs/editor/app/src/lib/commandPalette/commands.tsx).
 **Add a route to `app.tsx` and you add it here**, with the same
 `qualifyingPermissions` the sidebar uses, and the same `feature` wherever the
 sidebar wraps the entry in `FeatureControl`;
@@ -191,7 +191,7 @@ The palette itself is generic and lives in
 ### Editor page titles
 
 A new `app.tsx` route also needs an entry in
-[pageTitles.ts](../apps/editor/src/app/pageTitle/pageTitles.ts) (path →
+[pageTitles.ts](../libs/editor/app/src/lib/pageTitle/pageTitles.ts) (path →
 `pageTitles.*` key, translated in en/de/fr); `DocumentTitle` sets
 `<page> · We.Publish` from it, and `pageTitles.spec.ts` fails on any route
 without one, `:id` routes included. The editor's favicons

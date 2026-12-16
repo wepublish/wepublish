@@ -11,7 +11,7 @@ We.Publish staff sign in to any editor through Zitadel at
 `auth.wepublish.cloud` ("Anmeldung für We.Publish-Mitarbeitende", a quiet
 link below the login card via `LoginTemplate`'s `footer`). Code
 in `libs/session/api/src/lib/wepublish-*.ts`, editor side in
-`apps/editor/src/app/wepublishLogin.ts`.
+`libs/editor/app/src/lib/wepublishLogin.ts`.
 
 - `APP_ENVIRONMENT` picks client and Zitadel role: `production` → client
   `399257510109839364` + `login-cms-admin-production`; `staging` / `review` →

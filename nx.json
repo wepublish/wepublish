@@ -222,6 +222,7 @@
         "libs/document/api/**/*",
         "libs/dragonfly/api/**/*",
         "libs/editor/api/**/*",
+        "libs/editor/app/**/*",
         "libs/errors/**/*",
         "libs/errors/website/**/*",
         "libs/event/api/**/*",

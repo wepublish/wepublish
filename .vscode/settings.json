@@ -12,7 +12,7 @@
         "apps/wepublish-site/locales",
         "libs/tenants/wnti/src/locales",
         "libs/tenants/zwoelf/src/locales",
-        "apps/editor/src/app/locales",
+        "libs/editor/app/src/lib/locales",
         "libs/website/translations/src/lib",
         "libs/tenants/factuel/src/locales"
     ],

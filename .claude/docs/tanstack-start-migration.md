@@ -19,7 +19,7 @@ So: run the pre-flight first, read what drifted, then follow the steps.
 ```bash
 node tools/tanstack-preflight.mjs            # what changed on master since last time
 node tools/split-utils-website-imports.mjs   # PR1: re-route call sites (idempotent)
-pnpm nx run-many -t typecheck --exclude=editor
+pnpm nx run-many -t typecheck --exclude=editor,editor-app
 # ... PR2 work ...
 pnpm nx run gruppetto:build
 PORT=4202 API_URL=https://api-<tenant>.wepublish.works \
@@ -119,7 +119,7 @@ Order matters; several steps leave the repo un-typecheckable if done early.
    `Window.WEBSITE_SETTINGS` augmentation and the Google-Fonts builder into the
    core — a non-Next shell needs both and they were stranded in Next-only files.
 3. `node tools/split-utils-website-imports.mjs`.
-4. `pnpm nx run-many -t typecheck --exclude=editor` — expect 23/23.
+4. `pnpm nx run-many -t typecheck --exclude=editor,editor-app` — expect 23/23.
 
 **PR2 — the app**
 

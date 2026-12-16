@@ -16,6 +16,10 @@ static browser bundle and, in `src/main.server.ts`, splices a
 the client. It does not render React. Do not mistake `server.ts` for SSR, and do
 not add `renderToString` there expecting the app to hydrate.
 
+The editor code (routes, shell, i18n, theme) lives in `libs/editor/app`
+(`@wepublish/editor/app`); `apps/editor` only holds `src/main.tsx` and the
+Express host.
+
 **Collaborative forms.** Edit and singleton forms built with the form builder
 open a Y.js websocket (`y-websocket` client) to `collab` at
 `<COLLAB_URL>/v1/collab?room=<resource>[:<id>]`; `COLLAB_URL` is

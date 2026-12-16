@@ -5,6 +5,7 @@ import { PollDocument } from '@wepublish/editor/api';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MdOpenInNew } from 'react-icons/md';
+import { Link as RouterLink } from 'react-router-dom';
 
 import { BlockProps } from '../atoms/blockList';
 import { BlockPreviewCard } from '../atoms/blockPreviewCard';
@@ -63,7 +64,8 @@ export const PollBlock = ({
           poll && (
             <Button
               size="small"
-              href={`/polls/edit/${poll.id}`}
+              component={RouterLink}
+              to={`/polls/edit/${poll.id}`}
               target="_blank"
               endIcon={<MdOpenInNew />}
               sx={{ mr: 1 }}

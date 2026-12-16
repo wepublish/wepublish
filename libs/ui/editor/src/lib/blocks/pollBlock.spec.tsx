@@ -1,6 +1,7 @@
 import { createTheme, ThemeProvider } from '@mui/material';
 import { render, screen, within } from '@testing-library/react';
 import { EditorBlockType } from '@wepublish/editor/api';
+import { MemoryRouter } from 'react-router-dom';
 
 import { PollBlockValue } from '.';
 import { PollBlock } from './pollBlock';
@@ -28,11 +29,16 @@ vi.mock('../atoms/poll/pollAnswerVoteUrl', () => ({
 const renderBlock = (value: PollBlockValue) =>
   render(
     <ThemeProvider theme={theme}>
-      <PollBlock
-        type={EditorBlockType.Poll}
-        value={value}
-        onChange={vi.fn()}
-      />
+      <MemoryRouter
+        basename="/editor"
+        initialEntries={['/editor']}
+      >
+        <PollBlock
+          type={EditorBlockType.Poll}
+          value={value}
+          onChange={vi.fn()}
+        />
+      </MemoryRouter>
     </ThemeProvider>
   );
 
@@ -67,13 +73,13 @@ describe('PollBlock', () => {
     );
   });
 
-  it('links to the chosen poll', () => {
+  it('links to the chosen poll inside the editor', () => {
     renderBlock({
       poll: { id: 'poll-1', question: 'Which colour?' },
     } as unknown as PollBlockValue);
 
     expect(
       screen.getByRole('link', { name: 'blocks.poll.open' })
-    ).toHaveAttribute('href', '/polls/edit/poll-1');
+    ).toHaveAttribute('href', '/editor/polls/edit/poll-1');
   });
 });

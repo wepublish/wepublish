@@ -1,5 +1,5 @@
 import { CombinedGraphQLErrors, ServerError } from '@apollo/client';
-import i18next from 'i18next';
+import { editorI18n } from '@wepublish/editor/api';
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
 
@@ -10,7 +10,8 @@ const NETWORK_FAILURE = /Failed to fetch|NetworkError|Load failed/i;
 const ACCESS_DENIED_CODES = ['FORBIDDEN', 'UNAUTHENTICATED'];
 const ACCESS_DENIED_STATUS = [401, 403];
 
-const defaultTranslate: Translate = (key, options) => i18next.t(key, options);
+const defaultTranslate: Translate = (key, options) =>
+  editorI18n.t(key, options);
 
 function explain(message: string, t: Translate) {
   const text = message.trim();

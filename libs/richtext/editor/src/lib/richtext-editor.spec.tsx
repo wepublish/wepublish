@@ -4,7 +4,7 @@ import { createTheme, ThemeProvider } from '@mui/material';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import { prosemirrorJSONToYXmlFragment } from '@tiptap/y-tiptap';
 import userEvent from '@testing-library/user-event';
-import { WebsiteSettingsDocument } from '@wepublish/editor/api';
+import { editorI18n, WebsiteSettingsDocument } from '@wepublish/editor/api';
 import {
   mockOperation,
   mockRichTextParagraph,
@@ -69,7 +69,10 @@ const findContent = () =>
 const findMenuBar = () =>
   screen.findByRole('toolbar', { name: t('richtext.menuBar.label') });
 
-beforeAll(() => i18next.use(initReactI18next).init({ lng: 'cimode' }));
+beforeAll(async () => {
+  await i18next.use(initReactI18next).init({ lng: 'cimode' });
+  await editorI18n.init({ lng: 'cimode' });
+});
 
 describe('RichtextEditor', () => {
   it('shows the default value without reporting a change', async () => {

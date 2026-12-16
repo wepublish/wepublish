@@ -1,5 +1,5 @@
 import { ReactRenderer } from '@tiptap/react';
-import i18next from 'i18next';
+import { editorI18n } from '@wepublish/editor/api';
 
 import { CommandList } from './command-list';
 import { CommandItem, CommandOptions } from '../commands';
@@ -10,7 +10,7 @@ export const commandSuggestions = {
     (
       [
         {
-          title: i18next.t('richtext.commands.table'),
+          title: editorI18n.t('richtext.commands.table'),
           command: ({ editor, range }) => {
             editor
               .chain()
@@ -21,13 +21,13 @@ export const commandSuggestions = {
           },
         },
         {
-          title: i18next.t('richtext.commands.quote'),
+          title: editorI18n.t('richtext.commands.quote'),
           command: ({ editor, range }) => {
             editor.chain().focus().deleteRange(range).setBlockquote().run();
           },
         },
         {
-          title: i18next.t('richtext.commands.code'),
+          title: editorI18n.t('richtext.commands.code'),
           command: ({ editor, range }) => {
             editor.chain().focus().deleteRange(range).setCodeBlock().run();
           },

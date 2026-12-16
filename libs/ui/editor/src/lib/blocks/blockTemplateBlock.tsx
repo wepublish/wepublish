@@ -16,6 +16,7 @@ import {
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MdEdit, MdOutput, MdRefresh } from 'react-icons/md';
+import { Link as RouterLink } from 'react-router-dom';
 
 import { BlockMapType, BlockProps } from '../atoms/blockList';
 import { IconButtonTooltip } from '../atoms/iconButtonTooltip';
@@ -170,7 +171,8 @@ export const BlockTemplateBlock = ({
           <Button
             variant="text"
             startIcon={<MdEdit />}
-            href={`/block-content/templates/edit/${selectedTemplate.id}`}
+            component={RouterLink}
+            to={`/block-content/templates/edit/${selectedTemplate.id}`}
             target="_blank"
           >
             {t('blocks.blockTemplate.editTemplate')}

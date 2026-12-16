@@ -39,7 +39,7 @@ export const Wrapper = styled(ContentWrapper)<{ fadeout?: boolean }>`
 - Comments inside a template literal are one of the few legitimate uses of
   comments in this codebase — a `nth-child` selector rule usually needs one.
 - **Editor UI: no hard-coded colours.** The editor has a dark mode (follows the
-  OS, overridable in the sidebar; `apps/editor/src/app/colorMode.tsx`) and
+  OS, overridable in the sidebar; `libs/editor/app/src/lib/colorMode.tsx`) and
   `createEditorTheme()` is the single source of colour. It builds **both**
   schemes into one theme with `cssVariables`, so switching mode sets
   `data-mui-color-scheme` on the root rather than handing React a new theme.
@@ -57,7 +57,7 @@ export const Wrapper = styled(ContentWrapper)<{ fadeout?: boolean }>`
     (`rgba(${theme.vars.palette.success.mainChannel} / 0.5)`) when the result
     has to follow the scheme.
   Editor-specific tokens (`--wep-shell-*`, `--wep-state-*`, …) live in
-  `apps/editor/src/app/editorGlobalStyles.tsx`, keyed off the same attribute.
+  `libs/editor/app/src/lib/editorGlobalStyles.tsx`, keyed off the same attribute.
   Fixed colours are only for user data (picked colours, defaults), email
   content and QR codes.
   Two traps: `theme.shape.borderRadius` is a number typed `number | string`, so

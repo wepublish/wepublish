@@ -26,8 +26,8 @@ pnpm nx build <project>                    # e.g. membership-api
 
 # 2b. Apps — not covered by lint, test, or any build target
 pnpm tsc -p ./apps/<app> --noEmit          # single tenant app
-pnpm nx run editor:typecheck               # editor + every libs/*/editor it imports
-pnpm nx affected -t typecheck --exclude=editor   # apps, as CI runs it (cached)
+pnpm nx run editor:typecheck               # editor-app:typecheck first, then the shell + every libs/*/editor it imports
+pnpm nx affected -t typecheck --exclude=editor,editor-app   # apps, as CI runs it (cached)
 ```
 
 For `editor`, `media` and `api-example`, `tsc -p ./apps/<app>` checks nothing
@@ -74,7 +74,7 @@ still a broken change.
 | --- | --- | --- |
 | `lint.yml` | `nx-scoped.sh -t lint` | ESLint |
 | `test.yml` | `nx-scoped.sh -t test` | All Vitest projects (backend and website) + coverage, with Postgres 18. Split over 4 shard jobs, with Nx projects balanced by spec-file count, at `--parallel=6`. The `Test` job only reports whether all shards passed |
-| `website-typecheck.yml` | `nx-scoped.sh -t typecheck --exclude=editor`, plus `nx run api-example:build --skip-nx-cache` | Each website app's `typecheck` target (`tsc --noEmit`), cached by Nx, `--parallel=3`. The `Build apps` job compiles the whole API (`api-example`) on every code change, including `master`, and builds `editor` and `media` through `nx-scoped.sh` (only when affected on PRs, always on `master`) |
+| `website-typecheck.yml` | `nx-scoped.sh -t typecheck --exclude=editor,editor-app`, plus `nx run api-example:build --skip-nx-cache` | Each website app's `typecheck` target (`tsc --noEmit`), cached by Nx, `--parallel=3`. The `Build apps` job compiles the whole API (`api-example`) on every code change, including `master`, and builds `editor` (whose typecheck runs `editor-app:typecheck`, kept out of the parallel job for memory) and `media` through `nx-scoped.sh` (only when affected on PRs, always on `master`) |
 
 All three go through [tools/ci/nx-scoped.sh](../../tools/ci/nx-scoped.sh).
 Pushes to `master` always run the full set. On PRs the
