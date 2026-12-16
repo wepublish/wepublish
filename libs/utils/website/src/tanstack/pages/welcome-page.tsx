@@ -16,23 +16,13 @@ export type WelcomePageOptions = {
   profilePath?: string;
 };
 
-/**
- * What the welcome steps render, fetched on the server: the reader, and what
- * their session may do. Without the session the first render shows the steps
- * of one that is not restricted.
- */
+// Without the session info the first render shows the steps of an unrestricted session.
 export const prefetchWelcome = (client: ApolloClient) =>
   Promise.all([
     client.query({ query: MeDocument }),
     client.query({ query: SessionInfoDocument }),
   ]);
 
-/**
- * TanStack port of `WelcomePage.getInitialProps`. A `createServerFn` because
- * it needs the auth cookie; the route merges the returned cache into the
- * router client with `mergeApolloCache`. Its page is the reader's own:
- * `no-store`.
- */
 export const loadWelcome = createServerFn({ method: 'GET' }).handler(
   async () => {
     const { client } = createAuthenticatedSsrClient();
@@ -46,7 +36,6 @@ export const loadWelcome = createServerFn({ method: 'GET' }).handler(
   }
 );
 
-/** `next/pages/welcome/welcome-page.tsx` for TanStack Start. */
 export const createWelcomePage = ({
   profilePath = '/profile',
 }: WelcomePageOptions = {}) =>

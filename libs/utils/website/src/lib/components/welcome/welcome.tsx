@@ -31,9 +31,7 @@ const SECOND_FACTOR_AUTOCOMPLETE: Record<LoginCodeSecondFactor, string> = {
 
 export type WelcomeProps = {
   className?: string;
-  /** The reader comes back from the confirmation link: on to the password. */
   emailConfirmed?: boolean;
-  /** The steps are done or skipped; the page moves on to the profile. */
   onDone: () => void;
 };
 
@@ -59,11 +57,6 @@ const WelcomeActions = styled('div')`
   gap: ${({ theme }) => theme.spacing(2)};
 `;
 
-/**
- * The welcome steps of a reader who came in through a personal login link:
- * confirm or enter the email address, then set a password. Framework neutral;
- * the Next and the TanStack page fetch for it, guard it and navigate.
- */
 export function Welcome({
   className,
   emailConfirmed = false,
@@ -88,9 +81,7 @@ export function Welcome({
   );
   const [updatePassword, passwordUpdate] = useMutation(UpdatePasswordDocument);
 
-  const [step, setStep] = useState<Step>(
-    emailConfirmed ? 'password' : 'intro'
-  );
+  const [step, setStep] = useState<Step>(emailConfirmed ? 'password' : 'intro');
   const [changeEmail, setChangeEmail] = useState(false);
   const [newEmail, setNewEmail] = useState('');
   const [secondFactorAnswer, setSecondFactorAnswer] = useState('');

@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
-
-const TENANT_PATTERN = /^[a-z0-9][a-z0-9-]{0,62}$/;
+import { COLLAB_TENANT_PATTERN } from '@wepublish/permissions';
 
 const apiURL = (template: string, tenant: string) =>
   template.replaceAll('{tenant}', tenant).replace(/\/+$/, '');
@@ -26,7 +25,7 @@ export class CollabApi {
   }
 
   url(tenant: string) {
-    return TENANT_PATTERN.test(tenant) ?
+    return COLLAB_TENANT_PATTERN.test(tenant) ?
         apiURL(this.template, tenant)
       : undefined;
   }

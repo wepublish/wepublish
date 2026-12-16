@@ -50,7 +50,10 @@ describe('Version', () => {
     (connection, text) => {
       renderVersion(connection);
 
-      expect(screen.getByText(text)).toBeTruthy();
+      expect(screen.getByText('oneChannel.short')).toBeTruthy();
+      expect(
+        screen.getByRole('button', { name: `oneChannel.short ${text}` })
+      ).toBeTruthy();
     }
   );
 
@@ -64,7 +67,9 @@ describe('Version', () => {
   it('is a button named by the state that shows and hides the details', async () => {
     renderVersion(OneChannelConnectionState.Failing);
 
-    const trigger = screen.getByRole('button', { name: 'oneChannel.failing' });
+    const trigger = screen.getByRole('button', {
+      name: 'oneChannel.short oneChannel.failing',
+    });
 
     fireEvent.click(trigger);
 

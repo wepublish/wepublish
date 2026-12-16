@@ -1,5 +1,6 @@
 import styled from '@emotion/styled';
 import { css, Theme, Typography } from '@mui/material';
+import { useNavigate } from '@tanstack/react-router';
 import { useUser } from '@wepublish/authentication/website';
 import { forceHideBanner } from '@wepublish/banner/website';
 import {
@@ -7,10 +8,9 @@ import {
   navigationLinkToUrl,
 } from '@wepublish/navigation/website';
 import { FullNavigationFragment } from '@wepublish/website/api';
-import { Link } from '@wepublish/website/builder';
+import { BuilderRouterContext, Link } from '@wepublish/website/builder';
 import { BuilderFooterProps, IconButton } from '@wepublish/website/builder';
-import { useRouter } from 'next/router';
-import { PropsWithChildren } from 'react';
+import { PropsWithChildren, useContext } from 'react';
 import { FiInstagram, FiSearch } from 'react-icons/fi';
 import { useIntersectionObserver } from 'usehooks-ts';
 
@@ -121,7 +121,7 @@ export const FooterSupport = styled('div')`
   color: ${({ theme }) => theme.palette.common.white};
   border-top-left-radius: 1em;
   border-top-right-radius: 1em;
-  background-image: url(${staticImageSrc(heart)});
+  background-image: url('${staticImageSrc(heart)}');
   background-repeat: no-repeat;
   background-position: top 1rem center;
   background-size: 20px auto;
@@ -452,7 +452,8 @@ export const FooterPaper = ({
   main: FullNavigationFragment | null | undefined;
   categories: FullNavigationFragment[][];
 }>) => {
-  const router = useRouter();
+  const navigate = useNavigate();
+  const { asPath } = useContext(BuilderRouterContext);
   const { hasUser, logout } = useUser();
 
   return (
@@ -463,7 +464,9 @@ export const FooterPaper = ({
           title="Instagram"
           aria-label="Instagram"
           color={'inherit'}
-          onClick={() => router.push('https://www.instagram.com/tsri.ch/')}
+          onClick={() =>
+            navigate({ href: 'https://www.instagram.com/tsri.ch/' })
+          }
         >
           <FiInstagram />
         </FooterInstaButton>
@@ -472,7 +475,7 @@ export const FooterPaper = ({
           aria-label="Suche"
           title="Suche"
           color={'inherit'}
-          onClick={() => router.push('/search')}
+          onClick={() => navigate({ to: '/search' })}
         >
           <FiSearch />
         </FooterSearchButton>
@@ -511,7 +514,7 @@ export const FooterPaper = ({
             onClick={() => {
               logout();
             }}
-            href={router.asPath}
+            href={asPath}
           >
             Logout
           </LoginTab>

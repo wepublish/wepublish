@@ -10,11 +10,7 @@ export type LoginCodePageOptions = {
   loginPath?: string;
 };
 
-/**
- * `next/pages/login-code-page.tsx` for TanStack Start, mounted by
- * `loginCodeRoute`. Opening it redeems nothing: the reader's click does, in
- * the browser (see `LoginCodeConfirm`).
- */
+// Redeems on the reader's click, never on open, so mail link scanners use up no code.
 export const createLoginCodePage = ({
   next = '/welcome?src=purl',
   loginPath = '/login',

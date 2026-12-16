@@ -1,0 +1,143 @@
+/// <reference types="vite/client" />
+import { CacheProvider } from '@emotion/react';
+import {
+  createRootRouteWithContext,
+  HeadContent,
+  ScriptOnce,
+  Scripts,
+} from '@tanstack/react-router';
+import { initWePublishTranslator } from '@wepublish/utils/website';
+import { googleFontsUrl } from '@wepublish/utils/website/google-fonts';
+import {
+  ApolloRouterContext,
+  getRenderEmotionCache,
+  prefetchShared,
+  WepublishApolloProvider,
+} from '@wepublish/utils/website/tanstack';
+import { PublicEnv, WebsiteSettingsFragment } from '@wepublish/website/api';
+import { setDefaultOptions } from 'date-fns';
+import { ReactNode, useState } from 'react';
+import { z } from 'zod';
+import { zodI18nMap } from 'zod-i18n-map';
+
+import { App } from '../app';
+import { getPublicEnvFn } from '../integration/public-env';
+import { mediamakerscampConfig } from '../tenant-config';
+
+setDefaultOptions({ locale: mediamakerscampConfig.dateLocale });
+initWePublishTranslator(
+  mediamakerscampConfig.translations.overrides?.[
+    mediamakerscampConfig.translations.lng
+  ]
+);
+z.setErrorMap(zodI18nMap);
+
+const googleFontLinks = (settings: WebsiteSettingsFragment | undefined) => {
+  const href = googleFontsUrl(settings?.fonts);
+
+  return href ?
+      [
+        { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
+        {
+          rel: 'preconnect',
+          href: 'https://fonts.gstatic.com',
+          crossOrigin: 'anonymous' as const,
+        },
+        { rel: 'stylesheet', href },
+      ]
+    : [];
+};
+
+export const Route = createRootRouteWithContext<ApolloRouterContext>()({
+  // Document data, as _document.getInitialProps was: a navigation must not reload it.
+  staleTime: Infinity,
+  shouldReload: false,
+  loader: async ({ context: { apolloClient } }) => {
+    const [websiteSettings, publicEnv] = await Promise.all([
+      prefetchShared(apolloClient),
+      getPublicEnvFn(),
+    ]);
+
+    return { websiteSettings, publicEnv };
+  },
+  head: ({ loaderData }) => ({
+    meta: [
+      { charSet: 'utf-8' },
+      { name: 'viewport', content: 'width=device-width, initial-scale=1.0' },
+      { name: 'apple-mobile-web-app-title', content: 'Media Makers Camp' },
+    ],
+    links: [
+      { rel: 'alternate', type: 'application/rss+xml', href: '/rss.xml' },
+      { rel: 'alternate', type: 'application/atom+xml', href: '/atom.xml' },
+      { rel: 'alternate', type: 'application/feed+json', href: '/feed.json' },
+      {
+        rel: 'sitemap',
+        type: 'application/xml',
+        title: 'Sitemap',
+        href: '/sitemap.xml',
+      },
+      {
+        rel: 'icon',
+        type: 'image/png',
+        href: '/favicon-96x96.png',
+        sizes: '96x96',
+      },
+      { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
+      { rel: 'shortcut icon', href: '/favicon.ico' },
+      {
+        rel: 'apple-touch-icon',
+        sizes: '180x180',
+        href: '/apple-touch-icon.png',
+      },
+      { rel: 'manifest', href: '/site.webmanifest' },
+      ...googleFontLinks(loaderData?.websiteSettings),
+    ],
+  }),
+  shellComponent: RootDocument,
+});
+
+// JSON.stringify alone is unsafe in a <script>: `</script>` closes it.
+const toInlineJson = (value: unknown) =>
+  JSON.stringify(value ?? null).replace(/</g, '\\u003c');
+
+function RootDocument({ children }: { children: ReactNode }) {
+  const { apolloClient } = Route.useRouteContext();
+  const { publicEnv, websiteSettings } = Route.useLoaderData() as {
+    publicEnv: PublicEnv;
+    websiteSettings: WebsiteSettingsFragment | undefined;
+  };
+
+  // One cache per request on the server, or the second request ships no styles.
+  const [emotionCache] = useState(getRenderEmotionCache);
+
+  return (
+    <html lang="de">
+      <head>
+        <meta
+          name="emotion-insertion-point"
+          content=""
+        />
+
+        <HeadContent />
+
+        {/* Must stay the first script: the bundle reads process.env.X from window.PUBLIC_ENV. */}
+        <ScriptOnce
+          children={`window.PUBLIC_ENV = Object.assign({}, window.PUBLIC_ENV, ${toInlineJson(publicEnv)})`}
+        />
+        <ScriptOnce
+          children={`window.WEBSITE_SETTINGS = ${toInlineJson(websiteSettings)}`}
+        />
+      </head>
+
+      <body>
+        <CacheProvider value={emotionCache}>
+          <WepublishApolloProvider client={apolloClient}>
+            <App websiteSettings={websiteSettings}>{children}</App>
+          </WepublishApolloProvider>
+        </CacheProvider>
+
+        <Scripts />
+      </body>
+    </html>
+  );
+}

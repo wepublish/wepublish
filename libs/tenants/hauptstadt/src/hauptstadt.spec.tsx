@@ -64,7 +64,8 @@ const renderTenantPage = (blocks: FullBlockFragment[] = []) =>
 
 const theme = hauptstadtTenant.createTheme();
 
-const withoutSpaces = (value: string) => value.replace(/,\s+/g, ',');
+const withoutSpaces = (value: string) =>
+  value.replace(/,\s+/g, ',').replace(/["']/g, '');
 
 describe('hauptstadt tenant', () => {
   beforeAll(() => applyTenantTranslations(hauptstadtTenant));
@@ -76,7 +77,7 @@ describe('hauptstadt tenant', () => {
     const button = screen.getByRole('button', { name: 'Primary' });
 
     expect(withoutSpaces(getComputedStyle(button).fontFamily)).toBe(
-      theme.typography.button.fontFamily
+      withoutSpaces(String(theme.typography.button.fontFamily))
     );
     expect(getComputedStyle(button).backgroundColor).toBe(
       theme.palette.primary.main

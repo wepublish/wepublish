@@ -12,6 +12,7 @@ import {
   createElement,
   Fragment,
   PropsWithChildren,
+  useEffect,
 } from 'react';
 
 import { useAsPath } from './router-hooks';
@@ -26,15 +27,21 @@ const AuthGuard = ({ children }: PropsWithChildren) => {
   const navigate = useNavigate();
   const asPath = useAsPath();
 
-  if (!hasUser && typeof window !== 'undefined') {
+  // In an effect: navigating during render restarts the /login load on every re-render and froze the tab.
+  useEffect(() => {
+    if (hasUser) {
+      return;
+    }
+
     setCookie(IntendedRouteStorageKey, sanitizeIntendedRoute(asPath), {
       expires: add(new Date(), {
         seconds: IntendedRouteExpiryInSeconds,
       }),
     });
 
-    navigate({ to: '/login' });
-  }
+    // Shared by every tenant's route tree, and wepublish-site's has no /login.
+    navigate({ to: '/login' } as never);
+  }, [hasUser, asPath, navigate]);
 
   if (hasUser) {
     // eslint-disable-next-line react/jsx-no-useless-fragment

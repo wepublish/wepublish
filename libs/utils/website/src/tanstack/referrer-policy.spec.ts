@@ -10,6 +10,8 @@ describe('referrerPolicyFor', () => {
     '/code/ABCDE-12345',
     '/profile',
     '/profile/subscription/sub-1',
+    '/LOGIN',
+    '/Profile/gift-codes',
   ])('sends no referrer from %s', pathname => {
     expect(referrerPolicyFor(pathname)).toBe('no-referrer');
   });

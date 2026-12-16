@@ -29,6 +29,28 @@
       "popupBlocked": "La fenêtre d’aperçu a été bloquée par le navigateur. Veuillez autoriser les pop-ups pour l’éditeur et réessayer.",
       "notResponding": "La fenêtre d’aperçu ne répond pas. La connexion à l’aperçu a peut-être échoué."
     },
+    "collabChannel": {
+      "connected": "Collaboration : connectée",
+      "connecting": "Collaboration : connexion …",
+      "failing": "Collaboration : connexion perturbée",
+      "notConfigured": "Collaboration : non configurée",
+      "notConfiguredHint": "Sans COLLAB_URL, chaque formulaire est modifié seul.",
+      "lastSuccess": "Dernière connexion réussie : {{value}}",
+      "lastSuccessNever": "Dernière connexion réussie : jamais",
+      "short": "Équipe",
+      "online": "{{count}} en ligne",
+      "away": "absent·e",
+      "more": "et {{count}} autres",
+      "nobody": "Personne d’autre n’est en ligne.",
+      "cause": {
+        "ticket": "L’API n’a délivré aucun ticket pour le serveur de collaboration.",
+        "1006": "Le serveur de collaboration est injoignable.",
+        "1011": "Le serveur de collaboration n’atteint pas l’API.",
+        "1013": "Le serveur de collaboration est surchargé et réessaiera.",
+        "4404": "Le serveur de collaboration a refusé le ticket ou cette instance.",
+        "other": "Le serveur de collaboration a fermé la connexion (code {{code}})."
+      }
+    },
     "oneChannel": {
       "connected": "Connecteur We.Publish : connecté",
       "failing": "Connecteur We.Publish : connexion perturbée",
@@ -37,10 +59,10 @@
       "lastSuccess": "Dernier contact réussi : {{value}}",
       "lastSuccessNever": "Dernier contact réussi : jamais",
       "lastAttemptFailed": "Dernière tentative : {{value}} – échec : {{error}}",
-      "label": "Connecteur We.Publish",
       "outageTitle": "Le connecteur We.Publish ne répond pas",
       "outageText": "Aucun contact réussi depuis {{value}}. Les statistiques et les messages ne sont actuellement pas échangés avec We.Publish.",
-      "outageTextNever": "Il n’y a jamais eu de contact réussi. Veuillez vérifier l’URL et les accès du connecteur."
+      "outageTextNever": "Il n’y a jamais eu de contact réussi. Veuillez vérifier l’URL et les accès du connecteur.",
+      "short": "Connecteur"
     },
     "oneMessages": {
       "header": "Messages de l’équipe We.Publish",
@@ -1022,6 +1044,8 @@
       "uniqueField": "Cette valeur est déjà utilisée ({{field}}).",
       "inUse": "Cette entrée est encore utilisée et ne peut donc pas être supprimée.",
       "forbidden": "Vous n’avez pas l’autorisation pour cette action.",
+      "grantsPermissionsNotHeld": "Vous ne pouvez pas accorder des droits que vous n’avez pas vous-même.",
+      "holdsPermissionsNotHeld": "Ce compte ou ce rôle a des droits que vous n’avez pas vous-même. Vous ne pouvez donc pas le modifier.",
       "network": "Pas de connexion au serveur. Vérifiez votre connexion Internet et réessayez.",
       "unexpected": "Une erreur est survenue. Réessayez – si le problème persiste, contactez le support."
     },
@@ -1170,10 +1194,12 @@
         }
       },
       "collab": {
+        "changedBy": "{{names}} a modifié ce champ depuis le dernier enregistrement",
         "editing": "{{names}} modifie ce champ",
         "more": "Afficher {{count}} de plus",
         "present": "Modifient aussi : {{names}}",
-        "unavailable": "Collaboration en direct indisponible"
+        "unavailable": "Collaboration en direct indisponible",
+        "unsaved": "Modifications non enregistrées de {{names}}"
       }
     },
     "errorMessages": {
@@ -5882,6 +5908,7 @@
         "filterBySession": "Filtrer par cette session",
         "tokenActor": "Jeton API : {{name}}",
         "tokenActorOnBehalf": "Clé API : {{name}} · {{user}}",
+        "coEditedActor": "{{actor}}, avec {{coEditors}}",
         "impersonatedActor": "{{impersonator}} en tant que {{actor}}",
         "unknownActor": "Inconnu",
         "notSupported": "Cette installation ne tient pas de journal d’audit. Les entrées apparaîtront une fois la migration appliquée.",

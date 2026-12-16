@@ -8,10 +8,7 @@ import {
 
 import { useRestrictedSession } from '../lib/restricted-session';
 
-/**
- * The pages a restricted session may stay on, as the router names them
- * (`fullPath` of the matched route, so `/code/$code` and not the address).
- */
+// Route `fullPath`s, not addresses.
 export const RESTRICTED_SESSION_ALLOWED_PATHS = [
   '/welcome',
   '/confirm-email',
@@ -28,11 +25,6 @@ type RestrictedSessionRedirectProps = PropsWithChildren<{
   allowedPaths?: string[];
 }>;
 
-/**
- * `withRestrictedSessionRedirect` from `@wepublish/utils/website/next` for
- * TanStack Start: a session opened by a personal login code is kept on the
- * welcome page until its steps are done.
- */
 export const RestrictedSessionRedirect = ({
   children,
   redirectTo = '/welcome',

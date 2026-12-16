@@ -55,6 +55,15 @@ describe('Page', () => {
     expect(document.querySelector('title')).toHaveTextContent('Page SEO title');
   });
 
+  it('keeps the SEO out of the page element so first-child rules hit the first block', () => {
+    renderPage(page);
+
+    const wrapper = document.querySelector('article') as HTMLElement;
+
+    expect(wrapper.querySelector('script')).toBeNull();
+    expect(wrapper.firstElementChild).toHaveTextContent('Page title');
+  });
+
   it('tells the reader the page is not available when it could not be loaded', () => {
     renderPage(null, { error: new Error('Page not found') });
 

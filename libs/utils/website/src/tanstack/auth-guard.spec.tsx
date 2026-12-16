@@ -45,6 +45,14 @@ describe('withAuthGuard', () => {
     );
   });
 
+  it('sends a visitor to the login once, however often the page re-renders while it loads', () => {
+    const { rerender } = render(<Guarded />);
+    rerender(<Guarded />);
+    rerender(<Guarded />);
+
+    expect(navigate).toHaveBeenCalledTimes(1);
+  });
+
   // The cookie outlives the visit: a token or login code in the address must
   // not be kept in it.
   it('does not remember tokens from the address', () => {

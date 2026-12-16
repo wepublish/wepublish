@@ -9,12 +9,13 @@ import {
   ListItemText,
   Popover,
   Tooltip,
+  Typography,
 } from '@mui/material';
 import { initialsOf } from '@wepublish/ui/editor';
 import { type MouseEvent, useContext, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { CollabContext, usePeers } from './collab-context';
+import { CollabContext, useChanges, usePeers } from './collab-context';
 import { peerColor } from './peer-color';
 import { type Peer, uniquePeers } from './presence-store';
 
@@ -49,6 +50,10 @@ export function PresenceAvatars() {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const collab = useContext(CollabContext);
   const peers = uniquePeers(usePeers());
+  const { names, self } = useChanges();
+  const unsaved = [...names]
+    .filter(([id]) => id !== self)
+    .map(([, name]) => name);
   const { t } = useTranslation();
 
   if (collab === null) {
@@ -67,7 +72,7 @@ export function PresenceAvatars() {
     );
   }
 
-  if (peers.length === 0) {
+  if (peers.length === 0 && unsaved.length === 0) {
     return null;
   }
 
@@ -75,37 +80,48 @@ export function PresenceAvatars() {
 
   return (
     <>
-      <AvatarGroup
-        max={MAX_AVATARS}
-        role="group"
-        aria-label={t('form.collab.present', {
-          names: peers.map(peer => peer.name).join(', '),
-        })}
-        slots={{ surplus: SurplusButton }}
-        slotProps={{
-          surplus: {
-            'aria-label': t('form.collab.more', { count: hidden.length }),
-            'aria-haspopup': 'true',
-            'aria-expanded': anchor !== null,
-            onClick: (event: MouseEvent<HTMLElement>) =>
-              setAnchor(event.currentTarget),
-            sx: { zIndex: MAX_AVATARS, cursor: 'pointer', p: 0 },
-          },
-        }}
-        sx={{ '& .MuiAvatar-root': { width: 28, height: 28, fontSize: 12 } }}
-      >
-        {peers.map((peer, index) => (
-          <Tooltip
-            key={peer.id}
-            title={peer.name}
-          >
-            <PeerAvatar
-              peer={peer}
-              layer={index}
-            />
-          </Tooltip>
-        ))}
-      </AvatarGroup>
+      {unsaved.length === 0 ? null : (
+        <Typography
+          component="span"
+          variant="caption"
+          color="text.secondary"
+        >
+          {t('form.collab.unsaved', { names: unsaved.join(', ') })}
+        </Typography>
+      )}
+      {peers.length === 0 ? null : (
+        <AvatarGroup
+          max={MAX_AVATARS}
+          role="group"
+          aria-label={t('form.collab.present', {
+            names: peers.map(peer => peer.name).join(', '),
+          })}
+          slots={{ surplus: SurplusButton }}
+          slotProps={{
+            surplus: {
+              'aria-label': t('form.collab.more', { count: hidden.length }),
+              'aria-haspopup': 'true',
+              'aria-expanded': anchor !== null,
+              onClick: (event: MouseEvent<HTMLElement>) =>
+                setAnchor(event.currentTarget),
+              sx: { zIndex: MAX_AVATARS, cursor: 'pointer', p: 0 },
+            },
+          }}
+          sx={{ '& .MuiAvatar-root': { width: 28, height: 28, fontSize: 12 } }}
+        >
+          {peers.map((peer, index) => (
+            <Tooltip
+              key={peer.id}
+              title={peer.name}
+            >
+              <PeerAvatar
+                peer={peer}
+                layer={index}
+              />
+            </Tooltip>
+          ))}
+        </AvatarGroup>
+      )}
       <Popover
         open={anchor !== null}
         anchorEl={anchor}

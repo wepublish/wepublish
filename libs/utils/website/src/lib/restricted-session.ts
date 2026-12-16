@@ -3,15 +3,7 @@ import { useUser } from '@wepublish/authentication/website';
 import { SessionInfoDocument } from '@wepublish/website/api';
 import { useEffect } from 'react';
 
-/**
- * Whether the reader's session is a restricted one: opened by a personal
- * login code and not yet past the welcome steps. Asked again when the window
- * gets the focus back, because the steps may be finished in another tab (the
- * confirmation link in the mail opens one).
- *
- * Shared by the Next and the TanStack redirect, which only differ in how they
- * read the current page and navigate.
- */
+// Refetched on focus: the confirmation link in the mail finishes the steps in another tab.
 export const useRestrictedSession = (): boolean => {
   const { hasUser } = useUser();
   const { data, refetch } = useQuery(SessionInfoDocument, {

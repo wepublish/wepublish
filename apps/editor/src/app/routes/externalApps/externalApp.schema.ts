@@ -24,6 +24,7 @@ export const externalAppSchema = z.object({
   apiTokenId: z.string().meta({
     label: 'externalAppForm.apiKey',
     helperText: 'externalAppForm.apiKeyHelp',
+    secret: false,
   }),
 });
 

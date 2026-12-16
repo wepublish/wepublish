@@ -13,6 +13,7 @@ import { richtextSchema } from '@wepublish/richtext/editor';
 import { simpleDiffString, simpleDiffStringWithCursor } from 'lib0/diff';
 import { get, type FieldValues, type UseFormReturn } from 'react-hook-form';
 import * as Y from 'yjs';
+import { forgetChanges } from './attribution';
 import type { LeafRegistry, SharedType } from './collab-context';
 import { decodeDraft, encodeDraft } from './draft-codec';
 import { normalizeRich, readRich, sameRichText } from './rich-value';
@@ -507,6 +508,7 @@ export function bindDraft({
           }
         }
 
+        forgetChanges(doc);
         meta.set('saved', { rev, by: doc.clientID });
       }, LOCAL);
       void refresh();

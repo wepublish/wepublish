@@ -31,6 +31,21 @@ describe('confirmEmailRoute', () => {
     );
   });
 
+  // createConfirmEmailPage (Next) answers 302, TanStack's default is 307.
+  it('redirects a visit without a token with a 302', () => {
+    let thrown: unknown;
+
+    try {
+      route.beforeLoad({ search: {} });
+    } catch (error) {
+      thrown = error;
+    }
+
+    expect(
+      (thrown as { options: { statusCode?: number } }).options.statusCode
+    ).toBe(302);
+  });
+
   // The router reads `?token=123456` as a number before the schema sees it.
   it('takes a token that is all digits', () => {
     expect(route.validateSearch.parse({ token: 123456 })).toEqual({
@@ -43,6 +58,11 @@ describe('confirmEmailRoute', () => {
     expect(() =>
       route.beforeLoad({ search: { token: 'confirm-token' } })
     ).not.toThrow();
+  });
+
+  // The page drops the token from the address once it has it, as Next's shallow replace did.
+  it('keeps the page when it drops the token from the address itself', () => {
+    expect(() => route.beforeLoad({ search: {}, cause: 'stay' })).not.toThrow();
   });
 });
 
@@ -58,9 +78,9 @@ describe('profileRoute', () => {
   // `/profile?emailConfirmed=1` is where the confirm-email page sends the
   // reader, and the router hands the `1` over as a number.
   it('takes the note as the router reads it from the address', () => {
-    expect(profileRoute().validateSearch.parse({ emailConfirmed: 1 })).toEqual(
-      { emailConfirmed: 1 }
-    );
+    expect(profileRoute().validateSearch.parse({ emailConfirmed: 1 })).toEqual({
+      emailConfirmed: 1,
+    });
   });
 });
 

@@ -1,7 +1,7 @@
-describe('@wepublish/tenant/onlinereports', () => {
-  it('can be imported through its entry point', async () => {
-    const lib = await import('./index');
+import * as lib from './index';
 
+describe('@wepublish/tenant/onlinereports', () => {
+  it('can be imported through its entry point', () => {
     expect(lib.onlinereportsTenant.id).toBe('onlinereports');
     expect(lib.onlinereportsTheme).toBeDefined();
     expect(lib.AdsProvider).toBeDefined();

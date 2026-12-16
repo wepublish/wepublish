@@ -395,7 +395,7 @@ export function SubscriptionEditForm({
     : null;
   const subscription = useEditForm(subscriptionView, {
     title: 'userSubscriptionEdit.editTitle',
-    collab: { resource: 'subscription', id },
+    collab: false,
     subtitle:
       deactivation === null && imported === null ?
         undefined

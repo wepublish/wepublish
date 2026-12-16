@@ -99,11 +99,14 @@ export const confirmEmailRoute = (options: ConfirmEmailPageOptions = {}) => {
     validateSearch: z.object({ token: searchValueSchema.optional() }),
     beforeLoad: ({
       search,
+      cause,
     }: {
       search: { token?: string | number | boolean };
+      cause?: 'preload' | 'enter' | 'stay';
     }) => {
-      if (search.token == null || search.token === '') {
-        throw redirect({ href: loginPath });
+      // 'stay': the page dropped the token from the address itself, which Next's shallow replace never re-checked.
+      if (cause !== 'stay' && (search.token == null || search.token === '')) {
+        throw redirect({ href: loginPath, statusCode: 302 });
       }
     },
     component: createConfirmEmailPage({ ...options, loginPath }),
@@ -220,29 +223,15 @@ export const loginRouteLoader = async ({
   return { sessionToken };
 };
 
-/**
- * `pages/code/[code].tsx`: the personal login link from a letter or a mail.
- * Loads nothing and redeems nothing: the page asks the reader to log in and
- * redeems the code on their click, in the browser, then moves on to `next`. A
- * code that needs another step (TOTP, challenge) is finished on the login
- * page.
- *
- * The address carries the code: keep `/code/` `no-store` and `no-referrer`.
- */
+// The address carries the code: keep `/code/` `no-store` and `no-referrer`.
 export const loginCodeRoute = (options: LoginCodePageOptions = {}) => ({
   component: createLoginCodePage(options),
 });
 
-/**
- * `pages/welcome.tsx`: the steps after a personal login link (confirm the
- * email address, set a password). Behind the auth guard and the reader's own:
- * keep `/welcome` `no-store`.
- */
+// The reader's own page: keep `/welcome` `no-store`.
 export const welcomeRoute = (options: WelcomePageOptions = {}) => ({
   validateSearch: z.object({
-    // Set by the confirm-email page once the address is in place.
     emailConfirmed: searchValueSchema.optional(),
-    // Where the reader came from (`purl` for the personal login link).
     src: z.string().optional(),
   }),
   loader: async ({
@@ -265,10 +254,7 @@ export const loginSearchSchema = jwtSearchSchema.extend({
   mail: z.string().optional(),
   requirePassword: z.coerce.boolean().optional(),
   error: z.string().optional(),
-  // Set by the personal login link (`loginCodeRoute`) when the code alone is
-  // not enough: the form asks for the second step and redeems the code.
-  // Taken as the router reads them, see `searchValueSchema`: the login form
-  // looks for exactly `totpRequired=1` in the address.
+  // Set by `loginCodeRoute` when the code needs a second step.
   loginCode: searchValueSchema.optional(),
   totpRequired: searchValueSchema.optional(),
   challenge: searchValueSchema.optional(),

@@ -357,4 +357,8 @@ Pinned by `libs/print-issue/editor/src/lib/print-issue-list-view.spec.tsx`
 Collaborative forms sync every leaf of the form's zod schema to everyone in the
 room. `formLeafPaths` skips only paths marked `.meta({ secret: true })`, so a
 new password or API-key field without it is broadcast in plain text to every
-peer's browser. Grep `SecretField|type: 'password'` when adding one.
+peer's browser. A field whose name contains password, secret, token, apiKey,
+privateKey or credential makes `formLeafPaths` throw until it says
+`secret: true` or `secret: false`; `apps/editor/src/app/routes/form-schemas.spec.ts`
+runs it over every `*.schema.ts` of the editor and its libs, so CI catches it
+before a form does.

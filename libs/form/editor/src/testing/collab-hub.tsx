@@ -109,6 +109,7 @@ export function createCollabHub(): CollabHub {
       return {
         awareness,
         synced,
+        self: () => user,
         destroy: () => {
           doc.off('update', onUpdate);
           awareness.off('update', onAwareness);
