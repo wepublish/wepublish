@@ -16,7 +16,12 @@ const apiKey: ApiTokenSession = {
 
 describe('UserResolver called with an api key', () => {
   it('has no account of its own to update', async () => {
-    const resolver = new UserResolver({} as any, {} as any, {} as any);
+    const resolver = new UserResolver(
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any
+    );
 
     await expect(async () =>
       resolver.updateCurrentUser({} as any, apiKey)

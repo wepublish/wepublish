@@ -1,7 +1,6 @@
 import { SitemapPageFragment } from '@wepublish/website/api';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 
+import { REDIRECT_RULES, resolveRedirect } from './redirects';
 import { sitemapConfig } from './sitemap';
 
 const page = (slug: string): SitemapPageFragment => ({
@@ -13,27 +12,36 @@ const page = (slug: string): SitemapPageFragment => ({
   latest: { __typename: 'PageRevision', publishedAt: null },
 });
 
-// Every `source: '/slug'` redirect in next.config.js
+// Every single-segment redirect source in redirects.ts, e.g. /^\/spende$/i
 const redirectedSlugs = () =>
-  [
-    ...readFileSync(join(__dirname, '..', 'next.config.js'), 'utf8').matchAll(
-      /source:\s*'\/([^'/]+)'/g
-    ),
-  ].map(([, slug]) => slug);
+  REDIRECT_RULES.map(
+    ([pattern]) => /^\^\\\/([\w-]+)\$$/.exec(pattern.source)?.[1]
+  ).filter((slug): slug is string => !!slug);
 
 describe('bajour sitemap', () => {
-  it('leaves out the pages next.config.js redirects elsewhere', () => {
+  it('leaves out the pages redirects.ts sends elsewhere', () => {
     const slugs = redirectedSlugs();
 
     expect(slugs).toEqual(
-      expect.arrayContaining(['spende', 'unterstuetzen', 'member-uebersicht'])
+      expect.arrayContaining([
+        'home',
+        'spende',
+        'unterstuetzen',
+        'member-uebersicht',
+        'goenner-uebersicht',
+      ])
     );
     for (const slug of slugs) {
+      expect(resolveRedirect(`/${slug}`, '')).not.toBeNull();
       expect(sitemapConfig.filterPage?.(page(slug))).toBe(false);
     }
   });
 
   it('keeps every other page', () => {
     expect(sitemapConfig.filterPage?.(page('impressum'))).toBe(true);
+  });
+
+  it('lists its chunks where the TanStack routes serve them', () => {
+    expect(sitemapConfig.sitemapPath).toBe('/sitemap');
   });
 });

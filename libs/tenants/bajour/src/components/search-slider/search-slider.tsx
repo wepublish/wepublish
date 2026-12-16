@@ -16,16 +16,18 @@ import {
   SlimArticleFragment,
   SortOrder,
 } from '@wepublish/website/api';
-import { useWebsiteBuilder } from '@wepublish/website/builder';
+import {
+  BuilderRouterContext,
+  useWebsiteBuilder,
+} from '@wepublish/website/builder';
 import { format } from 'date-fns';
 import {
   KeenSliderInstance,
   TrackDetails,
   useKeenSlider,
 } from 'keen-slider/react';
-import { useRouter } from 'next/router';
 import { descend, eqBy, sortWith, uniqWith } from 'ramda';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { MdChevronLeft, MdChevronRight } from 'react-icons/md';
 import { useDebounceCallback } from 'usehooks-ts';
 
@@ -289,7 +291,7 @@ export function SearchSlider(props: SearchSliderProps) {
     elements: { Image, H5, Button },
   } = useWebsiteBuilder();
 
-  const router = useRouter();
+  const router = useContext(BuilderRouterContext);
 
   const [currentSlide, setCurrentSlide] = useState(0);
   const [slidesDetails, setSlidesDetails] = useState<TrackDetails['slides']>();
@@ -471,16 +473,11 @@ export function SearchSlider(props: SearchSliderProps) {
       return;
     }
 
-    // router must be ready
-    if (!router.isReady) {
-      return;
-    }
-
     // add like, if userAction in query is set to like
     if (router.query?.userAction === 'like') {
       handleLike(true);
     }
-  }, [router.isReady, router.query, mainArticle, handleLike]);
+  }, [router.query, mainArticle, handleLike]);
 
   // generate an upper and lower part of the title
   const title = useMemo(() => {

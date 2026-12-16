@@ -44,7 +44,7 @@ Key variables for local development (set via `.env` or docker-compose):
 | `JWT_SECRET_KEY` | `ThisIsSuperSecret` | JWT signing key |
 | `API_URL` | `http://localhost:4000` | Backend API URL |
 | `MEDIA_SERVER_URL` | `http://localhost:4100` | Public media URL |
-| `COLLAB_URL` | unset; the editor dev server falls back to `ws://localhost:4300/local` | Public collab websocket URL including the tenant (`wss://<collab host>/<tenant>`). A deployed editor without it does not collaborate |
+| `COLLAB_URL` | unset; the editor dev server falls back to `ws://localhost:4300/local` | Public collab websocket base URL (`wss://<collab host>`). The editor server appends the lowercased `APP_NAME` as tenant; a URL already ending in it is kept. Without it, or without a slug `APP_NAME`, a deployed editor does not collaborate |
 | `PORT` (collab) | `4300` | Collab listen port. Collab reads `API_URL` as a template: `{tenant}` is replaced by the path's tenant (`http://{tenant}-app-wepublish-api`); without it every tenant uses that URL. Missing or non-http(s) fails boot |
 | `MEDIA_SERVER_TOKEN` | `secret` | Media server auth token |
 | `S3_ACCESS_KEY` / `S3_SECRET_KEY` | from `.env` | MinIO credentials |

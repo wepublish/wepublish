@@ -1,4 +1,9 @@
-import { ApolloClient, NormalizedCacheObject } from '@apollo/client';
+import {
+  ApolloClient,
+  CombinedGraphQLErrors,
+  NormalizedCacheObject,
+} from '@apollo/client';
+import { redirect } from '@tanstack/react-router';
 import {
   deleteCookie,
   getCookie,
@@ -16,7 +21,11 @@ import {
 
 import { getApiUrl } from '../lib/api-url';
 import { ssrAuthLink } from '../lib/auth-link';
-import { contentCacheHeaders } from './content-cache-control';
+import { EXPIRED_JWT_MESSAGE } from '../lib/with-jwt-handler';
+import {
+  contentCacheHeaders,
+  ERROR_CACHE_HEADERS,
+} from './content-cache-control';
 import { createRouterApolloClient, SerializedApolloState } from './apollo';
 
 /**
@@ -154,7 +163,8 @@ export const extractCache = (client: ApolloClient): SerializedApolloState =>
   client.extract() as NormalizedCacheObject as SerializedApolloState;
 
 /**
- * Port of `handleJwtLogin`. Returns the minted session, or `null`.
+ * Port of `handleJwtLogin`. Returns the minted session, or `null`; a token
+ * the API refuses redirects to the login with an error, as the Next one did.
  * TOTP-protected accounts fall through to the client-side `withJwtHandler`,
  * same as before.
  */
@@ -167,14 +177,24 @@ export const handleJwtLogin = async (
     return null;
   }
 
-  const { data, error } = await client.mutate({
-    mutation: LoginWithJwtDocument,
-    variables: { jwt },
-    errorPolicy: 'all',
-  });
+  const { data, error } = await client
+    .mutate({
+      mutation: LoginWithJwtDocument,
+      variables: { jwt },
+      errorPolicy: 'all',
+    })
+    .catch(() => redirectToLoginWithError());
 
   if (error || !data?.createSessionWithJWT) {
-    return null;
+    const totpRequired =
+      CombinedGraphQLErrors.is(error) &&
+      error.errors.some(({ message }) => message?.includes('TOTP_REQUIRED'));
+
+    if (totpRequired) {
+      return null;
+    }
+
+    return redirectToLoginWithError();
   }
 
   const session = {
@@ -193,6 +213,14 @@ export const handleJwtLogin = async (
   });
 
   return session;
+};
+
+const redirectToLoginWithError = (): never => {
+  throw redirect({
+    href: `/login?error=${encodeURIComponent(EXPIRED_JWT_MESSAGE)}`,
+    statusCode: 302,
+    headers: { 'cache-control': 'no-store' },
+  });
 };
 
 /** Absolute site URL for the feed and sitemap server routes. */
@@ -253,9 +281,15 @@ export const runContentQueries = async (
   const result = await run(client);
   const { content, errors } = toContent(result);
 
-  for (const [name, value] of Object.entries(
-    contentCacheHeaders(content, errors)
-  )) {
+  // `null` is a loader that found nothing (`prefetchTag`): a 404, never
+  // stored. A query result with no content keeps its window — the editor
+  // preview needs an unpublished page answered, see gotchas-website.md.
+  const headers =
+    result === null ? ERROR_CACHE_HEADERS : (
+      contentCacheHeaders(content, errors)
+    );
+
+  for (const [name, value] of Object.entries(headers)) {
     setResponseHeader(name, value);
   }
 

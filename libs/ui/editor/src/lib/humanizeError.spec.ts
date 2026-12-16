@@ -70,6 +70,13 @@ describe('humanizeError', () => {
     ).toBe('errors.forbidden');
   });
 
+  it.each([
+    ['GRANTS_PERMISSIONS_NOT_HELD', 'errors.grantsPermissionsNotHeld'],
+    ['HOLDS_PERMISSIONS_NOT_HELD', 'errors.holdsPermissionsNotHeld'],
+  ])('says why %s was refused', (code, key) => {
+    expect(humanizeError(graphQLError(code, 'FORBIDDEN'), t)).toBe(key);
+  });
+
   it('reports a missing connection to the server', () => {
     expect(humanizeError(new TypeError('Failed to fetch'), t)).toBe(
       'errors.network'

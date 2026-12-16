@@ -71,8 +71,4 @@ export const twoColumnContentStyles = (theme: Theme) => css`
     line-height: 1rem;
     font-weight: 700;
   }
-
-  & :is(${SidebarContentWrapper}) + * {
-    margin-top: ${theme.spacing(-3)};
-  }
 `;

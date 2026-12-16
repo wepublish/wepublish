@@ -4,6 +4,7 @@ paths:
   - "Dockerfile"
   - "docker-compose.yml"
   - ".github/**"
+  - "tools/ci/**"
   - "apps/*/package.json"
   - "pnpm-workspace.yaml"
   - "helm/**"
@@ -26,6 +27,34 @@ paths:
 - **GitHub Actions** for all build, test, and deployment pipelines
 - Review environments deployed per PR
 - Docker images pushed to GitHub Container Registry (GHCR)
+- **Auto review** (`auto-review.yml`): Claude reviews a PR to `master` from a
+  branch in this repo once someone turns on auto-merge, and again on each push
+  while it stays on; earlier pushes cost no tokens. It keeps one comment up to
+  date, with a fix for each problem, and approves only if
+  [tools/ci/low-risk.js](../../tools/ci/low-risk.js) finds no sensitive path or
+  code **and** Claude calls the change low risk (looks, wording, translations,
+  or tests that lose no check) and fine. GitHub's auto-merge then merges. What
+  the script stops gets `/code-review` on Opus, bugs and security in one run,
+  with a "Look here first" list for the reviewer, and a lookup of the packages
+  the PR adds in GitHub's vulnerability database. The rest gets a short review
+  on Sonnet. [REVIEW.md](../../REVIEW.md) holds the review and security rules;
+  the job, `/code-review` and Claude Ship's Code Review all read `master`'s copy
+  only. Ship runs outside this repo, when someone comments `@claude review`; the
+  job waits for a Ship review that is running and counts it in the grade, but
+  does not need one. `claude.yml` ignores Ship's own comment commands on pull
+  requests. The
+  `code_review` step has `Bash` to read the change with `git show`, so keep its
+  `--permission-mode default` and `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`: the
+  action's own default lets Claude run other commands.
+  The grade (A+ to F) is computed from the worst problem's severity,
+  security included, and does not decide the approval. Approving needs the repo
+  variable `AUTO_APPROVE=true`. A run that does not approve dismisses the job's
+  earlier approvals, but only once it ends: keep the variable off unless branch
+  protection dismisses stale approvals, or an approval outlives the next push
+  until then. It runs on
+  `pull_request_target` from `master`'s copy: never check out or run the PR's
+  code there, and never give the `review` job write access. Specs:
+  `pnpm nx test ci-scripts`.
 
 ## Containerization
 
@@ -65,9 +94,12 @@ deleted after each deploy.
 
 The websocket server for collaborative form editing, **one per environment,
 shared by all tenants** (chart `helm/charts/wepublish-collab`, image
-`ghcr.io/wepublish/collab:master`, built on master only). It has no database:
-it authenticates every connection (and rechecks every 60 s) by calling the
-tenant's API GraphQL with the client's token. Its config is `API_URL`, a
+`ghcr.io/wepublish/collab:master`, built on master only). It has no database
+and never sees a session token: the editor asks its API for a two-minute ticket
+(`createCollabTicket(room)`, an EdDSA JWT with `aud: collab`, the room, the
+user's name and `tenant`, the API's lowercased `APP_NAME`; without a valid
+`APP_NAME` the API signs none) and collab checks it against the tenant's `/.well-known/jwks.json`
+(cached 10 min). Its config is `API_URL`, a
 template whose `{tenant}` is replaced by the path's tenant (e.g.
 `http://{tenant}-app-wepublish-api`, no `/v1`), plus the Sentry vars; missing or
 non-http(s) fails boot. There is no tenant list: the segment must match
@@ -76,14 +108,21 @@ a host that does not resolve closes the socket with 4404. A new tenant needs no
 collab change.
 
 The server listens at `/<tenant>/v1/collab?room=<resource>[:<id>]`. Each app's
-`COLLAB_URL` (in the `wepublish` chart's `deployment.env`, reaching the browser
-as `collabURL`) is `wss://<collab host>/<tenant>`. Rooms, and the per-user and
-per-tenant limits, are keyed by tenant.
+`COLLAB_URL` (in the `wepublish` chart's `deployment.env`) is the base
+`wss://<collab host>`; the editor appends `APP_NAME` (= `${app_name}`, the
+folder name in `application-configuration`) and hands the browser
+`wss://<collab host>/<tenant>` as `collabURL`. A value that already ends in the
+tenant still works, so the Terraform template needs one value per environment.
+Rooms, and the per-user and per-tenant limits, are keyed by tenant.
+`?room=online` (ticket needs only `CanLoginEditor`) is the sidebar's presence
+socket, one per editor tab; see [gotchas-collab.md](gotchas-collab.md).
 
-**Exactly one pod.** Rooms live in memory, so two pods would split a room
+**Exactly one pod.** Rooms (who is connected) live in memory, so two pods would split a room
 without any error. The chart hard-codes `replicas: 1` with a `Recreate`
 strategy (a rolling update would briefly run two); scaling out needs a shared
 transport first. A deploy drops every connection, and the clients reconnect.
+The pod runs with a read-only root filesystem and no service account token:
+collab must not write to disk.
 
 **Idle timeouts.** The chart's `Ingress` gets ingress-nginx
 `proxy-read-timeout`/`proxy-send-timeout` of 3600 s (the default 60 s would cut

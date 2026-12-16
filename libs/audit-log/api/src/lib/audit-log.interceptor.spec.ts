@@ -3,6 +3,7 @@ import { Reflector } from '@nestjs/core';
 import { AuditLogAction, AuditLogActorType, User } from '@prisma/client';
 import { AuthSessionType, UserSession } from '@wepublish/authentication/api';
 import { PERMISSIONS_METADATA_KEY } from '@wepublish/permissions/api';
+import { COLLAB_CO_EDITORS_HEADER } from '@wepublish/permissions';
 import { firstValueFrom, of, throwError } from 'rxjs';
 import { AUDIT_LOG_METADATA_KEY } from './audit-log.decorator';
 import { AuditLogInterceptor, describeActor } from './audit-log.interceptor';
@@ -33,6 +34,7 @@ type ContextOverrides = {
   args?: unknown;
   session?: unknown;
   type?: string;
+  headers?: Record<string, string>;
 };
 
 const createContext = ({
@@ -41,6 +43,7 @@ const createContext = ({
   args = { id: 'article-1' },
   session = userSession,
   type = 'graphql',
+  headers = {},
 }: ContextOverrides = {}) =>
   ({
     getType: () => type,
@@ -49,7 +52,7 @@ const createContext = ({
     getArgs: () => [
       undefined,
       args,
-      { req: { user: session } },
+      { req: { user: session, headers } },
       { operation: { operation }, fieldName },
     ],
   }) as unknown as ExecutionContext;
@@ -181,8 +184,67 @@ describe('AuditLogInterceptor', () => {
         userId: 'user-1',
         sessionId: 'session-1',
         success: true,
+      }),
+      []
+    );
+  });
+
+  const CO_EDITOR = '019b2c3d-4e5f-7a8b-9c0d-1e2f3a4b5c6d';
+  const OTHER_CO_EDITOR = '019b2c3d-4e5f-7a8b-9c0d-1e2f3a4b5c6e';
+
+  it('passes on the co-editors the editor names for a collaborative save', async () => {
+    await run(
+      createContext({
+        headers: {
+          [COLLAB_CO_EDITORS_HEADER]: `${CO_EDITOR}, ${OTHER_CO_EDITOR},${CO_EDITOR}`,
+        },
       })
     );
+
+    expect(auditLogService.record).toHaveBeenCalledWith(
+      expect.objectContaining({ mutation: 'updateArticle' }),
+      [CO_EDITOR, OTHER_CO_EDITOR]
+    );
+  });
+
+  it('drops co-editor ids that are no ids, the actor itself, and any beyond fifty', async () => {
+    const many = Array.from(
+      { length: 60 },
+      (_, i) => `019b2c3d-4e5f-7a8b-9c0d-${String(i).padStart(12, '0')}`
+    );
+
+    await run(
+      createContext({
+        session: {
+          ...userSession,
+          user: { ...user, id: CO_EDITOR },
+        },
+        headers: {
+          [COLLAB_CO_EDITORS_HEADER]: [
+            CO_EDITOR,
+            'not-an-id',
+            "x' OR 1=1",
+            ...many,
+          ].join(','),
+        },
+      })
+    );
+
+    expect(auditLogService.record).toHaveBeenCalledWith(
+      expect.anything(),
+      many.slice(0, 50)
+    );
+  });
+
+  it('takes no co-editors from a token', async () => {
+    await run(
+      createContext({
+        session: { ...userSession, type: AuthSessionType.Token, name: 'peer' },
+        headers: { [COLLAB_CO_EDITORS_HEADER]: CO_EDITOR },
+      })
+    );
+
+    expect(auditLogService.record).toHaveBeenCalledWith(expect.anything(), []);
   });
 
   it('does not record a mutation without permission metadata', async () => {
@@ -232,7 +294,8 @@ describe('AuditLogInterceptor', () => {
       expect.objectContaining({
         entity: 'Paywall',
         action: AuditLogAction.delete,
-      })
+      }),
+      []
     );
   });
 
@@ -245,7 +308,8 @@ describe('AuditLogInterceptor', () => {
       expect.objectContaining({
         action: AuditLogAction.create,
         recordId: 'new-article',
-      })
+      }),
+      []
     );
   });
 
@@ -261,7 +325,8 @@ describe('AuditLogInterceptor', () => {
         mutation: 'updateArticle',
         success: false,
         errorMessage: 'not allowed',
-      })
+      }),
+      []
     );
   });
 

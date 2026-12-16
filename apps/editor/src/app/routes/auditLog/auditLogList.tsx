@@ -216,6 +216,13 @@ function AuditLogList() {
       });
     }
 
+    if (entry.coEditors.length > 0) {
+      return t('auditLogList.overview.coEditedActor', {
+        actor,
+        coEditors: entry.coEditors.join(', '),
+      });
+    }
+
     return actor;
   };
 

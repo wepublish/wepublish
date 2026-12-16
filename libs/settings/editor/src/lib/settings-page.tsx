@@ -69,7 +69,7 @@ export function SettingsForm() {
     printExport ? settingsViewWithPrintExport : settingsView,
     {
       title: 'settingList.settings',
-      collab: { resource: 'settings' },
+      collab: false,
       writePermissions: updatePermissions,
       fields,
       confirm: {

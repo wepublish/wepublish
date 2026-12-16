@@ -144,6 +144,7 @@ import {
 } from '@wepublish/permissions';
 import {
   ClickMenu,
+  CollabStatus,
   CommandPaletteTrigger,
   ConfirmActionModal,
   FeatureControl,
@@ -152,6 +153,7 @@ import {
   SidebarNav,
   SidebarNavItem,
   SidebarNavMenu,
+  StatusRow,
   Version,
 } from '@wepublish/ui/editor';
 import { de, enUS, fr } from 'date-fns/locale';
@@ -231,6 +233,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { ImpersonationBar } from './impersonationBar';
 import { ColorModePreference, useColorMode } from './colorMode';
 import { useMobileNavigation } from './mobileNavigation';
+import { areaOf } from './onlineArea';
 import { useSidebarMenu } from './sidebarMenu';
 import { Logo } from './ui/logo';
 import { NavIconButton as IconButton } from './ui/navIconButton';
@@ -1770,7 +1773,10 @@ export function Base({ children }: BaseProps) {
             )}
           </Footer>
 
-          <Version />
+          <StatusRow>
+            <Version />
+            <CollabStatus area={areaOf(pathname)} />
+          </StatusRow>
         </Sidebar>
         <ChildrenContainer
           ref={mainRef}
