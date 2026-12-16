@@ -195,9 +195,17 @@ then 2 and 3 after two client-side navigations, with the `<script>` tags
 piling up in `<head>`. Being identical across routes does not help — the tag
 is re-rendered per match.
 
-So analytics initialisers (`gtag('config')`, the GTM IIFE, the Plausible
+So analytics initialisers (`gtag('config')`, the GTM init push, the Plausible
 shim) stay in the `Analytics` component. They are not idempotent, and moving
 them would double-fire them on every navigation.
+
+They run during HTML parsing, before hydration, so none of them may touch the
+DOM. The classic GTM IIFE inserts `gtm.js` before the first `<script>` — on a
+TanStack page that is an SEO `ld+json` inside React's tree — and every page
+failed hydration (React #418) and re-rendered client-side with doubled head
+tags (hauptstadt, 2026-12). GTM is next/third-parties' shape instead: an
+init push plus `<script async src>`, which React hoists. Piwik's snippet
+(flimmer) still uses `insertBefore`.
 
 For a one-shot bootstrap — `window.PUBLIC_ENV`, `window.WEBSITE_SETTINGS` —
 use `ScriptOnce` from `@tanstack/react-router`. It renders server-side only,
@@ -275,6 +283,20 @@ have caught five of the six. The sixth is the font URL — emotion emits
 must be static asset imports and the proof is
 `grep -r "file://" dist/apps/<tenant>/.output/server` finding nothing.
 
-Only `ganzgraz` and `munotgloeggli` take `settingsTheme`; every other tenant's
+Only `ganzgraz`, `munotgloeggli`, `glocal` and `demo` take `settingsTheme`; every other tenant's
 `createTheme: () => theme` ignores it deliberately, so wiring the prop
 elsewhere is a behaviour change, not a fix.
+
+### ⚠️ MUI 9 silently drops compound override keys and classes
+
+MUI 9 Button resolves only `root`, `<variant>`, `size<Size>`, `colorInherit`,
+`disableElevation`, `fullWidth`, `loading` — `containedSizeLarge`,
+`textPrimary`, `outlinedSecondary` etc. in `styleOverrides` do nothing, and the
+matching classes (`.MuiButton-textSecondary`) are no longer rendered; Tabs'
+`.MuiTabs-flexContainer` is now `.MuiTabs-list`. Most production sites already
+run MUI 9 (measured 2026-12-12: tsri, bajour, wnti, flimmer, reflekt), so these
+dead styles are already gone there — "restoring" them in a migration changes
+the live look. Only hauptstadt's production still showed its Button overrides,
+so its theme has them as `MuiButton.variants`
+(`{ props: { variant: 'outlined', color: 'primary' }, style }`, #3481). Measure
+production before reviving one.
