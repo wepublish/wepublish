@@ -9,6 +9,7 @@ import { toCsv } from './csv/writer';
 import type { ExportResult } from './export/run';
 import type { PrintIssueExportService } from './print-issue-export.service';
 import { DEFAULT_OPTIONS, PrintIssueService } from './print-issue.service';
+import { dbDateToYmd } from './rules/dates';
 
 const NOW = new Date('2026-12-20T10:00:00.000Z');
 const computedAt = new Date('2026-12-20T09:00:00.000Z');
@@ -156,7 +157,10 @@ const makePrisma = () => {
     },
     setting: { findUnique: vi.fn(async () => null) },
     // the subscriptions that start with an issue («Abo-Start»)
-    subscription: { count: vi.fn(async () => 0) },
+    subscription: {
+      count: vi.fn(async () => 0),
+      updateMany: vi.fn(async () => ({ count: 0 })),
+    },
     $transaction: vi.fn(async (run: (tx: unknown) => unknown) => run(prisma)),
   };
 
@@ -511,17 +515,122 @@ describe('PrintIssueService', () => {
       ).not.toHaveProperty('pendingRun');
     });
 
-    it('keeps an issue subscriptions start with', async () => {
+    it('keeps an issue running subscriptions start with', async () => {
       const { service, prisma } = makeService();
       prisma.subscription.count.mockResolvedValue(2 as never);
 
       await expect(service.delete('issue-1')).rejects.toThrow(
         '2 subscriptions start with this issue'
       );
+      // an ended subscription cannot be given another first issue
       expect(prisma.subscription.count).toHaveBeenCalledWith({
-        where: { firstPrintIssueId: 'issue-1' },
+        where: { firstPrintIssueId: 'issue-1', deactivation: null },
       });
       expect(prisma.printIssue.delete).not.toHaveBeenCalled();
+      expect(prisma.subscription.updateMany).not.toHaveBeenCalled();
+    });
+
+    describe('«Abo-Start» of the subscriptions around an issue', () => {
+      const previous = { id: 'issue-0' };
+      // the issue before another in ship order; the overlap check asks too
+      const withPrevious = (
+        prisma: ReturnType<typeof makePrisma>,
+        found: { id: string } | null = previous
+      ) =>
+        prisma.printIssue.findFirst.mockImplementation((async (args: any) =>
+          args?.orderBy ? found : null) as never);
+      const previousOf = (prisma: ReturnType<typeof makePrisma>) =>
+        (prisma.printIssue.findFirst.mock.calls as any[])
+          .map(([args]) => args)
+          .find(args => args?.orderBy);
+
+      it('lets ended subscriptions that start with a deleted issue start after the one before it', async () => {
+        const { service, prisma } = makeService();
+        withPrevious(prisma);
+
+        await service.delete('issue-1');
+
+        expect(previousOf(prisma)).toEqual({
+          where: {
+            OR: [
+              { issueDate: { lt: issue().issueDate } },
+              { issueDate: issue().issueDate, number: { lt: issue().number } },
+            ],
+          },
+          orderBy: [{ issueDate: 'desc' }, { number: 'desc' }],
+          select: { id: true },
+        });
+        expect(prisma.subscription.updateMany).toHaveBeenCalledWith({
+          where: { firstPrintIssueId: 'issue-1' },
+          data: { firstPrintIssueId: 'issue-0', firstPrintIssueAfter: true },
+        });
+        expect(
+          prisma.subscription.updateMany.mock.invocationCallOrder[0]
+        ).toBeLessThan(prisma.printIssue.delete.mock.invocationCallOrder[0]);
+      });
+
+      it('leaves them without a first issue when the deleted one was the first', async () => {
+        const { service, prisma } = makeService();
+        withPrevious(prisma, null);
+
+        await service.delete('issue-1');
+
+        expect(prisma.subscription.updateMany).toHaveBeenCalledWith({
+          where: { firstPrintIssueId: 'issue-1' },
+          data: { firstPrintIssueId: null, firstPrintIssueAfter: false },
+        });
+      });
+
+      // The reader chose the upcoming issue before staff created it.
+      it('starts the subscriptions waiting for the next issue with a new issue', async () => {
+        const { service, prisma } = makeService();
+        withPrevious(prisma);
+
+        const created = await service.create(input() as never);
+
+        expect(prisma.subscription.updateMany).toHaveBeenCalledWith({
+          where: { firstPrintIssueId: 'issue-0', firstPrintIssueAfter: true },
+          data: { firstPrintIssueId: created.id, firstPrintIssueAfter: false },
+        });
+      });
+
+      it('has nobody waiting for the very first issue', async () => {
+        const { service, prisma } = makeService();
+        withPrevious(prisma, null);
+
+        await service.create(input() as never);
+
+        expect(prisma.subscription.updateMany).not.toHaveBeenCalled();
+      });
+
+      it('does the same for an issue moved to another ship day, and not for any other edit', async () => {
+        const { service, prisma } = makeService();
+        withPrevious(prisma);
+
+        await service.update(
+          'issue-1',
+          input({
+            number: issue().number,
+            year: issue().year,
+            issueDate: dbDateToYmd(issue().issueDate),
+            note: 'only a note',
+          }) as never
+        );
+        expect(prisma.subscription.updateMany).not.toHaveBeenCalled();
+
+        await service.update(
+          'issue-1',
+          input({
+            number: issue().number,
+            year: issue().year,
+            issueDate: '2027-02-20',
+          }) as never
+        );
+        expect(prisma.subscription.updateMany).toHaveBeenCalledWith({
+          where: { firstPrintIssueId: 'issue-0', firstPrintIssueAfter: true },
+          data: { firstPrintIssueId: 'issue-1', firstPrintIssueAfter: false },
+        });
+      });
     });
 
     it('deletes an issue only while no list was handed over', async () => {

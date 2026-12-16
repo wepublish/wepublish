@@ -333,6 +333,16 @@ describe('SubscriptionService', () => {
         })
       );
 
+      // «after» alone names no issue
+      await expect(
+        service.updateSubscription({
+          id: 's1',
+          memberPlanID: 'plan-1',
+          properties: [],
+          firstPrintIssueAfter: true,
+        })
+      ).rejects.toBeInstanceOf(BadRequestException);
+
       // an issue that does not exist
       prisma.printIssue.findUnique.mockResolvedValueOnce(null);
 
@@ -344,6 +354,73 @@ describe('SubscriptionService', () => {
           firstPrintIssueId: 'nope',
         })
       ).rejects.toThrow('Print issue not found.');
+    });
+  });
+
+  describe('updateSubscription — the day the old editor still sends', () => {
+    const setup = () => {
+      const prisma = {
+        subscription: {
+          findUnique: vi.fn(async () => ({
+            id: 's1',
+            deactivation: null,
+            paymentMethod: { paymentProviderID: 'p' },
+          })),
+          update: vi.fn(async ({ data }: any) => ({ id: 's1', ...data })),
+        },
+        memberPlan: { findUnique: vi.fn(async () => ({ currency: 'CHF' })) },
+        printIssue: { findUnique: vi.fn(async () => ({ id: 'issue-117' })) },
+      };
+      const memberContext = {
+        handleSubscriptionChange: vi.fn(
+          async ({ subscription }: any) => subscription
+        ),
+      };
+
+      return { prisma, service: makeService(prisma, memberContext) };
+    };
+
+    // An editor tab opened before the release sends the day with every save.
+    it('takes the day and stores nothing of it', async () => {
+      const { prisma, service } = setup();
+
+      await service.updateSubscription({
+        id: 's1',
+        memberPlanID: 'plan-1',
+        properties: [],
+        firstPrintIssueFrom: new Date('2026-10-14T00:00:00.000Z'),
+      });
+
+      expect(
+        prisma.subscription.update.mock.calls[0][0].data
+      ).not.toHaveProperty('firstPrintIssueFrom');
+    });
+
+    // Else the print lists would fall back to a day nobody sees any more.
+    it('drops a stored day once the editor says where the subscription starts', async () => {
+      const { prisma, service } = setup();
+
+      await service.updateSubscription({
+        id: 's1',
+        memberPlanID: 'plan-1',
+        properties: [],
+        firstPrintIssueId: null,
+      });
+      expect(prisma.subscription.update.mock.calls[0][0].data).toMatchObject({
+        firstPrintIssueId: null,
+        firstPrintIssueFrom: null,
+      });
+
+      await service.updateSubscription({
+        id: 's1',
+        memberPlanID: 'plan-1',
+        properties: [],
+        firstPrintIssueId: 'issue-117',
+      });
+      expect(prisma.subscription.update.mock.calls[1][0].data).toMatchObject({
+        firstPrintIssueId: 'issue-117',
+        firstPrintIssueFrom: null,
+      });
     });
   });
 

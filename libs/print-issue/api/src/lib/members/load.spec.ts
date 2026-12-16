@@ -33,6 +33,7 @@ const row = (overrides: Record<string, unknown> = {}) => ({
   autoRenew: true,
   firstPrintIssue: null,
   firstPrintIssueAfter: false,
+  firstPrintIssueFrom: null,
   deactivation: null,
   memberPlan: plan(),
   properties: [],
@@ -219,6 +220,30 @@ describe('loadMembers', () => {
           firstPrintIssue: { select: { issueDate: true } },
           firstPrintIssueAfter: true,
         }),
+      })
+    );
+  });
+
+  // While a release rolls out, an instance still on the old code stores the
+  // day only; the choice must not be lost for that.
+  it('falls back to a stored day while the subscription names no issue', async () => {
+    prisma.subscription.findMany.mockResolvedValue([
+      row({ firstPrintIssueFrom: new Date('2026-10-14T00:00:00.000Z') }),
+      // the issue wins once there is one
+      row({
+        id: 's2',
+        firstPrintIssue: { issueDate: new Date('2026-12-23T00:00:00.000Z') },
+        firstPrintIssueFrom: new Date('2026-10-14T00:00:00.000Z'),
+      }),
+    ]);
+
+    const { subscriptions } = await load();
+
+    expect(subscriptions[0]!.firstIssueFrom).toBe('2026-10-14');
+    expect(subscriptions[1]!.firstIssueFrom).toBe('2026-12-23');
+    expect(prisma.subscription.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        select: expect.objectContaining({ firstPrintIssueFrom: true }),
       })
     );
   });

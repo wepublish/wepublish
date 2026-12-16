@@ -230,6 +230,15 @@ export class UpdatePublicSubscriptionInput extends PartialType(
 ) {
   @Field()
   id!: string;
+
+  @Field(() => Date, {
+    nullable: true,
+    deprecationReason:
+      'Ignored. Use firstPrintIssueId: the subscription stores the issue, no longer a day.',
+    description:
+      '«Abo-Start» as a day. Still accepted, so an editor opened before a release can save, and no longer stored.',
+  })
+  firstPrintIssueFrom?: Date | null;
 }
 
 @ArgsType()

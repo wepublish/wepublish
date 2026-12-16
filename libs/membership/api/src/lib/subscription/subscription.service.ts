@@ -109,6 +109,9 @@ export class SubscriptionService {
   async updateSubscription({
     id,
     properties,
+    // «Abo-Start» as a day: still sent by an editor opened before it named
+    // the issue, and no longer stored
+    firstPrintIssueFrom: _firstPrintIssueFrom,
     ...input
   }: UpdatePublicSubscriptionInput) {
     const originalSubscription = await this.prisma.subscription.findUnique({
@@ -168,11 +171,17 @@ export class SubscriptionService {
       );
     }
 
+    const firstPrintIssue = await this.firstPrintIssueOf(input);
+
     const updatedSubscription = await this.prisma.subscription.update({
       where: { id },
       data: {
         ...input,
-        ...(await this.firstPrintIssueOf(input)),
+        ...firstPrintIssue,
+        // the print lists fall back to a day stored by the old code
+        ...('firstPrintIssueId' in firstPrintIssue && {
+          firstPrintIssueFrom: null,
+        }),
         currency: memberPlan.currency,
         properties: properties as any,
       },
@@ -241,6 +250,12 @@ export class SubscriptionService {
   }) {
     if (firstPrintIssueId === undefined && firstPrintIssueAfter === undefined) {
       return {};
+    }
+
+    if (firstPrintIssueId === undefined && firstPrintIssueAfter) {
+      throw new BadRequestException(
+        'firstPrintIssueAfter needs the issue it follows: pass firstPrintIssueId with it.'
+      );
     }
 
     if (!firstPrintIssueId) {

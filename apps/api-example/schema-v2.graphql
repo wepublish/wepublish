@@ -5245,6 +5245,11 @@ type Mutation {
     firstPrintIssueAfter: Boolean
 
     """
+    «Abo-Start» as a day. Still accepted, so an editor opened before a release can save, and no longer stored.
+    """
+    firstPrintIssueFrom: DateTime @deprecated(reason: "Ignored. Use firstPrintIssueId: the subscription stores the issue, no longer a day.")
+
+    """
     «Abo-Start»: the printed issue the subscription starts with, or with firstPrintIssueAfter the one it follows.
     """
     firstPrintIssueId: String

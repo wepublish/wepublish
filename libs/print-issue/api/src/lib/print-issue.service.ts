@@ -241,9 +241,15 @@ export class PrintIssueService {
     await this.refuseOverlap(data, numbering);
 
     try {
-      return await this.prisma.printIssue.create({
-        data: { ...data, options },
-        include: INCLUDE,
+      return await this.prisma.$transaction(async tx => {
+        const created = await tx.printIssue.create({
+          data: { ...data, options },
+          include: INCLUDE,
+        });
+
+        await this.startWaitingSubscriptions(tx, created);
+
+        return created;
       });
     } catch (error) {
       throw this.conflictOf(error, data, numbering);
@@ -268,21 +274,33 @@ export class PrintIssueService {
       data.countsAs !== existing.countsAs ||
       !sameOptions(options, current);
 
+    const moved =
+      data.issueDate.getTime() !== existing.issueDate.getTime() ||
+      data.number !== existing.number;
+
     await this.refuseOverlap(data, numbering, id);
 
     try {
-      return await this.prisma.printIssue.update({
-        where: { id },
-        data: {
-          ...data,
-          options,
-          // the status comes from creating (historic: by the importer),
-          // closing and reopening, never from an edit
-          status: existing.status,
-          // a list computed for another ship day or other options must not be exported
-          ...(changed ? CLEAR_RUN : {}),
-        },
-        include: INCLUDE,
+      return await this.prisma.$transaction(async tx => {
+        const updated = await tx.printIssue.update({
+          where: { id },
+          data: {
+            ...data,
+            options,
+            // the status comes from creating (historic: by the importer),
+            // closing and reopening, never from an edit
+            status: existing.status,
+            // a list computed for another ship day or other options must not be exported
+            ...(changed ? CLEAR_RUN : {}),
+          },
+          include: INCLUDE,
+        });
+
+        if (moved) {
+          await this.startWaitingSubscriptions(tx, updated);
+        }
+
+        return updated;
       });
     } catch (error) {
       throw this.conflictOf(error, data, numbering);
@@ -298,9 +316,10 @@ export class PrintIssueService {
       );
     }
 
-    // «Abo-Start»: the subscriptions name the issue they start with
+    // «Abo-Start»: the subscriptions name the issue they start with. Only
+    // the running ones stand in the way: an ended one cannot be edited.
     const starting = await this.prisma.subscription.count({
-      where: { firstPrintIssueId: id },
+      where: { firstPrintIssueId: id, deactivation: null },
     });
 
     if (starting > 0) {
@@ -309,9 +328,60 @@ export class PrintIssueService {
       );
     }
 
-    await this.prisma.printIssue.delete({ where: { id } });
+    await this.prisma.$transaction(async tx => {
+      const previous = await this.issueBefore(tx, issue);
+
+      // the ended ones start after the issue before it, which says the same
+      await tx.subscription.updateMany({
+        where: { firstPrintIssueId: id },
+        data:
+          previous ?
+            { firstPrintIssueId: previous.id, firstPrintIssueAfter: true }
+          : { firstPrintIssueId: null, firstPrintIssueAfter: false },
+      });
+      await tx.printIssue.delete({ where: { id } });
+    });
 
     return issue;
+  }
+
+  /** The issue before another in ship order. */
+  private issueBefore(
+    tx: Prisma.TransactionClient,
+    issue: { issueDate: Date; number: number }
+  ) {
+    return tx.printIssue.findFirst({
+      where: {
+        OR: [
+          { issueDate: { lt: issue.issueDate } },
+          { issueDate: issue.issueDate, number: { lt: issue.number } },
+        ],
+      },
+      orderBy: [{ issueDate: 'desc' }, { number: 'desc' }],
+      select: { id: true },
+    });
+  }
+
+  /**
+   * «Abo-Start»: a reader who chose the upcoming issue before staff created
+   * it is stored as starting after the issue before it. Once that issue
+   * exists the subscription names it, so a later issue or a corrected ship
+   * day no longer moves where it starts.
+   */
+  private async startWaitingSubscriptions(
+    tx: Prisma.TransactionClient,
+    issue: { id: string; issueDate: Date; number: number }
+  ) {
+    const previous = await this.issueBefore(tx, issue);
+
+    if (!previous) {
+      return;
+    }
+
+    await tx.subscription.updateMany({
+      where: { firstPrintIssueId: previous.id, firstPrintIssueAfter: true },
+      data: { firstPrintIssueId: issue.id, firstPrintIssueAfter: false },
+    });
   }
 
   /**

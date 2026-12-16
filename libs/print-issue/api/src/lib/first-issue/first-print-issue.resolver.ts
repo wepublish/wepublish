@@ -79,10 +79,19 @@ export class SubscriptionFirstPrintIssueResolver {
   })
   async firstPrintIssueFrom(
     @Parent()
-    { firstPrintIssueId, firstPrintIssueAfter }: PublicSubscription
+    {
+      firstPrintIssueId,
+      firstPrintIssueAfter,
+      firstPrintIssueFrom,
+    }: PublicSubscription & { firstPrintIssueFrom?: Date | null }
   ) {
-    if (!firstPrintIssueId) {
+    if (!(await this.features.isEnabled('print-export'))) {
       return null;
+    }
+
+    // stored by an instance still on the old code while a release rolled out
+    if (!firstPrintIssueId) {
+      return firstPrintIssueFrom ?? null;
     }
 
     const view = await this.firstIssues.load(
