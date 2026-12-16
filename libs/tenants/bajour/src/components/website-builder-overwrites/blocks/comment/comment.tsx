@@ -2,7 +2,6 @@ import { css } from '@emotion/react';
 import { Theme, useTheme } from '@mui/material';
 import {
   Comment,
-  CommentAuthor,
   CommentContent,
   CommentFlair,
   CommentHeader,
@@ -17,7 +16,6 @@ const bajourTags = {
 };
 
 const highlightModeration = (theme: Theme) => css`
-  > ${CommentHeader} :is(${CommentName}, ${CommentFlair}, ${CommentAuthor}),
   > ${CommentContent} {
     color: ${theme.palette.primary.main};
   }
