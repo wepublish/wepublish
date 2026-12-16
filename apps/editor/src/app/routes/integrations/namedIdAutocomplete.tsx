@@ -34,7 +34,8 @@ type NamedIdAutocompleteProps = {
 };
 
 /**
- * Free-text ID field that shows a known ID as "Name (ID)".
+ * Free-text ID field that shows a known ID as "Name (ID)" while it is not
+ * focused, and the bare ID while it is, so an edit changes the ID, not the name.
  *
  * A freeSolo MUI Autocomplete only recomputes its text when `value` changes,
  * so a saved ID stays bare when the names load after mount. The text is
@@ -51,8 +52,9 @@ export function NamedIdAutocomplete({
   helperText,
   sx,
 }: NamedIdAutocompleteProps) {
-  // what the user is typing; null while the field shows the value's label
+  // what the user is typing; null while the field shows the value
   const [draft, setDraft] = useState<string | null>(null);
+  const [focused, setFocused] = useState(false);
   const labelFor = (id: string) => namedIdLabel(options, id);
 
   return (
@@ -61,9 +63,12 @@ export function NamedIdAutocomplete({
       selectOnFocus
       options={options.map(o => o.id)}
       getOptionLabel={labelFor}
+      // every option until the user types, not just the one the ID matches
       filterOptions={(ids, { inputValue }) =>
-        ids.filter(id =>
-          labelFor(id).toLowerCase().includes(inputValue.toLowerCase())
+        draft === null ? ids : (
+          ids.filter(id =>
+            labelFor(id).toLowerCase().includes(inputValue.toLowerCase())
+          )
         )
       }
       renderOption={({ key, ...props }, id) => {
@@ -84,7 +89,7 @@ export function NamedIdAutocomplete({
         );
       }}
       value={value}
-      inputValue={draft ?? labelFor(value)}
+      inputValue={draft ?? (focused ? value : labelFor(value))}
       onInputChange={(_, inputValue, reason) => {
         if (reason === 'input') {
           setDraft(inputValue);
@@ -95,7 +100,11 @@ export function NamedIdAutocomplete({
         setDraft(null);
         onChange(newValue ?? '');
       }}
-      onBlur={() => setDraft(null)}
+      onFocus={() => setFocused(true)}
+      onBlur={() => {
+        setFocused(false);
+        setDraft(null);
+      }}
       loading={loading}
       sx={sx}
       renderInput={params => (

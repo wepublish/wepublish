@@ -697,8 +697,8 @@ function SyncProviderSettingCard({
     paymentMethodData?.paymentMethods ?? []
   ).map(p => ({ id: p.slug, name: p.name }));
 
-  // The inputs that need Mailchimp's names only show once Mailchimp answers
-  // with the saved key. Without a working key the API answers with an error.
+  // Mailchimp's names for the saved IDs. Without them (no working key, no
+  // right to run the sync, Mailchimp down) the IDs stay editable as they are.
   const { data: listsData, error: listsError } = useQuery(
     MailchimpListsDocument,
     { variables: { configId: setting.id } }
@@ -1071,451 +1071,429 @@ function SyncProviderSettingCard({
                   >
                     <AlertTitle>
                       {t(
-                        'integrations.mailchimpSyncSettings.saveWorkingApiKey'
+                        'integrations.mailchimpSyncSettings.mailchimpNamesUnavailable'
                       )}
                     </AlertTitle>
                     {errorDetail(listsError)}
                   </Alert>
                 : <LinearProgress sx={{ mb: 3 }} />)}
 
-              {mailchimpLists && (
-                <>
-                  <FormControl
-                    fullWidth
-                    sx={{ marginBottom: 3 }}
-                  >
-                    <FormLabel>
-                      <span id={listIdLabelId}>
-                        {t('integrations.mailchimpSyncSettings.listId')}
-                      </span>{' '}
-                      <InfoTooltip
-                        text={t(
-                          'integrations.mailchimpSyncSettings.listIdInfo'
-                        )}
-                      />
-                    </FormLabel>
-                    <Controller
-                      name="mailchimp_listId"
-                      control={control}
-                      render={({ field: { value, onChange } }) => (
-                        <NamedIdAutocomplete
-                          value={value ?? ''}
-                          onChange={onChange}
-                          options={listOptions}
-                          labelledBy={listIdLabelId}
-                          placeholder={t(
-                            'integrations.mailchimpSyncSettings.listId'
-                          )}
-                        />
+              <FormControl
+                fullWidth
+                sx={{ marginBottom: 3 }}
+              >
+                <FormLabel>
+                  <span id={listIdLabelId}>
+                    {t('integrations.mailchimpSyncSettings.listId')}
+                  </span>{' '}
+                  <InfoTooltip
+                    text={t('integrations.mailchimpSyncSettings.listIdInfo')}
+                  />
+                </FormLabel>
+                <Controller
+                  name="mailchimp_listId"
+                  control={control}
+                  render={({ field: { value, onChange } }) => (
+                    <NamedIdAutocomplete
+                      value={value ?? ''}
+                      onChange={onChange}
+                      options={listOptions}
+                      labelledBy={listIdLabelId}
+                      placeholder={t(
+                        'integrations.mailchimpSyncSettings.listId'
                       )}
                     />
-                  </FormControl>
+                  )}
+                />
+              </FormControl>
 
-                  <SectionTitle variant="h6">
-                    {t('integrations.mailchimpSyncSettings.mergeFieldMappings')}
-                  </SectionTitle>
-                  <Typography
-                    variant="body2"
-                    color="textSecondary"
-                    gutterBottom
-                    sx={{ whiteSpace: 'pre-line' }}
-                  >
-                    {t('integrations.mailchimpSyncSettings.mergeFieldHelp')}
-                  </Typography>
+              <SectionTitle variant="h6">
+                {t('integrations.mailchimpSyncSettings.mergeFieldMappings')}
+              </SectionTitle>
+              <Typography
+                variant="body2"
+                color="textSecondary"
+                gutterBottom
+                sx={{ whiteSpace: 'pre-line' }}
+              >
+                {t('integrations.mailchimpSyncSettings.mergeFieldHelp')}
+              </Typography>
 
-                  {mergeFields.map((field, index) => (
-                    <MappingRow key={field.id}>
-                      <Controller
-                        name={`mailchimp_mergeFieldMappings.${index}.tag`}
-                        control={control}
-                        render={({ field: { value, onChange } }) => (
-                          <NamedIdAutocomplete
-                            value={value ?? ''}
-                            onChange={onChange}
-                            options={mergeFieldOptions}
-                            placeholder={t(
-                              'integrations.mailchimpSyncSettings.mergeFieldTag'
-                            )}
-                            sx={{ flex: 1 }}
-                          />
-                        )}
-                      />
-                      <Controller
-                        name={`mailchimp_mergeFieldMappings.${index}.expression`}
-                        control={control}
-                        render={({ field: { value, onChange } }) => (
-                          <MergeFieldExpressionEditor
-                            value={value ?? ''}
-                            onChange={onChange}
-                            memberPlans={memberPlans}
-                            paymentMethods={paymentMethods}
-                          />
-                        )}
-                      />
-                      <IconButtonTooltip caption={t('delete')}>
-                        <IconButton
-                          size="small"
-                          onClick={() => removeMergeField(index)}
-                          color="error"
-                          aria-label={t('delete')}
-                        >
-                          <MdDelete />
-                        </IconButton>
-                      </IconButtonTooltip>
-                    </MappingRow>
-                  ))}
-
-                  <Button
-                    size="small"
-                    startIcon={<MdAdd />}
-                    onClick={() =>
-                      appendMergeField({ tag: '', expression: '' })
-                    }
-                  >
-                    {t('integrations.mailchimpSyncSettings.addMergeField')}
-                  </Button>
-
-                  <SectionTitle variant="h6">
-                    {t(
-                      'integrations.mailchimpSyncSettings.interestGroupMappings'
-                    )}
-                  </SectionTitle>
-                  <Typography
-                    variant="body2"
-                    color="textSecondary"
-                    gutterBottom
-                    sx={{ whiteSpace: 'pre-line' }}
-                  >
-                    {t('integrations.mailchimpSyncSettings.interestGroupHelp')}
-                  </Typography>
-
-                  {interestFields.map((field, index) => (
-                    <MappingRow key={field.id}>
-                      <Controller
-                        name={`mailchimp_interestGroupMappings.${index}.groupId`}
-                        control={control}
-                        render={({ field: { value, onChange } }) => (
-                          <NamedIdAutocomplete
-                            value={value ?? ''}
-                            onChange={onChange}
-                            options={availableInterestGroups}
-                            placeholder={t(
-                              'integrations.mailchimpSyncSettings.interestGroupId'
-                            )}
-                            sx={{ flex: 1 }}
-                          />
-                        )}
-                      />
-                      <Controller
-                        name={`mailchimp_interestGroupMappings.${index}.expression`}
-                        control={control}
-                        render={({ field: { value, onChange } }) => (
-                          <InterestExpressionEditor
-                            value={value ?? ''}
-                            onChange={onChange}
-                            memberPlans={memberPlans}
-                          />
-                        )}
-                      />
-                      <Controller
-                        name={`mailchimp_interestGroupMappings.${index}.autoAdd`}
-                        control={control}
-                        render={({ field: { value, onChange } }) => (
-                          <FormControlLabel
-                            sx={{ whiteSpace: 'nowrap', mr: 0 }}
-                            control={
-                              <Checkbox
-                                size="small"
-                                checked={value}
-                                onChange={(_event, checked) =>
-                                  onChange(checked)
-                                }
-                              />
-                            }
-                            label={t(
-                              'integrations.mailchimpSyncSettings.interestGroupAutoAdd'
-                            )}
-                          />
-                        )}
-                      />
-                      <Controller
-                        name={`mailchimp_interestGroupMappings.${index}.autoRemove`}
-                        control={control}
-                        render={({ field: { value, onChange } }) => (
-                          <FormControlLabel
-                            sx={{ whiteSpace: 'nowrap', mr: 0 }}
-                            control={
-                              <Checkbox
-                                size="small"
-                                checked={value}
-                                onChange={(_event, checked) =>
-                                  onChange(checked)
-                                }
-                              />
-                            }
-                            label={t(
-                              'integrations.mailchimpSyncSettings.interestGroupAutoRemove'
-                            )}
-                          />
-                        )}
-                      />
-                      <IconButtonTooltip caption={t('delete')}>
-                        <IconButton
-                          size="small"
-                          onClick={() => removeInterestGroup(index)}
-                          color="error"
-                          aria-label={t('delete')}
-                        >
-                          <MdDelete />
-                        </IconButton>
-                      </IconButtonTooltip>
-                    </MappingRow>
-                  ))}
-
-                  <Button
-                    size="small"
-                    startIcon={<MdAdd />}
-                    onClick={() =>
-                      appendInterestGroup({
-                        groupId: '',
-                        expression: 'slug:contains:',
-                        autoAdd: true,
-                        autoRemove: true,
-                      })
-                    }
-                  >
-                    {t('integrations.mailchimpSyncSettings.addInterestGroup')}
-                  </Button>
-
-                  <SectionTitle
-                    variant="h6"
-                    id={defaultInterestGroupsLabelId}
-                  >
-                    {t(
-                      'integrations.mailchimpSyncSettings.defaultInterestGroups'
-                    )}
-                  </SectionTitle>
-                  <Typography
-                    variant="body2"
-                    color="textSecondary"
-                    gutterBottom
-                  >
-                    {t(
-                      'integrations.mailchimpSyncSettings.defaultInterestGroupsHelp'
-                    )}
-                  </Typography>
+              {mergeFields.map((field, index) => (
+                <MappingRow key={field.id}>
                   <Controller
-                    name="mailchimp_defaultInterestGroupIds"
+                    name={`mailchimp_mergeFieldMappings.${index}.tag`}
                     control={control}
                     render={({ field: { value, onChange } }) => (
-                      <Autocomplete
-                        multiple
-                        options={availableInterestGroups}
-                        getOptionLabel={option =>
-                          typeof option === 'string' ? option : (
-                            namedIdLabel(availableInterestGroups, option.id)
-                          )
-                        }
-                        value={(value ?? []).map(
-                          id =>
-                            availableInterestGroups.find(g => g.id === id) ?? {
-                              id,
-                              name: id,
-                            }
+                      <NamedIdAutocomplete
+                        value={value ?? ''}
+                        onChange={onChange}
+                        options={mergeFieldOptions}
+                        placeholder={t(
+                          'integrations.mailchimpSyncSettings.mergeFieldTag'
                         )}
-                        onChange={(_, newValue) => {
-                          onChange(
-                            newValue.map(v =>
-                              typeof v === 'string' ? v : v.id
-                            )
-                          );
-                        }}
-                        isOptionEqualToValue={(option, val) =>
-                          option.id === val.id
-                        }
-                        renderInput={params => (
-                          <TextField
-                            {...params}
-                            slotProps={{
-                              ...params.slotProps,
-                              htmlInput: {
-                                ...params.slotProps.htmlInput,
-                                'aria-labelledby': defaultInterestGroupsLabelId,
-                              },
-                            }}
-                            placeholder={t(
-                              'integrations.mailchimpSyncSettings.defaultInterestGroups'
-                            )}
+                        sx={{ flex: 1 }}
+                      />
+                    )}
+                  />
+                  <Controller
+                    name={`mailchimp_mergeFieldMappings.${index}.expression`}
+                    control={control}
+                    render={({ field: { value, onChange } }) => (
+                      <MergeFieldExpressionEditor
+                        value={value ?? ''}
+                        onChange={onChange}
+                        memberPlans={memberPlans}
+                        paymentMethods={paymentMethods}
+                      />
+                    )}
+                  />
+                  <IconButtonTooltip caption={t('delete')}>
+                    <IconButton
+                      size="small"
+                      onClick={() => removeMergeField(index)}
+                      color="error"
+                      aria-label={t('delete')}
+                    >
+                      <MdDelete />
+                    </IconButton>
+                  </IconButtonTooltip>
+                </MappingRow>
+              ))}
+
+              <Button
+                size="small"
+                startIcon={<MdAdd />}
+                onClick={() => appendMergeField({ tag: '', expression: '' })}
+              >
+                {t('integrations.mailchimpSyncSettings.addMergeField')}
+              </Button>
+
+              <SectionTitle variant="h6">
+                {t('integrations.mailchimpSyncSettings.interestGroupMappings')}
+              </SectionTitle>
+              <Typography
+                variant="body2"
+                color="textSecondary"
+                gutterBottom
+                sx={{ whiteSpace: 'pre-line' }}
+              >
+                {t('integrations.mailchimpSyncSettings.interestGroupHelp')}
+              </Typography>
+
+              {interestFields.map((field, index) => (
+                <MappingRow key={field.id}>
+                  <Controller
+                    name={`mailchimp_interestGroupMappings.${index}.groupId`}
+                    control={control}
+                    render={({ field: { value, onChange } }) => (
+                      <NamedIdAutocomplete
+                        value={value ?? ''}
+                        onChange={onChange}
+                        options={availableInterestGroups}
+                        placeholder={t(
+                          'integrations.mailchimpSyncSettings.interestGroupId'
+                        )}
+                        sx={{ flex: 1 }}
+                      />
+                    )}
+                  />
+                  <Controller
+                    name={`mailchimp_interestGroupMappings.${index}.expression`}
+                    control={control}
+                    render={({ field: { value, onChange } }) => (
+                      <InterestExpressionEditor
+                        value={value ?? ''}
+                        onChange={onChange}
+                        memberPlans={memberPlans}
+                      />
+                    )}
+                  />
+                  <Controller
+                    name={`mailchimp_interestGroupMappings.${index}.autoAdd`}
+                    control={control}
+                    render={({ field: { value, onChange } }) => (
+                      <FormControlLabel
+                        sx={{ whiteSpace: 'nowrap', mr: 0 }}
+                        control={
+                          <Checkbox
+                            size="small"
+                            checked={value}
+                            onChange={(_event, checked) => onChange(checked)}
                           />
+                        }
+                        label={t(
+                          'integrations.mailchimpSyncSettings.interestGroupAutoAdd'
+                        )}
+                      />
+                    )}
+                  />
+                  <Controller
+                    name={`mailchimp_interestGroupMappings.${index}.autoRemove`}
+                    control={control}
+                    render={({ field: { value, onChange } }) => (
+                      <FormControlLabel
+                        sx={{ whiteSpace: 'nowrap', mr: 0 }}
+                        control={
+                          <Checkbox
+                            size="small"
+                            checked={value}
+                            onChange={(_event, checked) => onChange(checked)}
+                          />
+                        }
+                        label={t(
+                          'integrations.mailchimpSyncSettings.interestGroupAutoRemove'
+                        )}
+                      />
+                    )}
+                  />
+                  <IconButtonTooltip caption={t('delete')}>
+                    <IconButton
+                      size="small"
+                      onClick={() => removeInterestGroup(index)}
+                      color="error"
+                      aria-label={t('delete')}
+                    >
+                      <MdDelete />
+                    </IconButton>
+                  </IconButtonTooltip>
+                </MappingRow>
+              ))}
+
+              <Button
+                size="small"
+                startIcon={<MdAdd />}
+                onClick={() =>
+                  appendInterestGroup({
+                    groupId: '',
+                    expression: 'slug:contains:',
+                    autoAdd: true,
+                    autoRemove: true,
+                  })
+                }
+              >
+                {t('integrations.mailchimpSyncSettings.addInterestGroup')}
+              </Button>
+
+              <SectionTitle
+                variant="h6"
+                id={defaultInterestGroupsLabelId}
+              >
+                {t('integrations.mailchimpSyncSettings.defaultInterestGroups')}
+              </SectionTitle>
+              <Typography
+                variant="body2"
+                color="textSecondary"
+                gutterBottom
+              >
+                {t(
+                  'integrations.mailchimpSyncSettings.defaultInterestGroupsHelp'
+                )}
+              </Typography>
+              <Controller
+                name="mailchimp_defaultInterestGroupIds"
+                control={control}
+                render={({ field: { value, onChange } }) => (
+                  <Autocomplete
+                    multiple
+                    options={availableInterestGroups}
+                    getOptionLabel={option =>
+                      typeof option === 'string' ? option : (
+                        namedIdLabel(availableInterestGroups, option.id)
+                      )
+                    }
+                    value={(value ?? []).map(
+                      id =>
+                        availableInterestGroups.find(g => g.id === id) ?? {
+                          id,
+                          name: id,
+                        }
+                    )}
+                    onChange={(_, newValue) => {
+                      onChange(
+                        newValue.map(v => (typeof v === 'string' ? v : v.id))
+                      );
+                    }}
+                    isOptionEqualToValue={(option, val) => option.id === val.id}
+                    renderInput={params => (
+                      <TextField
+                        {...params}
+                        slotProps={{
+                          ...params.slotProps,
+                          htmlInput: {
+                            ...params.slotProps.htmlInput,
+                            'aria-labelledby': defaultInterestGroupsLabelId,
+                          },
+                        }}
+                        placeholder={t(
+                          'integrations.mailchimpSyncSettings.defaultInterestGroups'
+                        )}
+                      />
+                    )}
+                  />
+                )}
+              />
+
+              <Accordion
+                sx={{ mt: 3 }}
+                variant="outlined"
+              >
+                <AccordionSummary expandIcon={<MdExpandMore />}>
+                  <Typography
+                    variant="subtitle1"
+                    component="span"
+                  >
+                    {t('integrations.mailchimpSyncSettings.extensions')}
+                  </Typography>
+                </AccordionSummary>
+                <AccordionDetails>
+                  <Typography
+                    variant="subtitle2"
+                    gutterBottom
+                  >
+                    {t(
+                      'integrations.mailchimpSyncSettings.clickTracking.title'
+                    )}
+                  </Typography>
+                  <Typography
+                    variant="body2"
+                    color="textSecondary"
+                    gutterBottom
+                  >
+                    {t('integrations.mailchimpSyncSettings.clickTracking.help')}
+                  </Typography>
+
+                  <Controller
+                    name="mailchimp_extensions.click-tracking.enabled"
+                    control={control}
+                    render={({ field: { value, onChange } }) => (
+                      <FormControlLabel
+                        control={
+                          <Switch
+                            checked={!!value}
+                            onChange={() => onChange()}
+                          />
+                        }
+                        label={t(
+                          'integrations.mailchimpSyncSettings.clickTracking.enabled'
                         )}
                       />
                     )}
                   />
 
-                  <Accordion
-                    sx={{ mt: 3 }}
-                    variant="outlined"
-                  >
-                    <AccordionSummary expandIcon={<MdExpandMore />}>
-                      <Typography
-                        variant="subtitle1"
-                        component="span"
-                      >
-                        {t('integrations.mailchimpSyncSettings.extensions')}
-                      </Typography>
-                    </AccordionSummary>
-                    <AccordionDetails>
-                      <Typography
-                        variant="subtitle2"
-                        gutterBottom
-                      >
-                        {t(
-                          'integrations.mailchimpSyncSettings.clickTracking.title'
+                  <Controller
+                    name="mailchimp_extensions.click-tracking.config.urlPattern"
+                    control={control}
+                    render={({
+                      field: { value, onChange },
+                      fieldState: { error },
+                    }) => (
+                      <TextField
+                        fullWidth
+                        sx={{ mt: 2 }}
+                        label={t(
+                          'integrations.mailchimpSyncSettings.clickTracking.urlPattern'
                         )}
-                      </Typography>
-                      <Typography
-                        variant="body2"
-                        color="textSecondary"
-                        gutterBottom
-                      >
-                        {t(
-                          'integrations.mailchimpSyncSettings.clickTracking.help'
-                        )}
-                      </Typography>
+                        placeholder="https://bajour\\.ch/pool/"
+                        value={value ?? ''}
+                        onChange={e => onChange(e.target.value)}
+                        error={!!error}
+                        helperText={
+                          error?.message ??
+                          t(
+                            'integrations.mailchimpSyncSettings.clickTracking.urlPatternHelp'
+                          )
+                        }
+                      />
+                    )}
+                  />
 
-                      <Controller
-                        name="mailchimp_extensions.click-tracking.enabled"
-                        control={control}
-                        render={({ field: { value, onChange } }) => (
-                          <FormControlLabel
-                            control={
-                              <Switch
-                                checked={!!value}
-                                onChange={() => onChange()}
-                              />
-                            }
-                            label={t(
-                              'integrations.mailchimpSyncSettings.clickTracking.enabled'
-                            )}
-                          />
+                  <Controller
+                    name="mailchimp_extensions.click-tracking.config.pathSegmentIndex"
+                    control={control}
+                    render={({ field: { value, onChange } }) => (
+                      <TextField
+                        type="number"
+                        sx={{ mt: 2, width: 200 }}
+                        label={t(
+                          'integrations.mailchimpSyncSettings.clickTracking.pathSegmentIndex'
+                        )}
+                        value={value ?? 2}
+                        onChange={e =>
+                          onChange(parseInt(e.target.value || '0', 10))
+                        }
+                        helperText={t(
+                          'integrations.mailchimpSyncSettings.clickTracking.pathSegmentIndexHelp'
+                        )}
+                        slotProps={{
+                          input: { inputProps: { min: 0, max: 10 } },
+                        }}
+                      />
+                    )}
+                  />
+
+                  <Controller
+                    name="mailchimp_extensions.click-tracking.config.mergeFieldTag"
+                    control={control}
+                    render={({ field: { value, onChange } }) => (
+                      <NamedIdAutocomplete
+                        value={value ?? ''}
+                        onChange={onChange}
+                        options={mergeFieldOptions}
+                        label={t(
+                          'integrations.mailchimpSyncSettings.clickTracking.mergeFieldTag'
+                        )}
+                        helperText={t(
+                          'integrations.mailchimpSyncSettings.clickTracking.mergeFieldTagHelp'
+                        )}
+                        sx={{ mt: 2 }}
+                      />
+                    )}
+                  />
+
+                  <Controller
+                    name="mailchimp_extensions.click-tracking.config.requireQueryParam"
+                    control={control}
+                    render={({ field: { value, onChange } }) => (
+                      <TextField
+                        sx={{ mt: 2, width: 280 }}
+                        label={t(
+                          'integrations.mailchimpSyncSettings.clickTracking.requireQueryParam'
+                        )}
+                        value={value ?? ''}
+                        onChange={e => onChange(e.target.value)}
+                        helperText={t(
+                          'integrations.mailchimpSyncSettings.clickTracking.requireQueryParamHelp'
                         )}
                       />
+                    )}
+                  />
 
-                      <Controller
-                        name="mailchimp_extensions.click-tracking.config.urlPattern"
-                        control={control}
-                        render={({
-                          field: { value, onChange },
-                          fieldState: { error },
-                        }) => (
-                          <TextField
-                            fullWidth
-                            sx={{ mt: 2 }}
-                            label={t(
-                              'integrations.mailchimpSyncSettings.clickTracking.urlPattern'
-                            )}
-                            placeholder="https://bajour\\.ch/pool/"
-                            value={value ?? ''}
-                            onChange={e => onChange(e.target.value)}
-                            error={!!error}
-                            helperText={
-                              error?.message ??
-                              t(
-                                'integrations.mailchimpSyncSettings.clickTracking.urlPatternHelp'
-                              )
-                            }
-                          />
+                  <Controller
+                    name="mailchimp_extensions.click-tracking.config.lookbackHours"
+                    control={control}
+                    render={({ field: { value, onChange } }) => (
+                      <TextField
+                        type="number"
+                        sx={{ mt: 2, ml: 2, width: 200 }}
+                        label={t(
+                          'integrations.mailchimpSyncSettings.clickTracking.lookbackHours'
                         )}
-                      />
-
-                      <Controller
-                        name="mailchimp_extensions.click-tracking.config.pathSegmentIndex"
-                        control={control}
-                        render={({ field: { value, onChange } }) => (
-                          <TextField
-                            type="number"
-                            sx={{ mt: 2, width: 200 }}
-                            label={t(
-                              'integrations.mailchimpSyncSettings.clickTracking.pathSegmentIndex'
-                            )}
-                            value={value ?? 2}
-                            onChange={e =>
-                              onChange(parseInt(e.target.value || '0', 10))
-                            }
-                            helperText={t(
-                              'integrations.mailchimpSyncSettings.clickTracking.pathSegmentIndexHelp'
-                            )}
-                            slotProps={{
-                              input: { inputProps: { min: 0, max: 10 } },
-                            }}
-                          />
+                        value={value ?? 30}
+                        onChange={e =>
+                          onChange(parseInt(e.target.value || '0', 10))
+                        }
+                        helperText={t(
+                          'integrations.mailchimpSyncSettings.clickTracking.lookbackHoursHelp'
                         )}
+                        slotProps={{
+                          input: { inputProps: { min: 1, max: 720 } },
+                        }}
                       />
-
-                      <Controller
-                        name="mailchimp_extensions.click-tracking.config.mergeFieldTag"
-                        control={control}
-                        render={({ field: { value, onChange } }) => (
-                          <NamedIdAutocomplete
-                            value={value ?? ''}
-                            onChange={onChange}
-                            options={mergeFieldOptions}
-                            label={t(
-                              'integrations.mailchimpSyncSettings.clickTracking.mergeFieldTag'
-                            )}
-                            helperText={t(
-                              'integrations.mailchimpSyncSettings.clickTracking.mergeFieldTagHelp'
-                            )}
-                            sx={{ mt: 2 }}
-                          />
-                        )}
-                      />
-
-                      <Controller
-                        name="mailchimp_extensions.click-tracking.config.requireQueryParam"
-                        control={control}
-                        render={({ field: { value, onChange } }) => (
-                          <TextField
-                            sx={{ mt: 2, width: 280 }}
-                            label={t(
-                              'integrations.mailchimpSyncSettings.clickTracking.requireQueryParam'
-                            )}
-                            value={value ?? ''}
-                            onChange={e => onChange(e.target.value)}
-                            helperText={t(
-                              'integrations.mailchimpSyncSettings.clickTracking.requireQueryParamHelp'
-                            )}
-                          />
-                        )}
-                      />
-
-                      <Controller
-                        name="mailchimp_extensions.click-tracking.config.lookbackHours"
-                        control={control}
-                        render={({ field: { value, onChange } }) => (
-                          <TextField
-                            type="number"
-                            sx={{ mt: 2, ml: 2, width: 200 }}
-                            label={t(
-                              'integrations.mailchimpSyncSettings.clickTracking.lookbackHours'
-                            )}
-                            value={value ?? 30}
-                            onChange={e =>
-                              onChange(parseInt(e.target.value || '0', 10))
-                            }
-                            helperText={t(
-                              'integrations.mailchimpSyncSettings.clickTracking.lookbackHoursHelp'
-                            )}
-                            slotProps={{
-                              input: { inputProps: { min: 1, max: 720 } },
-                            }}
-                          />
-                        )}
-                      />
-                    </AccordionDetails>
-                  </Accordion>
-                </>
-              )}
+                    )}
+                  />
+                </AccordionDetails>
+              </Accordion>
 
               <SyncStatusWrapper>
                 {setting.lastSyncAt && (

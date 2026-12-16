@@ -217,6 +217,30 @@ describe('MailchimpSyncIntegrationForm', () => {
     expect(listInput.value).toBe('Archive (list-2)');
   });
 
+  it('edits the ID itself, not its name, while the field has focus', () => {
+    queryStore.set(SyncProviderSettingsDocument, {
+      syncProviderSettings: [setting],
+    });
+    givenMailchimpLists();
+    givenMailchimpListDetails();
+    renderForm();
+
+    const listInput = screen.getByDisplayValue(
+      'Newsletter (list-1)'
+    ) as HTMLInputElement;
+    act(() => listInput.focus());
+
+    expect(listInput.value).toBe('list-1');
+
+    fireEvent.mouseDown(listInput);
+
+    expect(screen.getAllByRole('option')).toHaveLength(2);
+
+    act(() => listInput.blur());
+
+    expect(listInput.value).toBe('Newsletter (list-1)');
+  });
+
   describe('while the saved API key does not work', () => {
     beforeEach(() => {
       queryStore.set(SyncProviderSettingsDocument, {
@@ -229,33 +253,28 @@ describe('MailchimpSyncIntegrationForm', () => {
       givenMailchimpListDetails();
     });
 
-    it('says why instead of showing the audience, merge field and interest group inputs', () => {
+    it('keeps the saved audience, merge fields and interest groups editable and says why they are not named', () => {
       renderForm();
 
       expect(
-        screen.getByText('integrations.mailchimpSyncSettings.saveWorkingApiKey')
+        screen.getByText(
+          'integrations.mailchimpSyncSettings.mailchimpNamesUnavailable'
+        )
       ).toBeTruthy();
       expect(
         screen.getByText('API Key Invalid: Your API key may be invalid.')
       ).toBeTruthy();
+      expect(screen.getByDisplayValue('list-1')).toBeTruthy();
+      expect(screen.getByDisplayValue('FNAME')).toBeTruthy();
+      expect(screen.getByDisplayValue('grp-1')).toBeTruthy();
       expect(
-        screen.queryByPlaceholderText(
-          'integrations.mailchimpSyncSettings.listId'
-        )
-      ).toBeNull();
-      for (const section of [
-        'mergeFieldMappings',
-        'interestGroupMappings',
-        'defaultInterestGroups',
-        'extensions',
-      ]) {
-        expect(
-          screen.queryByText(`integrations.mailchimpSyncSettings.${section}`)
-        ).toBeNull();
-      }
+        screen.getByRole('heading', {
+          name: 'integrations.mailchimpSyncSettings.extensions',
+        })
+      ).toBeInTheDocument();
     });
 
-    it('asks Mailchimp again on save, so a fixed key shows the inputs', () => {
+    it('asks Mailchimp again on save, so a fixed key names the saved IDs', () => {
       const { rerender } = renderForm();
 
       expect(useMutation).toHaveBeenCalledWith(
