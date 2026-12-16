@@ -1,14 +1,17 @@
 ---
 title: Show a page instead of a tag's article list
-lead: Pick a page for an article tag, and your website shows that page at the tag's address instead of the list of articles with that tag.
+lead: Give a published page the page tag "p-" plus the name of an article tag, and your website shows that page at the tag's address instead of the list of articles with that tag.
 actionRequired: false
 ---
 
-When you edit an article tag, you can now choose a **Tag page**. Visitors who
-open the tag on your website (for example by clicking it on an article) then see
-that page instead of the automatic list of articles with this tag. This lets you
-build a proper landing page for a topic, with an introduction and hand-picked
-content.
+Visitors who open a tag on your website (for example by clicking it on an
+article) see the automatic list of articles with that tag. You can now show a
+page of your own there instead, with an introduction and hand-picked content:
 
-Leave the field empty to keep showing the article list. As long as the chosen
-page is not published, the website keeps showing the article list too.
+1. Create a page.
+2. Give it the page tag **p-** followed by the name of the article tag, for
+   example **p-Klima** for the tag **Klima**.
+3. Publish the page.
+
+To bring back the article list, unpublish the page or remove its tag. If several
+published pages carry the same tag, the website shows the newest one.

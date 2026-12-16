@@ -6,12 +6,12 @@ fragment FullTag on Tag {
   main
   url
   color
-  pageId
 }
 
 query Tag($tag: String!, $type: TagType!) {
   tag(tag: $tag, type: $type) {
     ...FullTag
+    pageId
   }
 }
 

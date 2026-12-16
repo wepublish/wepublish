@@ -8,7 +8,7 @@ export const tagView = formView(tagSchema, {
     {
       title: 'tags.form.sections.display',
       placement: 'aside',
-      fields: ['main', 'color', 'pageId'],
+      fields: ['main', 'color'],
     },
   ],
   serverErrors: [

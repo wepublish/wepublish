@@ -1,21 +1,44 @@
 import { Parent, ResolveField, Resolver } from '@nestjs/graphql';
-import { Tag as PTag } from '@prisma/client';
+import { PrismaClient, Tag as PTag, TagType } from '@prisma/client';
 import { PreviewMode } from '@wepublish/permissions/api';
 import { Tag } from '@wepublish/tag/api';
-import { PageRevisionDataloaderService } from './page-revision-dataloader.service';
 
+/**
+ * Rule: a published page carrying the page tag `p-<name>` replaces the
+ * website's `/a/tag/<name>`. Only the website's `Tag` query selects this, so
+ * the lookup runs once per tag page, never per teaser.
+ */
 @Resolver(() => Tag)
 export class TagPageResolver {
-  constructor(private revisions: PageRevisionDataloaderService) {}
+  constructor(private prisma: PrismaClient) {}
 
-  @ResolveField()
+  @ResolveField(() => String, {
+    nullable: true,
+    description:
+      'The published page tagged `p-<tag>`, shown at the url of the tag instead of its list of articles.',
+  })
   async pageId(@Parent() tag: PTag, @PreviewMode() isPreview: boolean) {
-    if (!tag.pageId || isPreview) {
-      return tag.pageId ?? null;
+    if (tag.type !== TagType.Article || !tag.tag) {
+      return null;
     }
 
-    const { published } = await this.revisions.load(tag.pageId);
+    const page = await this.prisma.page.findFirst({
+      select: { id: true },
+      where: {
+        tags: {
+          some: {
+            tag: {
+              type: TagType.Page,
+              tag: { equals: `p-${tag.tag}`, mode: 'insensitive' },
+            },
+          },
+        },
+        ...(!isPreview && { PagesRevisionPublished: { isNot: null } }),
+      },
+      // Several pages carry the tag: the newest one wins.
+      orderBy: { publishedAt: 'desc' },
+    });
 
-    return published ? tag.pageId : null;
+    return page?.id ?? null;
   }
 }

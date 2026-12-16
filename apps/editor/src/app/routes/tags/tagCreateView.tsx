@@ -20,10 +20,7 @@ export const TagCreateForm = ({ type }: TagCreateViewProps) => {
   const tag = useCreateForm(tagView, {
     title: 'tags.form.titleCreate',
     paths: tagPaths(type),
-    fields: {
-      color: { props: { presetColors } },
-      pageId: { hidden: true },
-    },
+    fields: { color: { props: { presetColors } } },
     save: async values => {
       const { data } = await createTag({
         variables: toCreateTagVariables(type, values),
