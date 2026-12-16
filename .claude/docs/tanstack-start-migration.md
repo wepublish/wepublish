@@ -91,6 +91,7 @@ split and encodes that exception.
 | `router.replace({query}, …, {shallow})` | `useReplaceSearch()` |
 | `router.events.on('routeChangeComplete')` | watch `useRouterState({select: s => s.location})` |
 | `_app.tsx` + `_document.tsx` | `src/routes/__root.tsx` + `src/app.tsx` |
+| `_document`'s website-settings fonts | root `head()`: `links: googleFontLinks(fonts)`, `styles: customFontStyles(fonts)` from `@wepublish/utils/website/google-fonts` (uploaded fonts are `@font-face` rules, never Google) |
 | `next.config.js#redirects()` | a route that throws `redirect()` |
 | `next.config.js#headers()` | a path-based request middleware in `src/start.ts` |
 | per-page `revalidate` | `contentCacheControl` on the content loader's response |

@@ -11207,12 +11207,17 @@ export type WebsiteImpersonation = {
 
 export type WebsiteRemoteFont = {
   __typename?: 'WebsiteRemoteFont';
+  document?: Maybe<Document>;
+  /** The uploaded font file; without one it is a Google font. */
+  documentId?: Maybe<Scalars['String']['output']>;
   name: Scalars['String']['output'];
   style: Array<FontStyle>;
   weight: Array<FontWeight>;
 };
 
 export type WebsiteRemoteFontInput = {
+  /** The uploaded font file; without one it is a Google font. */
+  documentId?: InputMaybe<Scalars['String']['input']>;
   name: Scalars['String']['input'];
   style: Array<FontStyle>;
   weight: Array<FontWeight>;
