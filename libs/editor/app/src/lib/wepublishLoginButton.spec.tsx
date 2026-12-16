@@ -83,6 +83,30 @@ describe('WepublishLoginButton', () => {
     });
   });
 
+  it('sends the browser to the editor host when We.Publish returns there, not here', async () => {
+    (useQuery as unknown as Mock).mockReturnValue({
+      data: {
+        wepublishLogin: {
+          ...client,
+          redirectUri: 'https://editor-bajour.wepublish.cloud/login/wepublish',
+        },
+      },
+    });
+    const navigate = vi.fn();
+
+    render(<WepublishLoginButton navigate={navigate} />);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'login.wepublish.button' })
+    );
+
+    await waitFor(() =>
+      expect(navigate).toHaveBeenCalledWith(
+        'https://editor-bajour.wepublish.cloud/login'
+      )
+    );
+    expect(startWepublishLogin).not.toHaveBeenCalled();
+  });
+
   it('stays on the login page and says so when the login cannot start', async () => {
     (useQuery as unknown as Mock).mockReturnValue({
       data: { wepublishLogin: client },

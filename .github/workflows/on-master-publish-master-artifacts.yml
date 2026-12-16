@@ -94,3 +94,18 @@ jobs:
       website_tags: |
         ghcr.io/wepublish/website-${{ matrix.target }}:${{ github.ref_name }}-${{ needs.date_sha_tag.outputs.tag }}
     secrets: inherit
+
+  # The editor image for tenants without a TanStack website: on the editor host every path goes to /editor.
+  publish_master_docker_website_example:
+    name: Website example
+    needs: [ date_sha_tag, publish_master_docker ]
+    if: ${{ needs.publish_master_docker.result == 'success' }}
+    uses: ./.github/workflows/on-demand-publish-docker-image-website.yml
+    with:
+      website_project: website-example
+      api_url: https://api
+      environment: staging
+      website_tags: |
+        ghcr.io/wepublish/website-example:${{ github.ref_name }}-${{ needs.date_sha_tag.outputs.tag }}
+        ghcr.io/wepublish/website-example:${{ github.ref_name }}
+    secrets: inherit

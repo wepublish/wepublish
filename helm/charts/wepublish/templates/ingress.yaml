@@ -46,7 +46,7 @@ spec:
             pathType: ImplementationSpecific
             backend:
               service:
-                name: {{ $fullName }}-editor
+                name: {{ .Values.editor.service | default (printf "%s-editor" $fullName) }}
                 port:
                   name: http
 

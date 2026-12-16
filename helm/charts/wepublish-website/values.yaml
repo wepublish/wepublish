@@ -12,6 +12,8 @@ deployment:
 # Set routingType to "ingress" (default) or "route" (for OpenShift)
 routing:
   type: ingress  # Options: "ingress" or "route"
+  # More hosts for the website Service, e.g. editor.<website host>, where the website serves the editor at /.
+  extraHosts: []
   ingress:
     enabled: true
     className: ""

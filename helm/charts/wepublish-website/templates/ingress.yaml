@@ -26,14 +26,16 @@ spec:
   {{- end }}
   rules:
     {{- $websiteUrl := urlParse .Values.deployment.env.WEBSITE_URL }}
-    - host: {{ $websiteUrl.host }}
+    {{- range $i, $host := prepend .Values.routing.extraHosts $websiteUrl.host }}
+    - host: {{ $host }}
       http:
         paths:
-          - path: {{ $websiteUrl.path | default "/" }}
+          - path: {{ if $i }}/{{ else }}{{ $websiteUrl.path | default "/" }}{{ end }}
             pathType: ImplementationSpecific
             backend:
               service:
                 name: {{ $fullName }}-website
                 port:
                   name: http
+    {{- end }}
 {{- end }}

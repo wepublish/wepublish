@@ -64,7 +64,7 @@ spec:
   {{- end }}
   to:
     kind: Service
-    name: {{ $fullName }}-editor
+    name: {{ .Values.editor.service | default (printf "%s-editor" $fullName) }}
     weight: 100
   port:
     targetPort: http

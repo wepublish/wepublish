@@ -156,7 +156,13 @@ migration:
       cpu: 300m
 
 editor:
+  # false drops the editor Deployment; the editor host then goes to `service` (a website Service that mounts /editor).
+  enabled: true
+  service: ""
   image: ghcr.io/wepublish/editor
+  # A TanStack website image as the editor (tenants without one) listens on 4000 and answers /api/health.
+  port: 3000
+  probePath: /health
   env:
     PEER_BY_DEFAULT: "true"
     SENTRY_DSN: ''

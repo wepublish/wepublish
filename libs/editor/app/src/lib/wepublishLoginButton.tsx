@@ -23,6 +23,14 @@ export function WepublishLoginButton({
   }
 
   const start = async () => {
+    const returnTo = new URL(client.redirectUri);
+
+    // One registered redirect URI: under <website>/editor staff sign in on the editor host.
+    if (returnTo.origin !== window.location.origin) {
+      navigate(new URL('/login', returnTo).toString());
+      return;
+    }
+
     setStarting(true);
     setFailed(false);
 
