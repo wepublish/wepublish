@@ -182,7 +182,6 @@ mutation SetUserDeliveryMode(
   }
 }
 
-
 mutation ConfirmDeliverySuggestion($id: String!) {
   confirmDeliverySuggestion(id: $id)
 }

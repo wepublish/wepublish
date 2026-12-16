@@ -23,12 +23,17 @@ const address = {
   country: 'CH',
 };
 
-const user = (id: string, withAddress = true) => ({
+const user = (
+  id: string,
+  withAddress = true,
+  channel: MailChannel | null = null
+) => ({
   id,
   email: `${id}@example.com`,
   name: 'Doe',
   firstName: 'Jane',
   address: withAddress ? address : null,
+  deliveryPreference: channel ? { channel } : null,
 });
 
 function setup(users: ReturnType<typeof user>[] = [user('u1')]) {
@@ -42,8 +47,10 @@ function setup(users: ReturnType<typeof user>[] = [user('u1')]) {
     },
     userDeliveryPreference: {
       findUnique: vi.fn(async () => null),
-      // Whose channel is their own wish and differs from a bulk target.
-      findMany: vi.fn(async () => [] as { userId: string }[]),
+      // Whose channel is their own wish.
+      findMany: vi.fn(
+        async () => [] as { userId: string; channel: MailChannel }[]
+      ),
       upsert: vi.fn(async ({ create }: any) => create),
       groupBy: vi.fn(async () => [] as unknown[]),
     },
@@ -243,6 +250,32 @@ describe('UserDeliveryPreferenceService', () => {
       expect(prisma.userDeliveryPreference.upsert).not.toHaveBeenCalled();
     });
 
+    // Whose wish it is can still be noted, or taken back, for someone on
+    // letters whose address has gone bad since.
+    it('keeps someone on letters there without asking for the address again', async () => {
+      const { service, prisma } = setup([
+        user('u1', false, MailChannel.letter),
+      ]);
+
+      await service.set('u1', MailChannel.letter, {
+        origin: DeliveryPreferenceOrigin.userChoice,
+        reason: 'asked by phone',
+      });
+
+      expect(prisma.user.findUnique).toHaveBeenCalledWith({
+        where: { id: 'u1' },
+        include: { address: true, deliveryPreference: true },
+      });
+      expect(prisma.userDeliveryPreference.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          create: expect.objectContaining({
+            channel: MailChannel.letter,
+            origin: DeliveryPreferenceOrigin.userChoice,
+          }),
+        })
+      );
+    });
+
     it('lets anyone go back to mail', async () => {
       const { service, prisma } = setup([user('u1', false)]);
 
@@ -395,7 +428,7 @@ describe('UserDeliveryPreferenceService', () => {
     it('leaves people on the channel they asked for themselves', async () => {
       const { service, prisma } = setup([user('u1'), user('u2'), user('u3')]);
       prisma.userDeliveryPreference.findMany.mockResolvedValue([
-        { userId: 'u2' },
+        { userId: 'u2', channel: MailChannel.letter },
       ]);
 
       await expect(
@@ -406,14 +439,12 @@ describe('UserDeliveryPreferenceService', () => {
         skippedUserChoice: 1,
       });
 
-      // Only a wish for another channel stands in the way of the switch.
       expect(prisma.userDeliveryPreference.findMany).toHaveBeenCalledWith({
         where: {
           userId: { in: ['u1', 'u2', 'u3'] },
           origin: DeliveryPreferenceOrigin.userChoice,
-          channel: { not: MailChannel.mail },
         },
-        select: { userId: true },
+        select: { userId: true, channel: true },
       });
       expect(
         prisma.userDeliveryPreference.upsert.mock.calls.map(
@@ -432,7 +463,7 @@ describe('UserDeliveryPreferenceService', () => {
     it('counts someone who asked for email as that, not as lacking an address', async () => {
       const { service, prisma } = setup([user('u1', false)]);
       prisma.userDeliveryPreference.findMany.mockResolvedValue([
-        { userId: 'u1' },
+        { userId: 'u1', channel: MailChannel.mail },
       ]);
 
       await expect(
@@ -441,6 +472,32 @@ describe('UserDeliveryPreferenceService', () => {
         changed: 0,
         skippedWithoutAddress: 0,
         skippedUserChoice: 1,
+      });
+    });
+
+    // Storing the bulk switch over it would turn the wish into an admin's
+    // decision, and the next bulk switch would move the person away.
+    it('keeps the wish of someone who asked for the very channel', async () => {
+      const { service, prisma } = setup([user('u1'), user('u2')]);
+      prisma.userDeliveryPreference.findMany.mockResolvedValue([
+        { userId: 'u2', channel: MailChannel.letter },
+      ]);
+
+      await expect(
+        service.setForAudience(audience, MailChannel.letter, by('admin'))
+      ).resolves.toEqual({
+        changed: 1,
+        skippedWithoutAddress: 0,
+        skippedUserChoice: 0,
+      });
+
+      expect(
+        prisma.userDeliveryPreference.upsert.mock.calls.map(
+          ([{ create }]: any) => create.userId
+        )
+      ).toEqual(['u1']);
+      expect(prisma.deliveryModeBulkChange.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ userCount: 2, changed: 1 }),
       });
     });
 
@@ -665,6 +722,29 @@ describe('UserDeliveryPreferenceService', () => {
           },
         },
       });
+    });
+
+    // The switch skips such a person once, for their wish; the preview adds
+    // the two numbers up, so it must not count them in both.
+    it('counts someone without an address who asked for email only as that', async () => {
+      const { service, recipients } = setup([user('u1'), user('u2', false)]);
+
+      await service.previewAudience(audience, MailChannel.letter);
+
+      expect(recipients.countWithoutAddress).toHaveBeenCalledWith(
+        audience,
+        MailChannel.letter,
+        {
+          NOT: {
+            deliveryPreference: {
+              is: {
+                origin: DeliveryPreferenceOrigin.userChoice,
+                channel: { not: MailChannel.letter },
+              },
+            },
+          },
+        }
+      );
     });
 
     it('has nobody to skip when moving to mail', async () => {
