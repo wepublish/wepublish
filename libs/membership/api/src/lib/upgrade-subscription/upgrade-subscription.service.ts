@@ -27,23 +27,7 @@ import { SettingName, SettingsService } from '@wepublish/settings/api';
 const roundUpTo5Cents = (amount: number) =>
   (Math.ceil((amount / 100) * 20) / 20) * 100;
 
-// TEMPORARY (remove once reflekt's imported subscription periods are sanitized):
-// the reflekt v3 import stored the MONTHLY amount in period.amount instead of the
-// period total. Correct only that exact fingerprint (amount === monthlyAmount) so
-// the upgrade credit reflects what the member actually paid; genuine discounted or
-// custom period amounts (amount !== monthlyAmount) are left untouched.
-const effectivePeriodAmount = (
-  period: SubscriptionPeriod,
-  monthlyAmount: number
-) =>
-  period.amount === monthlyAmount ?
-    calculateAmountForPeriodicity(monthlyAmount, period.paymentPeriodicity)
-  : period.amount;
-
-const leftoverSubscriptionPeriodAmount = (
-  periods: SubscriptionPeriod[],
-  monthlyAmount: number
-) => {
+const leftoverSubscriptionPeriodAmount = (periods: SubscriptionPeriod[]) => {
   const today = startOfDay(new Date());
 
   const discountAmount = periods.reduce((discount, period) => {
@@ -57,25 +41,14 @@ const leftoverSubscriptionPeriodAmount = (
     const leftoverDays = differenceInDays(end, today);
     const leftoverPercentage = leftoverDays / totalDurationInDays;
 
-    return (
-      discount +
-      roundUpTo5Cents(
-        effectivePeriodAmount(period, monthlyAmount) * leftoverPercentage
-      )
-    );
+    return discount + roundUpTo5Cents(period.amount * leftoverPercentage);
   }, 0);
 
   return discountAmount;
 };
 
-const fullSubscriptionPeriodAmount = (
-  periods: SubscriptionPeriod[],
-  monthlyAmount: number
-) =>
-  periods.reduce(
-    (total, period) => total + effectivePeriodAmount(period, monthlyAmount),
-    0
-  );
+const fullSubscriptionPeriodAmount = (periods: SubscriptionPeriod[]) =>
+  periods.reduce((total, period) => total + period.amount, 0);
 
 @Injectable()
 export class UpgradeSubscriptionService {
@@ -254,10 +227,7 @@ export class UpgradeSubscriptionService {
     const calculatePeriodCredit = await this.resolvePeriodCreditCalculator();
     const leftoverDiscount =
       oldSubscriptionPeriods.length ?
-        calculatePeriodCredit(
-          oldSubscriptionPeriods,
-          oldSubscription.monthlyAmount
-        )
+        calculatePeriodCredit(oldSubscriptionPeriods)
       : 0;
 
     let discountCodeId: string | undefined = undefined;
@@ -491,21 +461,17 @@ export class UpgradeSubscriptionService {
     memberPlanId: string;
     discountCode?: string;
   }) {
-    const { oldSubscription, oldSubscriptionPeriods } =
-      await this.validateForUpgrade({
-        memberPlanId,
-        subscriptionId,
-        paymentMethodId: null,
-        userId,
-      });
+    const { oldSubscriptionPeriods } = await this.validateForUpgrade({
+      memberPlanId,
+      subscriptionId,
+      paymentMethodId: null,
+      userId,
+    });
 
     const calculatePeriodCredit = await this.resolvePeriodCreditCalculator();
     const discountAmount =
       oldSubscriptionPeriods.length ?
-        calculatePeriodCredit(
-          oldSubscriptionPeriods,
-          oldSubscription.monthlyAmount
-        )
+        calculatePeriodCredit(oldSubscriptionPeriods)
       : 0;
 
     if (!discountCode) {
