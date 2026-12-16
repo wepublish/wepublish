@@ -302,7 +302,7 @@ function MemberPlanList() {
               } catch {
                 // onError has told the editor already. The list is loaded
                 // again, because the plan may be gone even so.
-                refetch();
+                refetch().catch(() => undefined);
               } finally {
                 setConfirmationDialogOpen(false);
               }
