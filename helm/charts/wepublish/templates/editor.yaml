@@ -1,3 +1,4 @@
+{{- if .Values.editor.enabled }}
 ---
 apiVersion: v1
 kind: Service
@@ -82,7 +83,7 @@ spec:
           {{- end }}
           ports:
             - name: http
-              containerPort: 3000
+              containerPort: {{ .Values.editor.port }}
               protocol: TCP
           env:
             {{- if .Values.editor.dynamicEnv }}
@@ -103,8 +104,8 @@ spec:
           {{- end }}
           livenessProbe:
             httpGet:
-              path: /health
-              port: 3000
+              path: {{ .Values.editor.probePath }}
+              port: {{ .Values.editor.port }}
             initialDelaySeconds: 30
             periodSeconds: 10
             timeoutSeconds: 10
@@ -112,8 +113,8 @@ spec:
             successThreshold: 1
           readinessProbe:
             httpGet:
-              path: /health
-              port: 3000
+              path: {{ .Values.editor.probePath }}
+              port: {{ .Values.editor.port }}
             initialDelaySeconds: 5
             periodSeconds: 10
             timeoutSeconds: 10
@@ -121,8 +122,8 @@ spec:
             successThreshold: 1
           startupProbe:
             httpGet:
-              path: /health
-              port: 3000
+              path: {{ .Values.editor.probePath }}
+              port: {{ .Values.editor.port }}
             initialDelaySeconds: 10
             periodSeconds: 5
             timeoutSeconds: 5
@@ -147,3 +148,4 @@ data:
   {{- range $name, $value := merge .Values.editor.env .Values.deployment.env }}
   {{ $name }}: "{{ $value | b64enc }}"
   {{- end }}
+{{- end }}

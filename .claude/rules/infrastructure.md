@@ -27,6 +27,21 @@ paths:
 - Review environments deployed per PR
 - Docker images pushed to GitHub Container Registry (GHCR)
 
+### The editor host behind the website (chart 6.3.0)
+
+Every TanStack website serves the editor at `/editor` and, when the request
+host is `EDITOR_URL`'s, at `/`. `helm/charts/wepublish` values
+`editor.enabled: false` + `editor.service: <app>-website-wepublish-website-website`
+drop the editor Deployment and point the existing editor Ingress/Route at the
+website Service (only the backend changes, so the host claim never moves). A
+tenant without a TanStack website (bka, reflekt) keeps `editor.enabled` and
+runs `ghcr.io/wepublish/website-example:master` (published by
+`on-master-publish-master-artifacts.yml`) as `editor.image` with
+`editor.port: 4000` and `editor.probePath: /api/health`; its website pages are
+never reachable on the editor host. The switch happens per tenant in
+`application-configuration`; `apps/editor` and its image go only after every
+tenant has switched.
+
 ## Containerization
 
 - **Docker** for local development (`docker-compose.yml`)

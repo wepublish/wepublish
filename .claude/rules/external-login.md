@@ -20,7 +20,9 @@ in `libs/session/api/src/lib/wepublish-*.ts`, editor side in
   `APP_ENVIRONMENT` or `EDITOR_URL` turns the login off (`wepublishLogin` is
   null, the button hides).
 - The redirect URI is always `EDITOR_URL/login/wepublish`, built by the API —
-  each editor URL must be registered in the Zitadel app.
+  each editor URL must be registered in the Zitadel app. Under
+  `<website>/editor` (another origin) the button sends staff to
+  `EDITOR_URL/login` instead (`wepublishLoginButton.tsx`).
 - Authorization code + PKCE, public client (no secret). The code comes back in
   the fragment, which `captureWepublishLoginResult()` in `main.tsx` removes
   before Sentry starts. `createSessionWithWepublishLogin(code, codeVerifier)`
