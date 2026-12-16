@@ -125,6 +125,8 @@ so the media image ships `/wepublish/ca.crt` for `NODE_EXTRA_CA_CERTS`.
 A website font is a document (`font/woff2|woff|ttf|otf`) whose URL the
 media server redirects to `S3_PUBLIC_HOST`. Browsers load `@font-face`
 cross-origin only with an `Access-Control-Allow-Origin` header on that final
-response, unlike images. Local MinIO sends it by default; the R2 buckets must
-allow GET from the tenant origins, or the site silently falls back to the next
-font in the stack. Verified locally only (2026-12-11).
+response, unlike images. Local MinIO sends it by default; the R2 transformed
+buckets get `GET`/`HEAD` from `*` via `cloudflare_r2_bucket_cors` in
+`application-configuration` (`terraform/modules/wepublish_app/storage.tf`).
+Without it the site silently falls back to the next font in the stack.
+Verified on `is-tsri.wepublish.cloud` (2026-12-16).
