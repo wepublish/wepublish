@@ -353,6 +353,55 @@ model ApiToken {
   @@map("api-tokens.tokens")
 }
 
+// An OAuth client an admin registered for /mcp. The secret is shown once and
+// only its argon2id hash is kept.
+model McpClient {
+  id         String   @id @default(dbgenerated("uuidv7()"))
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  modifiedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  name        String
+  clientId    String    @unique
+  secretHash  String
+  // Compared exactly, without wildcards.
+  redirectUri String
+  revokedAt   DateTime? @db.Timestamptz(3)
+
+  createdById String?
+  createdBy   User?   @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@map("mcp.clients")
+}
+
+// What oidc-provider keeps for /mcp (grants, codes, tokens, interactions) plus
+// the editor's one-time handoff codes. Rows are keyed by the SHA-256 of the
+// provider's id, which for tokens is the token itself: the raw value is never
+// stored. The payload is opaque to us; the columns are what we look rows up by.
+model McpOAuthArtifact {
+  model      String
+  idHash     String
+  payload    Json
+  grantId    String?
+  accountId  String?
+  clientId   String?
+  uid        String?
+  // On a grant: HMAC over the user's password hash and 2FA secret when they
+  // agreed. A password change or 2FA reset no longer matches it.
+  stamp      String?
+  expiresAt  DateTime  @db.Timestamptz(3)
+  consumedAt DateTime? @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@id([model, idHash])
+  @@index([grantId])
+  @@index([accountId])
+  @@index([clientId])
+  @@index([uid])
+  @@index([expiresAt])
+  @@map("mcp.oauth_artifacts")
+}
+
 model Video {
   id          String   @id
   createdAt   DateTime @default(now()) @db.Timestamptz(3)
@@ -1555,6 +1604,7 @@ model User {
   savedAudienceFilters      SavedAudienceFilter[]    @relation("SavedAudienceFilterCreatedBy")
   seoChecklistItems         SeoChecklistItem[]
   apiTokens                 ApiToken[]
+  mcpClients                McpClient[]
   invoices                  Invoice[]                  @relation("InvoiceBuyer")
   boughtGiftCodes           GiftCode[]                 @relation("GiftCodeBuyer")
   redeemedGiftCodes         GiftCode[]                 @relation("GiftCodeRedeemer")

@@ -2377,7 +2377,8 @@
       "auditLog": "Audit log",
       "letterLayouts": "Stationery",
       "language": "Language",
-      "audioLibrary": "Audio"
+      "audioLibrary": "Audio",
+      "mcpClients": "MCP clients"
     },
     "pageTitles": {
       "printIssues": "Print issues",
@@ -2525,7 +2526,10 @@
       "websiteSettings": "Website settings",
       "seo": "SEO checklist",
       "logout": "Logout",
-      "printIssueList": "Print list"
+      "printIssueList": "Print list",
+      "mcpClients": "MCP clients",
+      "mcpClientCreate": "New MCP client",
+      "mcpConsent": "Allow connection"
     },
     "navigation": {
       "overview": {
@@ -5968,6 +5972,7 @@
         "tokenActorOnBehalf": "API key: {{name}} · {{user}}",
         "coEditedActor": "{{actor}}, with {{coEditors}}",
         "impersonatedActor": "{{impersonator}} as {{actor}}",
+        "mcpActor": "{{actor}} via MCP “{{client}}”",
         "unknownActor": "Unknown",
         "notSupported": "This installation does not keep an audit log. Entries will appear once the migration has been applied.",
         "titleInfo": "Shows who changed what and when, in the editor or via an API token.",
@@ -6511,7 +6516,8 @@
         "token": "Generate token",
         "apiToken": "Generate API key",
         "app": "Create app",
-        "giftCodeOffer": "Create gift offer"
+        "giftCodeOffer": "Create gift offer",
+        "mcpClient": "Add MCP client"
       },
       "trigger": "Search or jump to…",
       "keys": {
@@ -6753,6 +6759,59 @@
         "title": "Title",
         "titleHint": "Also the subject line of the Mailchimp draft. Takes effect on save."
       }
+    },
+    "mcpClients": {
+      "overview": {
+        "title": "MCP clients",
+        "info": "Applications such as Open WebUI that may connect to this instance over MCP. Everyone signs in with their own account and sees only what they may see in the editor.",
+        "create": "Add client",
+        "disabled": "MCP is switched off on this instance (MCP_ENABLED). You can add clients, but they can only connect once MCP is switched on.",
+        "mcpUrl": "MCP URL",
+        "readOnly": "read only",
+        "writeEnabled": "read and write",
+        "status": "Status",
+        "active": "Active",
+        "revoked": "Revoked",
+        "name": "Name",
+        "clientId": "Client ID",
+        "redirectUri": "Redirect URI",
+        "createdAt": "Created",
+        "createdAtDate": "{{createdAt, ccc PP p}}",
+        "revoke": "Revoke"
+      },
+      "panels": {
+        "title": "New MCP client",
+        "create": "Add",
+        "name": "Name",
+        "redirectUri": "Redirect URI",
+        "redirectUriHelp": "The client's callback URL; it must match exactly. For Open WebUI: <Open WebUI URL>/oauth/clients/mcp:<connection ID>/callback",
+        "invalidRedirectUri": "Enter a full https URL without # or * (http only for localhost).",
+        "clientId": "Client ID",
+        "mcpUrl": "MCP URL",
+        "clientSecret": "Client secret:",
+        "copy": "Copy secret",
+        "copied": "Secret copied",
+        "secretWarning": "Copy the secret now. It is shown only once and cannot be retrieved again – if it gets lost, add a new client.",
+        "revokeTitle": "Revoke MCP client",
+        "revokeText": "Really revoke “{{name}}”? Every connection of this client stops working immediately.",
+        "cancel": "Cancel",
+        "confirmRevoke": "Revoke"
+      }
+    },
+    "mcpConsent": {
+      "title": "Allow connection",
+      "intro": "An application wants to connect to your account over MCP. It will only see what you may see in the editor.",
+      "client": "Application",
+      "instance": "Instance",
+      "account": "Account",
+      "rights": "Rights",
+      "scopes": {
+        "read": "Read data",
+        "write": "Change data"
+      },
+      "allow": "Allow",
+      "deny": "Deny",
+      "expired": "This request has expired or was already answered. Start the connection again in the application."
     }
   }
 }

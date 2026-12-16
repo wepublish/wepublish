@@ -2376,7 +2376,8 @@
       "letterLayouts": "Papier à lettres",
       "articleTemplates": "Modèles d'articles",
       "language": "Langue",
-      "audioLibrary": "Audio"
+      "audioLibrary": "Audio",
+      "mcpClients": "Clients MCP"
     },
     "pageTitles": {
       "printIssues": "Numéros imprimés",
@@ -2524,7 +2525,10 @@
       "websiteSettings": "Paramètres du site",
       "seo": "Liste de contrôle SEO",
       "logout": "Déconnexion",
-      "printIssueList": "Liste d’impression"
+      "printIssueList": "Liste d’impression",
+      "mcpClients": "Clients MCP",
+      "mcpClientCreate": "Nouveau client MCP",
+      "mcpConsent": "Autoriser la connexion"
     },
     "navigation": {
       "overview": {
@@ -5941,6 +5945,7 @@
         "tokenActorOnBehalf": "Clé API : {{name}} · {{user}}",
         "coEditedActor": "{{actor}}, avec {{coEditors}}",
         "impersonatedActor": "{{impersonator}} en tant que {{actor}}",
+        "mcpActor": "{{actor}} via MCP « {{client}} »",
         "unknownActor": "Inconnu",
         "notSupported": "Cette installation ne tient pas de journal d’audit. Les entrées apparaîtront une fois la migration appliquée.",
         "titleInfo": "Indique qui a modifié quoi et quand, dans l’éditeur ou via un token API.",
@@ -6511,7 +6516,8 @@
         "token": "Générer un token",
         "apiToken": "Générer une clé API",
         "app": "Créer une application",
-        "giftCodeOffer": "Créer une offre cadeau"
+        "giftCodeOffer": "Créer une offre cadeau",
+        "mcpClient": "Ajouter un client MCP"
       },
       "trigger": "Rechercher ou aller à…",
       "keys": {
@@ -6753,6 +6759,59 @@
         "title": "Titre",
         "titleHint": "Sert aussi d’objet au brouillon Mailchimp. Pris en compte à l’enregistrement."
       }
+    },
+    "mcpClients": {
+      "overview": {
+        "title": "Clients MCP",
+        "info": "Applications comme Open WebUI qui peuvent se connecter à cette instance via MCP. Chaque personne se connecte avec son propre compte et ne voit que ce qu’elle peut voir dans l’éditeur.",
+        "create": "Ajouter un client",
+        "disabled": "MCP est désactivé sur cette instance (MCP_ENABLED). Tu peux ajouter des clients, mais ils ne pourront se connecter qu’une fois MCP activé.",
+        "mcpUrl": "URL MCP",
+        "readOnly": "lecture seule",
+        "writeEnabled": "lecture et écriture",
+        "status": "Statut",
+        "active": "Actif",
+        "revoked": "Révoqué",
+        "name": "Nom",
+        "clientId": "ID client",
+        "redirectUri": "URI de redirection",
+        "createdAt": "Créé",
+        "createdAtDate": "{{createdAt, ccc PP p}}",
+        "revoke": "Révoquer"
+      },
+      "panels": {
+        "title": "Nouveau client MCP",
+        "create": "Ajouter",
+        "name": "Nom",
+        "redirectUri": "URI de redirection",
+        "redirectUriHelp": "L’URL de rappel du client ; elle doit correspondre exactement. Pour Open WebUI : <URL Open WebUI>/oauth/clients/mcp:<ID de connexion>/callback",
+        "invalidRedirectUri": "Indique une URL https complète, sans # ni * (http seulement pour localhost).",
+        "clientId": "ID client",
+        "mcpUrl": "URL MCP",
+        "clientSecret": "Secret client :",
+        "copy": "Copier le secret",
+        "copied": "Secret copié",
+        "secretWarning": "Copie le secret maintenant. Il n’est affiché qu’une seule fois et ne peut plus être récupéré – s’il est perdu, ajoute un nouveau client.",
+        "revokeTitle": "Révoquer le client MCP",
+        "revokeText": "Vraiment révoquer « {{name}} » ? Toutes les connexions de ce client cessent immédiatement de fonctionner.",
+        "cancel": "Annuler",
+        "confirmRevoke": "Révoquer"
+      }
+    },
+    "mcpConsent": {
+      "title": "Autoriser la connexion",
+      "intro": "Une application souhaite se connecter à ton compte via MCP. Elle ne verra que ce que tu peux voir dans l’éditeur.",
+      "client": "Application",
+      "instance": "Instance",
+      "account": "Compte",
+      "rights": "Droits",
+      "scopes": {
+        "read": "Lire les données",
+        "write": "Modifier les données"
+      },
+      "allow": "Autoriser",
+      "deny": "Refuser",
+      "expired": "Cette demande a expiré ou a déjà reçu une réponse. Relance la connexion dans l’application."
     }
   }
 }
