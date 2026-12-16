@@ -9,6 +9,7 @@ export * from './lib/max-payload-size';
 export * from './lib/constants';
 export * from './lib/placeholder-email';
 export * from './lib/error-context';
+export * from './lib/is-active-subscription';
 export * from './lib/country-code';
 export * from './lib/publication-timers';
 export * from './lib/provider-loaded';

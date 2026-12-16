@@ -46,7 +46,15 @@ export const wntiConfig: WebsiteTenantConfig = {
       ContextBox: TsriContextBox,
     },
     date: { format: dateFormatter },
-    meta: { siteTitle: 'WNTI' },
+    meta: {
+      siteTitle: 'WNTI',
+      // No signup page here: new readers register on the membership page.
+      pages: {
+        login: '/login',
+        signup: '/mitmachen',
+        membership: '/mitmachen',
+      },
+    },
   },
   blockStyles: ['ContextBox'],
   translations: {

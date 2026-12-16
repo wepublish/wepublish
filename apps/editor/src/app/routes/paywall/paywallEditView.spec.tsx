@@ -95,6 +95,7 @@ const loadedPaywall: FullPaywallFragment = {
   upgradeDescription: paragraph('Jetzt auf das Jahresabo wechseln'),
   upgradeCircumventDescription: paragraph('Mit dem Jahresabo werbefrei lesen'),
   active: true,
+  enforced: true,
   anyMemberPlan: false,
   alternativeSubscribeUrl: 'https://example.com/abo',
   fadeout: true,
@@ -124,6 +125,7 @@ const unchangedVariables = {
   ),
   active: true,
   anyMemberPlan: false,
+  enforced: true,
   memberPlanIds: ['plan-monthly'],
   alternativeSubscribeUrl: 'https://example.com/abo',
   hideContentAfter: 4,
@@ -200,7 +202,7 @@ function NextPaywall({ children }: { children: ReactNode }) {
   return (
     <>
       <Link
-        to="/articles/paywalls/edit/paywall-2"
+        to="/audience-engagement/paywalls/edit/paywall-2"
         data-testid="next-paywall"
       />
       {children}
@@ -220,11 +222,11 @@ const renderEdit = ({
   paywall = loadedPaywall,
   errors,
   delay,
-  route = `/articles/paywalls/edit/${paywall.id}`,
+  route = `/audience-engagement/paywalls/edit/${paywall.id}`,
   wrapper = NextPaywall,
 }: RenderOptions = {}) =>
   renderFormRoutes(
-    { '/articles/paywalls/edit/:id': <PaywallEditView /> },
+    { '/audience-engagement/paywalls/edit/:id': <PaywallEditView /> },
     {
       route,
       wrapper,
@@ -282,7 +284,7 @@ describe('PaywallEditView', () => {
   });
 
   it('explains a failed load instead of showing an empty form', async () => {
-    renderEdit({ route: '/articles/paywalls/edit/paywall-broken' });
+    renderEdit({ route: '/audience-engagement/paywalls/edit/paywall-broken' });
 
     expect(await screen.findByText('form.loadError.title')).toBeInTheDocument();
     expect(screen.getByText('paywall.form.editTitle')).toBeInTheDocument();
@@ -358,7 +360,7 @@ describe('PaywallEditView', () => {
     await waitFor(() => expect(sent).toHaveBeenCalledTimes(1));
     expect(sent.mock.calls[0][0]).toStrictEqual(unchangedVariables);
     expect(await screen.findByText('toast.updatedSuccess')).toBeInTheDocument();
-    expect(currentPath()).toBe('/articles/paywalls/edit/paywall-1');
+    expect(currentPath()).toBe('/audience-engagement/paywalls/edit/paywall-1');
   });
 
   it('saves a new name, an emptied alternative URL and fewer visible blocks', async () => {
@@ -427,7 +429,9 @@ describe('PaywallEditView', () => {
     await user.click(saveAndClose());
 
     await waitFor(() => expect(sent).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(currentPath()).toBe('/articles/paywalls'));
+    await waitFor(() =>
+      expect(currentPath()).toBe('/audience-engagement/paywalls')
+    );
   });
 
   it('links back to the list', async () => {
@@ -437,7 +441,7 @@ describe('PaywallEditView', () => {
 
     expect(screen.getByRole('link', { name: 'back' })).toHaveAttribute(
       'href',
-      '/articles/paywalls'
+      '/audience-engagement/paywalls'
     );
   });
 
@@ -461,7 +465,7 @@ describe('PaywallEditView', () => {
         screen.queryByRole('dialog', { name: 'form.view.discardChanges.title' })
       ).not.toBeInTheDocument()
     );
-    expect(currentPath()).toBe('/articles/paywalls/edit/paywall-1');
+    expect(currentPath()).toBe('/audience-engagement/paywalls/edit/paywall-1');
     expect(name()).toHaveValue('Premium plus');
   });
 
@@ -480,7 +484,7 @@ describe('PaywallEditView', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('form.errors.server')).toBeInTheDocument();
     expect(name()).toHaveValue('Premium plus');
-    expect(currentPath()).toBe('/articles/paywalls/edit/paywall-1');
+    expect(currentPath()).toBe('/audience-engagement/paywalls/edit/paywall-1');
   });
 
   it('refuses access without the permission to update paywalls', () => {

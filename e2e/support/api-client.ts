@@ -83,6 +83,17 @@ export async function createSession(
   return createSession;
 }
 
+/** Cookie the website keeps its session in (`AuthTokenStorageKey`). */
+export const sessionCookie = 'auth.token';
+
+/** The website's session cookie, for `context.addCookies`. */
+export const websiteSessionCookie = (session: Session, url: string) => ({
+  name: sessionCookie,
+  value: encodeURIComponent(JSON.stringify(session)),
+  url,
+  sameSite: 'Strict' as const,
+});
+
 /** Admin client: the API token if given, else a session for the admin user. */
 export async function createAdminClient(request: APIRequestContext) {
   if (env.apiToken) {

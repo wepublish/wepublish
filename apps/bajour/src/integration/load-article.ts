@@ -9,12 +9,10 @@ import {
 import { runContentQueries } from '@wepublish/utils/website/tanstack/server';
 import {
   ArticleListDocument,
-  BannerDocumentType,
   CommentListDocument,
   CommentSort,
   FullTagFragment,
   HotAndTrendingDocument,
-  PrimaryBannerDocument,
   SortOrder,
 } from '@wepublish/website/api';
 
@@ -57,16 +55,6 @@ export const loadBajourArticle = createServerFn({ method: 'GET' })
               sort: CommentSort.Rating,
               order: SortOrder.Descending,
               itemId: found.id,
-            },
-          }),
-          client.query({
-            query: PrimaryBannerDocument,
-            variables: {
-              documentType: BannerDocumentType.Article,
-              documentId: found.id,
-              loggedIn: false,
-              hasSubscription: false,
-              hasPaywallBypass: false,
             },
           }),
         ]);

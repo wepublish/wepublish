@@ -109,7 +109,7 @@ the saver's rights (`PermissionCeiling`, `apiTokenId`). So users, roles,
 external apps, peers, payment, AI, analytics, challenge and tracking settings,
 the settings page, website analytics and ads, subscriptions, user consents
 and comments pass `collab: false` with explicit `writePermissions` and are not
-in `CollabResources`; banner `html` and `embedUrl` are `secret: true`. Do not
+in `CollabResources`; an engagement rule's `stages` (with their `html` and `embedUrl`) are `secret: true`. Do not
 put one back without asking. Pinned by `collab-resources.spec.ts`.
 
 ---

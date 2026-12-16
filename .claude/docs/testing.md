@@ -244,6 +244,11 @@ DATABASE_URL=postgresql://postgres:test@localhost:5432/wepublish_test?schema=pub
 JWT_PRIVATE_KEY / JWT_PUBLIC_KEY   # ed25519 pair, see .github/workflows/test.yml
 ```
 
+`libs/banner/api/src/lib/banner-regression.spec.ts` is the one spec that needs
+Postgres 18: it creates its own database, migrates master's banners through the
+real engagement migration and drops it again. It is skipped without
+`DATABASE_URL`.
+
 Both setup files delete `REDIS_URL`/`REDIS_KEY_PREFIX`, so tests use the
 in-memory cache even though nx loads them from `.env` — see [gotchas.md](gotchas.md).
 

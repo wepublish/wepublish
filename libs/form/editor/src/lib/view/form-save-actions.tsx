@@ -74,7 +74,8 @@ function ConfirmedSaveButton({
       variant={variant}
       type="button"
       loading={isSubmitting}
-      disabled={!canSubmit || !isDirty}
+      // A new record may start out filled in (a copy, a preset).
+      disabled={!canSubmit || (controller.mode !== 'create' && !isDirty)}
       data-testid={testId}
       onClick={ask}
     >

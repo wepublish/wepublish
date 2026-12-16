@@ -372,8 +372,6 @@ export const useDemo = () =>
       expect.arrayContaining([
         'consents.slugInfo',
         'userConsents.alreadyExists',
-        'banner.form.mustNotBeNegative',
-        'banner.form.timing',
         'event.form.endsBeforeStart',
         'event.form.sections.media',
         'navigation.panels.keyTaken',
@@ -389,14 +387,14 @@ export const useDemo = () =>
         'websiteSettings.analytics.plausible.paPlaceholder',
         'websiteSettings.analytics.google.title',
         'form.errors.required',
-        'banner.actions.add',
         'form.color.invalid',
+        'engagement.form.addAction',
+        'engagement.create.title',
       ])
     );
     expect(usedPrefixes()).toEqual(
       expect.arrayContaining([
-        'banner.actions.role.',
-        'banner.form.loginStatus.',
+        'engagement.placement.',
         'event.form.statuses.',
         'navigation.panels.linkTypes.',
       ])

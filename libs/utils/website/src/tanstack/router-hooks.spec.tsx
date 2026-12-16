@@ -16,9 +16,7 @@ describe('useAsPath', () => {
       resolvedLocation: { href: '/profile?tab=1' },
     });
 
-    expect(renderHook(() => useAsPath()).result.current).toBe(
-      '/profile?tab=1'
-    );
+    expect(renderHook(() => useAsPath()).result.current).toBe('/profile?tab=1');
   });
 
   it('falls back to the location before the first load resolved', () => {
