@@ -14,6 +14,7 @@ import { Route as SplatRouteImport } from './routes/$'
 import { Route as SlugRouteImport } from './routes/$slug'
 import { Route as AboRouteImport } from './routes/abo'
 import { Route as AtomDotxmlRouteImport } from './routes/atom[.]xml'
+import { Route as ConfirmEmailRouteImport } from './routes/confirm-email'
 import { Route as FeedDotjsonRouteImport } from './routes/feed[.]json'
 import { Route as GeschenkaboRouteImport } from './routes/geschenkabo'
 import { Route as LlmsDottxtRouteImport } from './routes/llms[.]txt'
@@ -36,6 +37,7 @@ import { Route as EventIndexRouteImport } from './routes/event/index'
 import { Route as EventIdRouteImport } from './routes/event/$id'
 import { Route as IdIdRouteImport } from './routes/id/$id'
 import { Route as ProfileIndexRouteImport } from './routes/profile/index'
+import { Route as ProfileGiftCodesRouteImport } from './routes/profile/gift-codes'
 import { Route as SitemapChunkRouteImport } from './routes/sitemap/$chunk'
 import { Route as AIdIdRouteImport } from './routes/a/id/$id'
 import { Route as ATagTagRouteImport } from './routes/a/tag/$tag'
@@ -66,6 +68,11 @@ const AboRoute = AboRouteImport.update({
 const AtomDotxmlRoute = AtomDotxmlRouteImport.update({
   id: '/atom.xml',
   path: '/atom.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ConfirmEmailRoute = ConfirmEmailRouteImport.update({
+  id: '/confirm-email',
+  path: '/confirm-email',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FeedDotjsonRoute = FeedDotjsonRouteImport.update({
@@ -178,6 +185,11 @@ const ProfileIndexRoute = ProfileIndexRouteImport.update({
   path: '/profile/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ProfileGiftCodesRoute = ProfileGiftCodesRouteImport.update({
+  id: '/profile/gift-codes',
+  path: '/profile/gift-codes',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SitemapChunkRoute = SitemapChunkRouteImport.update({
   id: '/sitemap/$chunk',
   path: '/sitemap/$chunk',
@@ -217,6 +229,7 @@ export interface FileRoutesByFullPath {
   '/$slug': typeof SlugRoute
   '/abo': typeof AboRoute
   '/atom.xml': typeof AtomDotxmlRoute
+  '/confirm-email': typeof ConfirmEmailRoute
   '/feed.json': typeof FeedDotjsonRoute
   '/geschenkabo': typeof GeschenkaboRoute
   '/llms.txt': typeof LlmsDottxtRoute
@@ -235,6 +248,7 @@ export interface FileRoutesByFullPath {
   '/author/$slug': typeof AuthorSlugRoute
   '/event/$id': typeof EventIdRoute
   '/id/$id': typeof IdIdRoute
+  '/profile/gift-codes': typeof ProfileGiftCodesRoute
   '/sitemap/$chunk': typeof SitemapChunkRoute
   '/a/': typeof AIndexRoute
   '/author/': typeof AuthorIndexRoute
@@ -252,6 +266,7 @@ export interface FileRoutesByTo {
   '/$slug': typeof SlugRoute
   '/abo': typeof AboRoute
   '/atom.xml': typeof AtomDotxmlRoute
+  '/confirm-email': typeof ConfirmEmailRoute
   '/feed.json': typeof FeedDotjsonRoute
   '/geschenkabo': typeof GeschenkaboRoute
   '/llms.txt': typeof LlmsDottxtRoute
@@ -270,6 +285,7 @@ export interface FileRoutesByTo {
   '/author/$slug': typeof AuthorSlugRoute
   '/event/$id': typeof EventIdRoute
   '/id/$id': typeof IdIdRoute
+  '/profile/gift-codes': typeof ProfileGiftCodesRoute
   '/sitemap/$chunk': typeof SitemapChunkRoute
   '/a': typeof AIndexRoute
   '/author': typeof AuthorIndexRoute
@@ -288,6 +304,7 @@ export interface FileRoutesById {
   '/$slug': typeof SlugRoute
   '/abo': typeof AboRoute
   '/atom.xml': typeof AtomDotxmlRoute
+  '/confirm-email': typeof ConfirmEmailRoute
   '/feed.json': typeof FeedDotjsonRoute
   '/geschenkabo': typeof GeschenkaboRoute
   '/llms.txt': typeof LlmsDottxtRoute
@@ -306,6 +323,7 @@ export interface FileRoutesById {
   '/author/$slug': typeof AuthorSlugRoute
   '/event/$id': typeof EventIdRoute
   '/id/$id': typeof IdIdRoute
+  '/profile/gift-codes': typeof ProfileGiftCodesRoute
   '/sitemap/$chunk': typeof SitemapChunkRoute
   '/a/': typeof AIndexRoute
   '/author/': typeof AuthorIndexRoute
@@ -325,6 +343,7 @@ export interface FileRouteTypes {
     | '/$slug'
     | '/abo'
     | '/atom.xml'
+    | '/confirm-email'
     | '/feed.json'
     | '/geschenkabo'
     | '/llms.txt'
@@ -343,6 +362,7 @@ export interface FileRouteTypes {
     | '/author/$slug'
     | '/event/$id'
     | '/id/$id'
+    | '/profile/gift-codes'
     | '/sitemap/$chunk'
     | '/a/'
     | '/author/'
@@ -360,6 +380,7 @@ export interface FileRouteTypes {
     | '/$slug'
     | '/abo'
     | '/atom.xml'
+    | '/confirm-email'
     | '/feed.json'
     | '/geschenkabo'
     | '/llms.txt'
@@ -378,6 +399,7 @@ export interface FileRouteTypes {
     | '/author/$slug'
     | '/event/$id'
     | '/id/$id'
+    | '/profile/gift-codes'
     | '/sitemap/$chunk'
     | '/a'
     | '/author'
@@ -395,6 +417,7 @@ export interface FileRouteTypes {
     | '/$slug'
     | '/abo'
     | '/atom.xml'
+    | '/confirm-email'
     | '/feed.json'
     | '/geschenkabo'
     | '/llms.txt'
@@ -413,6 +436,7 @@ export interface FileRouteTypes {
     | '/author/$slug'
     | '/event/$id'
     | '/id/$id'
+    | '/profile/gift-codes'
     | '/sitemap/$chunk'
     | '/a/'
     | '/author/'
@@ -431,6 +455,7 @@ export interface RootRouteChildren {
   SlugRoute: typeof SlugRoute
   AboRoute: typeof AboRoute
   AtomDotxmlRoute: typeof AtomDotxmlRoute
+  ConfirmEmailRoute: typeof ConfirmEmailRoute
   FeedDotjsonRoute: typeof FeedDotjsonRoute
   GeschenkaboRoute: typeof GeschenkaboRoute
   LlmsDottxtRoute: typeof LlmsDottxtRoute
@@ -449,6 +474,7 @@ export interface RootRouteChildren {
   AuthorSlugRoute: typeof AuthorSlugRoute
   EventIdRoute: typeof EventIdRoute
   IdIdRoute: typeof IdIdRoute
+  ProfileGiftCodesRoute: typeof ProfileGiftCodesRoute
   SitemapChunkRoute: typeof SitemapChunkRoute
   AIndexRoute: typeof AIndexRoute
   AuthorIndexRoute: typeof AuthorIndexRoute
@@ -496,6 +522,13 @@ declare module '@tanstack/react-router' {
       path: '/atom.xml'
       fullPath: '/atom.xml'
       preLoaderRoute: typeof AtomDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/confirm-email': {
+      id: '/confirm-email'
+      path: '/confirm-email'
+      fullPath: '/confirm-email'
+      preLoaderRoute: typeof ConfirmEmailRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/feed.json': {
@@ -652,6 +685,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProfileIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/profile/gift-codes': {
+      id: '/profile/gift-codes'
+      path: '/profile/gift-codes'
+      fullPath: '/profile/gift-codes'
+      preLoaderRoute: typeof ProfileGiftCodesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/sitemap/$chunk': {
       id: '/sitemap/$chunk'
       path: '/sitemap/$chunk'
@@ -703,6 +743,7 @@ const rootRouteChildren: RootRouteChildren = {
   SlugRoute: SlugRoute,
   AboRoute: AboRoute,
   AtomDotxmlRoute: AtomDotxmlRoute,
+  ConfirmEmailRoute: ConfirmEmailRoute,
   FeedDotjsonRoute: FeedDotjsonRoute,
   GeschenkaboRoute: GeschenkaboRoute,
   LlmsDottxtRoute: LlmsDottxtRoute,
@@ -721,6 +762,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthorSlugRoute: AuthorSlugRoute,
   EventIdRoute: EventIdRoute,
   IdIdRoute: IdIdRoute,
+  ProfileGiftCodesRoute: ProfileGiftCodesRoute,
   SitemapChunkRoute: SitemapChunkRoute,
   AIndexRoute: AIndexRoute,
   AuthorIndexRoute: AuthorIndexRoute,

@@ -30,6 +30,7 @@ import {
   CanDeleteImage,
   CanGetImage,
   CanGetImages,
+  CanUpdateEvent,
 } from '@wepublish/permissions';
 import type { RichtextJSONDocument } from '@wepublish/richtext';
 import { type AuthContextState, AuthContext } from '@wepublish/ui/editor';
@@ -107,6 +108,7 @@ const imageEditor: AuthContextState = {
           CanGetImage,
           CanGetImages,
           CanDeleteImage,
+          CanUpdateEvent,
         ].map(permission => ({
           __typename: 'Permission' as const,
           ...permission,

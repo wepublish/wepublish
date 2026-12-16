@@ -13,7 +13,11 @@ import {
   StatusLine,
 } from '../testing/form-test-kit';
 import { getChangedValues } from './changed-values';
-import type { SchemaForm, SubmitContext } from './form-types';
+import {
+  SUBMIT_CANCELLED,
+  type SchemaForm,
+  type SubmitContext,
+} from './form-types';
 import { LoadState } from './load-state';
 import { setFieldError } from './set-field-error';
 
@@ -80,6 +84,7 @@ type ViewProps = {
   load?: () => Promise<Partial<Values>>;
   onSubmit: (values: Values, context: SubmitContext) => unknown;
   onInvalid?: (errors: FieldErrors) => void;
+  onSaved?: (submitted: Values) => void;
   disabled?: boolean;
   warnOnUnsavedChanges?: boolean;
   renderKey?: boolean;
@@ -90,6 +95,7 @@ function View({
   load = async () => loaded,
   onSubmit,
   onInvalid,
+  onSaved,
   disabled,
   warnOnUnsavedChanges,
   renderKey = true,
@@ -102,6 +108,7 @@ function View({
       form={handle}
       onSubmit={onSubmit}
       onInvalid={onInvalid}
+      onSaved={onSaved}
       disabled={disabled}
       warnOnUnsavedChanges={warnOnUnsavedChanges}
     >
@@ -122,7 +129,13 @@ type HandleSubmit = (
   values: Values
 ) => unknown;
 
-function HandleView({ onSubmit }: { onSubmit: HandleSubmit }) {
+function HandleView({
+  onSubmit,
+  onSaved,
+}: {
+  onSubmit: HandleSubmit;
+  onSaved?: (submitted: Values) => void;
+}) {
   const handle = form.useSchemaForm(schema, {
     defaultValues: async () => loaded,
   });
@@ -131,6 +144,7 @@ function HandleView({ onSubmit }: { onSubmit: HandleSubmit }) {
     <form.Form
       form={handle}
       onSubmit={values => onSubmit(handle.form, values)}
+      onSaved={onSaved}
     >
       <Header />
       <Field name="title" />
@@ -442,6 +456,78 @@ describe('Form', () => {
     await user.type(input('title'), '{Backspace}');
 
     expect(status()).toMatchObject({ dirty: false });
+  });
+
+  it('passes the submitted values to onSaved after a successful submit', async () => {
+    const user = userEvent.setup();
+    const onSaved = vi.fn();
+
+    render(
+      <View
+        onSubmit={vi.fn()}
+        onSaved={onSaved}
+      />
+    );
+    await settle();
+    await user.type(input('title'), '!');
+    await user.click(screen.getByText('save'));
+
+    await waitFor(() =>
+      expect(onSaved).toHaveBeenCalledWith({ ...loaded, title: 'Event!' })
+    );
+    expect(onSaved).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not call onSaved when onSubmit throws or leaves field errors', async () => {
+    const user = userEvent.setup();
+    const onSaved = vi.fn();
+
+    const { unmount } = render(
+      <View
+        onSubmit={() => Promise.reject(new Error('boom'))}
+        onSaved={onSaved}
+      />
+    );
+    await settle();
+    await user.click(screen.getByText('save'));
+    await waitFor(() =>
+      expect(status()).toMatchObject({ server: 'form.errors.server' })
+    );
+    unmount();
+
+    render(
+      <HandleView
+        onSaved={onSaved}
+        onSubmit={handle => setFieldError(handle, 'key', 'event.taken')}
+      />
+    );
+    await settle();
+    await user.click(screen.getByText('save'));
+    await waitFor(() =>
+      expect(screen.getByRole('alert')).toHaveTextContent(/^event\.taken/)
+    );
+
+    expect(onSaved).not.toHaveBeenCalled();
+  });
+
+  it('keeps the form dirty and skips onSaved when onSubmit returns SUBMIT_CANCELLED', async () => {
+    const user = userEvent.setup();
+    const onSaved = vi.fn();
+    const onSubmit = vi.fn(() => SUBMIT_CANCELLED);
+
+    render(
+      <View
+        onSubmit={onSubmit}
+        onSaved={onSaved}
+      />
+    );
+    await settle();
+    await user.type(input('title'), '!');
+    await user.click(screen.getByText('save'));
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+    await waitFor(() => expect(status()).toMatchObject({ dirty: true }));
+    expect(onSaved).not.toHaveBeenCalled();
   });
 
   it('ignores what onSubmit returns when it resets the dirty state', async () => {

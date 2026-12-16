@@ -1,6 +1,6 @@
-import { renderEditorForm } from '../../testing';
+import { createCollabHub, renderEditorForm } from '../../testing';
 import type { MockedResponse } from '@apollo/client/testing';
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import type { UserEvent } from '@testing-library/user-event';
 import {
   WebsiteSettingsDocument,
@@ -8,10 +8,14 @@ import {
 } from '@wepublish/editor/api';
 import { resolveKind, type FormDefaultValues } from '@wepublish/form/core';
 import type { RichtextJSONDocument } from '@wepublish/richtext';
+import { useFormContext, useWatch } from 'react-hook-form';
 import { z } from 'zod/v4';
 
 import { editorForm } from '../editor-form';
 import { formFields } from '../form-fields';
+import { formView } from '../view/form-view';
+import { FormPage } from '../view/form-page';
+import { useEditForm } from '../view/use-form-controller';
 
 const paragraph = (text: string): RichtextJSONDocument => ({
   type: 'doc',
@@ -316,6 +320,124 @@ describe('RichTextField', () => {
 
     await waitFor(() =>
       expect(information()).toHaveAccessibleDescription('form.errors.required')
+    );
+  });
+});
+
+const collabSchema = z.object({
+  body: formFields.richText().nullish().meta({ label: 'demo.body' }),
+});
+
+const collabView = formView(collabSchema, {
+  paths: { list: '/demo', edit: id => `/demo/edit/${id}` },
+  sections: [{ title: 'demo.details', fields: ['body'] }],
+});
+
+function BodyProbe() {
+  const body = useWatch({ control: useFormContext().control, name: 'body' });
+
+  return <output data-testid="body">{JSON.stringify(body)}</output>;
+}
+
+function CollabEditView() {
+  const demo = useEditForm(collabView, {
+    title: 'demo.title',
+    collab: { resource: 'tag', id: 'rich' },
+    headerActions: <BodyProbe />,
+    load: async () => ({ body: paragraph('Hallo') }),
+    save: async () => undefined,
+  });
+
+  return <FormPage controller={demo} />;
+}
+
+describe('RichTextField collaboration', () => {
+  const ada = { id: 'u1', name: 'Ada Lovelace' };
+  const grace = { id: 'u2', name: 'Grace Hopper' };
+
+  function renderPair() {
+    const hub = createCollabHub();
+    const A = hub.as(ada);
+    const B = hub.as(grace);
+    const result = render(
+      <>
+        <section data-testid="a">
+          <A>
+            <CollabEditView />
+          </A>
+        </section>
+        <section data-testid="b">
+          <B>
+            <CollabEditView />
+          </B>
+        </section>
+      </>
+    );
+    const a = within(screen.getByTestId('a'));
+    const b = within(screen.getByTestId('b'));
+    const body = (scope: typeof a) =>
+      content(scope.getByRole('group', { name: /^demo\.body/ }));
+
+    return { ...result, hub, a, b, body };
+  }
+
+  const shared = async (
+    scope: ReturnType<typeof within>,
+    hub: ReturnType<typeof createCollabHub>,
+    body: (scope: ReturnType<typeof within>) => Promise<HTMLElement>
+  ) => {
+    await waitFor(() => expect(hub.sharedKeys('tag:rich')).toEqual(['body']));
+    await waitFor(async () =>
+      expect(await body(scope)).toHaveTextContent('Hallo')
+    );
+  };
+
+  it('shows what a peer types in the editor and in the form value', async () => {
+    const { a, b, hub, body, user } = renderPair();
+
+    await shared(a, hub, body);
+    await shared(b, hub, body);
+
+    const editable = await body(a);
+    const line = editable.querySelector('p') ?? editable;
+
+    await user.click(line);
+    await act(() => new Promise(resolve => setTimeout(resolve, 250)));
+    await user.click(line);
+    await user.keyboard('!');
+
+    await waitFor(async () =>
+      expect(await body(b)).toHaveTextContent('Hallo!')
+    );
+    await waitFor(() =>
+      expect(b.getByTestId('body')).toHaveTextContent('"text":"Hallo!"')
+    );
+  });
+
+  it('shows a peer caret labelled with their name, next to the presence avatars', async () => {
+    const { a, b, hub, body, user } = renderPair();
+
+    await shared(a, hub, body);
+    await shared(b, hub, body);
+
+    const editable = await body(a);
+
+    await user.click(editable.querySelector('p') ?? editable);
+    await user.keyboard('!');
+
+    const peerEditor = await body(b);
+
+    await waitFor(() =>
+      expect(
+        peerEditor.querySelector('.collaboration-carets__label')
+      ).toHaveTextContent('Ada Lovelace')
+    );
+    await waitFor(() =>
+      expect(
+        within(b.getByRole('group', { name: 'form.collab.present' })).getByText(
+          'AL'
+        )
+      ).toBeInTheDocument()
     );
   });
 });

@@ -247,9 +247,33 @@ describe('MailSendResolver', () => {
     expect(jobService.sendToUser).toHaveBeenCalledWith(
       'tpl-1',
       'u1',
-      'editor-1'
+      'editor-1',
+      MailChannel.mail
     );
     expect(result.mailTemplate).toEqual({ id: 'tpl-1', name: 'Welcome' });
+  });
+
+  it('sendMailTemplateToUser hands on the channel the editor picked', async () => {
+    const jobService = {
+      sendToUser: vi.fn(async () => ({ id: 'job-1', mailTemplateId: 'tpl-1' })),
+    };
+    const prisma = {
+      mailTemplate: { findUnique: vi.fn(async () => null) },
+    };
+
+    await makeResolver(prisma, jobService).sendMailTemplateToUser(
+      session,
+      'tpl-1',
+      'u1',
+      MailChannel.letter
+    );
+
+    expect(jobService.sendToUser).toHaveBeenCalledWith(
+      'tpl-1',
+      'u1',
+      'editor-1',
+      MailChannel.letter
+    );
   });
 
   it('createMailSendJob delegates to the service with the current user', async () => {

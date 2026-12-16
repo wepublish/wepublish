@@ -225,7 +225,6 @@ describe('ArticleRevisionResolver access', () => {
   let blockTreeLoader: { loadBlocks: Mock; nextChange: Mock };
   let access: ArticleAccessService;
   let serverMeter: { reads: [string, number][] };
-  let feedPaywalledContent: string | undefined;
 
   const resolver = () =>
     new ArticleRevisionResolver(
@@ -247,7 +246,6 @@ describe('ArticleRevisionResolver access', () => {
     paywall = null;
     rules = [];
     serverMeter = { reads: [] };
-    feedPaywalledContent = 'lead';
     // Block templates expand while loading: the cut must count what is sent.
     blockTreeLoader = {
       loadBlocks: vi.fn(async (blocks: string[]) =>
@@ -266,16 +264,7 @@ describe('ArticleRevisionResolver access', () => {
         load: async (r: ReaderContext) =>
           r.userId ? serverMeter : { reads: [] },
       } as never,
-      {} as never,
-      {
-        settingByName: async () => {
-          if (!feedPaywalledContent) {
-            throw new Error('Setting not found');
-          }
-
-          return { value: feedPaywalledContent };
-        },
-      } as never
+      {} as never
     );
   });
 
@@ -306,7 +295,7 @@ describe('ArticleRevisionResolver access', () => {
     expect(await blocksFor()).toHaveLength(5);
   });
 
-  it('sends a free article in full to readers without a meter, as server rendering and feeds request it', async () => {
+  it('sends a free article in full to readers without a meter, as server rendering requests it', async () => {
     rules = [hardMeter()];
 
     expect(await blocksFor()).toHaveLength(5);
@@ -360,37 +349,6 @@ describe('ArticleRevisionResolver access', () => {
       })
     ).toHaveLength(5);
   });
-
-  const feedBlocks = () =>
-    resolver().blocks(revision, true, { req: {} }, undefined, true);
-
-  it('sends feeds every displayed block of a free article, metered or not', async () => {
-    rules = [
-      hardMeter({ stages: [{ ...hardMeter().stages[0], afterArticles: 0 }] }),
-    ];
-
-    expect(await feedBlocks()).toHaveLength(5);
-    expect(blockTreeLoader.loadBlocks).toHaveBeenLastCalledWith(
-      revision.blocks,
-      { onlyDisplayed: true }
-    );
-  });
-
-  it.each([
-    ['full', 5],
-    ['visible', 2],
-    ['lead', 0],
-    [undefined, 0],
-  ])(
-    'sends feeds of a paywalled article only what feedPaywalledContent %s publishes, since anyone can ask for them',
-    async (setting, count) => {
-      article['paywallId'] = 'paywall';
-      paywall = enforcedPaywall;
-      feedPaywalledContent = setting;
-
-      expect(await feedBlocks()).toHaveLength(count);
-    }
-  );
 
   it('cuts the blocks viewArticle restricted in this request, meter or not', async () => {
     expect(

@@ -8,6 +8,7 @@ import {
   Invoice,
   InvoiceItem,
   MailChannel,
+  MailLogState,
   PaymentState,
   PrismaClient,
   Subscription,
@@ -32,7 +33,7 @@ import {
   RemoteInvoiceResult,
 } from '@wepublish/payment/api';
 import { describeError } from '@wepublish/utils/api';
-import { startOfDay } from 'date-fns';
+import { differenceInCalendarDays, startOfDay } from 'date-fns';
 import { SubscriptionEventDictionary } from '../subscription-event-dictionary/subscription-event-dictionary';
 import { Action } from '../subscription-event-dictionary/subscription-event-dictionary.type';
 import { isLegacySubscription } from '../subscription/legacy-subscription';
@@ -388,6 +389,59 @@ export class InvoiceDeliveryService {
    * as a letter. A refused address or a print vendor outage concerns this
    * recipient only and is logged; anything else is thrown.
    */
+  /**
+   * Whether the message about a renewal that failed again tonight goes out.
+   * The charge is tried every night; the message is repeated every so many
+   * days, set per channel on the event, or sent once per invoice. The days
+   * count from the last message about the invoice, whichever way it went.
+   */
+  async isRepeatDue(
+    action: Action,
+    user: User,
+    invoiceId: string,
+    runDate: Date
+  ): Promise<boolean> {
+    if (!action.mailTemplateId) {
+      return false;
+    }
+
+    const last = await this.prisma.mailLog.findFirst({
+      where: {
+        invoiceId,
+        mailTemplateId: action.mailTemplateId,
+        // Nothing reached the reader with these.
+        state: {
+          notIn: [
+            MailLogState.rejected,
+            MailLogState.deferred,
+            MailLogState.canceled,
+          ],
+        },
+      },
+      orderBy: { sentDate: 'desc' },
+    });
+
+    if (!last) {
+      return true;
+    }
+
+    const asLetter = await resolveLetterRecipient({
+      prisma: this.prisma,
+      letterSender: this.mailContext.letterSender,
+      recipient: user,
+      mailTemplateId: action.mailTemplateId,
+      asLetter: action.sendAsLetter,
+      logger: this.logger,
+    });
+    const repeatDays =
+      asLetter ? action.letterRepeatDays : action.mailRepeatDays;
+
+    return (
+      !!repeatDays &&
+      differenceInCalendarDays(runDate, last.sentDate) >= repeatDays
+    );
+  }
+
   async sendFlowMail(
     action: Action,
     user: User,

@@ -26,6 +26,7 @@ export enum ElementID {
 
 export interface ClientSettings {
   apiURL: string;
+  collabURL?: string;
   wepOneURL: string;
   medium?: string;
   peerByDefault: boolean;
@@ -64,6 +65,7 @@ export function getSettings(): ClientSettings {
   if (!settings) {
     const defaultSettings = {
       apiURL: process.env.API_URL || 'http://localhost:4000',
+      collabURL: process.env.COLLAB_URL || 'ws://localhost:4300/local',
       wepOneURL: 'https://one-admin.wepublish.cloud',
       medium: '',
       imgMinSizeToCompress: 10,

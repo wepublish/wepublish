@@ -256,6 +256,34 @@ describe('PrintIssueExportService', () => {
     );
   });
 
+  it('keeps the kinds that refer to a contact group and drops an unknown reference', async () => {
+    const group = {
+      id: 'broker',
+      label: 'Broker-Abo',
+      word: 'NW Broker',
+      refersTo: 'group',
+    };
+    const groupInvoice = {
+      id: 'gift',
+      label: 'Geschenkabo',
+      word: 'NW Abo Schenker:in',
+      refersTo: 'groupInvoice',
+    };
+    prisma.setting.findUnique.mockImplementation(
+      async ({ where }: { where: { name: string } }) =>
+        where.name === 'printBexioKinds' ?
+          { value: [group, groupInvoice, { ...group, refersTo: 'contact' }] }
+        : null
+    );
+
+    await service.compute(issue, { options });
+
+    expect(runExport).toHaveBeenCalledWith(
+      expect.objectContaining({ bexioKinds: [group, groupInvoice] }),
+      expect.anything()
+    );
+  });
+
   it('hands the copies bexio periods got in delivered lists to the run', async () => {
     await service.compute(issue, { options });
 

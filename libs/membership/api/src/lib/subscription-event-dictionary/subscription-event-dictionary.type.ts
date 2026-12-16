@@ -27,6 +27,13 @@ export type Action = {
   mailTemplateId: string | null;
   /** Users in letter mode get this event printed instead of mailed. */
   sendAsLetter: boolean;
+  /**
+   * RENEWAL_FAILED only: the message is repeated every so many days while the
+   * nightly charge keeps failing, by email and by letter. Null sends it once
+   * per invoice.
+   */
+  mailRepeatDays: number | null;
+  letterRepeatDays: number | null;
 };
 
 /** The template an event of a subscription uses, and whether it prints. */

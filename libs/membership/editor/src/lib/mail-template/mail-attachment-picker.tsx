@@ -7,24 +7,33 @@ import { useTranslation } from 'react-i18next';
 export const DOCX =
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
-type Option = { id: string; label: string };
+export const PDF = 'application/pdf';
+
+/** What can go with a version, by the name its kind has in the translations. */
+const TYPES: Record<string, 'word' | 'pdf'> = { [DOCX]: 'word', [PDF]: 'pdf' };
+
+type Option = { id: string; label: string; type?: 'word' | 'pdf' };
 
 export type MailAttachmentPickerProps = {
   value: string[];
   onChange: (documentIds: string[]) => void;
   /** Id of the visible label, for the field's accessible name. */
   labelId?: string;
+  /** Shows documents that are another version's to choose. */
+  readOnly?: boolean;
 };
 
 /**
- * Pick the Word documents (.docx) every mail from a template carries, filled
- * in and converted to pdf. They are attached in the order they were picked.
- * Uploads happen under "Dokumente".
+ * Pick the uploaded documents that go with one version of a template: an
+ * email attaches them, a letter prints them after its pages, in the order
+ * they were picked. A Word document (.docx) is filled in and converted to
+ * pdf, a pdf goes as it is. Uploads happen under "Dokumente".
  */
 export function MailAttachmentPicker({
   value,
   onChange,
   labelId,
+  readOnly,
 }: MailAttachmentPickerProps) {
   const { t } = useTranslation();
   const { data, loading } = useQuery(DocumentListDocument, {
@@ -33,11 +42,18 @@ export function MailAttachmentPicker({
   });
 
   const options: Option[] = (data?.documents.nodes ?? [])
-    .filter(document => document.mimeType === DOCX)
+    .filter(document => document.mimeType in TYPES)
     .map(document => ({
       id: document.id,
       label: document.title || document.filename || document.id,
-    }));
+      type: TYPES[document.mimeType],
+    }))
+    // Grouped by what they are, so the groups have to come in one piece.
+    .sort((a, b) =>
+      a.type === b.type ? 0
+      : a.type === 'word' ? -1
+      : 1
+    );
 
   // A document not (yet) in the list keeps its place under its id, so loading
   // or a long document list never drops an attachment on save.
@@ -49,8 +65,14 @@ export function MailAttachmentPicker({
     <Autocomplete
       multiple
       disableCloseOnSelect
+      readOnly={readOnly}
       loading={loading}
       options={options}
+      groupBy={option =>
+        option.type ?
+          t(`mailTemplates.edit.attachmentTypes.${option.type}`)
+        : ''
+      }
       value={selected}
       isOptionEqualToValue={(option, chosen) => option.id === chosen.id}
       getOptionLabel={option => option.label}

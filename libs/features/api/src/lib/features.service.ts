@@ -6,10 +6,11 @@ import {
   isKnownFeature,
 } from '@wepublish/features';
 import { NamespacedCache, NamespaceResets } from '@wepublish/kv-ttl-cache/api';
+import {
+  FEATURES_CACHE_NAMESPACE,
+  FEATURES_CACHE_TTL_SECONDS,
+} from './features-cache';
 import { FEATURE_ENV_KEYS, FEATURE_REGISTRY } from './features.tokens';
-
-export const FEATURES_CACHE_NAMESPACE = 'features';
-export const FEATURES_CACHE_TTL_SECONDS = 300;
 
 export const parseFeatureList = (raw: string | undefined): string[] =>
   (raw ?? '')

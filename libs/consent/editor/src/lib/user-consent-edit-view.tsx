@@ -26,6 +26,7 @@ export const UserConsentEditForm = ({
   const [updateUserConsent] = useMutation(UpdateUserConsentDocument);
   const userConsent = useEditForm(userConsentView, {
     title: 'userConsents.titleEdit',
+    collab: { resource: 'userConsent', id: userConsentId },
     load,
     fields: {
       user: { readOnly: true },

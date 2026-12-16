@@ -318,6 +318,39 @@ describe('SubscriptionFlowOverview', () => {
     ).toBeNull();
   });
 
+  it('shows a flow for all plans for legacy subscriptions only without a warning', () => {
+    mockQueries([
+      defaultFlow,
+      flow({ id: 'flow-legacy', allMemberPlans: true, legacy: [true] }),
+    ]);
+    renderOverview();
+
+    const row = rowOf('subscriptionFlow.overview.allMemberPlans');
+
+    expect(
+      within(row).getByText(/subscriptionFlow\.legacyFilter\.only/)
+    ).toBeTruthy();
+    expect(
+      within(row).queryByText(/subscriptionFlow.overview.warnings/)
+    ).toBeNull();
+  });
+
+  // The criteria have to stay readable: a long list breaks onto more lines
+  // instead of being cut off.
+  it('lets the conditions of a flow wrap instead of cutting them off', () => {
+    mockQueries([defaultFlow, printFlow]);
+    renderOverview();
+
+    for (const text of [
+      /^Rechnung · /,
+      'subscriptionFlow.overview.defaultApplies',
+    ]) {
+      expect(getComputedStyle(screen.getByText(text)).whiteSpace).toBe(
+        'normal'
+      );
+    }
+  });
+
   it('names a flow left behind by a deleted member plan', () => {
     mockQueries([defaultFlow, flow({ id: 'flow-orphan' })]);
     renderOverview();
@@ -387,6 +420,51 @@ describe('SubscriptionFlowOverview', () => {
     ]) {
       expect(screen.queryByLabelText(label)).toBeNull();
     }
+  });
+
+  describe('the member plan filter', () => {
+    // The filter panel is folded shut until asked for.
+    const planFilter = () => {
+      fireEvent.click(
+        screen.getByRole('button', { name: /filterableList\.filter\.label/ })
+      );
+
+      return screen.getByRole('combobox', {
+        name: 'subscriptionFlow.overview.memberPlan',
+      });
+    };
+
+    it('offers every member plan, also those without a flow of their own', () => {
+      mockQueries([defaultFlow, printFlow]);
+      renderOverview();
+
+      fireEvent.mouseDown(planFilter());
+
+      expect(
+        screen.getAllByRole('option').map(option => option.textContent)
+      ).toEqual(['Digital', 'Print']);
+    });
+
+    it('shows the member plan from the address as chosen when it has no flow', () => {
+      mockQueries([defaultFlow]);
+      renderOverview('/communicationflows?memberPlan=print');
+
+      expect(screen.getByText('Print')).toBeTruthy();
+    });
+
+    it('still offers the member plan of a flow that the list of plans lacks', () => {
+      mockQueries([
+        defaultFlow,
+        flow({ id: 'flow-old', memberPlan: { id: 'old', name: 'Alt' } }),
+      ]);
+      renderOverview();
+
+      fireEvent.mouseDown(planFilter());
+
+      expect(
+        screen.getAllByRole('option').map(option => option.textContent)
+      ).toEqual(['Alt', 'Digital', 'Print']);
+    });
   });
 
   it('does not narrow by anything but the member plan in the address', () => {

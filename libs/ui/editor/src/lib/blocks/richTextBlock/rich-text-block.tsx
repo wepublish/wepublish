@@ -1,4 +1,7 @@
-import { RichtextEditor } from '@wepublish/richtext/editor';
+import {
+  type RichtextCollaboration,
+  RichtextEditor,
+} from '@wepublish/richtext/editor';
 import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -13,12 +16,14 @@ export interface RichTextBlockProps extends Omit<
   onChange(value: RichTextBlockValue['richText']): void;
   'aria-label'?: string;
   'aria-labelledby'?: string;
+  collaboration?: RichtextCollaboration;
 }
 
 export const RichTextBlock = memo(function RichTextBlock({
   value,
   autofocus,
   disabled,
+  collaboration,
   onChange,
   'aria-label': ariaLabel,
   'aria-labelledby': ariaLabelledBy,
@@ -34,6 +39,7 @@ export const RichTextBlock = memo(function RichTextBlock({
       autofocus={!!autofocus}
       disabled={disabled}
       value={value}
+      collaboration={collaboration}
       onChange={({ json }) => onChange(json)}
     />
   );

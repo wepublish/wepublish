@@ -23,6 +23,7 @@ import { MdLockReset } from 'react-icons/md';
 import { useParams } from 'react-router-dom';
 
 import { ImpersonateUserPanel } from './impersonateUserPanel';
+import { UserLoginCode } from './userLoginCode';
 
 type UserTotpProps = {
   user: FullUserFragment;
@@ -139,6 +140,7 @@ export function UserAccessActions() {
       {canResetTotp ?
         <UserTotp user={user} />
       : null}
+      <UserLoginCode user={user} />
       <ImpersonateUserPanel user={user} />
     </Stack>
   );

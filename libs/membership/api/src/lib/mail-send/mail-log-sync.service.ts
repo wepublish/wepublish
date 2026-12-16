@@ -9,6 +9,7 @@ import {
   recordEmailQualitySafely,
   shouldUpdateMailLogState,
 } from '@wepublish/mail/api';
+import { isProviderLoaded } from '@wepublish/utils/api';
 
 /**
  * States that can still change. Everything else is an end state the provider
@@ -29,6 +30,8 @@ export interface MailLogSyncResult {
   checked: number;
   /** Mails whose state actually changed. */
   updated: number;
+  /** No mail provider is set up, so there was nobody to ask. */
+  skipped?: true;
 }
 
 /**
@@ -52,8 +55,8 @@ export class MailLogSyncService {
   async syncOpenStates(limit = DEFAULT_LIMIT): Promise<MailLogSyncResult> {
     const provider = this.mailContext.mailProvider;
 
-    if (!provider) {
-      return { checked: 0, updated: 0 };
+    if (!isProviderLoaded(provider)) {
+      return { checked: 0, updated: 0, skipped: true };
     }
 
     try {

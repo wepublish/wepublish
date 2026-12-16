@@ -17,9 +17,21 @@ export type PrintBexioKindValue = {
   id: string;
   label: string;
   word: string;
-  /** «period»: a year or a date range; «issue»: one issue, e.g. «6.26» */
-  refersTo: 'period' | 'issue';
+  /**
+   * «period»: a year or a date range; «issue»: one issue, e.g. «6.26»;
+   * «group»: the word names the payer's bexio contact group, its linked
+   * contacts receive every issue; «groupInvoice»: the same while the payer has
+   * a recent invoice
+   */
+  refersTo: 'period' | 'issue' | 'group' | 'groupInvoice';
 };
+
+const REFERS_TO: PrintBexioKindValue['refersTo'][] = [
+  'period',
+  'issue',
+  'group',
+  'groupInvoice',
+];
 
 const isKind = (value: unknown): value is PrintBexioKindValue => {
   const kind = value as Partial<PrintBexioKindValue> | null;
@@ -30,7 +42,7 @@ const isKind = (value: unknown): value is PrintBexioKindValue => {
     typeof kind.id === 'string' &&
     typeof kind.label === 'string' &&
     typeof kind.word === 'string' &&
-    (kind.refersTo === 'period' || kind.refersTo === 'issue')
+    REFERS_TO.includes(kind.refersTo as PrintBexioKindValue['refersTo'])
   );
 };
 
@@ -106,13 +118,19 @@ export function PrintBexioKindsFields({
                 refersTo: event.target.value as PrintBexioKindValue['refersTo'],
               })
             }
-            sx={{ minWidth: 160 }}
+            sx={{ minWidth: 220 }}
           >
             <MenuItem value="period">
               {t('printBexioKinds.refersToPeriod')}
             </MenuItem>
             <MenuItem value="issue">
               {t('printBexioKinds.refersToIssue')}
+            </MenuItem>
+            <MenuItem value="group">
+              {t('printBexioKinds.refersToGroup')}
+            </MenuItem>
+            <MenuItem value="groupInvoice">
+              {t('printBexioKinds.refersToGroupInvoice')}
             </MenuItem>
           </TextField>
           <IconButton

@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { MailChannel, MailLogState, PrismaClient } from '@prisma/client';
+import { isProviderLoaded } from '@wepublish/utils/api';
 import { LetterContext, toProviderState } from './letter-context';
 
 /** Letters the provider has not handed to the post yet. */
@@ -88,7 +89,7 @@ export class LetterLogSyncService {
   async syncOpenStates(limit = DEFAULT_LIMIT): Promise<LetterLogSyncResult> {
     const provider = this.letterContext.letterProvider;
 
-    if (!provider || !(await provider.isConfigured())) {
+    if (!isProviderLoaded(provider) || !(await provider.isConfigured())) {
       return { checked: 0, updated: 0, skipped: true };
     }
 

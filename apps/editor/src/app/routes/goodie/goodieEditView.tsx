@@ -25,6 +25,7 @@ export const GoodieEditForm = ({ id }: GoodieEditFormProps) => {
   const [updateGoodie] = useMutation(UpdateGoodieDocument);
   const goodie = useEditForm(goodieView, {
     title: 'goodie.form.editTitle',
+    collab: { resource: 'goodie', id },
     titleParams: goodieTitleParams,
     load,
     save: values =>

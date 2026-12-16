@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { createTheme, ThemeProvider } from '@mui/material';
 
-import { DOCX, MailAttachmentPicker } from './mail-attachment-picker';
+import { DOCX, MailAttachmentPicker, PDF } from './mail-attachment-picker';
 
 const theme = createTheme({ cssVariables: true });
 
@@ -23,7 +23,7 @@ const documents = [
     id: 'qr-bill',
     title: 'QR-Einzahlungsschein',
     filename: 'qr',
-    mimeType: 'application/pdf',
+    mimeType: PDF,
   },
   {
     id: 'old',
@@ -33,12 +33,13 @@ const documents = [
   },
 ];
 
-const renderPicker = (value: string[], onChange = vi.fn()) =>
+const renderPicker = (value: string[], onChange = vi.fn(), readOnly = false) =>
   render(
     <ThemeProvider theme={theme}>
       <MailAttachmentPicker
         value={value}
         onChange={onChange}
+        readOnly={readOnly}
       />
     </ThemeProvider>
   );
@@ -52,17 +53,55 @@ describe('MailAttachmentPicker', () => {
 
   afterEach(cleanup);
 
-  // Only .docx can be filled in; the old binary .doc cannot.
-  it('offers only Word documents', () => {
+  // A .docx is filled in and converted, a pdf goes as it is; the old binary
+  // .doc can be neither.
+  it('offers Word documents and pdfs, and nothing else', () => {
     renderPicker([]);
     open();
 
     expect(screen.getByRole('option', { name: 'Vertrag' })).toBeTruthy();
     expect(screen.getByRole('option', { name: 'agb' })).toBeTruthy();
     expect(
-      screen.queryByRole('option', { name: 'QR-Einzahlungsschein' })
-    ).toBeNull();
+      screen.getByRole('option', { name: 'QR-Einzahlungsschein' })
+    ).toBeTruthy();
     expect(screen.queryByRole('option', { name: 'Alter Vertrag' })).toBeNull();
+  });
+
+  it('sorts the documents under what they are', () => {
+    renderPicker([]);
+    open();
+
+    expect(
+      screen.getByText('mailTemplates.edit.attachmentTypes.word')
+    ).toBeTruthy();
+    expect(
+      screen.getByText('mailTemplates.edit.attachmentTypes.pdf')
+    ).toBeTruthy();
+  });
+
+  it('attaches a pdf', () => {
+    const onChange = vi.fn();
+    renderPicker(['terms'], onChange);
+    open();
+
+    fireEvent.click(
+      screen.getByRole('option', { name: 'QR-Einzahlungsschein' })
+    );
+
+    expect(onChange).toHaveBeenCalledWith(['terms', 'qr-bill']);
+  });
+
+  it("only shows the documents where they are not this version's to change", () => {
+    const onChange = vi.fn();
+    renderPicker(['terms', 'qr-bill'], onChange, true);
+
+    expect(screen.getByText('agb')).toBeTruthy();
+    expect(screen.getByText('QR-Einzahlungsschein')).toBeTruthy();
+    expect(screen.queryByTestId('CancelIcon')).toBeNull();
+
+    open();
+
+    expect(screen.queryByRole('option')).toBeNull();
   });
 
   it('adds a chosen document after the ones already attached', () => {

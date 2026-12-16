@@ -105,6 +105,7 @@ export function DocumentEditForm({ documentId }: DocumentEditFormProps) {
   const [updateDocument] = useMutation(UpdateDocumentDocument);
   const edit = useEditForm(documentView, {
     title: 'documents.panels.editDocument',
+    collab: { resource: 'document', id: documentId },
     writePermissions,
     load: async () => {
       const loaded = await loadDocument();

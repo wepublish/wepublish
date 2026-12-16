@@ -83,7 +83,7 @@ const Name = styled.strong`
 
 const LEFT_OUT = [
   'letterLayoutName',
-  'letterAppendixName',
+  'letterAttachmentNames',
   'status',
   'memberPlans',
   'description',

@@ -35,8 +35,15 @@ const prismaServiceMock = {
     })),
   },
   mailTemplateAttachment: {
+    // Only what the email carries: a letter's own pages do not hold up a
+    // login link.
     count: vi.fn(async ({ where }: any) =>
-      where.mailTemplateId === 'with-attachments' ? 2 : 0
+      (
+        where.variant.templateId === 'with-attachments' &&
+        where.variant.channel === 'mail'
+      ) ?
+        2
+      : 0
     ),
   },
 };
@@ -65,6 +72,8 @@ const FAKE_USER: User = {
   note: null,
   pendingEmail: null,
   pendingEmailAt: null,
+  pendingEmailTokenHash: null,
+  pendingEmailSessionId: null,
   totpSecret: null,
   totpEnabled: false,
   totpExempt: false,

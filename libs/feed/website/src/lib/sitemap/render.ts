@@ -1,7 +1,5 @@
 import { ApolloClient } from '@apollo/client';
 import {
-  ArticleSort,
-  DateFilterComparison,
   PageSort,
   SitemapArticleFragment,
   SitemapArticlesDocument,
@@ -20,6 +18,11 @@ import {
 } from './partition';
 import { buildSitemapIndex, buildUrlset, SitemapUrl } from './xml';
 
+export type SitemapArticleHookInput = Pick<
+  SitemapArticleFragment,
+  'id' | 'slug' | 'url' | 'peerId' | 'publishedAt'
+> & { tags: Pick<SitemapArticleFragment['tags'][number], 'id' | 'tag'>[] };
+
 export type SitemapSiteConfig = {
   title: string;
   description?: string;
@@ -30,9 +33,9 @@ export type SitemapSiteConfig = {
   homepageSlug?: string;
   newsMaxAgeDays?: number;
   maxArticles?: number;
-  filterArticle?: (article: SitemapArticleFragment) => boolean;
+  filterArticle?: (article: SitemapArticleHookInput) => boolean;
   filterPage?: (page: SitemapPageFragment) => boolean;
-  articleUrl?: (article: SitemapArticleFragment, siteUrl: string) => string;
+  articleUrl?: (article: SitemapArticleHookInput, siteUrl: string) => string;
   pageUrl?: (page: SitemapPageFragment, siteUrl: string) => string;
 };
 
@@ -92,40 +95,28 @@ const fetchAll = async <T>(
   return collected;
 };
 
-const publishedBetween = (from?: Date, to?: Date) => ({
-  ...(from && {
-    publicationDateFrom: {
-      comparison: DateFilterComparison.GreaterThanOrEqual,
-      date: from.toISOString(),
-    },
-  }),
-  ...(to && {
-    publicationDateTo: {
-      comparison: DateFilterComparison.LowerThan,
-      date: to.toISOString(),
-    },
-  }),
-});
-
-const fetchArticles = (
+const fetchArticles = async (
   { client }: SitemapContext,
-  { from, to, limit }: { from?: Date; to?: Date; limit: number }
-) =>
-  fetchAll(async (take, skip) => {
-    const { data } = await client.query({
-      query: SitemapArticlesDocument,
-      variables: {
-        take,
-        skip,
-        filter: publishedBetween(from, to),
-        sort: ArticleSort.PublishedAt,
-        order: SortOrder.Descending,
-      },
-      fetchPolicy: 'no-cache',
-    });
+  {
+    from,
+    to,
+    limit,
+    order = SortOrder.Descending,
+  }: { from?: Date; to?: Date; limit: number; order?: SortOrder }
+) => {
+  const { data } = await client.query({
+    query: SitemapArticlesDocument,
+    variables: {
+      publishedFrom: from?.toISOString(),
+      publishedTo: to?.toISOString(),
+      order,
+      take: limit,
+    },
+    fetchPolicy: 'no-cache',
+  });
 
-    return data?.articles;
-  }, limit);
+  return data?.sitemapArticles ?? [];
+};
 
 const fetchPages = ({ client }: SitemapContext) =>
   fetchAll(async (take, skip) => {
@@ -252,20 +243,14 @@ const renderSingle = async (config: Resolved, context: SitemapContext) => {
   );
 };
 
-const firstArticleFrom = async ({ client }: SitemapContext, from?: Date) => {
-  const { data } = await client.query({
-    query: SitemapArticlesDocument,
-    variables: {
-      take: 1,
-      filter: publishedBetween(from),
-      sort: ArticleSort.PublishedAt,
+const firstArticleFrom = async (context: SitemapContext, from?: Date) =>
+  (
+    await fetchArticles(context, {
+      from,
+      limit: 1,
       order: SortOrder.Ascending,
-    },
-    fetchPolicy: 'no-cache',
-  });
-
-  return data?.articles.nodes[0];
-};
+    })
+  )[0];
 
 const periodsWithArticles = async (context: SitemapContext) => {
   const periods: Period[] = [];

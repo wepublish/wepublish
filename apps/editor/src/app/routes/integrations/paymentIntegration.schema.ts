@@ -95,6 +95,10 @@ export const paymentSettingSchema = z.object({
     label: 'integrations.paymentSettings.bexioInvoiceTemplateRenewalMembership',
     description: 'integrations.paymentSettings.bexioInvoiceTemplateInfo',
   }),
+  bexio_invoiceTemplateAbroad: text().meta({
+    label: 'integrations.paymentSettings.bexioInvoiceTemplateAbroad',
+    description: 'integrations.paymentSettings.bexioInvoiceTemplateAbroadInfo',
+  }),
   bexio_invoiceTitleNewMembership: text().meta({
     label: 'integrations.paymentSettings.bexioInvoiceTitleNewMembership',
     description: 'integrations.paymentSettings.bexioInvoiceTitleInfo',
@@ -159,6 +163,7 @@ export const bexioKeys = [
   'bexio_accountId',
   'bexio_invoiceTemplateNewMembership',
   'bexio_invoiceTemplateRenewalMembership',
+  'bexio_invoiceTemplateAbroad',
   'bexio_invoiceTitleNewMembership',
   'bexio_invoiceTitleRenewalMembership',
   'bexio_invoiceMailSubjectNewMembership',

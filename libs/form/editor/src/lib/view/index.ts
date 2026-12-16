@@ -32,6 +32,7 @@ export {
   useSingletonForm,
 } from './use-form-controller';
 export type {
+  CollabOption,
   ControllerOptions,
   CreateFormOptions,
   EditFormOptions,

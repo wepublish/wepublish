@@ -312,7 +312,6 @@ export const invoiceColumns = ({
 };
 
 export interface InvoiceListPanelProps {
-  subscriptionId?: string;
   invoices?: InvoiceFragment[];
   disabled?: boolean;
   onClose?(): void;
@@ -321,7 +320,6 @@ export interface InvoiceListPanelProps {
 }
 
 function InvoiceListPanel({
-  subscriptionId,
   invoices,
   disabled,
   onInvoicePaid,
@@ -387,12 +385,6 @@ function InvoiceListPanel({
     });
 
     onInvoicePaid();
-  }
-
-  if (!subscriptionId) {
-    return (
-      <Alert severity="error">{t('invoice.panel.missingSubscriptionId')}</Alert>
-    );
   }
 
   if (!invoices?.length) {

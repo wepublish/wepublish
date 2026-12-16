@@ -35,7 +35,7 @@ export class ArticleRevisionResolver {
   ) {}
 
   @ResolveField(() => [BlockContent], {
-    description: `Readers without access only get the preview blocks: the server cuts paywalled and metered articles, the website does not hide them. viewArticle grants access for the article it returns. Feeds pass forFeed and get what the feedPaywalledContent setting publishes.`,
+    description: `Readers without access only get the preview blocks: the server cuts paywalled and metered articles, the website does not hide them. viewArticle grants access for the article it returns.`,
   })
   async blocks(
     @Parent() parent: ArticleRevision,
@@ -47,14 +47,7 @@ export class ArticleRevisionResolver {
     })
     onlyDisplayed: boolean,
     @Context() context: { req: ArticleRequest },
-    @CurrentUser() session: AuthSession | undefined,
-    @Args('forFeed', {
-      type: () => Boolean,
-      defaultValue: false,
-      description:
-        'What RSS, Atom and JSON feeds publish: every displayed block, metered or not, and of paywalled articles what the feedPaywalledContent setting allows.',
-    })
-    forFeed = false
+    @CurrentUser() session: AuthSession | undefined
   ) {
     if (!onlyDisplayed) {
       skipAnswerCache(context);
@@ -72,12 +65,6 @@ export class ArticleRevisionResolver {
       onlyDisplayed:
         onlyDisplayed || !hasPermission(CanGetArticle, permissionsOf(session)),
     });
-    if (forFeed) {
-      return blocks.slice(
-        0,
-        await this.articleAccess.feedBlockLimit(parent.articleId)
-      );
-    }
 
     const access = await this.articleAccess.accessFor(
       context.req,

@@ -269,8 +269,13 @@ the optional `giftCodeRedemptionUrl` and `giftCodeRedemptionText`.
 - `GiftCodePurchaseContainer` uses `usePurchaseGiftCode` from
   `libs/payment/website/src/lib/handle-payment.tsx` and mounts `PaymentForm`,
   so Stripe, Payrexx, Mollie and immediately paid (CHF 0) purchases redirect
-  like subscribing. Success and failure both go to `/profile` (failure with
-  `?error=`); offers have no success page of their own.
+  like subscribing. Success goes to the selected offer's `successPage`, or
+  else `/profile`, with `?info=` set to a thank-you that says whether the
+  code is redeemable now, visible now or follows the payment
+  (`giftCode.purchase.ordered.*`). `withErrorSnackbar`, which the tenant
+  apps wrap themselves in, shows `?info=` as an info toast and `?error=` as an
+  error toast. Failure goes to the offer's `failPage`, or else `/profile`,
+  with `?error=`.
 - The register-then-act schema handling is shared by both forms in
   `gift-code-register-schema.ts`.
 
@@ -301,18 +306,38 @@ Mocks: `mockGiftCodeOffer`, `mockGiftCodeRedemption`,
 `mockRedeemGiftCodeBlock` and `mockGiftCodeOffersBlock` in
 `libs/mocks/website`.
 
-### Not built yet: the profile
+### The profile
 
-The buyer's codes and a redeem field on `/profile` come later. What that
-step can use:
+With the `gift-codes` feature on, the card under the active subscriptions
+(the cards layout, not the subscription history) has an outlined
+«Geschenkcode einlösen» button beside «Anderes Abo lösen», and shows even
+without an active subscription. It opens `GiftCodeRedeemDialog`, which wraps
+`GiftCodeRedeemContainer` without registration fields; its `onRedeemed`
+refetches `Subscriptions` so the new subscription appears behind the dialog.
 
-- `GiftCodeRedeemContainer` mounts without block data; pass the
-  registration fields the profile wants, or none for a logged-in reader.
+Below it, `GiftCodeListItem` lists the buyer's codes that are still
+`ordered` or `issued` (unpaid, or not redeemed yet) from `myGiftCodes`: the
+offer, the recipient, «Noch nicht bezahlt» while unpaid, and the code with
+its redemption deadline once the buyer may see it. Codes redeemed before
+payment stay listed until paid. An unpaid code has «Jetzt bezahlen»
+(`payGiftCode` through `usePayGiftCode`, with the method the purchase was
+last paid with, `GiftCode.paymentMethod`, else the offer's first). Like
+subscription invoices (`isSepaMethod`, `isBexioMethod`), a gift ordered by
+SEPA or Bexio invoice shows the matching warning instead. An unpaid code
+that is not redeemed can be canceled after a confirmation
+(`cancelMyGiftCode`): the API cancels the open invoice and notifies it, so the
+code is revoked with reason `invoiceCanceled` exactly like after the unpaid
+timeout. Codes that are no longer open (redeemed and paid, canceled, expired)
+are on `/profile/gift-codes` (`PastGiftCodesPage` for Next,
+`pastGiftCodesRoute` for TanStack, wired in every app that has the
+deactivated-subscriptions page); the profile links there, like «Gekündigte
+Abos», once there is one. With gift codes on,
+the profile leaves subscription-less invoices out of «Offene Rechnungen»;
+the list above is where they are paid. What it builds on:
 - `myGiftCodes` returns the buyer's codes newest first, with `code` only
   once a code is issued, and `[]` while the feature is off. Calling
   `checkInvoiceStatus(invoiceId)` for unpaid codes (`ordered`, or `issued`
   with `paid` false) picks up a payment whose webhook has not arrived yet.
-- Purchases come back to `/profile` with `invoiceId`, `amount`, `currency`
-  and `sellableKind=giftCode` added
-  ([03-payments.md](03-payments.md#paymentsservice-paymentsservicets)), so
-  the profile can show a thank-you note for a gift.
+- Purchases come back with `?info=` and the API's `invoiceId`,
+  `amount`, `currency` and `sellableKind=giftCode` added
+  ([03-payments.md](03-payments.md#paymentsservice-paymentsservicets)).

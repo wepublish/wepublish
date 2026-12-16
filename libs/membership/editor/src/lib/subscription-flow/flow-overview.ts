@@ -112,8 +112,11 @@ export const flowWarnings = (
   ].filter(values => values.length).length;
 
   // A member plan's flow needs every condition; a flow for all plans takes
-  // any value of one it leaves open, but needs at least one.
-  if (flow.allMemberPlans ? given === 0 : given < 3) {
+  // any value of one it leaves open, but needs at least one. Being for legacy
+  // subscriptions only, or for the others only, is one too.
+  const narrowsByLegacy = legacyChoiceOf(flow.legacy) !== 'all';
+
+  if (flow.allMemberPlans ? given === 0 && !narrowsByLegacy : given < 3) {
     return [t('subscriptionFlow.overview.warnings.matchesNothing')];
   }
 

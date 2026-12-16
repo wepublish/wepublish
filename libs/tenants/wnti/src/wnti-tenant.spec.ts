@@ -74,4 +74,12 @@ describe('wntiTenant', () => {
       '05. Januar 2024'
     );
   });
+
+  it('styles buttons only through overrides MUI still applies', () => {
+    const keys = Object.keys(theme.components?.MuiButton?.styleOverrides ?? {});
+
+    expect(
+      keys.filter(key => /^(text|outlined|contained)[A-Z]/.test(key))
+    ).toEqual([]);
+  });
 });

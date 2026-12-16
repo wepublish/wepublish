@@ -738,9 +738,14 @@ export class PrintIssueService {
       excludeSubscriptionIds: recorded
         .map(row => row.subscriptionId)
         .filter((value): value is string => value !== null),
+      // a contact linked to a payer of a contact group is listed without an invoice
       excludeBexioRecipients: recorded
-        .filter(row => row.bexioInvoiceId !== null)
-        .map(row => `${row.bexioInvoiceId}:${row.bexioContactId}`),
+        .filter(row => row.bexioContactId !== null)
+        .map(row =>
+          row.bexioInvoiceId !== null ?
+            `${row.bexioInvoiceId}:${row.bexioContactId}`
+          : `link:${row.bexioContactId}`
+        ),
     });
     const marker = `Nachlieferung ${batch}`;
 

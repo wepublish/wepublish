@@ -5,11 +5,16 @@ import {
   UseEditorOptions,
 } from '@tiptap/react';
 
+import Collaboration from '@tiptap/extension-collaboration';
+import CollaborationCaret from '@tiptap/extension-collaboration-caret';
+import { defaultSelectionBuilder, ySyncPluginKey } from '@tiptap/y-tiptap';
+import type { Awareness } from 'y-protocols/awareness';
+import * as Y from 'yjs';
 import { MenuBar } from './editor/menu-bar';
 import styled from '@emotion/styled';
 import { Box, css, Paper } from '@mui/material';
 import { BubbleMenu } from './editor/bubble-menu';
-import { editorConfig } from './richtext-editor.config';
+import { editorConfig, richtextExtensions } from './richtext-editor.config';
 import { DragHandle } from './editor/drag-handle';
 import { CaretLinkPopover } from './editor/link-popover';
 import { FooterActions } from './editor/footer-actions';
@@ -152,6 +157,32 @@ const Editor = styled(EditorContent)`
     pointer-events: none;
   }
 
+  .collaboration-carets__caret {
+    border-left: 1px solid;
+    border-right: 1px solid;
+    margin-left: -1px;
+    margin-right: -1px;
+    position: relative;
+    word-break: normal;
+    pointer-events: none;
+    user-select: none;
+  }
+
+  .collaboration-carets__label {
+    position: absolute;
+    top: -1.4em;
+    left: -1px;
+    padding: 0.1rem 0.3rem;
+    border-radius: 3px 3px 3px 0;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: normal;
+    white-space: nowrap;
+    pointer-events: none;
+    user-select: none;
+  }
+
   .ProseMirror-selectednode:not(img):not(pre):not(.react-renderer) {
     background-color: rgb(
       from ${({ theme }) => theme.vars.palette.primary.main} r g b / 13%
@@ -165,7 +196,112 @@ const Editor = styled(EditorContent)`
   }
 `;
 
+export type RichtextCollaboration = {
+  fragment: Y.XmlFragment;
+  awareness: Awareness;
+  colorOf: (id: string) => string;
+};
+
+type CaretUser = { id?: unknown; name?: unknown };
+
+const isInside = (
+  type: Y.AbstractType<unknown> | null,
+  root: Y.XmlFragment
+) => {
+  for (let current = type; current !== null;) {
+    if (current === root) {
+      return true;
+    }
+
+    const parent = current._item?.parent;
+
+    current = parent instanceof Y.AbstractType ? parent : null;
+  }
+
+  return false;
+};
+
+const ownsCursor = (awareness: Awareness, fragment: Y.XmlFragment) => {
+  const cursor: unknown = awareness.getLocalState()?.['cursor'];
+  const doc = fragment.doc;
+
+  if (
+    doc === null ||
+    typeof cursor !== 'object' ||
+    cursor === null ||
+    !('head' in cursor)
+  ) {
+    return true;
+  }
+
+  try {
+    const head = Y.createAbsolutePositionFromRelativePosition(
+      Y.createRelativePositionFromJSON(cursor.head),
+      doc
+    );
+
+    return head === null || isInside(head.type, fragment);
+  } catch {
+    return true;
+  }
+};
+
+const guardCursor = (awareness: Awareness, fragment: Y.XmlFragment) =>
+  new Proxy(awareness, {
+    get: (target, property) => {
+      if (property === 'setLocalStateField') {
+        return (field: string, value: unknown) => {
+          if (
+            field === 'cursor' &&
+            value === null &&
+            !ownsCursor(target, fragment)
+          ) {
+            return;
+          }
+
+          target.setLocalStateField(field, value);
+        };
+      }
+
+      const value: unknown = Reflect.get(target, property, target);
+
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+
+const caretExtensions = ({
+  awareness,
+  fragment,
+  colorOf,
+}: RichtextCollaboration) => {
+  const colorFor = (user: CaretUser) => colorOf(String(user.id ?? ''));
+  const nameOf = (user: CaretUser) => String(user.name ?? '');
+
+  return CollaborationCaret.configure({
+    provider: { awareness: guardCursor(awareness, fragment) },
+    user: awareness.getLocalState()?.['user'] ?? {},
+    render: (user: CaretUser) => {
+      const color = colorFor(user);
+      const caret = document.createElement('span');
+      const label = document.createElement('div');
+
+      caret.classList.add('collaboration-carets__caret');
+      caret.setAttribute('aria-hidden', 'true');
+      caret.style.borderColor = color;
+      label.classList.add('collaboration-carets__label');
+      label.style.backgroundColor = color;
+      label.append(document.createTextNode(nameOf(user)));
+      caret.append(label);
+
+      return caret;
+    },
+    selectionRender: (user: CaretUser) =>
+      defaultSelectionBuilder({ name: nameOf(user), color: colorFor(user) }),
+  });
+};
+
 type RichtextEditorProps = {
+  collaboration?: RichtextCollaboration;
   defaultValue?: UseEditorOptions['content'];
   value?: UseEditorOptions['content'];
   disabled?: boolean;
@@ -189,6 +325,7 @@ export const RichtextEditor = forwardRef<HTMLDivElement, RichtextEditorProps>(
     {
       defaultValue,
       value,
+      collaboration,
       onChange,
       disabled,
       autofocus,
@@ -198,22 +335,39 @@ export const RichtextEditor = forwardRef<HTMLDivElement, RichtextEditorProps>(
     ref
   ) => {
     const { t } = useTranslation();
-    const editor = useEditor({
-      ...editorConfig,
-      editorProps: {
-        ...editorConfig.editorProps,
-        attributes: accessibleNameAttributes(ariaLabel, ariaLabelledBy),
+    const fragment = collaboration?.fragment;
+    const editor = useEditor(
+      {
+        ...editorConfig,
+        ...(collaboration ?
+          {
+            extensions: [
+              ...richtextExtensions(false),
+              Collaboration.configure({ fragment: collaboration.fragment }),
+              caretExtensions(collaboration),
+            ],
+          }
+        : {}),
+        editorProps: {
+          ...editorConfig.editorProps,
+          attributes: accessibleNameAttributes(ariaLabel, ariaLabelledBy),
+        },
+        content: null,
+        autofocus: autofocus ?? false,
+        editable: !disabled,
+        onUpdate: arg => {
+          if (arg.transaction.getMeta(ySyncPluginKey)?.isChangeOrigin) {
+            return;
+          }
+
+          onChange?.({
+            html: arg.editor.getHTML(),
+            json: arg.editor.getJSON() as RichtextJSONDocument,
+          });
+        },
       },
-      content: null,
-      autofocus: autofocus ?? false,
-      editable: !disabled,
-      onUpdate: arg => {
-        onChange?.({
-          html: arg.editor.getHTML(),
-          json: arg.editor.getJSON() as RichtextJSONDocument,
-        });
-      },
-    });
+      [fragment]
+    );
     const providerValue = useMemo(() => ({ editor }), [editor]);
     const editorReady = !!editor && !editor.isDestroyed;
 
@@ -245,17 +399,22 @@ export const RichtextEditor = forwardRef<HTMLDivElement, RichtextEditorProps>(
     }, [autofocus, editorReady, editor]);
 
     useEffect(() => {
-      if (editorReady && defaultValue) {
+      if (editorReady && defaultValue && !fragment) {
         editor.commands.setContent(defaultValue, { emitUpdate: false });
       }
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
     useEffect(() => {
-      if (editorReady && value && !equals(value, editor.getJSON())) {
+      if (
+        editorReady &&
+        !fragment &&
+        value &&
+        !equals(value, editor.getJSON())
+      ) {
         editor.commands.setContent(value, { emitUpdate: false });
       }
-    }, [value, editorReady, editor]);
+    }, [value, editorReady, editor, fragment]);
 
     return (
       <EditorContext.Provider value={providerValue}>

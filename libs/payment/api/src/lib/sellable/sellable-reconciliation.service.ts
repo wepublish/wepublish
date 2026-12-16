@@ -4,6 +4,7 @@ import { describeError } from '@wepublish/utils/api';
 import { subDays, subMinutes } from 'date-fns';
 import { InvoicePaidNotifier } from '../invoice-paid.listener';
 import { PaymentsService } from '../payments.service';
+import { SellableRegistry } from './sellable-registry.service';
 
 const BATCH_SIZE = 500;
 const POLL_WINDOW_DAYS = 30;
@@ -38,7 +39,8 @@ export class SellableReconciliationService {
   constructor(
     private prisma: PrismaClient,
     private payments: PaymentsService,
-    private notifier: InvoicePaidNotifier
+    private notifier: InvoicePaidNotifier,
+    private registry: SellableRegistry
   ) {}
 
   async reconcile(now = new Date()): Promise<SellableReconciliationResult> {
@@ -71,6 +73,10 @@ export class SellableReconciliationService {
       { ...openSellableInvoice, scheduledDeactivationAt: { lte: now } },
       result,
       async id => {
+        if (await this.keepsOpen(id)) {
+          return;
+        }
+
         const { count } = await this.prisma.invoice.updateMany({
           where: { id, paidAt: null, canceledAt: null },
           data: { canceledAt: now },
@@ -110,6 +116,27 @@ export class SellableReconciliationService {
     );
 
     return result;
+  }
+
+  private async keepsOpen(id: string) {
+    const invoice = await this.prisma.invoice.findUnique({
+      where: { id },
+      include: { items: true },
+    });
+    const handler =
+      invoice?.sellableKind ? this.registry.get(invoice.sellableKind) : null;
+
+    if (!invoice || !handler?.keepOpen) {
+      return false;
+    }
+
+    for (const item of invoice.items) {
+      if (await handler.keepOpen(item, invoice)) {
+        return true;
+      }
+    }
+
+    return false;
   }
 
   private async forEachInvoice(

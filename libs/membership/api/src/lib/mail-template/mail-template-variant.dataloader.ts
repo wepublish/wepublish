@@ -1,5 +1,6 @@
 import { Injectable, Scope } from '@nestjs/common';
 import { MailChannel, MailTemplateVariant, PrismaClient } from '@prisma/client';
+import { VERSION_ATTACHMENT_IDS } from '@wepublish/mail/api';
 import { DataLoaderService } from '@wepublish/utils/api';
 import { groupBy } from 'ramda';
 
@@ -45,12 +46,19 @@ export class MailTemplateVariantSummaryDataloader extends DataLoaderService<
   }
 }
 
-/** Every version of a template in full, for the view that edits them. */
+export type MailTemplateVariantWithAttachments = MailTemplateVariant & {
+  attachments: { documentId: string }[];
+};
+
+/**
+ * Every version of a template in full, with its own documents, for the view
+ * that edits them.
+ */
 @Injectable({
   scope: Scope.REQUEST,
 })
 export class MailTemplateVariantDataloader extends DataLoaderService<
-  MailTemplateVariant[]
+  MailTemplateVariantWithAttachments[]
 > {
   constructor(private prisma: PrismaClient) {
     super();
@@ -61,6 +69,7 @@ export class MailTemplateVariantDataloader extends DataLoaderService<
       variant => variant.templateId,
       await this.prisma.mailTemplateVariant.findMany({
         where: { templateId: { in: templateIds } },
+        include: VERSION_ATTACHMENT_IDS,
       })
     );
 
@@ -71,12 +80,11 @@ export class MailTemplateVariantDataloader extends DataLoaderService<
 export type MailTemplateLetterDetail = {
   templateId: string;
   letterLayout: { name: string } | null;
-  letterAppendix: { title: string | null; filename: string | null } | null;
 };
 
 /**
  * What the letter version of each template is printed on: the name of its
- * stationery and of its appendix. Only the template table asks for it.
+ * stationery. Only the template table asks for it.
  */
 @Injectable({
   scope: Scope.REQUEST,
@@ -92,7 +100,6 @@ export class MailTemplateLetterDetailDataloader extends DataLoaderService<MailTe
       select: {
         templateId: true,
         letterLayout: { select: { name: true } },
-        letterAppendix: { select: { title: true, filename: true } },
       },
     });
 

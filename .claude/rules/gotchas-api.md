@@ -23,10 +23,8 @@ restricts the reader: an enforced paywall, or a `HARD` engagement stage.
 Without `viewArticle` (server rendering, API consumers) an anonymous request
 counts as having read nothing, so only stages that restrict from the first
 article cut it; a logged-in reader's server-side meter counts. `viewArticle`
-leaves its decision on the request for the blocks it returns. Feeds pass
-`blocks(forFeed: true)`: metered rules never cut them (a product decision),
-but since anyone can pass it, a paywalled article only gets what the
-`feedPaywalledContent` setting publishes (`feedBlockLimit`). Editors, previews and peers always get
+leaves its decision on the request for the blocks it returns. Feeds carry
+the lead only and never ask for blocks. Editors, previews and peers always get
 every block.
 
 Do not "fix" missing blocks by hiding the cut with CSS: the point is that
@@ -65,7 +63,7 @@ under the prefix; a new command needs a look at the ACL first.
 Each cache is a `CacheModule.registerAsync` profile over one `TieredKeyvStore`.
 Never use cache-manager's `stores: [...]` tiering, `wrap`, `clear` or
 `nonBlocking` (see the cache-manager entry; `no-wrap.spec.ts`), and never
-export `CACHE_MANAGER` (events-import registers its own). The store strips
+export `CACHE_MANAGER`. The store strips
 `expires` before handing a value to Keyv, so Keyv never sends `DEL` for an
 expired one (`keyv-contract.spec.ts`); `keyv` and `cache-manager` are pinned
 exactly in the catalog because of it. Shared values are `val:…` keys; bump the
@@ -326,8 +324,18 @@ The same spacers are the page margin of every page: they are never lower than
 At 0 a letter running onto a second page started at the very edge of the sheet
 there, which Pingen holds back («Validation failed»).
 
+A body wider than the 170mm column makes Chromium shrink the **whole page** to
+fit the paper, address window included: a letter reusing a 780px mail body
+printed its address at 20.4/55.9mm instead of 22/60mm and Pingen flagged the
+placement (reflekt, 2026-12-14). `.sheet` clips (`overflow: clip`), so nothing
+can widen the page, and `.content` fits authored tables and images into the
+column. `max-width` alone does not shrink a table with a fixed width, hence
+`width: auto` on tables without a percentage width. A blanket `width: auto`
+would collapse full-width (`100%`) tables to their content.
+
 **Load-bearing:** `margin: 0` in the `@page` rule, the thead/tfoot spacer rows
-and their floor, and `CONTENT_TOP_MM - headerSpace` for the body padding.
+and their floor, `CONTENT_TOP_MM - headerSpace` for the body padding, and the
+`.sheet` clip plus the `.content` width rules.
 
 Pinned by `libs/letter/api/src/lib/letter-renderer.spec.ts`.
 
@@ -485,3 +493,24 @@ subscription past its own flow's last day counts nowhere, though the default
 flow would still message it with that flow off. So switching a flow can move
 the sum (29 → 30 on review02, 2026-11-23); that is correct. Don't count
 elsewhere.
+
+### ⚠️ A restricted session is refused everywhere unless the handler says otherwise
+
+A session from a login code (`/code/<code>`) is `restricted` until it confirmed an
+email address **itself** (`Session.emailConfirmedAt`; the account's
+`emailVerifiedAt` does not count: someone else may hold the same letter).
+`RestrictedSessionGuard` refuses it on every handler that is not `@Public`,
+`@Permissions` ones included.
+
+- A handler the account setup needs gets `@AllowsRestrictedSession()`. The
+  list is pinned in `app.module.boot.spec.ts`; extending it hands the handler
+  to whoever holds a letter, so do it on purpose.
+- The guard does not look at `@Public` handlers. One that acts under the
+  signed-in reader's name never reads the session with `userSessionOf`. If a
+  guest may do the same (comment, rate, vote), use `unrestrictedUserSessionOf`:
+  a restricted session goes on as a guest. If there is no guest path
+  (subscribing without naming a user), use `fullUserSessionOf`, which refuses
+  with `SESSION_RESTRICTED`. The website shows that code untranslated.
+- The website never redeems a code or confirms an address on a plain GET: mail
+  scanners open every link. Both happen from the browser, on a click or in an
+  effect.

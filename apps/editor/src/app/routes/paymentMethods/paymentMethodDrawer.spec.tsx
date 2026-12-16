@@ -44,11 +44,13 @@ const bexio = {
   __typename: 'PaymentProvider' as const,
   id: 'bexio',
   name: 'Bexio',
+  offSessionPayments: false,
 };
 const stripe = {
   __typename: 'PaymentProvider' as const,
   id: 'stripe',
   name: 'Stripe',
+  offSessionPayments: false,
 };
 
 const invoice: FullPaymentMethodFragment = {

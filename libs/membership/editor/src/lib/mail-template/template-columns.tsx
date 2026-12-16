@@ -13,6 +13,7 @@ import { MAIL_TYPE_LABEL_KEYS, mailTypeLabel } from './mail-placeholders';
 import {
   appendixOptions,
   attachmentsText,
+  letterPagesText,
   DEFAULT_LAYOUT,
   layoutOptions,
   memberPlanOptions,
@@ -63,7 +64,11 @@ const ChipRow = styled.div`
 const STATUSES = ['ok', 'unused'];
 
 // Columns and filters that only say something where letters exist.
-const LETTER_COLUMNS = ['channels', 'letterLayoutName', 'letterAppendixName'];
+const LETTER_COLUMNS = [
+  'channels',
+  'letterLayoutName',
+  'letterAttachmentNames',
+];
 
 const LETTER_FILTERS = ['channels', 'layouts', 'appendices'];
 
@@ -190,10 +195,10 @@ export function useTemplateColumns({
         : '',
     },
     {
-      id: 'letterAppendixName',
+      id: 'letterAttachmentNames',
       label: t('mailTemplates.list.letterAppendix'),
       width: 130,
-      render: row => row.letterAppendixName,
+      render: row => letterPagesText(row),
     },
     {
       id: 'attachmentNames',

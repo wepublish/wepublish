@@ -58,6 +58,7 @@ describe('fieldMeta', () => {
       | 'helperText'
       | 'placeholder'
       | 'optionLabelPrefix'
+      | 'secret'
     >();
   });
 });
