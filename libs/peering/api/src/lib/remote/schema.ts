@@ -3519,7 +3519,7 @@ export type McpClient = {
 /** What a client needs to connect to this instance. */
 export type McpServerInfo = {
   __typename?: 'McpServerInfo';
-  /** MCP_ENABLED is on. */
+  /** Whether /mcp runs on this instance; MCP_DISABLED turns it off. */
   enabled: Scalars['Boolean']['output'];
   issuer?: Maybe<Scalars['String']['output']>;
   mcpUrl?: Maybe<Scalars['String']['output']>;

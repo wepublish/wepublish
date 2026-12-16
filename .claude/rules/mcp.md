@@ -9,9 +9,9 @@ paths:
 
 Overview, env vars, public paths and the Open WebUI setup: [docs/mcp/README.md](../../docs/mcp/README.md).
 
-- **`McpModule` is imported only when `MCP_ENABLED=true`**, decided when
-  `app.module.ts` is loaded. A spec that needs it sets the env in
-  `vi.hoisted(() => vi.stubEnv('MCP_ENABLED', 'true'))` and imports statically;
+- **`McpModule` is imported unless `MCP_DISABLED=true`**, or `HOST_URL` or
+  `EDITOR_URL` is missing, decided when `app.module.ts` is loaded. A spec that
+  needs it stubs those two in `vi.hoisted` and imports statically;
   `vi.resetModules` + a dynamic import of `AppModule` fails with _multiple types
   named PageInfo_. `McpClientModule` (the editor's GraphQL) is always loaded so
   the schema does not depend on the flag.
