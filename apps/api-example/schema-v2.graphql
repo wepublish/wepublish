@@ -1196,6 +1196,13 @@ type CreatedApiToken {
   token: String!
 }
 
+type CreatedMcpClient {
+  client: McpClient!
+
+  """Shown once: only its hash is stored."""
+  clientSecret: String!
+}
+
 type Crowdfunding {
   activeGoal: CrowdfundingGoalWithProgress
   additionalRevenue: Float
@@ -3798,6 +3805,55 @@ type MailchimpSyncProgressType {
   updated: Int!
 }
 
+type McpAuthorizationApproval {
+  """Send the browser here; it finishes the connection at the API."""
+  redirectUrl: String!
+}
+
+"""
+A client asking to connect for the signed-in user, as the consent page shows it.
+"""
+type McpAuthorizationRequest {
+  """Where "Deny" sends the browser."""
+  abortUrl: String!
+  clientName: String!
+
+  """The host of this instance."""
+  instance: String!
+
+  """mcp:read, and mcp:write if asked for and allowed."""
+  scopes: [String!]!
+}
+
+"""
+An OAuth client allowed to connect to /mcp, e.g. one Open WebUI instance.
+"""
+type McpClient {
+  """The OAuth client_id."""
+  clientId: String!
+  createdAt: DateTime!
+  id: String!
+  name: String!
+
+  """The one redirect URI the client may use, compared exactly."""
+  redirectUri: String!
+
+  """Set once the client was revoked; its tokens stopped working then."""
+  revokedAt: DateTime
+}
+
+"""What a client needs to connect to this instance."""
+type McpServerInfo {
+  """MCP_ENABLED is on."""
+  enabled: Boolean!
+  issuer: String
+  mcpUrl: String
+  scopes: [String!]!
+
+  """MCP_WRITE_ENABLED is on."""
+  writeEnabled: Boolean!
+}
+
 type MediumAccountStats {
   activeSessions: Int!
   adminCount: Int!
@@ -4129,6 +4185,11 @@ type Mutation {
   """Approves a comment"""
   approveComment(id: String!): Comment!
 
+  """
+  Allows the client of this connection request to act as the signed-in user.
+  """
+  approveMcpAuthorization(id: String!): McpAuthorizationApproval!
+
   """Hides the campaign from the default list. Campaigns are never deleted."""
   archiveNewsletterCampaign(id: String!): NewsletterCampaign!
 
@@ -4395,6 +4456,11 @@ type Mutation {
 
   """Create a new mail template"""
   createMailTemplate(input: MailTemplateInput!): MailTemplateModel!
+
+  """
+  Creates an MCP client. Its secret is returned once and cannot be retrieved again.
+  """
+  createMcpClient(name: String!, redirectUri: String!): CreatedMcpClient!
 
   """Creates a new memberplan."""
   createMemberPlan(active: Boolean!, availablePaymentMethods: [AvailablePaymentMethodInput!]!, confirmationPageId: String, currency: Currency!, defaultPaymentPeriodicity: PaymentPeriodicity, description: RichText, extendable: Boolean!, externalReward: String, failPageId: String, imageID: String, maxCount: Int, migrateToTargetPaymentMethodID: String, name: String!, periodicityPricing: [PeriodicityPriceInput!], productType: ProductType!, shortDescription: RichText, slug: String!, successPageId: String, tags: [String!]): MemberPlan!
@@ -4977,6 +5043,9 @@ type Mutation {
   Revokes one of your api tokens, or anyone's with CAN_REVOKE_ALL_API_TOKENS. The token stops working immediately.
   """
   revokeApiToken(id: String!): ApiToken!
+
+  """Revokes an MCP client; all its connections end at once."""
+  revokeMcpClient(id: String!): McpClient!
 
   """Revokes all personal login links of a user."""
   revokeUserLoginCode(userId: String!): Boolean!
@@ -7529,6 +7598,13 @@ type Query {
 
   """Returns the current sync progress for a config."""
   mailchimpSyncProgress(configId: String!): MailchimpSyncProgressType
+
+  """The connection request the consent page shows; null once it expired."""
+  mcpAuthorizationRequest(id: String!): McpAuthorizationRequest
+
+  """All MCP clients, newest first."""
+  mcpClients: [McpClient!]!
+  mcpServerInfo: McpServerInfo!
 
   """This query returns the user."""
   me: SensitiveDataUser

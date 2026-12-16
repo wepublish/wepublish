@@ -107,6 +107,17 @@ describe('AuditLogList', () => {
     expect(screen.queryByText('auditLogList.overview.tokenActor')).toBeNull();
   });
 
+  it('marks what a person did through an MCP client, with the client', () => {
+    showing({
+      sessionId: 'mcp:grant-1',
+      tokenName: 'Open WebUI',
+    });
+    renderList();
+
+    expect(screen.getByText('auditLogList.overview.mcpActor')).toBeTruthy();
+    expect(screen.queryByText('ada@example.test')).toBeNull();
+  });
+
   it('names only the token when nobody stands behind it, as for a peering token', () => {
     showing({
       actorType: AuditLogActorType.Token,

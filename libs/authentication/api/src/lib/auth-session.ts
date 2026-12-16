@@ -27,6 +27,8 @@ export type UserSession = {
   placeholderEmail: boolean;
   impersonatedBy?: string | null;
   canImpersonate?: boolean;
+  /** The MCP client a /mcp session acts through; the audit log names it. */
+  mcpClient?: string | null;
 };
 
 export type ApiTokenSession = {

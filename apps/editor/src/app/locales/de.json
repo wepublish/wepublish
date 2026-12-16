@@ -2353,7 +2353,8 @@
       "auditLog": "Audit-Log",
       "letterLayouts": "Briefpapier",
       "language": "Sprache",
-      "audioLibrary": "Audio"
+      "audioLibrary": "Audio",
+      "mcpClients": "MCP-Clients"
     },
     "pageTitles": {
       "printIssues": "Druckausgaben",
@@ -2501,7 +2502,10 @@
       "websiteSettings": "Website-Einstellungen",
       "seo": "SEO-Checkliste",
       "logout": "Logout",
-      "printIssueList": "Druckliste"
+      "printIssueList": "Druckliste",
+      "mcpClients": "MCP-Clients",
+      "mcpClientCreate": "Neuer MCP-Client",
+      "mcpConsent": "Verbindung zulassen"
     },
     "navigation": {
       "overview": {
@@ -5920,6 +5924,7 @@
         "tokenActorOnBehalf": "API-Schlüssel: {{name}} · {{user}}",
         "coEditedActor": "{{actor}}, mit {{coEditors}}",
         "impersonatedActor": "{{impersonator}} als {{actor}}",
+        "mcpActor": "{{actor}} via MCP «{{client}}»",
         "unknownActor": "Unbekannt",
         "notSupported": "Diese Installation führt kein Audit-Log. Sobald die Migration eingespielt ist, erscheinen hier die Einträge.",
         "titleInfo": "Zeigt, wer wann was geändert hat – im Editor oder über einen API-Token.",
@@ -6482,7 +6487,8 @@
         "token": "Token generieren",
         "apiToken": "API-Schlüssel generieren",
         "app": "App erstellen",
-        "giftCodeOffer": "Geschenkangebot erstellen"
+        "giftCodeOffer": "Geschenkangebot erstellen",
+        "mcpClient": "MCP-Client anlegen"
       },
       "trigger": "Suchen oder springen…",
       "keys": {
@@ -6724,6 +6730,59 @@
         "title": "Titel",
         "titleHint": "Zugleich die Betreffzeile des Mailchimp-Entwurfs. Wird beim Speichern übernommen."
       }
+    },
+    "mcpClients": {
+      "overview": {
+        "title": "MCP-Clients",
+        "info": "Anwendungen wie Open WebUI, die sich über MCP mit dieser Instanz verbinden dürfen. Jede Person meldet sich dabei mit ihrem eigenen Konto an und sieht nur, was sie auch im Editor sehen darf.",
+        "create": "Client anlegen",
+        "disabled": "MCP ist auf dieser Instanz ausgeschaltet (MCP_ENABLED). Du kannst Clients anlegen, verbinden können sie sich aber erst, wenn MCP eingeschaltet ist.",
+        "mcpUrl": "MCP-URL",
+        "readOnly": "nur lesen",
+        "writeEnabled": "lesen und schreiben",
+        "status": "Status",
+        "active": "Aktiv",
+        "revoked": "Widerrufen",
+        "name": "Name",
+        "clientId": "Client-ID",
+        "redirectUri": "Redirect-URI",
+        "createdAt": "Erstellt",
+        "createdAtDate": "{{createdAt, ccc PP p}}",
+        "revoke": "Widerrufen"
+      },
+      "panels": {
+        "title": "Neuer MCP-Client",
+        "create": "Anlegen",
+        "name": "Name",
+        "redirectUri": "Redirect-URI",
+        "redirectUriHelp": "Die Callback-URL des Clients, sie muss genau stimmen. Bei Open WebUI: <Open-WebUI-URL>/oauth/clients/mcp:<Verbindungs-ID>/callback",
+        "invalidRedirectUri": "Gib eine vollständige https-URL ohne # und ohne * an (http nur für localhost).",
+        "clientId": "Client-ID",
+        "mcpUrl": "MCP-URL",
+        "clientSecret": "Client-Secret:",
+        "copy": "Secret kopieren",
+        "copied": "Secret kopiert",
+        "secretWarning": "Kopiere das Secret jetzt. Es wird nur einmal angezeigt und lässt sich nicht erneut abrufen – wenn es verloren geht, lege einen neuen Client an.",
+        "revokeTitle": "MCP-Client widerrufen",
+        "revokeText": "«{{name}}» wirklich widerrufen? Alle Verbindungen dieses Clients funktionieren sofort nicht mehr.",
+        "cancel": "Abbrechen",
+        "confirmRevoke": "Widerrufen"
+      }
+    },
+    "mcpConsent": {
+      "title": "Verbindung zulassen",
+      "intro": "Eine Anwendung möchte sich über MCP mit deinem Konto verbinden. Sie sieht danach nur, was du auch im Editor sehen darfst.",
+      "client": "Anwendung",
+      "instance": "Instanz",
+      "account": "Konto",
+      "rights": "Rechte",
+      "scopes": {
+        "read": "Daten lesen",
+        "write": "Daten ändern"
+      },
+      "allow": "Zulassen",
+      "deny": "Ablehnen",
+      "expired": "Diese Anfrage ist abgelaufen oder wurde schon beantwortet. Starte die Verbindung in der Anwendung neu."
     }
   }
 }

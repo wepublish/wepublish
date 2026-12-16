@@ -61,7 +61,8 @@ Load-bearing constraints that only matter when working on live form collaboratio
   without checking the ticket; a 1011 or 4000 does not count). The address is
   the *last* `X-Forwarded-For` entry (the earlier ones come from the client),
   else the socket; `cf-connecting-ip` replaces it only when that hop is in
-  Cloudflare's published ranges (update them in `collab.gateway.ts` when
+  Cloudflare's published ranges (update them in
+  `libs/utils/api/src/lib/client-address.ts` when
   Cloudflare changes them). Only 10,000 addresses are tracked per minute; the
   rest share one counter.
   Count before the `readyState` check, or a client that hangs up early is
