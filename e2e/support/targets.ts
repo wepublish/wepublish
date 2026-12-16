@@ -34,9 +34,6 @@ const appsDir = join(__dirname, '..', '..', 'apps');
 const readJson = (path: string) =>
   existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : undefined;
 
-/** Next.js apps that are not tenant websites and are never E2E targets. */
-const notTenants = ['wepublish-site'];
-
 /**
  * TanStack Start tenants carry a `vite.config.mts` — the same test the
  * deploy workflow uses to pick their Docker target.
@@ -50,9 +47,7 @@ const serveTarget = (app: string) =>
 /** Tenant websites: every app served by `@nx/next:server`, plus the TanStack Start ones. */
 export function websiteApps() {
   return readdirSync(appsDir).filter(
-    app =>
-      !notTenants.includes(app) &&
-      (serveTarget(app)?.executor === '@nx/next:server' || isTanstack(app))
+    app => serveTarget(app)?.executor === '@nx/next:server' || isTanstack(app)
   );
 }
 

@@ -39,7 +39,8 @@ const AuthGuard = ({ children }: PropsWithChildren) => {
       }),
     });
 
-    navigate({ to: '/login' });
+    // Shared by every tenant's route tree, and wepublish-site's has no /login.
+    navigate({ to: '/login' } as never);
   }, [hasUser, asPath, navigate]);
 
   if (hasUser) {

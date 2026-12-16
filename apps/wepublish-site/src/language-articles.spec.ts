@@ -72,6 +72,22 @@ describe('articles of a language', () => {
       );
     });
 
+    it('loads the page of the address', async () => {
+      const client = clientAnswering({ id: 'tag-de' });
+
+      await prefetchLanguageArticles(client, {
+        locale: 'de',
+        page: 3,
+        perPage: 10,
+      });
+
+      expect(client.query).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          variables: { take: 10, skip: 20, filter: { tags: ['tag-de'] } },
+        })
+      );
+    });
+
     it('loads no articles while the language has no tag yet', async () => {
       const client = clientAnswering();
 

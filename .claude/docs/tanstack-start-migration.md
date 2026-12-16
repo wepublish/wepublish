@@ -396,6 +396,22 @@ Found porting hauptstadt (2026-12):
   component that needs them injects the script in an effect
   (`libs/tenants/onlinereports/src/components/revive-script.tsx`).
 
+### 6.26 A tenant with Next i18n (`locales` in `next.config.js`)
+
+TanStack has no locale routing. wepublish-site keeps every URL with the
+router's `rewrite` (`src/locale-rewrite.ts`): the input puts `/default` in
+front of a page path without `de`/`fr`, the output takes it off again, and
+every page route lives below a `src/routes/$locale/` layout whose
+`beforeLoad` 404s an unknown locale and hands `locale` to the loaders.
+Server routes (`/api/*`, feeds, sitemap) are left out of the rewrite, or
+they stop matching. Links must carry the locale the way `next/link` added
+it (`localizeHref` in the tenant lib), and the shown page's locale is read
+off `resolvedLocation` — `location` already points at the next page while
+it loads. Next's redirects matched below every locale prefix, and its
+`proxy.ts` (page views without a language → `/de`) is part of
+`src/redirects.ts`. Never prerender `/` for such a tenant: nitro serves the
+static file and the redirect never runs.
+
 ### 6.1 "it worked last time" — master drifted
 
 Run `node tools/tanstack-preflight.mjs` first. On the most recent replay it
