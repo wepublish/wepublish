@@ -45,7 +45,9 @@ paths:
   requests. The
   `code_review` step has `Bash` to read the change with `git show`, so keep its
   `--permission-mode default` and `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`: the
-  action's own default lets Claude run other commands.
+  action's own default lets Claude run other commands. That variable makes every
+  command need a sandbox, so the job installs `bubblewrap` and `socat` first. A
+  review that did not see the change reports `reviewed: false` and gets no grade.
   The grade (A+ to F) is computed from the worst problem's severity,
   security included, and does not decide the approval. Approving needs the repo
   variable `AUTO_APPROVE=true`. A run that does not approve dismisses the job's

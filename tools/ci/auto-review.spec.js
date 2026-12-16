@@ -68,7 +68,11 @@ const decide = env => {
         BLOCKER: '',
         AUTO_APPROVE: 'true',
         HEAD_SHA: 'abc123',
-        CODE_REVIEW: JSON.stringify({ problems: [], look_first: [] }),
+        CODE_REVIEW: JSON.stringify({
+          reviewed: true,
+          problems: [],
+          look_first: [],
+        }),
         PACKAGES: '[]',
         SHIP: '',
         ...env,
@@ -347,6 +351,7 @@ Checked commit: abc123`);
 
   it('lists security problems on their own and lets the worst set the grade', () => {
     const CODE_REVIEW = JSON.stringify({
+      reviewed: true,
       problems: [{ ...PROBLEM, severity: 'low', security: false }, SECURITY_PROBLEM],
       look_first: [
         { what: 'Who may call it', where: 'peer.ts:9', why: 'No guard seen.' },
@@ -393,6 +398,28 @@ Checked commit: abc123`);
     expect(comment).not.toContain('Grade');
     expect(comment).not.toContain('problems found');
   });
+
+  it.each([false, 'true', undefined])(
+    'gives no grade when the code review never saw the change: %j',
+    reviewed => {
+      const { comment } = decide({
+        VERDICT: '{}',
+        BLOCKER: 'guard.ts',
+        CODE_REVIEW: JSON.stringify({
+          reviewed,
+          problems: [],
+          look_first: [
+            { what: 'The whole change', where: 'all', why: 'Git did not run.' },
+          ],
+        }),
+      });
+
+      expect(comment).toContain('**The code review did not finish.**');
+      expect(comment).toContain('Git did not run.');
+      expect(comment).not.toContain('Grade');
+      expect(comment).not.toContain('problems found');
+    }
+  );
 
   it('does not ask for Claude Ship when nobody started it', () => {
     const { comment } = decide({ VERDICT: '{}', BLOCKER: 'guard.ts' });
@@ -518,6 +545,7 @@ Checked commit: abc123`);
       VERDICT: GOOD,
       BLOCKER: 'pnpm-lock.yaml',
       CODE_REVIEW: JSON.stringify({
+        reviewed: true,
         problems: [SECURITY_PROBLEM],
         look_first: [],
       }),
@@ -835,6 +863,28 @@ Checked commit: abc123`);
 
     expect(input.claude_args).toContain('--permission-mode default ');
     expect(env.CLAUDE_CODE_SUBPROCESS_ENV_SCRUB).toBe(1);
+  });
+
+  it('installs what the sandbox needs before the review that runs commands', () => {
+    const { steps } = jobs.review;
+    const install = steps.findIndex(({ run: script }) =>
+      /apt-get install .*\bbubblewrap socat\b/.test(script)
+    );
+    const review = steps.findIndex(({ id }) => id === 'code_review');
+
+    expect(install).toBeGreaterThan(-1);
+    expect(install).toBeLessThan(review);
+    expect(steps[install].if).toBe(steps[review].if);
+  });
+
+  it('makes the review that runs commands say whether it saw the change', () => {
+    const { claude_args } = jobs.review.steps.find(
+      ({ id }) => id === 'code_review'
+    ).with;
+    const schema = JSON.parse(claude_args.match(/--json-schema '(.+)'/)[1]);
+
+    expect(schema.properties.reviewed).toEqual({ type: 'boolean' });
+    expect(schema.required).toContain('reviewed');
   });
 
   it('never puts the code of the pull request into the working tree', () => {
