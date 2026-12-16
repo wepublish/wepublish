@@ -29,6 +29,28 @@
       "popupBlocked": "Das Vorschau-Fenster wurde vom Browser blockiert. Bitte Pop-ups für den Editor erlauben und erneut versuchen.",
       "notResponding": "Das Vorschau-Fenster antwortet nicht. Die Anmeldung für die Vorschau ist möglicherweise fehlgeschlagen."
     },
+    "collabChannel": {
+      "connected": "Zusammenarbeit: verbunden",
+      "connecting": "Zusammenarbeit: verbindet …",
+      "failing": "Zusammenarbeit: Verbindung gestört",
+      "notConfigured": "Zusammenarbeit: nicht konfiguriert",
+      "notConfiguredHint": "Ohne COLLAB_URL bearbeiten alle Formulare allein.",
+      "lastSuccess": "Letzte erfolgreiche Verbindung: {{value}}",
+      "lastSuccessNever": "Letzte erfolgreiche Verbindung: nie",
+      "short": "Team",
+      "online": "{{count}} online",
+      "away": "abwesend",
+      "more": "und {{count}} weitere",
+      "nobody": "Sonst ist niemand online.",
+      "cause": {
+        "ticket": "Die API hat kein Ticket für den Collab-Server ausgestellt.",
+        "1006": "Der Collab-Server ist nicht erreichbar.",
+        "1011": "Der Collab-Server erreicht die API nicht.",
+        "1013": "Der Collab-Server ist ausgelastet und versucht es wieder.",
+        "4404": "Der Collab-Server hat das Ticket oder diese Instanz abgelehnt.",
+        "other": "Der Collab-Server hat die Verbindung beendet (Code {{code}})."
+      }
+    },
     "oneChannel": {
       "connected": "We.Publish Connector: verbunden",
       "failing": "We.Publish Connector: Verbindung gestört",
@@ -37,10 +59,10 @@
       "lastSuccess": "Letzter erfolgreicher Kontakt: {{value}}",
       "lastSuccessNever": "Letzter erfolgreicher Kontakt: nie",
       "lastAttemptFailed": "Letzter Versuch: {{value}} – fehlgeschlagen: {{error}}",
-      "label": "We.Publish Connector",
       "outageTitle": "We.Publish Connector antwortet nicht",
       "outageText": "Seit {{value}} kein erfolgreicher Kontakt mehr. Statistiken und Nachrichten werden derzeit nicht mit We.Publish ausgetauscht.",
-      "outageTextNever": "Es gab noch nie erfolgreichen Kontakt. Bitte URL und Zugang des Connectors prüfen."
+      "outageTextNever": "Es gab noch nie erfolgreichen Kontakt. Bitte URL und Zugang des Connectors prüfen.",
+      "short": "Connector"
     },
     "oneMessages": {
       "header": "Nachrichten vom We.Publish-Team",
@@ -1022,6 +1044,8 @@
       "uniqueField": "Dieser Wert ist bereits vergeben ({{field}}).",
       "inUse": "Dieser Eintrag wird noch verwendet und kann deshalb nicht gelöscht werden.",
       "forbidden": "Dir fehlt die Berechtigung für diese Aktion.",
+      "grantsPermissionsNotHeld": "Du kannst keine Rechte vergeben, die du selbst nicht hast.",
+      "holdsPermissionsNotHeld": "Dieses Konto oder diese Rolle hat Rechte, die du selbst nicht hast. Du kannst es deshalb nicht ändern.",
       "network": "Keine Verbindung zum Server. Bitte prüfe deine Internetverbindung und versuche es erneut.",
       "unexpected": "Das hat leider nicht geklappt. Bitte versuche es erneut – falls das Problem bleibt, melde dich beim Support."
     },
@@ -1170,10 +1194,12 @@
         }
       },
       "collab": {
+        "changedBy": "{{names}} hat dieses Feld seit dem letzten Speichern geändert",
         "editing": "{{names}} bearbeitet dieses Feld",
         "more": "{{count}} weitere anzeigen",
         "present": "Ebenfalls am Bearbeiten: {{names}}",
-        "unavailable": "Live-Zusammenarbeit nicht verfügbar"
+        "unavailable": "Live-Zusammenarbeit nicht verfügbar",
+        "unsaved": "Ungespeicherte Änderungen von {{names}}"
       }
     },
     "errorMessages": {
@@ -5861,6 +5887,7 @@
         "filterBySession": "Nach dieser Session filtern",
         "tokenActor": "API-Token: {{name}}",
         "tokenActorOnBehalf": "API-Schlüssel: {{name}} · {{user}}",
+        "coEditedActor": "{{actor}}, mit {{coEditors}}",
         "impersonatedActor": "{{impersonator}} als {{actor}}",
         "unknownActor": "Unbekannt",
         "notSupported": "Diese Installation führt kein Audit-Log. Sobald die Migration eingespielt ist, erscheinen hier die Einträge.",

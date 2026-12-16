@@ -79,6 +79,7 @@ describe('AuditLogService', () => {
       findMany: vi.fn(),
       deleteMany: vi.fn(),
     },
+    user: { findMany: vi.fn() },
   };
 
   beforeEach(async () => {
@@ -107,6 +108,45 @@ describe('AuditLogService', () => {
       expect(mockPrisma.auditLog.create).toHaveBeenCalledWith({
         data: expect.objectContaining({ mutation: 'updateArticle' }),
       });
+    });
+
+    it('writes down the co-editors by their email', async () => {
+      mockPrisma.auditLog.create.mockResolvedValue({});
+      mockPrisma.user.findMany.mockResolvedValue([
+        { email: 'zoe@example.com' },
+        { email: 'ada@example.com' },
+      ]);
+
+      await service.record(
+        {
+          mutation: 'updateArticle',
+          action: AuditLogAction.update,
+          actorType: 'user',
+        },
+        ['user-2', 'user-3', 'gone']
+      );
+
+      expect(mockPrisma.user.findMany).toHaveBeenCalledWith({
+        where: { id: { in: ['user-2', 'user-3', 'gone'] } },
+        select: { email: true },
+      });
+      expect(mockPrisma.auditLog.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          coEditors: ['ada@example.com', 'zoe@example.com'],
+        }),
+      });
+    });
+
+    it('asks for no users when nobody edited along', async () => {
+      mockPrisma.auditLog.create.mockResolvedValue({});
+
+      await service.record({
+        mutation: 'updateArticle',
+        action: AuditLogAction.update,
+        actorType: 'user',
+      });
+
+      expect(mockPrisma.user.findMany).not.toHaveBeenCalled();
     });
 
     it('swallows a write failure', async () => {

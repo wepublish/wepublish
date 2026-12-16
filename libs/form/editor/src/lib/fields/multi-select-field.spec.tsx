@@ -31,11 +31,17 @@ function View({
   channels = [],
   disabled,
   readOnly,
+  audienceOptions,
 }: {
   onSubmit?: (values: Values) => unknown;
   channels?: Values['channels'];
   disabled?: boolean;
   readOnly?: boolean;
+  audienceOptions?: {
+    value: NonNullable<Values['audiences'][number]>;
+    label: string;
+    disabled?: boolean;
+  }[];
 }) {
   const handle = editorForm.useSchemaForm(schema, {
     defaultValues: { channels, audiences: [] },
@@ -55,6 +61,7 @@ function View({
       <Field
         name="audiences"
         optionLabel={value => `event.audience.${value}`}
+        options={audienceOptions}
       />
       <button type="submit">save</button>
     </editorForm.Form>
@@ -103,6 +110,28 @@ describe('MultiSelectField', () => {
       'event.channel.APP',
       'event.channel.PRINT',
     ]);
+  });
+
+  it('greys out an option marked disabled', async () => {
+    const { user } = renderEditorForm(
+      <View
+        audienceOptions={[
+          { value: 'KIDS', label: 'Kids' },
+          { value: 'ADULTS', label: 'Adults', disabled: true },
+        ]}
+      />
+    );
+
+    await user.click(screen.getByRole('combobox', { name: 'event.audiences' }));
+
+    expect(screen.getByRole('option', { name: 'Adults' })).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    );
+    expect(screen.getByRole('option', { name: 'Kids' })).not.toHaveAttribute(
+      'aria-disabled',
+      'true'
+    );
   });
 
   it('selects several options as chips and submits them in the order chosen', async () => {

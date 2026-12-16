@@ -50,6 +50,12 @@ export class AuditLog {
   @Field(() => String, { nullable: true })
   impersonatedBy!: string | null;
 
+  @Field(() => [String], {
+    description:
+      'Who edited the record along with the actor in a collaborative form since its last save, as the editor named them.',
+  })
+  coEditors!: string[];
+
   @Field()
   success!: boolean;
 

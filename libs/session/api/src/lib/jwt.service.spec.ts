@@ -42,6 +42,18 @@ describe('JwtService.generateScopedJWT', () => {
     expect(payload.iss).toBe('https://api.example.com');
     expect(payload['scope']).toBe('write:medium-heartbeat');
   });
+
+  it('signs extra claims and the issue time, but never lets them replace the scope', async () => {
+    const token = await service.generateScopedJWT({
+      scope: 'collab',
+      claims: { room: 'tag:abc', scope: 'admin' },
+    });
+    const payload = decodeJwt(token);
+
+    expect(payload['room']).toBe('tag:abc');
+    expect(payload['scope']).toBe('collab');
+    expect(payload.iat).toBeTypeOf('number');
+  });
 });
 
 describe('JwtService impersonation grants', () => {

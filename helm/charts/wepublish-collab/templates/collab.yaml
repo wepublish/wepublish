@@ -52,6 +52,7 @@ spec:
         app.kubernetes.io/name: {{ include "helm.name" . }}
         app.kubernetes.io/instance: {{ .Release.Name }}
     spec:
+      automountServiceAccountToken: false
       {{- if .Values.deployment.imagePullSecret }}
       imagePullSecrets:
         - name: {{ .Values.deployment.imagePullSecret }}
@@ -60,6 +61,8 @@ spec:
         - name: {{ include "helm.fullname" . }}
           image: {{ .Values.collab.image }}
           imagePullPolicy: {{ .Values.deployment.imagePullPolicy }}
+          securityContext:
+            readOnlyRootFilesystem: true
           {{- $res := .Values.collab.resources }}
           {{- if or (and $res.requests (or $res.requests.cpu $res.requests.memory)) (and $res.limits (or $res.limits.cpu $res.limits.memory)) }}
           resources:

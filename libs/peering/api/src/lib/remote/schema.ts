@@ -419,6 +419,8 @@ export type AuditLog = {
   __typename?: 'AuditLog';
   action: AuditLogAction;
   actorType: AuditLogActorType;
+  /** Who edited the record along with the actor in a collaborative form since its last save, as the editor named them. */
+  coEditors: Array<Scalars['String']['output']>;
   createdAt: Scalars['DateTime']['output'];
   entity?: Maybe<Scalars['String']['output']>;
   errorMessage?: Maybe<Scalars['String']['output']>;
@@ -3831,6 +3833,8 @@ export type Mutation = {
   createBlockTemplate: BlockTemplate;
   /** Sets up the challenge provider. Only possible while none is configured. */
   createChallengeProviderSetting: SettingChallengeProvider;
+  /** Signs a ticket that lets the editor join one room of the collaboration server for two minutes. */
+  createCollabTicket: Scalars['String']['output'];
   /** Creates a comment for any user */
   createComment: Comment;
   /**
@@ -4550,6 +4554,11 @@ export type MutationCreateChallengeProviderSettingArgs = {
   secret?: InputMaybe<Scalars['String']['input']>;
   siteKey?: InputMaybe<Scalars['String']['input']>;
   type: ChallengeProviderType;
+};
+
+
+export type MutationCreateCollabTicketArgs = {
+  room: Scalars['String']['input'];
 };
 
 
@@ -8076,6 +8085,8 @@ export type Query = {
   checkInvoiceStatus: Invoice;
   /** Checks whether a given email requires a TOTP code for login. Always returns true to prevent user enumeration. */
   checkLoginOtp: Scalars['Boolean']['output'];
+  /** The key that encrypts what the editors in one room of the collaboration server send each other, so the server cannot read or change it. */
+  collabRoomKey: Scalars['String']['output'];
   /** Returns a comment by id. */
   comment: Comment;
   /** Returns a paginated list of comments based on the filters given. */
@@ -8658,6 +8669,11 @@ export type QueryCheckInvoiceStatusArgs = {
 
 export type QueryCheckLoginOtpArgs = {
   email: Scalars['String']['input'];
+};
+
+
+export type QueryCollabRoomKeyArgs = {
+  room: Scalars['String']['input'];
 };
 
 

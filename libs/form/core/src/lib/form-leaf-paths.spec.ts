@@ -59,6 +59,42 @@ describe('formLeafPaths', () => {
     expect(formLeafPaths(schema)).toEqual(['name', 'settings.url']);
   });
 
+  it.each([
+    'password',
+    'clientSecret',
+    'accessToken',
+    'apiKey',
+    'api_key',
+    'privateKey',
+    'private_key',
+    'credentials',
+  ])('refuses %s unless it says whether it is secret', key => {
+    expect(() => formLeafPaths(z.object({ [key]: z.string() }))).toThrow(key);
+  });
+
+  it('refuses a secret-looking field inside a group or a union branch', () => {
+    expect(() =>
+      formLeafPaths(
+        z.object({ provider: z.object({ webhookSecret: z.string() }) })
+      )
+    ).toThrow('provider.webhookSecret');
+    expect(() =>
+      formLeafPaths(
+        z.discriminatedUnion('type', [
+          z.object({ type: z.literal('a'), token: z.string() }),
+        ])
+      )
+    ).toThrow('token');
+  });
+
+  it('shares a secret-looking field that says it is no secret', () => {
+    const schema = z.object({
+      apiTokenId: z.string().meta({ secret: false }),
+    });
+
+    expect(formLeafPaths(schema)).toEqual(['apiTokenId']);
+  });
+
   it('treats each top-level key of a discriminated union root as a leaf', () => {
     const schema = z.discriminatedUnion('type', [
       z.object({ type: z.literal('a'), shared: z.string(), a: z.string() }),

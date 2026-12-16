@@ -486,3 +486,19 @@ email address **itself** (`Session.emailConfirmedAt`; the account's
 - The website never redeems a code or confirms an address on a plain GET: mail
   scanners open every link. Both happen from the browser, on a click or in an
   effect.
+
+---
+
+### ⚠️ Nobody grants or touches more than they hold
+
+`PermissionCeiling` (`libs/user/api`) refuses `createUser`/`updateUser` with a
+role whose permissions the caller lacks (`GRANTS_PERMISSIONS_NOT_HELD`), and
+`updateUser`, `resetPassword`, `deleteUser`, `resetUserTotp`,
+`updateUserRole`, `deleteUserRole` on an account or role holding more
+(`HOLDS_PERMISSIONS_NOT_HELD`); `createUserRole`/`updateUserRole` only with
+held permissions. Without it `CanCreateUser` makes itself admin. Only ids in
+`AllPermissions` count, so stale ids block nobody. The editor greys out roles
+it may not grant (`permissionsNotHeld`, `@wepublish/permissions`). A new
+mutation that hands out roles or changes accounts needs the same check.
+Pinned by `permission-ceiling.spec.ts` and
+`totp.resolver.permission-ceiling.spec.ts`.

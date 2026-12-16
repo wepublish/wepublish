@@ -65,9 +65,12 @@ deleted after each deploy.
 
 The websocket server for collaborative form editing, **one per environment,
 shared by all tenants** (chart `helm/charts/wepublish-collab`, image
-`ghcr.io/wepublish/collab:master`, built on master only). It has no database:
-it authenticates every connection (and rechecks every 60 s) by calling the
-tenant's API GraphQL with the client's token. Its config is `API_URL`, a
+`ghcr.io/wepublish/collab:master`, built on master only). It has no database
+and never sees a session token: the editor asks its API for a two-minute ticket
+(`createCollabTicket(room)`, an EdDSA JWT with `aud: collab`, the room, the
+user's name and `tenant`, the API's lowercased `APP_NAME`; without a valid
+`APP_NAME` the API signs none) and collab checks it against the tenant's `/.well-known/jwks.json`
+(cached 10 min). Its config is `API_URL`, a
 template whose `{tenant}` is replaced by the path's tenant (e.g.
 `http://{tenant}-app-wepublish-api`, no `/v1`), plus the Sentry vars; missing or
 non-http(s) fails boot. There is no tenant list: the segment must match
@@ -76,14 +79,21 @@ a host that does not resolve closes the socket with 4404. A new tenant needs no
 collab change.
 
 The server listens at `/<tenant>/v1/collab?room=<resource>[:<id>]`. Each app's
-`COLLAB_URL` (in the `wepublish` chart's `deployment.env`, reaching the browser
-as `collabURL`) is `wss://<collab host>/<tenant>`. Rooms, and the per-user and
-per-tenant limits, are keyed by tenant.
+`COLLAB_URL` (in the `wepublish` chart's `deployment.env`) is the base
+`wss://<collab host>`; the editor appends `APP_NAME` (= `${app_name}`, the
+folder name in `application-configuration`) and hands the browser
+`wss://<collab host>/<tenant>` as `collabURL`. A value that already ends in the
+tenant still works, so the Terraform template needs one value per environment.
+Rooms, and the per-user and per-tenant limits, are keyed by tenant.
+`?room=online` (ticket needs only `CanLoginEditor`) is the sidebar's presence
+socket, one per editor tab; see [gotchas-collab.md](gotchas-collab.md).
 
-**Exactly one pod.** Rooms live in memory, so two pods would split a room
+**Exactly one pod.** Rooms (who is connected) live in memory, so two pods would split a room
 without any error. The chart hard-codes `replicas: 1` with a `Recreate`
 strategy (a rolling update would briefly run two); scaling out needs a shared
 transport first. A deploy drops every connection, and the clients reconnect.
+The pod runs with a read-only root filesystem and no service account token:
+collab must not write to disk.
 
 **Idle timeouts.** The chart's `Ingress` gets ingress-nginx
 `proxy-read-timeout`/`proxy-send-timeout` of 3600 s (the default 60 s would cut

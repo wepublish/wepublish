@@ -85,6 +85,7 @@ const CancelButton = styled(Button)`
 `;
 
 const mailTo = 'mailto:';
+const openableProtocols = ['http:', 'https:', mailTo];
 
 function getLinkType(
   href: string | undefined,
@@ -373,14 +374,22 @@ export function LinkPopover({
                           title={t('richtext.link.openLink')}
                           disabled={!field.value}
                           onClick={() => {
-                            if (!field.value) {
-                              return;
-                            }
-
                             const url =
                               linkType === 'email' ?
                                 `${mailTo}${field.value}`
                               : field.value;
+                            const protocol = URL.parse(
+                              url ?? '',
+                              window.location.href
+                            )?.protocol;
+
+                            if (
+                              !field.value ||
+                              !protocol ||
+                              !openableProtocols.includes(protocol)
+                            ) {
+                              return;
+                            }
 
                             window.open(url, '_blank', 'noopener,noreferrer');
                           }}

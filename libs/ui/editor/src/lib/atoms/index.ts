@@ -52,6 +52,7 @@ export * from './textarea';
 export * from './typographicTextArea';
 export * from './typography';
 export * from './version';
+export * from './collabStatus';
 export * from './mediaBitrate';
 export * from './readMediaMetadata';
 export * from './printExportOptionsFields';
