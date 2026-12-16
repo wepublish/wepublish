@@ -172,9 +172,15 @@ export class MailSendRecipientService {
    */
   async countWithoutAddress(
     audience: MailAudienceInput,
-    channel?: MailChannel | null
+    channel?: MailChannel | null,
+    also?: Prisma.UserWhereInput
   ): Promise<number> {
-    const email = await this.buildUserLevelWhere(audience);
+    const userLevel = await this.buildUserLevelWhere(audience);
+    const email =
+      also ?
+        userLevel ? { AND: [userLevel, also] }
+        : also
+      : userLevel;
 
     if (this.oncePerUser(channel)) {
       return this.prisma.user.count({

@@ -22,7 +22,7 @@ import {
 registerEnumType(DeliveryPreferenceOrigin, {
   name: 'DeliveryPreferenceOrigin',
   description:
-    'manual: set by an admin, final until an admin changes it. suggestion: set by confirming a suggestion, may be suggested back.',
+    'manual: set by an admin, final until an admin changes it. suggestion: set by confirming a suggestion, may be suggested back. userChoice: the person asked for this channel themselves; never suggested away and left alone by a switch of a whole audience.',
 });
 
 registerEnumType(DeliverySuggestionKind, {

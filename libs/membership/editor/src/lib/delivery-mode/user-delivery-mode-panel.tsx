@@ -234,8 +234,12 @@ export function UserDeliveryChannelControls({
           loading={switching}
           onClose={() => setAsked(null)}
           onConfirm={async decision => {
-            await change(asked, decision);
-            setAsked(null);
+            try {
+              await change(asked, decision);
+              setAsked(null);
+            } catch {
+              // onError has told the editor; the dialog stays open with the note.
+            }
           }}
         />
       )}
