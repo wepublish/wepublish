@@ -243,7 +243,7 @@ export class ImportPublicSubscriptionInput extends OmitType(
   @Field(() => [ImportSubscriptionPeriodInput], {
     nullable: true,
     description:
-      'The billing history of the other system: one invoice and one period per entry, in place of the single one made up from startsAt and paidUntil. Without a paidUntil the subscription is paid until the end of the last paid entry.',
+      'The billing history of the other system: one invoice and one period per entry, in place of the single one made up from startsAt and paidUntil. Without a paidUntil the subscription is paid until the end of the last paid entry. An unpaid entry that is over is imported as a cancelled invoice; only a running or coming one stays open.',
   })
   periods?: ImportSubscriptionPeriodInput[];
 
