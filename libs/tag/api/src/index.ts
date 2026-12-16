@@ -3,6 +3,7 @@ export * from './lib/tag.dataloader';
 export * from './lib/tag.service';
 export * from './lib/tag.resolver';
 export * from './lib/tag.module';
+export * from './lib/tags-where';
 
 export * from './lib/article-tag.dataloader';
 export * from './lib/author-tag.dataloader';

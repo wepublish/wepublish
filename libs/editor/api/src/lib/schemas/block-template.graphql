@@ -47,6 +47,7 @@ fragment BlockTemplateContent on BlockContent {
     teaserType
     filter {
       tags
+      where
       tagObjects {
         id
         tag

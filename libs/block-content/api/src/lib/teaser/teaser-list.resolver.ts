@@ -59,6 +59,7 @@ export class TeaserListBlockResolver {
           await this.articleService.getArticles({
             filter: {
               tags: filter.tags,
+              where: filter.where,
               published: true,
             },
             sort:

@@ -10,6 +10,8 @@ import { BaseBlock } from '../base-block.model';
 import { BlockType } from '../block-type.model';
 import { Teaser, TeaserType } from './teaser.model';
 import { Tag } from '@wepublish/tag/api';
+import { GraphQLJSONObject } from 'graphql-type-json';
+import { TeaserWhereInput } from './teaser-where.model';
 
 export enum TeaserListBlockSort {
   PublishedAt = 'publishedAt',
@@ -26,6 +28,13 @@ export class TeaserListBlockFilter {
   @Field(() => [String], { defaultValue: [], nullable: true })
   tags!: string[];
 
+  @Field(() => GraphQLJSONObject, {
+    nullable: true,
+    description:
+      'Rules in the shape of TeaserWhereInput. They must hold together with tags. Only teaser lists of articles have them.',
+  })
+  where?: TeaserWhereInput | null;
+
   @Field(() => [Tag])
   tagObjects!: Tag[];
 }
@@ -33,9 +42,16 @@ export class TeaserListBlockFilter {
 @InputType()
 export class TeaserListBlockFilterInput extends OmitType(
   TeaserListBlockFilter,
-  ['tagObjects'] as const,
+  ['tagObjects', 'where'] as const,
   InputType
-) {}
+) {
+  @Field(() => TeaserWhereInput, {
+    nullable: true,
+    description:
+      'Rules that must hold together with tags. Only teaser lists of articles accept them.',
+  })
+  where?: TeaserWhereInput | null;
+}
 
 @ObjectType({
   implements: () => [BaseBlock],

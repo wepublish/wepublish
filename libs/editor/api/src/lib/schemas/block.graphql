@@ -528,6 +528,7 @@ fragment FullBlock on BlockContent {
     teaserType
     filter {
       tags
+      where
       tagObjects {
         id
         tag
@@ -642,6 +643,7 @@ fragment NestedTeaserBlock on BlockContent {
     teaserType
     filter {
       tags
+      where
       tagObjects {
         id
         tag

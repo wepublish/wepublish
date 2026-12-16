@@ -60,3 +60,72 @@ describe('TeaserListBlockResolver most read articles', () => {
     expect(skipAnswerCache).not.toHaveBeenCalled();
   });
 });
+
+describe('TeaserListBlockResolver filter rules', () => {
+  const where = {
+    OR: [
+      { id: { in: ['item-1'] } },
+      { tags: { some: { id: { in: ['tag-2'] } } } },
+    ],
+  };
+  const block = (teaserType: TeaserType) =>
+    ({
+      teaserType,
+      sort: TeaserListBlockSort.PublishedAt,
+      skip: 0,
+      take: 3,
+      filter: { tags: ['tag-1'], where },
+    }) as unknown as TeaserListBlock;
+
+  it('passes the rules on with the tags when listing articles', async () => {
+    const getArticles = vi.fn().mockResolvedValue({ nodes: [] });
+    const resolver = new TeaserListBlockResolver(
+      {} as never,
+      { getArticles } as never,
+      {} as never,
+      {} as never
+    );
+
+    await resolver.teasers(block(TeaserType.Article), {});
+
+    expect(getArticles).toHaveBeenCalledWith(
+      expect.objectContaining({
+        filter: { tags: ['tag-1'], where, published: true },
+      })
+    );
+  });
+
+  it('leaves the rules out when listing pages', async () => {
+    const getPages = vi.fn().mockResolvedValue({ nodes: [] });
+    const resolver = new TeaserListBlockResolver(
+      {} as never,
+      {} as never,
+      { getPages } as never,
+      {} as never
+    );
+
+    await resolver.teasers(block(TeaserType.Page), {});
+
+    expect(getPages).toHaveBeenCalledWith(
+      expect.objectContaining({
+        filter: { tags: ['tag-1'], published: true },
+      })
+    );
+  });
+
+  it('leaves the rules out when listing events', async () => {
+    const getEvents = vi.fn().mockResolvedValue({ nodes: [] });
+    const resolver = new TeaserListBlockResolver(
+      { getEvents } as never,
+      {} as never,
+      {} as never,
+      {} as never
+    );
+
+    await resolver.teasers(block(TeaserType.Event), {});
+
+    expect(getEvents).toHaveBeenCalledWith(
+      expect.objectContaining({ filter: { tags: ['tag-1'] } })
+    );
+  });
+});

@@ -2347,6 +2347,13 @@ export type IFrameBlockInput = {
   width?: InputMaybe<Scalars['Int']['input']>;
 };
 
+/** Compares an id. A subset of Prisma's StringFilter. */
+export type IdFilter = {
+  equals?: InputMaybe<Scalars['String']['input']>;
+  in?: InputMaybe<Array<Scalars['String']['input']>>;
+  notIn?: InputMaybe<Array<Scalars['String']['input']>>;
+};
+
 export type Image = HasOptionalPeerLc & {
   __typename?: 'Image';
   createdAt: Scalars['DateTime']['output'];
@@ -9681,6 +9688,19 @@ export type Registration = {
   user: SensitiveDataUser;
 };
 
+/** Compares the id of a related record. */
+export type RelatedIdWhere = {
+  id: IdFilter;
+};
+
+/** Filters on a list of related records. A subset of Prisma's ListRelationFilter. */
+export type RelatedIdsFilter = {
+  /** No related record matches. */
+  none?: InputMaybe<RelatedIdWhere>;
+  /** At least one related record matches. */
+  some?: InputMaybe<RelatedIdWhere>;
+};
+
 export type RemotePeerProfile = {
   __typename?: 'RemotePeerProfile';
   callToActionImage?: Maybe<PeerImage>;
@@ -10720,10 +10740,14 @@ export type TeaserListBlockFilter = {
   __typename?: 'TeaserListBlockFilter';
   tagObjects: Array<Tag>;
   tags?: Maybe<Array<Scalars['String']['output']>>;
+  /** Rules in the shape of TeaserWhereInput. They must hold together with tags. Only teaser lists of articles have them. */
+  where?: Maybe<Scalars['JSONObject']['output']>;
 };
 
 export type TeaserListBlockFilterInput = {
   tags?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** Rules that must hold together with tags. Only teaser lists of articles accept them. */
+  where?: InputMaybe<TeaserWhereInput>;
 };
 
 export type TeaserListBlockInput = {
@@ -10819,6 +10843,19 @@ export enum TeaserType {
   Event = 'Event',
   Page = 'Page'
 }
+
+export type TeaserWhereInput = {
+  /** All of these conditions must match. */
+  AND?: InputMaybe<Array<TeaserWhereInput>>;
+  /** None of these conditions may match. */
+  NOT?: InputMaybe<Array<TeaserWhereInput>>;
+  /** At least one of these conditions must match. */
+  OR?: InputMaybe<Array<TeaserWhereInput>>;
+  /** The id of the article. */
+  id?: InputMaybe<IdFilter>;
+  /** The tags of the article. */
+  tags?: InputMaybe<RelatedIdsFilter>;
+};
 
 export type TikTokVideoBlock = BaseBlock & {
   __typename?: 'TikTokVideoBlock';
