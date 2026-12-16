@@ -3,7 +3,8 @@
 The API can serve the [Model Context Protocol](https://modelcontextprotocol.io)
 (revision 2026-07-28, also the 2025 revisions) at `/mcp`, so an AI client such
 as Open WebUI can read, and if switched on change, an instance's data **as the
-person who signed in**. It is off by default.
+person who signed in**. It is on by default, for
+reading only; `MCP_DISABLED=true` switches it off.
 
 - Code: `libs/mcp/api` (server, OAuth, GraphQL guard), editor pages in
   `apps/editor/src/app/routes/mcpClients` and `apps/editor/src/app/mcpConsent.tsx`.
@@ -44,10 +45,10 @@ until it is listed or explained.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `MCP_ENABLED` | `false` | Loads the MCP module: `/mcp`, `/oauth/*` and the metadata. Off: none of these routes exist. |
+| `MCP_DISABLED` | `false` | Set to `true`, the MCP module is not loaded: `/mcp`, `/oauth/*` and the metadata do not exist. Any value but `false` or empty counts as `true`. |
 | `MCP_WRITE_ENABLED` | `false` | Registers `graphql_mutate` and lets OAuth grant `mcp:write`. Off: the tool is missing, the execution layer refuses mutations, and `mcp:write` is never granted. |
-| `HOST_URL` | — (required) | Public URL of the API. Issuer is `HOST_URL/oauth`, resource (token audience) is `HOST_URL/mcp`. |
-| `EDITOR_URL` | — (required) | Public URL of the editor; sign-in and consent happen at `EDITOR_URL/login/mcp/<id>`. |
+| `HOST_URL` | — (without it MCP stays off) | Public URL of the API. Issuer is `HOST_URL/oauth`, resource (token audience) is `HOST_URL/mcp`. |
+| `EDITOR_URL` | — (without it MCP stays off) | Public URL of the editor; sign-in and consent happen at `EDITOR_URL/login/mcp/<id>`. |
 | `APP_SECRET_KEY` | — (required, ≥ 16 chars) | Derives the OAuth cookie keys and the credential stamp (HKDF). |
 | `MCP_ACCESS_TOKEN_TTL_SECONDS` | `3600` | Access token lifetime. |
 | `MCP_REFRESH_TOKEN_TTL_DAYS` | `30` | Refresh token **and** connection lifetime: after it the user signs in again, however often the token was refreshed. |

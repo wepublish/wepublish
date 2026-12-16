@@ -27,7 +27,7 @@ import {
 } from './mcp-client.service';
 
 /**
- * Always loaded, so the editor's schema does not depend on MCP_ENABLED; the
+ * Always loaded, so the editor's schema does not depend on MCP_DISABLED; the
  * OAuth parts are there only when McpModule is.
  */
 @Resolver(() => McpClient)

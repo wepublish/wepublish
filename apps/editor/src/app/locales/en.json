@@ -6765,7 +6765,7 @@
         "title": "MCP clients",
         "info": "Applications such as Open WebUI that may connect to this instance over MCP. Everyone signs in with their own account and sees only what they may see in the editor.",
         "create": "Add client",
-        "disabled": "MCP is switched off on this instance (MCP_ENABLED). You can add clients, but they can only connect once MCP is switched on.",
+        "disabled": "MCP is switched off on this instance (MCP_DISABLED). You can add clients, but they can only connect once MCP is switched on.",
         "mcpUrl": "MCP URL",
         "readOnly": "read only",
         "writeEnabled": "read and write",

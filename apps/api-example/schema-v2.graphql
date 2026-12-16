@@ -3870,7 +3870,7 @@ type McpClient {
 
 """What a client needs to connect to this instance."""
 type McpServerInfo {
-  """MCP_ENABLED is on."""
+  """Whether /mcp runs on this instance; MCP_DISABLED turns it off."""
   enabled: Boolean!
   issuer: String
   mcpUrl: String

@@ -18,8 +18,12 @@ import { getBodyParsers } from '../body-parsers';
 import { AppModule } from './app.module';
 import { createPrismaStub } from './testing/prisma-stub';
 
-// app.module reads MCP_ENABLED when it loads, before any hook runs
-vi.hoisted(() => vi.stubEnv('MCP_ENABLED', 'true'));
+// app.module reads these when it loads, before any hook runs
+vi.hoisted(() => {
+  vi.stubEnv('MCP_DISABLED', '');
+  vi.stubEnv('HOST_URL', 'http://localhost:4000');
+  vi.stubEnv('EDITOR_URL', 'https://editor.example');
+});
 
 const keys = generateKeyPairSync('ed25519', {
   privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
@@ -71,7 +75,7 @@ function prismaFor(memory: ReturnType<typeof memoryPrisma>) {
   }) as unknown as PrismaService;
 }
 
-describe('AppModule with MCP_ENABLED=true', () => {
+describe('AppModule with /mcp, as it is by default', () => {
   let module: TestingModule | undefined;
   let app: INestApplication | undefined;
   let host: string;
@@ -93,7 +97,6 @@ describe('AppModule with MCP_ENABLED=true', () => {
       JWT_PUBLIC_KEY: keys.publicKey,
       REDIS_URL: '',
       APP_SECRET_KEY: 'a-test-secret-of-sufficient-length',
-      MCP_ENABLED: 'true',
     }).forEach(([name, value]) => vi.stubEnv(name, value));
 
     await memory.userRole.create({

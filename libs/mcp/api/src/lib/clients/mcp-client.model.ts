@@ -43,7 +43,9 @@ export class CreatedMcpClient {
   description: `What a client needs to connect to this instance.`,
 })
 export class McpServerInfo {
-  @Field(() => Boolean, { description: `MCP_ENABLED is on.` })
+  @Field(() => Boolean, {
+    description: `Whether /mcp runs on this instance; MCP_DISABLED turns it off.`,
+  })
   enabled!: boolean;
 
   @Field(() => Boolean, { description: `MCP_WRITE_ENABLED is on.` })

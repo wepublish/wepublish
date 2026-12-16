@@ -14,8 +14,8 @@ import { McpController } from './server/mcp.controller';
 import { McpServerService } from './server/mcp-server.service';
 
 /**
- * /mcp, its OAuth server and the well-known documents. Imported only with
- * MCP_ENABLED=true; global so the editor's resolvers (McpClientModule, always
+ * /mcp, its OAuth server and the well-known documents. Imported unless
+ * MCP_DISABLED=true; global so the editor's resolvers (McpClientModule, always
  * loaded) can reach McpOAuthService when it is there.
  */
 @Global()
