@@ -29,6 +29,7 @@ const errorsOf = (schema: GraphQLSchema, source: string) =>
 
 // Fields whose names look like a credential but are not one. Each needs a reason.
 const NOT_SECRETS: Record<string, string> = {
+  'Query.loginCodeEnabled': 'a yes or no the login page asks, no code',
   'Query.apiTokens': 'key metadata, the secret is never returned',
   'ApiToken.creatorState': 'whether the key still works',
   'ExternalApp.apiToken': 'key metadata, never the secret',
