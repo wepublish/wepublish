@@ -5,6 +5,7 @@ import {
   mockChallengeToken,
   mockRichTextParagraph,
   mockSensitiveDataUser,
+  mockLoginCodeEnabledQuery,
   mockSettingListQuery,
   renderWithProviders,
   RenderWithProvidersOptions,
@@ -68,7 +69,10 @@ const renderEditor = (
       } as BuilderCommentEditorProps)}
     />,
     // The login form asks whether login codes are switched on.
-    { ...options, mocks: [mockSettingListQuery(), ...mocks] }
+    {
+      ...options,
+      mocks: [mockSettingListQuery(), mockLoginCodeEnabledQuery(), ...mocks],
+    }
   );
 
   return { ...result, onSubmit, onCancel };

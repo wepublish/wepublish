@@ -122,25 +122,20 @@ export const ALWAYS_PLACEHOLDERS: MailPlaceholder[] = [
       'Login-Token. An eine Frontend-URL anhängen, z.B. ?jwt={{jwt}}. Bei Passwort-Reset-Mails ist dies das Reset-Token, bei E-Mail-Bestätigungs-Mails das Bestätigungs-Token (?token={{jwt}}).',
     example: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9…',
   },
-  {
-    key: 'purl',
-    label: 'Personal login link',
-    description:
-      'Persönlicher Login-Link (PURL): meldet die Empfängerin direkt an. Begrenzte Verwendungen, läuft ab, widerrufbar. In E-Mails als Link verwenden.',
-    example: 'https://example.com/code/ABCDE-FGHJK',
-  },
+  // No ready-made link beside the code: the address is written around it, as
+  // around `{{jwt}}`, and a "login link" chip read like the one of an email.
   {
     key: 'purlCode',
     label: 'Personal login code',
     description:
-      'Der abtippbare Code des persönlichen Login-Links, z.B. für Briefe.',
+      'Persönlicher Login-Code, vor allem für Briefe: abtippbar auf der Login-Seite, oder als Adresse «deine-website.ch/code/{{purlCode}}», die direkt anmeldet. Begrenzte Verwendungen, läuft ab, widerrufbar.',
     example: 'ABCDE-FGHJK',
   },
   {
     key: 'purlQr',
     label: 'Personal login QR code',
     description:
-      'QR-Code des persönlichen Login-Links als eingebettetes SVG – für Briefe/PDF. Die meisten E-Mail-Programme zeigen ihn nicht an.',
+      'QR-Code, der mit dem persönlichen Login-Code direkt anmeldet, als eingebettetes SVG – für Briefe/PDF. Die meisten E-Mail-Programme zeigen ihn nicht an.',
     example: '<svg …>',
   },
   {

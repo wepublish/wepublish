@@ -214,7 +214,6 @@ const createMockMailContext = () => ({
       optional: optionalData,
       jwt: jwtOverride ?? 'test-jwt-token',
       currentDate: new Date(),
-      purl: '',
       purlCode: '',
       purlQr: '',
     })

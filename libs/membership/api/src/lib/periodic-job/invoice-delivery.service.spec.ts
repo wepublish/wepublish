@@ -102,7 +102,8 @@ function setup({ letters = false }: { letters?: boolean } = {}) {
     sendComposedMail: vi.fn(async () => ({ subject: 'S' })),
     isPlaceholderEmail: vi.fn(async () => false),
     purlProvider: {
-      purlFor: vi.fn(async () => ({ purl: '', purlCode: '', purlQr: '' })),
+      purlFor: vi.fn(async () => ({ purlCode: '', purlQr: '' })),
+      samplePurl: vi.fn(async () => ({ purlCode: '', purlQr: '' })),
     },
     buildMailData: MailContext.prototype.buildMailData,
     letterSender,

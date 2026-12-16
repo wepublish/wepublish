@@ -261,7 +261,7 @@ describe('SettingList', () => {
   });
 
   it('says what unit a number is in', async () => {
-    renderSettings();
+    renderSettings({ features: ['login-code'] });
 
     await loaded();
 
@@ -530,8 +530,32 @@ describe('SettingList', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('keeps the login code settings with the other login settings', async () => {
+  it('keeps the login code settings away without the login code feature', async () => {
     renderSettings();
+
+    await loaded();
+
+    const login = formSectionOf('settingList.login');
+
+    for (const label of [
+      'settingList.loginCodeEnabled',
+      'settingList.loginCodeMaxUses',
+      'settingList.loginCodeValidDays',
+      'settingList.loginCodeSecondFactor',
+    ]) {
+      expect(login.queryByLabelText(startsWith(label))).toBeNull();
+    }
+
+    // Placeholder addresses come from imports too, not only from login codes.
+    expect(
+      login.getByLabelText(startsWith('settingList.placeholderEmailPatterns'), {
+        selector: 'input',
+      })
+    ).toHaveValue('');
+  });
+
+  it('keeps the login code settings with the other login settings', async () => {
+    renderSettings({ features: ['login-code'] });
 
     await loaded();
 
@@ -571,78 +595,7 @@ describe('SettingList', () => {
       [SettingName.LoginCodeSecondFactor]: 'postalCode',
       [SettingName.PlaceholderEmailPatterns]: '@placeholder.example.org',
     });
-    const { user } = renderSettings({ mocks });
-
-    await loaded();
-    await user.click(checkbox('settingList.loginCodeEnabled'));
-    await retype(user, 'settingList.loginCodeMaxUses', '3');
-    await user.click(
-      screen.getByRole('combobox', {
-        name: startsWith('settingList.loginCodeSecondFactor'),
-      })
-    );
-    await user.click(
-      await screen.findByRole('option', {
-        name: 'settingList.loginCodeSecondFactorOptions.postalCode',
-      })
-    );
-    await user.type(
-      getFieldByLabel(startsWith('settingList.placeholderEmailPatterns')),
-      '@placeholder.example.org'
-    );
-    await confirmSave(user);
-
-    expect(await screen.findByText('toast.updatedSuccess')).toBeInTheDocument();
-    expect([...sent].sort()).toEqual([
-      SettingName.LoginCodeEnabled,
-      SettingName.LoginCodeMaxUses,
-      SettingName.LoginCodeSecondFactor,
-      SettingName.PlaceholderEmailPatterns,
-    ]);
-  });
-
-  it('keeps the login code settings with the other login settings', async () => {
-    renderSettings();
-
-    await loaded();
-
-    const login = formSectionOf('settingList.login');
-
-    expect(
-      login.getByRole('checkbox', {
-        name: startsWith('settingList.loginCodeEnabled'),
-      })
-    ).not.toBeChecked();
-    expect(
-      login.getByLabelText(startsWith('settingList.loginCodeMaxUses'), {
-        selector: 'input',
-      })
-    ).toHaveValue(5);
-    expect(
-      login.getByLabelText(startsWith('settingList.loginCodeValidDays'), {
-        selector: 'input',
-      })
-    ).toHaveValue(90);
-    expect(
-      login.getByRole('combobox', {
-        name: startsWith('settingList.loginCodeSecondFactor'),
-      })
-    ).toHaveTextContent('settingList.loginCodeSecondFactorOptions.none');
-    expect(
-      login.getByLabelText(startsWith('settingList.placeholderEmailPatterns'), {
-        selector: 'input',
-      })
-    ).toHaveValue('');
-  });
-
-  it('saves the login code settings', async () => {
-    const { sent, mocks } = updateMocks({
-      [SettingName.LoginCodeEnabled]: true,
-      [SettingName.LoginCodeMaxUses]: 3,
-      [SettingName.LoginCodeSecondFactor]: 'postalCode',
-      [SettingName.PlaceholderEmailPatterns]: '@placeholder.example.org',
-    });
-    const { user } = renderSettings({ mocks });
+    const { user } = renderSettings({ mocks, features: ['login-code'] });
 
     await loaded();
     await user.click(checkbox('settingList.loginCodeEnabled'));

@@ -149,7 +149,7 @@ describe('MailController login codes', () => {
     expect(
       await purlRequestsFor({
         subject: 'Ihr Abo',
-        htmlContent: '<a href="{{purl}}">Anmelden</a>',
+        htmlContent: '<p>Ihr Code: {{purlCode}}</p>',
         textContent: null,
       })
     ).toBe(1);
@@ -185,7 +185,7 @@ describe('MailController reads the placeholders from the variant it sends', () =
         // The stale pre-variant copy: it must not decide anything.
         findUnique: vi.fn(async () => ({
           ...EMPTY,
-          htmlContent: '<a href="{{purl}}">alt</a>',
+          htmlContent: '<p>alt: {{purlCode}}</p>',
         })),
       },
       mailTemplateVariant: {
@@ -221,7 +221,7 @@ describe('MailController reads the placeholders from the variant it sends', () =
 
   it('issues the login code a variant shows', async () => {
     const { purlRequests } = await send({
-      htmlContent: '<a href="{{purl}}">Anmelden</a>',
+      htmlContent: '<p>Ihr Code: {{purlCode}}</p>',
     });
 
     expect(purlRequests).toBe(1);

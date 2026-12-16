@@ -21,7 +21,6 @@ import {
   flattenMailData,
   MailContext,
   MailTemplateContent,
-  SAMPLE_PURL_DATA,
 } from '@wepublish/mail/api';
 import {
   ATTACHABLE_MIME_TYPES,
@@ -593,8 +592,10 @@ export class MailTemplateService {
         await this.mailContext.jwtGenerator(currentUserId)
       : SAMPLE_JWT;
 
+    const purl = await this.mailContext.samplePurlData();
+
     if (!subscriptionId) {
-      return { ...assembleSampleMailData(contextId), jwt, ...SAMPLE_PURL_DATA };
+      return { ...assembleSampleMailData(contextId), jwt, ...purl };
     }
 
     const subscription = await this.prisma.subscription.findUnique({
@@ -628,7 +629,8 @@ export class MailTemplateService {
         invoice,
         giftCode: SAMPLE_GIFT_CODES[contextId]?.giftCode,
       },
-      jwt
+      jwt,
+      purl
     );
   }
 
