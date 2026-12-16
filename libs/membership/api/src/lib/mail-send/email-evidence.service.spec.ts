@@ -124,6 +124,7 @@ describe('EmailEvidenceService', () => {
       },
       { source: EmailQualityEventSource.poll, count: 3, lastAt: daysAgo(40) },
       { source: EmailQualityEventSource.verification, count: 0, lastAt: null },
+      { source: EmailQualityEventSource.newsletter, count: 0, lastAt: null },
     ]);
     expect(summary.lastProviderEvidenceAt).toEqual(daysAgo(2));
     expect(prisma.emailQualityEvent.groupBy).toHaveBeenCalledWith(
@@ -131,6 +132,29 @@ describe('EmailEvidenceService', () => {
         where: { createdAt: { gte: daysAgo(30) } },
       })
     );
+  });
+
+  it("lists clicks and unsubscribes from our own newsletter links, but not as the provider's word", async () => {
+    const { service } = makeService({
+      recent: [
+        { source: EmailQualityEventSource.newsletter, _count: { _all: 4 } },
+      ],
+      latest: [
+        {
+          source: EmailQualityEventSource.newsletter,
+          _max: { createdAt: daysAgo(1) },
+        },
+      ],
+    });
+
+    const summary = await service.summary();
+
+    expect(summary.sources).toContainEqual({
+      source: EmailQualityEventSource.newsletter,
+      count: 4,
+      lastAt: daysAgo(1),
+    });
+    expect(summary.lastProviderEvidenceAt).toBeNull();
   });
 
   it('knows that SMTP never reports anything', async () => {

@@ -152,9 +152,13 @@ function asGutter(value: unknown, path: string): Gutter | undefined {
   return fail(path, 'muss "article", "intro" oder "none" sein');
 }
 
+/** A newsletter list's id, which a `list` condition names. */
+const LIST_ID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /**
  * A block's dynamic-content condition — the tag pair `renderBlock` wraps the
- * block in, either `*|IF:…|*` or `*|INTERESTED:…|*`.
+ * block in, `*|IF:…|*`, `*|INTERESTED:…|*` or `*|INLIST:…|*`.
  *
  * An *incomplete* one is dropped rather than refused: an editor who picked a
  * merge field and has not chosen a value yet has written a document that is
@@ -178,20 +182,36 @@ function asCondition(value: unknown, path: string): MergeCondition | undefined {
     max: 200,
   }).trim();
 
-  if (field === '' || compared === '') {
+  const kind = asString(raw.kind ?? 'field', `${path}.kind`, { max: 10 });
+
+  if (kind !== 'field' && kind !== 'interest' && kind !== 'list') {
+    fail(`${path}.kind`, 'muss "field", "interest" oder "list" sein');
+  }
+
+  if (compared === '' || (field === '' && kind !== 'list')) {
     return undefined;
   }
 
-  const kind = asString(raw.kind ?? 'field', `${path}.kind`, { max: 10 });
+  // The kinds are written into different tags, so they are malformed
+  // differently: a merge field is an upper-case name compared inside an `IF`,
+  // a group is a category title and a group name inside an `INTERESTED` tag
+  // that parses on `:` and `,`, and a list is named by its id in `INLIST`.
+  if (kind === 'list') {
+    if (!LIST_ID.test(compared)) {
+      fail(`${path}.value`, 'muss die ID einer Liste sein');
+    }
 
-  if (kind !== 'field' && kind !== 'interest') {
-    fail(`${path}.kind`, 'muss "field" oder "interest" sein');
+    const operator = asString(raw.operator ?? 'is', `${path}.operator`, {
+      max: 10,
+    });
+
+    if (operator !== 'is' && operator !== 'not') {
+      fail(`${path}.operator`, 'muss "is" oder "not" sein');
+    }
+
+    return { kind, field: '', operator, value: compared.toLowerCase() };
   }
 
-  // The two kinds are written into different tags, so they are malformed
-  // differently: a merge field is an upper-case name compared inside an `IF`,
-  // while a group is a category title and a group name inside an `INTERESTED`
-  // tag that parses on `:` and `,`.
   if (kind === 'interest') {
     if (!INTEREST_NAME.test(field)) {
       fail(

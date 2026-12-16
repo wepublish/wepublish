@@ -185,7 +185,25 @@
     "confirmed": "Votre inscription à la newsletter est confirmée.",
     "intro": "Choisissez ici les newsletters que vous souhaitez recevoir par e-mail. Vous pouvez vous désinscrire à tout moment.",
     "recipient": "Les newsletters sont envoyées à {email}.",
-    "pausedNotice": "En pause – vous recevrez à nouveau cette newsletter avec un abonnement correspondant."
+    "pausedNotice": "En pause – vous recevrez à nouveau cette newsletter avec un abonnement correspondant.",
+    "unsubscribe": {
+      "title": "Se désabonner de la newsletter",
+      "question": "Vous ne souhaitez plus recevoir la newsletter « {listName} » ?",
+      "submit": "Se désabonner",
+      "doneTitle": "Désabonnement effectué",
+      "done": "Vous ne recevrez plus la newsletter « {listName} ».",
+      "manage": "Gérer les newsletters dans votre profil",
+      "testNotice": "Ceci est le lien de désabonnement d’un e-mail de test. Dans la véritable édition, ce lien désabonne la personne destinataire de la newsletter.",
+      "testDone": "Dans un e-mail de test, ce bouton ne désabonne personne."
+    },
+    "brokenLink": {
+      "title": "Ce lien ne fonctionne pas",
+      "text": "Le lien est incomplet ou n’est plus valable. Dans votre profil, vous choisissez à tout moment les newsletters que vous recevez.",
+      "manage": "Vers le profil"
+    },
+    "issue": {
+      "frameTitle": "Édition de la newsletter"
+    }
   },
   "crowdfunding": {
     "goal": "{type, select, Revenue {Déjà <bold>{revenue}</bold> financés} other {Déjà <bold>{subscriptions, number}</bold> {subscriptions, plural, =1 {personne abonnée} other {personnes abonnées}}}}"

@@ -36,6 +36,9 @@ import {
   MailTemplateList,
   MemberPlanCreateView,
   MemberPlanEditView,
+  NewsletterListCreateView,
+  NewsletterListEditView,
+  NewsletterListOverview,
   SubscriptionFlowOverview,
   SubscriptionFlowPage,
 } from '@wepublish/membership/editor';
@@ -108,7 +111,9 @@ import { GiftCodeOfferList as GiftCodeOfferListRoute } from './routes/giftCode/g
 import { ImageList } from './routes/images/imageList';
 import { IntegrationEditView } from './routes/integrations/integrationEditView';
 import { IntegrationList } from './routes/integrations/integrationList';
+import { NewsletterSenderPage } from './routes/integrations/newsletterSenderPage';
 import { MemberPlanList } from './routes/memberPlans/memberPlanList';
+import { MergeFieldList } from './routes/mergeFields/mergeFieldList';
 import { NavigationList } from './routes/navigations/navigationList';
 import { NetworkContentPage } from './routes/networkContent/networkContentPage';
 import { PageTemplateEditView } from './routes/pageTemplate/pageTemplateEditView';
@@ -156,6 +161,24 @@ const NewsletterCampaignEditor = withNewsletterFeature(
 const NewsletterCampaignPreview = withNewsletterFeature(
   lazy(() => newsletter().then(m => ({ default: m.NewsletterCampaignPreview })))
 );
+const NewsletterCampaignStats = withNewsletterFeature(
+  createCheckedFeatureComponent('newsletter-smtp')(
+    lazy(() =>
+      newsletter().then(m => ({ default: m.NewsletterCampaignStatsPage }))
+    )
+  )
+);
+
+const withNewsletterListsFeature =
+  createCheckedFeatureComponent('newsletter-lists');
+const NewsletterLists = withNewsletterListsFeature(NewsletterListOverview);
+const NewsletterListCreate = withNewsletterListsFeature(
+  NewsletterListCreateView
+);
+const NewsletterListEdit = withNewsletterListsFeature(NewsletterListEditView);
+
+const NewsletterSender =
+  createCheckedFeatureComponent('newsletter-smtp')(NewsletterSenderPage);
 
 // The print export ships dark too; its chunk is only fetched where it is on.
 const printIssue = () => import('@wepublish/print-issue/editor');
@@ -787,6 +810,41 @@ function AppRoutes() {
           }
         />
         <Route
+          path="newsletter/report/:id"
+          element={
+            <Base>
+              <Suspense>
+                <NewsletterCampaignStats />
+              </Suspense>
+            </Base>
+          }
+        />
+        {/* Newsletter List Routes */}
+        <Route
+          path="newsletters"
+          element={
+            <Base>
+              <NewsletterLists />
+            </Base>
+          }
+        />
+        <Route
+          path="newsletters/create"
+          element={
+            <Base>
+              <NewsletterListCreate />
+            </Base>
+          }
+        />
+        <Route
+          path="newsletters/edit/:id"
+          element={
+            <Base>
+              <NewsletterListEdit />
+            </Base>
+          }
+        />
+        <Route
           path="banners"
           element={
             <Base>
@@ -1027,6 +1085,31 @@ function AppRoutes() {
           element={
             <Base>
               <PaymentMethodList />
+            </Base>
+          }
+        />
+        {/* Merge field definitions, shared by the Mailchimp sync and the newsletter */}
+        <Route
+          path="mergefields"
+          element={
+            <Base>
+              <MergeFieldList />
+            </Base>
+          }
+        />
+        <Route
+          path="mergefields/create"
+          element={
+            <Base>
+              <MergeFieldList />
+            </Base>
+          }
+        />
+        <Route
+          path="mergefields/edit/:id"
+          element={
+            <Base>
+              <MergeFieldList />
             </Base>
           }
         />
@@ -1367,6 +1450,14 @@ function AppRoutes() {
           element={
             <Base>
               <IntegrationList />
+            </Base>
+          }
+        />
+        <Route
+          path="integrations/newsletter-sender"
+          element={
+            <Base>
+              <NewsletterSender />
             </Base>
           }
         />

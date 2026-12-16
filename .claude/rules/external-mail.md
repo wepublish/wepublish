@@ -14,6 +14,20 @@ paths:
 - Mailchimp — the newsletter editor (`libs/newsletter`, behind the
   `newsletter-editor` feature, `WEP_FEATURES=newsletter-editor` locally) pushes
   drafts, never sends, through the Marketing API key and list of the sync-provider integration
+- Newsletter over SMTP (feature `newsletter-smtp`, `libs/newsletter/api`):
+  its own sender (`settings.newslettersender`, `newsletterSender` /
+  `create|updateNewsletterSender`, mail-provider permissions) relays through
+  Brevo's SMTP relay (`smtp-relay.brevo.com:587`, STARTTLS required), one mail
+  every `3600 / NEWSLETTER_SEND_RATE_PER_HOUR` s from the BullMQ queue.
+  Brevo's events come to `/newsletter-webhooks/<senderId>?key=<webhookSecret>`
+  (delivered, soft/hard bounce, blocked, spam, unsubscribed; opens and clicks
+  we track ourselves at `/nl/o` and `/nl/c`). Locally the sender points at
+  Mailpit (`mailpit:1025`) with `NEWSLETTER_SMTP_ALLOW_PLAINTEXT=true`.
+  Editor: the sender at `/integrations/newsletter-sender`; merge fields at
+  `/mergefields` (not feature-gated, shared with the Mailchimp sync). The report is `newsletterCampaignStats`; `NewsletterRetentionService`
+  (nightly, 04:00) shortens hits after 30 days, rolls a campaign up into
+  `newsletter_campaign_stats` after 90, and forgets engagement and its click
+  evidence after 12 months (P14)
 - Brevo (`brevo-mail-provider.ts`, plain `fetch` against api.brevo.com; mail
   log id in the `X-Mailin-custom` header; the webhook URL in Brevo carries
   `?key=<webhookEndpointSecret>` since Brevo signs nothing; blocked contacts
@@ -60,6 +74,12 @@ and nightly. Sources today:
   integration), keeps `mailchimp_webhookId` and adopts one Mailchimp already
   has. Mailchimp documents no retry, so the nightly audience pull stays the
   fallback and the controller answers 200 to anything but a bad key.
+- Newsletter over SMTP, one user per delivery (`recordUserSignals`): relay
+  webhook events (source `webhook`), refusals at send time (`send`), and
+  readers following our own links (`newsletter`): an unsubscribe, and a
+  click still `likelyHuman` two minutes later (the `newsletter-evidence` job,
+  past the honeypot window). `newsletter` is not provider evidence, so it
+  never silences the evidence warning.
 - `optedOut` is not in the evaluator's `DEAD_TYPES`: leaving a newsletter does
   not make an inbox dead. `unsubscribed` stays dead, because Mandrill and
   Mailgun refuse every further mail to such an address.

@@ -1,85 +1,116 @@
-import { useBackfillNewsletterListMutation } from '@wepublish/editor/api';
-import { useState } from 'react';
+import styled from '@emotion/styled';
+import { useMutation } from '@apollo/client/react';
+import {
+  Button,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogContentText,
+  DialogTitle,
+  FormHelperText,
+} from '@mui/material';
+import { BackfillNewsletterListDocument } from '@wepublish/editor/api';
+import {
+  type SectionComponentProps,
+  useFormStatus,
+} from '@wepublish/form/editor';
+import { enqueueSnackbar, humanizeError } from '@wepublish/ui/editor';
+import { createContext, useContext, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Form, Message, Modal, toaster } from 'rsuite';
+import { MdGroupAdd } from 'react-icons/md';
 
-type NewsletterListBackfillProps = {
-  listId: string;
+export const NewsletterListIdContext = createContext<string | null>(null);
+
+export const NewsletterListBackfillAction = styled.div`
+  display: grid;
+  justify-items: start;
+  gap: ${({ theme }) => theme.spacing(1)};
+`;
+
+const showError = (error: unknown) => {
+  enqueueSnackbar(humanizeError(error), {
+    variant: 'error',
+    autoHideDuration: 8000,
+  });
 };
 
-export const NewsletterListBackfill = ({
-  listId,
-}: NewsletterListBackfillProps) => {
+export function NewsletterListBackfill(_props: SectionComponentProps) {
   const { t } = useTranslation();
-  const [confirmOpen, setConfirmOpen] = useState(false);
-  const [backfill, { loading }] = useBackfillNewsletterListMutation();
+  const listId = useContext(NewsletterListIdContext);
+  const { isDirty } = useFormStatus();
+  const hintId = useId();
+  const [confirming, setConfirming] = useState(false);
+  const [backfill, { loading }] = useMutation(BackfillNewsletterListDocument, {
+    refetchQueries: ['NewsletterSubscribers', 'NewsletterSubscriberCounts'],
+  });
 
-  const onConfirm = async () => {
-    setConfirmOpen(false);
+  const confirm = async () => {
+    setConfirming(false);
 
-    try {
-      const { data } = await backfill({ variables: { id: listId } });
-
-      toaster.push(
-        <Message
-          type="success"
-          showIcon
-          closable
-          duration={3000}
-        >
-          {t('newsletter.backfill.success', {
-            count: data?.backfillNewsletterList ?? 0,
-          })}
-        </Message>
-      );
-    } catch (error) {
-      toaster.push(
-        <Message
-          type="error"
-          showIcon
-          closable
-          duration={3000}
-        >
-          {(error as Error).message}
-        </Message>
-      );
+    if (listId === null) {
+      return;
     }
+
+    const result = await backfill({ variables: { id: listId } }).catch(
+      showError
+    );
+
+    if (!result) {
+      return;
+    }
+
+    enqueueSnackbar(
+      t('newsletter.backfill.success', {
+        count: result.data?.backfillNewsletterList ?? 0,
+      }),
+      { variant: 'success', autoHideDuration: 3000 }
+    );
   };
 
   return (
-    <Form.Group>
+    <NewsletterListBackfillAction>
       <Button
-        appearance="ghost"
-        loading={loading}
-        onClick={() => setConfirmOpen(true)}
+        variant="outlined"
+        startIcon={<MdGroupAdd />}
+        disabled={isDirty || loading}
+        aria-describedby={isDirty ? hintId : undefined}
+        onClick={() => setConfirming(true)}
       >
         {t('newsletter.backfill.button')}
       </Button>
-      <Form.HelpText>{t('newsletter.backfill.help')}</Form.HelpText>
+      {isDirty ?
+        <FormHelperText id={hintId}>
+          {t('newsletter.backfill.saveFirst')}
+        </FormHelperText>
+      : null}
 
-      <Modal
-        open={confirmOpen}
-        backdrop="static"
-        size="xs"
-        onClose={() => setConfirmOpen(false)}
+      <Dialog
+        open={confirming}
+        maxWidth="xs"
+        fullWidth
+        onClose={() => setConfirming(false)}
       >
-        <Modal.Title>{t('newsletter.backfill.confirmTitle')}</Modal.Title>
-        <Modal.Body>{t('newsletter.backfill.confirmBody')}</Modal.Body>
-        <Modal.Footer>
+        <DialogTitle>{t('newsletter.backfill.confirmTitle')}</DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            {t('newsletter.backfill.confirmBody')}
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
           <Button
-            appearance="primary"
-            onClick={onConfirm}
-          >
-            {t('newsletter.backfill.confirm')}
-          </Button>
-          <Button
-            appearance="subtle"
-            onClick={() => setConfirmOpen(false)}
+            variant="text"
+            onClick={() => setConfirming(false)}
           >
             {t('cancel')}
           </Button>
-        </Modal.Footer>
-      </Modal>
-    </Form.Group>
+          <Button
+            variant="contained"
+            onClick={confirm}
+          >
+            {t('newsletter.backfill.confirm')}
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </NewsletterListBackfillAction>
   );
-};
+}

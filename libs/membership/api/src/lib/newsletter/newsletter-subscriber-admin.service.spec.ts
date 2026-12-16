@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { Test, TestingModule } from '@nestjs/testing';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import {
@@ -56,34 +57,34 @@ describe('NewsletterSubscriberAdminService', () => {
   let service: NewsletterSubscriberAdminService;
   let eligibility: PartialMocked<NewsletterEligibilityService>;
   let prismaMock: {
-    newsletterList: { findUnique: jest.Mock };
+    newsletterList: { findUnique: Mock };
     newsletterSubscriber: {
-      findMany: jest.Mock;
-      findUnique: jest.Mock;
-      count: jest.Mock;
-      upsert: jest.Mock;
-      update: jest.Mock;
+      findMany: Mock;
+      findUnique: Mock;
+      count: Mock;
+      upsert: Mock;
+      update: Mock;
     };
   };
 
   beforeAll(() => {
-    jest.useFakeTimers();
-    jest.setSystemTime(now);
+    vi.useFakeTimers();
+    vi.setSystemTime(now);
   });
 
   afterAll(() => {
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   beforeEach(async () => {
     prismaMock = {
-      newsletterList: { findUnique: jest.fn().mockResolvedValue(mockList()) },
+      newsletterList: { findUnique: vi.fn().mockResolvedValue(mockList()) },
       newsletterSubscriber: {
-        findMany: jest.fn().mockResolvedValue([]),
-        findUnique: jest.fn().mockResolvedValue(null),
-        count: jest.fn().mockResolvedValue(0),
-        upsert: jest.fn(),
-        update: jest.fn(),
+        findMany: vi.fn().mockResolvedValue([]),
+        findUnique: vi.fn().mockResolvedValue(null),
+        count: vi.fn().mockResolvedValue(0),
+        upsert: vi.fn(),
+        update: vi.fn(),
       },
     };
     eligibility = createMock(NewsletterEligibilityService);

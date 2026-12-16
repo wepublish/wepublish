@@ -45,6 +45,9 @@ const storedSettings: Record<SettingName, unknown> = {
   [SettingName.MakeRevenueApiPublic]: false,
   [SettingName.NewArticlePaywall]: null,
   [SettingName.NewArticlePeering]: true,
+  [SettingName.NewsletterDoubleOptIn]: false,
+  [SettingName.NewsletterTrackClicks]: true,
+  [SettingName.NewsletterTrackOpens]: true,
   [SettingName.PaymentMethodChangeExpiryDays]: 14,
   [SettingName.PeeringTimeoutMs]: 3000,
   [SettingName.PlaceholderEmailPatterns]: '',
@@ -609,6 +612,109 @@ describe('SettingList', () => {
     expect(
       screen.queryByRole('region', { name: 'settingList.printIssues' })
     ).not.toBeInTheDocument();
+  });
+
+  it('keeps the newsletter settings away without the newsletter lists feature', async () => {
+    renderSettings({ features: ['print-export'] });
+
+    await loaded();
+    await screen.findByRole('region', { name: 'settingList.printIssues' });
+
+    expect(
+      screen.queryByRole('region', { name: 'settingList.newsletter' })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('checkbox', {
+        name: startsWith('settingList.newsletterDoubleOptIn'),
+      })
+    ).not.toBeInTheDocument();
+  });
+
+  it('saves the newsletter double opt-in with the newsletter lists feature', async () => {
+    const { sent, mocks } = updateMocks({
+      [SettingName.NewsletterDoubleOptIn]: true,
+    });
+    const { user } = renderSettings({ mocks, features: ['newsletter-lists'] });
+
+    await loaded();
+    const newsletter = await screen.findByRole('region', {
+      name: 'settingList.newsletter',
+    });
+    const doubleOptIn = within(newsletter).getByRole('checkbox', {
+      name: startsWith('settingList.newsletterDoubleOptIn'),
+    });
+
+    expect(doubleOptIn).not.toBeChecked();
+    expect(
+      within(newsletter).getByRole('button', {
+        name: 'settingList.warnings.newsletterDoubleOptIn',
+      })
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('region', { name: 'settingList.printIssues' })
+    ).not.toBeInTheDocument();
+
+    await user.click(doubleOptIn);
+    await confirmSave(user);
+
+    expect(await screen.findByText('toast.updatedSuccess')).toBeInTheDocument();
+    expect(sent).toEqual([SettingName.NewsletterDoubleOptIn]);
+  });
+
+  it('keeps the newsletter sending settings away without the newsletter smtp feature', async () => {
+    renderSettings({ features: ['newsletter-lists'] });
+
+    await loaded();
+    await screen.findByRole('region', { name: 'settingList.newsletter' });
+
+    expect(
+      screen.queryByRole('region', { name: 'settingList.newsletterSending' })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('checkbox', {
+        name: startsWith('settingList.newsletterTrackOpens'),
+      })
+    ).not.toBeInTheDocument();
+  });
+
+  it('saves the tracking defaults of newsletter sends with the newsletter smtp feature', async () => {
+    const { sent, mocks } = updateMocks({
+      [SettingName.NewsletterTrackOpens]: false,
+    });
+    const { user } = renderSettings({ mocks, features: ['newsletter-smtp'] });
+
+    await loaded();
+    const sending = await screen.findByRole('region', {
+      name: 'settingList.newsletterSending',
+    });
+    const opens = within(sending).getByRole('checkbox', {
+      name: startsWith('settingList.newsletterTrackOpens'),
+    });
+    const clicks = within(sending).getByRole('checkbox', {
+      name: startsWith('settingList.newsletterTrackClicks'),
+    });
+
+    expect(opens).toBeChecked();
+    expect(clicks).toBeChecked();
+
+    await user.click(opens);
+    await confirmSave(user);
+
+    expect(await screen.findByText('toast.updatedSuccess')).toBeInTheDocument();
+    expect(sent).toEqual([SettingName.NewsletterTrackOpens]);
+  });
+
+  it('shows the newsletter and print issue settings with both features', async () => {
+    renderSettings({ features: ['print-export', 'newsletter-lists'] });
+
+    await loaded();
+
+    expect(
+      await screen.findByRole('region', { name: 'settingList.newsletter' })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('region', { name: 'settingList.printIssues' })
+    ).toBeInTheDocument();
   });
 
   it('saves the print issue settings with the print export feature', async () => {

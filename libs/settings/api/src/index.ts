@@ -40,6 +40,7 @@ export * from './lib/integrations/pdf-renderer-settings.service';
 export * from './lib/integrations/pdf-renderer-settings.resolver';
 export * from './lib/integrations/pdf-renderer-settings-dataloader.service';
 export * from './lib/integrations/secrets-crypto';
+export * from './lib/integrations/encrypt-secrets';
 
 export * from './lib/integrations/sync-provider-settings.model';
 export * from './lib/integrations/sync-provider-settings.service';

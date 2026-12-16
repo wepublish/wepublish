@@ -1,7 +1,8 @@
+import { useMutation, useQuery } from '@apollo/client/react';
 import {
-  useMyNewsletterListsQuery,
-  useSubscribeToNewsletterListMutation,
-  useUnsubscribeFromNewsletterListMutation,
+  MyNewsletterListsDocument,
+  SubscribeToNewsletterListDocument,
+  UnsubscribeFromNewsletterListDocument,
 } from '@wepublish/website/api';
 import {
   BuilderContainerProps,
@@ -17,9 +18,9 @@ export function NewsletterListContainer({
   subscribeUrl = '/mitmachen',
 }: NewsletterListContainerProps) {
   const { NewsletterList } = useWebsiteBuilder();
-  const { data, loading, error } = useMyNewsletterListsQuery();
-  const [subscribe] = useSubscribeToNewsletterListMutation();
-  const [unsubscribe] = useUnsubscribeFromNewsletterListMutation();
+  const { data, loading, error } = useQuery(MyNewsletterListsDocument);
+  const [subscribe] = useMutation(SubscribeToNewsletterListDocument);
+  const [unsubscribe] = useMutation(UnsubscribeFromNewsletterListDocument);
 
   return (
     <NewsletterList

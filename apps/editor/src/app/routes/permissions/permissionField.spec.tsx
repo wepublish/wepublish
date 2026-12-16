@@ -1,8 +1,10 @@
 import { screen, within } from '@testing-library/react';
 import { bindComponent, editorForm } from '@wepublish/form/editor';
 import { renderEditorForm } from '@wepublish/form/editor/testing';
+import { CanSendNewsletterCampaign } from '@wepublish/permissions';
 import { z } from 'zod/v4';
 
+import { permissionOptions } from '../userRoles/userRole.schema';
 import {
   groupPermissions,
   OTHER_PERMISSION_GROUP,
@@ -123,6 +125,20 @@ describe('groupPermissions', () => {
 
     expect(groups.get('CAN_GET_AI_SETTINGS')).toBe('SETTINGS');
     expect(groups.get('CAN_UPDATE_MAIL_PROVIDER_SETTINGS')).toBe('SETTINGS');
+  });
+
+  it('offers sending a newsletter in the newsletter group, under its description', () => {
+    const groups = groupPermissions(
+      permissionOptions.map(({ value }) => value)
+    );
+
+    expect(groups.get(CanSendNewsletterCampaign.id)).toBe('NEWSLETTER');
+    expect(groups.get('CAN_UPDATE_NEWSLETTER_CAMPAIGN')).toBe('NEWSLETTER');
+    expect(
+      permissionOptions.find(
+        ({ value }) => value === CanSendNewsletterCampaign.id
+      )?.label
+    ).toBe(CanSendNewsletterCampaign.description);
   });
 
   it('sends groups with a single permission to OTHER', () => {

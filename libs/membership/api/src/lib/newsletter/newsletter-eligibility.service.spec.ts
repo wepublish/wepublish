@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { Test, TestingModule } from '@nestjs/testing';
 import { PrismaClient } from '@prisma/client';
 import { NewsletterEligibilityService } from './newsletter-eligibility.service';
@@ -14,19 +15,19 @@ const subscription = (overrides: Record<string, unknown> = {}) => ({
 
 describe('NewsletterEligibilityService', () => {
   let service: NewsletterEligibilityService;
-  let prismaMock: { subscription: { findMany: jest.Mock } };
+  let prismaMock: { subscription: { findMany: Mock } };
 
   beforeAll(() => {
-    jest.useFakeTimers();
-    jest.setSystemTime(new Date('2026-06-15T12:00:00.000Z'));
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-06-15T12:00:00.000Z'));
   });
 
   afterAll(() => {
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   beforeEach(async () => {
-    prismaMock = { subscription: { findMany: jest.fn() } };
+    prismaMock = { subscription: { findMany: vi.fn() } };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [

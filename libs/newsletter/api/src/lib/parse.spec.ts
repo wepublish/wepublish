@@ -170,6 +170,48 @@ describe('parseDocument', () => {
     ).toThrow(DocumentError);
   });
 
+  it('takes a list condition by the list id', () => {
+    expect(
+      parseDocument(
+        withBlocks({
+          type: 'divider',
+          condition: {
+            kind: 'list',
+            operator: 'not',
+            value: '0190F5A2-B3C4-4D5E-8F6A-7B8C9D0E1F2A',
+          },
+        })
+      ).blocks[0].condition
+    ).toEqual({
+      kind: 'list',
+      field: '',
+      operator: 'not',
+      value: '0190f5a2-b3c4-4d5e-8f6a-7b8c9d0e1f2a',
+    });
+  });
+
+  it('drops a list condition without a list', () => {
+    expect(
+      parseDocument(
+        withBlocks({
+          type: 'divider',
+          condition: { kind: 'list', operator: 'is', value: '' },
+        })
+      ).blocks[0].condition
+    ).toBeUndefined();
+  });
+
+  it('refuses a list condition that names no list id', () => {
+    expect(() =>
+      parseDocument(
+        withBlocks({
+          type: 'divider',
+          condition: { kind: 'list', operator: 'is', value: 'Morgenpost' },
+        })
+      )
+    ).toThrow('muss die ID einer Liste sein');
+  });
+
   it('refuses a conditional footer', () => {
     expect(() =>
       parseDocument(

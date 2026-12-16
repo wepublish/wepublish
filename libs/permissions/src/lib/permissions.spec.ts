@@ -8,9 +8,23 @@ import {
   CanGetGiftCodes,
   CanRevokeAllApiTokens,
   CanRevokeApiToken,
+  CanSendNewsletterCampaign,
   CanUpdateGiftCodes,
   EditorPermissions,
 } from './permissions';
+
+describe('CanSendNewsletterCampaign', () => {
+  it('is offered to admins and roles under a stable id', () => {
+    expect(CanSendNewsletterCampaign.id).toBe('CAN_SEND_NEWSLETTER_CAMPAIGN');
+    expect(AllPermissions).toContain(CanSendNewsletterCampaign);
+  });
+
+  // A send reaches a whole list and cannot be called back: a role has to
+  // be given it on purpose.
+  it('is not granted to editors by default', () => {
+    expect(EditorPermissions).not.toContain(CanSendNewsletterCampaign);
+  });
+});
 
 describe('CanGetActiveSubscriberFirstNames', () => {
   it('is offered to admins, roles and API keys under a stable id', () => {

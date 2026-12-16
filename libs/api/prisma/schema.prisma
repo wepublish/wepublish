@@ -1555,6 +1555,7 @@ model User {
   redeemedGiftCodes         GiftCode[]                 @relation("GiftCodeRedeemer")
   createdGiftCodes          GiftCode[]                 @relation("GiftCodeCreator")
   newsletterSubscribers     NewsletterSubscriber[]
+  newsletterDeliveries      NewsletterDelivery[]
 
   @@index([createdAt])
   @@map("users")
@@ -2157,8 +2158,271 @@ model NewsletterCampaign {
   mailchimpCampaignId    String?
   mailchimpCampaignWebId Int?
 
+  channel NewsletterCampaignChannel @default(mailchimp)
+
+  /// Delivery over SMTP, at most once per campaign. Null until it is
+  /// scheduled. Every change is one conditional update on the status.
+  sendStatus     NewsletterSendStatus?
+  /// +1 per schedule; the prepare job carries it in its job id
+  sendGeneration Int                   @default(0)
+  /// One list per campaign, chosen with the channel
+  list           NewsletterList?       @relation(fields: [listId], references: [id], onDelete: SetNull)
+  listId         String?
+  scheduledAt    DateTime?             @db.Timestamptz(3)
+  scheduledById  String?
+  /// Set with the first move to `sending`, never cleared
+  startedAt      DateTime?             @db.Timestamptz(3)
+  finishedAt     DateTime?             @db.Timestamptz(3)
+  /// Why the prepare failed, or why the send paused itself
+  sendError      String?
+
+  /// The snapshot, written by the prepare job and never changed once
+  /// compiledAt is set. html, text and webHtml are large: lists leave them out.
+  subject     String?
+  fromName    String?
+  fromAddress String?
+  replyTo     String?
+  html        String?
+  text        String?
+  webHtml     String?
+  /// The merge-field definitions and the sender's and list's values
+  mergeScope  Json?
+  compiledAt  DateTime? @db.Timestamptz(3)
+
+  trackOpens  Boolean?
+  trackClicks Boolean?
+  /// null: no UTM parameters
+  utmCampaign String?
+  totalCount  Int       @default(0)
+  /// Set by the roll-up under the row lock; event writes check it
+  rolledUpAt  DateTime? @db.Timestamptz(3)
+
+  deliveries NewsletterDelivery[]
+  links      NewsletterLink[]
+  stats      NewsletterCampaignStats?
+
   @@index([modifiedAt(sort: Desc)])
+  @@index([sendStatus, scheduledAt])
+  @@index([listId])
   @@map("newsletter_campaigns")
+}
+
+/// A campaign's engagement after the roll-up (§6.9, P14), when its raw events
+/// are gone. Outcome figures keep coming from the delivery rows.
+model NewsletterCampaignStats {
+  campaign   NewsletterCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  campaignId String             @id
+  createdAt  DateTime           @default(now()) @db.Timestamptz(3)
+  /// unique human opens, machine opens, unique clicks, and the delivered
+  /// count at the roll-up: the rates' denominator from then on
+  engagement Json
+  /// human clicks per link position
+  perLink    Json
+  /// unique human opens and clicks per recipient domain
+  perDomain  Json
+  /// human opens and clicks per hour over the first 72 hours
+  hourly     Json
+
+  @@map("newsletter_campaign_stats")
+}
+
+enum NewsletterCampaignChannel {
+  mailchimp @map("mailchimp")
+  smtp      @map("smtp")
+}
+
+/// The stored states of a send. `stalled` and `overdue` are derived on read.
+enum NewsletterSendStatus {
+  scheduled @map("scheduled")
+  preparing @map("preparing")
+  sending   @map("sending")
+  paused    @map("paused")
+  sent      @map("sent")
+  canceled  @map("canceled")
+  failed    @map("failed")
+}
+
+/// pending  waiting for its job
+/// sending  claimed; the mail may be on its way
+/// sent     the relay accepted it
+/// failed   refused, or not accepted after every retry
+/// skipped  never attempted (skipReason)
+/// unknown  handed over without an answer, or claimed by a worker that died:
+///          it may have gone out, and it is never retried
+enum NewsletterDeliveryState {
+  pending @map("pending")
+  sending @map("sending")
+  sent    @map("sent")
+  failed  @map("failed")
+  skipped @map("skipped")
+  unknown @map("unknown")
+}
+
+enum NewsletterSkipReason {
+  deadAddress           @map("deadAddress")
+  placeholderAddress    @map("placeholderAddress")
+  duplicateAddress      @map("duplicateAddress")
+  repeatedSoftBounce    @map("repeatedSoftBounce")
+  unsubscribedMeanwhile @map("unsubscribedMeanwhile")
+  userInactive          @map("userInactive")
+  notEligible           @map("notEligible")
+  noAddress             @map("noAddress")
+  canceled              @map("canceled")
+}
+
+/// One row per recipient of a campaign. A row in state `sent` is one email.
+/// Plus, as raw SQL in its migration: a partial unique index on
+/// ("campaignId", "email") WHERE "state" <> 'skipped'.
+model NewsletterDelivery {
+  id         String   @id @default(dbgenerated("uuidv7()"))
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  modifiedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  campaign     NewsletterCampaign    @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  campaignId   String
+  user         User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId       String
+  subscriber   NewsletterSubscriber? @relation(fields: [subscriberId], references: [id], onDelete: SetNull)
+  subscriberId String?
+  /// lowercased, as sent
+  email        String
+
+  state             NewsletterDeliveryState @default(pending)
+  skipReason        NewsletterSkipReason?
+  error             String?
+  attempts          Int                     @default(0)
+  /// when the handover began; on `sent` and `unknown` rows
+  sentAt            DateTime?               @db.Timestamptz(3)
+  providerMessageId String?
+
+  /// Outcomes, set by the event that brings them, first one wins
+  deliveredAt      DateTime? @db.Timestamptz(3)
+  softBouncedAt    DateTime? @db.Timestamptz(3)
+  bouncedAt        DateTime? @db.Timestamptz(3)
+  blockedAt        DateTime? @db.Timestamptz(3)
+  complainedAt     DateTime? @db.Timestamptz(3)
+  unsubscribedAt   DateTime? @db.Timestamptz(3)
+  softBounceDetail String?
+  bounceDetail     String?
+  blockDetail      String?
+
+  /// Engagement, recomputed from the events until the roll-up
+  firstOpenAt      DateTime? @db.Timestamptz(3)
+  firstHumanOpenAt DateTime? @db.Timestamptz(3)
+  firstClickAt     DateTime? @db.Timestamptz(3)
+  openCount        Int       @default(0)
+  clickCount       Int       @default(0)
+
+  events NewsletterEvent[]
+
+  @@unique([campaignId, userId])
+  @@index([campaignId, state])
+  @@index([userId, createdAt])
+  @@index([subscriberId])
+  @@index([providerMessageId])
+  @@map("newsletter_deliveries")
+}
+
+/// A link of a compiled campaign; its href became *|WEP:LINK:<position>|*.
+model NewsletterLink {
+  id         String             @id @default(dbgenerated("uuidv7()"))
+  campaign   NewsletterCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  campaignId String
+  position   Int
+  /// absolute http(s), validated at compile time
+  url        String
+  /// the link text, for the report
+  label      String?
+
+  @@unique([campaignId, position])
+  @@map("newsletter_links")
+}
+
+/// What a reader did with a mail, or what the relay reports about it.
+enum NewsletterEventType {
+  open        @map("open")
+  click       @map("click")
+  unsubscribe @map("unsubscribe")
+  delivered   @map("delivered")
+  softBounce  @map("softBounce")
+  hardBounce  @map("hardBounce")
+  blocked     @map("blocked")
+  complaint   @map("complaint")
+}
+
+/// `likelyHuman` is the default verdict, not a proof.
+enum NewsletterEventVerdict {
+  likelyHuman @map("likelyHuman")
+  appleMpp    @map("appleMpp")
+  scanner     @map("scanner")
+}
+
+/// Raw events, deleted when the campaign is rolled up, and not written after.
+model NewsletterEvent {
+  id              String                  @id @default(dbgenerated("uuidv7()"))
+  /// the relay's time for webhook events
+  occurredAt      DateTime                @default(now()) @db.Timestamptz(3)
+  delivery        NewsletterDelivery      @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
+  deliveryId      String
+  type            NewsletterEventType
+  /// webhook events only, so a retried webhook adds nothing
+  providerEventId String?                 @unique
+  linkPosition    Int?
+  /// opens and clicks only
+  verdict         NewsletterEventVerdict?
+  /// the classifier rules that fired
+  reasons         String[]
+  /// the relay's reason, for bounces and blocks
+  detail          String?
+  /// /24 or /48; cleared after 30 days
+  ipPrefix        String?
+  /// cleared after 30 days
+  userAgent       String?
+
+  @@index([deliveryId, type])
+  @@index([occurredAt])
+  @@map("newsletter_events")
+}
+
+enum NewsletterSmtpTls {
+  /// port 587: secure false, requireTLS true
+  starttls @map("starttls")
+  /// port 465: secure true
+  implicit @map("implicit")
+}
+
+/// The newsletter sender: one row per medium, a table of its own because the
+/// transactional mail provider is one row per installation.
+model SettingNewsletterSender {
+  id         String   @id @default(dbgenerated("uuidv7()"))
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  modifiedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  name             String?
+  smtpHost         String
+  smtpPort         Int
+  smtpTls          NewsletterSmtpTls
+  smtpUser         String?
+  /// encrypted like SettingMailProvider.apiKey
+  smtpPassword     String?
+  fromName         String
+  fromAddress      String
+  replyToAddress   String?
+  /// LIST:COMPANY
+  organisationName String
+  /// LIST:ADDRESS and LIST:ADDRESSLINE, one line per line
+  postalAddress    String
+  /// LIST:PHONE; the tag is refused while empty
+  phone            String?
+  /// an origin with its scheme, no path; HOST_URL when empty
+  trackingBaseUrl  String?
+  /// the relay adapter; Brevo is the only one
+  relay            String    @default("brevo")
+  /// encrypted
+  webhookSecret    String?
+  lastWebhookAt    DateTime? @db.Timestamptz(3)
+
+  @@map("settings.newslettersender")
 }
 
 model Banner {
@@ -3054,6 +3318,8 @@ enum EmailQualityEventSource {
   webhook      @map("webhook")
   poll         @map("poll")
   verification @map("verification")
+  /// a reader followed one of our newsletter links: a click or an unsubscribe
+  newsletter   @map("newsletter")
 }
 
 /// Append-only evidence about how usable an email address is. Logins and
@@ -3466,6 +3732,8 @@ model GiftCode {
   @@index([issuedAt])
   @@index([redeemedSubscriptionId])
   @@map("gift-codes")
+}
+
 enum NewsletterListLockedDisplay {
   hidden @map("hidden")
   teaser @map("teaser")
@@ -3475,6 +3743,19 @@ enum NewsletterSubscriberSource {
   self   @map("self")
   auto   @map("auto")
   editor @map("editor")
+  import @map("import")
+}
+
+/// Who sends a list while a medium moves off Mailchimp.
+enum NewsletterRampState {
+  /// Mailchimp alone
+  mailchimp   @map("mailchimp")
+  /// both channels, SMTP to ramped readers only
+  ramping     @map("ramping")
+  /// nobody, while going back runs or after it failed
+  rollingBack @map("rollingBack")
+  /// SMTP alone; the default for a list made here
+  smtp        @map("smtp")
 }
 
 model NewsletterList {
@@ -3496,8 +3777,24 @@ model NewsletterList {
   lockedText    String?
   lockedLinkUrl String?
 
-  subscribers NewsletterSubscriber[]
+  /// The Mailchimp interest group the list stands for. The names are what an
+  /// INTERESTED condition matches when the issue goes out over SMTP.
+  mailchimpInterestId         String?
+  mailchimpInterestCategoryId String?
+  mailchimpInterestCategory   String?
+  mailchimpInterestName       String?
+  /// The Mailchimp audience the list mirrors
+  mailchimpListId             String?
+  /// The list's tag in Mailchimp, stored at the first ramp step
+  mailchimpRampTag            String?
+  lastImportAt                DateTime?           @db.Timestamptz(3)
+  rampState                   NewsletterRampState @default(smtp)
+  rampRolledBackAt            DateTime?           @db.Timestamptz(3)
 
+  subscribers NewsletterSubscriber[]
+  campaigns   NewsletterCampaign[]
+
+  @@unique([mailchimpInterestCategory, mailchimpInterestName])
   @@map("newsletter_lists")
 }
 
@@ -3531,7 +3828,34 @@ model NewsletterSubscriber {
   confirmedAt    DateTime?                  @db.Timestamptz(3)
   unsubscribedAt DateTime?                  @db.Timestamptz(3)
 
+  rampedAt              DateTime? @db.Timestamptz(3)
+  rampTaggedAt          DateTime? @db.Timestamptz(3)
+  /// Mailchimp had the reader in this list's interest group at the last import
+  mailchimpInterestSeen Boolean   @default(false)
+
+  deliveries NewsletterDelivery[]
+
   @@unique([userId, listId])
   @@index([listId])
   @@map("newsletter_subscribers")
+}
+
+/// Merge-field definitions of the medium, read by the newsletter and the
+/// Mailchimp sync. One set per medium (one sync configuration at most).
+model NewsletterMergeField {
+  id         String   @id @default(dbgenerated("uuidv7()"))
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  modifiedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  /// FNAME, without *| |*; never the name of a system tag
+  tag         String  @unique
+  label       String
+  description String?
+  /// the sync's expression language (user.firstName, slug:equals:…, …)
+  expression  String
+  /// newsletters only; the sync keeps «Unbekannt»
+  fallback    String  @default("")
+  position    Int
+
+  @@map("newsletter_merge_fields")
 }

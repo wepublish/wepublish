@@ -57,6 +57,8 @@ const CACHE_RULES: Array<[RegExp, string]> = [
   [/^\/(login|signup|confirm-email)(\/|$)/, NO_STORE],
   // Search was `getServerSideProps`, i.e. uncached.
   [/^\/search(\/|$)/, NO_STORE],
+  // The newsletter pages: one per token, and the token is the reader's.
+  [/^\/newsletter\/(unsubscribe|issue)(\/|$)/, NO_STORE],
   // Server functions default to `no-store`: most carry a session. The content
   // loaders are the exception and say so themselves, by setting their own
   // `cache-control` (see `runContentQueries`), which the check above honours

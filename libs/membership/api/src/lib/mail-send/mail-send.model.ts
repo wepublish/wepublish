@@ -577,7 +577,7 @@ export class EmailQualityRefreshModel extends MailLogSyncModel {
 registerEnumType(EmailQualityEventSource, {
   name: 'EmailQualityEventSource',
   description:
-    'send: the provider refused the address when a mail was sent. webhook: the provider reported it. poll: asked of the provider or read from a newsletter audience. verification: an address verification service.',
+    'send: the provider refused the address when a mail was sent. webhook: the provider reported it. poll: asked of the provider or read from a newsletter audience. verification: an address verification service. newsletter: a reader followed a link of a newsletter sent over SMTP (a click or an unsubscribe).',
 });
 
 @ObjectType()

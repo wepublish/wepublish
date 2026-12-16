@@ -576,4 +576,188 @@ export const EditorStyles = styled.div`
   .report-note[data-kind='error']::before {
     content: '×';
   }
+
+  /* Channel and list in «Einstellungen», offered while SMTP is available. */
+  .settings-fieldset {
+    margin: 16px 0 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .settings-radio {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-right: 16px;
+    font-size: 14px;
+    color: #0e1116;
+  }
+
+  .settings-fieldset + .settings-label {
+    margin-top: 16px;
+  }
+
+  .settings-hint[data-kind='error'] {
+    color: #a12b2b;
+  }
+
+  /* The header's secondary actions: test send and send, left of Save. */
+  .editor-secondary {
+    font: inherit;
+    font-size: 14px;
+    line-height: 1;
+    margin-right: 8px;
+    padding: 10px 16px;
+    border: 1px solid #195a7d;
+    border-radius: 6px;
+    background: #fff;
+    color: #195a7d;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .editor-secondary:hover:not(:disabled) {
+    background: #f0faff;
+  }
+
+  .editor-secondary:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .editor-secondary[data-kind='danger'] {
+    border-color: #a12b2b;
+    color: #a12b2b;
+  }
+
+  /* The «Versand» plugin — see send-progress.tsx. */
+  .send-panel {
+    padding: 16px;
+  }
+
+  .send-status {
+    font-size: 12px;
+    font-weight: 600;
+    color: #195a7d;
+    white-space: nowrap;
+  }
+
+  .send-status[data-kind='sent'] {
+    color: #1a7f37;
+  }
+
+  .send-status[data-kind='paused'] {
+    color: #8a5300;
+  }
+
+  .send-status[data-kind='failed'],
+  .send-status[data-kind='error'] {
+    color: #a12b2b;
+  }
+
+  .send-status[data-kind='canceled'] {
+    color: #5c6870;
+  }
+
+  .send-alert {
+    margin: 0 0 12px;
+    padding: 10px 12px;
+    border-left: 3px solid #a12b2b;
+    border-radius: 4px;
+    background: #fdf0f0;
+    font-size: 13px;
+    color: #0e1116;
+  }
+
+  .send-alert p {
+    margin: 4px 0 0;
+  }
+
+  .send-error-text {
+    overflow-wrap: anywhere;
+  }
+
+  .send-facts {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 2px 12px;
+    margin: 0 0 12px;
+    font-size: 13px;
+  }
+
+  .send-facts dt {
+    color: #5c6870;
+  }
+
+  .send-facts dd {
+    margin: 0;
+    color: #0e1116;
+    overflow-wrap: anywhere;
+  }
+
+  .send-processed {
+    margin: 0 0 6px;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    color: #0e1116;
+  }
+
+  .send-note {
+    margin: 8px 0 0;
+    font-size: 13px;
+    color: #5c6870;
+  }
+
+  .send-report {
+    margin-bottom: 12px;
+  }
+
+  .send-note[data-kind='error'] {
+    color: #a12b2b;
+  }
+
+  .send-tiles {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin: 12px 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .send-tile {
+    display: flex;
+    flex-direction: column;
+    padding: 8px;
+    border: 1px solid #dcdcdc;
+    border-radius: 4px;
+    font-size: 12px;
+    line-height: 1.35;
+    color: #5c6870;
+  }
+
+  .send-tile strong {
+    font-size: 16px;
+    font-variant-numeric: tabular-nums;
+    color: #0e1116;
+  }
+
+  .send-tile[data-kind='failed'] strong {
+    color: #a12b2b;
+  }
+
+  .send-tile[data-kind='unknown'] strong {
+    color: #8a5300;
+  }
+
+  .send-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0 0 12px;
+  }
+
+  .send-actions .editor-secondary {
+    margin-right: 0;
+  }
 `;

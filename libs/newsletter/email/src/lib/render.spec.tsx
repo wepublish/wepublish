@@ -3,7 +3,12 @@ import { renderBlock } from './blocks';
 import { newIssueDocument } from './new-issue';
 import type { NewsletterDocument } from './document';
 import { renderParagraphs } from './inline';
-import { conditionTags, missingRequiredFooterTags } from './merge-tags';
+import { compileMerge, MergeTest } from './merge-engine';
+import {
+  conditionTags,
+  MergeCondition,
+  missingRequiredFooterTags,
+} from './merge-tags';
 import { renderNewsletter } from './render';
 import { documentText, htmlBytes, newsletterReport } from './report';
 
@@ -63,6 +68,64 @@ describe('conditionTags', () => {
       close: '*|END:INTERESTED|*',
     });
   });
+
+  it('names a list by its id, as INLIST spells it', () => {
+    const value = '0190f5a2-b3c4-4d5e-8f6a-7b8c9d0e1f2a';
+
+    expect(
+      conditionTags({ kind: 'list', field: '', operator: 'is', value })
+    ).toEqual({
+      open: '*|INLIST:0190F5A2B3C44D5E8F6A7B8C9D0E1F2A|*',
+      close: '*|END:INLIST|*',
+    });
+    expect(
+      conditionTags({ kind: 'list', field: '', operator: 'not', value })
+    ).toEqual({
+      open: '*|INLIST:0190F5A2B3C44D5E8F6A7B8C9D0E1F2A|**|ELSE:|*',
+      close: '*|END:INLIST|*',
+    });
+  });
+
+  it.each<[MergeCondition, MergeTest, boolean]>([
+    [
+      { field: 'FNAME', operator: 'not', value: 'Bob' },
+      { kind: 'compare', name: 'FNAME', operator: '!=', value: 'Bob' },
+      false,
+    ],
+    [
+      {
+        kind: 'interest',
+        field: 'Kundschaft',
+        operator: 'not',
+        value: 'Stamm',
+      },
+      { kind: 'interested', category: 'Kundschaft', group: 'Stamm' },
+      true,
+    ],
+    [
+      {
+        kind: 'list',
+        field: '',
+        operator: 'is',
+        value: '0190f5a2-b3c4-4d5e-8f6a-7b8c9d0e1f2a',
+      },
+      { kind: 'inList', listId: '0190F5A2B3C44D5E8F6A7B8C9D0E1F2A' },
+      false,
+    ],
+  ])(
+    'writes %j so that the interpreter reads it back',
+    (condition, test, inElse) => {
+      const html = renderToStaticMarkup(
+        renderBlock({ type: 'divider', condition }, 0)
+      );
+      const [block] = compileMerge(html, 'html').nodes;
+
+      expect(block).toMatchObject({ type: 'block', test });
+      expect(
+        block.type === 'block' && (inElse ? block.otherwise : block.then)
+      ).not.toEqual([]);
+    }
+  );
 
   it('is no condition while the value is still empty', () => {
     expect(

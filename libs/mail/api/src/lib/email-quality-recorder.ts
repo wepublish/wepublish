@@ -46,6 +46,20 @@ export interface EmailQualityRecorder {
     source: EmailQualityEventSource;
   }): Promise<void>;
 
+  /**
+   * Evidence about one user's address from a mail that went to that user
+   * alone, e.g. a newsletter delivery: a click, a refusal at send time, a
+   * relay webhook event or an unsubscribe. Other users with the same address
+   * get nothing.
+   */
+  recordUserSignals(props: {
+    userId: string;
+    /** The address the mail went to, which may differ from the current one. */
+    email: string;
+    signals: MailQualitySignal[];
+    source: EmailQualityEventSource;
+  }): Promise<void>;
+
   /** Re-derives the level, needed after the user's address changed. */
   recompute(userId: string): Promise<unknown>;
 }

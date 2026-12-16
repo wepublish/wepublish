@@ -38,4 +38,5 @@ export * from './teaserSelectAndEditPanel';
 export * from './teaserSelectPanel';
 export * from './userCheckPicker';
 export * from './userSubscriptionDeactivatePanel';
+export * from './useTabPanel';
 export * from './versionHistoryPanel';

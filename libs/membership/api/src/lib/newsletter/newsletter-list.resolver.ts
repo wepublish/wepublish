@@ -1,3 +1,4 @@
+import { Feature } from '@wepublish/features/api';
 import {
   Args,
   Int,
@@ -26,6 +27,7 @@ import { NewsletterListService } from './newsletter-list.service';
 import { NewsletterListMemberPlansDataloader } from './newsletter-list-member-plans.dataloader';
 
 @Resolver(() => NewsletterList)
+@Feature('newsletter-lists')
 export class NewsletterListResolver {
   constructor(
     private lists: NewsletterListService,

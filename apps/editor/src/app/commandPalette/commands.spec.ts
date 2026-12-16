@@ -65,6 +65,21 @@ describe('editor command registry', () => {
     expect(ids(['newsletter-editor'])).toContain('newsletter');
   });
 
+  it('hides the newsletter lists while their feature is off, as the sidebar does', () => {
+    const t = ((key: string) => key) as TFunction;
+    const i18n = { getFixedT: () => t } as unknown as I18n;
+    const ids = (features: string[]) =>
+      allowedCommands(
+        editorCommands(t, i18n),
+        undefined,
+        new Set(features)
+      ).map(({ id }) => id);
+    const lists = ['newsletterLists', 'createNewsletterList'];
+
+    lists.forEach(id => expect(ids([])).not.toContain(id));
+    expect(ids(['newsletter-lists'])).toEqual(expect.arrayContaining(lists));
+  });
+
   it('hides the video and audio libraries while their feature is off', () => {
     const t = ((key: string) => key) as TFunction;
     const i18n = { getFixedT: () => t } as unknown as I18n;

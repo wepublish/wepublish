@@ -102,4 +102,31 @@ describe('IntegrationList', () => {
     expect(screen.getByText('integrations.letterProvider')).toBeTruthy();
     expect(screen.getByText('integrations.pdfRenderer')).toBeTruthy();
   });
+
+  it('hides the newsletter sender while newsletter delivery over SMTP is off', () => {
+    renderList({ permissions: [CanGetMailProviderSettings.id] });
+
+    expect(
+      screen.queryByText('integrations.newsletterSender.title')
+    ).toBeNull();
+  });
+
+  it('offers the newsletter sender once the medium sends newsletters over SMTP', () => {
+    renderList({
+      permissions: [CanGetMailProviderSettings.id],
+      features: ['newsletter-smtp'],
+    });
+
+    expect(
+      screen.getByRole('heading', {
+        level: 2,
+        name: /integrations.newsletterSender.title/,
+      })
+    ).toBeInTheDocument();
+    expect(
+      screen
+        .getAllByRole('link', { name: 'edit' })
+        .map(link => link.getAttribute('href'))
+    ).toContain('/integrations/newsletter-sender');
+  });
 });

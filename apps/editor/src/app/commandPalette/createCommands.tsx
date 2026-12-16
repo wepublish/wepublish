@@ -17,6 +17,7 @@ import {
   CanCreateMailTemplates,
   CanCreateMemberPlan,
   CanCreateNavigation,
+  CanCreateNewsletterList,
   CanCreatePage,
   CanCreatePageTemplate,
   CanCreatePaymentMethod,
@@ -30,6 +31,7 @@ import {
   CanCreateUserRole,
   CanCreateVideo,
   CanUpdateGiftCodes,
+  CanUpdateMailchimpSyncSettings,
 } from '@wepublish/permissions';
 import {
   MdAccountCircle,
@@ -41,6 +43,7 @@ import {
   MdContentCopy,
   MdCountertops,
   MdCreditCard,
+  MdDataObject,
   MdDashboard,
   MdAudiotrack,
   MdDescription,
@@ -49,6 +52,7 @@ import {
   MdFactCheck,
   MdGroup,
   MdKey,
+  MdListAlt,
   MdLocationPin,
   MdMail,
   MdMoney,
@@ -250,6 +254,21 @@ export const CREATE_COMMANDS: CommandDefinition[] = [
     permissions: [CanCreateMailTemplates.id],
     feature: 'paper-letters',
     perform: ({ navigate }) => navigate('/letterlayouts/create'),
+  },
+  {
+    id: 'createNewsletterList',
+    titleKey: 'commandPalette.create.newsletterList',
+    icon: <MdListAlt />,
+    permissions: [CanCreateNewsletterList.id],
+    feature: 'newsletter-lists',
+    perform: ({ navigate }) => navigate('/newsletters/create'),
+  },
+  {
+    id: 'createMergeField',
+    titleKey: 'commandPalette.create.mergeField',
+    icon: <MdDataObject />,
+    permissions: [CanUpdateMailchimpSyncSettings.id],
+    perform: ({ navigate }) => navigate('/mergefields/create'),
   },
   {
     id: 'createMemberPlan',

@@ -1,70 +1,28 @@
-import { useUser } from '@wepublish/authentication/website';
-import { NewsletterListContainer } from '@wepublish/membership/website';
-import {
-  useConfirmNewsletterSubscriptionMutation,
-  useMyNewsletterListsQuery,
-} from '@wepublish/website/api';
-import { useWebsiteBuilder } from '@wepublish/website/builder';
 import { useRouter } from 'next/router';
-import { useEffect } from 'react';
-import { useTranslation } from 'react-i18next';
-import { ContentWrapper } from '@wepublish/content/website';
-import styled from '@emotion/styled';
 
-export const ProfileNewsletterWrapper = styled(ContentWrapper)`
-  gap: ${({ theme }) => theme.spacing(2)};
-`;
+import { ProfileNewsletter } from '../../../lib/components/profile/profile-newsletter';
 
-export function ProfileNewsletter({ className }: { className?: string }) {
-  const {
-    elements: { H4, Alert, Paragraph },
-  } = useWebsiteBuilder();
-  const { t } = useTranslation();
-  const { user } = useUser();
+/**
+ * `ProfileNewsletter` on the pages router: the double opt-in mail links to
+ * `/profile?jwt=…&confirmNewsletter=…`, and both go once the token was used.
+ */
+export function RoutedProfileNewsletter({ className }: { className?: string }) {
   const router = useRouter();
-  const { data } = useMyNewsletterListsQuery();
-  const [confirmNewsletter, { data: confirmData, error: confirmError }] =
-    useConfirmNewsletterSubscriptionMutation();
-
-  useEffect(() => {
-    const token = router.query.confirmNewsletter as string | undefined;
-
-    if (!token) {
-      return;
-    }
-
-    const { confirmNewsletter: _, jwt: __, ...query } = router.query;
-    const cleanUpUrl = () =>
-      router.replace({ pathname: '/profile', query }, undefined, {
-        shallow: true,
-      });
-
-    confirmNewsletter({ variables: { token } }).then(cleanUpUrl, cleanUpUrl);
-  }, [router.query.confirmNewsletter, confirmNewsletter, router]);
-
-  if (!data?.myNewsletterLists.length && !confirmData && !confirmError) {
-    return null;
-  }
+  const { confirmNewsletter } = router.query;
 
   return (
-    <ProfileNewsletterWrapper className={className}>
-      {confirmData && (
-        <Alert severity="success">{t('newsletter.confirmed')}</Alert>
-      )}
+    <ProfileNewsletter
+      className={className}
+      confirmToken={
+        typeof confirmNewsletter === 'string' ? confirmNewsletter : undefined
+      }
+      onConfirmTokenUsed={() => {
+        const { confirmNewsletter: _, jwt: __, ...query } = router.query;
 
-      {confirmError && <Alert severity="error">{confirmError.message}</Alert>}
-
-      {!!data?.myNewsletterLists.length && (
-        <>
-          <H4 component={'h1'}>{t('newsletter.title')}</H4>
-          <Paragraph>
-            {t('newsletter.intro')}
-            {user?.email &&
-              ` ${t('newsletter.recipient', { email: user.email })}`}
-          </Paragraph>
-          <NewsletterListContainer />
-        </>
-      )}
-    </ProfileNewsletterWrapper>
+        router.replace({ pathname: router.pathname, query }, undefined, {
+          shallow: true,
+        });
+      }}
+    />
   );
 }

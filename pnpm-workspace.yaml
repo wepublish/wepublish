@@ -25,6 +25,7 @@ allowBuilds:
   core-js: false
   core-js-pure: false
   cypress: false
+  msgpackr-extract: false
   protobufjs: false
 
 # Runtime dependencies of the deployed apps; apps/*/package.json and the root
@@ -40,6 +41,7 @@ catalog:
   '@mui/material': '^9.5.0'
   '@nestjs/apollo': '^14.0.3'
   '@nestjs/axios': '^12.0.1'
+  '@nestjs/bullmq': '^12.0.2'
   '@nestjs/cache-manager': '^12.0.1'
   '@nestjs/common': '^12.2.0'
   '@nestjs/config': '^12.0.1'
@@ -66,6 +68,7 @@ catalog:
   axios: '^1.20.0'
   bexio: '^3.8.1'
   body-parser: '^1.20.8'
+  bullmq: '^6.7.14'
   cache-manager: 7.2.9
   cors: '~2.8.6'
   cross-fetch: '^3.2.0'
@@ -83,7 +86,9 @@ catalog:
   graphql-type-json: '^0.3.2'
   graphql-upload: '^13.0.0'
   helmet: '^7.2.0'
+  html-to-text: '^10.0.1'
   i18n-iso-countries: '^7.14.0'
+  ioredis: '^5.11.1'
   jose: '^5.10.0'
   keyv: 5.6.0
   lib0: '^0.2.117'

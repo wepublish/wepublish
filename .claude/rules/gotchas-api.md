@@ -476,3 +476,47 @@ email address **itself** (`Session.emailConfirmedAt`; the account's
 - The website never redeems a code or confirms an address on a plain GET: mail
   scanners open every link. Both happen from the browser, on a click or in an
   effect.
+
+---
+
+### ⚠️ The newsletter send never sends a mail twice, and never leaves a row behind
+
+The SMTP channel (`libs/newsletter/api/src/lib/send/`, feature `newsletter-smtp`)
+holds four rules that look like over-engineering:
+
+- **A mail job retries only what the relay certainly did not take.**
+  `classifySmtpFailure` (`smtp-transport.ts`) decides from the reply and from
+  whether the message stream was read (`handedOver`): no reply once `DATA`
+  began is `unknown`, settled as such and never retried. Retrying it would send
+  the issue twice. `SmtpPool` exists only for that flag; nodemailer's own pool
+  does not expose it.
+- **Every status-dependent write locks the campaign row first**
+  (`SELECT … FOR SHARE/UPDATE`, list row before campaign row), and acts on the
+  status it reads. A mail job gives its row back the same way: `pending` while
+  `sending` or `paused`, `skipped`/`canceled` when cancelled. Without that a
+  cancelled campaign never gets its `finishedAt`. A throw inside `$transaction`
+  rolls the write back, so a refusal is returned as a marker and thrown after
+  the commit (`PrepareStale`).
+- **Any new way to send a list checks its `rampState` under the list lock**, as
+  `schedule` and the prepare job do.
+- **A hit (`/nl/o`, `/nl/c`) locks the campaign `FOR SHARE`, then the
+  delivery `FOR UPDATE`, before it reads the delivery's earlier events**
+  (`NewsletterTrackingService`). A scanner fetches every link at once; without
+  the lock no hit sees the others and the link-burst rule never fires
+  (pinned: "three different links arriving together"). The counters are
+  recomputed from the events after every hit, never incremented, because a
+  later honeypot hit reclassifies earlier ones.
+
+The relay webhook (`/newsletter-webhooks/:senderId?key=`) answers **429** to a
+failed write, unlike the mail webhook's 200: Brevo retries only a 429, and
+newsletters have no poll to fall back on. Every step is idempotent.
+
+The queue's Redis user may run only what BullMQ needs under its prefix
+(`docker/queue-redis/redis.conf`): never `Queue.getWorkers()` (`CLIENT LIST`),
+`KEYS` or `SCAN`. `NewsletterModule.register()` reads the environment when
+`app.module` is imported, so `app.module.boot.spec.ts` stubs
+`NEWSLETTER_QUEUE_REDIS_URL` in a `vi.hoisted` block.
+
+Pinned by the `newsletter-*.service.spec.ts` database specs and
+`smtp-transport.spec.ts` (a real `smtp-server` relay that refuses or drops the
+connection at every step).

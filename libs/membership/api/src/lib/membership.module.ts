@@ -12,6 +12,7 @@ import { EmailQualityModule } from './email-quality/email-quality.module';
 import { ActionMailModule } from './action-mail/action-mail.module';
 import { PaymentMethodChangeModule } from './payment-method-change/payment-method-change.module';
 import { NewsletterModule } from './newsletter/newsletter.module';
+import { MergeFieldsModule } from './merge-fields/merge-fields.module';
 
 @Module({
   imports: [
@@ -28,6 +29,7 @@ import { NewsletterModule } from './newsletter/newsletter.module';
     ActionMailModule,
     PaymentMethodChangeModule,
     NewsletterModule,
+    MergeFieldsModule,
   ],
 })
 export class MembershipModule {}

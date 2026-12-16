@@ -41,6 +41,16 @@ describe('profileRoute', () => {
       profileRoute().validateSearch.parse({ emailConfirmed: '1' })
     ).toMatchObject({ emailConfirmed: '1' });
   });
+
+  // The double opt-in mail of a newsletter list links here with its token.
+  it('keeps the token of a newsletter confirmation', () => {
+    expect(
+      profileRoute().validateSearch.parse({
+        jwt: 'login-jwt',
+        confirmNewsletter: 'confirm-token',
+      })
+    ).toEqual({ jwt: 'login-jwt', confirmNewsletter: 'confirm-token' });
+  });
 });
 
 // Mails sent before the confirmation moved to /confirm-email link to the

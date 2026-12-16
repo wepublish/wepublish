@@ -69,6 +69,18 @@ export const FEATURES = [
     stage: 'alpha',
   },
   {
+    key: 'newsletter-lists',
+    description:
+      'Newsletter lists: subscriber lists with double opt-in and auto-subscribe, the newsletter section of the website profile',
+    stage: 'alpha',
+  },
+  {
+    key: 'newsletter-smtp',
+    description:
+      'Newsletter delivery over SMTP: send issues to a newsletter list through the queue, with tracking and reports',
+    stage: 'alpha',
+  },
+  {
     key: 'gift-codes',
     description: 'Sell gift codes for member plans',
     stage: 'alpha',

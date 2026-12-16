@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { PaymentPeriodicity, PrismaClient } from '@prisma/client';
 import { MailContext } from '@wepublish/mail/api';
 import { MemberContext } from './member-context';
@@ -12,18 +13,18 @@ const subscription = {
 
 const invoice = { id: 'invoice-1', items: [] };
 
-const createContext = (autoSubscribe: jest.Mock) => {
+const createContext = (autoSubscribe: Mock) => {
   const prisma = {
     memberPlan: {
-      findUnique: jest.fn().mockResolvedValue({
+      findUnique: vi.fn().mockResolvedValue({
         id: 'plan-a',
         currency: 'CHF',
         maxCount: null,
       }),
     },
     subscription: {
-      count: jest.fn().mockResolvedValue(0),
-      create: jest.fn().mockResolvedValue(subscription),
+      count: vi.fn().mockResolvedValue(0),
+      create: vi.fn().mockResolvedValue(subscription),
     },
   };
 
@@ -34,12 +35,12 @@ const createContext = (autoSubscribe: jest.Mock) => {
     newsletter: { autoSubscribe },
   });
 
-  jest
-    .spyOn(context, 'renewSubscriptionForUser')
-    .mockResolvedValue(invoice as never);
-  jest
-    .spyOn(context, 'sendMailForSubscriptionEvent')
-    .mockResolvedValue(undefined as never);
+  vi.spyOn(context, 'renewSubscriptionForUser').mockResolvedValue(
+    invoice as never
+  );
+  vi.spyOn(context, 'sendMailForSubscriptionEvent').mockResolvedValue(
+    undefined as never
+  );
 
   return context;
 };
@@ -57,7 +58,7 @@ const subscriptionInput = {
 
 describe('MemberContext newsletter auto-subscribe', () => {
   it('adds the user to automatic newsletter lists when a subscription is created', async () => {
-    const autoSubscribe = jest.fn().mockResolvedValue(undefined);
+    const autoSubscribe = vi.fn().mockResolvedValue(undefined);
     const context = createContext(autoSubscribe);
 
     await context.createSubscription(subscriptionInput);
@@ -66,7 +67,7 @@ describe('MemberContext newsletter auto-subscribe', () => {
   });
 
   it('still creates the subscription when the newsletter auto-subscribe fails', async () => {
-    const autoSubscribe = jest.fn().mockRejectedValue(new Error('db down'));
+    const autoSubscribe = vi.fn().mockRejectedValue(new Error('db down'));
     const context = createContext(autoSubscribe);
 
     await expect(
@@ -75,7 +76,7 @@ describe('MemberContext newsletter auto-subscribe', () => {
   });
 
   it('adds the user to automatic newsletter lists when a subscription is imported', async () => {
-    const autoSubscribe = jest.fn().mockResolvedValue(undefined);
+    const autoSubscribe = vi.fn().mockResolvedValue(undefined);
     const context = createContext(autoSubscribe);
 
     await context.importSubscription({

@@ -50,6 +50,8 @@ export enum SettingName {
   PRINT_EXPORT_DEFAULTS = 'printExportDefaults',
   PRINT_BEXIO_KINDS = 'printBexioKinds',
   NEWSLETTER_DOUBLE_OPT_IN = 'newsletterDoubleOptIn',
+  NEWSLETTER_TRACK_OPENS = 'newsletterTrackOpens',
+  NEWSLETTER_TRACK_CLICKS = 'newsletterTrackClicks',
 }
 
 export type CreateSettingArgs<T> = Omit<Setting<T>, 'id'>;

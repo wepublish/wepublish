@@ -45,6 +45,8 @@ export const profileRoute = () => ({
     emailConfirmed: z.string().optional(),
     // Only in confirmation mails sent before /confirm-email existed.
     confirmEmailChange: z.string().optional(),
+    // The double opt-in mail of a newsletter list (`RoutedProfileNewsletter`).
+    confirmNewsletter: z.string().optional(),
   }),
   // Such a mail links here with the address to confirm. Its token confirms
   // that address and logs nobody in, so the page made for it takes over.

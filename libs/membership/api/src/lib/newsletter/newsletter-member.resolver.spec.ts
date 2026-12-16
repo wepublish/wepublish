@@ -3,6 +3,7 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { GraphQLModule } from '@nestjs/graphql';
 import { ApolloDriver, ApolloDriverConfig } from '@nestjs/apollo';
+import { FeaturesService } from '@wepublish/features/api';
 import { createMock, PartialMocked } from '@wepublish/testing';
 import { NewsletterMemberResolver } from './newsletter-member.resolver';
 import { NewsletterSubscriberService } from './newsletter-subscriber.service';
@@ -30,6 +31,7 @@ const myListFields = `
 
 describe('NewsletterMemberResolver', () => {
   let app: INestApplication;
+  const features = { isEnabled: vi.fn() };
   let subscribers: PartialMocked<NewsletterSubscriberService>;
 
   beforeAll(async () => {
@@ -47,12 +49,13 @@ describe('NewsletterMemberResolver', () => {
       ],
       providers: [
         NewsletterMemberResolver,
+        { provide: FeaturesService, useValue: features },
         { provide: NewsletterSubscriberService, useValue: subscribers },
       ],
     }).compile();
 
     app = module.createNestApplication();
-    await app.init();
+    await app.listen(0, '127.0.0.1');
   });
 
   afterAll(async () => {
@@ -60,7 +63,24 @@ describe('NewsletterMemberResolver', () => {
   });
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    features.isEnabled.mockResolvedValue(true);
+  });
+
+  it('refuses everything while the newsletter-lists feature is off', async () => {
+    features.isEnabled.mockResolvedValue(false);
+
+    const { body } = await request(app.getHttpServer())
+      .post('/')
+      .send({ query: `query { myNewsletterLists { id } }` });
+
+    expect(body.errors?.[0].message).toBe(
+      'Feature "newsletter-lists" is not enabled for this medium'
+    );
+    expect(features.isEnabled).toHaveBeenCalledWith('newsletter-lists');
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
   });
 
   test('myNewsletterLists returns the lists of the current user', async () => {

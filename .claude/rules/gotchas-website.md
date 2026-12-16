@@ -278,3 +278,15 @@ must be static asset imports and the proof is
 Only `ganzgraz` and `munotgloeggli` take `settingsTheme`; every other tenant's
 `createTheme: () => theme` ignores it deliberately, so wiring the prop
 elsewhere is a behaviour change, not a fix.
+
+---
+
+### ⚠️ Every tenant serves the two newsletter mail-link pages
+
+`/newsletter/unsubscribe/:token` and `/newsletter/issue/:token` are linked from
+every newsletter mail sent over SMTP, in every tenant, whether the medium
+sends any yet or not: the API builds the links from `WEBSITE_URL`. A tenant
+without them shows readers a 404 where they unsubscribe. A new tenant gets
+them with its other shared pages (`createNewsletter*Page` on Next,
+`newsletter*Route` on TanStack), and both are `no-store`: a token page must
+never be cached. Pinned by `libs/utils/website/src/next/tenant-routes.spec.ts`.

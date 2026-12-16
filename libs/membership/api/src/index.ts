@@ -29,6 +29,12 @@ export * from './lib/invoice/has-invoice/has-invoice.model';
 export * from './lib/mailchimp-sync/mailchimp-sync.module';
 export * from './lib/mailchimp-sync/mailchimp-sync.service';
 
+export * from './lib/merge-fields/merge-context';
+export * from './lib/merge-fields/merge-field-evaluator';
+export * from './lib/merge-fields/merge-fields.module';
+export * from './lib/merge-fields/newsletter-merge-field.service';
+export * from './lib/newsletter/newsletter-eligibility';
+
 export * from './lib/email-quality/email-quality.config';
 export * from './lib/email-quality/evaluate-email-quality';
 export * from './lib/email-quality/email-quality.module';

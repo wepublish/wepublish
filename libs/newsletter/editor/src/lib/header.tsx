@@ -9,6 +9,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MdArrowBack } from 'react-icons/md';
 import { Link } from 'react-router-dom';
+import type { Delivery } from './settings';
 import { snapshotOf } from './settings';
 
 /**
@@ -48,6 +49,9 @@ export function EditorHeader({ children }: { children: ReactNode }) {
  * a draft opened from an issue edited since would show the older text as if it
  * were current. It is a plain link and does not save, so the browser opens it
  * as the click it is rather than as a pop-up after a request.
+ *
+ * An issue sent over SMTP (`smtp`) has no Mailchimp draft: save only writes,
+ * and the hint says saved or not.
  */
 export function Actions({
   title,
@@ -57,6 +61,8 @@ export function Actions({
   editUrl,
   status,
   failed,
+  delivery = null,
+  smtp = false,
 }: {
   title: string;
   save: (data: Data) => Promise<void> | void;
@@ -65,6 +71,8 @@ export function Actions({
   editUrl: string | null | undefined;
   status: string;
   failed: boolean;
+  delivery?: Delivery | null;
+  smtp?: boolean;
 }) {
   const { t } = useTranslation();
   const { appState } = usePuck();
@@ -72,9 +80,9 @@ export function Actions({
 
   // Serialising on every render is affordable — a whole issue is a few
   // kilobytes of JSON — and it is the only way to keep the hint honest.
-  const current = snapshotOf(title, appState.data);
+  const current = snapshotOf(title, appState.data, delivery);
   const dirty = current !== saved;
-  const inSync = synced !== null && synced === current;
+  const inSync = smtp ? !dirty : synced !== null && synced === current;
 
   const run = async () => {
     setBusy(true);
@@ -90,6 +98,7 @@ export function Actions({
   // rejection has to be readable even though the document is unchanged.
   const hint =
     dirty ? t('newsletter.editor.notSaved')
+    : smtp ? t('newsletter.editor.saved')
     : inSync ? t('newsletter.editor.pushed')
     : t('newsletter.editor.notPushed');
 
@@ -117,7 +126,7 @@ export function Actions({
       >
         {busy ? t('newsletter.editor.saving') : t('newsletter.editor.save')}
       </button>
-      {inSync && editUrl && !busy ?
+      {!smtp && inSync && editUrl && !busy ?
         <a
           className="editor-view"
           href={editUrl}

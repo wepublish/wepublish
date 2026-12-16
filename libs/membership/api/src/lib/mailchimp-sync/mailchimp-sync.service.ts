@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { PrismaClient, SettingSyncProvider } from '@prisma/client';
 import mailchimp from '@mailchimp/mailchimp_marketing';
 import { createHash } from 'crypto';
-import { isWithinInterval, subDays } from 'date-fns';
+import { subDays } from 'date-fns';
 import { SyncProviderSettingsService } from '@wepublish/settings/api';
 import {
   CLICK_TRACKING_EXTENSION_TYPE,
@@ -16,33 +16,17 @@ import {
   MailchimpCampaignClicksService,
 } from './mailchimp-campaign-clicks';
 import { describeMailchimpError } from '@wepublish/mail/api';
-
-interface SubscriptionLite {
-  id: string;
-  paidUntil: Date | null;
-  startsAt: Date;
-  autoRenew: boolean;
-  memberPlan: {
-    slug: string;
-  };
-  paymentMethod: {
-    slug: string;
-  };
-  deactivation: { id: string } | null;
-  replacesSubscriptionID: string | null;
-}
-
-interface UserAndSubscriptions {
-  user: {
-    id: string;
-    email: string;
-    firstName: string | null;
-    name: string;
-  };
-  subscriptions: SubscriptionLite[];
-  currentSubscription?: SubscriptionLite;
-  lastSubscription?: SubscriptionLite;
-}
+import {
+  loadMergeContexts,
+  MergeContext,
+  MergeSubscription,
+} from '../merge-fields/merge-context';
+import {
+  evaluateMergeField,
+  GRACE_PERIOD_MS,
+  isSubscriptionActive,
+  SYNC_MERGE_OPTIONS,
+} from '../merge-fields/merge-field-evaluator';
 
 // Window in which a new subscription still counts as "genuinely new" for
 // the purpose of flipping a Mailchimp interest group to true. Outside this
@@ -54,12 +38,6 @@ const NEW_SUBSCRIPTION_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
 // an independent re-subscription. If the gap exceeds this, the new sub is
 // treated as genuinely new even though an old expired auto-renew sub exists.
 const RENEWAL_PROXIMITY_MS = 30 * 24 * 60 * 60 * 1000;
-
-// Maximum time a subscription whose paidUntil has elapsed is still
-// considered to be in a grace / renewal-in-progress period. Once
-// this window expires the subscription is treated as definitively
-// ended even if autoRenew is still true and no deactivation exists.
-const GRACE_PERIOD_MS = 45 * 24 * 60 * 60 * 1000;
 
 interface MergeFieldMapping {
   tag: string;
@@ -232,8 +210,13 @@ export class MailchimpSyncService {
 
     this.configureMailchimpClient(config);
 
-    const mergeFieldMappings = (config.mailchimp_mergeFieldMappings ??
-      []) as unknown as MergeFieldMapping[];
+    // The medium's merge-field definitions, shared with the newsletter. The
+    // config's own mailchimp_mergeFieldMappings is no longer read.
+    const mergeFieldMappings: MergeFieldMapping[] =
+      await this.prisma.newsletterMergeField.findMany({
+        orderBy: { position: 'asc' },
+        select: { tag: true, expression: true },
+      });
     const interestGroupMappings = (config.mailchimp_interestGroupMappings ??
       []) as unknown as InterestGroupMapping[];
     const defaultInterestGroupIds = (config.mailchimp_defaultInterestGroupIds ??
@@ -362,9 +345,10 @@ export class MailchimpSyncService {
 
       const mergeFields: Record<string, string> = {};
       for (const mapping of mergeFieldMappings) {
-        const value = this.evaluateMergeFieldExpression(
+        const value = evaluateMergeField(
           mapping.expression,
-          userWithSub
+          userWithSub,
+          SYNC_MERGE_OPTIONS
         );
         if (value !== '') {
           mergeFields[mapping.tag] = value;
@@ -616,76 +600,8 @@ export class MailchimpSyncService {
     }
   }
 
-  private async getUsersWithSubscriptions(): Promise<UserAndSubscriptions[]> {
-    const users = await this.prisma.user.findMany({
-      where: { active: true },
-      select: {
-        id: true,
-        email: true,
-        firstName: true,
-        name: true,
-      },
-    });
-
-    const subscriptions = await this.prisma.subscription.findMany({
-      where: {
-        confirmed: true,
-      },
-      select: {
-        id: true,
-        userID: true,
-        paidUntil: true,
-        startsAt: true,
-        autoRenew: true,
-        memberPlan: {
-          select: { slug: true },
-        },
-        paymentMethod: {
-          select: { slug: true },
-        },
-        deactivation: {
-          select: { id: true },
-        },
-        replacesSubscriptionID: true,
-      },
-    });
-
-    const subsByUser = new Map<string, typeof subscriptions>();
-    for (const sub of subscriptions) {
-      const existing = subsByUser.get(sub.userID) ?? [];
-      existing.push(sub);
-      subsByUser.set(sub.userID, existing);
-    }
-
-    return users.map(user => {
-      const userSubs = subsByUser.get(user.id) ?? [];
-
-      // currentSubscription = any subscription without a deactivation record.
-      // paidUntil in the past is fine (grace period / pending renewal) — the
-      // subscription is considered active until it's formally deactivated.
-      const currentSubscription = userSubs
-        .filter(
-          s => !s.deactivation || (s.paidUntil && s.paidUntil > new Date())
-        )
-        .sort(
-          (a, b) =>
-            (b.paidUntil?.getTime() ?? 0) - (a.paidUntil?.getTime() ?? 0)
-        )[0];
-
-      // lastSubscription and subscriptions include deactivated subs so
-      // expressions like active_abo (-1) and retarget:days flag churned
-      // users, not just those in a silent grace period.
-      const lastSubscription = [...userSubs].sort(
-        (a, b) => (b.paidUntil?.getTime() ?? 0) - (a.paidUntil?.getTime() ?? 0)
-      )[0];
-
-      return {
-        user,
-        subscriptions: userSubs,
-        currentSubscription,
-        lastSubscription,
-      };
-    });
+  private async getUsersWithSubscriptions(): Promise<MergeContext[]> {
+    return [...(await loadMergeContexts(this.prisma)).values()];
   }
 
   /** What the audience and its recent campaigns say about the addresses. */
@@ -835,158 +751,6 @@ export class MailchimpSyncService {
   }
 
   /**
-   * Evaluate a merge field expression against user/subscription data.
-   *
-   * Supports pipe `|` as OR: first non-empty result wins.
-   * E.g. "slug:contains:firmen-abo|slug:contains:gonner"
-   *
-   * Single expression formats:
-   * - "user.firstName" / "user.name" / "user.id" - direct user field access
-   * - "slug:contains:value" / "slug:contains_any:v1,v2" / "slug:equals:value"
-   *     "1" if current subscription plan slug matches, "-1" if only past
-   *     subscriptions match, "" if no matching sub ever.
-   * - "active_abo" - "1" if active, "-1" if past subscriptions, "" if none
-   * - "active_abo_with_payment:method_slug:days" - like active_abo but also returns "1"
-   *     if last subscription has given payment method and paidUntil within N days
-   * - "retarget:days" - "1" if last subscription paidUntil within N days,
-   *     "-1" if currently subscribed but was previously retargetable or if the
-   *     retarget window has elapsed, "" if no subscription ever
-   * - "static:value" - always returns the given value
-   */
-  private evaluateMergeFieldExpression(
-    expression: string,
-    data: UserAndSubscriptions
-  ): string {
-    // Support OR via pipe separator
-    if (expression.includes('|')) {
-      for (const subExpr of expression.split('|')) {
-        const result = this.evaluateSingleMergeField(subExpr.trim(), data);
-        if (result !== '') return result;
-      }
-      return '';
-    }
-
-    return this.evaluateSingleMergeField(expression, data);
-  }
-
-  private evaluateSingleMergeField(
-    expression: string,
-    data: UserAndSubscriptions
-  ): string {
-    const parts = expression.split(':');
-    const type = parts[0];
-
-    // Temporary: exclude donation slugs from active_abo and retarget
-    if (type === 'active_abo' || type === 'retarget') {
-      const excludedSlugs = ['spende-gastro-brief', 'spende-stadtratbrief'];
-      const subscriptions = data.subscriptions.filter(
-        s => !excludedSlugs.includes(s.memberPlan.slug)
-      );
-      const byPaidUntilDesc = [...subscriptions].sort(
-        (a, b) => (b.paidUntil?.getTime() ?? 0) - (a.paidUntil?.getTime() ?? 0)
-      );
-      data = {
-        ...data,
-        subscriptions,
-        currentSubscription: byPaidUntilDesc.find(
-          s => !s.deactivation || (s.paidUntil && s.paidUntil > new Date())
-        ),
-        lastSubscription: byPaidUntilDesc[0],
-      };
-    }
-
-    switch (type) {
-      case 'user.firstName':
-        return (data.user.firstName || 'Unbekannt').trim();
-
-      case 'user.name':
-        return (data.user.name || 'Unbekannt').trim();
-
-      case 'user.id':
-        return data.user.id;
-
-      case 'slug': {
-        const op = parts[1];
-        const value = parts.slice(2).join(':');
-
-        const matches = (slug: string | undefined): boolean => {
-          if (!slug) return false;
-          if (op === 'equals') return slug === value;
-          if (op === 'contains') return slug.includes(value);
-          if (op === 'contains_any') {
-            return value.split(',').some(v => slug.includes(v.trim()));
-          }
-          return false;
-        };
-
-        const now = new Date();
-        const matchingSubs = data.subscriptions.filter(s =>
-          matches(s.memberPlan.slug)
-        );
-        if (matchingSubs.some(s => this.isSubscriptionActive(s, now))) {
-          return '1';
-        }
-        if (matchingSubs.length > 0) {
-          return '-1';
-        }
-        return '';
-      }
-
-      case 'active_abo': {
-        if (data.currentSubscription) return '1';
-        if (data.subscriptions.length > 0) return '-1';
-        return '';
-      }
-
-      case 'active_abo_with_payment': {
-        // active_abo_with_payment:bexio:30
-        // Returns "1" if active, or if last sub has matching payment method
-        // and paidUntil is within N days. Otherwise "-1" if any subs, "" if none.
-        const paymentSlug = parts[1];
-        const days = parseInt(parts[2] ?? '30', 10);
-
-        if (data.currentSubscription) return '1';
-        if (
-          paymentSlug &&
-          data.lastSubscription?.paymentMethod.slug === paymentSlug &&
-          data.lastSubscription?.paidUntil &&
-          this.isWithinLastXDays(data.lastSubscription.paidUntil, days)
-        ) {
-          return '1';
-        }
-        if (data.subscriptions.length > 0) return '-1';
-        return '';
-      }
-
-      case 'retarget': {
-        const days = parseInt(parts[1] ?? '45', 10);
-        if (data.currentSubscription) {
-          const hasPastSubscriptions = data.subscriptions.some(
-            s => s !== data.currentSubscription
-          );
-          return hasPastSubscriptions ? '-1' : '';
-        }
-        if (
-          data.lastSubscription?.paidUntil &&
-          this.isWithinLastXDays(data.lastSubscription.paidUntil, days)
-        ) {
-          return '1';
-        }
-        if (data.subscriptions.length > 0) {
-          return '-1';
-        }
-        return '';
-      }
-
-      case 'static':
-        return parts.slice(1).join(':');
-
-      default:
-        return '';
-    }
-  }
-
-  /**
    * Check whether a single subscription matches an interest group expression.
    * Supported formats:
    * - "slug:equals:value"
@@ -995,7 +759,7 @@ export class MailchimpSyncService {
    */
   private subscriptionMatchesInterestExpression(
     expression: string,
-    subscription: SubscriptionLite
+    subscription: MergeSubscription
   ): boolean {
     const parts = expression.split(':');
     if (parts[0] !== 'slug') return false;
@@ -1014,7 +778,7 @@ export class MailchimpSyncService {
 
   private determineInterestValue(
     mapping: InterestGroupMapping,
-    subscriptions: SubscriptionLite[],
+    subscriptions: MergeSubscription[],
     currentValue: boolean
   ): boolean {
     const now = new Date();
@@ -1025,7 +789,7 @@ export class MailchimpSyncService {
     if (matchingSubs.length === 0) return currentValue;
 
     const activeSubs = matchingSubs.filter(sub =>
-      this.isSubscriptionActive(sub, now)
+      isSubscriptionActive(sub, now)
     );
     const hasActive = activeSubs.length > 0;
 
@@ -1056,17 +820,9 @@ export class MailchimpSyncService {
     return currentValue;
   }
 
-  private isSubscriptionActive(sub: SubscriptionLite, now: Date): boolean {
-    if (sub.deactivation && (!sub.paidUntil || sub.paidUntil <= now))
-      return false;
-    if (!sub.paidUntil) return true;
-    if (sub.paidUntil > now) return true;
-    return now.getTime() - sub.paidUntil.getTime() <= GRACE_PERIOD_MS;
-  }
-
   private isRenewal(
-    sub: SubscriptionLite,
-    matchingSubs: SubscriptionLite[],
+    sub: MergeSubscription,
+    matchingSubs: MergeSubscription[],
     now: Date
   ): boolean {
     if (sub.replacesSubscriptionID) {
@@ -1088,7 +844,7 @@ export class MailchimpSyncService {
   }
 
   private isDefinitivelyEnded(
-    subscriptions: SubscriptionLite[],
+    subscriptions: MergeSubscription[],
     now: Date
   ): boolean {
     return subscriptions.some(sub => {
@@ -1102,17 +858,6 @@ export class MailchimpSyncService {
         (paidUntilElapsed && !withinGracePeriod)
       );
     });
-  }
-
-  private isWithinLastXDays(date: Date, days: number): boolean {
-    try {
-      return isWithinInterval(date, {
-        start: subDays(new Date(), days),
-        end: new Date(),
-      });
-    } catch {
-      return false;
-    }
   }
 
   /**

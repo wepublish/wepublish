@@ -91,7 +91,11 @@ export type BuilderInvoiceListProps = Pick<
 };
 
 export type BuilderNewsletterListProps = Pick<
-  QueryResult<MyNewsletterListsQuery>,
+  useQuery.Result<
+    MyNewsletterListsQuery,
+    OperationVariables,
+    'complete' | 'empty'
+  >,
   'data' | 'loading' | 'error'
 > & {
   className?: string;

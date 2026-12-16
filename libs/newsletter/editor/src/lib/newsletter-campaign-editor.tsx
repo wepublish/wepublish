@@ -6,18 +6,25 @@
  * edits and an autosave would turn every one of them into a write, a render and
  * a query and a Mailchimp sync. Saving syncs the issue into its Mailchimp
  * draft as well, so the two never hold different versions.
+ *
+ * With the SMTP channel available (`useNewsletterSmtp`), the issue also carries
+ * a channel and a list. An issue sent over SMTP is only written on save — it has
+ * no Mailchimp draft — and gets the send actions and the «Versand» tab.
  */
-import { useMutation } from '@apollo/client/react';
+import { useMutation, useQuery } from '@apollo/client/react';
 import { Puck } from '@puckeditor/core';
 import type { Data } from '@puckeditor/core';
 import '@puckeditor/core/puck.css';
 import {
   getApiClientV2,
+  NewsletterCampaignChannel,
   NewsletterCampaignDocument,
+  NewsletterCampaignSendStateDocument,
   NewsletterCampaignQuery,
   NewsletterCampaignQueryVariables,
   NewsletterCampaignReportDocument,
   NewsletterCampaignReportQuery,
+  NewsletterListsDocument,
   PublishNewsletterCampaignDocument,
   PublishNewsletterCampaignMutation,
   UpdateNewsletterCampaignDocument,
@@ -25,6 +32,7 @@ import {
 import { articleIdsIn, NewsletterDocument } from '@wepublish/newsletter/email';
 import {
   createCheckedPermissionComponent,
+  humanizeError,
   PermissionControl,
 } from '@wepublish/ui/editor';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -38,8 +46,13 @@ import { Actions, EditorHeader } from './header';
 import { rememberImages } from './images';
 import type { ReportState } from './report';
 import { EMPTY_REPORT, ReportContext } from './report';
+import { pollIntervalOf } from './send';
+import { SendActions } from './send-actions';
+import { SendContext } from './send-progress';
+import type { Delivery } from './settings';
 import { SettingsContext, snapshotOf } from './settings';
 import { INITIAL_PLUGIN, sidebarPlugins } from './sidebar';
+import { useNewsletterSmtp } from './use-newsletter-smtp';
 
 type Campaign = NewsletterCampaignQuery['newsletterCampaign'];
 type DraftCampaign =
@@ -54,6 +67,8 @@ function NewsletterCampaignEditor() {
   const [title, setTitle] = useState('');
   const [data, setData] = useState<Data | null>(null);
   const [articles, setArticles] = useState<ArticleChoice[]>([]);
+  const [channel, setChannel] = useState(NewsletterCampaignChannel.Mailchimp);
+  const [listId, setListId] = useState<string | null>(null);
   const [status, setStatus] = useState(t('newsletter.editor.loading'));
   const [failed, setFailed] = useState(false);
   const [draft, setDraft] = useState<DraftCampaign | null>(null);
@@ -71,9 +86,87 @@ function NewsletterCampaignEditor() {
   // labelled with the newer document.
   const measurement = useRef(0);
 
-  const plugins = useMemo(() => sidebarPlugins(t), [t]);
+  const smtp = useNewsletterSmtp();
+  const smtpIssue =
+    smtp && campaign?.channel === NewsletterCampaignChannel.Smtp;
 
-  const settings = useMemo(() => ({ title, setTitle }), [title]);
+  const lists = useQuery(NewsletterListsDocument, { skip: !smtp });
+  const sendQuery = useQuery(NewsletterCampaignSendStateDocument, {
+    variables: { id },
+    skip: !smtp,
+  });
+  const sendState = sendQuery.data?.newsletterCampaign ?? null;
+  const sendStatus = sendState?.sendStatus ?? null;
+  const scheduledAt = sendState?.scheduledAt ?? null;
+  const { startPolling, stopPolling } = sendQuery;
+
+  // Often while the send moves, rarely while it waits for its time, not at all
+  // once nothing moves by itself.
+  useEffect(() => {
+    const interval = smtp ? pollIntervalOf(sendStatus, scheduledAt) : 0;
+
+    if (interval) {
+      startPolling(interval);
+    } else {
+      stopPolling();
+    }
+
+    return () => stopPolling();
+  }, [smtp, sendStatus, scheduledAt, startPolling, stopPolling]);
+
+  const plugins = useMemo(
+    () => sidebarPlugins(t, { send: smtpIssue }),
+    [t, smtpIssue]
+  );
+
+  const deliveryValue = useMemo<Delivery>(
+    () => ({ channel, listId }),
+    [channel, listId]
+  );
+
+  const listOptions = lists.data?.newsletterLists;
+  const listsError = lists.error ? humanizeError(lists.error) : '';
+  // The API refuses a switch once the issue was scheduled or reached Mailchimp.
+  const channelLocked =
+    !!sendStatus ||
+    !!campaign?.mailchimpCampaignId ||
+    synced !== null ||
+    draft !== null;
+
+  const settings = useMemo(
+    () => ({
+      title,
+      setTitle,
+      delivery:
+        smtp ?
+          {
+            channel,
+            setChannel,
+            listId,
+            setListId,
+            lists: listOptions ?? [],
+            listsError,
+            channelLocked,
+          }
+        : null,
+    }),
+    [title, smtp, channel, listId, listOptions, listsError, channelLocked]
+  );
+
+  const listName = listOptions?.find(list => list.id === listId)?.name ?? null;
+
+  const sendContext = useMemo(
+    () => ({ campaignId: id, listName, state: sendState }),
+    [id, listName, sendState]
+  );
+
+  const report = useMemo(
+    () => ({
+      ...reportState,
+      smtp: smtp && channel === NewsletterCampaignChannel.Smtp,
+    }),
+    [reportState, smtp, channel]
+  );
 
   // Rebuilt from the cached article list when the language changes, without
   // touching the campaign document — `t` must not trigger the load effect below.
@@ -144,6 +237,8 @@ function NewsletterCampaignEditor() {
         setArticles(loadedArticles);
         setCampaign(loaded);
         setTitle(loaded.title);
+        setChannel(loaded.channel);
+        setListId(loaded.listId);
 
         const initial = toPuckData(document);
 
@@ -151,7 +246,12 @@ function NewsletterCampaignEditor() {
         // The baseline goes through `fromPuckData` like a save would, so the
         // round trip's own normalisation does not make a freshly opened issue
         // look edited.
-        setSaved(snapshotOf(loaded.title, initial));
+        setSaved(
+          snapshotOf(loaded.title, initial, {
+            channel: loaded.channel,
+            listId: loaded.listId,
+          })
+        );
         setStatus('');
         void measure(JSON.stringify(fromPuckData(initial)));
       })
@@ -162,13 +262,14 @@ function NewsletterCampaignEditor() {
   }, [id, measure]);
 
   /**
-   * Write the current title and document. Returns the saved snapshot so `save`
-   * can chain onto it: publishing renders the *stored* issue, so what Mailchimp
-   * receives is whatever this wrote, never what the editor happens to be
-   * showing.
+   * Write the current title and document — and channel and list, while SMTP is
+   * offered; otherwise the API keeps them. Returns the saved snapshot and the
+   * stored channel so `save` can chain onto it: publishing renders the *stored*
+   * issue, so what Mailchimp receives is whatever this wrote, never what the
+   * editor happens to be showing.
    */
   const write = useCallback(
-    async (next: Data): Promise<string | null> => {
+    async (next: Data): Promise<{ snapshot: string; smtp: boolean } | null> => {
       const document = fromPuckData(next);
 
       setStatus(t('newsletter.editor.saving'));
@@ -176,19 +277,37 @@ function NewsletterCampaignEditor() {
 
       try {
         const { data: result } = await updateCampaign({
-          variables: { id, title, document },
+          variables: {
+            id,
+            title,
+            document,
+            ...(smtp ? { channel, listId } : {}),
+          },
         });
+        const updated = result?.updateNewsletterCampaign;
         // The server keeps the old title when given a blank one, so the stored
         // title is the one to show and to compare against.
-        const stored = result?.updateNewsletterCampaign.title ?? title;
-        const snapshot = snapshotOf(stored, next);
+        const stored = updated?.title ?? title;
+        const delivery = {
+          channel: updated?.channel ?? channel,
+          listId: updated ? updated.listId : listId,
+        };
+        const snapshot = snapshotOf(stored, next, delivery);
 
         setTitle(stored);
+        setChannel(delivery.channel);
+        setListId(delivery.listId);
+        setCampaign(current =>
+          current && updated ? { ...current, ...updated } : current
+        );
         setSaved(snapshot);
         setStatus(t('newsletter.editor.savedAt', { time: time() }));
         void measure(JSON.stringify(document));
 
-        return snapshot;
+        return {
+          snapshot,
+          smtp: delivery.channel === NewsletterCampaignChannel.Smtp,
+        };
       } catch (cause) {
         // The server validates the document; a rejection names what is wrong.
         setStatus((cause as Error).message);
@@ -197,7 +316,7 @@ function NewsletterCampaignEditor() {
         return null;
       }
     },
-    [id, measure, t, title, updateCampaign]
+    [id, measure, t, title, updateCampaign, smtp, channel, listId]
   );
 
   /**
@@ -207,15 +326,19 @@ function NewsletterCampaignEditor() {
    *
    * A refused sync — an article gone, a footer tag missing, no Mailchimp set up —
    * leaves the save standing, and the status says the two apart.
+   *
+   * An issue sent over SMTP has no Mailchimp draft: the write is the save.
    */
   const save = useCallback(
     async (next: Data) => {
       const document = JSON.stringify(fromPuckData(next));
-      const snapshot = await write(next);
+      const written = await write(next);
 
-      if (snapshot === null) {
+      if (written === null || written.smtp) {
         return;
       }
+
+      const { snapshot } = written;
 
       setStatus(t('newsletter.editor.publishing'));
       setFailed(false);
@@ -273,55 +396,91 @@ function NewsletterCampaignEditor() {
   }
 
   const editUrl = draft?.editUrl ?? campaign.mailchimpEditUrl;
+  const smtpChannel = channel === NewsletterCampaignChannel.Smtp;
 
   return (
     <EditorStyles>
-      <ReportContext.Provider value={reportState}>
+      <ReportContext.Provider value={report}>
         <SettingsContext.Provider value={settings}>
-          <Puck
-            config={config}
-            data={data}
-            onPublish={save}
-            headerTitle={title}
-            plugins={plugins}
-            ui={{ plugin: { current: INITIAL_PLUGIN } }}
-            overrides={{
-              header: EditorHeader,
-              // Puck's own «Publish» button is deliberately not rendered: saving
-              // and syncing are one action, and `Actions` carries it.
-              headerActions: () => (
-                <>
-                  <Link
-                    className="editor-link"
-                    to={`/newsletter/preview/${id}`}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    {t('newsletter.editor.preview')}
-                  </Link>
-                  <PermissionControl
-                    qualifyingPermissions={['CAN_UPDATE_NEWSLETTER_CAMPAIGN']}
-                  >
-                    <PermissionControl
-                      qualifyingPermissions={[
-                        'CAN_PUBLISH_NEWSLETTER_CAMPAIGN',
-                      ]}
+          <SendContext.Provider value={sendContext}>
+            <Puck
+              config={config}
+              data={data}
+              onPublish={save}
+              headerTitle={title}
+              plugins={plugins}
+              ui={{ plugin: { current: INITIAL_PLUGIN } }}
+              overrides={{
+                header: EditorHeader,
+                // Puck's own «Publish» button is deliberately not rendered: saving
+                // and syncing are one action, and `Actions` carries it.
+                headerActions: () => (
+                  <>
+                    <Link
+                      className="editor-link"
+                      to={`/newsletter/preview/${id}`}
+                      target="_blank"
+                      rel="noreferrer"
                     >
-                      <Actions
-                        title={title}
-                        save={save}
-                        saved={saved}
-                        synced={synced}
-                        editUrl={editUrl}
-                        status={status}
-                        failed={failed}
-                      />
+                      {t('newsletter.editor.preview')}
+                    </Link>
+                    {smtpIssue && (
+                      <PermissionControl
+                        qualifyingPermissions={['CAN_SEND_NEWSLETTER_CAMPAIGN']}
+                      >
+                        <SendActions
+                          campaignId={id}
+                          title={title}
+                          saved={saved}
+                          delivery={deliveryValue}
+                          listName={listName}
+                          sendState={sendState}
+                          onScheduled={scheduledData =>
+                            setSaved(
+                              snapshotOf(title, scheduledData, deliveryValue)
+                            )
+                          }
+                        />
+                      </PermissionControl>
+                    )}
+                    <PermissionControl
+                      qualifyingPermissions={['CAN_UPDATE_NEWSLETTER_CAMPAIGN']}
+                    >
+                      {smtpChannel ?
+                        <Actions
+                          title={title}
+                          save={save}
+                          saved={saved}
+                          synced={synced}
+                          editUrl={editUrl}
+                          status={status}
+                          failed={failed}
+                          delivery={deliveryValue}
+                          smtp
+                        />
+                      : <PermissionControl
+                          qualifyingPermissions={[
+                            'CAN_PUBLISH_NEWSLETTER_CAMPAIGN',
+                          ]}
+                        >
+                          <Actions
+                            title={title}
+                            save={save}
+                            saved={saved}
+                            synced={synced}
+                            editUrl={editUrl}
+                            status={status}
+                            failed={failed}
+                            delivery={deliveryValue}
+                          />
+                        </PermissionControl>
+                      }
                     </PermissionControl>
-                  </PermissionControl>
-                </>
-              ),
-            }}
-          />
+                  </>
+                ),
+              }}
+            />
+          </SendContext.Provider>
         </SettingsContext.Provider>
       </ReportContext.Provider>
     </EditorStyles>

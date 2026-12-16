@@ -9,6 +9,8 @@ import { NewsletterCampaignStatus } from '@prisma/client';
 import { FeaturesService } from '@wepublish/features/api';
 import { ImageDataloaderService } from '@wepublish/image/api';
 import type { NewsletterDocument } from '@wepublish/newsletter/email';
+import { CanGetNewsletterCampaigns, CanGetUser } from '@wepublish/permissions';
+import { PERMISSIONS_METADATA_KEY } from '@wepublish/permissions/api';
 import { createMock, PartialMocked } from '@wepublish/testing';
 import request from 'supertest';
 import { NewsletterCampaignResolver } from './newsletter-campaign.resolver';
@@ -136,11 +138,25 @@ describe('NewsletterCampaignResolver', () => {
     );
 
     expect(body.errors).toBeUndefined();
-    expect(campaigns.update).toHaveBeenCalledWith(
-      'campaign-1',
-      undefined,
-      document
+    expect(campaigns.update).toHaveBeenCalledWith('campaign-1', { document });
+  });
+
+  it('hands channel and list over with the document', async () => {
+    campaigns.update?.mockResolvedValue(campaign);
+
+    const { body } = await gql(
+      `mutation ($document: JSONObject!) {
+        updateNewsletterCampaign(id: "campaign-1", document: $document, channel: smtp, listId: "list-1") { id }
+      }`,
+      { document }
     );
+
+    expect(body.errors).toBeUndefined();
+    expect(campaigns.update).toHaveBeenCalledWith('campaign-1', {
+      document,
+      channel: 'smtp',
+      listId: 'list-1',
+    });
   });
 
   it('duplicates a campaign by id', async () => {
@@ -204,6 +220,27 @@ describe('NewsletterCampaignResolver', () => {
     expect(deleted.body.errors?.[0].message).toMatch(
       'Cannot query field "deleteNewsletterCampaign"'
     );
+  });
+
+  it('previews the issue as one reader would get it', async () => {
+    campaigns.previewAs?.mockResolvedValue('<p>Hallo Jane</p>');
+
+    const { body } = await gql(
+      `query { previewNewsletterCampaign(id: "campaign-1", userId: "user-1") }`
+    );
+
+    expect(body.data.previewNewsletterCampaign).toBe('<p>Hallo Jane</p>');
+    expect(campaigns.previewAs).toHaveBeenCalledWith('campaign-1', 'user-1');
+  });
+
+  // One reader's data is in it, so it needs what showing that reader needs.
+  it('lets only those who may see a reader preview as one', () => {
+    expect(
+      Reflect.getMetadata(
+        PERMISSIONS_METADATA_KEY,
+        NewsletterCampaignResolver.prototype.previewNewsletterCampaign
+      )
+    ).toEqual([CanGetNewsletterCampaigns, CanGetUser]);
   });
 
   it('answers the preview as html', async () => {

@@ -41,6 +41,8 @@ import { Route as ProfileGiftCodesRouteImport } from './routes/profile/gift-code
 import { Route as SitemapChunkRouteImport } from './routes/sitemap/$chunk'
 import { Route as AIdIdRouteImport } from './routes/a/id/$id'
 import { Route as ATagTagRouteImport } from './routes/a/tag/$tag'
+import { Route as NewsletterIssueTokenRouteImport } from './routes/newsletter/issue/$token'
+import { Route as NewsletterUnsubscribeTokenRouteImport } from './routes/newsletter/unsubscribe/$token'
 import { Route as ProfileSubscriptionIndexRouteImport } from './routes/profile/subscription/index'
 import { Route as ProfileSubscriptionIdRouteImport } from './routes/profile/subscription/$id'
 import { Route as ProfileSubscriptionDeactivatedRouteImport } from './routes/profile/subscription/deactivated'
@@ -205,6 +207,17 @@ const ATagTagRoute = ATagTagRouteImport.update({
   path: '/a/tag/$tag',
   getParentRoute: () => rootRouteImport,
 } as any)
+const NewsletterIssueTokenRoute = NewsletterIssueTokenRouteImport.update({
+  id: '/newsletter/issue/$token',
+  path: '/newsletter/issue/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NewsletterUnsubscribeTokenRoute =
+  NewsletterUnsubscribeTokenRouteImport.update({
+    id: '/newsletter/unsubscribe/$token',
+    path: '/newsletter/unsubscribe/$token',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ProfileSubscriptionIndexRoute =
   ProfileSubscriptionIndexRouteImport.update({
     id: '/profile/subscription/',
@@ -256,6 +269,8 @@ export interface FileRoutesByFullPath {
   '/profile/': typeof ProfileIndexRoute
   '/a/id/$id': typeof AIdIdRoute
   '/a/tag/$tag': typeof ATagTagRoute
+  '/newsletter/issue/$token': typeof NewsletterIssueTokenRoute
+  '/newsletter/unsubscribe/$token': typeof NewsletterUnsubscribeTokenRoute
   '/profile/subscription/$id': typeof ProfileSubscriptionIdRoute
   '/profile/subscription/deactivated': typeof ProfileSubscriptionDeactivatedRoute
   '/profile/subscription/': typeof ProfileSubscriptionIndexRoute
@@ -293,6 +308,8 @@ export interface FileRoutesByTo {
   '/profile': typeof ProfileIndexRoute
   '/a/id/$id': typeof AIdIdRoute
   '/a/tag/$tag': typeof ATagTagRoute
+  '/newsletter/issue/$token': typeof NewsletterIssueTokenRoute
+  '/newsletter/unsubscribe/$token': typeof NewsletterUnsubscribeTokenRoute
   '/profile/subscription/$id': typeof ProfileSubscriptionIdRoute
   '/profile/subscription/deactivated': typeof ProfileSubscriptionDeactivatedRoute
   '/profile/subscription': typeof ProfileSubscriptionIndexRoute
@@ -331,6 +348,8 @@ export interface FileRoutesById {
   '/profile/': typeof ProfileIndexRoute
   '/a/id/$id': typeof AIdIdRoute
   '/a/tag/$tag': typeof ATagTagRoute
+  '/newsletter/issue/$token': typeof NewsletterIssueTokenRoute
+  '/newsletter/unsubscribe/$token': typeof NewsletterUnsubscribeTokenRoute
   '/profile/subscription/$id': typeof ProfileSubscriptionIdRoute
   '/profile/subscription/deactivated': typeof ProfileSubscriptionDeactivatedRoute
   '/profile/subscription/': typeof ProfileSubscriptionIndexRoute
@@ -370,6 +389,8 @@ export interface FileRouteTypes {
     | '/profile/'
     | '/a/id/$id'
     | '/a/tag/$tag'
+    | '/newsletter/issue/$token'
+    | '/newsletter/unsubscribe/$token'
     | '/profile/subscription/$id'
     | '/profile/subscription/deactivated'
     | '/profile/subscription/'
@@ -407,6 +428,8 @@ export interface FileRouteTypes {
     | '/profile'
     | '/a/id/$id'
     | '/a/tag/$tag'
+    | '/newsletter/issue/$token'
+    | '/newsletter/unsubscribe/$token'
     | '/profile/subscription/$id'
     | '/profile/subscription/deactivated'
     | '/profile/subscription'
@@ -444,6 +467,8 @@ export interface FileRouteTypes {
     | '/profile/'
     | '/a/id/$id'
     | '/a/tag/$tag'
+    | '/newsletter/issue/$token'
+    | '/newsletter/unsubscribe/$token'
     | '/profile/subscription/$id'
     | '/profile/subscription/deactivated'
     | '/profile/subscription/'
@@ -482,6 +507,8 @@ export interface RootRouteChildren {
   ProfileIndexRoute: typeof ProfileIndexRoute
   AIdIdRoute: typeof AIdIdRoute
   ATagTagRoute: typeof ATagTagRoute
+  NewsletterIssueTokenRoute: typeof NewsletterIssueTokenRoute
+  NewsletterUnsubscribeTokenRoute: typeof NewsletterUnsubscribeTokenRoute
   ProfileSubscriptionIdRoute: typeof ProfileSubscriptionIdRoute
   ProfileSubscriptionDeactivatedRoute: typeof ProfileSubscriptionDeactivatedRoute
   ProfileSubscriptionIndexRoute: typeof ProfileSubscriptionIndexRoute
@@ -713,6 +740,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ATagTagRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/newsletter/issue/$token': {
+      id: '/newsletter/issue/$token'
+      path: '/newsletter/issue/$token'
+      fullPath: '/newsletter/issue/$token'
+      preLoaderRoute: typeof NewsletterIssueTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/newsletter/unsubscribe/$token': {
+      id: '/newsletter/unsubscribe/$token'
+      path: '/newsletter/unsubscribe/$token'
+      fullPath: '/newsletter/unsubscribe/$token'
+      preLoaderRoute: typeof NewsletterUnsubscribeTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/profile/subscription/': {
       id: '/profile/subscription/'
       path: '/profile/subscription'
@@ -770,6 +811,8 @@ const rootRouteChildren: RootRouteChildren = {
   ProfileIndexRoute: ProfileIndexRoute,
   AIdIdRoute: AIdIdRoute,
   ATagTagRoute: ATagTagRoute,
+  NewsletterIssueTokenRoute: NewsletterIssueTokenRoute,
+  NewsletterUnsubscribeTokenRoute: NewsletterUnsubscribeTokenRoute,
   ProfileSubscriptionIdRoute: ProfileSubscriptionIdRoute,
   ProfileSubscriptionDeactivatedRoute: ProfileSubscriptionDeactivatedRoute,
   ProfileSubscriptionIndexRoute: ProfileSubscriptionIndexRoute,

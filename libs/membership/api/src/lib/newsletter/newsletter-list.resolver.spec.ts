@@ -1,9 +1,11 @@
+import type { Mock } from 'vitest';
 import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { GraphQLModule } from '@nestjs/graphql';
 import { ApolloDriver, ApolloDriverConfig } from '@nestjs/apollo';
 import { NewsletterListLockedDisplay } from '@prisma/client';
+import { FeaturesService } from '@wepublish/features/api';
 import { createMock, PartialMocked } from '@wepublish/testing';
 import { NewsletterListResolver } from './newsletter-list.resolver';
 import { NewsletterListService } from './newsletter-list.service';
@@ -45,12 +47,13 @@ const listFields = `
 
 describe('NewsletterListResolver', () => {
   let app: INestApplication;
+  const features = { isEnabled: vi.fn() };
   let lists: PartialMocked<NewsletterListService>;
-  let memberPlans: { load: jest.Mock };
+  let memberPlans: { load: Mock };
 
   beforeAll(async () => {
     lists = createMock(NewsletterListService);
-    memberPlans = { load: jest.fn() };
+    memberPlans = { load: vi.fn() };
 
     const module: TestingModule = await Test.createTestingModule({
       imports: [
@@ -63,13 +66,14 @@ describe('NewsletterListResolver', () => {
       ],
       providers: [
         NewsletterListResolver,
+        { provide: FeaturesService, useValue: features },
         { provide: NewsletterListService, useValue: lists },
         { provide: NewsletterListMemberPlansDataloader, useValue: memberPlans },
       ],
     }).compile();
 
     app = module.createNestApplication();
-    await app.init();
+    await app.listen(0, '127.0.0.1');
   });
 
   afterAll(async () => {
@@ -77,7 +81,24 @@ describe('NewsletterListResolver', () => {
   });
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    features.isEnabled.mockResolvedValue(true);
+  });
+
+  it('refuses everything while the newsletter-lists feature is off', async () => {
+    features.isEnabled.mockResolvedValue(false);
+
+    const { body } = await request(app.getHttpServer())
+      .post('/')
+      .send({ query: `query { newsletterLists { id } }` });
+
+    expect(body.errors?.[0].message).toBe(
+      'Feature "newsletter-lists" is not enabled for this medium'
+    );
+    expect(features.isEnabled).toHaveBeenCalledWith('newsletter-lists');
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
     memberPlans.load.mockResolvedValue([
       { id: 'plan-a', name: 'Plan A', slug: 'plan-a' },
     ]);

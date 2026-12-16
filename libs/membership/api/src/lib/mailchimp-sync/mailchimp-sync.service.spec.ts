@@ -63,17 +63,18 @@ const NEWSLETTER_GROUP_ID = 'interest-newsletter';
 const ABO_A_GROUP_ID = 'interest-abo-a';
 const ABO_B_GROUP_ID = 'interest-abo-b';
 
+const mergeFieldDefinitions = [
+  { tag: 'ACTIVE_ABO', expression: 'active_abo' },
+  { tag: 'ABO_A', expression: 'slug:equals:abo-a' },
+  { tag: 'ABO_B', expression: 'slug:equals:abo-b' },
+  { tag: 'FNAME', expression: 'user.firstName' },
+];
+
 const syncConfig = {
   id: CONFIG_ID,
   name: 'Test Sync',
   decryptedApiKey: 'apikey-us1',
   mailchimp_listId: 'list-1',
-  mailchimp_mergeFieldMappings: [
-    { tag: 'ACTIVE_ABO', expression: 'active_abo' },
-    { tag: 'ABO_A', expression: 'slug:equals:abo-a' },
-    { tag: 'ABO_B', expression: 'slug:equals:abo-b' },
-    { tag: 'FNAME', expression: 'user.firstName' },
-  ],
   mailchimp_interestGroupMappings: [
     {
       groupId: ABO_A_GROUP_ID,
@@ -105,6 +106,12 @@ const givenAboAInterestGroupMapping = (flags: {
       ],
     },
   ]);
+};
+
+const givenMergeFieldMappings = (
+  mappings: { tag: string; expression: string }[]
+) => {
+  prismaMock.newsletterMergeField.findMany.mockResolvedValue(mappings);
 };
 
 const mockUser = {
@@ -144,6 +151,7 @@ const givenMailchimpContact = (overrides: Record<string, any> = {}) => {
 
 const prismaMock = {
   user: { findMany: vi.fn() },
+  newsletterMergeField: { findMany: vi.fn() },
   subscription: { findMany: vi.fn() },
   mailchimpSyncError: {
     findMany: vi.fn(),
@@ -173,6 +181,9 @@ describe('MailchimpSyncService', () => {
     vi.clearAllMocks();
 
     prismaMock.user.findMany.mockResolvedValue([mockUser]);
+    prismaMock.newsletterMergeField.findMany.mockResolvedValue(
+      mergeFieldDefinitions
+    );
     prismaMock.subscription.findMany.mockResolvedValue([]);
     prismaMock.mailchimpSyncError.findMany.mockResolvedValue([]);
 
@@ -303,6 +314,55 @@ describe('MailchimpSyncService', () => {
         [ABO_A_GROUP_ID]: false,
         [ABO_B_GROUP_ID]: false,
       });
+    });
+  });
+
+  describe('names', () => {
+    const nameMappings = [
+      { tag: 'FNAME', expression: 'user.firstName' },
+      { tag: 'LNAME', expression: 'user.name' },
+      { tag: 'NAME', expression: 'user.firstName|user.name' },
+    ];
+
+    const mergeFieldsOf = async (user: Partial<typeof mockUser>) => {
+      givenMergeFieldMappings(nameMappings);
+      prismaMock.user.findMany.mockResolvedValue([{ ...mockUser, ...user }]);
+
+      const result = await dryRun();
+
+      return result!.changes[0].mergeFields;
+    };
+
+    it('writes «Unbekannt» for an empty first name', async () => {
+      const mergeFields = await mergeFieldsOf({ firstName: '' });
+
+      expect(mergeFields['FNAME']).toBe('Unbekannt');
+    });
+
+    it('writes «Unbekannt» for a missing first name', async () => {
+      const mergeFields = await mergeFieldsOf({
+        firstName: null as unknown as string,
+      });
+
+      expect(mergeFields['FNAME']).toBe('Unbekannt');
+    });
+
+    it('writes «Unbekannt» for an empty name', async () => {
+      const mergeFields = await mergeFieldsOf({ name: '' });
+
+      expect(mergeFields['LNAME']).toBe('Unbekannt');
+    });
+
+    it('never reaches user.name after user.firstName in a pipe', async () => {
+      const mergeFields = await mergeFieldsOf({ firstName: '' });
+
+      expect(mergeFields['NAME']).toBe('Unbekannt');
+    });
+
+    it('takes the first name of a pipe when there is one', async () => {
+      const mergeFields = await mergeFieldsOf({});
+
+      expect(mergeFields['NAME']).toBe('Jane');
     });
   });
 

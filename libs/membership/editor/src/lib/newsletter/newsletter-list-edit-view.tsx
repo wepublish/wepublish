@@ -1,186 +1,201 @@
-import { ApolloError } from '@apollo/client';
+import styled from '@emotion/styled';
+import { useMutation, useQuery } from '@apollo/client/react';
+import { Tab, Tabs } from '@mui/material';
 import {
-  FullNewsletterListFragment,
-  useNewsletterListQuery,
-  useUpdateNewsletterListMutation,
+  NewsletterListDocument,
+  UpdateNewsletterListDocument,
 } from '@wepublish/editor/api';
 import {
-  CanGetNewsletterSubscribers,
-  CanUpdateNewsletterList,
-  CanUpdateNewsletterSubscribers,
-} from '@wepublish/permissions';
+  FormBody,
+  FormPageHeader,
+  FormRoot,
+  useEditForm,
+  useQueryLoader,
+} from '@wepublish/form/editor';
 import {
-  createCheckedPermissionComponent,
-  SingleViewTitle,
-  useAuthorisation,
+  PermissionControl,
+  useHasPermission,
+  useMeasuredHeight,
+  useTabPanel,
 } from '@wepublish/ui/editor';
-import { useState } from 'react';
+import { type CSSProperties, useRef, useState } from 'react';
+import { useFormState } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useParams } from 'react-router-dom';
-import { Form, Message, Nav, Panel, Schema, toaster } from 'rsuite';
+import { useParams } from 'react-router-dom';
+
+import { NewsletterListIdContext } from './newsletter-list-backfill';
 import {
-  NewsletterListForm,
-  NewsletterListFormData,
-  newsletterListAccessError,
-  toNewsletterListMutationArgs,
-} from './newsletter-list-form';
-import { NewsletterListBackfill } from './newsletter-list-backfill';
+  fromNewsletterList,
+  newsletterListTitleParams,
+  toNewsletterListVariables,
+} from './newsletter-list.schema';
+import {
+  newsletterListView,
+  newsletterListViewWithBackfill,
+} from './newsletter-list.view';
+import {
+  readListPermissions,
+  readSubscriberPermissions,
+  updateSubscriberPermissions,
+} from './newsletter-permissions';
 import { NewsletterSubscriberList } from './newsletter-subscriber-list';
 
 type NewsletterListTab = 'settings' | 'subscribers';
 
-const onErrorToast = (error: ApolloError) => {
-  toaster.push(
-    <Message
-      type="error"
-      showIcon
-      closable
-      duration={3000}
-    >
-      {error.message}
-    </Message>
-  );
+type TabChoice = {
+  tab: NewsletterListTab;
+  submitCount: number;
 };
 
-const toFormData = ({
-  memberPlans,
-  ...list
-}: FullNewsletterListFragment): Partial<NewsletterListFormData> => ({
-  ...list,
-  memberPlans,
-  memberPlanIds: memberPlans.map(({ id }) => id),
-});
+const HIDDEN_WHEN_STUCK =
+  'var(--wep-page-padding-y, 0px) - max(var(--wep-page-padding-y, 0px) - 16px, 0px)';
 
-const NewsletterListEditView = () => {
+export const NewsletterListPage = styled.div`
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+`;
+
+export const NewsletterListPageForm = styled('form')`
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+`;
+
+export const NewsletterListTabs = styled(Tabs)`
+  margin-top: ${({ theme }) => theme.spacing(1)};
+  border-bottom: 1px solid ${({ theme }) => theme.vars.palette.divider};
+`;
+
+export const NewsletterListSubscribers = styled.div`
+  padding-top: ${({ theme }) => theme.spacing(3)};
+`;
+
+type NewsletterListEditFormProps = {
+  listId: string;
+};
+
+export const NewsletterListEditForm = ({
+  listId,
+}: NewsletterListEditFormProps) => {
   const { t } = useTranslation();
-  const [shouldClose, setShouldClose] = useState(false);
-  const navigate = useNavigate();
-  const { id } = useParams();
-  const listId = id as string;
-  const closePath = './../..';
-  const canGetSubscribers = useAuthorisation(CanGetNewsletterSubscribers.id);
-  const canUpdateSubscribers = useAuthorisation(
-    CanUpdateNewsletterSubscribers.id
+  const canGetSubscribers = useHasPermission(readSubscriberPermissions);
+  const canUpdateSubscribers = useHasPermission(updateSubscriberPermissions);
+  const headerRef = useRef<HTMLDivElement>(null);
+  const headerHeight = useMeasuredHeight(headerRef);
+  const [choice, setChoice] = useState<TabChoice>({
+    tab: 'settings',
+    submitCount: 0,
+  });
+
+  const load = useQueryLoader(NewsletterListDocument, { id: listId }, data =>
+    fromNewsletterList(data.newsletterList)
   );
-  const [tab, setTab] = useState<NewsletterListTab>('settings');
-
-  const [list, setList] = useState<Partial<NewsletterListFormData>>();
-  const [savedRequiresSubscription, setSavedRequiresSubscription] =
-    useState(false);
-
-  const { loading: dataLoading } = useNewsletterListQuery({
+  const { data: saved } = useQuery(NewsletterListDocument, {
     variables: { id: listId },
-    onError: onErrorToast,
-    onCompleted: data => {
-      setList(toFormData(data.newsletterList));
-      setSavedRequiresSubscription(data.newsletterList.requiresSubscription);
-    },
+    fetchPolicy: 'cache-only',
   });
+  const [updateNewsletterList] = useMutation(UpdateNewsletterListDocument);
 
-  const [updateNewsletterList, { loading: updateLoading }] =
-    useUpdateNewsletterListMutation({
-      onError: onErrorToast,
-      onCompleted: data => {
-        if (shouldClose) {
-          navigate(closePath);
-        } else {
-          setList(toFormData(data.updateNewsletterList));
-          setSavedRequiresSubscription(
-            data.updateNewsletterList.requiresSubscription
-          );
-        }
-      },
-    });
-
-  const loading = dataLoading || updateLoading;
-
-  const onSubmit = () => {
-    if (!list || newsletterListAccessError(list)) {
-      return;
+  const list = useEditForm(
+    canUpdateSubscribers ? newsletterListViewWithBackfill : newsletterListView,
+    {
+      title: 'newsletter.form.editTitle',
+      titleParams: newsletterListTitleParams,
+      collab: { resource: 'newsletterList', id: listId },
+      load,
+      save: values =>
+        updateNewsletterList({
+          variables: { id: listId, ...toNewsletterListVariables(values) },
+        }),
     }
+  );
 
-    updateNewsletterList({
-      variables: { id: listId, ...toNewsletterListMutationArgs(list) },
-    });
-  };
-
-  const { StringType } = Schema.Types;
-  const validationModel = Schema.Model({
-    name: StringType().isRequired(t('newsletter.form.nameRequired')),
-    slug: StringType().isRequired(t('newsletter.form.slugRequired')),
+  const { errors, submitCount } = useFormState({
+    control: list.handle.form.control,
   });
-
-  if (!list) {
-    return null;
-  }
+  const failedSinceChoice =
+    submitCount > choice.submitCount && Object.keys(errors).length > 0;
+  const tab: NewsletterListTab =
+    canGetSubscribers && !failedSinceChoice ? choice.tab : 'settings';
+  const { tabProps, panelProps } = useTabPanel(tab);
+  const settingsPanelProps =
+    canGetSubscribers && tab === 'settings' ? panelProps : {};
 
   return (
-    <>
-      <Form
-        fluid
-        formValue={list}
-        model={validationModel}
-        disabled={loading}
-        onSubmit={validationPassed => validationPassed && onSubmit()}
+    <NewsletterListIdContext.Provider value={listId}>
+      <NewsletterListPage
+        style={
+          {
+            '--wep-sticky-top': `calc(${headerHeight}px - ${HIDDEN_WHEN_STUCK})`,
+          } as CSSProperties
+        }
       >
-        <SingleViewTitle
-          loading={loading}
-          title={t('newsletter.form.editTitle', { list: list.name })}
-          loadingTitle={t('loading')}
-          saveBtnTitle={t('save')}
-          saveAndCloseBtnTitle={t('saveAndClose')}
-          closePath={closePath}
-          setCloseFn={setShouldClose}
-        />
+        <FormRoot
+          controller={list}
+          as={NewsletterListPageForm}
+        >
+          <FormPageHeader ref={headerRef} />
 
-        {canGetSubscribers && (
-          <Nav
-            appearance="tabs"
-            activeKey={tab}
-            onSelect={key => key && setTab(key as NewsletterListTab)}
+          {canGetSubscribers ?
+            <NewsletterListTabs
+              value={tab}
+              onChange={(_event, value: NewsletterListTab) =>
+                setChoice({ tab: value, submitCount })
+              }
+            >
+              <Tab
+                value="settings"
+                label={t('newsletter.tabs.settings')}
+                {...tabProps('settings')}
+              />
+              <Tab
+                value="subscribers"
+                label={t('newsletter.tabs.subscribers')}
+                {...tabProps('subscribers')}
+              />
+            </NewsletterListTabs>
+          : null}
+
+          <div
+            {...settingsPanelProps}
+            hidden={tab !== 'settings'}
           >
-            <Nav.Item eventKey="settings">
-              {t('newsletter.tabs.settings')}
-            </Nav.Item>
-            <Nav.Item eventKey="subscribers">
-              {t('newsletter.tabs.subscribers')}
-            </Nav.Item>
-          </Nav>
-        )}
+            <FormBody />
+          </div>
+        </FormRoot>
 
-        {tab === 'settings' && (
-          <>
-            <NewsletterListForm
-              list={list}
-              onChange={changes =>
-                setList(oldList => ({ ...oldList, ...changes }))
+        {tab === 'subscribers' ?
+          <NewsletterListSubscribers {...panelProps}>
+            <NewsletterSubscriberList
+              listId={listId}
+              requiresSubscription={
+                saved?.newsletterList.requiresSubscription ?? false
               }
             />
-
-            {savedRequiresSubscription && canUpdateSubscribers && (
-              <Panel
-                bordered
-                header={t('newsletter.backfill.title')}
-              >
-                <NewsletterListBackfill listId={listId} />
-              </Panel>
-            )}
-          </>
-        )}
-      </Form>
-
-      {tab === 'subscribers' && (
-        <NewsletterSubscriberList
-          listId={listId}
-          requiresSubscription={savedRequiresSubscription}
-        />
-      )}
-    </>
+          </NewsletterListSubscribers>
+        : null}
+      </NewsletterListPage>
+    </NewsletterListIdContext.Provider>
   );
 };
 
-const CheckedPermissionComponent = createCheckedPermissionComponent([
-  CanUpdateNewsletterList.id,
-])(NewsletterListEditView);
+export const NewsletterListEditView = () => {
+  const { id } = useParams();
 
-export { CheckedPermissionComponent as NewsletterListEditView };
+  return (
+    <PermissionControl
+      qualifyingPermissions={readListPermissions}
+      showRejectionMessage
+    >
+      {id === undefined ? null : (
+        <NewsletterListEditForm
+          key={id}
+          listId={id}
+        />
+      )}
+    </PermissionControl>
+  );
+};

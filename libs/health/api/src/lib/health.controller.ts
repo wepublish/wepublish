@@ -10,6 +10,7 @@ import * as process from 'process';
 import { promises as fs } from 'fs';
 import { Public } from '@wepublish/authentication/api';
 import { DragonflyHealthIndicator } from './dragonfly.health';
+import { NewsletterQueueHealthIndicator } from './newsletter-queue.health';
 
 @Controller('health')
 export class HealthController {
@@ -20,7 +21,8 @@ export class HealthController {
     private db: PrismaHealthIndicator,
     private http: HttpHealthIndicator,
     private prisma: PrismaClient,
-    private dragonfly: DragonflyHealthIndicator
+    private dragonfly: DragonflyHealthIndicator,
+    private newsletterQueue: NewsletterQueueHealthIndicator
   ) {}
 
   async onModuleInit() {
@@ -39,6 +41,7 @@ export class HealthController {
     return this.health.check([
       async () => this.db.pingCheck('database', this.prisma, { timeout: 5000 }),
       async () => this.dragonfly.isHealthy('dragonfly'),
+      async () => this.newsletterQueue.isHealthy('newsletterQueue'),
       async () =>
         this.http.pingCheck('editor', `${process.env['EDITOR_URL']}/health`, {
           timeout: 5000,

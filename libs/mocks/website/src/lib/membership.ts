@@ -7,12 +7,14 @@ import {
   FullInvoiceFragment,
   FullInvoiceItemFragment,
   FullMemberPlanFragment,
+  FullMyNewsletterListFragment,
   FullPaymentFragment,
   FullPaymentMethodFragment,
   FullSubscriptionDeactivationFragment,
   FullSubscriptionFragment,
   FullSubscriptionPaymentMethodChangeFragment,
   GiftCodeRedemptionAction,
+  NewsletterListUserStatus,
   PaymentMethodChangeKind,
   PaymentMethodChangeState,
   PaymentPeriodicity,
@@ -197,6 +199,24 @@ export const mockSubscription = ({
   paymentPeriodicity,
   ...definedOnly(overrides),
 });
+
+export const mockMyNewsletterList = (
+  overrides: Partial<FullMyNewsletterListFragment> = {}
+): FullMyNewsletterListFragment => {
+  const name = overrides.name ?? faker.commerce.productName();
+
+  return {
+    __typename: 'MyNewsletterList',
+    id: faker.string.nanoid(),
+    name,
+    slug: name,
+    description: faker.lorem.sentence(),
+    lockedText: null,
+    lockedLinkUrl: null,
+    status: NewsletterListUserStatus.Subscribed,
+    ...definedOnly(overrides),
+  };
+};
 
 export const mockInvoiceItem = ({
   amount = 500,

@@ -31,3 +31,19 @@ mutation ConfirmNewsletterSubscription($token: String!) {
     ...FullMyNewsletterList
   }
 }
+
+query NewsletterUnsubscribeInfo($token: String!) {
+  newsletterUnsubscribeInfo(token: $token) {
+    listName
+  }
+}
+
+mutation UnsubscribeNewsletter($token: String!) {
+  unsubscribeNewsletter(token: $token) {
+    listName
+  }
+}
+
+query NewsletterWebVersion($token: String!) {
+  newsletterWebVersion(token: $token)
+}

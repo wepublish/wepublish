@@ -20,3 +20,4 @@ The container automatically runs the following services:
 * Mailpit (caught mails), accessible on http://localhost:8025
 * Gotenberg (letter pdf renderer), reachable from the container as http://gotenberg:3000
 * Dragonfly, accessible from the container on `redis://dragonfly:6379` (admin `default`/`dragonfly`)
+* Redis for the newsletter queue (BullMQ), accessible from the container on `redis://queue-redis:6379` as the medium user `local` (keys `local:*` only; admin `default`/`redis`). Inspect it with `redis-cli -u "$NEWSLETTER_QUEUE_REDIS_URL"`

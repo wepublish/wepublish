@@ -34,5 +34,6 @@ export * from './next/pages/profile/subscription/subscription-page';
 export * from './next/pages/profile/subscription/deactivated-subscriptions-page';
 export * from './next/pages/profile/past-gift-codes-page';
 export * from './next/pages/confirm-email-page';
+export * from './next/pages/newsletter-pages';
 export * from './next/pages/login-code-page';
 export * from './next/pages/welcome/welcome-page';

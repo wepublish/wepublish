@@ -12,4 +12,10 @@ describe('sidebarPlugins', () => {
       'report',
     ]);
   });
+
+  it('adds the send of an SMTP issue last', () => {
+    expect(
+      sidebarPlugins(t, { send: true }).map(plugin => plugin.name)
+    ).toEqual(['settings', 'blocks', 'outline', 'report', 'send']);
+  });
 });

@@ -37,8 +37,13 @@ import {
 } from '@wepublish/newsletter/email';
 import { fromPuckData } from './convert';
 
+/** The API's report; `smtpProblems` is what a send over SMTP could not fill. */
+export type MeasuredReport = NewsletterReport & {
+  smtpProblems?: readonly string[];
+};
+
 export interface ReportState {
-  report: NewsletterReport | null;
+  report: MeasuredReport | null;
   /**
    * The document the report was measured on, serialised.
    *
@@ -49,6 +54,11 @@ export interface ReportState {
   measured: string | null;
   /** Why the last attempt to measure failed, if it did. */
   error: string;
+  /**
+   * Whether the issue goes out over SMTP. Only then are the SMTP problems
+   * the API reports worth showing: Mailchimp fills its own tags.
+   */
+  smtp?: boolean;
 }
 
 export const EMPTY_REPORT: ReportState = {
@@ -151,6 +161,13 @@ function collectNotes(
 
   if (report?.missingArticles.length) {
     notes.push(articleNote(t, report.missingArticles));
+  }
+
+  // The API's messages are German sentences already, one per problem.
+  if (state.smtp && report?.smtpProblems) {
+    for (const problem of report.smtpProblems) {
+      notes.push({ kind: 'error', text: problem });
+    }
   }
 
   if (error) {

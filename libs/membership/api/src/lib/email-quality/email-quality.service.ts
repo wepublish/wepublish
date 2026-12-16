@@ -189,6 +189,34 @@ export class EmailQualityService implements EmailQualityRecorder {
     );
   }
 
+  async recordUserSignals({
+    userId,
+    email,
+    signals,
+    source,
+  }: {
+    userId: string;
+    email: string;
+    signals: MailQualitySignal[];
+    source: EmailQualityEventSource;
+  }) {
+    if (!signals.length) {
+      return;
+    }
+
+    await this.record(
+      signals.map(signal => ({
+        userId,
+        type: signal.type,
+        source,
+        email: signal.email ?? email,
+        occurredAt: signal.occurredAt,
+        detail: signal.detail,
+        providerEventId: signal.providerEventId,
+      }))
+    );
+  }
+
   async recompute(userId: string, config?: EmailQualityConfig) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },

@@ -1,211 +1,219 @@
+import { useMutation, useQuery } from '@apollo/client/react';
 import {
-  FullNewsletterListFragment,
-  useDeleteNewsletterListMutation,
-  useNewsletterListsQuery,
+  Button,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogContentText,
+  DialogTitle,
+  IconButton,
+} from '@mui/material';
+import {
+  DeleteNewsletterListDocument,
+  type FullNewsletterListFragment,
+  NewsletterListsDocument,
 } from '@wepublish/editor/api';
 import {
-  CanCreateNewsletterList,
-  CanDeleteNewsletterList,
-  CanGetNewsletterLists,
-  CanUpdateNewsletterList,
-} from '@wepublish/permissions';
-import {
-  createCheckedPermissionComponent,
-  IconButton,
+  DataTable,
+  type DataTableColumn,
+  enqueueSnackbar,
+  humanizeError,
+  IconButtonTooltip,
+  Link,
   ListViewActions,
   ListViewContainer,
   ListViewHeader,
-  PaddedCell,
+  PageTitle,
   PermissionControl,
-  Table,
   TableWrapper,
+  useHasPermission,
 } from '@wepublish/ui/editor';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MdAdd, MdDelete } from 'react-icons/md';
-import { Link } from 'react-router-dom';
+import { Link as RouterLink } from 'react-router-dom';
+
 import {
-  Button,
-  IconButton as RIconButton,
-  Modal,
-  Table as RTable,
-} from 'rsuite';
-import { RowDataType } from 'rsuite/esm/Table';
+  createListPermissions,
+  deleteListPermissions,
+  readListPermissions,
+} from './newsletter-permissions';
 
-const { Column, HeaderCell, Cell: RCell } = RTable;
+const showError = (error: unknown) => {
+  enqueueSnackbar(humanizeError(error), {
+    variant: 'error',
+    autoHideDuration: 8000,
+  });
+};
 
-function NewsletterListOverview() {
+export const NewsletterListTable = () => {
   const { t } = useTranslation();
+  const canCreate = useHasPermission(createListPermissions);
+  const canDelete = useHasPermission(deleteListPermissions);
   const [listToDelete, setListToDelete] =
     useState<FullNewsletterListFragment>();
-
-  const { data, loading, refetch } = useNewsletterListsQuery();
-  const [deleteNewsletterList] = useDeleteNewsletterListMutation({
-    onCompleted() {
-      refetch();
-    },
+  const { data, loading } = useQuery(NewsletterListsDocument);
+  const [deleteNewsletterList] = useMutation(DeleteNewsletterListDocument, {
+    refetchQueries: ['NewsletterLists'],
   });
+
+  const yesNo = (value: boolean) => (value ? t('yes') : t('no'));
+
+  const confirmDelete = async () => {
+    const list = listToDelete;
+
+    setListToDelete(undefined);
+
+    if (!list) {
+      return;
+    }
+
+    const result = await deleteNewsletterList({
+      variables: { id: list.id },
+    }).catch(showError);
+
+    if (!result) {
+      return;
+    }
+
+    enqueueSnackbar(t('toast.deletedSuccess'), {
+      variant: 'success',
+      autoHideDuration: 3000,
+    });
+  };
+
+  const columns: DataTableColumn<FullNewsletterListFragment>[] = [
+    {
+      id: 'name',
+      alwaysVisible: true,
+      label: t('newsletter.overview.name'),
+      width: 250,
+      render: list => (
+        <Link to={`/newsletters/edit/${list.id}`}>{list.name}</Link>
+      ),
+    },
+    {
+      id: 'slug',
+      label: t('newsletter.overview.slug'),
+      width: 200,
+      render: list => list.slug,
+    },
+    {
+      id: 'access',
+      label: t('newsletter.overview.access'),
+      width: 180,
+      render: list =>
+        list.requiresSubscription ?
+          t('newsletter.overview.subscribersOnly')
+        : t('newsletter.overview.everyone'),
+    },
+    {
+      id: 'autoSubscribe',
+      label: t('newsletter.overview.autoSubscribe'),
+      width: 140,
+      render: list =>
+        list.requiresSubscription ? yesNo(list.autoSubscribe) : '–',
+    },
+    {
+      id: 'active',
+      label: t('newsletter.overview.active'),
+      width: 100,
+      render: list => yesNo(list.active),
+    },
+    ...(canDelete ?
+      [
+        {
+          id: 'action',
+          label: t('action'),
+          width: 100,
+          align: 'center' as const,
+          fixed: true,
+          render: (list: FullNewsletterListFragment) => (
+            <IconButtonTooltip caption={t('delete')}>
+              <IconButton
+                aria-label={t('delete')}
+                color="error"
+                size="small"
+                onClick={() => setListToDelete(list)}
+              >
+                <MdDelete />
+              </IconButton>
+            </IconButtonTooltip>
+          ),
+        },
+      ]
+    : []),
+  ];
 
   return (
     <>
       <ListViewContainer>
         <ListViewHeader>
-          <h2>{t('newsletter.overview.title')}</h2>
+          <PageTitle>{t('newsletter.overview.title')}</PageTitle>
         </ListViewHeader>
 
-        <PermissionControl qualifyingPermissions={[CanCreateNewsletterList.id]}>
+        {canCreate ?
           <ListViewActions>
-            <Link to="create">
-              <RIconButton appearance="primary">
-                <MdAdd />
-                {t('newsletter.overview.create')}
-              </RIconButton>
-            </Link>
+            <Button
+              component={RouterLink}
+              to="/newsletters/create"
+              variant="contained"
+              startIcon={<MdAdd />}
+            >
+              {t('newsletter.overview.create')}
+            </Button>
           </ListViewActions>
-        </PermissionControl>
+        : null}
       </ListViewContainer>
 
       <TableWrapper>
-        <Table
-          autoHeight
-          loading={loading}
+        <DataTable
+          storageKey="newsletterLists"
           data={data?.newsletterLists ?? []}
-        >
-          <Column
-            width={75}
-            resizable
-          >
-            <HeaderCell>{t('newsletter.overview.active')}</HeaderCell>
-            <RCell>
-              {(list: FullNewsletterListFragment) =>
-                list.active ? '✅' : '❌'
-              }
-            </RCell>
-          </Column>
-
-          <Column
-            width={250}
-            resizable
-          >
-            <HeaderCell>{t('newsletter.overview.name')}</HeaderCell>
-            <RCell>
-              {(list: FullNewsletterListFragment) => (
-                <Link to={`edit/${list.id}`}>{list.name}</Link>
-              )}
-            </RCell>
-          </Column>
-
-          <Column
-            width={200}
-            resizable
-          >
-            <HeaderCell>{t('newsletter.overview.slug')}</HeaderCell>
-            <RCell dataKey="slug" />
-          </Column>
-
-          <Column
-            width={200}
-            resizable
-          >
-            <HeaderCell>{t('newsletter.overview.access')}</HeaderCell>
-            <RCell>
-              {(list: FullNewsletterListFragment) =>
-                list.requiresSubscription ?
-                  t('newsletter.overview.subscribersOnly')
-                : t('newsletter.overview.everyone')
-              }
-            </RCell>
-          </Column>
-
-          <Column
-            width={150}
-            resizable
-          >
-            <HeaderCell>{t('newsletter.overview.autoSubscribe')}</HeaderCell>
-            <RCell>
-              {(list: FullNewsletterListFragment) => {
-                if (!list.requiresSubscription) {
-                  return '–';
-                }
-
-                return list.autoSubscribe ? '✅' : '❌';
-              }}
-            </RCell>
-          </Column>
-
-          <Column
-            fixed="right"
-            width={60}
-          >
-            <HeaderCell align="center">{t('delete')}</HeaderCell>
-            <PaddedCell align="center">
-              {(list: RowDataType<FullNewsletterListFragment>) => (
-                <PermissionControl
-                  qualifyingPermissions={[CanDeleteNewsletterList.id]}
-                >
-                  <IconButton
-                    icon={<MdDelete />}
-                    circle
-                    appearance="ghost"
-                    color="red"
-                    size="sm"
-                    aria-label={t('delete')}
-                    onClick={() =>
-                      setListToDelete(list as FullNewsletterListFragment)
-                    }
-                  />
-                </PermissionControl>
-              )}
-            </PaddedCell>
-          </Column>
-        </Table>
+          loading={loading}
+          columns={columns}
+        />
       </TableWrapper>
 
-      <Modal
-        open={!!listToDelete}
-        backdrop="static"
-        size="xs"
+      <Dialog
+        open={listToDelete !== undefined}
+        maxWidth="xs"
+        fullWidth
         onClose={() => setListToDelete(undefined)}
       >
-        <Modal.Title>{t('newsletter.overview.deleteTitle')}</Modal.Title>
-
-        <Modal.Body>
-          {listToDelete &&
-            t('newsletter.overview.deleteBody', { list: listToDelete.name })}
-        </Modal.Body>
-
-        <Modal.Footer>
+        <DialogTitle>{t('newsletter.overview.deleteTitle')}</DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            {t('newsletter.overview.deleteBody', {
+              list: listToDelete?.name ?? '',
+            })}
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
           <Button
-            color="red"
-            appearance="primary"
-            onClick={() => {
-              if (listToDelete) {
-                deleteNewsletterList({ variables: { id: listToDelete.id } });
-              }
-
-              setListToDelete(undefined);
-            }}
-          >
-            {t('newsletter.overview.deleteConfirm')}
-          </Button>
-
-          <Button
-            appearance="subtle"
+            variant="text"
             onClick={() => setListToDelete(undefined)}
           >
             {t('cancel')}
           </Button>
-        </Modal.Footer>
-      </Modal>
+          <Button
+            variant="contained"
+            color="error"
+            onClick={confirmDelete}
+          >
+            {t('newsletter.overview.deleteConfirm')}
+          </Button>
+        </DialogActions>
+      </Dialog>
     </>
   );
-}
+};
 
-const CheckedPermissionComponent = createCheckedPermissionComponent([
-  CanGetNewsletterLists.id,
-  CanCreateNewsletterList.id,
-  CanUpdateNewsletterList.id,
-  CanDeleteNewsletterList.id,
-])(NewsletterListOverview);
-
-export { CheckedPermissionComponent as NewsletterListOverview };
+export const NewsletterListOverview = () => (
+  <PermissionControl
+    qualifyingPermissions={readListPermissions}
+    showRejectionMessage
+  >
+    <NewsletterListTable />
+  </PermissionControl>
+);

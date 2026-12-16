@@ -86,10 +86,12 @@ import {
   CanUpdateGiftCodes,
   CanGetImage,
   CanGetImages,
+  CanGetMailchimpSyncSettings,
   CanGetMailLogs,
   CanGetMailProviderSettings,
   CanGetMailTemplates,
   CanGetNewsletterCampaigns,
+  CanGetNewsletterLists,
   CanGetMemberPlan,
   CanGetMemberPlans,
   CanGetNavigation,
@@ -181,6 +183,7 @@ import {
   MdCreditCard,
   MdDarkMode,
   MdDashboard,
+  MdDataObject,
   MdDescription,
   MdAudiotrack,
   MdVideoLibrary,
@@ -193,6 +196,7 @@ import {
   MdHistory,
   MdHub,
   MdLightMode,
+  MdListAlt,
   MdLocationPin,
   MdLogout,
   MdMail,
@@ -1273,6 +1277,8 @@ export function Base({ children }: BaseProps) {
                   CanGetMailLogs.id,
                   CanGetSubscriptionFlows.id,
                   CanGetNewsletterCampaigns.id,
+                  CanGetNewsletterLists.id,
+                  CanGetMailchimpSyncSettings.id,
                 ]}
               >
                 <SidebarNavMenu
@@ -1346,6 +1352,33 @@ export function Base({ children }: BaseProps) {
                       </SidebarNavItem>
                     </PermissionControl>
                   </FeatureControl>
+
+                  <FeatureControl feature="newsletter-lists">
+                    <PermissionControl
+                      qualifyingPermissions={[CanGetNewsletterLists.id]}
+                    >
+                      <SidebarNavItem
+                        href="/newsletters"
+                        icon={<MdListAlt />}
+                      >
+                        {t('navbar.newsletterLists')}
+                      </SidebarNavItem>
+                    </PermissionControl>
+                  </FeatureControl>
+
+                  <PermissionControl
+                    qualifyingPermissions={[
+                      CanGetMailchimpSyncSettings.id,
+                      CanGetNewsletterCampaigns.id,
+                    ]}
+                  >
+                    <SidebarNavItem
+                      href="/mergefields"
+                      icon={<MdDataObject />}
+                    >
+                      {t('navbar.mergeFields')}
+                    </SidebarNavItem>
+                  </PermissionControl>
 
                   <FeatureControl feature="paper-letters">
                     <PermissionControl

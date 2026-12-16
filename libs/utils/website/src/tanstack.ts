@@ -44,6 +44,8 @@ export * from './tanstack/pages/past-gift-codes-page';
 export * from './tanstack/pages/login-page';
 export * from './tanstack/pages/page-page';
 export * from './tanstack/pages/profile-page';
+export * from './tanstack/pages/profile-newsletter';
+export * from './tanstack/pages/newsletter-pages';
 export * from './tanstack/pages/search-page';
 export * from './tanstack/pages/subscribe-page';
 export * from './tanstack/pages/subscription-page';

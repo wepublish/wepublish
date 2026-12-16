@@ -15,6 +15,7 @@ import {
   ProfileDetailsProps,
 } from '../../lib/components/profile/profile-details';
 import { ProfileSubscriptions } from '../../lib/components/profile/profile-subscriptions';
+import { prefetchProfileNewsletter } from '../../lib/components/profile/profile-newsletter';
 import {
   createAuthenticatedSsrClient,
   extractCache,
@@ -24,11 +25,12 @@ import {
 } from '../ssr';
 import { withAuthGuard } from '../auth-guard';
 import { useQueryParams } from '../router-hooks';
+import { RoutedProfileNewsletter } from './profile-newsletter';
 
 /**
  * What the profile renders, fetched on the server. The feature flags decide
- * between the subscription history and the old cards: without them the server
- * renders the old layout.
+ * between the subscription history and the old cards, and whether there is a
+ * newsletter section: without them the server renders the old layout.
  */
 export const prefetchProfile = (client: ApolloClient) =>
   Promise.all([
@@ -37,6 +39,7 @@ export const prefetchProfile = (client: ApolloClient) =>
     client.query({ query: InvoicesDocument }),
     client.query({ query: SubscriptionsDocument }),
     client.query({ query: FeaturesDocument }),
+    prefetchProfileNewsletter(client),
   ]);
 
 /**
@@ -92,6 +95,8 @@ function ProfilePageComponent({ className, ...props }: ProfilePageProps) {
       )}
 
       <ProfileSubscriptions className={className} />
+
+      <RoutedProfileNewsletter className={className} />
 
       <ProfileDetails
         className={className}

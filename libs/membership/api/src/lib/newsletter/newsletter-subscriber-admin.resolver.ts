@@ -1,3 +1,4 @@
+import { Feature } from '@wepublish/features/api';
 import {
   Args,
   Int,
@@ -24,6 +25,7 @@ import {
 import { NewsletterSubscriberAdminService } from './newsletter-subscriber-admin.service';
 
 @Resolver(() => NewsletterSubscriber)
+@Feature('newsletter-lists')
 export class NewsletterSubscriberAdminResolver {
   constructor(
     private admin: NewsletterSubscriberAdminService,

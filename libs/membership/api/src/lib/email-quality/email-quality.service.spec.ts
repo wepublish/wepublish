@@ -438,6 +438,55 @@ describe('EmailQualityService', () => {
     });
   });
 
+  describe('recordUserSignals', () => {
+    it('gives the evidence to that user alone, for the address the mail went to', async () => {
+      const { prisma, service } = makeService();
+
+      await service.recordUserSignals({
+        userId: 'user-1',
+        email: 'Old@Example.com',
+        signals: [
+          {
+            type: EmailQualityEventType.optedOut,
+            providerEventId: 'newsletter:delivery-1:optedOut',
+          },
+        ],
+        source: EmailQualityEventSource.webhook,
+      });
+
+      // record()'s lookup by id only, never one by address
+      expect(prisma.user.findMany).toHaveBeenCalledTimes(1);
+      expect(prisma.user.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: { in: ['user-1'] } } })
+      );
+      expect(prisma.emailQualityEvent.createMany).toHaveBeenCalledWith({
+        data: [
+          expect.objectContaining({
+            userId: 'user-1',
+            email: 'old@example.com',
+            type: EmailQualityEventType.optedOut,
+            source: EmailQualityEventSource.webhook,
+            providerEventId: 'newsletter:delivery-1:optedOut',
+          }),
+        ],
+        skipDuplicates: true,
+      });
+    });
+
+    it('does nothing without signals', async () => {
+      const { prisma, service } = makeService();
+
+      await service.recordUserSignals({
+        userId: 'user-1',
+        email: 'jane@example.com',
+        signals: [],
+        source: EmailQualityEventSource.webhook,
+      });
+
+      expect(prisma.emailQualityEvent.createMany).not.toHaveBeenCalled();
+    });
+  });
+
   describe('recomputeAll', () => {
     it('re-evaluates everyone with a level or a recent mail, page by page', async () => {
       const { prisma, service } = makeService();

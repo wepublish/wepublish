@@ -4,6 +4,7 @@ import {
   FeaturesDocument,
   InvoicesDocument,
   MeDocument,
+  MyNewsletterListsDocument,
   NavigationListDocument,
   SubscriptionsDocument,
 } from '@wepublish/website/api';
@@ -25,6 +26,10 @@ vi.mock('../router-hooks', () => ({
 // their own specs; here they only have to be the ones rendered.
 vi.mock('../../lib/components/profile/profile-subscriptions', () => ({
   ProfileSubscriptions: () => <div data-testid="profile-subscriptions" />,
+}));
+
+vi.mock('./profile-newsletter', () => ({
+  RoutedProfileNewsletter: () => <div data-testid="profile-newsletter" />,
 }));
 
 vi.mock('../../lib/components/profile/profile-details', () => ({
@@ -65,6 +70,19 @@ describe('prefetchProfile', () => {
       ])
     );
   });
+
+  it('fetches the newsletter lists when the medium has them', async () => {
+    const query = vi.fn(async ({ query }) => ({
+      data:
+        query === FeaturesDocument ? { features: ['newsletter-lists'] } : {},
+    }));
+
+    await prefetchProfile({ query } as unknown as ApolloClient);
+
+    expect(query.mock.calls.map(([options]) => options.query)).toContain(
+      MyNewsletterListsDocument
+    );
+  });
 });
 
 describe('ProfilePage', () => {
@@ -72,14 +90,18 @@ describe('ProfilePage', () => {
     query.current = {};
   });
 
-  it('renders the shared profile: subscriptions, then the profile details', () => {
+  it('renders the shared profile: subscriptions, newsletters, then the profile details', () => {
     render(<ProfilePage />);
 
     const parts = screen
       .getAllByTestId(/^profile-/)
       .map(element => element.dataset['testid']);
 
-    expect(parts).toEqual(['profile-subscriptions', 'profile-details']);
+    expect(parts).toEqual([
+      'profile-subscriptions',
+      'profile-newsletter',
+      'profile-details',
+    ]);
   });
 
   // The confirmation link opens the confirm-email page, which confirms the

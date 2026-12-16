@@ -22,6 +22,12 @@ import {
 import { AppModule } from './app.module';
 import { createPrismaStub } from './testing/prisma-stub';
 
+// NewsletterModule.register() reads the environment when app.module is
+// imported, before beforeAll runs: without a queue Redis the boot needs none.
+vi.hoisted(() => {
+  vi.stubEnv('NEWSLETTER_QUEUE_REDIS_URL', '');
+});
+
 const keys = generateKeyPairSync('ed25519', {
   privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
   publicKeyEncoding: { type: 'spki', format: 'pem' },

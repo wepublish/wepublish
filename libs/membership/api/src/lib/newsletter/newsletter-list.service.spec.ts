@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { Test, TestingModule } from '@nestjs/testing';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import {
@@ -33,34 +34,34 @@ describe('NewsletterListService', () => {
   let eligibility: PartialMocked<NewsletterEligibilityService>;
   let prismaMock: {
     newsletterList: {
-      findMany: jest.Mock;
-      findUnique: jest.Mock;
-      create: jest.Mock;
-      update: jest.Mock;
-      delete: jest.Mock;
+      findMany: Mock;
+      findUnique: Mock;
+      create: Mock;
+      update: Mock;
+      delete: Mock;
     };
-    newsletterSubscriber: { createMany: jest.Mock };
+    newsletterSubscriber: { createMany: Mock };
   };
 
   beforeAll(() => {
-    jest.useFakeTimers();
-    jest.setSystemTime(new Date('2026-06-15T12:00:00.000Z'));
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-06-15T12:00:00.000Z'));
   });
 
   afterAll(() => {
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   beforeEach(async () => {
     prismaMock = {
       newsletterList: {
-        findMany: jest.fn(),
-        findUnique: jest.fn(),
-        create: jest.fn(),
-        update: jest.fn(),
-        delete: jest.fn(),
+        findMany: vi.fn(),
+        findUnique: vi.fn(),
+        create: vi.fn(),
+        update: vi.fn(),
+        delete: vi.fn(),
       },
-      newsletterSubscriber: { createMany: jest.fn() },
+      newsletterSubscriber: { createMany: vi.fn() },
     };
     eligibility = createMock(NewsletterEligibilityService);
 

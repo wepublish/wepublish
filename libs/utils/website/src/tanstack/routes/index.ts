@@ -25,5 +25,6 @@ export * from './content';
 export * from './events';
 export * from './json-ld';
 export * from './misc';
+export * from './newsletter';
 export * from './search';
 export * from './shared';

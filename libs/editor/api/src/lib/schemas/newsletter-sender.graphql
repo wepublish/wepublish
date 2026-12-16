@@ -1,0 +1,40 @@
+fragment FullNewsletterSender on NewsletterSender {
+  id
+  createdAt
+  modifiedAt
+  name
+  relay
+  smtpHost
+  smtpPort
+  smtpTls
+  smtpUser
+  isSmtpPasswordSet
+  fromName
+  fromAddress
+  replyToAddress
+  organisationName
+  postalAddress
+  phone
+  trackingBaseUrl
+  isWebhookSecretSet
+  webhookUrl
+  lastWebhookAt
+}
+
+query NewsletterSender {
+  newsletterSender {
+    ...FullNewsletterSender
+  }
+}
+
+mutation CreateNewsletterSender($input: NewsletterSenderInput!) {
+  createNewsletterSender(input: $input) {
+    ...FullNewsletterSender
+  }
+}
+
+mutation UpdateNewsletterSender($id: String!, $input: NewsletterSenderInput!) {
+  updateNewsletterSender(id: $id, input: $input) {
+    ...FullNewsletterSender
+  }
+}

@@ -133,7 +133,10 @@ Order matters; several steps leave the repo un-typecheckable if done early.
    touching the app's `src/sitemap.ts`, or that file will not typecheck.
 8. Swap the app: delete `pages/`, `next.config.js`, `next-env.d.ts`,
    `instrumentation*.ts`; add `vite.config.mts`, `src/routes/**`, `src/start.ts`,
-   `src/server.ts`, `src/router.tsx`.
+   `src/server.ts`, `src/router.tsx`. The routes include the two newsletter
+   mail-link pages, `newsletter/unsubscribe/$token` and `newsletter/issue/$token`
+   (`newsletter*Route`), with their `NO_STORE` rules in `start.ts`;
+   `tenant-routes.spec.ts` fails without them.
 9. Patch the stragglers the pre-flight finds (§6.1).
 10. Build, boot, `tools/tanstack-route-parity.mjs`.
 11. `node tools/tanstack-shell-parity.mjs <tenant>` — the route check proves

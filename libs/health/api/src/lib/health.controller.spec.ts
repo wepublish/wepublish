@@ -7,6 +7,7 @@ import {
 import { FakeDragonfly } from '@wepublish/dragonfly/api/testing';
 import { DragonflyHealthIndicator } from './dragonfly.health';
 import { HealthController } from './health.controller';
+import { NewsletterQueueHealthIndicator } from './newsletter-queue.health';
 
 vi.mock('@wepublish/authentication/api', () => ({
   Public: () => () => undefined,
@@ -79,16 +80,32 @@ describe('HealthController', () => {
       isHealthy: vi.fn().mockResolvedValue({ dragonfly: { status: 'down' } }),
     };
     const pingCheck = vi.fn().mockResolvedValue({});
+    const newsletterQueue = {
+      isHealthy: vi
+        .fn()
+        .mockResolvedValue({ newsletterQueue: { status: 'up' } }),
+    };
     const controller = new HealthController(
       health as any,
       { pingCheck } as any,
       { pingCheck } as any,
       {} as any,
-      dragonfly as any
+      dragonfly as any,
+      newsletterQueue as any
     );
 
-    return { controller, dragonfly };
+    return { controller, dragonfly, newsletterQueue };
   };
+
+  it('checks the newsletter queue in /health, never in the probes', async () => {
+    const { controller, newsletterQueue } = setup();
+
+    await controller.readinessProbe();
+    expect(newsletterQueue.isHealthy).not.toHaveBeenCalled();
+
+    await controller.readiness();
+    expect(newsletterQueue.isHealthy).toHaveBeenCalledWith('newsletterQueue');
+  });
 
   it('checks Dragonfly in /health, which UptimeRobot watches', async () => {
     const { controller, dragonfly } = setup();
@@ -106,5 +123,45 @@ describe('HealthController', () => {
     controller.startupProbe();
 
     expect(dragonfly.isHealthy).not.toHaveBeenCalled();
+  });
+});
+
+describe('NewsletterQueueHealthIndicator', () => {
+  const indicator = (status?: 'reachable' | 'not-configured' | 'unreachable') =>
+    new NewsletterQueueHealthIndicator(
+      new HealthIndicatorService(),
+      status ? { status: vi.fn().mockResolvedValue(status) } : undefined
+    );
+
+  it('is up while the queue Redis answers', async () => {
+    await expect(
+      indicator('reachable').isHealthy('newsletterQueue')
+    ).resolves.toEqual({
+      newsletterQueue: { status: 'up' },
+    });
+  });
+
+  // Review environments and most media have no queue (D11): /health must
+  // not go red for that.
+  it.each([undefined, 'not-configured' as const])(
+    'is up without a queue (%s)',
+    async status => {
+      await expect(
+        indicator(status).isHealthy('newsletterQueue')
+      ).resolves.toEqual({
+        newsletterQueue: { status: 'up', message: 'not configured' },
+      });
+    }
+  );
+
+  it('is down when the queue Redis does not answer', async () => {
+    await expect(
+      indicator('unreachable').isHealthy('newsletterQueue')
+    ).resolves.toEqual({
+      newsletterQueue: {
+        status: 'down',
+        message: 'The newsletter queue Redis is unreachable',
+      },
+    });
   });
 });

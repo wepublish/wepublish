@@ -130,6 +130,21 @@ publishing rebuilds front page and pages through `website:pages`, but an
 article page only when that article or the layout changed. 404s are never
 cached, not even by Cloudflare.
 
+## Newsletter queue Redis (feature `newsletter-smtp`)
+
+One Redis ≥ 6.2 (or Valkey) for all media, standalone, with
+`maxmemory-policy noeviction`, AOF `everysec` and TLS with the internal CA.
+Never Dragonfly: it runs `--cache_mode=true` and evicts, and an evicted key is
+a lost job. One ACL user per medium, keys `~<prefix>:*` only; the command list
+is `docker/queue-redis/redis.conf` (see gotchas-api). Every API pod with
+`NEWSLETTER_QUEUE_REDIS_URL` set runs the prepare, mail and evidence workers;
+the mail limiter lives in Redis, so it holds across pods. Env vars are in
+`.ai/development.md`. Review environments get no queue: there the channel
+reports unavailable. About 1 KB per queued mail, close to nothing between
+sends. Locally the devcontainer's `queue-redis` service
+(`.devcontainer/docker-compose.yml`), prefix `local`; the root
+`docker-compose.yml` has none yet.
+
 ## Migration flow
 
 The migration container (and `pnpm run migrate` locally) runs three steps in order:

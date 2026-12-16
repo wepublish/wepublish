@@ -30,7 +30,11 @@
     "MAIL_SMTP_PORT": "1025",
     "MAIL_SMTP_FROM": "no-reply@wepublish.local",
     "GOTENBERG_URL": "http://gotenberg:3000",
-    "REDIS_URL": "redis://wepublish-local:wepublish-local@dragonfly:6379/0"
+    "REDIS_URL": "redis://wepublish-local:wepublish-local@dragonfly:6379/0",
+    "NEWSLETTER_QUEUE_REDIS_URL": "redis://local:local@queue-redis:6379/0",
+    "NEWSLETTER_QUEUE_PREFIX": "local",
+    "NEWSLETTER_TRACKING_SECRET": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    "NEWSLETTER_SEND_RATE": "1"
   },
 
   // Mailpit web UI (read caught dev mails).

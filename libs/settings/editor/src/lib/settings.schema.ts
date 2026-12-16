@@ -146,6 +146,18 @@ const settingsFields = z.object({
       label: 'settingList.emailQualityEvidenceWarnAfterDays',
       description: 'settingList.warnings.emailQualityEvidenceWarnAfterDays',
     }),
+  [SettingName.NewsletterDoubleOptIn]: z.boolean().meta({
+    label: 'settingList.newsletterDoubleOptIn',
+    description: 'settingList.warnings.newsletterDoubleOptIn',
+  }),
+  [SettingName.NewsletterTrackOpens]: z.boolean().meta({
+    label: 'settingList.newsletterTrackOpens',
+    description: 'settingList.info.newsletterTrackOpens',
+  }),
+  [SettingName.NewsletterTrackClicks]: z.boolean().meta({
+    label: 'settingList.newsletterTrackClicks',
+    description: 'settingList.info.newsletterTrackClicks',
+  }),
   [SettingName.PrintIssuesPerYear]: z.int().min(0).max(52).meta({
     label: 'settingList.printIssuesPerYear',
     description: 'settingList.info.printIssuesPerYear',
@@ -211,6 +223,10 @@ const defaults = {
   [SettingName.LoginCodeValidDays]: 90,
   [SettingName.LoginCodeSecondFactor]: LoginCodeSecondFactor.None,
   [SettingName.PlaceholderEmailPatterns]: '',
+  [SettingName.NewsletterDoubleOptIn]: false,
+  // The API measures when no row was ever written.
+  [SettingName.NewsletterTrackOpens]: true,
+  [SettingName.NewsletterTrackClicks]: true,
 } as const;
 
 export const fromSettings = ({

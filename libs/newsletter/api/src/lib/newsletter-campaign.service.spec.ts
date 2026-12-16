@@ -4,6 +4,7 @@ import { Test } from '@nestjs/testing';
 import { PrismaClient } from '@prisma/client';
 import { NewsletterCampaignService } from './newsletter-campaign.service';
 import { NewsletterMailchimpService } from './newsletter-mailchimp.service';
+import { NewsletterMergeService } from './newsletter-merge.service';
 import { NewsletterRenderService } from './newsletter-render.service';
 
 const document = {
@@ -28,12 +29,13 @@ describe('NewsletterCampaignService', () => {
   let service: NewsletterCampaignService;
   let prisma: {
     newsletterCampaign: Record<
-      'findMany' | 'findUnique' | 'create' | 'update',
+      'findMany' | 'findUnique' | 'create' | 'update' | 'updateMany',
       Mock
     >;
   };
   let renderer: { render: Mock };
   let mailchimp: { pushDraft: Mock; editUrls: Mock };
+  let merge: { smtpProblems: Mock; preview: Mock };
 
   beforeEach(async () => {
     prisma = {
@@ -42,6 +44,7 @@ describe('NewsletterCampaignService', () => {
         findUnique: vi.fn().mockResolvedValue(row),
         create: vi.fn(async ({ data }) => ({ ...row, ...data })),
         update: vi.fn(async ({ data }) => ({ ...row, ...data })),
+        updateMany: vi.fn(async () => ({ count: 1 })),
       },
     };
     renderer = {
@@ -61,12 +64,18 @@ describe('NewsletterCampaignService', () => {
         .mockResolvedValue((webId: number) => `https://mc/edit?id=${webId}`),
     };
 
+    merge = {
+      smtpProblems: vi.fn().mockResolvedValue([]),
+      preview: vi.fn(async (html: string) => `filled:${html}`),
+    };
+
     const module = await Test.createTestingModule({
       providers: [
         NewsletterCampaignService,
         { provide: PrismaClient, useValue: prisma },
         { provide: NewsletterRenderService, useValue: renderer },
         { provide: NewsletterMailchimpService, useValue: mailchimp },
+        { provide: NewsletterMergeService, useValue: merge },
       ],
     }).compile();
 
@@ -105,8 +114,8 @@ describe('NewsletterCampaignService', () => {
   it('archives an issue instead of deleting it, without touching its modification date', async () => {
     await service.archive('campaign-1');
 
-    expect(prisma.newsletterCampaign.update).toHaveBeenCalledWith({
-      where: { id: 'campaign-1' },
+    expect(prisma.newsletterCampaign.updateMany).toHaveBeenCalledWith({
+      where: expect.objectContaining({ id: 'campaign-1' }),
       data: { status: 'archived', modifiedAt: row.modifiedAt },
     });
   });
@@ -117,10 +126,9 @@ describe('NewsletterCampaignService', () => {
       status: 'archived',
     });
 
-    expect(await service.unarchive('campaign-1')).toEqual(
-      expect.objectContaining({ status: 'active' })
-    );
-    expect(prisma.newsletterCampaign.update).toHaveBeenCalledWith({
+    await service.unarchive('campaign-1');
+
+    expect(prisma.newsletterCampaign.updateMany).toHaveBeenCalledWith({
       where: { id: 'campaign-1' },
       data: { status: 'active', modifiedAt: row.modifiedAt },
     });
@@ -130,17 +138,17 @@ describe('NewsletterCampaignService', () => {
     prisma.newsletterCampaign.findUnique.mockResolvedValue(null);
 
     await expect(service.archive('nope')).rejects.toThrow(NotFoundException);
-    expect(prisma.newsletterCampaign.update).not.toHaveBeenCalled();
+    expect(prisma.newsletterCampaign.updateMany).not.toHaveBeenCalled();
   });
 
   it('reports an unknown id as not found', async () => {
     prisma.newsletterCampaign.findUnique.mockResolvedValue(null);
 
     await expect(service.get('nope')).rejects.toThrow(NotFoundException);
-    await expect(service.update('nope', undefined, document)).rejects.toThrow(
+    await expect(service.update('nope', { document })).rejects.toThrow(
       NotFoundException
     );
-    expect(prisma.newsletterCampaign.update).not.toHaveBeenCalled();
+    expect(prisma.newsletterCampaign.updateMany).not.toHaveBeenCalled();
   });
 
   const created = () => prisma.newsletterCampaign.create.mock.calls[0][0].data;
@@ -198,19 +206,18 @@ describe('NewsletterCampaignService', () => {
 
   it('validates a document before storing it', async () => {
     await expect(
-      service.update('campaign-1', undefined, {
-        preheader: '',
-        blocks: [{ type: 'video' }],
+      service.update('campaign-1', {
+        document: { preheader: '', blocks: [{ type: 'video' }] },
       })
     ).rejects.toThrow('ist unbekannt');
-    expect(prisma.newsletterCampaign.update).not.toHaveBeenCalled();
+    expect(prisma.newsletterCampaign.updateMany).not.toHaveBeenCalled();
   });
 
   it('keeps the title when an update brings none', async () => {
-    await service.update('campaign-1', ' ', document);
+    await service.update('campaign-1', { title: ' ', document });
 
-    expect(prisma.newsletterCampaign.update).toHaveBeenCalledWith({
-      where: { id: 'campaign-1' },
+    expect(prisma.newsletterCampaign.updateMany).toHaveBeenCalledWith({
+      where: expect.objectContaining({ id: 'campaign-1' }),
       data: { title: 'Ausgabe 1', document: expect.anything() },
     });
   });
@@ -241,6 +248,30 @@ describe('NewsletterCampaignService', () => {
     expect(mailchimp.pushDraft).not.toHaveBeenCalled();
   });
 
+  it('refuses to publish a list condition, which Mailchimp cannot evaluate', async () => {
+    prisma.newsletterCampaign.findUnique.mockResolvedValue({
+      ...row,
+      document: {
+        ...document,
+        blocks: [
+          {
+            type: 'divider',
+            condition: {
+              kind: 'list',
+              operator: 'is',
+              value: '0190f5a2-b3c4-4d5e-8f6a-7b8c9d0e1f2a',
+            },
+          },
+        ],
+      },
+    });
+
+    await expect(service.publish('campaign-1')).rejects.toThrow(
+      'Mailchimp kennt keine Bedingung auf Listen'
+    );
+    expect(mailchimp.pushDraft).not.toHaveBeenCalled();
+  });
+
   it('pushes into the remembered draft and remembers the one it ends up in', async () => {
     const result = await service.publish('campaign-1');
 
@@ -257,6 +288,26 @@ describe('NewsletterCampaignService', () => {
       bytes: FOOTER_HTML.length,
       missingFooter: [],
       missingArticles: [],
+      smtpProblems: [],
     });
+  });
+
+  it('reports what a send over SMTP could not fill', async () => {
+    merge.smtpProblems.mockResolvedValue(['Unbekannter Merge-Tag «*|X|*»']);
+
+    await expect(service.report('campaign-1')).resolves.toEqual({
+      bytes: FOOTER_HTML.length,
+      missingFooter: [],
+      missingArticles: [],
+      smtpProblems: ['Unbekannter Merge-Tag «*|X|*»'],
+    });
+    expect(merge.smtpProblems).toHaveBeenCalledWith(FOOTER_HTML);
+  });
+
+  it('previews the issue as one reader', async () => {
+    await expect(service.previewAs('campaign-1', 'user-1')).resolves.toBe(
+      `filled:${FOOTER_HTML}`
+    );
+    expect(merge.preview).toHaveBeenCalledWith(FOOTER_HTML, 'user-1');
   });
 });

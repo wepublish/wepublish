@@ -17,13 +17,13 @@ import {
   UserEvent,
 } from '@prisma/client';
 import { subSeconds } from 'date-fns';
-import { SettingName, SettingsService } from '@wepublish/settings/api';
+import { SettingName } from '@wepublish/settings/api';
 import { MailContext, mailLogType } from '@wepublish/mail/api';
 import {
   AUDIENCE_JWT_SERVICE,
-  AudienceJwtService,
   unselectPassword,
 } from '@wepublish/authentication/api';
+import type { AudienceJwtService } from '@wepublish/authentication/api';
 import { NewsletterEligibilityService } from './newsletter-eligibility.service';
 import {
   EligibilityList,
@@ -88,7 +88,6 @@ export class NewsletterSubscriberService {
   constructor(
     private prisma: PrismaClient,
     private eligibility: NewsletterEligibilityService,
-    private settings: SettingsService,
     private mailContext: MailContext,
     @Inject(AUDIENCE_JWT_SERVICE) private jwt: AudienceJwtService
   ) {}
@@ -337,15 +336,16 @@ export class NewsletterSubscriberService {
     );
   }
 
+  /**
+   * Read through Prisma: `SettingsService` is request-scoped through its
+   * dataloader and would make the nightly periodic job request-scoped too,
+   * which silently stops its cron (gotchas-api).
+   */
   private async isDoubleOptInEnabled(): Promise<boolean> {
-    try {
-      const setting = await this.settings.settingByName(
-        SettingName.NEWSLETTER_DOUBLE_OPT_IN
-      );
+    const setting = await this.prisma.setting.findUnique({
+      where: { name: SettingName.NEWSLETTER_DOUBLE_OPT_IN },
+    });
 
-      return setting.value === true;
-    } catch {
-      return false;
-    }
+    return setting?.value === true;
   }
 }

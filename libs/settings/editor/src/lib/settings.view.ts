@@ -3,9 +3,19 @@ import { formView, type FormViewConfig } from '@wepublish/form/editor';
 
 import { settingsSchema } from './settings.schema';
 
-const settingsOptions = (
-  printExport: boolean
-): FormViewConfig<typeof settingsSchema, 'cards'> & { layout: 'cards' } => ({
+type SettingsFeatures = {
+  printExport: boolean;
+  newsletterLists: boolean;
+  newsletterSmtp: boolean;
+};
+
+const settingsOptions = ({
+  printExport,
+  newsletterLists,
+  newsletterSmtp,
+}: SettingsFeatures): FormViewConfig<typeof settingsSchema, 'cards'> & {
+  layout: 'cards';
+} => ({
   layout: 'cards',
   sections: [
     {
@@ -71,6 +81,23 @@ const settingsOptions = (
       ],
     },
     {
+      title: 'settingList.newsletter',
+      hidden: !newsletterLists,
+      fields: [SettingName.NewsletterDoubleOptIn],
+    },
+    {
+      title: 'settingList.newsletterSending',
+      hidden: !newsletterSmtp,
+      fields: [
+        {
+          group: [
+            SettingName.NewsletterTrackOpens,
+            SettingName.NewsletterTrackClicks,
+          ],
+        },
+      ],
+    },
+    {
       title: 'settingList.printIssues',
       span: 'full',
       hidden: !printExport,
@@ -129,9 +156,38 @@ const settingsOptions = (
   },
 });
 
-export const settingsView = formView(settingsSchema, settingsOptions(false));
+const buildView = (features: SettingsFeatures) =>
+  formView(settingsSchema, settingsOptions(features));
 
-export const settingsViewWithPrintExport = formView(
-  settingsSchema,
-  settingsOptions(true)
-);
+const viewKey = ({
+  printExport,
+  newsletterLists,
+  newsletterSmtp,
+}: SettingsFeatures) => `${printExport}-${newsletterLists}-${newsletterSmtp}`;
+
+const NO_FEATURES = {
+  printExport: false,
+  newsletterLists: false,
+  newsletterSmtp: false,
+};
+
+const plainView = buildView(NO_FEATURES);
+
+// Every combination of features is built once, at module level: a form view
+// is a stable value, and a new one per render would reset the form.
+const settingsViews = new Map([[viewKey(NO_FEATURES), plainView]]);
+
+for (const printExport of [false, true]) {
+  for (const newsletterLists of [false, true]) {
+    for (const newsletterSmtp of [false, true]) {
+      const features = { printExport, newsletterLists, newsletterSmtp };
+
+      if (!settingsViews.has(viewKey(features))) {
+        settingsViews.set(viewKey(features), buildView(features));
+      }
+    }
+  }
+}
+
+export const settingsViewFor = (features: SettingsFeatures) =>
+  settingsViews.get(viewKey(features)) ?? plainView;

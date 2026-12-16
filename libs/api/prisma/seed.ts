@@ -413,6 +413,28 @@ const seedSettings = (prisma: PrismaClient) =>
     }),
     prisma.setting.upsert({
       where: {
+        name: SettingName.NEWSLETTER_TRACK_OPENS,
+      },
+      update: {},
+      create: {
+        name: SettingName.NEWSLETTER_TRACK_OPENS,
+        value: true,
+        settingRestriction: { allowedValues: { boolChoice: true } },
+      },
+    }),
+    prisma.setting.upsert({
+      where: {
+        name: SettingName.NEWSLETTER_TRACK_CLICKS,
+      },
+      update: {},
+      create: {
+        name: SettingName.NEWSLETTER_TRACK_CLICKS,
+        value: true,
+        settingRestriction: { allowedValues: { boolChoice: true } },
+      },
+    }),
+    prisma.setting.upsert({
+      where: {
         name: SettingName.EMAIL_QUALITY_EVIDENCE_WARN_AFTER_DAYS,
       },
       update: {},
@@ -442,6 +464,30 @@ const seedSettings = (prisma: PrismaClient) =>
       create: {
         name: SettingName.NEWSLETTER_DOUBLE_OPT_IN,
         value: false,
+        settingRestriction: { allowedValues: { boolChoice: true } },
+      },
+    }),
+
+    prisma.setting.upsert({
+      where: {
+        name: SettingName.NEWSLETTER_TRACK_OPENS,
+      },
+      update: {},
+      create: {
+        name: SettingName.NEWSLETTER_TRACK_OPENS,
+        value: true,
+        settingRestriction: { allowedValues: { boolChoice: true } },
+      },
+    }),
+
+    prisma.setting.upsert({
+      where: {
+        name: SettingName.NEWSLETTER_TRACK_CLICKS,
+      },
+      update: {},
+      create: {
+        name: SettingName.NEWSLETTER_TRACK_CLICKS,
+        value: true,
         settingRestriction: { allowedValues: { boolChoice: true } },
       },
     }),

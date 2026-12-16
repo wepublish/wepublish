@@ -14,6 +14,7 @@ import {
   CanDeleteNewsletterCampaign,
   CanGetNewsletterCampaigns,
   CanPublishNewsletterCampaign,
+  CanGetUser,
   CanUpdateNewsletterCampaign,
 } from '@wepublish/permissions';
 import { Permissions } from '@wepublish/permissions/api';
@@ -59,6 +60,22 @@ export class NewsletterCampaignResolver {
     return this.campaigns.preview(id);
   }
 
+  /**
+   * One reader's data is in the answer, so it needs what showing that reader
+   * needs (`@Permissions` asks for both).
+   */
+  @Permissions(CanGetNewsletterCampaigns, CanGetUser)
+  @Query(() => String, {
+    description:
+      "The preview with one reader's values in the merge fields. System tags and groups stay for Mailchimp to fill.",
+  })
+  previewNewsletterCampaign(
+    @Args('id') id: string,
+    @Args('userId') userId: string
+  ) {
+    return this.campaigns.previewAs(id, userId);
+  }
+
   @Permissions(CanGetNewsletterCampaigns)
   @Query(() => NewsletterReport)
   newsletterCampaignReport(@Args('id') id: string) {
@@ -91,9 +108,10 @@ export class NewsletterCampaignResolver {
   @Permissions(CanUpdateNewsletterCampaign)
   @Mutation(() => NewsletterCampaign)
   updateNewsletterCampaign(
-    @Args() { id, title, document }: UpdateNewsletterCampaignArgs
+    @Args()
+    { id, title, document, channel, listId }: UpdateNewsletterCampaignArgs
   ) {
-    return this.campaigns.update(id, title, document);
+    return this.campaigns.update(id, { title, document, channel, listId });
   }
 
   @Permissions(CanDeleteNewsletterCampaign)

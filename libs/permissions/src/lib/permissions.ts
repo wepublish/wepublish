@@ -1076,6 +1076,13 @@ export const CanPublishNewsletterCampaign: Permission = {
   deprecated: false,
 };
 
+export const CanSendNewsletterCampaign: Permission = {
+  id: 'CAN_SEND_NEWSLETTER_CAMPAIGN',
+  description:
+    'Allows to send a newsletter campaign over SMTP: test mails, schedule, pause, resume and cancel',
+  deprecated: false,
+};
+
 /**
  * Article Templates
  */
@@ -1672,6 +1679,7 @@ export const AllPermissions = [
   CanUpdateNewsletterCampaign,
   CanDeleteNewsletterCampaign,
   CanPublishNewsletterCampaign,
+  CanSendNewsletterCampaign,
   CanCreatePaywall,
   CanUpdatePaywall,
   CanDeletePaywall,

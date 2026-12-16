@@ -7,12 +7,42 @@ fragment NewsletterCampaignSummary on NewsletterCampaign {
   status
   mailchimpCampaignWebId
   mailchimpEditUrl
+  channel
+  listId
+  sendStatus
+}
+
+fragment NewsletterCampaignSendState on NewsletterCampaign {
+  id
+  channel
+  listId
+  sendStatus
+  sendAlert
+  sendError
+  scheduledAt
+  startedAt
+  finishedAt
+  subject
+  trackOpens
+  trackClicks
+  utmCampaign
+  totalCount
+  deliveryCounts {
+    pending
+    sending
+    sent
+    failed
+    skipped
+    unknown
+    total
+  }
 }
 
 fragment NewsletterReport on NewsletterReport {
   bytes
   missingFooter
   missingArticles
+  smtpProblems
 }
 
 fragment NewsletterArticle on Article {
@@ -36,12 +66,26 @@ fragment NewsletterArticle on Article {
 query NewsletterCampaigns($includeArchived: Boolean) {
   newsletterCampaigns(includeArchived: $includeArchived) {
     ...NewsletterCampaignSummary
+    ...NewsletterCampaignSendState
+  }
+}
+
+query NewsletterCampaignStatsSummaries($includeArchived: Boolean) {
+  newsletterCampaigns(includeArchived: $includeArchived) {
+    id
+    statsSummary {
+      recipients
+      delivered
+      openRate
+      clickThroughRate
+    }
   }
 }
 
 query NewsletterCampaign($id: String!) {
   newsletterCampaign(id: $id) {
     ...NewsletterCampaignSummary
+    mailchimpCampaignId
     document
     images {
       ...FullImage
@@ -51,6 +95,90 @@ query NewsletterCampaign($id: String!) {
 
 query NewsletterCampaignPreview($id: String!) {
   newsletterCampaignPreview(id: $id)
+}
+
+query PreviewNewsletterCampaign($id: String!, $userId: String!) {
+  previewNewsletterCampaign(id: $id, userId: $userId)
+}
+
+query NewsletterCampaignSendState($id: String!) {
+  newsletterCampaign(id: $id) {
+    ...NewsletterCampaignSendState
+  }
+}
+
+query NewsletterStatsCampaign($id: String!) {
+  newsletterCampaign(id: $id) {
+    title
+    ...NewsletterCampaignSendState
+  }
+}
+
+query NewsletterCampaignStats($id: String!) {
+  newsletterCampaignStats(id: $id) {
+    rolledUp
+    recipients
+    skipped
+    skippedByReason {
+      reason
+      count
+    }
+    inFlight
+    sent
+    failed
+    unknown
+    hardBounced
+    hardBounceRate
+    blocked
+    softBounced
+    delivered
+    confirmedByRelay
+    uniqueHumanOpens
+    machineOpens
+    uniqueClicks
+    unsubscribed
+    complained
+    openRate
+    clickThroughRate
+    clickToOpenRate
+    unsubscribeRate
+    complaintRate
+    perLink {
+      position
+      url
+      label
+      clicks
+      uniqueClicks
+    }
+    hourly {
+      hour
+      opens
+      clicks
+    }
+    perDomain {
+      domain
+      recipients
+      delivered
+      hardBounced
+      blocked
+      softBounced
+      uniqueHumanOpens
+      uniqueClicks
+    }
+  }
+}
+
+query NewsletterSmtpAvailable {
+  newsletterSmtpAvailable
+}
+
+query NewsletterSendEstimate($id: String!) {
+  newsletterSendEstimate(id: $id) {
+    recipients
+    skipped
+    queuedAhead
+    ratePerHour
+  }
 }
 
 query NewsletterCampaignReport($id: String!) {
@@ -108,8 +236,16 @@ mutation UpdateNewsletterCampaign(
   $id: String!
   $title: String
   $document: JSONObject!
+  $channel: NewsletterCampaignChannel
+  $listId: String
 ) {
-  updateNewsletterCampaign(id: $id, title: $title, document: $document) {
+  updateNewsletterCampaign(
+    id: $id
+    title: $title
+    document: $document
+    channel: $channel
+    listId: $listId
+  ) {
     ...NewsletterCampaignSummary
   }
 }
@@ -139,4 +275,43 @@ mutation PublishNewsletterCampaign($id: String!) {
       ...NewsletterReport
     }
   }
+}
+
+mutation ScheduleNewsletterCampaign(
+  $id: String!
+  $input: ScheduleNewsletterCampaignInput!
+) {
+  scheduleNewsletterCampaign(id: $id, input: $input) {
+    ...NewsletterCampaignSendState
+  }
+}
+
+mutation PauseNewsletterCampaign($id: String!) {
+  pauseNewsletterCampaign(id: $id) {
+    ...NewsletterCampaignSendState
+  }
+}
+
+mutation ResumeNewsletterCampaign($id: String!) {
+  resumeNewsletterCampaign(id: $id) {
+    ...NewsletterCampaignSendState
+  }
+}
+
+mutation CancelNewsletterCampaign($id: String!) {
+  cancelNewsletterCampaign(id: $id) {
+    ...NewsletterCampaignSendState
+  }
+}
+
+mutation SendNewsletterTest(
+  $campaignId: String!
+  $emails: [String!]!
+  $asUserId: String
+) {
+  sendNewsletterTest(
+    campaignId: $campaignId
+    emails: $emails
+    asUserId: $asUserId
+  )
 }

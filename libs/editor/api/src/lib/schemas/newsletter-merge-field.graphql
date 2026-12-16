@@ -1,0 +1,40 @@
+fragment FullNewsletterMergeField on NewsletterMergeFieldDefinition {
+  id
+  createdAt
+  modifiedAt
+  tag
+  label
+  description
+  expression
+  fallback
+  position
+}
+
+query NewsletterMergeFieldDefinitions {
+  newsletterMergeFieldDefinitions {
+    ...FullNewsletterMergeField
+  }
+}
+
+mutation CreateNewsletterMergeFieldDefinition(
+  $input: CreateNewsletterMergeFieldDefinitionInput!
+) {
+  createNewsletterMergeFieldDefinition(input: $input) {
+    ...FullNewsletterMergeField
+  }
+}
+
+mutation UpdateNewsletterMergeFieldDefinition(
+  $id: String!
+  $input: UpdateNewsletterMergeFieldDefinitionInput!
+) {
+  updateNewsletterMergeFieldDefinition(id: $id, input: $input) {
+    ...FullNewsletterMergeField
+  }
+}
+
+mutation DeleteNewsletterMergeFieldDefinition($id: String!) {
+  deleteNewsletterMergeFieldDefinition(id: $id) {
+    ...FullNewsletterMergeField
+  }
+}

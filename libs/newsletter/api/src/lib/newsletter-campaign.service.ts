@@ -5,7 +5,9 @@ import {
 } from '@nestjs/common';
 import {
   NewsletterCampaign,
+  NewsletterCampaignChannel,
   NewsletterCampaignStatus,
+  NewsletterSendStatus,
   Prisma,
   PrismaClient,
 } from '@prisma/client';
@@ -17,6 +19,7 @@ import {
   newsletterReport,
 } from '@wepublish/newsletter/email';
 import { NewsletterMailchimpService } from './newsletter-mailchimp.service';
+import { NewsletterMergeService } from './newsletter-merge.service';
 import { NewsletterRenderService } from './newsletter-render.service';
 import { DocumentError, parseDocument } from './parse';
 
@@ -29,8 +32,44 @@ export class PublishError extends BadRequestException {}
 /** The list view's cap; the archive only ever grows. */
 const LIST_LIMIT = 200;
 
+/** While these, the snapshot is being compiled or read: no edit (P7). */
+const IN_FLIGHT: NewsletterSendStatus[] = [
+  NewsletterSendStatus.preparing,
+  NewsletterSendStatus.sending,
+  NewsletterSendStatus.paused,
+];
+
+/** A campaign that would still go out from the archive. */
+const NOT_ARCHIVABLE: NewsletterSendStatus[] = [
+  NewsletterSendStatus.scheduled,
+  ...IN_FLIGHT,
+];
+
+const statusNotIn = (
+  statuses: NewsletterSendStatus[]
+): Prisma.NewsletterCampaignWhereInput => ({
+  OR: [{ sendStatus: null }, { sendStatus: { notIn: statuses } }],
+});
+
+/** The large snapshot columns, never needed by a list. */
+const SNAPSHOT_OMIT = {
+  html: true,
+  text: true,
+  webHtml: true,
+  mergeScope: true,
+} as const;
+
+export interface CampaignChanges {
+  title?: string;
+  document: unknown;
+  channel?: NewsletterCampaignChannel;
+  /** null clears the list. */
+  listId?: string | null;
+}
+
 const toCampaign = (
-  row: NewsletterCampaign,
+  row: Omit<NewsletterCampaign, keyof typeof SNAPSHOT_OMIT> &
+    Partial<NewsletterCampaign>,
   editUrl?: (webId: number) => string
 ) => {
   // Re-validated on the way out, not just on the way in: a document written by
@@ -57,7 +96,8 @@ export class NewsletterCampaignService {
   constructor(
     private prisma: PrismaClient,
     private renderer: NewsletterRenderService,
-    private mailchimp: NewsletterMailchimpService
+    private mailchimp: NewsletterMailchimpService,
+    private merge: NewsletterMergeService
   ) {}
 
   async list(includeArchived = false) {
@@ -67,6 +107,7 @@ export class NewsletterCampaignService {
           includeArchived ? {} : { status: NewsletterCampaignStatus.active },
         orderBy: { modifiedAt: 'desc' },
         take: LIST_LIMIT,
+        omit: SNAPSHOT_OMIT,
       }),
       this.mailchimp.editUrls(),
     ]);
@@ -101,7 +142,11 @@ export class NewsletterCampaignService {
    * rubrics duplicates last week's issue. The document goes through
    * `parseDocument` like any other input.
    */
-  async create(title: string, document?: unknown) {
+  async create(
+    title: string,
+    document?: unknown,
+    send: { channel?: NewsletterCampaignChannel; listId?: string | null } = {}
+  ) {
     const trimmed = title.trim();
 
     if (!trimmed) {
@@ -112,6 +157,7 @@ export class NewsletterCampaignService {
       data: {
         title: trimmed,
         document: asJson(parseDocument(document ?? newIssueDocument(trimmed))),
+        ...send,
       },
     });
 
@@ -119,32 +165,93 @@ export class NewsletterCampaignService {
   }
 
   /**
-   * A copy of the issue's document under a new title. The Mailchimp draft stays
-   * with the original: sharing it would let the copy overwrite a draft that may
-   * already be scheduled.
+   * A copy of the issue's document under a new title, with its channel and
+   * list, and nothing of a send: it stays the way to send an issue again. The
+   * Mailchimp draft stays with the original: sharing it would let the copy
+   * overwrite a draft that may already be scheduled.
    */
   async duplicate(id: string) {
     const original = await this.row(id);
 
-    return this.create(`${original.title} (Kopie)`, original.document);
+    return this.create(`${original.title} (Kopie)`, original.document, {
+      channel: original.channel,
+      listId: original.listId,
+    });
   }
 
-  async update(id: string, title: string | undefined, document: unknown) {
-    const parsed = parseDocument(document);
+  /**
+   * One conditional write (concurrency rule, §6.4): an edit that races the
+   * prepare job either commits before `scheduled → preparing` and is
+   * compiled, or is refused. The channel changes only before any schedule
+   * and before any push to Mailchimp: a duplicate is the way to change it.
+   */
+  async update(id: string, changes: CampaignChanges) {
+    const parsed = parseDocument(changes.document);
     const existing = await this.row(id);
+    const changesChannel =
+      changes.channel !== undefined && changes.channel !== existing.channel;
 
-    const [row, editUrl] = await Promise.all([
-      this.prisma.newsletterCampaign.update({
-        where: { id },
+    const where: Prisma.NewsletterCampaignWhereInput = {
+      id,
+      startedAt: null,
+      AND: [
+        statusNotIn(IN_FLIGHT),
+        changesChannel ? { sendStatus: null, mailchimpCampaignId: null } : {},
+      ],
+    };
+
+    let count: number;
+
+    try {
+      ({ count } = await this.prisma.newsletterCampaign.updateMany({
+        where,
         data: {
-          title: title?.trim() || existing.title,
+          title: changes.title?.trim() || existing.title,
           document: asJson(parsed),
+          ...(changes.channel !== undefined ?
+            { channel: changes.channel }
+          : {}),
+          ...(changes.listId !== undefined ? { listId: changes.listId } : {}),
         },
-      }),
-      this.mailchimp.editUrls(),
-    ]);
+      }));
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2003'
+      ) {
+        throw new BadRequestException('Diese Liste gibt es nicht (mehr).');
+      }
 
-    return toCampaign(row, editUrl);
+      throw error;
+    }
+
+    if (!count) {
+      const current = await this.row(id);
+
+      if (current.startedAt) {
+        throw new BadRequestException(
+          'Diese Kampagne wurde schon versandt und lässt sich nicht mehr ändern. Bitte duplizieren.'
+        );
+      }
+
+      if (current.sendStatus && IN_FLIGHT.includes(current.sendStatus)) {
+        throw new BadRequestException(
+          'Während des Versands lässt sich die Kampagne nicht ändern.'
+        );
+      }
+
+      if (changesChannel) {
+        throw new BadRequestException(
+          'Der Versandweg lässt sich nicht mehr ändern, sobald die Kampagne geplant oder zu Mailchimp übertragen ist. Bitte duplizieren.'
+        );
+      }
+
+      throw new BadRequestException(
+        'Die Kampagne wurde eben geändert. Bitte neu laden.'
+      );
+    }
+
+    return this.get(id);
   }
 
   archive(id: string) {
@@ -158,20 +265,29 @@ export class NewsletterCampaignService {
   /**
    * Archiving is not an edit of the issue: `modifiedAt` is written back as it
    * was, or `@updatedAt` would move every archived or restored issue to the
-   * top of the list.
+   * top of the list. A campaign that would still go out is not archived, in
+   * the same conditional write.
    */
   private async setStatus(id: string, status: NewsletterCampaignStatus) {
     const existing = await this.row(id);
 
-    const [row, editUrl] = await Promise.all([
-      this.prisma.newsletterCampaign.update({
-        where: { id },
-        data: { status, modifiedAt: existing.modifiedAt },
-      }),
-      this.mailchimp.editUrls(),
-    ]);
+    const { count } = await this.prisma.newsletterCampaign.updateMany({
+      where: {
+        id,
+        ...(status === NewsletterCampaignStatus.archived ?
+          statusNotIn(NOT_ARCHIVABLE)
+        : {}),
+      },
+      data: { status, modifiedAt: existing.modifiedAt },
+    });
 
-    return toCampaign(row, editUrl);
+    if (!count) {
+      throw new BadRequestException(
+        'Eine geplante oder laufende Kampagne lässt sich nicht archivieren. Bitte zuerst abbrechen.'
+      );
+    }
+
+    return this.get(id);
   }
 
   /**
@@ -187,12 +303,24 @@ export class NewsletterCampaignService {
     return html;
   }
 
+  /** The preview with one reader's values in the merge fields. */
+  async previewAs(id: string, userId: string) {
+    return this.merge.preview(await this.preview(id), userId);
+  }
+
   async report(id: string) {
     const { html, missing } = await this.renderer.render(
       parseDocument((await this.row(id)).document)
     );
 
-    return newsletterReport(html, missing);
+    return this.fullReport(html, missing);
+  }
+
+  private async fullReport(html: string, missing: string[]) {
+    return {
+      ...newsletterReport(html, missing),
+      smtpProblems: await this.merge.smtpProblems(html),
+    };
   }
 
   /**
@@ -201,6 +329,12 @@ export class NewsletterCampaignService {
    */
   async publish(id: string) {
     const campaign = await this.row(id);
+
+    if (campaign.channel === NewsletterCampaignChannel.smtp) {
+      throw new PublishError(
+        'Diese Kampagne wird über SMTP versandt, nicht über Mailchimp.'
+      );
+    }
     const { html, document, missing } = await this.renderer.render(
       parseDocument(campaign.document)
     );
@@ -211,6 +345,20 @@ export class NewsletterCampaignService {
     if (missing.length) {
       throw new PublishError(
         `${missing.length} Artikel konnten nicht geladen werden. Bitte im Editor prüfen.`
+      );
+    }
+
+    // A `list` condition names one of our own lists, which Mailchimp knows
+    // nothing about (P15): it would show the block to nobody.
+    const onLists = document.blocks.filter(
+      block => block.condition?.kind === 'list'
+    ).length;
+
+    if (onLists) {
+      throw new PublishError(
+        `Mailchimp kennt keine Bedingung auf Listen: ${
+          onLists === 1 ? 'ein Block zeigt' : `${onLists} Blöcke zeigen`
+        } sich nur Lesenden einer Liste. Bitte stattdessen eine Mailchimp-Gruppe wählen.`
       );
     }
 
@@ -245,6 +393,6 @@ export class NewsletterCampaignService {
       },
     });
 
-    return { ...pushed, report: newsletterReport(html, missing) };
+    return { ...pushed, report: await this.fullReport(html, missing) };
   }
 }

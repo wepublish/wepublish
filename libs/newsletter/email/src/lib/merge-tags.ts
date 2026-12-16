@@ -241,15 +241,21 @@ export type MergeComparison = 'is' | 'not';
  * against nothing; and a real category title carries spaces, which would end the
  * tag's field name besides.
  *
+ * A third kind, `list`, exists only when we send the issue ourselves (P15): the
+ * reader is subscribed to one of our newsletter lists. Mailchimp has no such
+ * tag, so `publish` refuses it for a Mailchimp campaign:
+ *
+ *     *|INLIST:0190F5A2B3C44D5E8F6A7B8C9D0E1F2A|* … *|END:INLIST|*
+ *
  * Absent means `field`.
  */
-export type MergeConditionKind = 'field' | 'interest';
+export type MergeConditionKind = 'field' | 'interest' | 'list';
 
 export interface MergeCondition {
   kind?: MergeConditionKind;
   /**
    * The merge field without its delimiters — `FNAME`, not `*|FNAME|*` — or, when
-   * `kind` is `interest`, the interest category's title.
+   * `kind` is `interest`, the interest category's title. Empty for a `list`.
    */
   field: string;
   operator: MergeComparison;
@@ -260,6 +266,8 @@ export interface MergeCondition {
    * capitalisation and spacing included. That is why the editor offers the names
    * the API reports rather than a text box: a name typed from memory produces a
    * condition that looks right in the draft and reaches nobody.
+   *
+   * For a `list`, the list's id.
    */
   value: string;
 }
@@ -293,6 +301,13 @@ export interface InterestCategory {
  */
 export const INTEREST_NAME = /^[^:,*|&<>"']+$/;
 
+/**
+ * A list id as `INLIST` names it: the uuid's 32 hex digits in upper case, so
+ * it fits `MERGE_TAG_NAME_SOURCE` unchanged.
+ */
+export const listMergeId = (id: string): string =>
+  id.replace(/-/g, '').toUpperCase();
+
 /** How Mailchimp writes each comparison inside an `IF`. */
 const COMPARISON: Record<MergeComparison, string> = { is: '=', not: '!=' };
 
@@ -309,8 +324,22 @@ const COMPARISON: Record<MergeComparison, string> = { is: '=', not: '!=' };
 export function conditionTags(
   condition: MergeCondition | undefined
 ): { open: string; close: string } | undefined {
-  if (!condition || !condition.field || !condition.value) {
+  if (
+    !condition ||
+    !condition.value ||
+    (!condition.field && condition.kind !== 'list')
+  ) {
     return undefined;
+  }
+
+  if (condition.kind === 'list') {
+    const open = `*|INLIST:${listMergeId(condition.value)}|*`;
+    const close = '*|END:INLIST|*';
+
+    // «ist nicht» as for `INTERESTED` below, so both read the same way.
+    return condition.operator === 'is' ?
+        { open, close }
+      : { open: `${open}*|ELSE:|*`, close };
   }
 
   if (condition.kind === 'interest') {

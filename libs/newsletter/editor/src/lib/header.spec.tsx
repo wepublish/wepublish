@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import type { Data } from '@puckeditor/core';
+import { NewsletterCampaignChannel } from '@wepublish/editor/api';
 import { MemoryRouter } from 'react-router-dom';
 import { Actions, EditorHeader } from './header';
 import { snapshotOf } from './settings';
@@ -120,5 +121,46 @@ describe('Actions', () => {
     expect(
       screen.queryByRole('link', { name: 'newsletter.editor.openInMailchimp' })
     ).toBeNull();
+  });
+});
+
+describe('Actions, for an issue sent over SMTP', () => {
+  const delivery = {
+    channel: NewsletterCampaignChannel.Smtp,
+    listId: 'list-1',
+  };
+  const smtpSnapshot = () => snapshotOf('Ausgabe 1', data, delivery);
+
+  const renderSmtp = (saved: string | null) =>
+    render(
+      <Actions
+        title="Ausgabe 1"
+        save={vi.fn()}
+        saved={saved}
+        synced={null}
+        editUrl={EDIT_URL}
+        status=""
+        failed={false}
+        delivery={delivery}
+        smtp
+      />
+    );
+
+  it('says saved rather than not in Mailchimp, and offers no draft', () => {
+    renderSmtp(smtpSnapshot());
+
+    expect(screen.getByText('newsletter.editor.saved')).toBeTruthy();
+    expect(screen.queryByText('newsletter.editor.notPushed')).toBeNull();
+    expect(
+      screen.queryByRole('link', { name: 'newsletter.editor.openInMailchimp' })
+    ).toBeNull();
+  });
+
+  it('counts a changed list as unsaved', () => {
+    renderSmtp(
+      snapshotOf('Ausgabe 1', data, { ...delivery, listId: 'list-2' })
+    );
+
+    expect(screen.getByText('newsletter.editor.notSaved')).toBeTruthy();
   });
 });

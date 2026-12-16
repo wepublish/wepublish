@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { Test, TestingModule } from '@nestjs/testing';
 import {
   BadRequestException,
@@ -14,7 +15,10 @@ import {
 import { createMock, PartialMocked } from '@wepublish/testing';
 import { SettingName, SettingsService } from '@wepublish/settings/api';
 import { MailContext, mailLogType } from '@wepublish/mail/api';
-import { AUDIENCE_JWT_SERVICE } from '@wepublish/authentication/api';
+import {
+  AUDIENCE_JWT_SERVICE,
+  unselectPassword,
+} from '@wepublish/authentication/api';
 import {
   NEWSLETTER_CONFIRMATION_AUDIENCE,
   NewsletterSubscriberService,
@@ -78,27 +82,27 @@ const activeSubscription = {
 describe('NewsletterSubscriberService', () => {
   let service: NewsletterSubscriberService;
   let eligibility: PartialMocked<NewsletterEligibilityService>;
-  let settings: PartialMocked<SettingsService>;
   let mailContext: PartialMocked<MailContext>;
-  let jwt: { generateJWT: jest.Mock; verifyJWT: jest.Mock };
+  let jwt: { generateJWT: Mock; verifyJWT: Mock };
   let prismaMock: {
-    newsletterList: { findMany: jest.Mock; findUnique: jest.Mock };
+    newsletterList: { findMany: Mock; findUnique: Mock };
     newsletterSubscriber: {
-      findMany: jest.Mock;
-      findUnique: jest.Mock;
-      findFirst: jest.Mock;
-      upsert: jest.Mock;
-      update: jest.Mock;
-      updateMany: jest.Mock;
-      createMany: jest.Mock;
+      findMany: Mock;
+      findUnique: Mock;
+      findFirst: Mock;
+      upsert: Mock;
+      update: Mock;
+      updateMany: Mock;
+      createMany: Mock;
     };
-    user: { findUnique: jest.Mock; update: jest.Mock };
-    mailLog: { findFirst: jest.Mock };
-    $transaction: jest.Mock;
+    user: { findUnique: Mock; update: Mock };
+    mailLog: { findFirst: Mock };
+    setting: { findUnique: Mock };
+    $transaction: Mock;
   };
 
   const withDoubleOptIn = (enabled: boolean) =>
-    settings.settingByName?.mockResolvedValue({
+    prismaMock.setting.findUnique.mockResolvedValue({
       id: 'setting-1',
       name: SettingName.NEWSLETTER_DOUBLE_OPT_IN,
       value: enabled,
@@ -110,43 +114,43 @@ describe('NewsletterSubscriberService', () => {
     );
 
   beforeAll(() => {
-    jest.useFakeTimers();
-    jest.setSystemTime(now);
+    vi.useFakeTimers();
+    vi.setSystemTime(now);
   });
 
   afterAll(() => {
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   beforeEach(async () => {
     prismaMock = {
-      newsletterList: { findMany: jest.fn(), findUnique: jest.fn() },
+      newsletterList: { findMany: vi.fn(), findUnique: vi.fn() },
       newsletterSubscriber: {
-        findMany: jest.fn().mockResolvedValue([]),
-        findUnique: jest.fn().mockResolvedValue(null),
-        findFirst: jest.fn().mockResolvedValue(null),
-        upsert: jest.fn(),
-        update: jest.fn(),
-        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
-        createMany: jest.fn().mockResolvedValue({ count: 0 }),
+        findMany: vi.fn().mockResolvedValue([]),
+        findUnique: vi.fn().mockResolvedValue(null),
+        findFirst: vi.fn().mockResolvedValue(null),
+        upsert: vi.fn(),
+        update: vi.fn(),
+        updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+        createMany: vi.fn().mockResolvedValue({ count: 0 }),
       },
       user: {
-        findUnique: jest.fn().mockResolvedValue({
+        findUnique: vi.fn().mockResolvedValue({
           id: 'user-1',
           email: 'member@example.com',
           newsletterConfirmedAt: null,
         }),
-        update: jest.fn(),
+        update: vi.fn(),
       },
-      mailLog: { findFirst: jest.fn().mockResolvedValue(null) },
-      $transaction: jest
+      mailLog: { findFirst: vi.fn().mockResolvedValue(null) },
+      setting: { findUnique: vi.fn().mockResolvedValue(null) },
+      $transaction: vi
         .fn()
         .mockImplementation(operations => Promise.all(operations)),
     };
     eligibility = createMock(NewsletterEligibilityService);
-    settings = createMock(SettingsService);
     mailContext = createMock(MailContext);
-    jwt = { generateJWT: jest.fn(), verifyJWT: jest.fn() };
+    jwt = { generateJWT: vi.fn(), verifyJWT: vi.fn() };
 
     withSubscriptions([]);
     withDoubleOptIn(false);
@@ -156,13 +160,21 @@ describe('NewsletterSubscriberService', () => {
         NewsletterSubscriberService,
         { provide: PrismaClient, useValue: prismaMock },
         { provide: NewsletterEligibilityService, useValue: eligibility },
-        { provide: SettingsService, useValue: settings },
         { provide: MailContext, useValue: mailContext },
         { provide: AUDIENCE_JWT_SERVICE, useValue: jwt },
       ],
     }).compile();
 
     service = module.get(NewsletterSubscriberService);
+  });
+
+  // MemberContextService injects this service, and the nightly periodic job
+  // injects that one: a request-scoped dependency here (SettingsService and
+  // its dataloader) silently stops the job's cron (gotchas-api).
+  it('reads its setting through Prisma, not the request-scoped SettingsService', () => {
+    expect(
+      Reflect.getMetadata('design:paramtypes', NewsletterSubscriberService)
+    ).not.toContain(SettingsService);
   });
 
   describe('getMyLists', () => {
@@ -319,7 +331,7 @@ describe('NewsletterSubscriberService', () => {
     });
 
     it('treats a missing double opt-in setting as switched off', async () => {
-      settings.settingByName?.mockRejectedValue(new Error('not found'));
+      prismaMock.setting.findUnique.mockResolvedValue(null);
       prismaMock.newsletterSubscriber.upsert.mockResolvedValue(mockRow());
 
       const result = await service.subscribe('user-1', 'list-1');
@@ -367,6 +379,17 @@ describe('NewsletterSubscriberService', () => {
         mailType: mailLogType.UserFlow,
       });
       expect(result.status).toBe(NewsletterListUserStatus.PENDING);
+    });
+
+    it('never loads the password of the user it may send a mail to', async () => {
+      withDoubleOptIn(false);
+      prismaMock.newsletterSubscriber.upsert.mockResolvedValue(mockRow());
+
+      await service.subscribe('user-1', 'list-1');
+
+      expect(prismaMock.user.findUnique).toHaveBeenCalledWith(
+        expect.objectContaining({ select: unselectPassword })
+      );
     });
 
     it('confirms immediately for a user who already completed double opt-in', async () => {

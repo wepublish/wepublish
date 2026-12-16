@@ -2,6 +2,8 @@ import { useMutation, useQuery } from '@apollo/client/react';
 import { createTheme, ThemeProvider } from '@mui/material';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { SyncProviderType } from '@wepublish/editor/api';
+import type { ReactNode } from 'react';
+import { MemoryRouter } from 'react-router-dom';
 import type { Mock } from 'vitest';
 
 import { MailchimpSyncIntegrationForm } from './mailchimpSyncIntegrationForm';
@@ -14,6 +16,14 @@ vi.mock('@apollo/client/react', async importOriginal => ({
   useMutation: vi.fn(),
   useLazyQuery: () => [vi.fn(), { data: undefined, loading: false }],
 }));
+
+const inRouter = (children: ReactNode) => (
+  <MemoryRouter>
+    <ThemeProvider theme={createTheme({ cssVariables: true })}>
+      {children}
+    </ThemeProvider>
+  </MemoryRouter>
+);
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -36,7 +46,7 @@ beforeEach(() => {
 
 describe('MailchimpSyncIntegrationForm', () => {
   it('sets up the Mailchimp sync while none exists', () => {
-    render(<MailchimpSyncIntegrationForm />);
+    render(inRouter(<MailchimpSyncIntegrationForm />));
 
     fireEvent.click(screen.getByRole('button', { name: 'integrations.setUp' }));
 
@@ -65,11 +75,7 @@ describe('MailchimpSyncIntegrationForm', () => {
       loading: false,
     });
 
-    render(
-      <ThemeProvider theme={createTheme({ cssVariables: true })}>
-        <MailchimpSyncIntegrationForm />
-      </ThemeProvider>
-    );
+    render(inRouter(<MailchimpSyncIntegrationForm />));
 
     expect(screen.getByRole('textbox', { name: 'name' })).toBeInTheDocument();
     expect(
@@ -101,17 +107,50 @@ describe('MailchimpSyncIntegrationForm', () => {
     ).toBeInTheDocument();
   });
 
+  it('links to the merge field definitions instead of mapping merge fields itself', () => {
+    (useQuery as unknown as Mock).mockReturnValue({
+      data: {
+        syncProviderSettings: [
+          {
+            id: 'mailchimp-sync',
+            type: SyncProviderType.Mailchimp,
+            name: 'Mailchimp',
+            enabled: false,
+            mailchimp_listId: 'list-1',
+            mailchimp_mergeFieldMappings: [
+              { tag: 'FNAME', expression: 'user.firstName' },
+            ],
+          },
+        ],
+      },
+      loading: false,
+    });
+
+    render(inRouter(<MailchimpSyncIntegrationForm />));
+
+    expect(
+      screen.getByRole('link', {
+        name: 'integrations.mailchimpSyncSettings.manageMergeFields',
+      })
+    ).toHaveAttribute('href', '/mergefields');
+    expect(
+      screen.queryByRole('button', {
+        name: 'integrations.mailchimpSyncSettings.addMergeField',
+      })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByPlaceholderText(
+        'integrations.mailchimpSyncSettings.mergeFieldTag'
+      )
+    ).not.toBeInTheDocument();
+  });
+
   describe('interest group mappings', () => {
     const AUTO_ADD = 'integrations.mailchimpSyncSettings.interestGroupAutoAdd';
     const AUTO_REMOVE =
       'integrations.mailchimpSyncSettings.interestGroupAutoRemove';
 
-    const renderForm = () =>
-      render(
-        <ThemeProvider theme={createTheme({ cssVariables: true })}>
-          <MailchimpSyncIntegrationForm />
-        </ThemeProvider>
-      );
+    const renderForm = () => render(inRouter(<MailchimpSyncIntegrationForm />));
 
     beforeEach(() => {
       (useQuery as unknown as Mock).mockReturnValue({

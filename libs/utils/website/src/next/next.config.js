@@ -122,6 +122,12 @@ const nextConfig = {
             },
           ],
         },
+        ...['/newsletter/unsubscribe/:path*', '/newsletter/issue/:path*'].map(
+          source => ({
+            source,
+            headers: [{ key: 'cache-control', value: 'no-store' }],
+          })
+        ),
       ]
     : []),
     {
@@ -137,6 +143,8 @@ const nextConfig = {
       '/code/:path*',
       '/profile',
       '/profile/:path*',
+      '/newsletter/unsubscribe/:path*',
+      '/newsletter/issue/:path*',
     ].map(source => ({
       source,
       headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }],

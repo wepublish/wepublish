@@ -1,9 +1,11 @@
+import type { Mock } from 'vitest';
 import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { GraphQLModule } from '@nestjs/graphql';
 import { ApolloDriver, ApolloDriverConfig } from '@nestjs/apollo';
 import { NewsletterSubscriberSource } from '@prisma/client';
+import { FeaturesService } from '@wepublish/features/api';
 import { createMock, PartialMocked } from '@wepublish/testing';
 import { UserDataloaderService } from '@wepublish/user/api';
 import { NewsletterSubscriberAdminResolver } from './newsletter-subscriber-admin.resolver';
@@ -40,12 +42,13 @@ const subscriberFields = `
 
 describe('NewsletterSubscriberAdminResolver', () => {
   let app: INestApplication;
+  const features = { isEnabled: vi.fn() };
   let admin: PartialMocked<NewsletterSubscriberAdminService>;
-  let users: { load: jest.Mock };
+  let users: { load: Mock };
 
   beforeAll(async () => {
     admin = createMock(NewsletterSubscriberAdminService);
-    users = { load: jest.fn() };
+    users = { load: vi.fn() };
 
     const module: TestingModule = await Test.createTestingModule({
       imports: [
@@ -58,13 +61,14 @@ describe('NewsletterSubscriberAdminResolver', () => {
       ],
       providers: [
         NewsletterSubscriberAdminResolver,
+        { provide: FeaturesService, useValue: features },
         { provide: NewsletterSubscriberAdminService, useValue: admin },
         { provide: UserDataloaderService, useValue: users },
       ],
     }).compile();
 
     app = module.createNestApplication();
-    await app.init();
+    await app.listen(0, '127.0.0.1');
   });
 
   afterAll(async () => {
@@ -72,7 +76,26 @@ describe('NewsletterSubscriberAdminResolver', () => {
   });
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    features.isEnabled.mockResolvedValue(true);
+  });
+
+  it('refuses everything while the newsletter-lists feature is off', async () => {
+    features.isEnabled.mockResolvedValue(false);
+
+    const { body } = await request(app.getHttpServer())
+      .post('/')
+      .send({
+        query: `query { newsletterSubscriberCounts(listId: "list-1") { subscribed } }`,
+      });
+
+    expect(body.errors?.[0].message).toBe(
+      'Feature "newsletter-lists" is not enabled for this medium'
+    );
+    expect(features.isEnabled).toHaveBeenCalledWith('newsletter-lists');
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
     users.load.mockResolvedValue({
       id: 'user-1',
       email: 'member@example.com',

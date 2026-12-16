@@ -33,6 +33,7 @@ import {
   MdMarkunreadMailbox,
   MdPictureAsPdf,
   MdSecurity,
+  MdSend,
   MdSmartToy,
   MdSync,
 } from 'react-icons/md';
@@ -190,6 +191,15 @@ export function IntegrationList() {
       path: '/integrations/mailchimp-sync',
       icon: MdSync,
       logos: [{ src: mailChimpLogo, name: 'Mailchimp' }],
+    },
+    {
+      title: t('integrations.newsletterSender.title'),
+      info: t('integrations.newsletterSender.info'),
+      permission: CanGetMailProviderSettings.id,
+      feature: 'newsletter-smtp',
+      path: '/integrations/newsletter-sender',
+      icon: MdSend,
+      logos: [],
     },
   ];
 

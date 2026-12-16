@@ -322,7 +322,7 @@ import { API_SHARED_NAMESPACES } from './shared-namespaces';
     ChangelogModule,
     ConsentModule,
     ApiTokenModule,
-    NewsletterModule,
+    NewsletterModule.register(),
     DocumentModule,
     VideoModule,
     AudioModule,

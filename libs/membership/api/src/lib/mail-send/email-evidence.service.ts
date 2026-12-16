@@ -24,7 +24,11 @@ const REPORTING_PROVIDERS = new Set<MailProviderType>([
   MailProviderType.BREVO,
 ]);
 
-/** Everything but a verification is the word of a provider. */
+/**
+ * The word of a provider. A verification is not, and neither is a reader
+ * following one of our newsletter links: both say nothing about whether the
+ * provider's reports still reach us.
+ */
 const PROVIDER_SOURCES: EmailQualityEventSource[] = [
   EmailQualityEventSource.send,
   EmailQualityEventSource.webhook,
@@ -34,6 +38,7 @@ const PROVIDER_SOURCES: EmailQualityEventSource[] = [
 const SOURCES: EmailQualityEventSource[] = [
   ...PROVIDER_SOURCES,
   EmailQualityEventSource.verification,
+  EmailQualityEventSource.newsletter,
 ];
 
 /**

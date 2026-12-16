@@ -1,3 +1,4 @@
+import { Feature } from '@wepublish/features/api';
 import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
 import {
   Authenticated,
@@ -9,6 +10,7 @@ import { MyNewsletterList } from './my-newsletter-list.model';
 import { NewsletterSubscriberService } from './newsletter-subscriber.service';
 
 @Resolver(() => MyNewsletterList)
+@Feature('newsletter-lists')
 export class NewsletterMemberResolver {
   constructor(private subscribers: NewsletterSubscriberService) {}
 

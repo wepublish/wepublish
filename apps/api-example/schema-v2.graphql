@@ -1170,6 +1170,14 @@ input CreateExternalAppInput {
   url: String!
 }
 
+input CreateNewsletterMergeFieldDefinitionInput {
+  description: String
+  expression: String!
+  fallback: String
+  label: String!
+  tag: String!
+}
+
 input CreateSavedAudienceFilterInput {
   audience: MailAudienceInput!
   description: String
@@ -1654,9 +1662,10 @@ type EmailEvidenceSourceModel {
 }
 
 """
-send: the provider refused the address when a mail was sent. webhook: the provider reported it. poll: asked of the provider or read from a newsletter audience. verification: an address verification service.
+send: the provider refused the address when a mail was sent. webhook: the provider reported it. poll: asked of the provider or read from a newsletter audience. verification: an address verification service. newsletter: a reader followed a link of a newsletter sent over SMTP (a click or an unsubscribe).
 """
 enum EmailQualityEventSource {
+  newsletter
   poll
   send
   verification
@@ -4113,6 +4122,11 @@ type Mutation {
   """Subscribes a contact to a Mailchimp list."""
   addMailchimpContact(input: MailchimpContactInput!): MailchimpSubscribeResult!
 
+  """
+  Adds a user to a newsletter list. Re-adding a user who unsubscribed requires force.
+  """
+  addNewsletterSubscriber(force: Boolean! = false, listId: String!, userId: String!): NewsletterSubscriber!
+
   """Adds a new comment made by you."""
   addUserComment(challenge: ChallengeInput, guestUsername: String, itemID: String!, itemType: CommentItemType!, parentID: String, text: RichText!, title: String): Comment!
 
@@ -4127,6 +4141,11 @@ type Mutation {
   """Hides the campaign from the default list. Campaigns are never deleted."""
   archiveNewsletterCampaign(id: String!): NewsletterCampaign!
 
+  """
+  Adds every user with a qualifying subscription to a subscriber-only newsletter list and returns how many were added.
+  """
+  backfillNewsletterList(id: String!): Int!
+
   """Cancels a gift code. Refunds of paid codes happen outside We.Publish."""
   cancelGiftCode(id: String!): GiftCode!
 
@@ -4139,6 +4158,11 @@ type Mutation {
   Cancels an unpaid gift code the current user bought, together with its order.
   """
   cancelMyGiftCode(id: String!): GiftCode!
+
+  """
+  Before the start, the campaign can be scheduled again. After it, the cancel is final.
+  """
+  cancelNewsletterCampaign(id: String!): NewsletterCampaign!
 
   """Cancels a subscription."""
   cancelSubscription(
@@ -4198,6 +4222,11 @@ type Mutation {
   Confirms a pending email change with the token from the confirmation email. A session from a login code only becomes a full session when it asked for the confirmation and opens the link itself; the other login-code sessions of the account end.
   """
   confirmEmailChange(token: String!): SensitiveDataUser!
+
+  """
+  Confirms the newsletter double opt-in with the token from the confirmation mail.
+  """
+  confirmNewsletterSubscription(token: String!): [MyNewsletterList!]!
 
   """
   Confirms a notification for the whole instance, recording who confirmed it. Requires authentication.
@@ -4392,6 +4421,13 @@ type Mutation {
   """Creates a new navigation."""
   createNavigation(key: String!, links: [NavigationLinkInput!]!, name: String!): Navigation!
   createNewsletterCampaign(document: JSONObject, title: String!): NewsletterCampaign!
+
+  """Creates a newsletter list."""
+  createNewsletterList(active: Boolean, anyMemberPlan: Boolean, autoSubscribe: Boolean, description: String, lockedDisplay: NewsletterListLockedDisplay, lockedLinkUrl: String, lockedText: String, memberPlanIds: [String!], name: String!, requiresSubscription: Boolean, slug: String!): NewsletterList!
+
+  """Adds a merge field after the last one."""
+  createNewsletterMergeFieldDefinition(input: CreateNewsletterMergeFieldDefinitionInput!): NewsletterMergeFieldDefinition!
+  createNewsletterSender(input: NewsletterSenderInput!): NewsletterSender!
 
   """Creates an page."""
   createPage(blocks: [BlockContentInput!]!, description: String, hidden: Boolean!, hideFooter: Boolean! = false, hideHeader: Boolean! = false, imageID: String, properties: [PropertyInput!]!, seoDescription: String, seoTitle: String, slug: String, socialMediaDescription: String, socialMediaImageID: String, socialMediaTitle: String, tagIds: [String!]!, title: String): Page!
@@ -4651,6 +4687,10 @@ type Mutation {
   """Deletes an existing navigation."""
   deleteNavigation(id: String!): Navigation!
 
+  """Deletes a newsletter list including all of its subscribers."""
+  deleteNewsletterList(id: String!): NewsletterList!
+  deleteNewsletterMergeFieldDefinition(id: String!): NewsletterMergeFieldDefinition!
+
   """Deletes an page."""
   deletePage(id: String!): String!
 
@@ -4841,6 +4881,7 @@ type Mutation {
   Marks a notification as read for the current user. Requires authentication.
   """
   markNotificationRead(itemId: String!, source: NotificationSource!): NotificationRead!
+  pauseNewsletterCampaign(id: String!): NewsletterCampaign!
 
   """Starts a new payment for an unpaid gift code."""
   payGiftCode(failureURL: String, id: String!, paymentMethodId: String, paymentMethodSlug: Slug, successURL: String): Payment!
@@ -4904,6 +4945,9 @@ type Mutation {
   """
   reloadProviders: Boolean!
 
+  """Removes a user from a newsletter list. The opt-out is kept."""
+  removeNewsletterSubscriber(listId: String!, userId: String!): NewsletterSubscriber!
+
   """Renews a subscription."""
   renewSubscription(id: String!): PublicSubscription!
 
@@ -4945,6 +4989,9 @@ type Mutation {
   """
   resumeMailSendJob(id: String!, retryUnfinished: Boolean): MailSendJobModel!
 
+  """Continues a paused send; also the recovery for a sendAlert."""
+  resumeNewsletterCampaign(id: String!): NewsletterCampaign!
+
   """
   Retries the failed periodic job and then catches up every run up to today. Answers once the failed run is taken over; the runs go on in the background. Refused while a run is going on.
   """
@@ -4975,6 +5022,7 @@ type Mutation {
   Runs today's periodic job again now, also when it already ran tonight. For load tests: only on review, development and local instances. Answers once the run has started; it goes on in the background. Refused while a run is going on.
   """
   runPeriodicJobNow: PeriodicJob!
+  scheduleNewsletterCampaign(id: String!, input: ScheduleNewsletterCampaignInput!): NewsletterCampaign!
 
   """
   This mutation sends a login link to the email if the user exists. Method will always return email address
@@ -4990,6 +5038,11 @@ type Mutation {
     templateId: String!
     userId: String!
   ): MailSendJobModel!
+
+  """
+  Sends the issue as a test to up to 10 addresses. Leaves no rows, carries no tracking. Answers the addresses it went to.
+  """
+  sendNewsletterTest(asUserId: String, campaignId: String!, emails: [String!]!): [String!]!
 
   """
   Sends a password reset email with a scoped JWT token. Always returns the email to prevent enumeration.
@@ -5022,6 +5075,9 @@ type Mutation {
   """Switch a user between mailed and printed subscription mails"""
   setUserDeliveryMode(channel: MailChannel!, reason: String, userId: String!): UserDeliveryPreferenceModel!
 
+  """Subscribes the current user to a newsletter list."""
+  subscribeToNewsletterList(listId: String!): MyNewsletterList!
+
   """
   Ask the mail provider and the letter provider for the current delivery state of mails and letters that are still open. Complements the provider webhooks, which are not reachable in local development.
   """
@@ -5044,6 +5100,14 @@ type Mutation {
 
   """Unpublishes all revisions of an page."""
   unpublishPage(id: String!): Page!
+
+  """Unsubscribes the current user from a newsletter list."""
+  unsubscribeFromNewsletterList(listId: String!): MyNewsletterList!
+
+  """
+  Takes the reader of a newsletter mail off its list, or answers null for a broken link. Idempotent.
+  """
+  unsubscribeNewsletter(token: String!): NewsletterUnsubscribeInfo
 
   """Updates an existing AI provider setting."""
   updateAISetting(apiKey: String, id: String, name: String, systemPrompt: String, webhookEndpointSecret: String): SettingAIProvider!
@@ -5224,7 +5288,21 @@ type Mutation {
 
   """Updates an existing navigation."""
   updateNavigation(id: String!, key: String!, links: [NavigationLinkInput!]!, name: String!): Navigation!
-  updateNewsletterCampaign(document: JSONObject!, id: String!, title: String): NewsletterCampaign!
+  updateNewsletterCampaign(
+    """Only before any schedule and any push to Mailchimp."""
+    channel: NewsletterCampaignChannel
+    document: JSONObject!
+    id: String!
+
+    """null clears the list; left out keeps it."""
+    listId: String
+    title: String
+  ): NewsletterCampaign!
+
+  """Updates a newsletter list."""
+  updateNewsletterList(active: Boolean, anyMemberPlan: Boolean, autoSubscribe: Boolean, description: String, id: String!, lockedDisplay: NewsletterListLockedDisplay, lockedLinkUrl: String, lockedText: String, memberPlanIds: [String!], name: String, requiresSubscription: Boolean, slug: String): NewsletterList!
+  updateNewsletterMergeFieldDefinition(id: String!, input: UpdateNewsletterMergeFieldDefinitionInput!): NewsletterMergeFieldDefinition!
+  updateNewsletterSender(id: String!, input: NewsletterSenderInput!): NewsletterSender!
 
   """Updates an page."""
   updatePage(blocks: [BlockContentInput!]!, description: String, hidden: Boolean!, hideFooter: Boolean! = false, hideHeader: Boolean! = false, id: String!, imageID: String, properties: [PropertyInput!]!, seoDescription: String, seoTitle: String, slug: String, socialMediaDescription: String, socialMediaImageID: String, socialMediaTitle: String, tagIds: [String!]!, title: String): Page!
@@ -5421,6 +5499,16 @@ type Mutation {
   voteOnPoll(answerId: String!): PollVote
 }
 
+type MyNewsletterList {
+  description: String
+  id: String!
+  lockedLinkUrl: String
+  lockedText: String
+  name: String!
+  slug: String!
+  status: NewsletterListUserStatus!
+}
+
 type Navigation {
   createdAt: DateTime!
   id: String!
@@ -5446,16 +5534,112 @@ enum NavigationLinkType {
 
 type NewsletterCampaign {
   blockCount: Int!
+  channel: NewsletterCampaignChannel!
   createdAt: DateTime!
+  deliveryCounts: NewsletterDeliveryCounts!
   document: JSONObject!
+  finishedAt: DateTime
   id: String!
   images: [Image!]!
+
+  """The newsletter list an SMTP send goes to."""
+  listId: String
   mailchimpCampaignId: String
   mailchimpCampaignWebId: Int
   mailchimpEditUrl: String
   modifiedAt: DateTime!
+  scheduledAt: DateTime
+  sendAlert: NewsletterSendAlert
+
+  """Why the prepare failed, or why the send paused itself."""
+  sendError: String
+  sendStatus: NewsletterSendStatus
+  startedAt: DateTime
+
+  """Null until the campaign is scheduled over SMTP."""
+  statsSummary: NewsletterStatsSummary
   status: NewsletterCampaignStatus!
+
+  """The subject chosen when scheduled."""
+  subject: String
   title: String!
+
+  """The delivery rows of the send, skipped ones included."""
+  totalCount: Int!
+  trackClicks: Boolean
+  trackOpens: Boolean
+  utmCampaign: String
+}
+
+"""
+mailchimp: pushed as a Mailchimp draft. smtp: sent by us to a newsletter list.
+"""
+enum NewsletterCampaignChannel {
+  mailchimp
+  smtp
+}
+
+"""
+A send over SMTP in figures (§6.9). Rates are fractions (0.25 = 25 %), null while their denominator is 0. Engagement is likely human, not proven.
+"""
+type NewsletterCampaignStats {
+  blocked: Int!
+  clickThroughRate: Float
+  clickToOpenRate: Float
+  complained: Int!
+
+  """Warn above 0.001; Gmail’s limit is 0.003."""
+  complaintRate: Float
+
+  """
+  Delivery confirmed by the relay. A large gap to delivered means webhooks are not arriving.
+  """
+  confirmedByRelay: Int!
+
+  """Sent without a bounce or a block: the denominator of every rate."""
+  delivered: Int!
+  failed: Int!
+
+  """Hard-bounced ÷ recipients; meaningful once the send has finished."""
+  hardBounceRate: Float
+  hardBounced: Int!
+
+  """Hours without a hit are left out."""
+  hourly: [NewsletterHourStats!]!
+
+  """Still pending or being sent."""
+  inFlight: Int!
+
+  """Opened by Apple Mail Privacy Protection or a scanner only."""
+  machineOpens: Int!
+  openRate: Float
+
+  """The 25 largest domains."""
+  perDomain: [NewsletterDomainStats!]!
+  perLink: [NewsletterLinkStats!]!
+
+  """Rows not skipped."""
+  recipients: Int!
+
+  """
+  Raw events are gone and engagement is frozen: its rates divide by the delivered count at the roll-up.
+  """
+  rolledUp: Boolean!
+  sent: Int!
+  skipped: Int!
+  skippedByReason: [NewsletterSkipCount!]!
+
+  """
+  Soft-bounced without a delivery or a hard bounce; counted as delivered.
+  """
+  softBounced: Int!
+  uniqueClicks: Int!
+  uniqueHumanOpens: Int!
+
+  """Handed over without an answer: may have gone out, never retried."""
+  unknown: Int!
+  unsubscribeRate: Float
+  unsubscribed: Int!
 }
 
 enum NewsletterCampaignStatus {
@@ -5463,9 +5647,107 @@ enum NewsletterCampaignStatus {
   archived
 }
 
+"""The delivery rows of a send by state."""
+type NewsletterDeliveryCounts {
+  failed: Int!
+  pending: Int!
+  sending: Int!
+  sent: Int!
+  skipped: Int!
+  total: Int!
+
+  """Handed over without an answer: may have gone out."""
+  unknown: Int!
+}
+
+"""One recipient domain, where delivery problems show first."""
+type NewsletterDomainStats {
+  blocked: Int!
+  delivered: Int!
+  domain: String!
+  hardBounced: Int!
+  recipients: Int!
+  softBounced: Int!
+  uniqueClicks: Int!
+  uniqueHumanOpens: Int!
+}
+
+"""Human opens and clicks in one hour of the first 72."""
+type NewsletterHourStats {
+  clicks: Int!
+
+  """Hours since the send started."""
+  hour: Int!
+  opens: Int!
+}
+
 type NewsletterInterestCategory {
   groups: [String!]!
   title: String!
+}
+
+"""Human clicks on one link of the issue."""
+type NewsletterLinkStats {
+  clicks: Int!
+  label: String
+  position: Int!
+  uniqueClicks: Int!
+  url: String!
+}
+
+type NewsletterList {
+  active: Boolean!
+  anyMemberPlan: Boolean!
+  autoSubscribe: Boolean!
+  createdAt: DateTime!
+  description: String
+  id: String!
+  lockedDisplay: NewsletterListLockedDisplay!
+  lockedLinkUrl: String
+  lockedText: String
+  memberPlans: [MemberPlan!]!
+  modifiedAt: DateTime!
+  name: String!
+  requiresSubscription: Boolean!
+  slug: String!
+}
+
+enum NewsletterListLockedDisplay {
+  hidden
+  teaser
+}
+
+enum NewsletterListUserStatus {
+  LOCKED
+  NOT_SUBSCRIBED
+  PAUSED
+  PENDING
+  SUBSCRIBED
+}
+
+"""
+A merge field (D8): its value for a reader comes from the expression; newsletters and the Mailchimp sync read the same definitions.
+"""
+type NewsletterMergeFieldDefinition {
+  createdAt: DateTime!
+  description: String
+
+  """The sync's expression, e.g. user.firstName."""
+  expression: String!
+
+  """
+  What a newsletter shows when the expression gives nothing. The sync writes «Unbekannt» instead.
+  """
+  fallback: String!
+  id: String!
+
+  """Shown in the tag picker."""
+  label: String!
+  modifiedAt: DateTime!
+  position: Int!
+
+  """The tag without its delimiters, e.g. FNAME."""
+  tag: String!
 }
 
 type NewsletterMergeFields {
@@ -5491,6 +5773,185 @@ type NewsletterReport {
   bytes: Int!
   missingArticles: [String!]!
   missingFooter: [String!]!
+
+  """
+  What a send over SMTP could not fill: unknown merge tags, system tags without an SMTP equivalent, conditions on groups or lists no list stands for, a missing unsubscribe link.
+  """
+  smtpProblems: [String!]!
+}
+
+"""
+stalled: nothing moved for a while and no job is alive; overdue: a scheduled send never started. Resume fixes both (§6.4).
+"""
+enum NewsletterSendAlert {
+  overdue
+  stalled
+}
+
+"""
+What the send dialog shows before a send: the expected end is the start plus (queuedAhead + recipients) ÷ ratePerHour.
+"""
+type NewsletterSendEstimate {
+  """Mails of other running sends still waiting for the same relay."""
+  queuedAhead: Int!
+
+  """The relay rate, NEWSLETTER_SEND_RATE_PER_HOUR."""
+  ratePerHour: Int!
+
+  """Who would get the mail now, one per address."""
+  recipients: Int!
+
+  """
+  Readers the send would skip: dead, placeholder, soft-bouncing or shared addresses.
+  """
+  skipped: Int!
+}
+
+"""The send over SMTP; empty until it is scheduled (§6.4)."""
+enum NewsletterSendStatus {
+  canceled
+  failed
+  paused
+  preparing
+  scheduled
+  sending
+  sent
+}
+
+"""
+The sender of the newsletter over SMTP (§6.4): the relay login, From and the list footer values. One per medium. Secrets are never returned.
+"""
+type NewsletterSender {
+  createdAt: DateTime!
+  fromAddress: String!
+  fromName: String!
+  id: String!
+  isSmtpPasswordSet: Boolean!
+  isWebhookSecretSet: Boolean!
+  lastWebhookAt: DateTime
+  modifiedAt: DateTime!
+  name: String
+
+  """LIST:COMPANY"""
+  organisationName: String!
+
+  """LIST:PHONE"""
+  phone: String
+
+  """LIST:ADDRESS and LIST:ADDRESSLINE, one line per line"""
+  postalAddress: String!
+  relay: String!
+  replyToAddress: String
+  smtpHost: String!
+  smtpPort: Int!
+  smtpTls: NewsletterSmtpTls!
+  smtpUser: String
+
+  """
+  The origin of the tracking and unsubscribe endpoints; HOST_URL when empty.
+  """
+  trackingBaseUrl: String
+
+  """
+  The URL to register as the relay webhook; append the webhook secret after key=.
+  """
+  webhookUrl: String!
+}
+
+input NewsletterSenderInput {
+  fromAddress: String!
+  fromName: String!
+  name: String
+  organisationName: String!
+  phone: String
+  postalAddress: String!
+  replyToAddress: String
+  smtpHost: String!
+
+  """Empty keeps the stored password, null clears it."""
+  smtpPassword: String
+  smtpPort: Int!
+  smtpTls: NewsletterSmtpTls!
+  smtpUser: String
+  trackingBaseUrl: String
+
+  """The key the relay webhook URL carries. Empty keeps it, null clears it."""
+  webhookSecret: String
+}
+
+type NewsletterSkipCount {
+  count: Int!
+  reason: NewsletterSkipReason!
+}
+
+"""Why a send left a reader out (§6.4)."""
+enum NewsletterSkipReason {
+  canceled
+  deadAddress
+  duplicateAddress
+  noAddress
+  notEligible
+  placeholderAddress
+  repeatedSoftBounce
+  unsubscribedMeanwhile
+  userInactive
+}
+
+"""
+starttls (port 587, Brevo) or implicit TLS (port 465). Never plaintext.
+"""
+enum NewsletterSmtpTls {
+  implicit
+  starttls
+}
+
+"""What the campaign list shows of a send."""
+type NewsletterStatsSummary {
+  clickThroughRate: Float
+  delivered: Int!
+  openRate: Float
+  recipients: Int!
+}
+
+type NewsletterSubscriber {
+  confirmedAt: DateTime
+  createdAt: DateTime!
+  id: String!
+  modifiedAt: DateTime!
+  receiving: Boolean!
+  source: NewsletterSubscriberSource!
+  status: NewsletterSubscriberStatus!
+  subscribedAt: DateTime!
+  unsubscribedAt: DateTime
+  user: SensitiveDataUser!
+}
+
+type NewsletterSubscriberCounts {
+  pending: Int!
+  subscribed: Int!
+  unsubscribed: Int!
+}
+
+input NewsletterSubscriberFilter {
+  q: String
+  status: NewsletterSubscriberStatus
+}
+
+enum NewsletterSubscriberSource {
+  auto
+  editor
+  import
+  self
+}
+
+enum NewsletterSubscriberStatus {
+  PENDING
+  SUBSCRIBED
+  UNSUBSCRIBED
+}
+
+type NewsletterUnsubscribeInfo {
+  listName: String!
 }
 
 type NotificationConfirmation {
@@ -5874,6 +6335,12 @@ type PaginatedMailSendRecipient {
 
 type PaginatedMemberPlans {
   nodes: [MemberPlan!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type PaginatedNewsletterSubscribers {
+  nodes: [NewsletterSubscriber!]!
   pageInfo: PageInfo!
   totalCount: Int!
 }
@@ -7531,6 +7998,11 @@ type Query {
   """Returns the gift codes the current user bought."""
   myGiftCodes: [GiftCode!]!
 
+  """
+  Returns the newsletter lists the current user can see, with their subscription status.
+  """
+  myNewsletterLists: [MyNewsletterList!]!
+
   """Returns a navigation by id."""
   navigation(id: String!): Navigation!
 
@@ -7547,8 +8019,54 @@ type Query {
   """The stored issue rendered as the HTML Mailchimp receives."""
   newsletterCampaignPreview(id: String!): String!
   newsletterCampaignReport(id: String!): NewsletterReport!
+
+  """Outcome, engagement and breakdowns of a send over SMTP."""
+  newsletterCampaignStats(id: String!): NewsletterCampaignStats!
   newsletterCampaigns(includeArchived: Boolean! = false): [NewsletterCampaign!]!
+
+  """Returns a newsletter list by id."""
+  newsletterList(id: String!): NewsletterList!
+
+  """Returns all newsletter lists."""
+  newsletterLists: [NewsletterList!]!
+
+  """
+  The merge-field definitions, in their order. Needs the permission to see the Mailchimp sync or newsletters.
+  """
+  newsletterMergeFieldDefinitions: [NewsletterMergeFieldDefinition!]!
   newsletterMergeFields: NewsletterMergeFields!
+
+  """
+  Who a send of the campaign would reach now, and how long it takes at the relay rate.
+  """
+  newsletterSendEstimate(id: String!): NewsletterSendEstimate!
+  newsletterSender: NewsletterSender
+
+  """
+  Whether campaigns can be sent over SMTP: the queue is configured and a sender exists.
+  """
+  newsletterSmtpAvailable: Boolean!
+
+  """Returns the entry of a user on a newsletter list, if there is one."""
+  newsletterSubscriber(listId: String!, userId: String!): NewsletterSubscriber
+
+  """
+  Returns how many subscribers of a newsletter list are subscribed, pending or unsubscribed.
+  """
+  newsletterSubscriberCounts(listId: String!): NewsletterSubscriberCounts!
+
+  """Returns a paginated list of the subscribers of a newsletter list."""
+  newsletterSubscribers(filter: NewsletterSubscriberFilter, listId: String!, skip: Int! = 0, take: Int! = 25): PaginatedNewsletterSubscribers!
+
+  """
+  The list an unsubscribe link of a newsletter mail leaves, or null for a broken link. Changes nothing.
+  """
+  newsletterUnsubscribeInfo(token: String!): NewsletterUnsubscribeInfo
+
+  """
+  The web version of a newsletter issue as one HTML document, without personal data or tracking; null for a broken link.
+  """
+  newsletterWebVersion(token: String!): String
 
   """
   Returns the instance-wide notification confirmations. Requires authentication.
@@ -7647,6 +8165,11 @@ type Query {
 
   """Returns a paginated list of polls based on the filters given."""
   polls(cursorId: String, filter: PollFilter, order: SortOrder = Descending, skip: Int = 0, sort: PollSort = OpensAt, take: Int = 10): PaginatedPolls!
+
+  """
+  The preview with one reader's values in the merge fields. System tags and groups stay for Mailchimp to fill.
+  """
+  previewNewsletterCampaign(id: String!, userId: String!): String!
   primaryBanner(documentId: String!, documentType: BannerDocumentType!, hasPaywallBypass: Boolean!, hasSubscription: Boolean!, loggedIn: Boolean!): Banner
 
   """
@@ -8054,6 +8577,24 @@ type SavedAudienceFilterModel {
   name: String!
 }
 
+input ScheduleNewsletterCampaignInput {
+  """Written into the document, where the renderer reads it."""
+  preheader: String!
+
+  """Empty means now."""
+  scheduledAt: DateTime
+  subject: String!
+
+  """Empty means the medium's setting."""
+  trackClicks: Boolean
+
+  """Empty means the medium's setting."""
+  trackOpens: Boolean
+
+  """Empty means no UTM parameters."""
+  utmCampaign: String
+}
+
 enum SellableKind {
   giftCode
 }
@@ -8392,6 +8933,9 @@ enum SettingName {
   MAKE_NEW_SUBSCRIBERS_API_PUBLIC
   MAKE_RENEWING_SUBSCRIBERS_API_PUBLIC
   MAKE_REVENUE_API_PUBLIC
+  NEWSLETTER_DOUBLE_OPT_IN
+  NEWSLETTER_TRACK_CLICKS
+  NEWSLETTER_TRACK_OPENS
   NEW_ARTICLE_PAYWALL
   NEW_ARTICLE_PEERING
   PAYMENT_METHOD_CHANGE_EXPIRY_DAYS
@@ -9431,6 +9975,14 @@ input UpdateCrowdfundingInput {
   name: String
 }
 
+input UpdateNewsletterMergeFieldDefinitionInput {
+  description: String
+  expression: String
+  fallback: String
+  label: String
+  tag: String
+}
+
 input UpdateSavedAudienceFilterInput {
   """Replaces the saved filter by this one."""
   audience: MailAudienceInput
@@ -9546,6 +10098,7 @@ enum UserEvent {
   EMAIL_CHANGE
   EMAIL_VERIFICATION
   LOGIN_LINK
+  NEWSLETTER_CONFIRMATION
   PASSWORD_RESET
   TEST_MAIL
 }

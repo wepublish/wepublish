@@ -1155,6 +1155,14 @@ export type CreateExternalAppInput = {
   url: Scalars['String']['input'];
 };
 
+export type CreateNewsletterMergeFieldDefinitionInput = {
+  description?: InputMaybe<Scalars['String']['input']>;
+  expression: Scalars['String']['input'];
+  fallback?: InputMaybe<Scalars['String']['input']>;
+  label: Scalars['String']['input'];
+  tag: Scalars['String']['input'];
+};
+
 export type CreateSavedAudienceFilterInput = {
   audience: MailAudienceInput;
   description?: InputMaybe<Scalars['String']['input']>;
@@ -1602,8 +1610,9 @@ export type EmailEvidenceSourceModel = {
   source: EmailQualityEventSource;
 };
 
-/** send: the provider refused the address when a mail was sent. webhook: the provider reported it. poll: asked of the provider or read from a newsletter audience. verification: an address verification service. */
+/** send: the provider refused the address when a mail was sent. webhook: the provider reported it. poll: asked of the provider or read from a newsletter audience. verification: an address verification service. newsletter: a reader followed a link of a newsletter sent over SMTP (a click or an unsubscribe). */
 export enum EmailQualityEventSource {
+  Newsletter = 'newsletter',
   Poll = 'poll',
   Send = 'send',
   Verification = 'verification',
@@ -3774,6 +3783,8 @@ export type Mutation = {
   __typename?: 'Mutation';
   /** Subscribes a contact to a Mailchimp list. */
   addMailchimpContact: MailchimpSubscribeResult;
+  /** Adds a user to a newsletter list. Re-adding a user who unsubscribed requires force. */
+  addNewsletterSubscriber: NewsletterSubscriber;
   /** Adds a new comment made by you. */
   addUserComment: Comment;
   /** Called by We.Publish One. Replaces the feature state of this medium and returns the features now switched on. */
@@ -3782,12 +3793,16 @@ export type Mutation = {
   approveComment: Comment;
   /** Hides the campaign from the default list. Campaigns are never deleted. */
   archiveNewsletterCampaign: NewsletterCampaign;
+  /** Adds every user with a qualifying subscription to a subscriber-only newsletter list and returns how many were added. */
+  backfillNewsletterList: Scalars['Int']['output'];
   /** Cancels a gift code. Refunds of paid codes happen outside We.Publish. */
   cancelGiftCode: GiftCode;
   /** Stop a running send job. Unsent recipients stay open and can be continued. */
   cancelMailSendJob: MailSendJobModel;
   /** Cancels an unpaid gift code the current user bought, together with its order. */
   cancelMyGiftCode: GiftCode;
+  /** Before the start, the campaign can be scheduled again. After it, the cancel is final. */
+  cancelNewsletterCampaign: NewsletterCampaign;
   /** Cancels a subscription. */
   cancelSubscription: PublicSubscription;
   /** Cancels a pending payment method change; the subscription keeps its current payment method. */
@@ -3810,6 +3825,8 @@ export type Mutation = {
   confirmDeliverySuggestion: Scalars['Boolean']['output'];
   /** Confirms a pending email change with the token from the confirmation email. A session from a login code only becomes a full session when it asked for the confirmation and opens the link itself; the other login-code sessions of the account end. */
   confirmEmailChange: SensitiveDataUser;
+  /** Confirms the newsletter double opt-in with the token from the confirmation mail. */
+  confirmNewsletterSubscription: Array<MyNewsletterList>;
   /** Confirms a notification for the whole instance, recording who confirmed it. Requires authentication. */
   confirmNotification: NotificationConfirmation;
   /** Creates a new AI provider setting. */
@@ -3874,6 +3891,11 @@ export type Mutation = {
   /** Creates a new navigation. */
   createNavigation: Navigation;
   createNewsletterCampaign: NewsletterCampaign;
+  /** Creates a newsletter list. */
+  createNewsletterList: NewsletterList;
+  /** Adds a merge field after the last one. */
+  createNewsletterMergeFieldDefinition: NewsletterMergeFieldDefinition;
+  createNewsletterSender: NewsletterSender;
   /** Creates an page. */
   createPage: Page;
   /** Creates a new page template. */
@@ -3995,6 +4017,9 @@ export type Mutation = {
   deleteMemberPlan: MemberPlan;
   /** Deletes an existing navigation. */
   deleteNavigation: Navigation;
+  /** Deletes a newsletter list including all of its subscribers. */
+  deleteNewsletterList: NewsletterList;
+  deleteNewsletterMergeFieldDefinition: NewsletterMergeFieldDefinition;
   /** Deletes an page. */
   deletePage: Scalars['String']['output'];
   /** Deletes an existing page template. */
@@ -4099,6 +4124,7 @@ export type Mutation = {
   markInvoiceAsPaid: Invoice;
   /** Marks a notification as read for the current user. Requires authentication. */
   markNotificationRead: NotificationRead;
+  pauseNewsletterCampaign: NewsletterCampaign;
   /** Starts a new payment for an unpaid gift code. */
   payGiftCode: Payment;
   /** Publishes an article at the given time. */
@@ -4130,6 +4156,8 @@ export type Mutation = {
   rejectComment: Comment;
   /** Rebuilds the payment, tracking pixel, mail, challenge, letter and pdf renderer providers from their settings, so integration changes take effect without restarting the API. */
   reloadProviders: Scalars['Boolean']['output'];
+  /** Removes a user from a newsletter list. The opt-out is kept. */
+  removeNewsletterSubscriber: NewsletterSubscriber;
   /** Renews a subscription. */
   renewSubscription: PublicSubscription;
   /** Reopen a closed issue so that more Nachlieferungen can follow. */
@@ -4152,6 +4180,8 @@ export type Mutation = {
   restorePageRevision: Page;
   /** Continue a send job that stopped early. Recipients already sent are skipped. */
   resumeMailSendJob: MailSendJobModel;
+  /** Continues a paused send; also the recovery for a sendAlert. */
+  resumeNewsletterCampaign: NewsletterCampaign;
   /** Retries the failed periodic job and then catches up every run up to today. Answers once the failed run is taken over; the runs go on in the background. Refused while a run is going on. */
   retryPeriodicJob: PeriodicJob;
   /** Undoes an upgrade of a subscription as long as the new subscription has not been paid for. */
@@ -4166,10 +4196,13 @@ export type Mutation = {
   revokeUserLoginCode: Scalars['Boolean']['output'];
   /** Runs today's periodic job again now, also when it already ran tonight. For load tests: only on review, development and local instances. Answers once the run has started; it goes on in the background. Refused while a run is going on. */
   runPeriodicJobNow: PeriodicJob;
+  scheduleNewsletterCampaign: NewsletterCampaign;
   /** This mutation sends a login link to the email if the user exists. Method will always return email address */
   sendJWTLogin: Scalars['String']['output'];
   /** Manually send a mail template to a single user, as an email or a letter */
   sendMailTemplateToUser: MailSendJobModel;
+  /** Sends the issue as a test to up to 10 addresses. Leaves no rows, carries no tracking. Answers the addresses it went to. */
+  sendNewsletterTest: Array<Scalars['String']['output']>;
   /** Sends a password reset email with a scoped JWT token. Always returns the email to prevent enumeration. */
   sendPasswordResetEmail: Scalars['String']['output'];
   /** Send a test mail for a draft template */
@@ -4184,6 +4217,8 @@ export type Mutation = {
   setSubscriptionFlowActive: Array<SubscriptionFlowModel>;
   /** Switch a user between mailed and printed subscription mails */
   setUserDeliveryMode: UserDeliveryPreferenceModel;
+  /** Subscribes the current user to a newsletter list. */
+  subscribeToNewsletterList: MyNewsletterList;
   /** Ask the mail provider and the letter provider for the current delivery state of mails and letters that are still open. Complements the provider webhooks, which are not reachable in local development. */
   syncMailLogStates: MailAndLetterLogSyncModel;
   /** Sends a test email for the given event */
@@ -4197,6 +4232,10 @@ export type Mutation = {
   unpublishArticle: Article;
   /** Unpublishes all revisions of an page. */
   unpublishPage: Page;
+  /** Unsubscribes the current user from a newsletter list. */
+  unsubscribeFromNewsletterList: MyNewsletterList;
+  /** Takes the reader of a newsletter mail off its list, or answers null for a broken link. Idempotent. */
+  unsubscribeNewsletter?: Maybe<NewsletterUnsubscribeInfo>;
   /** Updates an existing AI provider setting. */
   updateAISetting: SettingAiProvider;
   /** Updates an existing analytics provider setting. */
@@ -4257,6 +4296,10 @@ export type Mutation = {
   /** Updates an existing navigation. */
   updateNavigation: Navigation;
   updateNewsletterCampaign: NewsletterCampaign;
+  /** Updates a newsletter list. */
+  updateNewsletterList: NewsletterList;
+  updateNewsletterMergeFieldDefinition: NewsletterMergeFieldDefinition;
+  updateNewsletterSender: NewsletterSender;
   /** Updates an page. */
   updatePage: Page;
   /** Updates an existing page template. */
@@ -4341,6 +4384,13 @@ export type MutationAddMailchimpContactArgs = {
 };
 
 
+export type MutationAddNewsletterSubscriberArgs = {
+  force?: Scalars['Boolean']['input'];
+  listId: Scalars['String']['input'];
+  userId: Scalars['String']['input'];
+};
+
+
 export type MutationAddUserCommentArgs = {
   challenge?: InputMaybe<ChallengeInput>;
   guestUsername?: InputMaybe<Scalars['String']['input']>;
@@ -4367,6 +4417,11 @@ export type MutationArchiveNewsletterCampaignArgs = {
 };
 
 
+export type MutationBackfillNewsletterListArgs = {
+  id: Scalars['String']['input'];
+};
+
+
 export type MutationCancelGiftCodeArgs = {
   id: Scalars['String']['input'];
 };
@@ -4378,6 +4433,11 @@ export type MutationCancelMailSendJobArgs = {
 
 
 export type MutationCancelMyGiftCodeArgs = {
+  id: Scalars['String']['input'];
+};
+
+
+export type MutationCancelNewsletterCampaignArgs = {
   id: Scalars['String']['input'];
 };
 
@@ -4440,6 +4500,11 @@ export type MutationConfirmDeliverySuggestionArgs = {
 
 
 export type MutationConfirmEmailChangeArgs = {
+  token: Scalars['String']['input'];
+};
+
+
+export type MutationConfirmNewsletterSubscriptionArgs = {
   token: Scalars['String']['input'];
 };
 
@@ -4746,6 +4811,31 @@ export type MutationCreateNavigationArgs = {
 export type MutationCreateNewsletterCampaignArgs = {
   document?: InputMaybe<Scalars['JSONObject']['input']>;
   title: Scalars['String']['input'];
+};
+
+
+export type MutationCreateNewsletterListArgs = {
+  active?: InputMaybe<Scalars['Boolean']['input']>;
+  anyMemberPlan?: InputMaybe<Scalars['Boolean']['input']>;
+  autoSubscribe?: InputMaybe<Scalars['Boolean']['input']>;
+  description?: InputMaybe<Scalars['String']['input']>;
+  lockedDisplay?: InputMaybe<NewsletterListLockedDisplay>;
+  lockedLinkUrl?: InputMaybe<Scalars['String']['input']>;
+  lockedText?: InputMaybe<Scalars['String']['input']>;
+  memberPlanIds?: InputMaybe<Array<Scalars['String']['input']>>;
+  name: Scalars['String']['input'];
+  requiresSubscription?: InputMaybe<Scalars['Boolean']['input']>;
+  slug: Scalars['String']['input'];
+};
+
+
+export type MutationCreateNewsletterMergeFieldDefinitionArgs = {
+  input: CreateNewsletterMergeFieldDefinitionInput;
+};
+
+
+export type MutationCreateNewsletterSenderArgs = {
+  input: NewsletterSenderInput;
 };
 
 
@@ -5218,6 +5308,16 @@ export type MutationDeleteNavigationArgs = {
 };
 
 
+export type MutationDeleteNewsletterListArgs = {
+  id: Scalars['String']['input'];
+};
+
+
+export type MutationDeleteNewsletterMergeFieldDefinitionArgs = {
+  id: Scalars['String']['input'];
+};
+
+
 export type MutationDeletePageArgs = {
   id: Scalars['String']['input'];
 };
@@ -5469,6 +5569,11 @@ export type MutationMarkNotificationReadArgs = {
 };
 
 
+export type MutationPauseNewsletterCampaignArgs = {
+  id: Scalars['String']['input'];
+};
+
+
 export type MutationPayGiftCodeArgs = {
   failureURL?: InputMaybe<Scalars['String']['input']>;
   id: Scalars['String']['input'];
@@ -5556,6 +5661,12 @@ export type MutationRejectCommentArgs = {
 };
 
 
+export type MutationRemoveNewsletterSubscriberArgs = {
+  listId: Scalars['String']['input'];
+  userId: Scalars['String']['input'];
+};
+
+
 export type MutationRenewSubscriptionArgs = {
   id: Scalars['String']['input'];
 };
@@ -5613,6 +5724,11 @@ export type MutationResumeMailSendJobArgs = {
 };
 
 
+export type MutationResumeNewsletterCampaignArgs = {
+  id: Scalars['String']['input'];
+};
+
+
 export type MutationRevertSubscriptionUpgradeArgs = {
   id: Scalars['String']['input'];
 };
@@ -5633,6 +5749,12 @@ export type MutationRevokeUserLoginCodeArgs = {
 };
 
 
+export type MutationScheduleNewsletterCampaignArgs = {
+  id: Scalars['String']['input'];
+  input: ScheduleNewsletterCampaignInput;
+};
+
+
 export type MutationSendJwtLoginArgs = {
   email: Scalars['String']['input'];
 };
@@ -5642,6 +5764,13 @@ export type MutationSendMailTemplateToUserArgs = {
   channel?: InputMaybe<MailChannel>;
   templateId: Scalars['String']['input'];
   userId: Scalars['String']['input'];
+};
+
+
+export type MutationSendNewsletterTestArgs = {
+  asUserId?: InputMaybe<Scalars['String']['input']>;
+  campaignId: Scalars['String']['input'];
+  emails: Array<Scalars['String']['input']>;
 };
 
 
@@ -5685,6 +5814,11 @@ export type MutationSetUserDeliveryModeArgs = {
 };
 
 
+export type MutationSubscribeToNewsletterListArgs = {
+  listId: Scalars['String']['input'];
+};
+
+
 export type MutationSyncMailLogStatesArgs = {
   limit?: InputMaybe<Scalars['Int']['input']>;
 };
@@ -5717,6 +5851,16 @@ export type MutationUnpublishArticleArgs = {
 
 export type MutationUnpublishPageArgs = {
   id: Scalars['String']['input'];
+};
+
+
+export type MutationUnsubscribeFromNewsletterListArgs = {
+  listId: Scalars['String']['input'];
+};
+
+
+export type MutationUnsubscribeNewsletterArgs = {
+  token: Scalars['String']['input'];
 };
 
 
@@ -6052,9 +6196,39 @@ export type MutationUpdateNavigationArgs = {
 
 
 export type MutationUpdateNewsletterCampaignArgs = {
+  channel?: InputMaybe<NewsletterCampaignChannel>;
   document: Scalars['JSONObject']['input'];
   id: Scalars['String']['input'];
+  listId?: InputMaybe<Scalars['String']['input']>;
   title?: InputMaybe<Scalars['String']['input']>;
+};
+
+
+export type MutationUpdateNewsletterListArgs = {
+  active?: InputMaybe<Scalars['Boolean']['input']>;
+  anyMemberPlan?: InputMaybe<Scalars['Boolean']['input']>;
+  autoSubscribe?: InputMaybe<Scalars['Boolean']['input']>;
+  description?: InputMaybe<Scalars['String']['input']>;
+  id: Scalars['String']['input'];
+  lockedDisplay?: InputMaybe<NewsletterListLockedDisplay>;
+  lockedLinkUrl?: InputMaybe<Scalars['String']['input']>;
+  lockedText?: InputMaybe<Scalars['String']['input']>;
+  memberPlanIds?: InputMaybe<Array<Scalars['String']['input']>>;
+  name?: InputMaybe<Scalars['String']['input']>;
+  requiresSubscription?: InputMaybe<Scalars['Boolean']['input']>;
+  slug?: InputMaybe<Scalars['String']['input']>;
+};
+
+
+export type MutationUpdateNewsletterMergeFieldDefinitionArgs = {
+  id: Scalars['String']['input'];
+  input: UpdateNewsletterMergeFieldDefinitionInput;
+};
+
+
+export type MutationUpdateNewsletterSenderArgs = {
+  id: Scalars['String']['input'];
+  input: NewsletterSenderInput;
 };
 
 
@@ -6454,6 +6628,17 @@ export type MutationVoteOnPollArgs = {
   answerId: Scalars['String']['input'];
 };
 
+export type MyNewsletterList = {
+  __typename?: 'MyNewsletterList';
+  description?: Maybe<Scalars['String']['output']>;
+  id: Scalars['String']['output'];
+  lockedLinkUrl?: Maybe<Scalars['String']['output']>;
+  lockedText?: Maybe<Scalars['String']['output']>;
+  name: Scalars['String']['output'];
+  slug: Scalars['String']['output'];
+  status: NewsletterListUserStatus;
+};
+
 export type Navigation = {
   __typename?: 'Navigation';
   createdAt: Scalars['DateTime']['output'];
@@ -6481,16 +6666,86 @@ export enum NavigationLinkType {
 export type NewsletterCampaign = {
   __typename?: 'NewsletterCampaign';
   blockCount: Scalars['Int']['output'];
+  channel: NewsletterCampaignChannel;
   createdAt: Scalars['DateTime']['output'];
+  deliveryCounts: NewsletterDeliveryCounts;
   document: Scalars['JSONObject']['output'];
+  finishedAt?: Maybe<Scalars['DateTime']['output']>;
   id: Scalars['String']['output'];
   images: Array<Image>;
+  /** The newsletter list an SMTP send goes to. */
+  listId?: Maybe<Scalars['String']['output']>;
   mailchimpCampaignId?: Maybe<Scalars['String']['output']>;
   mailchimpCampaignWebId?: Maybe<Scalars['Int']['output']>;
   mailchimpEditUrl?: Maybe<Scalars['String']['output']>;
   modifiedAt: Scalars['DateTime']['output'];
+  scheduledAt?: Maybe<Scalars['DateTime']['output']>;
+  sendAlert?: Maybe<NewsletterSendAlert>;
+  /** Why the prepare failed, or why the send paused itself. */
+  sendError?: Maybe<Scalars['String']['output']>;
+  sendStatus?: Maybe<NewsletterSendStatus>;
+  startedAt?: Maybe<Scalars['DateTime']['output']>;
+  /** Null until the campaign is scheduled over SMTP. */
+  statsSummary?: Maybe<NewsletterStatsSummary>;
   status: NewsletterCampaignStatus;
+  /** The subject chosen when scheduled. */
+  subject?: Maybe<Scalars['String']['output']>;
   title: Scalars['String']['output'];
+  /** The delivery rows of the send, skipped ones included. */
+  totalCount: Scalars['Int']['output'];
+  trackClicks?: Maybe<Scalars['Boolean']['output']>;
+  trackOpens?: Maybe<Scalars['Boolean']['output']>;
+  utmCampaign?: Maybe<Scalars['String']['output']>;
+};
+
+/** mailchimp: pushed as a Mailchimp draft. smtp: sent by us to a newsletter list. */
+export enum NewsletterCampaignChannel {
+  Mailchimp = 'mailchimp',
+  Smtp = 'smtp'
+}
+
+/** A send over SMTP in figures (§6.9). Rates are fractions (0.25 = 25 %), null while their denominator is 0. Engagement is likely human, not proven. */
+export type NewsletterCampaignStats = {
+  __typename?: 'NewsletterCampaignStats';
+  blocked: Scalars['Int']['output'];
+  clickThroughRate?: Maybe<Scalars['Float']['output']>;
+  clickToOpenRate?: Maybe<Scalars['Float']['output']>;
+  complained: Scalars['Int']['output'];
+  /** Warn above 0.001; Gmail’s limit is 0.003. */
+  complaintRate?: Maybe<Scalars['Float']['output']>;
+  /** Delivery confirmed by the relay. A large gap to delivered means webhooks are not arriving. */
+  confirmedByRelay: Scalars['Int']['output'];
+  /** Sent without a bounce or a block: the denominator of every rate. */
+  delivered: Scalars['Int']['output'];
+  failed: Scalars['Int']['output'];
+  /** Hard-bounced ÷ recipients; meaningful once the send has finished. */
+  hardBounceRate?: Maybe<Scalars['Float']['output']>;
+  hardBounced: Scalars['Int']['output'];
+  /** Hours without a hit are left out. */
+  hourly: Array<NewsletterHourStats>;
+  /** Still pending or being sent. */
+  inFlight: Scalars['Int']['output'];
+  /** Opened by Apple Mail Privacy Protection or a scanner only. */
+  machineOpens: Scalars['Int']['output'];
+  openRate?: Maybe<Scalars['Float']['output']>;
+  /** The 25 largest domains. */
+  perDomain: Array<NewsletterDomainStats>;
+  perLink: Array<NewsletterLinkStats>;
+  /** Rows not skipped. */
+  recipients: Scalars['Int']['output'];
+  /** Raw events are gone and engagement is frozen: its rates divide by the delivered count at the roll-up. */
+  rolledUp: Scalars['Boolean']['output'];
+  sent: Scalars['Int']['output'];
+  skipped: Scalars['Int']['output'];
+  skippedByReason: Array<NewsletterSkipCount>;
+  /** Soft-bounced without a delivery or a hard bounce; counted as delivered. */
+  softBounced: Scalars['Int']['output'];
+  uniqueClicks: Scalars['Int']['output'];
+  uniqueHumanOpens: Scalars['Int']['output'];
+  /** Handed over without an answer: may have gone out, never retried. */
+  unknown: Scalars['Int']['output'];
+  unsubscribeRate?: Maybe<Scalars['Float']['output']>;
+  unsubscribed: Scalars['Int']['output'];
 };
 
 export enum NewsletterCampaignStatus {
@@ -6498,10 +6753,104 @@ export enum NewsletterCampaignStatus {
   Archived = 'archived'
 }
 
+/** The delivery rows of a send by state. */
+export type NewsletterDeliveryCounts = {
+  __typename?: 'NewsletterDeliveryCounts';
+  failed: Scalars['Int']['output'];
+  pending: Scalars['Int']['output'];
+  sending: Scalars['Int']['output'];
+  sent: Scalars['Int']['output'];
+  skipped: Scalars['Int']['output'];
+  total: Scalars['Int']['output'];
+  /** Handed over without an answer: may have gone out. */
+  unknown: Scalars['Int']['output'];
+};
+
+/** One recipient domain, where delivery problems show first. */
+export type NewsletterDomainStats = {
+  __typename?: 'NewsletterDomainStats';
+  blocked: Scalars['Int']['output'];
+  delivered: Scalars['Int']['output'];
+  domain: Scalars['String']['output'];
+  hardBounced: Scalars['Int']['output'];
+  recipients: Scalars['Int']['output'];
+  softBounced: Scalars['Int']['output'];
+  uniqueClicks: Scalars['Int']['output'];
+  uniqueHumanOpens: Scalars['Int']['output'];
+};
+
+/** Human opens and clicks in one hour of the first 72. */
+export type NewsletterHourStats = {
+  __typename?: 'NewsletterHourStats';
+  clicks: Scalars['Int']['output'];
+  /** Hours since the send started. */
+  hour: Scalars['Int']['output'];
+  opens: Scalars['Int']['output'];
+};
+
 export type NewsletterInterestCategory = {
   __typename?: 'NewsletterInterestCategory';
   groups: Array<Scalars['String']['output']>;
   title: Scalars['String']['output'];
+};
+
+/** Human clicks on one link of the issue. */
+export type NewsletterLinkStats = {
+  __typename?: 'NewsletterLinkStats';
+  clicks: Scalars['Int']['output'];
+  label?: Maybe<Scalars['String']['output']>;
+  position: Scalars['Int']['output'];
+  uniqueClicks: Scalars['Int']['output'];
+  url: Scalars['String']['output'];
+};
+
+export type NewsletterList = {
+  __typename?: 'NewsletterList';
+  active: Scalars['Boolean']['output'];
+  anyMemberPlan: Scalars['Boolean']['output'];
+  autoSubscribe: Scalars['Boolean']['output'];
+  createdAt: Scalars['DateTime']['output'];
+  description?: Maybe<Scalars['String']['output']>;
+  id: Scalars['String']['output'];
+  lockedDisplay: NewsletterListLockedDisplay;
+  lockedLinkUrl?: Maybe<Scalars['String']['output']>;
+  lockedText?: Maybe<Scalars['String']['output']>;
+  memberPlans: Array<MemberPlan>;
+  modifiedAt: Scalars['DateTime']['output'];
+  name: Scalars['String']['output'];
+  requiresSubscription: Scalars['Boolean']['output'];
+  slug: Scalars['String']['output'];
+};
+
+export enum NewsletterListLockedDisplay {
+  Hidden = 'hidden',
+  Teaser = 'teaser'
+}
+
+export enum NewsletterListUserStatus {
+  Locked = 'LOCKED',
+  NotSubscribed = 'NOT_SUBSCRIBED',
+  Paused = 'PAUSED',
+  Pending = 'PENDING',
+  Subscribed = 'SUBSCRIBED'
+}
+
+/** A merge field (D8): its value for a reader comes from the expression; newsletters and the Mailchimp sync read the same definitions. */
+export type NewsletterMergeFieldDefinition = {
+  __typename?: 'NewsletterMergeFieldDefinition';
+  createdAt: Scalars['DateTime']['output'];
+  description?: Maybe<Scalars['String']['output']>;
+  /** The sync's expression, e.g. user.firstName. */
+  expression: Scalars['String']['output'];
+  /** What a newsletter shows when the expression gives nothing. The sync writes «Unbekannt» instead. */
+  fallback: Scalars['String']['output'];
+  id: Scalars['String']['output'];
+  /** Shown in the tag picker. */
+  label: Scalars['String']['output'];
+  modifiedAt: Scalars['DateTime']['output'];
+  position: Scalars['Int']['output'];
+  /** The tag without its delimiters, e.g. FNAME. */
+  tag: Scalars['String']['output'];
 };
 
 export type NewsletterMergeFields = {
@@ -6531,6 +6880,165 @@ export type NewsletterReport = {
   bytes: Scalars['Int']['output'];
   missingArticles: Array<Scalars['String']['output']>;
   missingFooter: Array<Scalars['String']['output']>;
+  /** What a send over SMTP could not fill: unknown merge tags, system tags without an SMTP equivalent, conditions on groups or lists no list stands for, a missing unsubscribe link. */
+  smtpProblems: Array<Scalars['String']['output']>;
+};
+
+/** stalled: nothing moved for a while and no job is alive; overdue: a scheduled send never started. Resume fixes both (§6.4). */
+export enum NewsletterSendAlert {
+  Overdue = 'overdue',
+  Stalled = 'stalled'
+}
+
+/** What the send dialog shows before a send: the expected end is the start plus (queuedAhead + recipients) ÷ ratePerHour. */
+export type NewsletterSendEstimate = {
+  __typename?: 'NewsletterSendEstimate';
+  /** Mails of other running sends still waiting for the same relay. */
+  queuedAhead: Scalars['Int']['output'];
+  /** The relay rate, NEWSLETTER_SEND_RATE_PER_HOUR. */
+  ratePerHour: Scalars['Int']['output'];
+  /** Who would get the mail now, one per address. */
+  recipients: Scalars['Int']['output'];
+  /** Readers the send would skip: dead, placeholder, soft-bouncing or shared addresses. */
+  skipped: Scalars['Int']['output'];
+};
+
+/** The send over SMTP; empty until it is scheduled (§6.4). */
+export enum NewsletterSendStatus {
+  Canceled = 'canceled',
+  Failed = 'failed',
+  Paused = 'paused',
+  Preparing = 'preparing',
+  Scheduled = 'scheduled',
+  Sending = 'sending',
+  Sent = 'sent'
+}
+
+/** The sender of the newsletter over SMTP (§6.4): the relay login, From and the list footer values. One per medium. Secrets are never returned. */
+export type NewsletterSender = {
+  __typename?: 'NewsletterSender';
+  createdAt: Scalars['DateTime']['output'];
+  fromAddress: Scalars['String']['output'];
+  fromName: Scalars['String']['output'];
+  id: Scalars['String']['output'];
+  isSmtpPasswordSet: Scalars['Boolean']['output'];
+  isWebhookSecretSet: Scalars['Boolean']['output'];
+  lastWebhookAt?: Maybe<Scalars['DateTime']['output']>;
+  modifiedAt: Scalars['DateTime']['output'];
+  name?: Maybe<Scalars['String']['output']>;
+  /** LIST:COMPANY */
+  organisationName: Scalars['String']['output'];
+  /** LIST:PHONE */
+  phone?: Maybe<Scalars['String']['output']>;
+  /** LIST:ADDRESS and LIST:ADDRESSLINE, one line per line */
+  postalAddress: Scalars['String']['output'];
+  relay: Scalars['String']['output'];
+  replyToAddress?: Maybe<Scalars['String']['output']>;
+  smtpHost: Scalars['String']['output'];
+  smtpPort: Scalars['Int']['output'];
+  smtpTls: NewsletterSmtpTls;
+  smtpUser?: Maybe<Scalars['String']['output']>;
+  /** The origin of the tracking and unsubscribe endpoints; HOST_URL when empty. */
+  trackingBaseUrl?: Maybe<Scalars['String']['output']>;
+  /** The URL to register as the relay webhook; append the webhook secret after key=. */
+  webhookUrl: Scalars['String']['output'];
+};
+
+export type NewsletterSenderInput = {
+  fromAddress: Scalars['String']['input'];
+  fromName: Scalars['String']['input'];
+  name?: InputMaybe<Scalars['String']['input']>;
+  organisationName: Scalars['String']['input'];
+  phone?: InputMaybe<Scalars['String']['input']>;
+  postalAddress: Scalars['String']['input'];
+  replyToAddress?: InputMaybe<Scalars['String']['input']>;
+  smtpHost: Scalars['String']['input'];
+  /** Empty keeps the stored password, null clears it. */
+  smtpPassword?: InputMaybe<Scalars['String']['input']>;
+  smtpPort: Scalars['Int']['input'];
+  smtpTls: NewsletterSmtpTls;
+  smtpUser?: InputMaybe<Scalars['String']['input']>;
+  trackingBaseUrl?: InputMaybe<Scalars['String']['input']>;
+  /** The key the relay webhook URL carries. Empty keeps it, null clears it. */
+  webhookSecret?: InputMaybe<Scalars['String']['input']>;
+};
+
+export type NewsletterSkipCount = {
+  __typename?: 'NewsletterSkipCount';
+  count: Scalars['Int']['output'];
+  reason: NewsletterSkipReason;
+};
+
+/** Why a send left a reader out (§6.4). */
+export enum NewsletterSkipReason {
+  Canceled = 'canceled',
+  DeadAddress = 'deadAddress',
+  DuplicateAddress = 'duplicateAddress',
+  NoAddress = 'noAddress',
+  NotEligible = 'notEligible',
+  PlaceholderAddress = 'placeholderAddress',
+  RepeatedSoftBounce = 'repeatedSoftBounce',
+  UnsubscribedMeanwhile = 'unsubscribedMeanwhile',
+  UserInactive = 'userInactive'
+}
+
+/** starttls (port 587, Brevo) or implicit TLS (port 465). Never plaintext. */
+export enum NewsletterSmtpTls {
+  Implicit = 'implicit',
+  Starttls = 'starttls'
+}
+
+/** What the campaign list shows of a send. */
+export type NewsletterStatsSummary = {
+  __typename?: 'NewsletterStatsSummary';
+  clickThroughRate?: Maybe<Scalars['Float']['output']>;
+  delivered: Scalars['Int']['output'];
+  openRate?: Maybe<Scalars['Float']['output']>;
+  recipients: Scalars['Int']['output'];
+};
+
+export type NewsletterSubscriber = {
+  __typename?: 'NewsletterSubscriber';
+  confirmedAt?: Maybe<Scalars['DateTime']['output']>;
+  createdAt: Scalars['DateTime']['output'];
+  id: Scalars['String']['output'];
+  modifiedAt: Scalars['DateTime']['output'];
+  receiving: Scalars['Boolean']['output'];
+  source: NewsletterSubscriberSource;
+  status: NewsletterSubscriberStatus;
+  subscribedAt: Scalars['DateTime']['output'];
+  unsubscribedAt?: Maybe<Scalars['DateTime']['output']>;
+  user: SensitiveDataUser;
+};
+
+export type NewsletterSubscriberCounts = {
+  __typename?: 'NewsletterSubscriberCounts';
+  pending: Scalars['Int']['output'];
+  subscribed: Scalars['Int']['output'];
+  unsubscribed: Scalars['Int']['output'];
+};
+
+export type NewsletterSubscriberFilter = {
+  q?: InputMaybe<Scalars['String']['input']>;
+  status?: InputMaybe<NewsletterSubscriberStatus>;
+};
+
+export enum NewsletterSubscriberSource {
+  Auto = 'auto',
+  Editor = 'editor',
+  Import = 'import',
+  Self = 'self'
+}
+
+export enum NewsletterSubscriberStatus {
+  Pending = 'PENDING',
+  Subscribed = 'SUBSCRIBED',
+  Unsubscribed = 'UNSUBSCRIBED'
+}
+
+export type NewsletterUnsubscribeInfo = {
+  __typename?: 'NewsletterUnsubscribeInfo';
+  listName: Scalars['String']['output'];
 };
 
 export type NotificationConfirmation = {
@@ -6944,6 +7452,13 @@ export type PaginatedMailSendRecipient = {
 export type PaginatedMemberPlans = {
   __typename?: 'PaginatedMemberPlans';
   nodes: Array<MemberPlan>;
+  pageInfo: PageInfo;
+  totalCount: Scalars['Int']['output'];
+};
+
+export type PaginatedNewsletterSubscribers = {
+  __typename?: 'PaginatedNewsletterSubscribers';
+  nodes: Array<NewsletterSubscriber>;
   pageInfo: PageInfo;
   totalCount: Scalars['Int']['output'];
 };
@@ -8266,6 +8781,8 @@ export type Query = {
   memberPlans: PaginatedMemberPlans;
   /** Returns the gift codes the current user bought. */
   myGiftCodes: Array<GiftCode>;
+  /** Returns the newsletter lists the current user can see, with their subscription status. */
+  myNewsletterLists: Array<MyNewsletterList>;
   /** Returns a navigation by id. */
   navigation: Navigation;
   /** Returns a list of navigations. */
@@ -8288,8 +8805,31 @@ export type Query = {
   /** The stored issue rendered as the HTML Mailchimp receives. */
   newsletterCampaignPreview: Scalars['String']['output'];
   newsletterCampaignReport: NewsletterReport;
+  /** Outcome, engagement and breakdowns of a send over SMTP. */
+  newsletterCampaignStats: NewsletterCampaignStats;
   newsletterCampaigns: Array<NewsletterCampaign>;
+  /** Returns a newsletter list by id. */
+  newsletterList: NewsletterList;
+  /** Returns all newsletter lists. */
+  newsletterLists: Array<NewsletterList>;
+  /** The merge-field definitions, in their order. Needs the permission to see the Mailchimp sync or newsletters. */
+  newsletterMergeFieldDefinitions: Array<NewsletterMergeFieldDefinition>;
   newsletterMergeFields: NewsletterMergeFields;
+  /** Who a send of the campaign would reach now, and how long it takes at the relay rate. */
+  newsletterSendEstimate: NewsletterSendEstimate;
+  newsletterSender?: Maybe<NewsletterSender>;
+  /** Whether campaigns can be sent over SMTP: the queue is configured and a sender exists. */
+  newsletterSmtpAvailable: Scalars['Boolean']['output'];
+  /** Returns the entry of a user on a newsletter list, if there is one. */
+  newsletterSubscriber?: Maybe<NewsletterSubscriber>;
+  /** Returns how many subscribers of a newsletter list are subscribed, pending or unsubscribed. */
+  newsletterSubscriberCounts: NewsletterSubscriberCounts;
+  /** Returns a paginated list of the subscribers of a newsletter list. */
+  newsletterSubscribers: PaginatedNewsletterSubscribers;
+  /** The list an unsubscribe link of a newsletter mail leaves, or null for a broken link. Changes nothing. */
+  newsletterUnsubscribeInfo?: Maybe<NewsletterUnsubscribeInfo>;
+  /** The web version of a newsletter issue as one HTML document, without personal data or tracking; null for a broken link. */
+  newsletterWebVersion?: Maybe<Scalars['String']['output']>;
   /** Returns the instance-wide notification confirmations. Requires authentication. */
   notificationConfirmations: Array<NotificationConfirmation>;
   /** Returns the current user's read notifications. Requires authentication. */
@@ -8343,6 +8883,8 @@ export type Query = {
   pollVotes: PaginatedPollVotes;
   /** Returns a paginated list of polls based on the filters given. */
   polls: PaginatedPolls;
+  /** The preview with one reader's values in the merge fields. System tags and groups stay for Mailchimp to fill. */
+  previewNewsletterCampaign: Scalars['String']['output'];
   primaryBanner?: Maybe<Banner>;
   /** What the options can do here, and the medium's defaults for a new issue. */
   printExportContext: PrintExportContext;
@@ -9106,8 +9648,52 @@ export type QueryNewsletterCampaignReportArgs = {
 };
 
 
+export type QueryNewsletterCampaignStatsArgs = {
+  id: Scalars['String']['input'];
+};
+
+
 export type QueryNewsletterCampaignsArgs = {
   includeArchived?: Scalars['Boolean']['input'];
+};
+
+
+export type QueryNewsletterListArgs = {
+  id: Scalars['String']['input'];
+};
+
+
+export type QueryNewsletterSendEstimateArgs = {
+  id: Scalars['String']['input'];
+};
+
+
+export type QueryNewsletterSubscriberArgs = {
+  listId: Scalars['String']['input'];
+  userId: Scalars['String']['input'];
+};
+
+
+export type QueryNewsletterSubscriberCountsArgs = {
+  listId: Scalars['String']['input'];
+};
+
+
+export type QueryNewsletterSubscribersArgs = {
+  filter?: InputMaybe<NewsletterSubscriberFilter>;
+  listId: Scalars['String']['input'];
+  skip?: Scalars['Int']['input'];
+  take?: Scalars['Int']['input'];
+};
+
+
+export type QueryNewsletterUnsubscribeInfoArgs = {
+  token: Scalars['String']['input'];
+};
+
+
+export type QueryNewsletterWebVersionArgs = {
+  token: Scalars['String']['input'];
 };
 
 
@@ -9240,6 +9826,12 @@ export type QueryPollsArgs = {
   skip?: InputMaybe<Scalars['Int']['input']>;
   sort?: InputMaybe<PollSort>;
   take?: InputMaybe<Scalars['Int']['input']>;
+};
+
+
+export type QueryPreviewNewsletterCampaignArgs = {
+  id: Scalars['String']['input'];
+  userId: Scalars['String']['input'];
 };
 
 
@@ -9633,6 +10225,20 @@ export type SavedAudienceFilterModel = {
   name: Scalars['String']['output'];
 };
 
+export type ScheduleNewsletterCampaignInput = {
+  /** Written into the document, where the renderer reads it. */
+  preheader: Scalars['String']['input'];
+  /** Empty means now. */
+  scheduledAt?: InputMaybe<Scalars['DateTime']['input']>;
+  subject: Scalars['String']['input'];
+  /** Empty means the medium's setting. */
+  trackClicks?: InputMaybe<Scalars['Boolean']['input']>;
+  /** Empty means the medium's setting. */
+  trackOpens?: InputMaybe<Scalars['Boolean']['input']>;
+  /** Empty means no UTM parameters. */
+  utmCampaign?: InputMaybe<Scalars['String']['input']>;
+};
+
 export enum SellableKind {
   GiftCode = 'giftCode'
 }
@@ -9936,6 +10542,9 @@ export enum SettingName {
   MakeNewSubscribersApiPublic = 'MAKE_NEW_SUBSCRIBERS_API_PUBLIC',
   MakeRenewingSubscribersApiPublic = 'MAKE_RENEWING_SUBSCRIBERS_API_PUBLIC',
   MakeRevenueApiPublic = 'MAKE_REVENUE_API_PUBLIC',
+  NewsletterDoubleOptIn = 'NEWSLETTER_DOUBLE_OPT_IN',
+  NewsletterTrackClicks = 'NEWSLETTER_TRACK_CLICKS',
+  NewsletterTrackOpens = 'NEWSLETTER_TRACK_OPENS',
   NewArticlePaywall = 'NEW_ARTICLE_PAYWALL',
   NewArticlePeering = 'NEW_ARTICLE_PEERING',
   PaymentMethodChangeExpiryDays = 'PAYMENT_METHOD_CHANGE_EXPIRY_DAYS',
@@ -10899,6 +11508,14 @@ export type UpdateCrowdfundingInput = {
   name?: InputMaybe<Scalars['String']['input']>;
 };
 
+export type UpdateNewsletterMergeFieldDefinitionInput = {
+  description?: InputMaybe<Scalars['String']['input']>;
+  expression?: InputMaybe<Scalars['String']['input']>;
+  fallback?: InputMaybe<Scalars['String']['input']>;
+  label?: InputMaybe<Scalars['String']['input']>;
+  tag?: InputMaybe<Scalars['String']['input']>;
+};
+
 export type UpdateSavedAudienceFilterInput = {
   /** Replaces the saved filter by this one. */
   audience?: InputMaybe<MailAudienceInput>;
@@ -11008,6 +11625,7 @@ export enum UserEvent {
   EmailChange = 'EMAIL_CHANGE',
   EmailVerification = 'EMAIL_VERIFICATION',
   LoginLink = 'LOGIN_LINK',
+  NewsletterConfirmation = 'NEWSLETTER_CONFIRMATION',
   PasswordReset = 'PASSWORD_RESET',
   TestMail = 'TEST_MAIL'
 }
