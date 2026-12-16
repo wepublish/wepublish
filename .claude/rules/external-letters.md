@@ -264,7 +264,7 @@ any. A document still attached
 cannot be deleted. Rendered files are cached by content hash (20 files and
 50 MB per cache and API instance), so a document without per-recipient
 placeholders is converted once per send job, not once per recipient; one with
-them (`{{purl}}`, a name) costs a LibreOffice conversion per recipient (a send
+them (`{{purlCode}}`, a name) costs a LibreOffice conversion per recipient (a send
 job converts one after the other, ~1–3 s each), so a large send keeps
 LibreOffice busy for hours; Chromium (html letters) has its own queue
 (`--chromium-max-queue-size` vs. `--libreoffice-max-queue-size`). Run

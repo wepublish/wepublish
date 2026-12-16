@@ -209,7 +209,7 @@ describe('filterSchema', () => {
     'mutation { generateTotpSetup { secret } }',
     'mutation { updatePeer(id: "1", token: "x") { id } }',
     'mutation { impersonateUser(userId: "1", reason: "x") { token } }',
-    'mutation { reissueUserLoginCode(userId: "1") { code purl } }',
+    'mutation { reissueUserLoginCode(userId: "1") { code } }',
     'mutation { reissueUserLoginCode(userId: "1") { status { id } } }',
     'mutation { createCollabTicket(room: "article:1") }',
     'mutation { sendWebsiteLogin(email: "a@example.com") }',

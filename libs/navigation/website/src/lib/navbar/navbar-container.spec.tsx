@@ -10,7 +10,7 @@ import {
   mockSensitiveDataUser,
   mockSubscription,
   mockSessionInfoQuery,
-  mockSettingListQuery,
+  mockLoginCodeEnabledQuery,
   renderWithProviders,
 } from '@wepublish/mocks/website';
 import {
@@ -62,7 +62,7 @@ const cacheAndNetwork = {
 } as unknown as ApolloClient.DefaultOptions;
 
 // The account setup state is only fetched for a logged in reader.
-const accountSetupMocks = [mockSettingListQuery(), mockSessionInfoQuery()];
+const accountSetupMocks = [mockLoginCodeEnabledQuery(), mockSessionInfoQuery()];
 
 const renderContainer = ({
   mocks = [],

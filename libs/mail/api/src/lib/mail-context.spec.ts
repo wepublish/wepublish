@@ -1,6 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 import { MailContext } from './mail-context';
-import { EMPTY_PURL_DATA } from './mail-data';
+import { EMPTY_PURL_DATA, PurlData, SAMPLE_PURL_DATA } from './mail-data';
 import {
   MailAttachment,
   MailAttachmentError,
@@ -98,7 +98,10 @@ describe('MailContext', () => {
         kv: {} as any,
         jwtGenerator: async userId => `jwt-for-${userId}`,
         // What the login code service hands out while the medium has them off.
-        purlProvider: { purlFor: async () => EMPTY_PURL_DATA },
+        purlProvider: {
+          purlFor: async () => EMPTY_PURL_DATA,
+          samplePurl: async () => EMPTY_PURL_DATA,
+        },
       });
 
       const data = await context.buildMailData({
@@ -108,7 +111,6 @@ describe('MailContext', () => {
       });
 
       expect(data.jwt).toBe('jwt-for-user-1');
-      expect(data.purl).toBe('');
       expect(data.purlCode).toBe('');
     });
 
@@ -119,7 +121,7 @@ describe('MailContext', () => {
         mailProvider: {} as any,
         kv: {} as any,
         jwtGenerator: async () => '',
-        purlProvider: { purlFor },
+        purlProvider: { purlFor, samplePurl: vi.fn() },
       });
 
       const data = await context.buildMailData({
@@ -130,9 +132,49 @@ describe('MailContext', () => {
       });
 
       expect(purlFor).not.toHaveBeenCalled();
-      expect(data.purl).toBe('');
       expect(data.purlCode).toBe('');
       expect(data.purlQr).toBe('');
+    });
+
+    describe('for a preview', () => {
+      const tenantSample: PurlData = {
+        purlCode: 'ABCDE-FGHJK',
+        purlQr: '<svg/>',
+      };
+
+      it("shows the provider's sample code, and issues no code", async () => {
+        const purlFor = vi.fn();
+        const context = new MailContext({
+          prisma: {} as PrismaClient,
+          mailProvider: {} as any,
+          kv: {} as any,
+          jwtGenerator: async () => '',
+          purlProvider: { purlFor, samplePurl: async () => tenantSample },
+        });
+
+        const data = await context.buildMailData({
+          recipient: { id: 'user-1' },
+          optionalData: {},
+          mode: 'preview',
+        });
+
+        expect(data).toMatchObject(tenantSample);
+        expect(data).not.toHaveProperty('purl');
+        expect(await context.samplePurlData()).toEqual(tenantSample);
+        expect(purlFor).not.toHaveBeenCalled();
+      });
+
+      it('falls back to a neutral sample where nothing provides login codes', async () => {
+        const context = createContext({});
+
+        const data = await context.buildMailData({
+          recipient: { id: 'user-1' },
+          optionalData: {},
+          mode: 'preview',
+        });
+
+        expect(data).toMatchObject(SAMPLE_PURL_DATA);
+      });
     });
   });
 
