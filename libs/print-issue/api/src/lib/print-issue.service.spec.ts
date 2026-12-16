@@ -964,6 +964,34 @@ describe('PrintIssueService', () => {
       expect(sql).toMatch(/->>'bexioPeriodTo'\)::date/);
     });
 
+    // `->>` answers NULL for a key the run does not have: a misspelt key would
+    // be stored as an empty column without any error.
+    it('fills each column from the field of the same name of a stored row', async () => {
+      const { service, prisma } = makeService();
+      const result = exportResult(['Bib']);
+      withRun(prisma, storedRun(result));
+
+      await service.exportRun('issue-1', by('editor-1'), computedAt);
+
+      const { sql } = copied(prisma);
+      const columns = [
+        ...sql.match(/INSERT INTO [^(]+\(([^)]+)\)/)![1].matchAll(/"(\w+)"/g),
+      ].map(([, column]) => column);
+      const selected = sql
+        .match(/SELECT([\s\S]+?)FROM/)![1]
+        .split(/,(?![^()]*\))/)
+        .map(expression => expression.trim());
+
+      expect(selected).toHaveLength(columns.length);
+      const fromRow = columns.filter((_, i) => selected[i].includes('item.r'));
+      expect(fromRow).toEqual(Object.keys(result.recipients[0]));
+      for (const [i, column] of columns.entries()) {
+        if (fromRow.includes(column)) {
+          expect(selected[i]).toMatch(new RegExp(`item\\.r->>?'${column}'`));
+        }
+      }
+    });
+
     it('refuses when the database holds another run than the one checked, writing nothing', async () => {
       const { service, prisma } = makeService();
       withRun(prisma, storedRun(exportResult(['A', 'B'])));
