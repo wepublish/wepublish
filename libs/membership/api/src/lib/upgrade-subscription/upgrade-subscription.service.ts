@@ -16,7 +16,10 @@ import { GoodieService } from '../goodie/goodie.service';
 import {
   isPaymentMethodRetired,
   PaymentsService,
+  SubscriptionCancelledWebhook,
+  SubscriptionReactivatedWebhook,
 } from '@wepublish/payment/api';
+import { WebhookContext } from '@wepublish/webhook/api';
 import { DiscountCodeService } from '../discountCode/discountCode.service';
 import {
   calculateAmountForPeriodicity,
@@ -49,6 +52,28 @@ const leftoverSubscriptionPeriodAmount = (periods: SubscriptionPeriod[]) => {
 
 const fullSubscriptionPeriodAmount = (periods: SubscriptionPeriod[]) =>
   periods.reduce((total, period) => total + period.amount, 0);
+
+type UpgradeSubscriptionProps = {
+  userId: string;
+  subscriptionId: string;
+  memberPlanId: string;
+  paymentMethodId: string;
+  successURL?: string;
+  failureURL?: string;
+  monthlyAmount: number;
+  discountCode?: string;
+  goodieId?: string;
+};
+
+type RevertUpgradeProps = {
+  subscriptionId: string;
+  /**
+   * The user the revert is done for, or null to revert as an admin, which
+   * skips the ownership check. Required so that a caller can not drop the
+   * check by forgetting the argument.
+   */
+  userId: string | null;
+};
 
 @Injectable()
 export class UpgradeSubscriptionService {
@@ -195,6 +220,10 @@ export class UpgradeSubscriptionService {
     return { newMemberplan, oldSubscription, oldSubscriptionPeriods };
   }
 
+  @SubscriptionCancelledWebhook(
+    ({ args: [{ subscriptionId }] }: WebhookContext<[UpgradeSubscriptionProps]>) =>
+      subscriptionId
+  )
   async upgradeSubscription({
     userId,
     subscriptionId,
@@ -205,17 +234,7 @@ export class UpgradeSubscriptionService {
     monthlyAmount,
     discountCode,
     goodieId,
-  }: {
-    userId: string;
-    subscriptionId: string;
-    memberPlanId: string;
-    paymentMethodId: string;
-    successURL?: string;
-    failureURL?: string;
-    monthlyAmount: number;
-    discountCode?: string;
-    goodieId?: string;
-  }) {
+  }: UpgradeSubscriptionProps) {
     const { oldSubscription, oldSubscriptionPeriods } =
       await this.validateForUpgrade({
         memberPlanId,
@@ -262,6 +281,7 @@ export class UpgradeSubscriptionService {
     }
 
     const { invoice } = await this.memberContext.createSubscription({
+      origin: 'upgrade',
       userID: userId,
       paymentMethodID: paymentMethodId,
       paymentPeriodicity: oldSubscription.paymentPeriodicity,
@@ -322,18 +342,12 @@ export class UpgradeSubscriptionService {
     });
   }
 
-  async revertUpgrade({
-    subscriptionId,
-    userId,
-  }: {
-    subscriptionId: string;
-    /**
-     * The user the revert is done for, or null to revert as an admin, which
-     * skips the ownership check. Required so that a caller can not drop the
-     * check by forgetting the argument.
-     */
-    userId: string | null;
-  }) {
+  @SubscriptionReactivatedWebhook(
+    ({ args: [{ subscriptionId }] }: WebhookContext<[RevertUpgradeProps]>) =>
+      subscriptionId,
+    'upgrade-reverted'
+  )
+  async revertUpgrade({ subscriptionId, userId }: RevertUpgradeProps) {
     const subscription = await this.prisma.subscription.findUnique({
       where: { id: subscriptionId },
       include: {

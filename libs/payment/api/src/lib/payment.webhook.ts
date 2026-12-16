@@ -19,6 +19,7 @@ import { Public } from '@wepublish/authentication/api';
 import { PaymentState } from '@prisma/client';
 import { InvoicePaidNotifier } from './invoice-paid.listener';
 import { PaymentAuthorizationNotifier } from './payment-authorization.notifier';
+import { PaymentsService } from './payments.service';
 
 export const PAYMENT_WEBHOOK_PATH_PREFIX = 'payment-webhooks';
 
@@ -30,7 +31,8 @@ export class PaymentWebhookController {
     @Inject(PAYMENT_METHOD_CONFIG)
     private config: PaymentMethodConfig,
     private invoicePaidNotifier: InvoicePaidNotifier,
-    private authorizationNotifier: PaymentAuthorizationNotifier
+    private authorizationNotifier: PaymentAuthorizationNotifier,
+    private payments: PaymentsService
   ) {}
 
   @Public()
@@ -62,7 +64,7 @@ export class PaymentWebhookController {
           if (response.paymentStates) {
             for (const paymentStatus of response.paymentStates) {
               // TODO: handle errors properly
-              const payment = await provider.updatePaymentWithIntentState({
+              const payment = await this.payments.applyIntentState(provider, {
                 intentState: paymentStatus,
               });
 

@@ -6,6 +6,7 @@ import { PaymentAuthorizationNotifier } from './payment-authorization.notifier';
 import { PaymentMethodConfig } from './payment-method/payment-method.config';
 import { PaymentProvider } from './payment-provider/payment-provider';
 import { PaymentWebhookController } from './payment.webhook';
+import { PaymentsService } from './payments.service';
 
 function fakeProvider(
   id: string,
@@ -23,6 +24,14 @@ function fakeProvider(
       .mockResolvedValue(updatePaymentWithIntentStateResult),
   } as unknown as PaymentProvider;
 }
+
+/** `PaymentsService.applyIntentState` hands the state to the provider. */
+const payments = {
+  applyIntentState: (
+    provider: PaymentProvider,
+    props: Parameters<PaymentProvider['updatePaymentWithIntentState']>[0]
+  ) => provider.updatePaymentWithIntentState(props),
+} as unknown as PaymentsService;
 
 function fakeResponse(): NodeResponse {
   const res = {} as NodeResponse;
@@ -48,7 +57,8 @@ describe('PaymentWebhookController.receiveWebhook', () => {
     const controller = new PaymentWebhookController(
       config,
       notifier as unknown as InvoicePaidNotifier,
-      new PaymentAuthorizationNotifier()
+      new PaymentAuthorizationNotifier(),
+      payments
     );
     const res = fakeResponse();
 
@@ -67,7 +77,8 @@ describe('PaymentWebhookController.receiveWebhook', () => {
     const controller = new PaymentWebhookController(
       { paymentProviders: [provider] } as PaymentMethodConfig,
       notifier as unknown as InvoicePaidNotifier,
-      new PaymentAuthorizationNotifier()
+      new PaymentAuthorizationNotifier(),
+      payments
     );
     const res = fakeResponse();
 
@@ -88,7 +99,8 @@ describe('PaymentWebhookController.receiveWebhook', () => {
       const controller = new PaymentWebhookController(
         { paymentProviders: [provider] } as PaymentMethodConfig,
         notifier as unknown as InvoicePaidNotifier,
-        new PaymentAuthorizationNotifier()
+        new PaymentAuthorizationNotifier(),
+        payments
       );
 
       await controller.receiveWebhook('mollie', fakeRequest(), fakeResponse());
@@ -107,7 +119,8 @@ describe('PaymentWebhookController.receiveWebhook', () => {
     const controller = new PaymentWebhookController(
       config,
       notifier as unknown as InvoicePaidNotifier,
-      new PaymentAuthorizationNotifier()
+      new PaymentAuthorizationNotifier(),
+      payments
     );
     const res = fakeResponse();
 
@@ -128,7 +141,8 @@ describe('PaymentWebhookController.receiveWebhook', () => {
     const controller = new PaymentWebhookController(
       config,
       notifier as unknown as InvoicePaidNotifier,
-      new PaymentAuthorizationNotifier()
+      new PaymentAuthorizationNotifier(),
+      payments
     );
     const res = fakeResponse();
 
@@ -154,7 +168,8 @@ describe('PaymentWebhookController.receiveWebhook', () => {
     const controller = new PaymentWebhookController(
       { paymentProviders: [provider] } as PaymentMethodConfig,
       notifier as unknown as InvoicePaidNotifier,
-      new PaymentAuthorizationNotifier()
+      new PaymentAuthorizationNotifier(),
+      payments
     );
     const res = fakeResponse();
 
@@ -178,7 +193,8 @@ describe('PaymentWebhookController.receiveWebhook', () => {
     const controller = new PaymentWebhookController(
       { paymentProviders: [provider] } as PaymentMethodConfig,
       { notify: vi.fn() } as unknown as InvoicePaidNotifier,
-      new PaymentAuthorizationNotifier()
+      new PaymentAuthorizationNotifier(),
+      payments
     );
     const res = fakeResponse();
 
@@ -215,7 +231,8 @@ describe('PaymentWebhookController.receiveWebhook', () => {
       const controller = new PaymentWebhookController(
         { paymentProviders: [provider] } as PaymentMethodConfig,
         invoicePaid as unknown as InvoicePaidNotifier,
-        authorizations
+        authorizations,
+        payments
       );
       const res = fakeResponse();
 
@@ -240,7 +257,8 @@ describe('PaymentWebhookController.receiveWebhook', () => {
       const controller = new PaymentWebhookController(
         { paymentProviders: [provider] } as PaymentMethodConfig,
         { notify: vi.fn() } as unknown as InvoicePaidNotifier,
-        authorizations
+        authorizations,
+        payments
       );
       const res = fakeResponse();
 

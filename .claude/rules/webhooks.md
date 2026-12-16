@@ -1,6 +1,7 @@
 ---
 paths:
   - "libs/webhook/**"
+  - "libs/payment/api/src/lib/*webhook-events*"
 ---
 
 # Outgoing webhooks
@@ -116,6 +117,56 @@ written and nothing is sent.
   `snapshot`), reached as `self.webhooks`. The decorators for one domain are
   defined once next to the reader (`@ArticlePublishedWebhook()`,
   `@ArticleUnpublishedWebhook(reason)`) and put on each business method.
+- **Subscription state is reported by decorators from `libs/payment/api`**
+  (`subscription-webhook-events.ts`, the lowest lib all writers share):
+  `@SubscriptionCancelledWebhook(subscriptionIdOf, { reason? })`,
+  `@SubscriptionReactivatedWebhook(subscriptionIdOf, reason)` and
+  `@SubscriptionCreatedWebhook(pick)`. The first two read the
+  `SubscriptionDeactivation` record before and after the method and report
+  the difference: a new record or a changed reason is a cancellation, a
+  record that is gone is a reactivation, and a method that changes nothing
+  reports nothing. **A new method that writes or deletes a
+  `SubscriptionDeactivation` gets the decorator**; there are seven today
+  (`MemberContext.deactivateSubscription`, upgrade and its revert, the
+  nightly unpaid and expired steps, staff/reader reactivation, and
+  `PaymentsService.applyIntentState`). The key is the record's id (plus the
+  reason for a cancellation), so two processes report one fact once.
+- **`subscription.cancelled` means "a cancellation was recorded"**, with
+  `effectiveDate` often in the future; nothing fires when that day comes. The
+  nightly expiry is stored as `userSelfDeactivated` and reported as `expired`;
+  it deactivates one subscription per call
+  (`PeriodicJobService.deactivateExpiredSubscription`), not all in one
+  transaction. `replacedBySubscriptionId` is read from
+  `Subscription.replacesSubscriptionID` of the newer subscription.
+- **`MemberContext.createSubscription` takes `origin`** and reports
+  `subscription.created` once the first invoice exists. Pass `null` only when
+  the caller may still discard the subscription and reports it itself (gift
+  redemption: `redeem` carries the decorator and fires after the code has
+  paid). `importSubscription` never reports.
+- **Paid invoices are reported by `@InvoicePaidWebhooks(invoiceIdOf)`**
+  (`invoice-webhook-events.ts`): `invoice.paid`, plus `subscription.activated`
+  for the first period of a subscription that was not imported, else
+  `subscription.renewed`. It sits on `InvoicePaidNotifier.notify` and on the
+  methods that mark an invoice as paid **without** `notify` (to keep the
+  renewal mail from going out): `InvoiceService.markInvoiceAsPaid`, the
+  nightly `SubscriptionService.markInvoiceAsPaid`, and staff create on a
+  provider that never charges. `notify` also runs for unpaid invoices and
+  after chargebacks, so the hook reads the invoice itself; the keys keep
+  overlapping reports silent.
+- **Payment providers are built outside dependency injection and know
+  nothing of webhooks.** Hand an intent state to a provider through
+  `PaymentsService.applyIntentState(provider, { intentState })`, never by
+  calling `provider.updatePaymentWithIntentState` directly: the wrapper
+  carries the decorators for a late payment (reactivation) and a chargeback
+  (cancellation). A mocked `PaymentsService` in a spec needs
+  `applyIntentState` to hand the call on.
+- **A spec that automocks `@wepublish/payment/api` breaks every class with
+  these decorators** (`decorator is not a function`): mock it with
+  `importOriginal` and replace only what the spec needs.
+- **Testing a decorated method without Nest:** set the sender by hand,
+  `Object.assign(service, { [WEBHOOK_SENDER_PROPERTY]: { dispatch, prisma } })`,
+  and wait a tick (`setImmediate`) before asserting; `prisma` is what the
+  hooks read through.
 
 | Env var | Default | Meaning |
 | --- | --- | --- |
@@ -125,7 +176,12 @@ written and nothing is sent.
 | `APP_SECRET_KEY` | unset | Seals the signing secrets (shared with the integration credentials) |
 
 Not built yet: the mail to the creator and admins (`WebhookNotifier` logs
-for now), the subscription, invoice and gift-code events, the admin API
-and editor, the subscribe API, the Zapier app. Not
-used yet: the package's receiving side (`@VerifyWebhook`), which could make
-incoming payment callbacks run exactly once.
+for now), the gift-code events, the admin API and editor, the subscribe API,
+the Zapier app. Not used yet: the package's receiving side
+(`@VerifyWebhook`), which could make incoming payment callbacks run exactly
+once.
+
+Known gap: reverting an unpaid upgrade deletes the replacement subscription
+whose `subscription.created` (origin `upgrade`) already went out; the original
+gets `subscription.reactivated` with reason `upgrade-reverted`, the
+replacement gets nothing.

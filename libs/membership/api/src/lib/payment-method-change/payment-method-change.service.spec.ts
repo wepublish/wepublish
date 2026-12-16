@@ -206,6 +206,8 @@ describe('PaymentMethodChangeService', () => {
     };
 
     payments = {
+      applyIntentState: (provider: any, props: unknown) =>
+        provider.updatePaymentWithIntentState(props),
       getProviders: vi.fn(() => Object.values(providers)),
       findById: vi.fn((id: string) => providers[id]),
       createPaymentWithProvider: vi.fn().mockResolvedValue({

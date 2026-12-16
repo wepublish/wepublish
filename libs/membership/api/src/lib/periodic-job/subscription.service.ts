@@ -23,9 +23,12 @@ import {
 } from '@prisma/client';
 import {
   InvoicePaidNotifier,
+  InvoicePaidWebhooks,
   PaymentProvider,
   PaymentsService,
+  SubscriptionCancelledWebhook,
 } from '@wepublish/payment/api';
+import { WebhookContext } from '@wepublish/webhook/api';
 import { add, endOfDay, startOfDay, sub } from 'date-fns';
 import { Action } from '../subscription-event-dictionary/subscription-event-dictionary.type';
 import {
@@ -53,6 +56,8 @@ interface PeriodBounds {
   startsAt: Date;
   endsAt: Date;
 }
+
+type InvoiceOfSubscription = Invoice & { subscription: Subscription | null };
 
 @Injectable()
 export class SubscriptionService {
@@ -378,7 +383,14 @@ export class SubscriptionService {
   /**
    * Mark a specific invoice and the corresponding subscription as paid.
    * @param invoice The invoice to mark.
+   *
+   * The callers only announce the payment when a renewal mail is configured;
+   * its webhooks do not depend on a mail, so they hang here.
    */
+  @InvoicePaidWebhooks(
+    ({ args: [invoice] }: WebhookContext<[InvoiceOfSubscription]>) =>
+      invoice.id
+  )
   public async markInvoiceAsPaid(
     invoice: Invoice & {
       subscription: Subscription | null;
@@ -417,6 +429,10 @@ export class SubscriptionService {
    * Deactivates the subscription belonging to an invoice.
    * @param invoice the invoice belonging to subscription.
    */
+  @SubscriptionCancelledWebhook(
+    ({ args: [invoice] }: WebhookContext<[InvoiceOfSubscription]>) =>
+      invoice.subscription?.id
+  )
   public async deactivateSubscription(
     invoice: Invoice & { subscription: Subscription | null }
   ) {
@@ -547,7 +563,7 @@ export class SubscriptionService {
           continue;
         }
 
-        await paymentProvider.updatePaymentWithIntentState({
+        await this.payments.applyIntentState(paymentProvider, {
           intentState,
         });
       } catch (e) {

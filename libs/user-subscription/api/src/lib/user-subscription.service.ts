@@ -203,6 +203,7 @@ export class UserSubscriptionService {
         discountCodeId,
         goodieId,
         firstPrintIssueFrom: await this.firstPrintIssueFrom(firstPrintIssue),
+        origin: 'checkout',
       });
 
     if (!invoice) {
@@ -275,6 +276,7 @@ export class UserSubscriptionService {
           needsConfirmation: true,
           goodieId,
           firstPrintIssueFrom: await this.firstPrintIssueFrom(firstPrintIssue),
+          origin: 'checkout-confirmation',
         });
 
       if (!invoice) {
@@ -629,7 +631,10 @@ export class UserSubscriptionService {
       throw new BadRequestException('Subscription is not canceled');
     }
 
-    return this.subscriptionService.reactivateSubscription(subscriptionId);
+    return this.subscriptionService.reactivateSubscription(
+      subscriptionId,
+      'user'
+    );
   }
 
   private async validateSubscriptionInput({

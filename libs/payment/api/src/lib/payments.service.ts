@@ -1,6 +1,7 @@
 import {
   InvoiceWithItems,
   PaymentProvider,
+  UpdatePaymentWithIntentStateProps,
 } from './payment-provider/payment-provider';
 import {
   MemberPlan,
@@ -40,6 +41,11 @@ import {
 } from './payment-provider/retired-payment-providers';
 import { isSellableInvoice, sellableTotal } from './sellable/sellable-invoice';
 import { SellableRegistry } from './sellable/sellable-registry.service';
+import { WebhookContext } from '@wepublish/webhook/api';
+import {
+  SubscriptionCancelledWebhook,
+  SubscriptionReactivatedWebhook,
+} from './subscription-webhook-events';
 
 interface CreatePaymentWithProvider {
   paymentMethodID: string;
@@ -50,6 +56,25 @@ interface CreatePaymentWithProvider {
   userId?: string;
   migrateToTargetPaymentMethodID?: string;
 }
+
+/** The subscription whose invoice the payment of an intent state pays. */
+const subscriptionOfIntent = async ({
+  prisma,
+  args: [, { intentState }],
+}: WebhookContext<[PaymentProvider, UpdatePaymentWithIntentStateProps]>) => {
+  const payment = await prisma.payment.findUnique({
+    where: { id: intentState.paymentID },
+    select: { invoiceID: true },
+  });
+  const invoice =
+    payment &&
+    (await prisma.invoice.findUnique({
+      where: { id: payment.invoiceID },
+      select: { subscriptionID: true },
+    }));
+
+  return invoice?.subscriptionID;
+};
 
 /** Customers setPaymentProviderCustomers stores per call. */
 export const MAX_CUSTOMERS_PER_CALL = 500;
@@ -98,6 +123,22 @@ export class PaymentsService {
 
   getProviders() {
     return this.paymentProviders;
+  }
+
+  /**
+   * Has a provider store what it learned about a payment. Call this, not the
+   * provider's `updatePaymentWithIntentState`: a late payment lifts an
+   * unpaid deactivation and a chargeback records one, and the webhooks for
+   * that hang here. The providers are built outside dependency injection
+   * and know nothing of webhooks.
+   */
+  @SubscriptionReactivatedWebhook(subscriptionOfIntent, 'payment')
+  @SubscriptionCancelledWebhook(subscriptionOfIntent)
+  async applyIntentState(
+    provider: PaymentProvider,
+    props: UpdatePaymentWithIntentStateProps
+  ): Promise<Payment> {
+    return provider.updatePaymentWithIntentState(props);
   }
 
   /**
@@ -685,9 +726,7 @@ export class PaymentsService {
       });
 
       if (intentState) {
-        await paymentProvider.updatePaymentWithIntentState({
-          intentState,
-        });
+        await this.applyIntentState(paymentProvider, { intentState });
         await this.invoicePaidNotifier.notify(updatedPayment.invoiceID);
       }
     }
@@ -800,7 +839,7 @@ export class PaymentsService {
       },
     });
 
-    await paymentProvider.updatePaymentWithIntentState({
+    await this.applyIntentState(paymentProvider, {
       intentState: { paymentID: payment.id, state: PaymentState.paid },
     });
     await this.invoicePaidNotifier.notify(invoice.id);

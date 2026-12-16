@@ -13,7 +13,12 @@ import { SettingsService } from '@wepublish/settings/api';
 import type { Mock } from 'vitest';
 
 vi.mock('../legacy/member-context.service');
-vi.mock('@wepublish/payment/api');
+// Not an automock: the service's methods carry webhook decorators from this
+// lib, and a mocked decorator factory returns nothing to decorate with.
+vi.mock('@wepublish/payment/api', async importOriginal => ({
+  ...(await importOriginal<typeof import('@wepublish/payment/api')>()),
+  isPaymentMethodRetired: vi.fn(),
+}));
 
 describe('UpgradeSubscriptionService', () => {
   let service: UpgradeSubscriptionService;

@@ -30,7 +30,12 @@ import {
   MailContext,
   resolveLetterRecipient,
 } from '@wepublish/mail/api';
-import { InvoicePaidNotifier, PaymentsService } from '@wepublish/payment/api';
+import {
+  InvoicePaidNotifier,
+  PaymentsService,
+  SubscriptionCancelledWebhook,
+} from '@wepublish/payment/api';
+import { WebhookContext } from '@wepublish/webhook/api';
 import {
   InvoiceDeliveryService,
   DeliverySide,
@@ -167,6 +172,8 @@ export class StepReport {
  * refused by the payment provider, with why.
  */
 export type InvoiceCreationOutcome = 'created' | 'notDue' | { failed: string };
+
+type ExpiredSubscription = Pick<Subscription, 'id' | 'paidUntil' | 'startsAt'>;
 
 /**
  * Controller responsible for performing periodic jobs. A new controller
@@ -571,34 +578,49 @@ export class PeriodicJobService {
         periodicJobRunObject.date
       );
 
-    const promises = subscriptionsToDeactivate.map(subscription =>
-      this.prismaService.subscription.update({
-        where: {
-          id: subscription.id,
-        },
-        data: {
-          deactivation: {
-            create: {
-              date: subscription.paidUntil ?? subscription.startsAt,
-              reason: SubscriptionDeactivationReason.userSelfDeactivated,
-            },
-          },
-          invoices: {
-            updateMany: {
-              where: {
-                canceledAt: null,
-                paidAt: null,
-              },
-              data: {
-                canceledAt: new Date(),
-              },
-            },
-          },
-        },
-      })
-    );
+    // One by one, not in one transaction: each is a business action of its
+    // own, with its own webhook, and one that fails leaves the others done.
+    for (const subscription of subscriptionsToDeactivate) {
+      await this.deactivateExpiredSubscription(subscription);
+    }
+  }
 
-    await this.prismaService.$transaction(promises);
+  /**
+   * Stored as a cancellation by the subscriber; a webhook receiver is told
+   * that the subscription ran out.
+   */
+  @SubscriptionCancelledWebhook(
+    ({ args: [subscription] }: WebhookContext<[ExpiredSubscription]>) =>
+      subscription.id,
+    { reason: 'expired' }
+  )
+  private async deactivateExpiredSubscription(
+    subscription: ExpiredSubscription
+  ) {
+    await this.prismaService.subscription.update({
+      where: {
+        id: subscription.id,
+      },
+      data: {
+        deactivation: {
+          create: {
+            date: subscription.paidUntil ?? subscription.startsAt,
+            reason: SubscriptionDeactivationReason.userSelfDeactivated,
+          },
+        },
+        invoices: {
+          updateMany: {
+            where: {
+              canceledAt: null,
+              paidAt: null,
+            },
+            data: {
+              canceledAt: new Date(),
+            },
+          },
+        },
+      },
+    });
   }
 
   private async deactivateSubscriptionsWithUnpaidInvoices(
