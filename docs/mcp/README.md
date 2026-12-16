@@ -34,11 +34,15 @@ Limits: depth, complexity, timeout and response size (a cut answer says so).
 **Denylist** (`libs/mcp/api/src/lib/graphql/denylist.ts`): sessions and
 tokens, login codes and links, collaboration room keys and tickets, API/peering/app keys, 2FA secrets, password hashes, impersonation,
 payment and third-party credentials (Mailchimp, Payrexx, Bexio, Stripe, …),
-and the MCP client and consent operations themselves. Denied types and fields
+and the MCP client and consent operations themselves. Mutations that would
+set a secret of the caller's choosing are denied as well, because it stays
+good after the MCP client is revoked: `createUser` and `updateUser` (password,
+2FA exemption, e-mail address), `requestEmailChange`, and `createPaywall` and
+`updatePaywall` (bypass tokens). Denied types and fields
 are removed from the schema that `get_schema`, queries and mutations are
-checked against. A new field whose name looks like a credential, or a new
-operation that answers with a bare `String`, fails `schema-filter.spec.ts`
-until it is listed or explained.
+checked against. A new field, argument or input field whose name looks like a
+credential, or a new operation that answers with a bare `String`, fails
+`schema-filter.spec.ts` until it is listed or explained.
 
 ## Environment variables
 
@@ -55,12 +59,14 @@ until it is listed or explained.
 | `MCP_MAX_COMPLEXITY` | `1000` | Maximum query complexity. |
 | `MCP_TIMEOUT_MS` | `15000` | Timeout per GraphQL operation. |
 | `MCP_MAX_RESPONSE_BYTES` | `100000` | Longer answers are cut, with a hint to ask for less. |
-| `MCP_RATE_LIMIT_PER_MINUTE` | `120` | Requests to `/mcp` per user and minute. Also how many bad tokens one IP may send per minute before it gets `429`. |
+| `MCP_RATE_LIMIT_PER_MINUTE` | `120` | Requests to `/mcp` per user and minute. Also how many bad tokens one IP may send per minute before they get `429` instead of `401`; a good token from the same IP is still served. |
 | `MCP_OAUTH_RATE_LIMIT_PER_MINUTE` | `30` | Requests to `/oauth/*` per IP and minute, without the token endpoints. |
 | `MCP_OAUTH_TOKEN_RATE_LIMIT_PER_MINUTE` | `600` | Requests to `/oauth/token` and `/oauth/token/revocation` per IP and minute. Higher, because a client such as Open WebUI refreshes the tokens of all its users from one IP. |
 | `MCP_ALLOWED_ORIGINS` | empty | Comma-separated browser origins allowed besides `HOST_URL`'s own. A request with any other `Origin` header gets 403; one without `Origin` (server to server, like Open WebUI) is fine. |
 
-Rate limits count per replica and, with `REDIS_URL`, across replicas.
+Rate limits count per replica and, with `REDIS_URL`, across replicas. A
+replica tracks 10,000 users and 10,000 IPs per limit; any further ones share
+one count until a minute has passed.
 
 ## Public paths
 
@@ -86,7 +92,8 @@ to the session JWTs and is not part of this.
   *Settings → MCP clients*. The client secret is shown once and stored as an
   argon2 hash; the redirect URI must match exactly (https, plain http only for
   localhost, no `#`, no `*`). Token endpoint auth is `client_secret_basic`.
-- Scopes: `mcp:read`; `mcp:write` only with `MCP_WRITE_ENABLED=true`.
+- Scopes: `mcp:read`; `mcp:write` only with `MCP_WRITE_ENABLED=true`. Every
+  connection gets `mcp:read`, also when the client did not ask for it.
 - Access tokens 1 h, refresh tokens 30 d and rotated on every use; a reused
   refresh token revokes the whole connection. Tokens, codes and handoff codes
   are stored only as SHA-256 hashes (they must be found by value).
@@ -103,6 +110,8 @@ The authorize request ends at the editor (`/login/mcp/<id>`). The user signs in
 there as usual, and the consent page shows the client's name, the instance and
 the rights asked for. *Allow* returns a one-time handoff code (60 s) to the
 API, which finishes the OAuth flow; *Deny* ends it with `access_denied`.
+Every authorize request takes this way: the authorization server keeps no
+browser session, so nobody is connected as whoever used the browser before.
 
 Signing in goes through a `LoginProvider` (`libs/mcp/api/src/lib/oauth/login-provider.ts`)
 that maps an interaction to a user ID. The one implementation is the editor

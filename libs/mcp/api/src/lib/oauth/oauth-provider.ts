@@ -139,6 +139,23 @@ export function createOAuthProvider({
     return verifyClientSecret(this.clientSecret ?? '', actual);
   };
 
+  // No browser session outlives its request. One that did would let the next
+  // authorization from the same browser skip the editor: a code for whoever
+  // connected last, without sign-in or consent, also after the editor's
+  // logout. The provider needs it only between the sign-in and the code,
+  // which is one request.
+  provider.use(async (ctx, next) => {
+    try {
+      await next();
+    } finally {
+      const session = ctx['oidc']?.session;
+
+      if (session?.accountId && !session.destroyed) {
+        await session.destroy();
+      }
+    }
+  });
+
   // Advertise the scopes clients may ask for, not the provider's OIDC ones.
   provider.use(async (ctx, next) => {
     await next();

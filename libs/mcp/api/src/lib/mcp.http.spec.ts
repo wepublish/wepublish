@@ -230,10 +230,13 @@ type Instance = Awaited<ReturnType<typeof startInstance>>;
 
 type AuthorizeOptions = {
   userId?: string;
-  scope?: string;
+  /** null leaves the parameter out. */
+  scope?: string | null;
   clientId?: string;
   redirectUri?: string;
   challengeMethod?: string | null;
+  /** To come back with the cookies of an earlier authorization. */
+  browser?: CookieBrowser;
 };
 
 /** The browser's part: /oauth/auth, the editor (approved directly), back to the client. */
@@ -245,15 +248,15 @@ async function authorize(
     clientId = instance.client.clientId,
     redirectUri = REDIRECT_URI,
     challengeMethod = 'S256',
+    browser = new CookieBrowser(),
   }: AuthorizeOptions = {}
 ) {
-  const browser = new CookieBrowser();
   const { verifier, challenge } = pkce();
   const query = new URLSearchParams({
     client_id: clientId,
     response_type: 'code',
     redirect_uri: redirectUri,
-    scope,
+    ...(scope !== null && { scope }),
     state: 'state-1',
     resource: `${instance.host}/mcp`,
     ...(challengeMethod && {
@@ -544,6 +547,65 @@ describe('/mcp over HTTP, writing off', () => {
     } finally {
       (bobUser as { roleIDs: string[] }).roleIDs = ['login-only'];
     }
+  });
+
+  // a shared newsroom computer, or one person with two accounts
+  it('sends every authorization through the editor, also from a browser that just connected', async () => {
+    const browser = new CookieBrowser();
+    const approvals = vi.spyOn(instance.oauth, 'approve');
+
+    try {
+      await connect(instance, { userId: 'ada', browser });
+      const again = await connect(instance, { userId: 'ada', browser });
+      const bob = await connect(instance, { userId: 'bob', browser });
+
+      expect(approvals).toHaveBeenCalledTimes(3);
+      expect(again.access_token).toBeTruthy();
+      expect(
+        JSON.parse(
+          textOf(
+            await callTool(instance, bob.access_token, 'graphql_query', {
+              query: '{ me }',
+            })
+          )
+        )
+      ).toEqual({ data: { me: 'bob@example.com' } });
+    } finally {
+      approvals.mockRestore();
+    }
+  });
+
+  it.each([
+    ['no scope', null],
+    ['only offline_access', 'offline_access'],
+    ['only a scope this instance does not grant', 'mcp:write'],
+  ])(
+    'lets a request with %s read, as the consent page says',
+    async (_, scope) => {
+      const tokens = await connect(instance, { scope });
+
+      expect(tokens.scope.split(' ')).toContain('mcp:read');
+      expect(
+        (await rpc(instance, tokens.access_token, 'tools/list')).status
+      ).toBe(200);
+    }
+  );
+
+  // the scope is only added to the query: a posted request has none
+  it('takes authorization requests by GET only', async () => {
+    const res = await fetch(`${instance.host}/oauth/auth`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        client_id: instance.client.clientId,
+        response_type: 'code',
+        redirect_uri: REDIRECT_URI,
+        scope: 'offline_access',
+      }),
+      redirect: 'manual',
+    });
+
+    expect(res.status).toBe(404);
   });
 
   it('does not let a user without CanLoginEditor connect', async () => {
@@ -955,20 +1017,23 @@ describe('/mcp over HTTP, writing off', () => {
     }
   }, 30_000);
 
-  it('stops looking up bad tokens from an address that keeps sending them', async () => {
-    const limited = await startInstance({ writeEnabled: false, rateLimit: 3 });
+  // Open WebUI and Claude send all their users' requests from a few addresses
+  it('answers 429 to bad tokens from an address that keeps sending them, and still serves a good one', async () => {
+    const limited = await startInstance({ writeEnabled: false, rateLimit: 8 });
 
     try {
-      const lookups = vi.spyOn(limited.oauth, 'verifyAccessToken');
+      const tokens = await connect(limited);
       const statuses = [];
 
-      for (let i = 0; i < 5; i++) {
+      for (let i = 0; i < 10; i++) {
         statuses.push((await rpc(limited, `bad-${i}`, 'tools/list')).status);
       }
 
-      expect(statuses).toEqual([401, 401, 401, 429, 429]);
-      expect(lookups).toHaveBeenCalledTimes(3);
+      expect(statuses).toEqual([...Array(8).fill(401), 429, 429]);
       expect((await rpc(limited, undefined, 'tools/list')).status).toBe(401);
+      expect(
+        (await rpc(limited, tokens.access_token, 'tools/list')).status
+      ).toBe(200);
     } finally {
       await limited.app.close();
       vi.stubEnv('HOST_URL', instance.host);
@@ -1055,6 +1120,15 @@ describe('/mcp over HTTP, writing on', () => {
       readOnlyHint: false,
       destructiveHint: true,
     });
+  });
+
+  it('adds mcp:read to a request that only asks to write', async () => {
+    const tokens = await connect(instance, { scope: 'mcp:write' });
+
+    expect(tokens.scope.split(' ').sort()).toEqual(['mcp:read', 'mcp:write']);
+    expect(
+      (await rpc(instance, tokens.access_token, 'tools/list')).status
+    ).toBe(200);
   });
 
   it('refuses a mutation without mcp:write', async () => {

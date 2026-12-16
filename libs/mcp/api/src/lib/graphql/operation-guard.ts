@@ -65,6 +65,11 @@ function measure(
     return Math.max(0, ...sizes) || undefined;
   };
 
+  // What a fragment costs, by name and the page size it is spread under.
+  // Walking every spread again would take 2^n steps for n fragments that
+  // each spread the next one twice, which validation lets through.
+  const spreads = new Map<string, Cost>();
+
   // A page size counts for the first list below the field that sets it:
   // articles(take: 50) { nodes { … } } is 50 nodes, not 50 pages of 10.
   const walk = (
@@ -104,15 +109,23 @@ function measure(
             depth: 1 + children.depth,
           };
         }
+      } else if (selection.kind === Kind.FRAGMENT_SPREAD) {
+        const key = `${selection.name.value} ${pending}`;
+        const fragment = fragments.get(selection.name.value);
+
+        inner =
+          spreads.get(key) ??
+          walk(
+            fragment?.selectionSet,
+            fragment && schema.getType(fragment.typeCondition.name.value),
+            pending
+          );
+        spreads.set(key, inner);
       } else {
-        const fragment =
-          selection.kind === Kind.FRAGMENT_SPREAD ?
-            fragments.get(selection.name.value)
-          : selection;
-        const condition = fragment?.typeCondition?.name.value;
+        const condition = selection.typeCondition?.name.value;
 
         inner = walk(
-          fragment?.selectionSet,
+          selection.selectionSet,
           condition ? schema.getType(condition) : parent,
           pending
         );

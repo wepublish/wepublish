@@ -162,6 +162,57 @@ describe('checkOperation', () => {
     );
   });
 
+  it('counts a fragment every time it is spread', () => {
+    const fragment = 'fragment T on Query { tags(take: 100) { nodes { id } } }';
+
+    expect(() =>
+      check(`{ ...T } ${fragment}`, { maxComplexity: 150 })
+    ).not.toThrow();
+    expect(
+      refusal(() => check(`{ ...T ...T } ${fragment}`, { maxComplexity: 150 }))
+    ).toMatch(/complexity is 204/);
+  });
+
+  it('counts a fragment with the page size of the place it is spread in', () => {
+    expect(
+      refusal(() =>
+        check(
+          `{
+            small: articles(take: 1) { ...N }
+            large: articles(take: 100) { ...N }
+            again: articles(take: 1) { ...N }
+          }
+          fragment N on PaginatedArticles { nodes { id } }`,
+          { maxComplexity: 1 }
+        )
+      )
+    ).toMatch(/complexity is 108,/);
+  });
+
+  // 2^20 spreads in 21 fragments: walking each spread would freeze the API
+  it('walks a fragment once, however often it is spread', () => {
+    const levels = 20;
+    const fragments = Array.from(
+      { length: levels },
+      (_, level) =>
+        `fragment F${level} on Query { ...F${level + 1} ...F${level + 1} }`
+    ).join(' ');
+    const lookups = vi.spyOn(fullSchema, 'getType');
+
+    try {
+      expect(
+        refusal(() =>
+          check(
+            `{ ...F0 } ${fragments} fragment F${levels} on Query { tags { nodes { id } } }`
+          )
+        )
+      ).toMatch(/complexity/);
+      expect(lookups.mock.calls.length).toBeLessThan(10_000);
+    } finally {
+      lookups.mockRestore();
+    }
+  });
+
   it('reads take from the variables', () => {
     const source =
       'query ($take: Int) { articles(take: $take) { nodes { id url } } }';

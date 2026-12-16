@@ -30,7 +30,7 @@ const call = async (body: ReadableStream) => {
     config as never,
     { verifyAccessToken: async () => caller } as never,
     { handler: { fetch: async () => new Response(body) } } as never,
-    { allow: async () => true, usedUp: () => false } as never
+    { allow: async () => true } as never
   );
   const res = response();
 

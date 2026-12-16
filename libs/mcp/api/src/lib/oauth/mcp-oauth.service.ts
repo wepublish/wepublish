@@ -41,6 +41,10 @@ export type AuthorizationRequest = {
 const splitScope = (scope: unknown) =>
   typeof scope === 'string' ? scope.split(' ').filter(Boolean) : [];
 
+// The authorization endpoint, as the provider sees it. It takes GET only
+// (`enableHttpPostMethods` is off), so the query is the whole request.
+const AUTHORIZATION_REQUEST = /^\/auth\/?(?:\?|$)/i;
+
 @Injectable()
 export class McpOAuthService {
   readonly provider: Provider;
@@ -58,11 +62,43 @@ export class McpOAuthService {
 
   /** Hands a request to the provider as if it were mounted at /oauth. */
   handle(req: Req, res: ServerResponse, path: string) {
+    const url = this.withReadScope(path);
+
     this.trustHostUrl(req);
-    req.originalUrl = `/oauth${path}`;
-    req.url = path;
+    req.originalUrl = `/oauth${url}`;
+    req.url = url;
 
     return this.callback(req, res);
+  }
+
+  /**
+   * Every connection reads: /mcp refuses a token without mcp:read, and the
+   * provider issues only scopes the request itself names. Without this, a
+   * request that leaves it out ends in access_denied after the user allowed
+   * reading, or in a token /mcp refuses.
+   */
+  private withReadScope(path: string) {
+    if (!AUTHORIZATION_REQUEST.test(path)) {
+      return path;
+    }
+
+    const url = new URL(path, this.config.hostURL);
+    const requested = url.searchParams.getAll('scope');
+
+    // a repeated parameter is the provider's to refuse
+    if (
+      requested.length > 1 ||
+      splitScope(requested[0]).includes(MCP_READ_SCOPE)
+    ) {
+      return path;
+    }
+
+    url.searchParams.set(
+      'scope',
+      [MCP_READ_SCOPE, ...splitScope(requested[0])].join(' ')
+    );
+
+    return `${url.pathname}${url.search}`;
   }
 
   /** The provider asks us to sign the user in: send them to the editor. */
@@ -237,12 +273,14 @@ export class McpOAuthService {
     };
   }
 
-  /** The requested scopes this instance grants; mcp:read if none of them. */
+  /**
+   * The requested scopes this instance grants. mcp:read is always one of
+   * them: `withReadScope` adds it to every authorization request.
+   */
   private grantable(requested: string[]) {
     const allowed = mcpScopes(this.config);
-    const scopes = requested.filter(scope => allowed.includes(scope));
 
-    return scopes.length ? scopes : [MCP_READ_SCOPE];
+    return requested.filter(scope => allowed.includes(scope));
   }
 
   private details(req: Req, res: ServerResponse) {

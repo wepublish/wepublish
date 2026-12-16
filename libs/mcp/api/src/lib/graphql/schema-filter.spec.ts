@@ -5,6 +5,7 @@ import {
   getNamedType,
   GraphQLNamedType,
   GraphQLSchema,
+  isInputObjectType,
   isInterfaceType,
   isObjectType,
   isUnionType,
@@ -71,6 +72,18 @@ const NOT_SECRET_TEXT: Record<string, string> = {
   'Mutation.importEvent': 'an id',
 };
 
+// Arguments and input fields whose names look like a credential but set none.
+// Each needs a reason.
+const NOT_SECRET_INPUT: Record<string, string> = {
+  'Mutation.createDiscountCode(code:)':
+    'a public campaign code, editors hand it out',
+  'Mutation.updateDiscountCode(code:)':
+    'a public campaign code, editors hand it out',
+  'Mutation.redeemGiftCode(code:)': 'spends a code the user holds, sets none',
+  'Mutation.updateExternalApp(apiTokenId:)': 'an id',
+  'CreateExternalAppInput.apiTokenId': 'an id',
+};
+
 const SECRET_NAME =
   /(secret|password|passwd|token|api_?key|private_?key|room_?key|webhook_?url|credential|otp|jwt|ticket|^purl|login_?code|^code$)/i;
 
@@ -132,6 +145,50 @@ describe('the denylist', () => {
     );
 
     expect(suspicious).toEqual([]);
+  });
+
+  it('leaves no argument or input field that looks like a credential', () => {
+    const inputs = new Map<string, GraphQLNamedType>();
+    const collect = (type: GraphQLNamedType) => {
+      if (isInputObjectType(type) && !inputs.has(type.name)) {
+        inputs.set(type.name, type);
+        Object.values(type.getFields()).forEach(field =>
+          collect(getNamedType(field.type))
+        );
+      }
+    };
+
+    const args = reachableTypes(writable).flatMap(type =>
+      isObjectType(type) || isInterfaceType(type) ?
+        Object.values(type.getFields()).flatMap(field =>
+          field.args.map(arg => {
+            collect(getNamedType(arg.type));
+
+            return {
+              name: arg.name,
+              coordinate: `${type.name}.${field.name}(${arg.name}:)`,
+            };
+          })
+        )
+      : []
+    );
+    const fields = [...inputs.values()].flatMap(type =>
+      isInputObjectType(type) ?
+        Object.keys(type.getFields()).map(name => ({
+          name,
+          coordinate: `${type.name}.${name}`,
+        }))
+      : []
+    );
+
+    expect(
+      [...args, ...fields]
+        .filter(
+          ({ name, coordinate }) =>
+            SECRET_NAME.test(name) && !(coordinate in NOT_SECRET_INPUT)
+        )
+        .map(({ coordinate }) => coordinate)
+    ).toEqual([]);
   });
 
   it('leaves no operation that answers with unexplained text', () => {
@@ -215,6 +272,40 @@ describe('filterSchema', () => {
     'mutation { sendWebsiteLogin(email: "a@example.com") }',
   ])('removes sign-in and key mutations even with writing on: %s', source => {
     expect(errorsOf(writable, source)).not.toEqual([]);
+  });
+
+  // what the caller sets here still works after the MCP client is revoked
+  it.each([
+    [
+      "a new account with a password of the caller's choosing",
+      'mutation { createUser(active: true, email: "a@example.com", name: "A", password: "known", totpExempt: true, properties: [], roleIDs: []) { id } }',
+      'createUser',
+    ],
+    [
+      'an account moved to another address or let off 2FA',
+      'mutation { updateUser(id: "1", email: "a@example.com", totpExempt: true) { id } }',
+      'updateUser',
+    ],
+    [
+      'the own account moved to another address',
+      'mutation { requestEmailChange(newEmail: "a@example.com") }',
+      'requestEmailChange',
+    ],
+    [
+      'a new paywall with bypass tokens',
+      'mutation { createPaywall(active: true, anyMemberPlan: true, bypassTokens: ["known"], fadeout: true, hideContentAfter: 1, memberPlanIds: []) { id } }',
+      'createPaywall',
+    ],
+    [
+      'bypass tokens for a paywall',
+      'mutation { updatePaywall(id: "1", bypassTokens: ["known"]) { id } }',
+      'updatePaywall',
+    ],
+  ])('removes mutations that set a credential: %s', (_, source, field) => {
+    expect(errorsOf(fullSchema, source)).toEqual([]);
+    expect(errorsOf(writable, source).join('\n')).toContain(
+      `Cannot query field "${field}"`
+    );
   });
 
   it('drops denied types entirely, so a fragment cannot name them', () => {

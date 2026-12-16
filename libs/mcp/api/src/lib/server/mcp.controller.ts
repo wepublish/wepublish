@@ -54,21 +54,18 @@ export class McpController {
     }
 
     const token = /^Bearer (\S+)$/i.exec(req.headers.authorization ?? '')?.[1];
-    const failures = `mcp-failed:${clientAddress(req)}`;
-
-    if (
-      token &&
-      this.limiter.usedUp(failures, this.config.rateLimitPerMinute)
-    ) {
-      return send(res, 429, { error: 'rate_limited' });
-    }
-
     const caller = await this.oauth.verifyAccessToken(token);
 
     if (!caller) {
+      // Only the bad tokens of an address are limited, and only after the
+      // lookup: one client sends the requests of all its users from the same
+      // few addresses, so a good token must never wait for someone's bad one.
       if (
         token &&
-        !(await this.limiter.allow(failures, this.config.rateLimitPerMinute))
+        !(await this.limiter.allow(
+          `mcp-failed:${clientAddress(req)}`,
+          this.config.rateLimitPerMinute
+        ))
       ) {
         return send(res, 429, { error: 'rate_limited' });
       }
