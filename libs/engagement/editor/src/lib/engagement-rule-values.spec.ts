@@ -13,7 +13,6 @@ import {
   EngagementRuleValues,
   actionDefaults,
   copyEngagementRule,
-  createEngagementRuleSchema,
   engagementRuleProblems,
   engagementRuleToValues,
   hardStage,
@@ -24,8 +23,6 @@ import {
   usesNewsletterSignup,
 } from './engagement-rule-values';
 import { ENGAGEMENT_PRESETS } from './presets';
-
-const t = ((key: string) => key) as unknown as TFunction;
 
 const rule: FullEngagementRuleFragment = {
   __typename: 'EngagementRule',
@@ -209,53 +206,6 @@ describe('engagement rule values', () => {
     ]);
   });
 
-  it('asks for whole numbers in its own words', () => {
-    const result = createEngagementRuleSchema(t).safeParse(
-      metered({
-        meterWindowDays: 1.5,
-        stages: [stageDefaults({ afterArticles: 0, delaySeconds: -1 })],
-      })
-    );
-
-    expect(
-      result.error?.issues.map(({ path, message }) => [path.join('.'), message])
-    ).toEqual([
-      ['meterWindowDays', 'engagement.validation.wholeNumber'],
-      ['stages.0.delaySeconds', 'engagement.validation.min'],
-    ]);
-  });
-
-  it('refuses inconsistent stages in the form, at the field', () => {
-    const result = createEngagementRuleSchema(t).safeParse(
-      metered({
-        stages: [
-          stageDefaults({ afterArticles: 2 }),
-          hardStage({
-            afterArticles: 2,
-            requirement: EngagementRequirement.Membership,
-            actions: [
-              {
-                type: EngagementActionType.Newsletter,
-                label: '',
-                url: '',
-                style: '',
-                role: EngagementActionRole.Primary,
-              },
-            ],
-          }),
-        ],
-      })
-    );
-
-    expect(result.success).toBe(false);
-    expect(
-      result.error?.issues.map(({ path, message }) => [path.join('.'), message])
-    ).toEqual([
-      ['stages.1.afterArticles', 'engagement.validation.ascending'],
-      ['stages.1.requirement', 'engagement.validation.newsletterWallRequired'],
-    ]);
-  });
-
   it('needs no newsletter action on a newsletter wall, which is the signup', () => {
     expect(
       engagementRuleProblems(
@@ -302,12 +252,6 @@ describe('engagement rule values', () => {
         { type: EngagementActionType.Newsletter },
       ])
     ).toEqual([{ path: 'stages.0.actions.0.url', code: 'required' }]);
-  });
-
-  it('accepts a consistent rule', () => {
-    expect(createEngagementRuleSchema(t).safeParse(metered()).success).toBe(
-      true
-    );
   });
 
   it('starts every preset from a consistent rule, apart from the urls to fill in', () => {

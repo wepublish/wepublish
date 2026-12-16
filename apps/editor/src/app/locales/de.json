@@ -6801,7 +6801,6 @@
         "showOnPages": "Auf Seiten anzeigen",
         "meterWindowDays": "Artikel der letzten … Tage zählen",
         "meterWindowDaysInfo": "Früher gelesene Artikel zählen nicht mehr. Jeder Artikel zählt einmal.",
-        "problems": "Die Regel kann so nicht gespeichert werden:",
         "moreOptions": "Weitere Optionen",
         "presentation": "Darstellung und Aktionen",
         "message": "Hinweis",
@@ -6868,7 +6867,6 @@
       },
       "validation": {
         "required": "Pflichtfeld",
-        "min": "Zu klein",
         "ascending": "Muss höher sein als bei Stufe {{step}} ({{count}})",
         "hardNotLast": "Nur die letzte Stufe kann den Artikel einschränken",
         "hardNeedsCutoff": "Eine einschränkende Stufe steht nach dem Artikel",
@@ -6878,13 +6876,11 @@
         "announcementSoft": "Eine Ankündigung kann den Artikel nicht einschränken",
         "announcementNoMeter": "Eine Ankündigung zählt keine Artikel",
         "newsletterWallRequired": "Eine Newsletter-Regel verlangt die Newsletter-Anmeldung",
-        "wholeNumber": "Gib eine ganze Zahl ein",
         "utmFormat": "Schreib jeden als key=value, z. B. utm_medium=email",
         "bothAudiences": "Ein Publikum kann nicht zugleich gezeigt und ausgenommen werden"
       },
       "copyName": "{{name}} (Kopie)",
       "view": {
-        "edit": "Regel bearbeiten",
         "overview": "Übersicht"
       },
       "review": {
@@ -6895,9 +6891,7 @@
         "where": "Wo",
         "nowhere": "Noch nirgends: wähle Artikel oder Seiten",
         "steps": "Was Leser:innen sehen, Schritt für Schritt",
-        "untitled": "Kein Titel",
-        "back": "Zurück zur Bearbeitung",
-        "confirm": "Regel erstellen"
+        "untitled": "Kein Titel"
       },
       "conflict": {
         "title": "Konkurriert mit anderen Regeln",

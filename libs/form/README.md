@@ -276,7 +276,7 @@ or `SingleViewTitle` / `ListViewHeader`.
   warning off for that one navigation, so a `useBlocker`-based
   `useUnsavedChangesDialog` does not ask a second time.
 - **Confirmation** (`confirm`). Save is a plain button, disabled while the
-  form is clean. It validates first (errors show as on submit); a valid form
+  form is clean (except on create: a new record may start out filled in). It validates first (errors show as on submit); a valid form
   opens a dialog listing each changed top-level field as `label: before →
   after` (`format[key]` turns a value into text; booleans read
   `form.value.on`/`off`, enums use their `optionLabelPrefix`, numbers get a

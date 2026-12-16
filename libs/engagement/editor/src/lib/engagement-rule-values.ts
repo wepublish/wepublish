@@ -12,7 +12,6 @@ import {
 } from '@wepublish/editor/api';
 import { RichTextBlockValue } from '@wepublish/ui/editor';
 import { TFunction } from 'i18next';
-import { z } from 'zod';
 
 export type EngagementActionValues = {
   type: EngagementActionType;
@@ -309,72 +308,6 @@ export const usesAudience = (
 ) =>
   rule.audiences.includes(audience) ||
   rule.excludedAudiences.includes(audience);
-
-const actionSchema = z.object({
-  type: z.nativeEnum(EngagementActionType),
-  label: z.string(),
-  url: z.string(),
-  style: z.string(),
-  role: z.nativeEnum(EngagementActionRole),
-});
-
-// Number inputs only hold numbers: what is left to say is in our words.
-const wholeNumber = (t: TFunction) =>
-  z.number().int(t('engagement.validation.wholeNumber'));
-
-const stageSchema = (t: TFunction) =>
-  z.object({
-    afterArticles: wholeNumber(t),
-    placement: z.nativeEnum(EngagementPlacement),
-    enforcement: z.nativeEnum(EngagementEnforcement),
-    requirement: z.nativeEnum(EngagementRequirement).nullable(),
-    previewBlocks: wholeNumber(t).nullable(),
-    dismissible: z.boolean(),
-    collapsible: z.boolean(),
-    hideForMinutes: wholeNumber(t).min(0, t('engagement.validation.min')),
-    delaySeconds: wholeNumber(t).min(0, t('engagement.validation.min')),
-    title: z.string().nullable(),
-    text: z.string().nullable(),
-    cta: z.string().nullable(),
-    description: z.custom<RichTextBlockValue['richText']>().nullable(),
-    html: z.string().nullable(),
-    embedUrl: z.string().nullable(),
-    imageId: z.string().nullable(),
-    blockTemplateId: z.string().nullable(),
-    image: z.custom<FullImageFragment>().nullable(),
-    actions: z.array(actionSchema),
-  });
-
-export const createEngagementRuleSchema = (
-  t: TFunction
-): z.ZodType<EngagementRuleValues> =>
-  z
-    .object({
-      name: z.string().min(1, t('errorMessages.required')),
-      goal: z.nativeEnum(EngagementGoal),
-      active: z.boolean(),
-      priority: z.number().int(),
-      audiences: z.array(z.nativeEnum(EngagementAudience)),
-      excludedAudiences: z.array(z.nativeEnum(EngagementAudience)),
-      audienceUtm: z.array(z.string()),
-      audienceMemberPlanIds: z.array(z.string()),
-      showOnArticles: z.boolean(),
-      showOnPageIds: z.array(z.string()),
-      includePeeredArticles: z.boolean(),
-      meterWindowDays: wholeNumber(t).nullable(),
-      stages: z.array(stageSchema(t)),
-    })
-    .superRefine((rule, context) => {
-      for (const { path, code, params } of engagementRuleProblems(rule)) {
-        context.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: path
-            .split('.')
-            .map(part => (/^\d+$/.test(part) ? +part : part)),
-          message: t(`engagement.validation.${code}`, params),
-        });
-      }
-    });
 
 export const toEngagementRuleInput = ({
   stages,

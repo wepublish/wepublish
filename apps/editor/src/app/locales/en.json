@@ -6801,7 +6801,6 @@
         "showOnPages": "Show on pages",
         "meterWindowDays": "Count articles of the last … days",
         "meterWindowDaysInfo": "Articles read longer ago no longer count. Each article counts once.",
-        "problems": "The rule can not be saved like this:",
         "moreOptions": "More options",
         "presentation": "Presentation and actions",
         "message": "Message",
@@ -6868,7 +6867,6 @@
       },
       "validation": {
         "required": "Required",
-        "min": "Too small",
         "ascending": "Must be higher than in stage {{step}} ({{count}})",
         "hardNotLast": "Only the last stage can restrict the article",
         "hardNeedsCutoff": "A restricting stage is shown after the article",
@@ -6878,13 +6876,11 @@
         "announcementSoft": "An announcement can not restrict the article",
         "announcementNoMeter": "An announcement does not count articles",
         "newsletterWallRequired": "A newsletter rule asks for the newsletter signup",
-        "wholeNumber": "Enter a whole number",
         "utmFormat": "Write each as key=value, e.g. utm_medium=email",
         "bothAudiences": "An audience can not be shown the rule and left out at once"
       },
       "copyName": "{{name}} (copy)",
       "view": {
-        "edit": "Edit rule",
         "overview": "Overview"
       },
       "review": {
@@ -6895,9 +6891,7 @@
         "where": "Where",
         "nowhere": "Nowhere yet: choose articles or pages",
         "steps": "What readers see, step by step",
-        "untitled": "No title",
-        "back": "Back to editing",
-        "confirm": "Create rule"
+        "untitled": "No title"
       },
       "conflict": {
         "title": "Competes with other rules",

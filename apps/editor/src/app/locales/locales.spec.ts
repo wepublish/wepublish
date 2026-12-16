@@ -388,10 +388,13 @@ export const useDemo = () =>
         'websiteSettings.analytics.google.title',
         'form.errors.required',
         'form.color.invalid',
+        'engagement.form.addAction',
+        'engagement.create.title',
       ])
     );
     expect(usedPrefixes()).toEqual(
       expect.arrayContaining([
+        'engagement.placement.',
         'event.form.statuses.',
         'navigation.panels.linkTypes.',
       ])

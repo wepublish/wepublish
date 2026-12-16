@@ -98,7 +98,7 @@ async function announce(
   await page.goto(`${ENGAGEMENT_PATH}/create`);
   await page.getByText('Display an announcement', { exact: true }).click();
 
-  await page.getByLabel('Name', { exact: true }).fill(rule.name);
+  await page.getByRole('textbox', { name: /^Name\b/ }).fill(rule.name);
   await page.getByLabel('Active', { exact: true }).check();
 
   if (memberPlanSlug) {
@@ -116,14 +116,18 @@ async function announce(
 
   await page.getByRole('button', { name: 'Save & Close' }).click();
 
-  const review = page.getByRole('region', { name: 'What this rule does' });
+  // Saving a new rule first shows what it will do.
+  const confirmation = page.getByRole('dialog');
+  const review = confirmation.getByRole('region', {
+    name: 'What this rule does',
+  });
   await expect(
     review.getByRole('heading', { name: rule.name, level: 5 })
   ).toBeVisible();
   await expect(
     review.getByRole('heading', { name: rule.title, level: 6 })
   ).toBeVisible();
-  await review.getByRole('button', { name: 'Create rule' }).click();
+  await confirmation.getByRole('button', { name: 'Confirm' }).click();
 
   await expect(page).toHaveURL(new RegExp(`${ENGAGEMENT_PATH}$`));
   await expect(page.getByRole('link', { name: rule.name })).toBeVisible();

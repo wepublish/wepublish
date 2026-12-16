@@ -2,6 +2,7 @@ import { CollabResource, CollabResources } from './collab-resources';
 import {
   AllPermissions,
   CanCreateUser,
+  CanUpdateEngagementRule,
   CanUpdateSettings,
   CanUpdateTag,
   CanUpdateWebsiteSettings,
@@ -30,6 +31,9 @@ describe('CollabResources', () => {
     expect(CollabResources[tag].write).toEqual([CanUpdateTag]);
     expect(CollabResources.user.write).toEqual([CanCreateUser]);
     expect(CollabResources.settings.write).toEqual([CanUpdateSettings]);
+    expect(CollabResources.engagementRule.write).toEqual([
+      CanUpdateEngagementRule,
+    ]);
     expect(CollabResources.websiteTheme.write).toEqual([
       CanUpdateWebsiteSettings,
     ]);

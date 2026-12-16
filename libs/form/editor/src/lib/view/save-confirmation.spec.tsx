@@ -8,6 +8,7 @@ import { getFieldByLabel, renderEditorForm } from '../../testing';
 import { formView } from './form-view';
 import { FormPage } from './form-page';
 import {
+  useCreateForm,
   useSingletonForm,
   type FormChange,
   type SaveContext,
@@ -133,7 +134,33 @@ const change = async (user: ReturnType<typeof renderEditorForm>['user']) => {
   await user.type(getFieldByLabel('demo.secret'), '-new');
 };
 
+function CreateView({ save }: { save: (values: Values) => unknown }) {
+  const demo = useCreateForm(demoView, {
+    title: 'demo.create',
+    confirm: confirmWithBody,
+    defaultValues: stored,
+    paths: { list: '/demo', edit: id => `/demo/${id}` },
+    save: async values => {
+      await save(values);
+
+      return 'demo-1';
+    },
+  });
+
+  return <FormPage controller={demo} />;
+}
+
 describe('save confirmation', () => {
+  it('confirms a new record that starts out filled in, before anything was changed', async () => {
+    const save = vi.fn();
+    const { user } = renderEditorForm(<CreateView save={save} />);
+
+    await user.click(screen.getByTestId('saveButton'));
+    await user.click(await screen.findByTestId('confirmSaveButton'));
+
+    await waitFor(() => expect(save).toHaveBeenCalledWith(stored));
+  });
+
   it('blocks Save while the form is clean', async () => {
     renderEditorForm(<SettingsView save={vi.fn()} />);
 

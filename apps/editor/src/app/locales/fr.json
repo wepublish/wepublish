@@ -6801,7 +6801,6 @@
         "showOnPages": "Afficher sur les pages",
         "meterWindowDays": "Compter les articles des … derniers jours",
         "meterWindowDaysInfo": "Les articles lus avant ne comptent plus. Chaque article compte une fois.",
-        "problems": "La règle ne peut pas être enregistrée ainsi :",
         "moreOptions": "Plus d’options",
         "presentation": "Présentation et actions",
         "message": "Message",
@@ -6868,7 +6867,6 @@
       },
       "validation": {
         "required": "Obligatoire",
-        "min": "Trop petit",
         "ascending": "Doit être plus élevé qu’à l’étape {{step}} ({{count}})",
         "hardNotLast": "Seule la dernière étape peut restreindre l’article",
         "hardNeedsCutoff": "Une étape restrictive se place après l’article",
@@ -6878,13 +6876,11 @@
         "announcementSoft": "Une annonce ne peut pas restreindre l’article",
         "announcementNoMeter": "Une annonce ne compte pas les articles",
         "newsletterWallRequired": "Une règle newsletter demande l’inscription à la newsletter",
-        "wholeNumber": "Saisis un nombre entier",
         "utmFormat": "Écris chacun sous la forme key=value, p. ex. utm_medium=email",
         "bothAudiences": "Un public ne peut pas être montré et exclu à la fois"
       },
       "copyName": "{{name}} (copie)",
       "view": {
-        "edit": "Modifier la règle",
         "overview": "Aperçu"
       },
       "review": {
@@ -6895,9 +6891,7 @@
         "where": "Où",
         "nowhere": "Nulle part pour l’instant : choisis des articles ou des pages",
         "steps": "Ce que voient les lecteur·rice·s, étape par étape",
-        "untitled": "Sans titre",
-        "back": "Retour à l’édition",
-        "confirm": "Créer la règle"
+        "untitled": "Sans titre"
       },
       "conflict": {
         "title": "En concurrence avec d’autres règles",

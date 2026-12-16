@@ -133,6 +133,8 @@ describe('FormErrorSummary', () => {
         'libs/consent/editor/src/lib/consent-edit-view.tsx',
         'libs/consent/editor/src/lib/user-consent-create-view.tsx',
         'libs/consent/editor/src/lib/user-consent-edit-view.tsx',
+        'libs/engagement/editor/src/lib/edit-engagement-rule.tsx',
+        'libs/engagement/editor/src/lib/engagement-rule-create-form.tsx',
         'libs/settings/editor/src/lib/settings-page.tsx',
       ])
     );
