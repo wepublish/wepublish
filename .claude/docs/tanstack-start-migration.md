@@ -472,8 +472,11 @@ route until its pages become file routes). Per app, five pieces:
 
 The editor host is `EDITOR_URL` when it is a host root
 (`https://editor-x.wepublish.cloud`), port included, and always any host whose
-first label is `editor` or starts with `editor-`, so the old
-`editor-<app>.<tdl>` URLs keep serving the editor whatever `EDITOR_URL` says.
+first label is `editor` or starts with `editor-`, so `editor.<host>` and the
+old `editor-<app>.<tdl>` serve the editor whatever `EDITOR_URL` says, once they
+are routed to the website (which chart values do that:
+[infrastructure.md](../rules/infrastructure.md), "The editor host behind the
+website").
 `WEBSITE_URL` plays no part — the browser's falls back to the request host, so
 comparing against it made server and client disagree. There
 `editorRewrite` adds `/editor` on input and strips it on output. The route is

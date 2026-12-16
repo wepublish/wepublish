@@ -27,20 +27,36 @@ paths:
 - Review environments deployed per PR
 - Docker images pushed to GitHub Container Registry (GHCR)
 
-### The editor host behind the website (chart 6.3.0)
+### The editor host behind the website (wepublish 6.3.0, wepublish-website 2.2.0)
 
-Every TanStack website serves the editor at `/editor` and, when the request
-host is `EDITOR_URL`'s, at `/`. `helm/charts/wepublish` values
-`editor.enabled: false` + `editor.service: <app>-website-wepublish-website-website`
-drop the editor Deployment and point the existing editor Ingress/Route at the
-website Service (only the backend changes, so the host claim never moves). A
-tenant without a TanStack website (bka, reflekt) keeps `editor.enabled` and
-runs `ghcr.io/wepublish/website-example:master` (published by
-`on-master-publish-master-artifacts.yml`) as `editor.image` with
-`editor.port: 4000` and `editor.probePath: /api/health`; its website pages are
-never reachable on the editor host. The switch happens per tenant in
-`application-configuration`; `apps/editor` and its image go only after every
-tenant has switched.
+Every TanStack website serves the editor at `/editor`, and at `/` on a host
+that is `EDITOR_URL`'s or starts with `editor.`/`editor-`
+(`libs/utils/website/src/tanstack/editor-host.ts`). Three entry points, each
+switched on per tenant in `application-configuration`:
+
+- `<website>/editor`: nothing to set, the website Route/Ingress claims `/`.
+- `editor-<app>.<tdl>` (`EDITOR_URL`): in `<app>-app` (chart `wepublish`)
+  `editor.enabled: false` + `editor.service: <app>-website-wepublish-website-website`
+  drop the editor Deployment and point the editor Route/Ingress at the website
+  Service (disabled without `service` fails the render).
+- `editor.<website host minus www.>`: in `<app>-website` (chart
+  `wepublish-website`) `routing.extraHosts: [editor.<host>]` adds a Route (or
+  Ingress rule) per host to the website Service, with the main host's
+  annotations and TLS (ingress mode: add the host to `routing.ingress.tls`).
+  Opt-in, it needs a Cloudflare custom hostname and the customer's CNAME.
+
+**Never move a host between objects or releases.** OpenShift rejects the second
+Route for a host (`HostAlreadyClaimed`) and ingress-nginx picks one of two
+Ingresses, so the editor host stays on `<app>-app`'s editor Route/Ingress and
+only its backend changes. A tenant without a TanStack website (bka, reflekt)
+keeps `editor.enabled` and runs `ghcr.io/wepublish/website-example` as
+`editor.image`: `production-<app>-<version>` (built by
+`on-tag-deploy-production.yml` for a project without `vite.config.mts`, so it
+matches its api), `:master` (`on-master-publish-master-artifacts.yml`) only on
+staging, with `editor.port: 4000`, `editor.probePath: /api/health` and
+website-sized `editor.resources` (the 64Mi default is the nginx editor's); its website pages
+are never reachable on the editor host. `apps/editor` and its image go only
+after every tenant has switched.
 
 ## Containerization
 

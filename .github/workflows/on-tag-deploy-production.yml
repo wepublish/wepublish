@@ -15,11 +15,15 @@ jobs:
     outputs:
       version: ${{ steps.image_tag.outputs.version }}
       project: ${{ steps.image_tag.outputs.project }}
+      editor-image: ${{ steps.editor_image.outputs.needed }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
       - id: image_tag
         run: ./deployment/get_production_tag.sh ${GITHUB_REF##*/}
+      # A TanStack website serves the editor itself, any other project runs website-example as its editor
+      - id: editor_image
+        run: echo "needed=$([[ -f apps/${{ steps.image_tag.outputs.project }}/vite.config.mts ]] && echo false || echo true)" >> "$GITHUB_OUTPUT"
 
   publish-docker-base-image:
     name: ${{ needs.get-tag.outputs.project }} base image
@@ -41,6 +45,20 @@ jobs:
         ghcr.io/wepublish/editor:production-${{ needs.get-tag.outputs.project }}-${{ needs.get-tag.outputs.version }}
       media_tags: |
         ghcr.io/wepublish/media:production-${{ needs.get-tag.outputs.project }}-${{ needs.get-tag.outputs.version }}
+    secrets: inherit
+
+  # Tagged like the api so the editor of a project without a TanStack website stays on its api's version
+  deploy_editor_production:
+    name: ${{ needs.get-tag.outputs.project }} editor
+    needs: [ get-tag, deploy-wepublish-production ]
+    if: ${{ needs.get-tag.outputs.editor-image == 'true' }}
+    uses: ./.github/workflows/on-demand-publish-docker-image-website.yml
+    with:
+      website_project: website-example
+      api_url: https://api
+      environment: staging
+      website_tags: |
+        ghcr.io/wepublish/website-example:production-${{ needs.get-tag.outputs.project }}-${{ needs.get-tag.outputs.version }}
     secrets: inherit
 
   check-if-website-deployment:

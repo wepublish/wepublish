@@ -148,4 +148,6 @@ data:
   {{- range $name, $value := merge .Values.editor.env .Values.deployment.env }}
   {{ $name }}: "{{ $value | b64enc }}"
   {{- end }}
+{{- else if not .Values.editor.service }}
+{{- fail "editor.enabled: false needs editor.service, or the editor host points at a Service that does not exist" }}
 {{- end }}
