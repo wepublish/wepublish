@@ -385,6 +385,16 @@ Found porting hauptstadt (2026-12):
   percent-encoded path). Matching the raw `url.pathname` keeps them dead;
   check production before "fixing" them.
 
+### 6.25 `proxy.ts` and `next/script` callbacks
+
+- A tenant `proxy.ts` goes into the redirect request middleware in
+  `src/start.ts`, ahead of `cacheHeaders`. Keep its headers: Next sent the
+  `/:path*` page window on a proxy redirect but none on a `next.config.js`
+  one (onlinereports' legacy `*.html` map, 2026-12).
+- The `Script` shim drops `onReady`/`onLoad`/`onError` without a word. A
+  component that needs them injects the script in an effect
+  (`libs/tenants/onlinereports/src/components/revive-script.tsx`).
+
 ### 6.1 "it worked last time" — master drifted
 
 Run `node tools/tanstack-preflight.mjs` first. On the most recent replay it
