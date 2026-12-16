@@ -24,6 +24,8 @@ import {
   CancelPublicSubscriptionInput,
   CreatePublicSubscriptionInput,
   ImportPublicSubscriptionInput,
+  UpdateDeactivatedSubscriptionTermsArgs,
+  UpdateSubscriptionPaymentMethodArgs,
   SubscriptionFilter,
   SubscriptionListArgs,
   SubscriptionsCSVArgs,
@@ -388,6 +390,98 @@ export class SubscriptionService {
       deactivationReason: reason,
       skipMail,
     });
+  }
+
+  /**
+   * Moves a subscription to another payment method and changes nothing else,
+   * for data corrections (e.g. after an import). Unlike updateSubscription it
+   * also takes deactivated subscriptions and never touches invoices, periods
+   * or the payment provider. Only moves it while it is still on
+   * `fromPaymentMethodId`; returns whether it did. The same call with the
+   * payment methods swapped undoes it.
+   */
+  async updateSubscriptionPaymentMethod({
+    subscriptionId,
+    fromPaymentMethodId,
+    toPaymentMethodId,
+  }: UpdateSubscriptionPaymentMethodArgs) {
+    if (fromPaymentMethodId === toPaymentMethodId) {
+      throw new BadRequestException(
+        'The subscription already uses this payment method'
+      );
+    }
+
+    // inactive payment methods are fine: subscriptions keep using them
+    for (const id of [fromPaymentMethodId, toPaymentMethodId]) {
+      if (!(await this.prisma.paymentMethod.findUnique({ where: { id } }))) {
+        throw new NotFoundException('PaymentMethod', id);
+      }
+    }
+
+    if (
+      !(await this.prisma.subscription.findUnique({
+        where: { id: subscriptionId },
+      }))
+    ) {
+      throw new NotFoundException('Subscription', subscriptionId);
+    }
+
+    const { count } = await this.prisma.subscription.updateMany({
+      where: { id: subscriptionId, paymentMethodID: fromPaymentMethodId },
+      data: { paymentMethodID: toPaymentMethodId },
+    });
+
+    return count === 1;
+  }
+
+  /**
+   * Sets what a deactivated subscription renews with once it is restarted
+   * (reactivateSubscription), for data corrections (e.g. after an import), and
+   * changes nothing else: no invoice, period or payment provider is touched.
+   * Only the terms given change. A running subscription is refused: its terms
+   * go through updateSubscription, which also tells the payment provider.
+   */
+  async updateDeactivatedSubscriptionTerms({
+    subscriptionId,
+    ...terms
+  }: UpdateDeactivatedSubscriptionTermsArgs) {
+    const data = Object.fromEntries(
+      Object.entries(terms).filter(([, value]) => value != null)
+    );
+
+    if (!Object.keys(data).length) {
+      throw new BadRequestException('No term to change was given');
+    }
+
+    if (
+      terms.monthlyAmount != null &&
+      (!Number.isInteger(terms.monthlyAmount) || terms.monthlyAmount < 0)
+    ) {
+      throw new BadRequestException(
+        'The monthly amount has to be a whole number of cents, zero or more'
+      );
+    }
+
+    const subscription = await this.prisma.subscription.findUnique({
+      where: { id: subscriptionId },
+      include: { deactivation: true },
+    });
+
+    if (!subscription) {
+      throw new NotFoundException('Subscription', subscriptionId);
+    }
+
+    if (!subscription.deactivation) {
+      throw new BadRequestException('Subscription is not deactivated');
+    }
+
+    // only while it is still deactivated: a restart made since is kept
+    const { count } = await this.prisma.subscription.updateMany({
+      where: { id: subscriptionId, deactivation: { isNot: null } },
+      data,
+    });
+
+    return count === 1;
   }
 
   @PrimeDataLoader(SubscriptionDataloader)
