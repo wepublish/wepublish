@@ -68,6 +68,15 @@ function table(defaults: () => Row = () => ({})) {
     async findUnique({ where }: { where: Where }) {
       return copy(rows.find(row => matches(row, where)));
     },
+    async findUniqueOrThrow({ where }: { where: Where }) {
+      const row = rows.find(candidate => matches(candidate, where));
+
+      if (!row) {
+        throw new Error('No record was found.');
+      }
+
+      return { ...row };
+    },
     async findFirst({ where }: { where?: Where } = {}) {
       return copy(rows.find(row => matches(row, where)));
     },

@@ -1,5 +1,4 @@
 import type { Integration, SamplingContext } from '@sentry/core';
-import type { ErrorEvent } from '@sentry/core';
 import {
   getBrowserDenyUrls,
   getBrowserIgnoreErrors,
@@ -49,62 +48,10 @@ describe('server tracing', () => {
   });
 });
 
-describe('/mcp and its OAuth server', () => {
-  it.each([
-    [
-      '/mcp by the request',
-      { normalizedRequest: { url: 'https://api.example/mcp' } },
-    ],
-    ['/mcp by the span name', { name: 'POST /mcp' }],
-    ['/oauth/token', { attributes: { 'url.path': '/oauth/token' } }],
-    [
-      'the RFC 8414 document',
-      {
-        attributes: {
-          'http.target': '/.well-known/oauth-authorization-server/oauth',
-        },
-      },
-    ],
-  ])('never traces %s', (_, context) => {
-    expect(sample(context as Partial<SamplingContext>)).toBe(0);
-  });
-
-  it('still traces neighbours that only start alike', () => {
-    expect(sample({ name: 'POST /mcpx' })).toBe(1);
-    expect(sample({ name: 'GET /.well-known/openid-configuration' })).toBe(1);
-  });
-
-  const send = (url: string) =>
-    getServerConfig().beforeSend({
-      exception: { values: [{ type: 'Error', value: 'boom' }] },
-      request: {
-        url,
-        method: 'POST',
-        headers: { authorization: 'Bearer secret-token' },
-        cookies: { _interaction: 'cookie' },
-        data: '{"query":"{ secret }"}',
-        query_string: 'code=secret-code',
-      },
-    } as ErrorEvent);
-
-  it('drops errors of /mcp, whose tool inputs and outputs must not leave', () => {
-    expect(send('https://api.example/mcp')).toBeNull();
-  });
-
-  it('keeps errors of the OAuth server without anything of the request but where it went', () => {
-    const event = send('https://api.example/oauth/token?code=secret-code');
-
-    expect(event?.request).toEqual({
-      url: 'https://api.example/oauth/token',
-      method: 'POST',
-    });
-    expect(JSON.stringify(event)).not.toMatch(/secret/);
-  });
-
-  it('leaves every other error as it is', () => {
-    expect(send('https://api.example/v1')?.request?.headers).toEqual({
-      authorization: 'Bearer secret-token',
-    });
+describe('server errors', () => {
+  it('is left alone, so a website keeps the errors of its own /mcp page', () => {
+    expect(getServerConfig()).not.toHaveProperty('beforeSend');
+    expect(sample({ name: 'GET /mcp' })).toBe(1);
   });
 });
 

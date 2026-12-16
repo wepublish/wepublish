@@ -14,7 +14,7 @@ const schema = buildSchema(`
     broken: String
     peers: [Peer!]!
   }
-  type Mutation { rename(name: String!): String }
+  type Mutation { rename(name: String!): String slowRename: String }
   type Subscription { ticks: Int }
   type Article { id: ID! title: String }
   type Peer { id: ID! token: String! }
@@ -38,6 +38,8 @@ fields(schema.getQueryType())['broken'].resolve = () => {
   });
 };
 fields(schema.getMutationType())['rename'].resolve = (_, { name }) => name;
+fields(schema.getMutationType())['slowRename'].resolve = () =>
+  new Promise(resolve => setTimeout(() => resolve('late'), 200));
 
 const session = { type: 'user', user: { id: 'u1', email: 'ada@example.com' } };
 
@@ -196,6 +198,30 @@ describe('GraphqlExecutor.run', () => {
     );
   });
 
+  it('says that a mutation over the timeout may still have been applied', async () => {
+    const onMutation = vi.fn();
+    const message = await executor({ writeEnabled: true })
+      .run({
+        kind: 'mutation',
+        source: 'mutation Slow { slowRename }',
+        variables: {},
+        session: session as never,
+        scopes: ['mcp:read', 'mcp:write'],
+        onMutation,
+      })
+      .catch((error: Error) => error.message);
+
+    expect(message).toMatch(/100 ms/);
+    expect(message).toMatch(/may still be applied/);
+    expect(message).not.toMatch(/ask for less/i);
+    await vi.waitFor(() =>
+      expect(onMutation).toHaveBeenCalledWith({
+        operationName: 'Slow',
+        success: true,
+      })
+    );
+  });
+
   it('passes errors on with message and path only', async () => {
     const result = JSON.parse(await run(executor(), 'query', '{ broken }'));
 
@@ -214,6 +240,21 @@ describe('GraphqlExecutor.run', () => {
     expect(text).toMatch(/truncated/i);
     expect(text).toMatch(/take/);
   });
+
+  it.each([200, 201, 202, 203])(
+    'never cuts a character in half at %i bytes',
+    async maxResponseBytes => {
+      const text = await run(
+        executor({ maxResponseBytes, writeEnabled: true }),
+        'mutation',
+        `mutation { rename(name: "${'ü🙂'.repeat(100)}") }`,
+        ['mcp:read', 'mcp:write']
+      );
+
+      expect(text).toMatch(/truncated/i);
+      expect(text).not.toContain('\uFFFD');
+    }
+  );
 });
 
 describe('GraphqlExecutor.describe', () => {

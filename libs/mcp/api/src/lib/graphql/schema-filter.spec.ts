@@ -46,10 +46,33 @@ const NOT_SECRETS: Record<string, string> = {
   'SensitiveDataUser.totpEnabled': 'a flag',
   'SensitiveDataUser.totpExempt': 'a flag',
   'Query.tokens': 'peering token names and ids, the secret is never returned',
+  'Query.checkLoginOtp': 'a flag, always true',
+  'Query.userLoginCode': 'when the code was issued and expires, never the code',
+  'Mutation.revokeUserLoginCode': 'a flag',
+  'DiscountCode.code': 'a public campaign code, editors hand it out',
+};
+
+const NOT_SECRET_TEXT: Record<string, string> = {
+  'Query.eventProviders': 'provider names',
+  'Query.features': 'feature names',
+  'Query.importedEventsIds': 'ids',
+  'Query.mailTemplateMissingPlaceholders': 'placeholder names',
+  'Query.newsletterCampaignPreview': 'the rendered newsletter',
+  'Query.subscriptionsAsCsv': 'subscriptions, behind their own permission',
+  'Query.userPollVote': 'the answer the user voted for',
+  'Mutation.applyMediumFeatures': 'feature names',
+  'Mutation.deleteArticle': 'an id',
+  'Mutation.deleteAudio': 'an id',
+  'Mutation.deleteDocument': 'an id',
+  'Mutation.deleteImage': 'an id',
+  'Mutation.deletePage': 'an id',
+  'Mutation.deletePeer': 'an id',
+  'Mutation.deleteVideo': 'an id',
+  'Mutation.importEvent': 'an id',
 };
 
 const SECRET_NAME =
-  /(secret|password|passwd|token|api_?key|private_?key|webhook_?url|credential|totp)/i;
+  /(secret|password|passwd|token|api_?key|private_?key|room_?key|webhook_?url|credential|otp|jwt|ticket|^purl|login_?code|^code$)/i;
 
 const reachableTypes = (schema: GraphQLSchema) => {
   const seen = new Map<string, GraphQLNamedType>();
@@ -110,6 +133,18 @@ describe('the denylist', () => {
 
     expect(suspicious).toEqual([]);
   });
+
+  it('leaves no operation that answers with unexplained text', () => {
+    const unexplained = [writable.getQueryType(), writable.getMutationType()]
+      .flatMap(type =>
+        Object.values(type?.getFields() ?? {})
+          .filter(field => getNamedType(field.type).name === 'String')
+          .map(field => `${type?.name}.${field.name}`)
+      )
+      .filter(coordinate => !(coordinate in NOT_SECRET_TEXT));
+
+    expect(unexplained).toEqual([]);
+  });
 });
 
 describe('filterSchema', () => {
@@ -145,6 +180,11 @@ describe('filterSchema', () => {
       '{ giftCode(id: "1") { code } }',
       'Cannot query field "code"',
     ],
+    [
+      'the key that encrypts a collaboration room',
+      '{ collabRoomKey(room: "article:1") }',
+      'Cannot query field "collabRoomKey"',
+    ],
   ])('removes %s', (_, source, message) => {
     expect(errorsOf(readOnly, source).join('\n')).toContain(message);
   });
@@ -169,6 +209,10 @@ describe('filterSchema', () => {
     'mutation { generateTotpSetup { secret } }',
     'mutation { updatePeer(id: "1", token: "x") { id } }',
     'mutation { impersonateUser(userId: "1", reason: "x") { token } }',
+    'mutation { reissueUserLoginCode(userId: "1") { code purl } }',
+    'mutation { reissueUserLoginCode(userId: "1") { status { id } } }',
+    'mutation { createCollabTicket(room: "article:1") }',
+    'mutation { sendWebsiteLogin(email: "a@example.com") }',
   ])('removes sign-in and key mutations even with writing on: %s', source => {
     expect(errorsOf(writable, source)).not.toEqual([]);
   });
@@ -176,5 +220,6 @@ describe('filterSchema', () => {
   it('drops denied types entirely, so a fragment cannot name them', () => {
     expect(writable.getType('TotpSetup')).toBeUndefined();
     expect(writable.getType('SettingPaymentProvider')).toBeUndefined();
+    expect(writable.getType('UserLoginCodeIssue')).toBeUndefined();
   });
 });

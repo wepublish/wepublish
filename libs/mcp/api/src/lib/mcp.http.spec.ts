@@ -117,9 +117,11 @@ const sessionOf = (userId: string) =>
 async function startInstance({
   writeEnabled,
   rateLimit = 10_000,
+  tokenRateLimit = rateLimit,
 }: {
   writeEnabled: boolean;
   rateLimit?: number;
+  tokenRateLimit?: number;
 }) {
   const port = await freePort();
   const host = `http://127.0.0.1:${port}`;
@@ -130,6 +132,7 @@ async function startInstance({
   vi.stubEnv('MCP_WRITE_ENABLED', String(writeEnabled));
   vi.stubEnv('MCP_RATE_LIMIT_PER_MINUTE', String(rateLimit));
   vi.stubEnv('MCP_OAUTH_RATE_LIMIT_PER_MINUTE', String(rateLimit));
+  vi.stubEnv('MCP_OAUTH_TOKEN_RATE_LIMIT_PER_MINUTE', String(tokenRateLimit));
 
   const prisma = memoryPrisma();
   await seed(prisma);
@@ -871,6 +874,106 @@ describe('/mcp over HTTP, writing off', () => {
       instance.client = saved;
     }
   });
+
+  it('answers a refresh that lost the race for its token with invalid_grant', async () => {
+    const { refresh_token } = await connect(instance);
+    const consume = vi
+      .spyOn(instance.prisma.mcpOAuthArtifact, 'updateMany')
+      .mockResolvedValueOnce({ count: 0 });
+
+    try {
+      const { status, body } = await token(instance, {
+        grant_type: 'refresh_token',
+        refresh_token,
+      });
+
+      expect(consume).toHaveBeenCalledOnce();
+      expect(status).toBe(400);
+      expect(body.error).toBe('invalid_grant');
+    } finally {
+      consume.mockRestore();
+    }
+  });
+
+  it('counts /oauth requests by the address the proxy saw, not by what the caller claims', async () => {
+    const limited = await startInstance({ writeEnabled: false, rateLimit: 3 });
+
+    try {
+      const statuses = [];
+
+      for (let i = 0; i < 4; i++) {
+        const res = await fetch(
+          `${limited.host}/oauth/.well-known/openid-configuration`,
+          {
+            headers: {
+              'cf-connecting-ip': `203.0.113.${i}`,
+              'x-forwarded-for': `203.0.113.${i}, 198.51.100.7`,
+            },
+          }
+        );
+        statuses.push(res.status);
+      }
+
+      expect(statuses).toEqual([200, 200, 200, 429]);
+    } finally {
+      await limited.app.close();
+      vi.stubEnv('HOST_URL', instance.host);
+    }
+  }, 30_000);
+
+  it('gives the token endpoints a limit of their own, since one client refreshes for all its users', async () => {
+    const limited = await startInstance({
+      writeEnabled: false,
+      rateLimit: 2,
+      tokenRateLimit: 5,
+    });
+
+    try {
+      const statuses = [];
+
+      for (const path of [
+        '/oauth/token',
+        '/oauth/token/revocation',
+        '/oauth/token?x=1',
+        '/oauth/token',
+        '/oauth/token',
+        '/oauth/token',
+      ]) {
+        const res = await fetch(`${limited.host}${path}`, { method: 'POST' });
+        statuses.push(res.status === 429);
+      }
+
+      expect(statuses).toEqual([false, false, false, false, false, true]);
+
+      const metadata = await fetch(
+        `${limited.host}/oauth/.well-known/openid-configuration`
+      );
+      expect(metadata.status).toBe(200);
+    } finally {
+      await limited.app.close();
+      vi.stubEnv('HOST_URL', instance.host);
+    }
+  }, 30_000);
+
+  it('stops looking up bad tokens from an address that keeps sending them', async () => {
+    const limited = await startInstance({ writeEnabled: false, rateLimit: 3 });
+
+    try {
+      const lookups = vi.spyOn(limited.oauth, 'verifyAccessToken');
+      const statuses = [];
+
+      for (let i = 0; i < 5; i++) {
+        statuses.push((await rpc(limited, `bad-${i}`, 'tools/list')).status);
+      }
+
+      expect(statuses).toEqual([401, 401, 401, 429, 429]);
+      expect(lookups).toHaveBeenCalledTimes(3);
+      expect((await rpc(limited, undefined, 'tools/list')).status).toBe(401);
+    } finally {
+      await limited.app.close();
+      vi.stubEnv('HOST_URL', instance.host);
+    }
+  }, 30_000);
 
   it('limits requests per minute on /oauth and on /mcp', async () => {
     const limited = await startInstance({ writeEnabled: false, rateLimit: 8 });

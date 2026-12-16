@@ -31,7 +31,12 @@ Overview, env vars, public paths and the Open WebUI setup: [docs/mcp/README.md](
   `/.well-known/openid-configuration` belongs to the session JWTs.
 - **Sentry**: `/mcp` and `/oauth` are never traced, `/mcp` errors are dropped
   and `/oauth` events are cut to method and path
-  (`libs/utils/src/lib/sentry-config.ts`). Tool input and output must never be
+  (`libs/utils/api/src/lib/sentry/api-config.ts`, the API only: websites share
+  `getServerConfig` and may have an `/mcp` page of their own). Tool input and output must never be
   logged; log error names only.
-- **A new credential-like GraphQL field** fails `schema-filter.spec.ts` until it
-  is in `graphql/denylist.ts` or explained there.
+- **A new credential-like GraphQL field, or an operation that answers with a
+  bare `String`,** fails `schema-filter.spec.ts` until it is in
+  `graphql/denylist.ts` or explained in the spec.
+- **Rate limits per address use `clientAddress`**
+  (`@wepublish/utils/api/client-address`), never `IPFromRequest`, which
+  believes whatever `X-Forwarded-For` the caller sends.

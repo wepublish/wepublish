@@ -75,7 +75,9 @@ export class McpClientResolver {
   @Mutation(() => McpClient, {
     description: `Revokes an MCP client; all its connections end at once.`,
   })
-  revokeMcpClient(@Args('id') id: string) {
+  revokeMcpClient(@Args('id') id: string, @CurrentUser() session: UserSession) {
+    assertNotImpersonating(session);
+
     return this.clients.revoke(id);
   }
 

@@ -2,9 +2,12 @@ import {
   DocumentNode,
   FieldNode,
   FragmentDefinitionNode,
+  getArgumentValues,
   getNamedType,
   getNullableType,
+  getVariableValues,
   GraphQLError,
+  GraphQLField,
   GraphQLNamedType,
   GraphQLSchema,
   isInterfaceType,
@@ -49,17 +52,17 @@ function measure(
       .map(fragment => [fragment.name.value, fragment])
   );
 
-  const pageSize = (field: FieldNode) => {
-    const argument = field.arguments?.find(arg =>
-      PAGE_SIZE_ARGUMENTS.includes(arg.name.value)
-    );
-    const value =
-      argument?.value.kind === Kind.INT ? Number(argument.value.value)
-      : argument?.value.kind === Kind.VARIABLE ?
-        variables[argument.value.name.value]
-      : undefined;
+  const pageSize = (
+    field: FieldNode,
+    definition: GraphQLField<unknown, unknown> | undefined
+  ) => {
+    const values =
+      definition && getArgumentValues(definition, field, variables);
+    const sizes = PAGE_SIZE_ARGUMENTS.map(name => values?.[name])
+      .filter(value => typeof value === 'number')
+      .map(Math.abs);
 
-    return typeof value === 'number' && value > 0 ? value : undefined;
+    return Math.max(0, ...sizes) || undefined;
   };
 
   // A page size counts for the first list below the field that sets it:
@@ -84,7 +87,7 @@ function measure(
           isObjectType(parent) || isInterfaceType(parent) ?
             parent.getFields()[selection.name.value]
           : undefined;
-        const size = pageSize(selection);
+        const size = pageSize(selection, definition);
         const type = definition && getNamedType(definition.type);
 
         if (definition && isListType(getNullableType(definition.type))) {
@@ -135,6 +138,31 @@ const refuseOnErrors = (errors: readonly GraphQLError[]) => {
     throw new OperationRefused(errors.map(error => error.message).join('\n'));
   }
 };
+
+function measureWithVariables(
+  document: DocumentNode,
+  operation: OperationDefinitionNode,
+  schema: GraphQLSchema,
+  variables: Record<string, unknown>
+): Cost {
+  const { errors, coerced } = getVariableValues(
+    schema,
+    operation.variableDefinitions ?? [],
+    variables
+  );
+
+  refuseOnErrors(errors ?? []);
+
+  try {
+    return measure(document, operation, schema, coerced ?? {});
+  } catch (error) {
+    if (error instanceof GraphQLError) {
+      throw new OperationRefused(error.message);
+    }
+
+    throw error;
+  }
+}
 
 /**
  * Everything checked on the parsed document before it may run. Strings are
@@ -205,7 +233,7 @@ export function checkOperation({
   refuseOnErrors(validate(filteredSchema, document));
   refuseOnErrors(validate(fullSchema, document));
 
-  const { depth, complexity } = measure(
+  const { depth, complexity } = measureWithVariables(
     document,
     operation,
     fullSchema,

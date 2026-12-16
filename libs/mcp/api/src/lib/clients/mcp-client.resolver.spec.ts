@@ -98,6 +98,22 @@ describe('McpClientResolver', () => {
     expect(create).not.toHaveBeenCalled();
   });
 
+  it('refuses to revoke a client while impersonating', async () => {
+    const revoke = vi.fn(async () => ({ id: 'c1' }));
+
+    await expect(
+      (async () =>
+        resolver({ service: { revoke } }).revokeMcpClient('c1', {
+          ...(session as object),
+          impersonatedBy: 'admin@example.com',
+        } as never))()
+    ).rejects.toBeInstanceOf(ImpersonatingError);
+    expect(revoke).not.toHaveBeenCalled();
+
+    await resolver({ service: { revoke } }).revokeMcpClient('c1', session);
+    expect(revoke).toHaveBeenCalledWith('c1');
+  });
+
   it('answers a bad redirect URI as a bad request', async () => {
     const create = vi.fn(async () => {
       throw new InvalidRedirectUriError('must use https');

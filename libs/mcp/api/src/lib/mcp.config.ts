@@ -15,6 +15,7 @@ export type McpConfig = {
   maxResponseBytes: number;
   rateLimitPerMinute: number;
   oauthRateLimitPerMinute: number;
+  oauthTokenRateLimitPerMinute: number;
   allowedOrigins: string[];
 };
 
@@ -77,6 +78,11 @@ export function readMcpConfig(env: Env): McpConfig {
       env,
       'MCP_OAUTH_RATE_LIMIT_PER_MINUTE',
       30
+    ),
+    oauthTokenRateLimitPerMinute: positiveInt(
+      env,
+      'MCP_OAUTH_TOKEN_RATE_LIMIT_PER_MINUTE',
+      600
     ),
     allowedOrigins: (env['MCP_ALLOWED_ORIGINS'] ?? '')
       .split(',')

@@ -1,9 +1,12 @@
 import { All, Controller, Get, Inject, Logger, Req, Res } from '@nestjs/common';
 import type { NodeRequest, NodeResponse } from '@nestjs/platform-node';
-import { IPFromRequest, Public } from '@wepublish/authentication/api';
+import { Public } from '@wepublish/authentication/api';
+import { clientAddress } from '@wepublish/utils/api/client-address';
 import { McpConfig } from '../mcp.config';
 import { McpRateLimiter } from '../rate-limit/mcp-rate-limiter';
 import { MCP_CONFIG, McpOAuthService } from './mcp-oauth.service';
+
+const TOKEN_ENDPOINT = /^\/oauth\/token(?:[/?]|$)/i;
 
 /**
  * The authorization server's HTTP surface. Declared before the catch-all,
@@ -64,12 +67,19 @@ export class McpOAuthController {
     res: NodeResponse,
     work: () => Promise<unknown>
   ) {
-    const allowed = await this.limiter.allow(
-      `oauth:${IPFromRequest(req) ?? 'unknown'}`,
-      this.config.oauthRateLimitPerMinute
-    );
+    const address = clientAddress(req);
+    const allowed =
+      TOKEN_ENDPOINT.test(req.originalUrl ?? req.url ?? '') ?
+        this.limiter.allow(
+          `oauth-token:${address}`,
+          this.config.oauthTokenRateLimitPerMinute
+        )
+      : this.limiter.allow(
+          `oauth:${address}`,
+          this.config.oauthRateLimitPerMinute
+        );
 
-    if (!allowed) {
+    if (!(await allowed)) {
       return plain(res, 429, 'Too many requests. Try again in a minute.');
     }
 

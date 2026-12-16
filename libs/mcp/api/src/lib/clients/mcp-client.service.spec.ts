@@ -98,4 +98,27 @@ describe('McpClientService.revoke', () => {
       'h2',
     ]);
   });
+
+  it('keeps the first revocation date when revoked again', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-15T10:00:00Z') });
+
+    try {
+      const { prisma, service } = setup();
+      const client = await prisma.mcpClient.create({
+        data: { clientId: 'mcp_a', name: 'A' },
+      });
+
+      await service.revoke(client['id'] as string);
+      vi.setSystemTime(new Date('2026-12-16T10:00:00Z'));
+      const again = await service.revoke(client['id'] as string);
+
+      expect(again.revokedAt).toEqual(new Date('2026-12-15T10:00:00Z'));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('fails for a client that does not exist', async () => {
+    await expect(setup().service.revoke('nope')).rejects.toThrow();
+  });
 });

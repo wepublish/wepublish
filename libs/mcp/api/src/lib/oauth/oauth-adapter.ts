@@ -1,6 +1,11 @@
 import { createHash } from 'node:crypto';
 import { McpClient, Prisma, PrismaClient } from '@prisma/client';
-import type { Adapter, AdapterPayload, ClientMetadata } from 'oidc-provider';
+import {
+  errors,
+  type Adapter,
+  type AdapterPayload,
+  type ClientMetadata,
+} from 'oidc-provider';
 
 export const sha256 = (value: string) =>
   createHash('sha256').update(value).digest('base64url');
@@ -108,7 +113,7 @@ export function createOAuthAdapter(
       });
 
       if (count !== 1) {
-        throw new Error(`${this.name} was already consumed`);
+        throw new errors.InvalidGrant(`${this.name} was already consumed`);
       }
     }
 

@@ -148,7 +148,7 @@ export class GraphqlExecutor {
       );
     }
 
-    const result = await this.withTimeout(execution);
+    const result = await this.withTimeout(execution, kind);
 
     return this.truncate(
       JSON.stringify({
@@ -163,8 +163,15 @@ export class GraphqlExecutor {
     );
   }
 
-  private withTimeout(work: Promise<ExecutionResult>) {
+  private withTimeout(
+    work: Promise<ExecutionResult>,
+    kind: 'query' | 'mutation'
+  ) {
     let timer: NodeJS.Timeout | undefined;
+    const advice =
+      kind === 'mutation' ?
+        'It keeps running and may still be applied: do not repeat it, check with graphql_query whether it was.'
+      : 'Ask for less.';
 
     return Promise.race([
       work,
@@ -173,7 +180,7 @@ export class GraphqlExecutor {
           () =>
             reject(
               new OperationRefused(
-                `The query did not finish within ${this.config.timeoutMs} ms. Ask for less.`
+                `The ${kind} did not finish within ${this.config.timeoutMs} ms. ${advice}`
               )
             ),
           this.config.timeoutMs
@@ -189,7 +196,12 @@ export class GraphqlExecutor {
       return text;
     }
 
-    return `${Buffer.from(text).subarray(0, this.config.maxResponseBytes).toString()}
+    const start = new TextDecoder().decode(
+      Buffer.from(text).subarray(0, this.config.maxResponseBytes),
+      { stream: true }
+    );
+
+    return `${start}
 
 [Truncated: the answer has ${bytes} bytes, only the first ${this.config.maxResponseBytes} are shown. Ask for fewer fields or a smaller take, and page with skip.]`;
   }

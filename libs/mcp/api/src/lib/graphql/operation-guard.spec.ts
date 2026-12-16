@@ -175,4 +175,47 @@ describe('checkOperation', () => {
       )
     ).toMatch(/complexity/);
   });
+
+  it.each([
+    [
+      'the default of a variable',
+      'query ($take: Int = 50000) { articles(take: $take) { nodes { id } } }',
+    ],
+    ['the default of the argument itself', '{ sitemapArticles { url } }'],
+    ['a negative take', '{ articles(take: -50000) { nodes { id } } }'],
+  ])('counts a page size that comes from %s', (_, source) => {
+    expect(refusal(() => check(source))).toMatch(/complexity/);
+  });
+
+  it('prefers the variable over its default', () => {
+    expect(() =>
+      check(
+        'query ($take: Int = 50000) { articles(take: $take) { nodes { id } } }',
+        { variables: { take: 5 } }
+      )
+    ).not.toThrow();
+    expect(() => check('{ sitemapArticles(take: 5) { url } }')).not.toThrow();
+  });
+
+  it.each([
+    [
+      'of the wrong type',
+      'query ($take: Int) { articles(take: $take) { nodes { id } } }',
+      { take: 'many' },
+    ],
+    [
+      'that are missing',
+      'query ($id: String!) { article(id: $id) { id } }',
+      {},
+    ],
+    [
+      'that are null where a value is needed',
+      'query ($take: Int = 5) { tags(take: $take) { nodes { id } } }',
+      { take: null },
+    ],
+  ])('refuses variables %s', (_, source, variables) => {
+    expect(refusal(() => check(source, { variables }))).toMatch(
+      /"(take|\$take|\$id)"/
+    );
+  });
 });

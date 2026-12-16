@@ -33,6 +33,7 @@ describe('readMcpConfig', () => {
       maxResponseBytes: 100_000,
       rateLimitPerMinute: 120,
       oauthRateLimitPerMinute: 30,
+      oauthTokenRateLimitPerMinute: 600,
       allowedOrigins: [],
     });
   });
@@ -50,6 +51,7 @@ describe('readMcpConfig', () => {
         MCP_MAX_RESPONSE_BYTES: '5000',
         MCP_RATE_LIMIT_PER_MINUTE: '10',
         MCP_OAUTH_RATE_LIMIT_PER_MINUTE: '5',
+        MCP_OAUTH_TOKEN_RATE_LIMIT_PER_MINUTE: '50',
         MCP_ALLOWED_ORIGINS: 'https://a.example.com, https://b.example.com',
       })
     ).toMatchObject({
@@ -62,6 +64,7 @@ describe('readMcpConfig', () => {
       maxResponseBytes: 5000,
       rateLimitPerMinute: 10,
       oauthRateLimitPerMinute: 5,
+      oauthTokenRateLimitPerMinute: 50,
       allowedOrigins: ['https://a.example.com', 'https://b.example.com'],
     });
   });

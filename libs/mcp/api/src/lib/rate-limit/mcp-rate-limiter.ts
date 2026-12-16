@@ -41,6 +41,16 @@ export class McpRateLimiter {
     );
   }
 
+  usedUp(key: string, perMinute: number): boolean {
+    const known = this.local.get(key);
+
+    return (
+      !!known &&
+      Date.now() - known.since < WINDOW_MS &&
+      known.count >= perMinute
+    );
+  }
+
   private prune(now: number) {
     if (this.local.size < MAX_LOCAL_KEYS) {
       return;

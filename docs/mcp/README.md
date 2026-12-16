@@ -32,12 +32,13 @@ unchanged, and the user's permissions are loaded fresh on every request.
 Limits: depth, complexity, timeout and response size (a cut answer says so).
 
 **Denylist** (`libs/mcp/api/src/lib/graphql/denylist.ts`): sessions and
-tokens, API/peering/app keys, 2FA secrets, password hashes, impersonation,
+tokens, login codes and links, collaboration room keys and tickets, API/peering/app keys, 2FA secrets, password hashes, impersonation,
 payment and third-party credentials (Mailchimp, Payrexx, Bexio, Stripe, …),
 and the MCP client and consent operations themselves. Denied types and fields
 are removed from the schema that `get_schema`, queries and mutations are
-checked against. A new field whose name looks like a credential fails
-`schema-filter.spec.ts` until it is listed or explained.
+checked against. A new field whose name looks like a credential, or a new
+operation that answers with a bare `String`, fails `schema-filter.spec.ts`
+until it is listed or explained.
 
 ## Environment variables
 
@@ -54,8 +55,9 @@ checked against. A new field whose name looks like a credential fails
 | `MCP_MAX_COMPLEXITY` | `1000` | Maximum query complexity. |
 | `MCP_TIMEOUT_MS` | `15000` | Timeout per GraphQL operation. |
 | `MCP_MAX_RESPONSE_BYTES` | `100000` | Longer answers are cut, with a hint to ask for less. |
-| `MCP_RATE_LIMIT_PER_MINUTE` | `120` | Requests to `/mcp` per user and minute. |
-| `MCP_OAUTH_RATE_LIMIT_PER_MINUTE` | `30` | Requests to `/oauth/*` per IP and minute. |
+| `MCP_RATE_LIMIT_PER_MINUTE` | `120` | Requests to `/mcp` per user and minute. Also how many bad tokens one IP may send per minute before it gets `429`. |
+| `MCP_OAUTH_RATE_LIMIT_PER_MINUTE` | `30` | Requests to `/oauth/*` per IP and minute, without the token endpoints. |
+| `MCP_OAUTH_TOKEN_RATE_LIMIT_PER_MINUTE` | `600` | Requests to `/oauth/token` and `/oauth/token/revocation` per IP and minute. Higher, because a client such as Open WebUI refreshes the tokens of all its users from one IP. |
 | `MCP_ALLOWED_ORIGINS` | empty | Comma-separated browser origins allowed besides `HOST_URL`'s own. A request with any other `Origin` header gets 403; one without `Origin` (server to server, like Open WebUI) is fine. |
 
 Rate limits count per replica and, with `REDIS_URL`, across replicas.
@@ -135,7 +137,7 @@ Untested against a live Claude, from Claude's connector docs (December 2026).
   redirect URI is `https://claude.ai/api/mcp/auth_callback`. Claude calls from
   Anthropic's servers, so the public paths above must be reachable from
   there; all its users share Anthropic's IPs, which count against
-  `MCP_OAUTH_RATE_LIMIT_PER_MINUTE`.
+  `MCP_OAUTH_TOKEN_RATE_LIMIT_PER_MINUTE`.
 - **Claude Code:** `claude mcp add --transport http wepublish <MCP URL>
   --client-id <id> --client-secret --callback-port 8080`, with a client whose
   redirect URI is `http://localhost:8080/callback`.

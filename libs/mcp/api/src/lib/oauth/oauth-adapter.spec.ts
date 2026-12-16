@@ -91,7 +91,10 @@ describe('createOAuthAdapter', () => {
     await expect(adapter.find('code-1')).resolves.toMatchObject({
       consumed: expect.any(Number),
     });
-    await expect(adapter.consume('code-1')).rejects.toThrow();
+    await expect(adapter.consume('code-1')).rejects.toMatchObject({
+      error: 'invalid_grant',
+      statusCode: 400,
+    });
   });
 
   it('destroys a row and revokes everything of a grant', async () => {

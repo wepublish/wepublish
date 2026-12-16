@@ -36,6 +36,22 @@ describe('McpRateLimiter', () => {
     expect(await limiter.allow('ip-a', 1)).toBe(true);
   });
 
+  it('tells whether a key is used up without counting the question', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-15T10:00:00Z') });
+    const limiter = new McpRateLimiter(counters({ status: 'not-configured' }));
+
+    expect(limiter.usedUp('ip-a', 2)).toBe(false);
+    await limiter.allow('ip-a', 2);
+    expect(limiter.usedUp('ip-a', 2)).toBe(false);
+    expect(limiter.usedUp('ip-a', 2)).toBe(false);
+    await limiter.allow('ip-a', 2);
+    expect(limiter.usedUp('ip-a', 2)).toBe(true);
+    expect(limiter.usedUp('ip-b', 2)).toBe(false);
+
+    vi.setSystemTime(new Date('2026-12-15T10:01:01Z'));
+    expect(limiter.usedUp('ip-a', 2)).toBe(false);
+  });
+
   it('counts across replicas when Dragonfly is there', async () => {
     const limiter = new McpRateLimiter(
       counters({ status: 'counted', count: 4 })

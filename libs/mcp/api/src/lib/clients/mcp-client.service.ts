@@ -77,9 +77,13 @@ export class McpClientService {
 
   /** Stops the client at once: its grants and tokens are deleted, not just left to expire. */
   async revoke(id: string): Promise<McpClient> {
-    const client = await this.prisma.mcpClient.update({
-      where: { id },
+    await this.prisma.mcpClient.updateMany({
+      where: { id, revokedAt: null },
       data: { revokedAt: new Date() },
+    });
+
+    const client = await this.prisma.mcpClient.findUniqueOrThrow({
+      where: { id },
     });
 
     await this.prisma.mcpOAuthArtifact.deleteMany({

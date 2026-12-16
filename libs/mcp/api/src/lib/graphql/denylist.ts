@@ -20,6 +20,7 @@ export const DENIED_TYPES: ReadonlySet<string> = new Set([
   'TotpSetup',
   // a token that signs in as someone else
   'WebsiteImpersonation',
+  'UserLoginCodeIssue',
   // integration settings: usernames, client ids and webhook urls are half a
   // credential (Mailchimp, Payrexx, Bexio, Stripe, Mollie, Pingen, Gotenberg,
   // ProLitteris, captcha, analytics service accounts, AI keys)
@@ -54,6 +55,8 @@ export const DENIED_FIELDS: ReadonlySet<string> = new Set([
   'Mutation.createSessionWithWepublishLogin',
   'Mutation.createJWTForWebsiteLogin',
   'Mutation.sendJWTLogin',
+  'Mutation.sendWebsiteLogin',
+  'Mutation.reissueUserLoginCode',
   'Mutation.sendPasswordResetEmail',
   'Mutation.resetPassword',
   'Mutation.resetPasswordWithToken',
@@ -71,6 +74,8 @@ export const DENIED_FIELDS: ReadonlySet<string> = new Set([
   'Mutation.createToken',
   'Mutation.deleteToken',
   'Mutation.createExternalAppToken',
+  'Mutation.createCollabTicket',
+  'Query.collabRoomKey',
   'Mutation.createPeer',
   'Mutation.updatePeer',
 
