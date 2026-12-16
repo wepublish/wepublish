@@ -305,6 +305,7 @@
         "libs/utils/**/*",
         "libs/utils/website/**/*",
         "libs/versionInformation/api/**/*",
+        "libs/webhook/api/**/*",
         "libs/website/admin/**/*",
         "libs/website/api/**/*",
         "libs/website/builder/**/*",

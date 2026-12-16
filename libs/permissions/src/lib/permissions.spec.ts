@@ -10,6 +10,8 @@ import {
   CanRevokeApiToken,
   CanUpdateGiftCodes,
   EditorPermissions,
+  CanGetWebhooks,
+  CanManageWebhooks,
 } from './permissions';
 
 describe('CanGetActiveSubscriberFirstNames', () => {
@@ -73,4 +75,24 @@ describe('gift code permissions', () => {
       expect(EditorPermissions).not.toContain(permission);
     }
   );
+});
+
+describe('webhook permissions', () => {
+  const webhookPermissions = [
+    ['CAN_GET_WEBHOOKS', CanGetWebhooks],
+    ['CAN_MANAGE_WEBHOOKS', CanManageWebhooks],
+  ] as const;
+
+  it.each(webhookPermissions)(
+    'gives admins and custom roles %s',
+    (id, permission) => {
+      expect(permission?.id).toBe(id);
+      expect(permission?.deprecated).toBe(false);
+      expect(AllPermissions).toContain(permission);
+    }
+  );
+
+  it.each(webhookPermissions)('keeps %s away from editors', (_, permission) => {
+    expect(EditorPermissions).not.toContain(permission);
+  });
 });

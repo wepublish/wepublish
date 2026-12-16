@@ -253,17 +253,21 @@ describe('WepublishLoginService', () => {
 
       await service.createSession('code-1', 'verifier-1');
 
-      expect(userService.createUser).toHaveBeenCalledWith({
-        email: 'Jane@WePublish.ch',
-        firstName: 'Jane',
-        name: 'Doe',
-        flair: null,
-        active: true,
-        emailVerifiedAt: expect.any(Date),
-        roleIDs: ['admin'],
-        properties: [],
-        skipMail: true,
-      });
+      // 'sso' goes out with the user.created webhook as the origin.
+      expect(userService.createUser).toHaveBeenCalledWith(
+        {
+          email: 'Jane@WePublish.ch',
+          firstName: 'Jane',
+          name: 'Doe',
+          flair: null,
+          active: true,
+          emailVerifiedAt: expect.any(Date),
+          roleIDs: ['admin'],
+          properties: [],
+          skipMail: true,
+        },
+        'sso'
+      );
       expect(prisma.user.update).toHaveBeenCalledWith({
         where: { id: 'user-2' },
         data: { wepublishLoginSubject: 'zitadel-1' },

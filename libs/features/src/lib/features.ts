@@ -73,6 +73,12 @@ export const FEATURES = [
     description: 'Sell gift codes for member plans',
     stage: 'alpha',
   },
+  {
+    key: 'webhooks',
+    description:
+      'Outgoing webhooks: signed event notifications to other software, with a delivery log',
+    stage: 'alpha',
+  },
 ] as const satisfies readonly Feature[];
 
 export type FeatureKey = (typeof FEATURES)[number]['key'];
