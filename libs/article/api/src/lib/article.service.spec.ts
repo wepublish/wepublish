@@ -13,6 +13,7 @@ import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { TrackingPixelService } from '@wepublish/tracking-pixel/api';
 import { mapBlockUnionMap } from '@wepublish/block-content/api';
 import { ArticlePublicationWatcher } from './article-publication.watcher';
+import { ArticleWebhookEvents } from './article-webhook-events';
 import type { Mock } from 'vitest';
 
 vi.mock('@wepublish/block-content/api');
@@ -120,6 +121,10 @@ describe('ArticleService', () => {
           useValue: {
             prime: vi.fn(),
           },
+        },
+        {
+          provide: ArticleWebhookEvents,
+          useValue: { publicState: vi.fn(), snapshot: vi.fn() },
         },
       ],
     }).compile();

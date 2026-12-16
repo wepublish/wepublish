@@ -24,7 +24,7 @@ describe('page content cache', () => {
   };
 
   const pageService = () =>
-    Object.assign(new PageService(prisma as any, invalidator, kv), {
+    Object.assign(new PageService(prisma as any, invalidator, kv, {} as any), {
       __DATALOADER__PageDataloaderService: { prime: vi.fn() },
     });
 

@@ -32,9 +32,14 @@ describe('article content cache', () => {
 
   const articleService = () =>
     Object.assign(
-      new ArticleService(prisma as any, {} as any, invalidator, kv, {
-        schedule: vi.fn(),
-      } as any),
+      new ArticleService(
+        prisma as any,
+        {} as any,
+        invalidator,
+        kv,
+        { schedule: vi.fn() } as any,
+        {} as any
+      ),
       { __DATALOADER__ArticleDataloaderService: { prime: vi.fn() } }
     );
 

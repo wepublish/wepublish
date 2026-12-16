@@ -5,6 +5,7 @@ import {
 } from '@wepublish/public-content-cache/api';
 import { Test, TestingModule } from '@nestjs/testing';
 import { PageService } from './page.service';
+import { PageWebhookEvents } from './page-webhook-events';
 import { Page, PrismaClient, TaggedPages } from '@prisma/client';
 import { PageDataloaderService } from './page-dataloader.service';
 import { DateFilterComparison, SortOrder } from '@wepublish/utils/api';
@@ -89,6 +90,10 @@ describe('PageService', () => {
           useValue: {
             prime: vi.fn(),
           },
+        },
+        {
+          provide: PageWebhookEvents,
+          useValue: { publicState: vi.fn(), snapshot: vi.fn() },
         },
       ],
     }).compile();

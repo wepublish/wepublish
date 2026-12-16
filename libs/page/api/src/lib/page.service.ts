@@ -27,13 +27,20 @@ import {
   SortOrder,
 } from '@wepublish/utils/api';
 import { mapBlockUnionMap } from '@wepublish/block-content/api';
+import {
+  PagePublishedWebhook,
+  PageUnpublishedWebhook,
+  PageWebhookEvents,
+} from './page-webhook-events';
 
 @Injectable()
 export class PageService {
   constructor(
     private prisma: PrismaClient,
     private publicContentCache: PublicContentCacheInvalidator,
-    private kv: NamespacedCache
+    private kv: NamespacedCache,
+    /** Read by the webhook decorators on the methods below. */
+    readonly webhooks: PageWebhookEvents
   ) {}
 
   @PrimeDataLoader(PageDataloaderService)
@@ -232,6 +239,7 @@ export class PageService {
     return result;
   }
 
+  @PageUnpublishedWebhook('deleted')
   async deletePage(id: string) {
     const page = await this.prisma.page.findUnique({
       where: { id },
@@ -253,6 +261,7 @@ export class PageService {
     return deleted;
   }
 
+  @PagePublishedWebhook()
   @PrimeDataLoader(PageDataloaderService)
   async publishPage(id: string, publishedAt: Date) {
     const page = await this.prisma.page.findUnique({
@@ -321,6 +330,7 @@ export class PageService {
     return published;
   }
 
+  @PageUnpublishedWebhook('unpublished')
   @PrimeDataLoader(PageDataloaderService)
   async unpublishPage(id: string) {
     const page = await this.prisma.page.findUnique({
