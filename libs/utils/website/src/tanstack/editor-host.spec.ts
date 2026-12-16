@@ -53,12 +53,22 @@ describe('the editor host', () => {
       expect(isEditorHost(new URL('http://localhost:4200/'))).toBe(false);
     });
 
-    it('falls back to an editor. subdomain when EDITOR_URL is not set', () => {
-      vi.stubEnv('EDITOR_URL', '');
+    it.each(['', 'https://site.ch/editor', 'https://editor.site.ch'])(
+      'keeps the old editor-<app> and editor.<domain> hosts as editor hosts when EDITOR_URL is %j',
+      editorUrl => {
+        vi.stubEnv('EDITOR_URL', editorUrl);
 
-      expect(isEditorHost(new URL('https://editor.site.ch/'))).toBe(true);
-      expect(isEditorHost(new URL(`${WEBSITE}/`))).toBe(false);
-    });
+        expect(
+          isEditorHost(new URL('https://editor-hauptstadt.wepublish.cloud/'))
+        ).toBe(true);
+        expect(
+          isEditorHost(new URL('https://editor-review3.wepublish.works/'))
+        ).toBe(true);
+        expect(isEditorHost(new URL('https://editor.site.ch/'))).toBe(true);
+        expect(isEditorHost(new URL(`${WEBSITE}/`))).toBe(false);
+        expect(isEditorHost(new URL('https://editorial.site.ch/'))).toBe(false);
+      }
+    );
 
     it('survives a broken EDITOR_URL', () => {
       vi.stubEnv('EDITOR_URL', 'not a url');

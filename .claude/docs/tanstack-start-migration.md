@@ -471,9 +471,11 @@ route until its pages become file routes). Per app, five pieces:
   middleware in `start.ts`, so no tenant rule ever redirects an editor path.
 
 The editor host is `EDITOR_URL` when it is a host root
-(`https://editor-x.wepublish.cloud`), port included; unset, any `editor.`
-host. Only `EDITOR_URL` decides — the browser's `WEBSITE_URL` falls back to the
-request host, so comparing against it made server and client disagree. There
+(`https://editor-x.wepublish.cloud`), port included, and always any host whose
+first label is `editor` or starts with `editor-`, so the old
+`editor-<app>.<tdl>` URLs keep serving the editor whatever `EDITOR_URL` says.
+`WEBSITE_URL` plays no part — the browser's falls back to the request host, so
+comparing against it made server and client disagree. There
 `editorRewrite` adds `/editor` on input and strips it on output. The route is
 `ssr: false`, `caseSensitive` (`/Editor` would get the tenant shell), sends
 `private, no-store` + `noindex`, and `withPageCache` forces `private, no-store`
