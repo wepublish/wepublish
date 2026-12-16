@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import {
   PaymentPeriodicity,
   PrismaClient,
@@ -168,7 +169,10 @@ describe('MemberContext.importSubscription', () => {
         create: vi
           .fn()
           .mockImplementation(({ data }) =>
-            Promise.resolve({ id: `invoice-${data.dueAt.toISOString()}`, items: [] })
+            Promise.resolve({
+              id: `invoice-${data.dueAt.toISOString()}`,
+              items: [],
+            })
           ),
         updateMany: vi.fn().mockResolvedValue({ count: 0 }),
       };
@@ -256,6 +260,52 @@ describe('MemberContext.importSubscription', () => {
       expect(invoices.create.mock.calls[0][0].data).not.toHaveProperty(
         'paidAt'
       );
+    });
+
+    // Left open, the nightly run would charge the old invoice or end the
+    // subscription as unpaid, whatever was paid since.
+    it('cancels the invoice of an unpaid period that is over', async () => {
+      const { context, invoices } = setupPeriods();
+      const missed = {
+        startsAt: new Date('2023-03-01T00:00:00Z'),
+        endsAt: new Date('2024-02-29T00:00:00Z'),
+        amount: 5900,
+        paid: false,
+      };
+
+      await context.importSubscription({
+        ...createInput,
+        startsAt: missed.startsAt,
+        periods: [missed, first, open],
+      });
+
+      const [old, paid, current] = invoices.create.mock.calls.map(
+        ([{ data }]) => data
+      );
+      expect(old.canceledAt).toEqual(NOW);
+      expect(old).not.toHaveProperty('paidAt');
+      expect(paid).not.toHaveProperty('canceledAt');
+      expect(current).not.toHaveProperty('canceledAt');
+    });
+
+    it.each([
+      [
+        'that ends before it starts',
+        { ...first, endsAt: new Date('2024-02-01T00:00:00Z') },
+      ],
+      ['with a negative amount', { ...first, amount: -1 }],
+    ])('refuses a period %s, importing nothing', async (_, period) => {
+      const { context, prisma, invoices } = setupPeriods();
+
+      await expect(
+        context.importSubscription({
+          ...createInput,
+          startsAt: first.startsAt,
+          periods: [period],
+        })
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.subscription.create).not.toHaveBeenCalled();
+      expect(invoices.create).not.toHaveBeenCalled();
     });
 
     it('is paid until the end of the last paid period', async () => {
@@ -411,6 +461,20 @@ describe('MemberContext.importSubscription', () => {
         extendable: false,
         startsAt: period.startsAt,
         periods: [period],
+        deactivationReason: SubscriptionDeactivationReason.userSelfDeactivated,
+      });
+
+      expect(mailContext.sendMail).not.toHaveBeenCalled();
+    });
+
+    it('sends no welcome mail for one that would only have started', async () => {
+      const { context, mailContext } = setupDeactivation();
+
+      await context.importSubscription({
+        ...createInput,
+        autoRenew: false,
+        extendable: false,
+        startsAt: new Date('2027-01-01T00:00:00Z'),
         deactivationReason: SubscriptionDeactivationReason.userSelfDeactivated,
       });
 

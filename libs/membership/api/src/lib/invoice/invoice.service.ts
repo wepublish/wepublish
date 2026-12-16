@@ -143,35 +143,41 @@ export class InvoiceService {
       );
     }
 
-    // A paid invoice is billing history: without its period the subscription
-    // would still claim to be paid for a time nothing accounts for. Only a
-    // caller that says so (the reset of a bulk import) deletes one.
-    if (!cascade) {
-      const invoice = await this.prisma.invoice.findUnique({
-        where: { id },
-        select: { paidAt: true },
-      });
+    const existing = await this.prisma.invoice.findUnique({
+      where: { id },
+      select: { paidAt: true, subscriptionID: true },
+    });
 
-      if (invoice?.paidAt) {
-        throw new BadRequestException(
-          'A paid invoice is billing history. Pass cascade: true to delete it together with its billing period.'
-        );
-      }
+    if (!cascade && existing?.paidAt) {
+      throw new BadRequestException(
+        'A paid invoice is billing history. Pass cascade: true to delete it together with its billing period.'
+      );
     }
 
-    // The billing period points to its invoice and would block the delete;
-    // the items would stay behind without an invoice.
-    const [, , invoice] = await this.prisma.$transaction([
-      this.prisma.subscriptionPeriod.deleteMany({ where: { invoiceID: id } }),
-      this.prisma.invoiceItem.deleteMany({ where: { invoiceId: id } }),
-      this.prisma.invoice.delete({
-        where: {
-          id,
-        },
-      }),
-    ]);
+    return this.prisma.$transaction(async tx => {
+      await tx.payment.deleteMany({ where: { invoiceID: id } });
+      await tx.subscriptionPeriod.deleteMany({ where: { invoiceID: id } });
+      await tx.invoiceItem.deleteMany({ where: { invoiceId: id } });
+      const invoice = await tx.invoice.delete({ where: { id } });
 
-    return invoice;
+      if (existing?.paidAt && existing.subscriptionID) {
+        const lastPaid = await tx.subscriptionPeriod.findFirst({
+          where: {
+            subscriptionId: existing.subscriptionID,
+            invoice: { paidAt: { not: null } },
+          },
+          orderBy: { endsAt: 'desc' },
+          select: { endsAt: true },
+        });
+
+        await tx.subscription.update({
+          where: { id: existing.subscriptionID },
+          data: { paidUntil: lastPaid?.endsAt ?? null },
+        });
+      }
+
+      return invoice;
+    });
   }
 
   private async sellsProducts(invoiceId: string) {

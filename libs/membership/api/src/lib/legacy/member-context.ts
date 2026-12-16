@@ -962,7 +962,8 @@ export class MemberContext implements MemberContextInterface {
      * The billing history of the other system: one invoice and one period per
      * entry, in place of the single one made up from startsAt and paidUntil.
      * Without a paidUntil the subscription is paid until the end of the last
-     * paid entry.
+     * paid entry. An unpaid entry that is over is imported as cancelled; only
+     * a running or coming one stays open.
      */
     periods?: {
       startsAt: Date | string;
@@ -1001,6 +1002,20 @@ export class MemberContext implements MemberContextInterface {
         description: period.invoiceDescription ?? undefined,
       }))
       .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
+
+    for (const period of importPeriods) {
+      if (period.endsAt <= period.startsAt) {
+        throw new BadRequestException(
+          `The period from ${period.startsAt.toISOString()} ends before it starts.`
+        );
+      }
+
+      if (period.amount < 0) {
+        throw new BadRequestException(
+          `The period from ${period.startsAt.toISOString()} has a negative amount.`
+        );
+      }
+    }
 
     if (importPeriods.length && !paidUntil) {
       const paidEnds = importPeriods
@@ -1128,6 +1143,9 @@ export class MemberContext implements MemberContextInterface {
               },
             },
             ...(period.paidAt && { paidAt: period.paidAt }),
+            // An unpaid period that is over stays on record, but not open:
+            // the nightly run charges what is due and ends what is overdue.
+            ...(!period.paidAt && period.endsAt <= now && { canceledAt: now }),
           },
           include: {
             items: true,
@@ -1235,7 +1253,7 @@ export class MemberContext implements MemberContextInterface {
 
       await endImported();
 
-      if (!skipMail) {
+      if (!skipMail && !deactivationReason) {
         await this.sendMailForSubscriptionEvent(
           SubscriptionEvent.SUBSCRIBE,
           subscription,
