@@ -28,6 +28,9 @@ export const WepTitleBlockLead = styled(Typography)<{
   component?: ElementType;
 }>`
   margin: ${({ theme }) => theme.spacing(5)} 0 0;
+  // The page grows on large screens (xxxl), the lead stays as wide as on desktop
+  max-width: ${({ theme }) =>
+    `calc(${theme.breakpoints.values.lg}px * ${theme.layout.columns.intro})`};
 `;
 
 /**

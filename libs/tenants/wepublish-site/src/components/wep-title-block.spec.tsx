@@ -56,6 +56,19 @@ describe('WepTitleBlock', () => {
     expect(getComputedStyle(lead).marginTop).toBe('40px');
   });
 
+  // On large screens the page grows, the lead keeps its desktop width
+  it('keeps the lead as wide as on desktop, left-aligned', () => {
+    const { breakpoints, layout } = wepublishSiteTenant.createTheme();
+    renderTitle(mockTitleBlock({ lead: 'Wir fördern die Medienvielfalt.' }));
+
+    const lead = screen.getByText('Wir fördern die Medienvielfalt.');
+
+    expect(getComputedStyle(lead).maxWidth).toBe(
+      `calc(${breakpoints.values.lg}px * ${layout.columns.intro})`
+    );
+    expect(getComputedStyle(lead).marginLeft).toBe('0px');
+  });
+
   it('leaves out an empty pre-title and lead', () => {
     renderTitle(
       mockTitleBlock({ preTitle: null, title: 'Über uns', lead: null })
