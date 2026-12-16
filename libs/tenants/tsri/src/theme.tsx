@@ -1,18 +1,17 @@
 import { createTheme } from '@mui/material';
 import { ThemeOptions } from '@mui/material/styles';
 import { responsiveProperty, theme as WePTheme } from '@wepublish/ui';
-import { Hanken_Grotesk } from 'next/font/google';
 import { mergeDeepRight, reduce } from 'ramda';
+
+import { hankenGrotesk as hankenGroteskFaces } from './tsri-font-faces';
 
 const mergeDeepAll = reduce(mergeDeepRight, {});
 
-const hankenGrotesk = Hanken_Grotesk({
-  weight: ['100', '300', '400', '500', '600', '700'],
-  style: ['italic', 'normal'],
-  subsets: ['latin'],
-  display: 'swap',
-  preload: true,
-});
+const hankenGrotesk = {
+  style: {
+    fontFamily: `'${hankenGroteskFaces.family}','${hankenGroteskFaces.fallback}'`,
+  },
+};
 
 const colors = {
   primary: {

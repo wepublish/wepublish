@@ -54,7 +54,7 @@ const ITEMS_PER_PAGE = 12;
  * which is only used for *reading*.
  */
 export const searchPageSearchSchema = z.object({
-  page: z.coerce.number().gte(1).optional(),
+  page: z.coerce.number().gte(1).optional().catch(undefined),
   q: z.coerce.string().nullish(),
 });
 

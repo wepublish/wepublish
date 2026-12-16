@@ -25,6 +25,6 @@ export const notFoundSplatRoute = () => ({
  */
 export const redirectRoute = (to: string, { permanent = false } = {}) => ({
   beforeLoad: () => {
-    throw redirect({ to, statusCode: permanent ? 308 : 307 });
+    throw redirect({ to, search: true, statusCode: permanent ? 308 : 307 });
   },
 });

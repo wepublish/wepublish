@@ -10,6 +10,7 @@ import {
   Toolbar,
   Typography,
 } from '@mui/material';
+import { useNavigate } from '@tanstack/react-router';
 import { useUser } from '@wepublish/authentication/website';
 import { useHasActiveSubscription } from '@wepublish/membership/website';
 import { navigationLinkToUrl } from '@wepublish/navigation/website';
@@ -22,7 +23,6 @@ import {
   Link,
   useWebsiteBuilder,
 } from '@wepublish/website/builder';
-import { useRouter } from 'next/router';
 import {
   forwardRef,
   PropsWithChildren,
@@ -856,7 +856,7 @@ export const TsriV2Navbar = forwardRef<HTMLElement, ExtendedNavbarProps>(
       elements: { Link, Button },
     } = useWebsiteBuilder();
 
-    const router = useRouter();
+    const navigate = useNavigate();
 
     const tabText = useMemo((): string => {
       if (pageTypeBasedProps) {
@@ -1035,7 +1035,7 @@ export const TsriV2Navbar = forwardRef<HTMLElement, ExtendedNavbarProps>(
                     setInternalMenuOpen(false);
                   }
                   onMenuToggle?.(false);
-                  router.push('https://www.instagram.com/tsri.ch/');
+                  navigate({ href: 'https://www.instagram.com/tsri.ch/' });
                 }}
               >
                 <FiInstagram />
@@ -1051,7 +1051,7 @@ export const TsriV2Navbar = forwardRef<HTMLElement, ExtendedNavbarProps>(
                     setInternalMenuOpen(false);
                   }
                   onMenuToggle?.(false);
-                  router.push('/search');
+                  navigate({ to: '/search' });
                 }}
               >
                 <FiSearch />

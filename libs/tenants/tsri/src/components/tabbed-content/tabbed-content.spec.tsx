@@ -5,31 +5,35 @@ import { ComponentProps } from 'react';
 
 import { TabbedContent } from './tabbed-content';
 
-const routerMock = {
-  pathname: '/',
-  events: { on: vi.fn(), off: vi.fn() },
-};
+const router = { location: { pathname: '/', state: { key: 'first' } } };
 
-vi.mock('next/router', () => ({
-  useRouter: () => routerMock,
+vi.mock('@tanstack/react-router', () => ({
+  useRouterState: ({ select }: { select: (state: unknown) => unknown }) =>
+    select(router),
 }));
+
+const navigateTo = (pathname: string, key: string) => {
+  router.location = { pathname, state: { key } };
+};
 
 const blocks = ['Tab A', 'Tab B', 'Tab C', 'Tab D'].map((title, index) => ({
   alignment: { x: index, y: 0 },
   block: { title, blockStyle: null },
 })) as unknown as ComponentProps<typeof TabbedContent>['blocks'];
 
+const tabs = (props: Partial<ComponentProps<typeof TabbedContent>>) => (
+  <ThemeProvider theme={createTheme()}>
+    <WebsiteBuilderProvider blocks={{ Renderer: () => <div /> } as never}>
+      <TabbedContent
+        blocks={blocks}
+        {...props}
+      />
+    </WebsiteBuilderProvider>
+  </ThemeProvider>
+);
+
 const renderTabs = (props: Partial<ComponentProps<typeof TabbedContent>>) =>
-  render(
-    <ThemeProvider theme={createTheme()}>
-      <WebsiteBuilderProvider blocks={{ Renderer: () => <div /> } as never}>
-        <TabbedContent
-          blocks={blocks}
-          {...props}
-        />
-      </WebsiteBuilderProvider>
-    </ThemeProvider>
-  );
+  render(tabs(props));
 
 const selectedTabName = () =>
   screen
@@ -39,9 +43,7 @@ const selectedTabName = () =>
 describe('TabbedContent randomizeTab', () => {
   afterEach(() => {
     vi.restoreAllMocks();
-    routerMock.pathname = '/';
-    routerMock.events.on.mockReset();
-    routerMock.events.off.mockReset();
+    navigateTo('/', 'first');
   });
 
   it('keeps the first tab without randomizeTab', () => {
@@ -50,7 +52,6 @@ describe('TabbedContent randomizeTab', () => {
     renderTabs({});
 
     expect(selectedTabName()).toBe('Tab A');
-    expect(routerMock.events.on).not.toHaveBeenCalled();
   });
 
   it('opens a random tab on mount on the homepage', () => {
@@ -62,30 +63,28 @@ describe('TabbedContent randomizeTab', () => {
   });
 
   it('does not randomize outside the homepage', () => {
-    routerMock.pathname = '/a/[slug]';
+    navigateTo('/a/some-article', 'article');
     vi.spyOn(Math, 'random').mockReturnValue(0.6);
 
     renderTabs({ randomizeTab: true });
 
     expect(selectedTabName()).toBe('Tab A');
-    expect(routerMock.events.on).not.toHaveBeenCalled();
   });
 
-  it('re-randomizes when a route change lands on the homepage', () => {
+  it('re-randomizes when a navigation lands on the homepage', () => {
     const random = vi.spyOn(Math, 'random').mockReturnValue(0.6);
 
-    renderTabs({ randomizeTab: true });
+    const { rerender } = renderTabs({ randomizeTab: true });
     expect(selectedTabName()).toBe('Tab C');
 
-    const handleRouteChange = routerMock.events.on.mock.calls.find(
-      ([event]) => event === 'routeChangeComplete'
-    )?.[1];
     random.mockReturnValue(0.9);
 
-    act(() => handleRouteChange('/a/some-article'));
+    navigateTo('/a/some-article', 'article');
+    act(() => rerender(tabs({ randomizeTab: true })));
     expect(selectedTabName()).toBe('Tab C');
 
-    act(() => handleRouteChange('/'));
+    navigateTo('/', 'home-again');
+    act(() => rerender(tabs({ randomizeTab: true })));
     expect(selectedTabName()).toBe('Tab D');
   });
 });
