@@ -932,10 +932,12 @@ In-app navigation is not blocked (see [Out of scope](#out-of-scope-and-known-lim
 Edit and singleton forms with a `collab` room are edited live together. The
 editor connects to the separate `apps/collab` server (`COLLAB_URL` in the
 settings blob, `wss://<collab host>/<tenant>`, dev fallback
-`ws://localhost:4300/local`) through y-websocket,
-sending the session token as the second `Sec-WebSocket-Protocol`. The server
-admits only users with the resource's write permission, so a read-only form
-does not connect at all.
+`ws://localhost:4300/<app name>`) through `websocketTransport`, sending a
+two-minute ticket as the second `Sec-WebSocket-Protocol`. Only users with the
+resource's write permission get a ticket and the room key, so a read-only form
+does not connect at all. `room-relay.ts` syncs the doc with the other editors
+through the server, sealing every frame with the room key (`room-cipher.ts`).
+
 
 - **What is shared.** Leaves come from `formLeafPaths(schema)` (core): they
   recurse into plain required objects; arrays, unions, dates, custom kinds

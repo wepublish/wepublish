@@ -3090,6 +3090,7 @@ model AuditLog {
   tokenName      String?
   sessionId      String?
   impersonatedBy String?
+  coEditors      String[] @default([])
 
   success      Boolean @default(true)
   errorMessage String?

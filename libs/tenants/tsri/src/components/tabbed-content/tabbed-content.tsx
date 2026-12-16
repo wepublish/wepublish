@@ -6,6 +6,7 @@ import {
   Theme,
   useTheme,
 } from '@mui/material';
+import { useRouterState } from '@tanstack/react-router';
 import { isFlexBlock } from '@wepublish/block-content/website';
 import {
   FullBlockFragment,
@@ -17,7 +18,6 @@ import {
   useWebsiteBuilder,
 } from '@wepublish/website/builder';
 import { allPass } from 'ramda';
-import { useRouter } from 'next/router';
 import {
   ReactNode,
   SyntheticEvent,
@@ -206,7 +206,7 @@ export const TabbedContent = ({
 }) => {
   const [value, setValue] = useState(0);
   const thisId = `TC-${useId()}`;
-  const { events, pathname } = useRouter();
+  const location = useRouterState({ select: state => state.location });
 
   const {
     blocks: { Renderer },
@@ -219,24 +219,10 @@ export const TabbedContent = ({
   }, [blocks.length]);
 
   useEffect(() => {
-    if (!randomizeTab || pathname !== HOME_PATHNAME) {
-      return;
+    if (randomizeTab && location.pathname === HOME_PATHNAME) {
+      randomizeValue();
     }
-
-    randomizeValue();
-
-    const handleRouteChange = (url: string) => {
-      if (new URL(url, window.location.origin).pathname === HOME_PATHNAME) {
-        randomizeValue();
-      }
-    };
-
-    events.on('routeChangeComplete', handleRouteChange);
-
-    return () => {
-      events.off('routeChangeComplete', handleRouteChange);
-    };
-  }, [randomizeTab, pathname, randomizeValue, events]);
+  }, [randomizeTab, location, randomizeValue]);
 
   const sortedBlocks = [...blocks].sort(
     (a, b) => a.alignment.y - b.alignment.y || a.alignment.x - b.alignment.x

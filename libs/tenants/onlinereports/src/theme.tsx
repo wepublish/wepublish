@@ -1,23 +1,19 @@
 import { createTheme, Theme, ThemeOptions } from '@mui/material';
 import { theme as WePTheme } from '@wepublish/ui';
-import { Inter, Lora } from 'next/font/google';
 import { PartialDeep } from 'type-fest';
 
-const inter = Inter({
-  weight: ['300', '400', '500', '600', '700'],
-  style: ['normal'],
-  subsets: ['latin'],
-  display: 'swap',
-  preload: true,
-});
+import {
+  inter as interFaces,
+  lora as loraFaces,
+} from './onlinereports-font-faces';
 
-const lora = Lora({
-  weight: ['600'],
-  style: ['italic'],
-  subsets: ['latin'],
-  display: 'swap',
-  preload: true,
-});
+const inter = {
+  style: { fontFamily: `'${interFaces.family}','${interFaces.fallback}'` },
+};
+
+const lora = {
+  style: { fontFamily: `'${loraFaces.family}','${loraFaces.fallback}'` },
+};
 
 const {
   breakpoints,

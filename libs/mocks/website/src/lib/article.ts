@@ -53,7 +53,6 @@ export const mockArticleRevision = ({
   breaking: false,
   restricted: false,
   hideAuthor: false,
-  blocksChangeAt: null,
   ...definedOnly(overrides),
 });
 

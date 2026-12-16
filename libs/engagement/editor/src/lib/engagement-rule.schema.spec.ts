@@ -1,3 +1,4 @@
+import { formLeafPaths } from '@wepublish/form/core';
 import {
   EngagementActionRole,
   EngagementActionType,
@@ -215,5 +216,14 @@ describe('engagementRuleSchema', () => {
         })
       )
     ).toEqual([]);
+  });
+});
+
+describe('engagementRuleSchema in collaboration', () => {
+  it('keeps the stages, with their markup and embedded pages, out of the shared doc', () => {
+    const shared = formLeafPaths(engagementRuleSchema);
+
+    expect(shared).toContain('name');
+    expect(shared).not.toContain('stages');
   });
 });

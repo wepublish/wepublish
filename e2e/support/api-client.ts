@@ -83,12 +83,12 @@ export async function createSession(
   return createSession;
 }
 
-/**
- * The cookie the website keeps its session in (`AuthTokenStorageKey`), for
- * `context.addCookies`.
- */
+/** Cookie the website keeps its session in (`AuthTokenStorageKey`). */
+export const sessionCookie = 'auth.token';
+
+/** The website's session cookie, for `context.addCookies`. */
 export const websiteSessionCookie = (session: Session, url: string) => ({
-  name: 'auth.token',
+  name: sessionCookie,
   value: encodeURIComponent(JSON.stringify(session)),
   url,
   sameSite: 'Strict' as const,

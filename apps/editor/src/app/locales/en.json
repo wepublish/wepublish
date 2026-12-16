@@ -29,6 +29,28 @@
       "popupBlocked": "The preview window was blocked by the browser. Please allow pop-ups for the editor and try again.",
       "notResponding": "The preview window is not responding. The preview login may have failed."
     },
+    "collabChannel": {
+      "connected": "Collaboration: connected",
+      "connecting": "Collaboration: connecting …",
+      "failing": "Collaboration: connection disrupted",
+      "notConfigured": "Collaboration: not configured",
+      "notConfiguredHint": "Without COLLAB_URL every form is edited alone.",
+      "lastSuccess": "Last successful connection: {{value}}",
+      "lastSuccessNever": "Last successful connection: never",
+      "short": "Team",
+      "online": "{{count}} online",
+      "away": "away",
+      "more": "and {{count}} more",
+      "nobody": "Nobody else is online.",
+      "cause": {
+        "ticket": "The API issued no ticket for the collaboration server.",
+        "1006": "The collaboration server cannot be reached.",
+        "1011": "The collaboration server cannot reach the API.",
+        "1013": "The collaboration server is busy and will try again.",
+        "4404": "The collaboration server refused the ticket or this instance.",
+        "other": "The collaboration server closed the connection (code {{code}})."
+      }
+    },
     "oneChannel": {
       "connected": "We.Publish connector: connected",
       "failing": "We.Publish connector: connection disrupted",
@@ -37,10 +59,10 @@
       "lastSuccess": "Last successful contact: {{value}}",
       "lastSuccessNever": "Last successful contact: never",
       "lastAttemptFailed": "Last attempt: {{value}} – failed: {{error}}",
-      "label": "We.Publish connector",
       "outageTitle": "We.Publish connector is not responding",
       "outageText": "No successful contact since {{value}}. Statistics and messages are currently not being exchanged with We.Publish.",
-      "outageTextNever": "There has never been successful contact. Please check the connector URL and credentials."
+      "outageTextNever": "There has never been successful contact. Please check the connector URL and credentials.",
+      "short": "Connector"
     },
     "oneMessages": {
       "header": "Messages from the We.Publish team",
@@ -1024,6 +1046,8 @@
       "uniqueField": "This value is already taken ({{field}}).",
       "inUse": "This entry is still in use and therefore can't be deleted.",
       "forbidden": "You don't have permission for this action.",
+      "grantsPermissionsNotHeld": "You cannot grant permissions you do not hold yourself.",
+      "holdsPermissionsNotHeld": "This account or role holds permissions you do not hold yourself, so you cannot change it.",
       "network": "No connection to the server. Please check your internet connection and try again.",
       "unexpected": "Something went wrong. Please try again – if the problem persists, contact support."
     },
@@ -1172,10 +1196,12 @@
         }
       },
       "collab": {
+        "changedBy": "{{names}} changed this field since it was last saved",
         "editing": "{{names}} is editing this field",
         "more": "Show {{count}} more",
         "present": "Also editing: {{names}}",
-        "unavailable": "Live collaboration unavailable"
+        "unavailable": "Live collaboration unavailable",
+        "unsaved": "Unsaved changes by {{names}}"
       }
     },
     "errorMessages": {
@@ -5883,6 +5909,7 @@
         "filterBySession": "Filter by this session",
         "tokenActor": "API token: {{name}}",
         "tokenActorOnBehalf": "API key: {{name}} · {{user}}",
+        "coEditedActor": "{{actor}}, with {{coEditors}}",
         "impersonatedActor": "{{impersonator}} as {{actor}}",
         "unknownActor": "Unknown",
         "notSupported": "This installation does not keep an audit log. Entries will appear once the migration has been applied.",

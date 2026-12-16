@@ -169,7 +169,10 @@ const ruleFields = z.object({
     label: 'engagement.form.includePeeredArticles',
     description: 'engagement.form.includePeeredArticlesInfo',
   }),
-  stages: z.array(stageSchema).meta({ label: 'engagement.form.presentation' }),
+  // Arrays sync whole, and a stage's html and embedUrl must not come from a co-editor.
+  stages: z
+    .array(stageSchema)
+    .meta({ label: 'engagement.form.presentation', secret: true }),
 });
 
 type RuleFormValues = FormValues<typeof ruleFields>;

@@ -452,6 +452,11 @@ type AudioStorageUsage {
 type AuditLog {
   action: AuditLogAction!
   actorType: AuditLogActorType!
+
+  """
+  Who edited the record along with the actor in a collaborative form since its last save, as the editor named them.
+  """
+  coEditors: [String!]!
   createdAt: DateTime!
   entity: String
   errorMessage: String
@@ -4472,6 +4477,11 @@ type Mutation {
   """
   createChallengeProviderSetting(id: String!, name: String, secret: String, siteKey: String, type: ChallengeProviderType!): SettingChallengeProvider!
 
+  """
+  Signs a ticket that lets the editor join one room of the collaboration server for two minutes.
+  """
+  createCollabTicket(room: String!): String!
+
   """Creates a comment for any user"""
   createComment(itemID: String!, itemType: CommentItemType!, lead: String, parentID: String, publish: Boolean = false, tagIds: [String!], text: RichText): Comment!
 
@@ -7472,6 +7482,11 @@ type Query {
   Checks whether a given email requires a TOTP code for login. Always returns true to prevent user enumeration.
   """
   checkLoginOtp(email: String!): Boolean!
+
+  """
+  The key that encrypts what the editors in one room of the collaboration server send each other, so the server cannot read or change it.
+  """
+  collabRoomKey(room: String!): String!
 
   """Returns a comment by id."""
   comment(id: String!): Comment!
