@@ -10,6 +10,7 @@ import {
 } from '@mui/material';
 import {
   type FullMcpClientFragment,
+  type McpAccess,
   McpClientsDocument,
   RevokeMcpClientDocument,
 } from '@wepublish/editor/api';
@@ -34,6 +35,12 @@ import { MdAdd, MdBlock } from 'react-icons/md';
 import { Link as RouterLink, Outlet } from 'react-router-dom';
 
 import { mcpClientRoutes } from './mcpClient.view';
+
+const ACCESS_LABELS: Record<McpAccess, string> = {
+  read: 'mcpClients.access.read',
+  write: 'mcpClients.access.write',
+  dangerous: 'mcpClients.access.dangerous',
+};
 
 function McpClientList() {
   const { t } = useTranslation();
@@ -137,6 +144,13 @@ function McpClientList() {
               width: 360,
               align: 'left',
               render: row => row.redirectUri,
+            },
+            {
+              id: 'maxAccess',
+              label: t('mcpClients.overview.maxAccess'),
+              width: 200,
+              align: 'left',
+              render: row => t(ACCESS_LABELS[row.maxAccess]),
             },
             {
               id: 'createdAt',

@@ -23,6 +23,10 @@ const fullSchema = buildSchema(
 
 const readOnly = filterSchema(fullSchema, { writeEnabled: false });
 const writable = filterSchema(fullSchema, { writeEnabled: true });
+const dangerous = filterSchema(fullSchema, {
+  writeEnabled: true,
+  dangerous: true,
+});
 
 const errorsOf = (schema: GraphQLSchema, source: string) =>
   validate(schema, parse(source)).map(error => error.message);
@@ -215,6 +219,37 @@ describe('filterSchema', () => {
     'mutation { sendWebsiteLogin(email: "a@example.com") }',
   ])('removes sign-in and key mutations even with writing on: %s', source => {
     expect(errorsOf(writable, source)).not.toEqual([]);
+  });
+
+  it.each([
+    'mutation { createUser(name: "x", email: "a@example.com", active: true, properties: [], roleIDs: ["admin"]) { id } }',
+    'mutation { updateUser(id: "1", email: "a@example.com") { id } }',
+    'mutation { createUserRole(name: "x", permissionIDs: []) { id } }',
+    'mutation { updateUserRole(id: "1", permissionIDs: []) { id } }',
+    'mutation { requestEmailChange(newEmail: "a@example.com") }',
+  ])('removes what could hand an account or rights to someone: %s', source => {
+    expect(errorsOf(fullSchema, source)).toEqual([]);
+    expect(errorsOf(writable, source).join('\n')).toContain(
+      'Cannot query field'
+    );
+  });
+
+  it.each([
+    '{ peers { token } }',
+    '{ paymentProviderSettings { id } }',
+    'mutation { updateUser(id: "1", email: "a@example.com") { id } }',
+    'mutation { createApiToken(name: "x", scopes: [], expiresAt: "2030-01-01") { token } }',
+  ])('keeps everything once dangerous writing is allowed: %s', source => {
+    expect(errorsOf(writable, source)).not.toEqual([]);
+    expect(
+      errorsOf(dangerous, source).filter(message =>
+        message.startsWith('Cannot query field')
+      )
+    ).toEqual([]);
+  });
+
+  it('has no subscriptions, however much is allowed', () => {
+    expect(dangerous.getSubscriptionType()).toBeUndefined();
   });
 
   it('drops denied types entirely, so a fragment cannot name them', () => {

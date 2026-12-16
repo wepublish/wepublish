@@ -353,6 +353,12 @@ model ApiToken {
   @@map("api-tokens.tokens")
 }
 
+enum McpAccess {
+  read
+  write
+  dangerous
+}
+
 // An OAuth client an admin registered for /mcp. The secret is shown once and
 // only its argon2id hash is kept.
 model McpClient {
@@ -365,6 +371,7 @@ model McpClient {
   secretHash  String
   // Compared exactly, without wildcards.
   redirectUri String
+  maxAccess   McpAccess @default(read)
   revokedAt   DateTime? @db.Timestamptz(3)
 
   createdById String?

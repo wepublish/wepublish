@@ -103,7 +103,9 @@ export class McpServerService {
       },
       async ({ types }) =>
         this.guard('get_schema', async () =>
-          text(this.graphql().describe(types ?? []))
+          text(
+            this.graphql().describe(types ?? [], this.require(caller).scopes)
+          )
         )
     );
 

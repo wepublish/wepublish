@@ -1,3 +1,4 @@
+import { McpAccess } from '@prisma/client';
 import { isMcpEnabled, mcpScopes, readMcpConfig } from './mcp.config';
 
 const base = {
@@ -27,9 +28,9 @@ describe('isMcpEnabled', () => {
 });
 
 describe('readMcpConfig', () => {
-  it('has safe defaults: read only, short-lived tokens, limits on', () => {
+  it('has safe defaults: short-lived tokens, limits on', () => {
     expect(readMcpConfig(base)).toEqual({
-      writeEnabled: false,
+      writeEnabled: true,
       hostURL: 'https://api.example.com',
       editorURL: 'https://editor.example.com',
       issuer: 'https://api.example.com/oauth',
@@ -47,11 +48,24 @@ describe('readMcpConfig', () => {
     });
   });
 
+  it.each([
+    [undefined, true],
+    ['', true],
+    ['true', true],
+    ['false', false],
+    ['0', false],
+    ['no', false],
+  ])('MCP_WRITE_ENABLED=%s makes writing %s', (value, expected) => {
+    expect(
+      readMcpConfig({ ...base, MCP_WRITE_ENABLED: value }).writeEnabled
+    ).toBe(expected);
+  });
+
   it('reads every setting from the environment', () => {
     expect(
       readMcpConfig({
         ...base,
-        MCP_WRITE_ENABLED: 'true',
+        MCP_WRITE_ENABLED: 'false',
         MCP_ACCESS_TOKEN_TTL_SECONDS: '600',
         MCP_REFRESH_TOKEN_TTL_DAYS: '7',
         MCP_MAX_DEPTH: '5',
@@ -64,7 +78,7 @@ describe('readMcpConfig', () => {
         MCP_ALLOWED_ORIGINS: 'https://a.example.com, https://b.example.com',
       })
     ).toMatchObject({
-      writeEnabled: true,
+      writeEnabled: false,
       accessTokenTtlSeconds: 600,
       refreshTokenTtlSeconds: 7 * 24 * 3600,
       maxDepth: 5,
@@ -98,11 +112,21 @@ describe('readMcpConfig', () => {
 });
 
 describe('mcpScopes', () => {
-  it('offers mcp:write only while writing is switched on', () => {
+  it('offers the writing scopes only while writing is switched on', () => {
     expect(mcpScopes({ writeEnabled: false })).toEqual(['mcp:read']);
     expect(mcpScopes({ writeEnabled: true })).toEqual([
       'mcp:read',
       'mcp:write',
+      'mcp:dangerous',
     ]);
+  });
+
+  it.each([
+    [McpAccess.read, ['mcp:read']],
+    [McpAccess.write, ['mcp:read', 'mcp:write']],
+    [McpAccess.dangerous, ['mcp:read', 'mcp:write', 'mcp:dangerous']],
+  ])('offers a client limited to %s only %j', (maxAccess, scopes) => {
+    expect(mcpScopes({ writeEnabled: true }, maxAccess)).toEqual(scopes);
+    expect(mcpScopes({ writeEnabled: false }, maxAccess)).toEqual(['mcp:read']);
   });
 });

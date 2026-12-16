@@ -27,7 +27,10 @@ function takeLogin() {
   const attempt = result ? takeWepublishLoginAttempt(result.state) : null;
 
   return result && attempt ?
-      { code: result.code, codeVerifier: attempt.verifier }
+      {
+        variables: { code: result.code, codeVerifier: attempt.verifier },
+        next: attempt.next || '/',
+      }
     : null;
 }
 
@@ -50,7 +53,7 @@ export function LoginWepublish() {
 
     started.current = true;
 
-    authenticate({ variables: login })
+    authenticate({ variables: login.variables })
       .then(response => {
         const session = response.data?.createSessionWithWepublishLogin;
 
@@ -79,7 +82,7 @@ export function LoginWepublish() {
           },
         });
 
-        navigate('/', { replace: true });
+        navigate(login.next, { replace: true });
       })
       .catch(error =>
         setError(

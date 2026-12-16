@@ -59,6 +59,11 @@ export function createOAuthProvider({
     issueRefreshToken: async (_ctx, client) =>
       client.grantTypeAllowed('refresh_token'),
     expiresWithSession: async () => false,
+    loadExistingGrant: async ctx => {
+      const grantId = ctx.oidc.result?.consent?.grantId;
+
+      return grantId ? ctx.oidc.provider.Grant.find(grantId) : undefined;
+    },
     allowOmittingSingleRegisteredRedirectUri: false,
     // plain text: nothing from the request can turn into markup
     renderError: async (ctx, out) => {

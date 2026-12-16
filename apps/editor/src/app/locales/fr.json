@@ -6748,7 +6748,8 @@
         "redirectUri": "URI de redirection",
         "createdAt": "Créé",
         "createdAtDate": "{{createdAt, ccc PP p}}",
-        "revoke": "Révoquer"
+        "revoke": "Révoquer",
+        "maxAccess": "Au maximum"
       },
       "panels": {
         "title": "Nouveau client MCP",
@@ -6766,23 +6767,39 @@
         "revokeTitle": "Révoquer le client MCP",
         "revokeText": "Vraiment révoquer « {{name}} » ? Toutes les connexions de ce client cessent immédiatement de fonctionner.",
         "cancel": "Annuler",
-        "confirmRevoke": "Révoquer"
+        "confirmRevoke": "Révoquer",
+        "maxAccess": "Autorisé au maximum",
+        "maxAccessHelp": "Chaque personne choisit elle-même lors de la connexion, au maximum jusqu’à ce niveau. « Restreinte » ne bloque que les fonctions les plus dangereuses et n’est pas une garantie. « Dangereuse » ne bloque rien."
+      },
+      "access": {
+        "read": "Lecture seule",
+        "write": "Écriture (restreinte)",
+        "dangerous": "Écriture (dangereuse)"
       }
     },
     "mcpConsent": {
       "title": "Autoriser la connexion",
-      "intro": "Une application souhaite se connecter à ton compte via MCP. Elle ne verra que ce que tu peux voir dans l’éditeur.",
+      "intro": "Une application souhaite se connecter à votre compte via MCP. Elle ne verra que ce que vous pouvez voir dans l’éditeur.",
       "client": "Application",
       "instance": "Instance",
       "account": "Compte",
-      "rights": "Droits",
-      "scopes": {
-        "read": "Lire les données",
-        "write": "Modifier les données"
-      },
+      "rights": "Que peut faire l’application ?",
       "allow": "Autoriser",
       "deny": "Refuser",
-      "expired": "Cette demande a expiré ou a déjà reçu une réponse. Relance la connexion dans l’application."
+      "expired": "Cette demande a expiré ou a déjà reçu une réponse. Relancez la connexion dans l’application.",
+      "access": {
+        "read": "Elle lit ce que vous pouvez voir dans l’éditeur et ne modifie rien.",
+        "write": "Elle peut aussi modifier, publier et supprimer. Seules les fonctions les plus dangereuses sont bloquées, par exemple créer des comptes, modifier des rôles et créer des clés d’accès. Ce n’est pas une garantie : des dégâts restent possibles.",
+        "dangerous": "Elle peut faire tout ce que vous pouvez faire. Rien n’est bloqué, y compris les comptes, les rôles, les mots de passe et les clés d’accès."
+      },
+      "risks": {
+        "title": "À lire d’abord",
+        "data": "Tout ce que vous pouvez voir dans l’éditeur peut être transmis à l’application et à son fournisseur d’IA, y compris des données personnelles comme les noms, les adresses e-mail et les abonnements.",
+        "mistakes": "L’IA fait des erreurs. Les textes qu’elle lit, par exemple les commentaires, peuvent aussi l’amener à faire quelque chose que vous ne voulez pas.",
+        "write": "Les modifications prennent effet immédiatement, sont faites en votre nom et ne peuvent pas toujours être annulées.",
+        "dangerous": "Dans le pire des cas, vous perdez le contrôle de toute l’instance. Ne choisissez ce niveau que pour une tâche précise et faites ensuite révoquer le client.",
+        "accept": "J’ai compris les risques et je suis autorisé·e à partager ces données avec l’application."
+      }
     }
   }
 }

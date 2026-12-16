@@ -21,7 +21,7 @@ const signedIn: AuthContextState = {
   },
 };
 
-const approved = vi.fn<(id: string) => void>();
+const approved = vi.fn<(id: string, scopes: string[]) => void>();
 const leave = vi.fn<(url: string) => void>();
 
 const requestMock = (
@@ -29,7 +29,7 @@ const requestMock = (
     __typename: 'McpAuthorizationRequest',
     clientName: 'Open WebUI',
     instance: 'api.example.test',
-    scopes: ['mcp:read', 'mcp:write'],
+    scopes: ['mcp:read', 'mcp:write', 'mcp:dangerous'],
     abortUrl: 'https://api.example.test/oauth/interaction/uid-1/abort',
   }
 ): MockLink.MockedResponse => ({
@@ -49,8 +49,8 @@ const requestMock = (
 
 const approveMock: MockLink.MockedResponse = {
   request: { query: ApproveMcpAuthorizationDocument, variables: () => true },
-  result: ({ id }: { id: string }) => {
-    approved(id);
+  result: ({ id, scopes }: { id: string; scopes: string[] }) => {
+    approved(id, scopes);
 
     const data: ApproveMcpAuthorizationMutation = {
       __typename: 'Mutation',
@@ -98,6 +98,13 @@ const renderConsent = (
     }
   );
 
+const radio = (access: string) =>
+  screen.getByRole('radio', { name: `mcpClients.access.${access}` });
+
+const risks = () => screen.getByRole('checkbox', { name: /accept/ });
+
+const allow = () => screen.getByRole('button', { name: 'mcpConsent.allow' });
+
 beforeEach(() => {
   approved.mockClear();
   leave.mockClear();
@@ -112,14 +119,44 @@ describe('McpConsent', () => {
     );
   });
 
-  it('shows the client, the instance, the account and the rights asked for', async () => {
+  it('shows the client, the instance and the account', async () => {
     renderConsent([requestMock()]);
 
     expect(await screen.findByText('Open WebUI')).toBeInTheDocument();
     expect(screen.getByText('api.example.test')).toBeInTheDocument();
     expect(screen.getByText('editor@example.com')).toBeInTheDocument();
-    expect(screen.getByText('mcpConsent.scopes.read')).toBeInTheDocument();
-    expect(screen.getByText('mcpConsent.scopes.write')).toBeInTheDocument();
+  });
+
+  it('offers every level the client may have, with reading chosen', async () => {
+    renderConsent([requestMock()]);
+
+    await screen.findByText('Open WebUI');
+
+    expect(radio('read')).toBeChecked();
+    expect(radio('write')).not.toBeChecked();
+    expect(radio('dangerous')).not.toBeChecked();
+    expect(radio('write')).toHaveAccessibleDescription(
+      'mcpConsent.access.write'
+    );
+  });
+
+  it('offers dangerous writing only where the client may have it', async () => {
+    renderConsent([
+      requestMock({
+        __typename: 'McpAuthorizationRequest',
+        clientName: 'Open WebUI',
+        instance: 'api.example.test',
+        scopes: ['mcp:read', 'mcp:write'],
+        abortUrl: 'https://api.example.test/oauth/interaction/uid-1/abort',
+      }),
+    ]);
+
+    await screen.findByText('Open WebUI');
+
+    expect(screen.getAllByRole('radio')).toHaveLength(2);
+    expect(
+      screen.queryByRole('radio', { name: 'mcpClients.access.dangerous' })
+    ).not.toBeInTheDocument();
   });
 
   it('shows only reading when that is all the client gets', async () => {
@@ -134,26 +171,66 @@ describe('McpConsent', () => {
     ]);
 
     expect(
-      await screen.findByText('mcpConsent.scopes.read')
+      await screen.findByText('mcpClients.access.read')
     ).toBeInTheDocument();
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
     expect(
-      screen.queryByText('mcpConsent.scopes.write')
+      screen.queryByText('mcpClients.access.write')
     ).not.toBeInTheDocument();
+  });
+
+  it('names the risks of the level chosen and allows only once they are accepted', async () => {
+    const { user } = renderConsent([requestMock()]);
+
+    await screen.findByText('Open WebUI');
+
+    expect(screen.getByText('mcpConsent.risks.data')).toBeInTheDocument();
+    expect(screen.queryByText('mcpConsent.risks.write')).toBeNull();
+    expect(allow()).toBeDisabled();
+
+    await user.click(risks());
+    expect(allow()).toBeEnabled();
+
+    await user.click(radio('write'));
+    expect(screen.getByText('mcpConsent.risks.write')).toBeInTheDocument();
+    expect(screen.queryByText('mcpConsent.risks.dangerous')).toBeNull();
+    expect(risks()).not.toBeChecked();
+    expect(allow()).toBeDisabled();
+
+    await user.click(radio('dangerous'));
+    expect(screen.getByText('mcpConsent.risks.write')).toBeInTheDocument();
+    expect(screen.getByText('mcpConsent.risks.dangerous')).toBeInTheDocument();
+    expect(allow()).toBeDisabled();
+  });
+
+  it.each([
+    ['read', ['mcp:read']],
+    ['write', ['mcp:read', 'mcp:write']],
+    ['dangerous', ['mcp:read', 'mcp:write', 'mcp:dangerous']],
+  ])('allows exactly the level chosen: %s', async (access, scopes) => {
+    const { user } = renderConsent([requestMock(), approveMock]);
+
+    await screen.findByText('Open WebUI');
+    await user.click(radio(access));
+    await user.click(risks());
+    await user.click(allow());
+
+    await waitFor(() => expect(approved).toHaveBeenCalledWith('uid-1', scopes));
   });
 
   it('approves on allow and leaves for the URL the API returns', async () => {
     const { user } = renderConsent([requestMock(), approveMock]);
 
-    await user.click(
-      await screen.findByRole('button', { name: 'mcpConsent.allow' })
-    );
+    await screen.findByText('Open WebUI');
+    await user.click(risks());
+    await user.click(allow());
 
     await waitFor(() =>
       expect(leave).toHaveBeenCalledWith(
         'https://api.example.test/oauth/interaction/uid-1/complete?code=abc'
       )
     );
-    expect(approved).toHaveBeenCalledWith('uid-1');
+    expect(approved).toHaveBeenCalledWith('uid-1', ['mcp:read']);
   });
 
   it('leaves for the abort URL on deny, without approving', async () => {
@@ -181,9 +258,9 @@ describe('McpConsent', () => {
   it('shows why the API refused, and stays', async () => {
     const { user } = renderConsent([requestMock(), refusingApproveMock]);
 
-    await user.click(
-      await screen.findByRole('button', { name: 'mcpConsent.allow' })
-    );
+    await screen.findByText('Open WebUI');
+    await user.click(risks());
+    await user.click(allow());
 
     expect(
       await screen.findByText(

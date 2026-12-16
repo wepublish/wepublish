@@ -1,4 +1,19 @@
-import { Field, ObjectType } from '@nestjs/graphql';
+import { Field, ObjectType, registerEnumType } from '@nestjs/graphql';
+import { McpAccess } from '@prisma/client';
+
+registerEnumType(McpAccess, {
+  name: 'McpAccess',
+  description: `How far a connection over /mcp may go.`,
+  valuesMap: {
+    read: { description: `Reading only (mcp:read).` },
+    write: {
+      description: `Changing data too (mcp:write). The most dangerous operations are blocked, which is no guarantee that the rest is harmless.`,
+    },
+    dangerous: {
+      description: `Everything the user may do, with nothing blocked (mcp:dangerous).`,
+    },
+  },
+});
 
 @ObjectType({
   description: `An OAuth client allowed to connect to /mcp, e.g. one Open WebUI instance.`,
@@ -20,6 +35,11 @@ export class McpClient {
     description: `The one redirect URI the client may use, compared exactly.`,
   })
   redirectUri!: string;
+
+  @Field(() => McpAccess, {
+    description: `The most a user can allow this client; each user chooses up to it when connecting.`,
+  })
+  maxAccess!: McpAccess;
 
   @Field(() => Date, {
     nullable: true,
@@ -72,7 +92,7 @@ export class McpAuthorizationRequest {
   instance!: string;
 
   @Field(() => [String], {
-    description: `mcp:read, and mcp:write if asked for and allowed.`,
+    description: `mcp:read, and mcp:write and mcp:dangerous if asked for and allowed.`,
   })
   scopes!: string[];
 

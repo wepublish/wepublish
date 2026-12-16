@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { McpAccess } from '@prisma/client';
 import { ImpersonatingError } from '@wepublish/authentication/api';
 import { PERMISSIONS_METADATA_KEY } from '@wepublish/permissions/api';
 import { McpClientResolver } from './mcp-client.resolver';
@@ -70,6 +71,7 @@ describe('McpClientResolver', () => {
       resolver({ service: { create } }).createMcpClient(
         'Open WebUI',
         'https://webui.example/cb',
+        McpAccess.write,
         session
       )
     ).resolves.toEqual({
@@ -77,7 +79,11 @@ describe('McpClientResolver', () => {
       clientSecret: 'the-secret',
     });
     expect(create).toHaveBeenCalledWith(
-      { name: 'Open WebUI', redirectUri: 'https://webui.example/cb' },
+      {
+        name: 'Open WebUI',
+        redirectUri: 'https://webui.example/cb',
+        maxAccess: 'write',
+      },
       'ada'
     );
   });
@@ -89,6 +95,7 @@ describe('McpClientResolver', () => {
       resolver({ service: { create } }).createMcpClient(
         'x',
         'https://a.example/cb',
+        McpAccess.write,
         {
           ...(session as object),
           impersonatedBy: 'admin@example.com',
@@ -123,6 +130,7 @@ describe('McpClientResolver', () => {
       resolver({ service: { create } }).createMcpClient(
         'x',
         'http://a.example/cb',
+        McpAccess.write,
         session
       )
     ).rejects.toBeInstanceOf(BadRequestException);
@@ -148,21 +156,25 @@ describe('McpClientResolver', () => {
       resolver().mcpAuthorizationRequest('uid-1')
     ).resolves.toBeNull();
     await expect(
-      resolver().approveMcpAuthorization('uid-1', session)
+      resolver().approveMcpAuthorization('uid-1', ['mcp:read'], session)
     ).rejects.toThrow(/not switched on/);
   });
 
-  it('passes the approval on with the editor session', async () => {
+  it('passes the approval on with the rights chosen and the editor session', async () => {
     const approve = vi.fn(
       async () => 'https://api.example/oauth/interaction/uid-1/complete?code=c'
     );
 
     await expect(
-      resolver({ oauth: { approve } }).approveMcpAuthorization('uid-1', session)
+      resolver({ oauth: { approve } }).approveMcpAuthorization(
+        'uid-1',
+        ['mcp:read'],
+        session
+      )
     ).resolves.toEqual({
       redirectUrl:
         'https://api.example/oauth/interaction/uid-1/complete?code=c',
     });
-    expect(approve).toHaveBeenCalledWith('uid-1', session);
+    expect(approve).toHaveBeenCalledWith('uid-1', session, ['mcp:read']);
   });
 });

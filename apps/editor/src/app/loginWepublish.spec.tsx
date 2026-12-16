@@ -102,6 +102,27 @@ describe('LoginWepublish', () => {
     });
   });
 
+  it('returns to the page the login was started for', async () => {
+    (takeWepublishLoginAttempt as Mock).mockReturnValue({
+      state: 'state-1',
+      verifier: 'the-verifier',
+      next: '/login/mcp/uid-1',
+    });
+    (authenticate as Mock).mockResolvedValue(session());
+
+    render(<LoginWepublish />);
+
+    await waitFor(() =>
+      expect(navigate).toHaveBeenCalledWith('/login/mcp/uid-1', {
+        replace: true,
+      })
+    );
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(authenticate).toHaveBeenCalledWith({
+      variables: { code: 'the-code', codeVerifier: 'the-verifier' },
+    });
+  });
+
   it('refuses when no code came back', async () => {
     (takeCapturedWepublishLoginResult as Mock).mockReturnValue(null);
 

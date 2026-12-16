@@ -3805,6 +3805,20 @@ type MailchimpSyncProgressType {
   updated: Int!
 }
 
+"""How far a connection over /mcp may go."""
+enum McpAccess {
+  """Everything the user may do, with nothing blocked (mcp:dangerous)."""
+  dangerous
+
+  """Reading only (mcp:read)."""
+  read
+
+  """
+  Changing data too (mcp:write). The most dangerous operations are blocked, which is no guarantee that the rest is harmless.
+  """
+  write
+}
+
 type McpAuthorizationApproval {
   """Send the browser here; it finishes the connection at the API."""
   redirectUrl: String!
@@ -3821,7 +3835,7 @@ type McpAuthorizationRequest {
   """The host of this instance."""
   instance: String!
 
-  """mcp:read, and mcp:write if asked for and allowed."""
+  """mcp:read, and mcp:write and mcp:dangerous if asked for and allowed."""
   scopes: [String!]!
 }
 
@@ -3833,6 +3847,11 @@ type McpClient {
   clientId: String!
   createdAt: DateTime!
   id: String!
+
+  """
+  The most a user can allow this client; each user chooses up to it when connecting.
+  """
+  maxAccess: McpAccess!
   name: String!
 
   """The one redirect URI the client may use, compared exactly."""
@@ -4186,9 +4205,9 @@ type Mutation {
   approveComment(id: String!): Comment!
 
   """
-  Allows the client of this connection request to act as the signed-in user.
+  Allows the client of this connection request to act as the signed-in user, with those of the requested scopes the user chose.
   """
-  approveMcpAuthorization(id: String!): McpAuthorizationApproval!
+  approveMcpAuthorization(id: String!, scopes: [String!]!): McpAuthorizationApproval!
 
   """Hides the campaign from the default list. Campaigns are never deleted."""
   archiveNewsletterCampaign(id: String!): NewsletterCampaign!
@@ -4460,7 +4479,7 @@ type Mutation {
   """
   Creates an MCP client. Its secret is returned once and cannot be retrieved again.
   """
-  createMcpClient(name: String!, redirectUri: String!): CreatedMcpClient!
+  createMcpClient(maxAccess: McpAccess!, name: String!, redirectUri: String!): CreatedMcpClient!
 
   """Creates a new memberplan."""
   createMemberPlan(active: Boolean!, availablePaymentMethods: [AvailablePaymentMethodInput!]!, confirmationPageId: String, currency: Currency!, defaultPaymentPeriodicity: PaymentPeriodicity, description: RichText, extendable: Boolean!, externalReward: String, failPageId: String, imageID: String, maxCount: Int, migrateToTargetPaymentMethodID: String, name: String!, periodicityPricing: [PeriodicityPriceInput!], productType: ProductType!, shortDescription: RichText, slug: String!, successPageId: String, tags: [String!]): MemberPlan!

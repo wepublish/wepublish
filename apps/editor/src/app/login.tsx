@@ -358,7 +358,7 @@ export function Login() {
     <LoginTemplate
       title={t('login.login')}
       backgroundChildren={<Background />}
-      footer={<WepublishLoginButton />}
+      footer={<WepublishLoginButton next={next} />}
     >
       <Form>
         <Stack

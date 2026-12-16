@@ -6748,7 +6748,8 @@
         "redirectUri": "Redirect URI",
         "createdAt": "Created",
         "createdAtDate": "{{createdAt, ccc PP p}}",
-        "revoke": "Revoke"
+        "revoke": "Revoke",
+        "maxAccess": "At most"
       },
       "panels": {
         "title": "New MCP client",
@@ -6766,7 +6767,14 @@
         "revokeTitle": "Revoke MCP client",
         "revokeText": "Really revoke “{{name}}”? Every connection of this client stops working immediately.",
         "cancel": "Cancel",
-        "confirmRevoke": "Revoke"
+        "confirmRevoke": "Revoke",
+        "maxAccess": "Allowed at most",
+        "maxAccessHelp": "Everyone chooses for themselves when connecting, up to this level. “Restricted” blocks only the most dangerous functions and is no guarantee. “Dangerous” blocks nothing."
+      },
+      "access": {
+        "read": "Read only",
+        "write": "Write (restricted)",
+        "dangerous": "Write (dangerous)"
       }
     },
     "mcpConsent": {
@@ -6775,14 +6783,23 @@
       "client": "Application",
       "instance": "Instance",
       "account": "Account",
-      "rights": "Rights",
-      "scopes": {
-        "read": "Read data",
-        "write": "Change data"
-      },
+      "rights": "What may the application do?",
       "allow": "Allow",
       "deny": "Deny",
-      "expired": "This request has expired or was already answered. Start the connection again in the application."
+      "expired": "This request has expired or was already answered. Start the connection again in the application.",
+      "access": {
+        "read": "It reads what you may see in the editor and changes nothing.",
+        "write": "It may also change, publish and delete. Only the most dangerous functions are blocked, for example creating accounts, changing roles and creating access keys. This is no guarantee: it can still do damage.",
+        "dangerous": "It may do everything you may do. Nothing is blocked, including accounts, roles, passwords and access keys."
+      },
+      "risks": {
+        "title": "Please read this first",
+        "data": "Everything you may see in the editor can go to the application and its AI provider, including personal data such as names, email addresses and subscriptions.",
+        "mistakes": "AI makes mistakes. Texts it reads, for example comments, can also lead it to do something you do not want.",
+        "write": "Changes take effect at once, are made in your name and cannot always be undone.",
+        "dangerous": "In the worst case you lose control of the whole instance. Choose this level only for a specific task and have the client revoked afterwards.",
+        "accept": "I understand the risks and am allowed to share this data with the application."
+      }
     }
   }
 }

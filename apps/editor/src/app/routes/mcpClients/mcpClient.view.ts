@@ -8,7 +8,7 @@ export const mcpClientRoutes = {
 } as const;
 
 export const mcpClientView = formView(mcpClientSchema, {
-  sections: [{ fields: ['name', 'redirectUri'] }],
+  sections: [{ fields: ['name', 'redirectUri', 'maxAccess'] }],
   serverErrors: [
     {
       // The API checks https, fragments and wildcards; see McpClientService.

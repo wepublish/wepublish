@@ -75,6 +75,17 @@ describe('We.Publish login', () => {
     expect(takeWepublishLoginAttempt(state)).toBeNull();
   });
 
+  it('keeps the page to return to in this tab and does not send it to We.Publish', async () => {
+    const url = new URL(
+      await startWepublishLogin({ client, origin, next: '/login/mcp/uid-1' })
+    );
+
+    expect(url.href).not.toContain('uid-1');
+    expect(takeWepublishLoginAttempt(url.searchParams.get('state'))?.next).toBe(
+      '/login/mcp/uid-1'
+    );
+  });
+
   it('refuses a login this tab did not start', async () => {
     await startWepublishLogin({ client, origin });
 

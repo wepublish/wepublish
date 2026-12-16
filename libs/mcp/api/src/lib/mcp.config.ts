@@ -1,3 +1,5 @@
+import { McpAccess } from '@prisma/client';
+
 export type McpConfig = {
   writeEnabled: boolean;
   hostURL: string;
@@ -23,6 +25,7 @@ type Env = Record<string, string | undefined>;
 
 export const MCP_READ_SCOPE = 'mcp:read';
 export const MCP_WRITE_SCOPE = 'mcp:write';
+export const MCP_DANGEROUS_SCOPE = 'mcp:dangerous';
 
 export const isMcpEnabled = (env: Env) =>
   ['', 'false'].includes(env['MCP_DISABLED']?.trim() ?? '') &&
@@ -59,7 +62,7 @@ export function readMcpConfig(env: Env): McpConfig {
   const editorURL = requiredURL(env, 'EDITOR_URL');
 
   return {
-    writeEnabled: env['MCP_WRITE_ENABLED'] === 'true',
+    writeEnabled: ['', 'true'].includes(env['MCP_WRITE_ENABLED']?.trim() ?? ''),
     hostURL,
     editorURL,
     issuer: `${hostURL}/oauth`,
@@ -93,5 +96,13 @@ export function readMcpConfig(env: Env): McpConfig {
   };
 }
 
-export const mcpScopes = ({ writeEnabled }: Pick<McpConfig, 'writeEnabled'>) =>
-  writeEnabled ? [MCP_READ_SCOPE, MCP_WRITE_SCOPE] : [MCP_READ_SCOPE];
+const SCOPES_OF_ACCESS: Record<McpAccess, string[]> = {
+  read: [MCP_READ_SCOPE],
+  write: [MCP_READ_SCOPE, MCP_WRITE_SCOPE],
+  dangerous: [MCP_READ_SCOPE, MCP_WRITE_SCOPE, MCP_DANGEROUS_SCOPE],
+};
+
+export const mcpScopes = (
+  { writeEnabled }: Pick<McpConfig, 'writeEnabled'>,
+  maxAccess: McpAccess = McpAccess.dangerous
+) => SCOPES_OF_ACCESS[writeEnabled ? maxAccess : McpAccess.read];

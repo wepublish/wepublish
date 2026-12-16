@@ -6748,7 +6748,8 @@
         "redirectUri": "Redirect-URI",
         "createdAt": "Erstellt",
         "createdAtDate": "{{createdAt, ccc PP p}}",
-        "revoke": "Widerrufen"
+        "revoke": "Widerrufen",
+        "maxAccess": "Höchstens erlaubt"
       },
       "panels": {
         "title": "Neuer MCP-Client",
@@ -6766,7 +6767,14 @@
         "revokeTitle": "MCP-Client widerrufen",
         "revokeText": "«{{name}}» wirklich widerrufen? Alle Verbindungen dieses Clients funktionieren sofort nicht mehr.",
         "cancel": "Abbrechen",
-        "confirmRevoke": "Widerrufen"
+        "confirmRevoke": "Widerrufen",
+        "maxAccess": "Höchstens erlaubt",
+        "maxAccessHelp": "Beim Verbinden wählt jede Person selbst, höchstens bis zu dieser Stufe. «Eingeschränkt» sperrt nur die gefährlichsten Funktionen und ist keine Garantie. «Gefährlich» sperrt nichts."
+      },
+      "access": {
+        "read": "Nur lesen",
+        "write": "Schreiben (eingeschränkt)",
+        "dangerous": "Schreiben (gefährlich)"
       }
     },
     "mcpConsent": {
@@ -6775,14 +6783,23 @@
       "client": "Anwendung",
       "instance": "Instanz",
       "account": "Konto",
-      "rights": "Rechte",
-      "scopes": {
-        "read": "Daten lesen",
-        "write": "Daten ändern"
-      },
+      "rights": "Was darf die Anwendung?",
       "allow": "Zulassen",
       "deny": "Ablehnen",
-      "expired": "Diese Anfrage ist abgelaufen oder wurde schon beantwortet. Starte die Verbindung in der Anwendung neu."
+      "expired": "Diese Anfrage ist abgelaufen oder wurde schon beantwortet. Starte die Verbindung in der Anwendung neu.",
+      "access": {
+        "read": "Sie liest, was du im Editor sehen darfst, und ändert nichts.",
+        "write": "Sie darf auch ändern, veröffentlichen und löschen. Nur die gefährlichsten Funktionen sind gesperrt, zum Beispiel Konten anlegen, Rollen ändern und Zugangsschlüssel erstellen. Das ist keine Garantie: Auch so kann Schaden entstehen.",
+        "dangerous": "Sie darf alles, was du darfst. Nichts ist gesperrt, auch nicht Konten, Rollen, Passwörter und Zugangsschlüssel."
+      },
+      "risks": {
+        "title": "Bitte lies das zuerst",
+        "data": "Alles, was du im Editor sehen darfst, kann an die Anwendung und ihren KI-Anbieter gehen, auch Personendaten wie Namen, E-Mail-Adressen und Abos.",
+        "mistakes": "KI macht Fehler. Texte, die sie liest, zum Beispiel Kommentare, können sie ausserdem zu etwas verleiten, das du nicht willst.",
+        "write": "Änderungen wirken sofort, laufen unter deinem Namen und lassen sich nicht immer rückgängig machen.",
+        "dangerous": "Im schlimmsten Fall verliert ihr die Kontrolle über die ganze Instanz. Wähle diese Stufe nur für eine bestimmte Aufgabe und lass den Client danach widerrufen.",
+        "accept": "Ich habe die Risiken verstanden und darf diese Daten mit der Anwendung teilen."
+      }
     }
   }
 }

@@ -10,6 +10,7 @@ import {
   CurrentUser,
   UserSession,
 } from '@wepublish/authentication/api';
+import { McpAccess } from '@prisma/client';
 import { CanLoginEditor, CanManageMcpClients } from '@wepublish/permissions';
 import { Permissions } from '@wepublish/permissions/api';
 import { McpConfig, mcpScopes } from '../mcp.config';
@@ -51,13 +52,14 @@ export class McpClientResolver {
   async createMcpClient(
     @Args('name') name: string,
     @Args('redirectUri') redirectUri: string,
+    @Args('maxAccess', { type: () => McpAccess }) maxAccess: McpAccess,
     @CurrentUser() session: UserSession
   ) {
     assertNotImpersonating(session);
 
     try {
       const { client, secret } = await this.clients.create(
-        { name, redirectUri },
+        { name, redirectUri, maxAccess },
         session.user.id
       );
 
@@ -108,16 +110,17 @@ export class McpClientResolver {
 
   @Permissions(CanLoginEditor)
   @Mutation(() => McpAuthorizationApproval, {
-    description: `Allows the client of this connection request to act as the signed-in user.`,
+    description: `Allows the client of this connection request to act as the signed-in user, with those of the requested scopes the user chose.`,
   })
   async approveMcpAuthorization(
     @Args('id') id: string,
+    @Args('scopes', { type: () => [String] }) scopes: string[],
     @CurrentUser() session: UserSession
   ) {
     if (!this.oauth) {
       throw new NotFoundException('MCP is not switched on for this instance.');
     }
 
-    return { redirectUrl: await this.oauth.approve(id, session) };
+    return { redirectUrl: await this.oauth.approve(id, session, scopes) };
   }
 }

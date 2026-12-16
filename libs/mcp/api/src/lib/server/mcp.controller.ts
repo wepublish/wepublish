@@ -75,7 +75,7 @@ export class McpController {
 
       res.setHeader(
         'www-authenticate',
-        `Bearer resource_metadata="${this.metadataUrl}", scope="${MCP_READ_SCOPE}"${
+        `Bearer resource_metadata="${this.metadataUrl}", scope="${mcpScopes(this.config).join(' ')}"${
           token ? ', error="invalid_token"' : ''
         }`
       );

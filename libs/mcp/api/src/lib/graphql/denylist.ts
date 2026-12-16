@@ -1,6 +1,6 @@
 /**
  * What never leaves the API through /mcp, whatever the user may see in the
- * editor. Applied to `get_schema`, queries and mutations alike by removing it
+ * editor, unless the user allowed `mcp:dangerous`. Applied to `get_schema`, queries and mutations alike by removing it
  * from the schema those are checked against (`filterSchema`).
  *
  * A new field whose name looks like a credential fails `schema-filter.spec.ts`
@@ -78,6 +78,13 @@ export const DENIED_FIELDS: ReadonlySet<string> = new Set([
   'Query.collabRoomKey',
   'Mutation.createPeer',
   'Mutation.updatePeer',
+
+  // accounts and what they may do
+  'Mutation.createUser',
+  'Mutation.updateUser',
+  'Mutation.requestEmailChange',
+  'Mutation.createUserRole',
+  'Mutation.updateUserRole',
 
   // /mcp must not manage its own clients or approve its own connections
   'Query.mcpClients',

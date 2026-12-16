@@ -11,7 +11,11 @@ export type WepublishLoginClient = {
   scope: string;
 };
 
-export type WepublishLoginAttempt = { state: string; verifier: string };
+export type WepublishLoginAttempt = {
+  state: string;
+  verifier: string;
+  next?: string | null;
+};
 
 export type WepublishLoginResult = { code: string; state: string };
 
@@ -65,9 +69,11 @@ export async function codeChallengeFor(verifier: string): Promise<string> {
 export async function startWepublishLogin({
   client,
   origin,
+  next,
 }: {
   client: WepublishLoginClient;
   origin: string;
+  next?: string | null;
 }): Promise<string> {
   const target = new URL(client.authorizationUrl);
 
@@ -86,6 +92,7 @@ export async function startWepublishLogin({
   const attempt: WepublishLoginAttempt = {
     state: randomToken(),
     verifier: randomToken(),
+    next,
   };
 
   sessionStorage.setItem(STORAGE_KEY, JSON.stringify(attempt));

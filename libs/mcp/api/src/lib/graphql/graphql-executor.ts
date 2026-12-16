@@ -7,7 +7,7 @@ import {
   printType,
 } from 'graphql';
 import { UserSession } from '@wepublish/authentication/api';
-import { MCP_WRITE_SCOPE } from '../mcp.config';
+import { MCP_DANGEROUS_SCOPE, MCP_WRITE_SCOPE } from '../mcp.config';
 import { checkOperation, OperationRefused } from './operation-guard';
 import { filterSchema } from './schema-filter';
 
@@ -53,23 +53,35 @@ const describeRoot = (
  * editor goes through. Every document is checked first (`checkOperation`).
  */
 export class GraphqlExecutor {
-  private filtered: GraphQLSchema;
+  private filtered = new Map<string, GraphQLSchema>();
 
   constructor(
     private schema: GraphQLSchema,
     private config: ExecutorConfig
-  ) {
-    this.filtered = filterSchema(schema, {
-      writeEnabled: config.writeEnabled,
-    });
+  ) {}
+
+  private schemaFor(scopes: string[]) {
+    const writeEnabled =
+      this.config.writeEnabled && scopes.includes(MCP_WRITE_SCOPE);
+    const dangerous = writeEnabled && scopes.includes(MCP_DANGEROUS_SCOPE);
+    const key = `${writeEnabled}:${dangerous}`;
+    const filtered =
+      this.filtered.get(key) ??
+      filterSchema(this.schema, { writeEnabled, dangerous });
+
+    this.filtered.set(key, filtered);
+
+    return filtered;
   }
 
   /** `get_schema`: the root fields, or the types asked for. */
-  public describe(types: string[]): string {
+  public describe(types: string[], scopes: string[]): string {
+    const schema = this.schemaFor(scopes);
+
     if (!types.length) {
       return [
-        describeRoot('Query fields', this.filtered.getQueryType()),
-        describeRoot('Mutation fields', this.filtered.getMutationType()),
+        describeRoot('Query fields', schema.getQueryType()),
+        describeRoot('Mutation fields', schema.getMutationType()),
         'Call get_schema with `types` to see the fields of a type.',
       ]
         .filter(Boolean)
@@ -79,7 +91,7 @@ export class GraphqlExecutor {
     return types
       .slice(0, MAX_TYPES_PER_CALL)
       .map(name => {
-        const type = this.filtered.getType(name);
+        const type = schema.getType(name);
 
         return type && !name.startsWith('__') ?
             printType(type)
@@ -123,7 +135,7 @@ export class GraphqlExecutor {
       kind,
       variables,
       fullSchema: this.schema,
-      filteredSchema: this.filtered,
+      filteredSchema: this.schemaFor(scopes),
       maxDepth: this.config.maxDepth,
       maxComplexity: this.config.maxComplexity,
     });

@@ -1,10 +1,15 @@
-import { Global, type INestApplication, Module } from '@nestjs/common';
+import {
+  BadRequestException,
+  Global,
+  type INestApplication,
+  Module,
+} from '@nestjs/common';
 import { GraphQLSchemaHost } from '@nestjs/graphql';
 import { NodeAdapter, type NodeRequest } from '@nestjs/platform-node';
 import { json } from '@nestjs/platform-node/body-parser/body-parser.js';
 import { Test } from '@nestjs/testing';
 import assert from 'node:assert';
-import { PrismaClient } from '@prisma/client';
+import { McpAccess, PrismaClient } from '@prisma/client';
 import { AuditLogModule, AuditLogService } from '@wepublish/audit-log/api';
 import {
   AuthenticationModule,
@@ -118,10 +123,12 @@ async function startInstance({
   writeEnabled,
   rateLimit = 10_000,
   tokenRateLimit = rateLimit,
+  maxAccess = McpAccess.dangerous,
 }: {
   writeEnabled: boolean;
   rateLimit?: number;
   tokenRateLimit?: number;
+  maxAccess?: McpAccess;
 }) {
   const port = await freePort();
   const host = `http://127.0.0.1:${port}`;
@@ -211,7 +218,7 @@ async function startInstance({
 
   const clients = new McpClientService(prisma as unknown as PrismaClient);
   const { client, secret } = await clients.create(
-    { name: 'Open WebUI', redirectUri: REDIRECT_URI },
+    { name: 'Open WebUI', redirectUri: REDIRECT_URI, maxAccess },
     'ada'
   );
 
@@ -234,6 +241,8 @@ type AuthorizeOptions = {
   clientId?: string;
   redirectUri?: string;
   challengeMethod?: string | null;
+  allowed?: string[];
+  browser?: CookieBrowser;
 };
 
 /** The browser's part: /oauth/auth, the editor (approved directly), back to the client. */
@@ -245,9 +254,10 @@ async function authorize(
     clientId = instance.client.clientId,
     redirectUri = REDIRECT_URI,
     challengeMethod = 'S256',
+    allowed = scope.split(' '),
+    browser = new CookieBrowser(),
   }: AuthorizeOptions = {}
 ) {
-  const browser = new CookieBrowser();
   const { verifier, challenge } = pkce();
   const query = new URLSearchParams({
     client_id: clientId,
@@ -276,7 +286,7 @@ async function authorize(
     if (url.href.startsWith(`${EDITOR_URL}/login/mcp/`)) {
       const uid = decodeURIComponent(url.pathname.split('/').pop() ?? '');
       res = await browser.go(
-        await instance.oauth.approve(uid, sessionOf(userId))
+        await instance.oauth.approve(uid, sessionOf(userId), allowed)
       );
       continue;
     }
@@ -710,7 +720,11 @@ describe('/mcp over HTTP, writing off', () => {
   it('does not let a client revoke the token of another client', async () => {
     const tokens = await connect(instance);
     const other = await instance.clients.create(
-      { name: 'Other', redirectUri: REDIRECT_URI },
+      {
+        name: 'Other',
+        redirectUri: REDIRECT_URI,
+        maxAccess: McpAccess.dangerous,
+      },
       'ada'
     );
     const res = await fetch(`${instance.host}/oauth/token/revocation`, {
@@ -848,7 +862,11 @@ describe('/mcp over HTTP, writing off', () => {
 
   it('ends every connection of a client an admin revoked', async () => {
     const { client, secret } = await instance.clients.create(
-      { name: 'Short-lived', redirectUri: REDIRECT_URI },
+      {
+        name: 'Short-lived',
+        redirectUri: REDIRECT_URI,
+        maxAccess: McpAccess.dangerous,
+      },
       'ada'
     );
     const saved = instance.client;
@@ -1049,12 +1067,23 @@ describe('/mcp over HTTP, writing on', () => {
       (tool: { name: string }) => tool.name === 'graphql_mutate'
     );
 
-    expect(metadata.scopes_supported).toEqual(['mcp:read', 'mcp:write']);
+    expect(metadata.scopes_supported).toEqual([
+      'mcp:read',
+      'mcp:write',
+      'mcp:dangerous',
+    ]);
     expect(tokens.scope).toBe('mcp:read mcp:write');
     expect(mutate.annotations).toMatchObject({
       readOnlyHint: false,
       destructiveHint: true,
     });
+  });
+
+  it('names every scope in the 401, since Claude asks for nothing else', async () => {
+    const { status, challenge } = await rpc(instance, undefined, 'tools/list');
+
+    expect(status).toBe(401);
+    expect(challenge).toContain('scope="mcp:read mcp:write mcp:dangerous"');
   });
 
   it('refuses a mutation without mcp:write', async () => {
@@ -1071,6 +1100,90 @@ describe('/mcp over HTTP, writing on', () => {
     expect(tokens.scope).toBe('mcp:read');
     expect(answer.result?.isError).toBe(true);
     expect(textOf(answer)).toMatch(/mcp:write/);
+  });
+
+  it('connects read only when the user allows no more, also after a refresh', async () => {
+    const tokens = await connect(instance, {
+      scope: 'mcp:read mcp:write',
+      allowed: ['mcp:read'],
+    });
+    const refreshed = await token(instance, {
+      grant_type: 'refresh_token',
+      refresh_token: tokens.refresh_token,
+    });
+
+    expect(tokens.scope).toBe('mcp:read');
+    expect(refreshed.body.scope).toBe('mcp:read');
+
+    for (const accessToken of [
+      tokens.access_token,
+      refreshed.body.access_token,
+    ]) {
+      const read = await callTool(instance, accessToken, 'graphql_query', {
+        query: '{ users { id } }',
+      });
+      const write = await callTool(instance, accessToken, 'graphql_mutate', {
+        query: 'mutation { renameMe(name: "x") }',
+      });
+
+      expect(read.result?.isError).toBeFalsy();
+      expect(write.result?.isError).toBe(true);
+      expect(textOf(write)).toMatch(/mcp:write/);
+    }
+  });
+
+  it.each([
+    [['mcp:read', 'mcp:write'], /Cannot query field "createApiToken"/],
+    [['mcp:read', 'mcp:write', 'mcp:dangerous'], /api-secret/],
+  ])(
+    'lifts the denylist only for a connection allowed dangerous writing: %j',
+    async (allowed, expected) => {
+      const tokens = await connect(instance, {
+        scope: 'mcp:read mcp:write mcp:dangerous',
+        allowed,
+      });
+      const answer = await callTool(
+        instance,
+        tokens.access_token,
+        'graphql_mutate',
+        { query: 'mutation { createApiToken(name: "x") }' }
+      );
+
+      expect(tokens.scope).toBe(allowed.join(' '));
+      expect(textOf(answer)).toMatch(expected);
+    }
+  );
+
+  it('never grants more than the client asked for', async () => {
+    const tokens = await connect(instance, {
+      scope: 'mcp:read',
+      allowed: ['mcp:read', 'mcp:write', 'mcp:dangerous'],
+    });
+
+    expect(tokens.scope).toBe('mcp:read');
+  });
+
+  it.each([[[]], [['mcp:admin']]])(
+    'refuses an approval without any of the rights asked for: %j',
+    async allowed => {
+      await expect(
+        authorize(instance, { scope: 'mcp:read mcp:write', allowed })
+      ).rejects.toBeInstanceOf(BadRequestException);
+    }
+  );
+
+  it('asks again when the same browser reconnects, so the choice can change', async () => {
+    const browser = new CookieBrowser();
+    const scope = 'mcp:read mcp:write';
+    const first = await connect(instance, {
+      browser,
+      scope,
+      allowed: ['mcp:read'],
+    });
+    const second = await connect(instance, { browser, scope });
+
+    expect(first.scope).toBe('mcp:read');
+    expect(second.scope).toBe('mcp:read mcp:write');
   });
 
   it('runs a mutation with mcp:write and records it in the audit log without its payload', async () => {
@@ -1101,6 +1214,26 @@ describe('/mcp over HTTP, writing on', () => {
     expect(JSON.stringify(instance.audit.record.mock.calls)).not.toContain(
       'payload-value'
     );
+  });
+
+  it('shows and grants no more than the admin allowed the client', async () => {
+    const limited = await startInstance({
+      writeEnabled: true,
+      maxAccess: McpAccess.write,
+    });
+
+    try {
+      const everything = 'mcp:read mcp:write mcp:dangerous';
+      const shown = vi.spyOn(limited.oauth, 'authorizationRequest');
+      const tokens = await connect(limited, { scope: everything });
+
+      await expect(shown.mock.results[0].value).resolves.toMatchObject({
+        scopes: ['mcp:read', 'mcp:write'],
+      });
+      expect(tokens.scope).toBe('mcp:read mcp:write');
+    } finally {
+      await limited.app.close();
+    }
   });
 
   it('refuses a denied mutation', async () => {

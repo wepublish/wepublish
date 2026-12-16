@@ -30,6 +30,9 @@ fields(schema.getQueryType())['articles'].resolve = (_, { take }) =>
     id: `${i}`,
     title: `Article ${i}`,
   }));
+fields(schema.getQueryType())['peers'].resolve = () => [
+  { id: 'p1', token: 'peer-secret' },
+];
 fields(schema.getQueryType())['slow'].resolve = () =>
   new Promise(resolve => setTimeout(() => resolve('late'), 200));
 fields(schema.getQueryType())['broken'].resolve = () => {
@@ -192,6 +195,29 @@ describe('GraphqlExecutor.run', () => {
     ).rejects.toThrow('Cannot query field "token"');
   });
 
+  it('runs denied fields for a connection with mcp:dangerous', async () => {
+    const everything = ['mcp:read', 'mcp:write', 'mcp:dangerous'];
+    const source = '{ peers { token } }';
+    const writing = executor({ writeEnabled: true });
+
+    await expect(
+      run(writing, 'query', source, everything).then(JSON.parse)
+    ).resolves.toEqual({ data: { peers: [{ token: 'peer-secret' }] } });
+    await expect(
+      run(writing, 'query', source, ['mcp:read', 'mcp:write'])
+    ).rejects.toThrow('Cannot query field "token"');
+  });
+
+  it('refuses denied fields again once writing is switched off', async () => {
+    await expect(
+      run(executor(), 'query', '{ peers { token } }', [
+        'mcp:read',
+        'mcp:write',
+        'mcp:dangerous',
+      ])
+    ).rejects.toThrow('Cannot query field "token"');
+  });
+
   it('gives up after the timeout', async () => {
     await expect(run(executor(), 'query', '{ slow }')).rejects.toThrow(
       /100 ms/
@@ -259,7 +285,7 @@ describe('GraphqlExecutor.run', () => {
 
 describe('GraphqlExecutor.describe', () => {
   it('lists the query fields with the first line of their description', () => {
-    const overview = executor().describe([]);
+    const overview = executor().describe([], ['mcp:read']);
 
     expect(overview).toContain('whoami: String — Who is asking.');
     expect(overview).not.toContain('Second line');
@@ -268,20 +294,23 @@ describe('GraphqlExecutor.describe', () => {
     expect(overview).not.toContain('ticks');
   });
 
-  it('lists mutations once writing is on', () => {
-    expect(executor({ writeEnabled: true }).describe([])).toContain(
+  it('lists mutations only for a connection that may write', () => {
+    const writing = executor({ writeEnabled: true });
+
+    expect(writing.describe([], ['mcp:read', 'mcp:write'])).toContain(
       'rename(name: String!): String'
     );
+    expect(writing.describe([], ['mcp:read'])).not.toContain('rename');
   });
 
   it('prints the types asked for', () => {
-    expect(executor().describe(['Article'])).toContain(
+    expect(executor().describe(['Article'], ['mcp:read'])).toContain(
       'type Article {\n  id: ID!\n  title: String\n}'
     );
   });
 
   it('does not know denied or missing types', () => {
-    const text = executor().describe(['Nope', 'Peer']);
+    const text = executor().describe(['Nope', 'Peer'], ['mcp:read']);
 
     expect(text).toContain('Nope: no such type');
     expect(text).toContain('type Peer {\n  id: ID!\n}');

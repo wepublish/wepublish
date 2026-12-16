@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { McpClient, PrismaClient } from '@prisma/client';
+import { McpAccess, McpClient, PrismaClient } from '@prisma/client';
 import { hash, verify } from '@node-rs/argon2';
 import { randomBytes } from 'node:crypto';
 
@@ -51,7 +51,11 @@ export class McpClientService {
 
   /** The secret is returned here once and never again. */
   async create(
-    { name, redirectUri }: { name: string; redirectUri: string },
+    {
+      name,
+      redirectUri,
+      maxAccess,
+    }: { name: string; redirectUri: string; maxAccess: McpAccess },
     createdById: string
   ): Promise<{ client: McpClient; secret: string }> {
     const uri = redirectUri.trim();
@@ -64,6 +68,7 @@ export class McpClientService {
         clientId: `mcp_${randomBytes(16).toString('base64url')}`,
         secretHash: await hashClientSecret(secret),
         redirectUri: uri,
+        maxAccess,
         createdById,
       },
     });

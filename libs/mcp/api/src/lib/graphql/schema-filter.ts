@@ -87,15 +87,21 @@ const typeName = (definition: DefinitionNode) =>
 
 /**
  * The schema /mcp shows and checks documents against: without denied types
- * and fields, without subscriptions, and without mutations unless writing is
+ * and fields unless `dangerous`, without subscriptions, and without mutations unless writing is
  * switched on. It has no resolvers; operations still run on the real schema
  * once they passed validation against this one.
  */
 export function filterSchema(
   schema: GraphQLSchema,
-  { writeEnabled }: { writeEnabled: boolean }
+  {
+    writeEnabled,
+    dangerous = false,
+  }: { writeEnabled: boolean; dangerous?: boolean }
 ): GraphQLSchema {
-  const denied = deniedCoordinates(schema);
+  const denied =
+    dangerous ?
+      { types: new Set<string>(), fields: new Set<string>() }
+    : deniedCoordinates(schema);
   const mutationName = schema.getMutationType()?.name;
   const subscriptionName = schema.getSubscriptionType()?.name;
 

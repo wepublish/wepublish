@@ -3484,6 +3484,16 @@ export type MailchimpSyncProgressType = {
   updated: Scalars['Int']['output'];
 };
 
+/** How far a connection over /mcp may go. */
+export enum McpAccess {
+  /** Everything the user may do, with nothing blocked (mcp:dangerous). */
+  Dangerous = 'dangerous',
+  /** Reading only (mcp:read). */
+  Read = 'read',
+  /** Changing data too (mcp:write). The most dangerous operations are blocked, which is no guarantee that the rest is harmless. */
+  Write = 'write'
+}
+
 export type McpAuthorizationApproval = {
   __typename?: 'McpAuthorizationApproval';
   /** Send the browser here; it finishes the connection at the API. */
@@ -3498,7 +3508,7 @@ export type McpAuthorizationRequest = {
   clientName: Scalars['String']['output'];
   /** The host of this instance. */
   instance: Scalars['String']['output'];
-  /** mcp:read, and mcp:write if asked for and allowed. */
+  /** mcp:read, and mcp:write and mcp:dangerous if asked for and allowed. */
   scopes: Array<Scalars['String']['output']>;
 };
 
@@ -3509,6 +3519,8 @@ export type McpClient = {
   clientId: Scalars['String']['output'];
   createdAt: Scalars['DateTime']['output'];
   id: Scalars['String']['output'];
+  /** The most a user can allow this client; each user chooses up to it when connecting. */
+  maxAccess: McpAccess;
   name: Scalars['String']['output'];
   /** The one redirect URI the client may use, compared exactly. */
   redirectUri: Scalars['String']['output'];
@@ -3833,7 +3845,7 @@ export type Mutation = {
   applyMediumFeatures: Array<Scalars['String']['output']>;
   /** Approves a comment */
   approveComment: Comment;
-  /** Allows the client of this connection request to act as the signed-in user. */
+  /** Allows the client of this connection request to act as the signed-in user, with those of the requested scopes the user chose. */
   approveMcpAuthorization: McpAuthorizationApproval;
   /** Hides the campaign from the default list. Campaigns are never deleted. */
   archiveNewsletterCampaign: NewsletterCampaign;
@@ -4425,6 +4437,7 @@ export type MutationApproveCommentArgs = {
 
 export type MutationApproveMcpAuthorizationArgs = {
   id: Scalars['String']['input'];
+  scopes: Array<Scalars['String']['input']>;
 };
 
 
@@ -4785,6 +4798,7 @@ export type MutationCreateMailTemplateArgs = {
 
 
 export type MutationCreateMcpClientArgs = {
+  maxAccess: McpAccess;
   name: Scalars['String']['input'];
   redirectUri: Scalars['String']['input'];
 };

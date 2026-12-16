@@ -143,7 +143,10 @@ describe('AppModule with /mcp, as it is by default', () => {
 
     const created = await new McpClientService(
       memory as unknown as PrismaClient
-    ).create({ name: 'Open WebUI', redirectUri: REDIRECT_URI }, 'ada');
+    ).create(
+      { name: 'Open WebUI', redirectUri: REDIRECT_URI, maxAccess: 'write' },
+      'ada'
+    );
     client = { clientId: created.client.clientId, secret: created.secret };
   }, 120_000);
 
@@ -183,7 +186,8 @@ describe('AppModule with /mcp, as it is by default', () => {
               user: { id: userId },
               roles: [],
               restricted: false,
-            } as never
+            } as never,
+            ['mcp:read']
           )
         );
       } else if (url.href.startsWith(REDIRECT_URI)) {

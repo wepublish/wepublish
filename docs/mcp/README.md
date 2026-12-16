@@ -2,9 +2,10 @@
 
 The API can serve the [Model Context Protocol](https://modelcontextprotocol.io)
 (revision 2026-07-28, also the 2025 revisions) at `/mcp`, so an AI client such
-as Open WebUI can read, and if switched on change, an instance's data **as the
-person who signed in**. It is on by default, for
-reading only; `MCP_DISABLED=true` switches it off.
+as Open WebUI can read, and if allowed change, an instance's data **as the
+person who signed in**. It is on by default; `MCP_DISABLED=true` switches it
+off. How far a connection goes is decided per client and per person, with
+reading only as the default of both: see [Access levels](#access-levels).
 
 - Code: `libs/mcp/api` (server, OAuth, GraphQL guard), editor pages in
   `apps/editor/src/app/routes/mcpClients` and `apps/editor/src/app/mcpConsent.tsx`.
@@ -13,13 +14,39 @@ reading only; `MCP_DISABLED=true` switches it off.
 - Authorization: an OAuth 2.1 server (`oidc-provider`) mounted under `/oauth`
   that exists only for `/mcp`.
 
+## Access levels
+
+| Level (`McpAccess`) | Scopes | What it may do |
+| --- | --- | --- |
+| `read` | `mcp:read` | Queries. The denylist applies. |
+| `write` | `+ mcp:write` | Mutations too. The denylist applies. |
+| `dangerous` | `+ mcp:dangerous` | Everything the person may do in GraphQL; the denylist does not apply. |
+
+**`write` is not a safe mode.** The denylist blocks only the most dangerous
+operations. What is left can still delete content and users, send mails or
+change invoices, and a text the AI reads (a comment, an article) can talk it
+into doing so.
+
+**`dangerous` can outlive the connection**: API keys, users and sessions
+created through it keep working after the client was revoked.
+
+Three limits apply, the lowest wins:
+
+1. The instance: `MCP_WRITE_ENABLED=false` leaves only `read`.
+2. The client: an admin sets `maxAccess` when creating it (default `read`). It
+   cannot be changed later; create a new client instead.
+3. The person: the consent page offers the levels up to that limit which the
+   client asked for, `read` chosen. The person has to accept the risks of the
+   level before *Allow* works. This is asked on every new connection; to change
+   the level, connect again.
+
 ## Tools
 
 | Tool | Annotations | What it does |
 | --- | --- | --- |
-| `get_schema` | `readOnlyHint: true` | Query fields; with `types`, their details. Mutations only when writing is on. No subscriptions, no denied fields. |
+| `get_schema` | `readOnlyHint: true` | Query fields; with `types`, their details. Mutations only for a connection with `mcp:write`. No subscriptions, and denied fields only with `mcp:dangerous`. |
 | `graphql_query` | `readOnlyHint: true` | Runs exactly one `query`. Mutations, subscriptions and documents with several operations are refused before execution. |
-| `graphql_mutate` | `readOnlyHint: false`, `destructiveHint: true` | Only with `MCP_WRITE_ENABLED=true` **and** the `mcp:write` scope. Runs exactly one `mutation`. Each call is written to the audit log (user, operation name, time, success; never the payload). |
+| `graphql_mutate` | `readOnlyHint: false`, `destructiveHint: true` | Only while writing is not switched off **and** with the `mcp:write` scope. Runs exactly one `mutation`. Each call is written to the audit log (user, operation name, time, success; never the payload). |
 
 **Audit log.** A mutation through `/mcp` leaves two entries: the usual one of
 the mutation itself (e.g. `updateArticle`, with its record), and
@@ -32,7 +59,8 @@ own schema with the user's session, so the editor's permission checks apply
 unchanged, and the user's permissions are loaded fresh on every request.
 Limits: depth, complexity, timeout and response size (a cut answer says so).
 
-**Denylist** (`libs/mcp/api/src/lib/graphql/denylist.ts`): sessions and
+**Denylist** (`libs/mcp/api/src/lib/graphql/denylist.ts`, lifted by
+`mcp:dangerous`): creating and changing users and roles, email changes, sessions and
 tokens, login codes and links, collaboration room keys and tickets, API/peering/app keys, 2FA secrets, password hashes, impersonation,
 payment and third-party credentials (Mailchimp, Payrexx, Bexio, Stripe, …),
 and the MCP client and consent operations themselves. Denied types and fields
@@ -46,7 +74,7 @@ until it is listed or explained.
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `MCP_DISABLED` | `false` | Set to `true`, the MCP module is not loaded: `/mcp`, `/oauth/*` and the metadata do not exist. Any value but `false` or empty counts as `true`. |
-| `MCP_WRITE_ENABLED` | `false` | Registers `graphql_mutate` and lets OAuth grant `mcp:write`. Off: the tool is missing, the execution layer refuses mutations, and `mcp:write` is never granted. |
+| `MCP_WRITE_ENABLED` | `true` | Whether connections on this instance may get more than `mcp:read`. Any value but `true` or empty switches writing off: `graphql_mutate` is missing, the execution layer refuses mutations, and `mcp:write` and `mcp:dangerous` are never granted and no longer count for existing connections. |
 | `HOST_URL` | — (without it MCP stays off) | Public URL of the API. Issuer is `HOST_URL/oauth`, resource (token audience) is `HOST_URL/mcp`. |
 | `EDITOR_URL` | — (without it MCP stays off) | Public URL of the editor; sign-in and consent happen at `EDITOR_URL/login/mcp/<id>`. |
 | `APP_SECRET_KEY` | — (required, ≥ 16 chars) | Derives the OAuth cookie keys and the credential stamp (HKDF). |
@@ -87,7 +115,7 @@ to the session JWTs and is not part of this.
   *Settings → MCP clients*. The client secret is shown once and stored as an
   argon2 hash; the redirect URI must match exactly (https, plain http only for
   localhost, no `#`, no `*`). Token endpoint auth is `client_secret_basic`.
-- Scopes: `mcp:read`; `mcp:write` only with `MCP_WRITE_ENABLED=true`.
+- Scopes: `mcp:read`, `mcp:write`, `mcp:dangerous`; see [Access levels](#access-levels).
 - Access tokens 1 h, refresh tokens 30 d and rotated on every use; a reused
   refresh token revokes the whole connection. Tokens, codes and handoff codes
   are stored only as SHA-256 hashes (they must be found by value).
@@ -101,8 +129,8 @@ to the session JWTs and is not part of this.
 ### Sign-in and consent
 
 The authorize request ends at the editor (`/login/mcp/<id>`). The user signs in
-there as usual, and the consent page shows the client's name, the instance and
-the rights asked for. *Allow* returns a one-time handoff code (60 s) to the
+there as usual, and the consent page shows the client's name, the instance, the
+levels to choose from and their risks. *Allow* returns a one-time handoff code (60 s) to the
 API, which finishes the OAuth flow; *Deny* ends it with `access_denied`.
 
 Signing in goes through a `LoginProvider` (`libs/mcp/api/src/lib/oauth/login-provider.ts`)
@@ -123,8 +151,8 @@ a user by e-mail address**, only through an explicit link of
    - URL: the MCP URL the editor shows (`HOST_URL/mcp`)
    - ID: the connection ID from step 1
    - Auth: **OAuth 2.1 (Static)**, with the client ID and secret
-   - Advanced: leave *OAuth Scopes* empty (it takes `mcp:read`, plus
-     `mcp:write` when writing is on) and *OAuth Resource Parameter* on
+   - Advanced: leave *OAuth Scopes* empty (it takes all scopes the instance
+     offers, and each user chooses) and *OAuth Resource Parameter* on
      Automatic.
 3. *Register Client*, save, then switch the tool on in a chat. Each user signs
    in with their own We.Publish account on first use.
@@ -142,9 +170,8 @@ Untested against a live Claude, from Claude's connector docs (December 2026).
 - **Claude Code:** `claude mcp add --transport http wepublish <MCP URL>
   --client-id <id> --client-secret --callback-port 8080`, with a client whose
   redirect URI is `http://localhost:8080/callback`.
-- Claude asks for the scope in the `401` challenge, which is `mcp:read`: it
-  gets no `mcp:write` even with writing switched on. Open WebUI takes the
-  scopes from the metadata instead.
+- Claude asks for the scopes in the `401` challenge, which therefore names all
+  the instance offers. Open WebUI takes them from the metadata instead.
 
 ## Not in scope
 

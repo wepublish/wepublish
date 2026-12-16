@@ -3,6 +3,7 @@ fragment FullMcpClient on McpClient {
   name
   clientId
   redirectUri
+  maxAccess
   createdAt
   revokedAt
 }
@@ -21,8 +22,16 @@ query McpClients {
   }
 }
 
-mutation CreateMcpClient($name: String!, $redirectUri: String!) {
-  createMcpClient(name: $name, redirectUri: $redirectUri) {
+mutation CreateMcpClient(
+  $name: String!
+  $redirectUri: String!
+  $maxAccess: McpAccess!
+) {
+  createMcpClient(
+    name: $name
+    redirectUri: $redirectUri
+    maxAccess: $maxAccess
+  ) {
     clientSecret
 
     client {
@@ -46,8 +55,8 @@ query McpAuthorizationRequest($id: String!) {
   }
 }
 
-mutation ApproveMcpAuthorization($id: String!) {
-  approveMcpAuthorization(id: $id) {
+mutation ApproveMcpAuthorization($id: String!, $scopes: [String!]!) {
+  approveMcpAuthorization(id: $id, scopes: $scopes) {
     redirectUrl
   }
 }

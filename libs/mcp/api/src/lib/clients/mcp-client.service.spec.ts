@@ -1,3 +1,4 @@
+import { McpAccess } from '@prisma/client';
 import { memoryPrisma } from '../testing/memory-prisma';
 import {
   InvalidRedirectUriError,
@@ -15,7 +16,11 @@ describe('McpClientService.create', () => {
     const { prisma, service } = setup();
 
     const { client, secret } = await service.create(
-      { name: 'We.Assist', redirectUri: 'https://ai.example.com/oauth/cb' },
+      {
+        name: 'We.Assist',
+        redirectUri: 'https://ai.example.com/oauth/cb',
+        maxAccess: McpAccess.dangerous,
+      },
       'admin-1'
     );
 
@@ -26,6 +31,7 @@ describe('McpClientService.create', () => {
     expect(row).toMatchObject({
       name: 'We.Assist',
       redirectUri: 'https://ai.example.com/oauth/cb',
+      maxAccess: 'dangerous',
       createdById: 'admin-1',
     });
     expect(row['secretHash']).toMatch(/^\$argon2id\$/);
@@ -40,7 +46,11 @@ describe('McpClientService.create', () => {
 
   it('gives every client its own id and secret', async () => {
     const { service } = setup();
-    const input = { name: 'A', redirectUri: 'https://ai.example.com/cb' };
+    const input = {
+      name: 'A',
+      redirectUri: 'https://ai.example.com/cb',
+      maxAccess: McpAccess.read,
+    };
 
     const [a, b] = await Promise.all([
       service.create(input, 'admin-1'),
@@ -61,7 +71,10 @@ describe('McpClientService.create', () => {
     const { service } = setup();
 
     await expect(
-      service.create({ name: 'X', redirectUri }, 'admin-1')
+      service.create(
+        { name: 'X', redirectUri, maxAccess: McpAccess.read },
+        'admin-1'
+      )
     ).rejects.toThrow(InvalidRedirectUriError);
   });
 
@@ -71,7 +84,10 @@ describe('McpClientService.create', () => {
       const { service } = setup();
 
       await expect(
-        service.create({ name: 'X', redirectUri }, 'admin-1')
+        service.create(
+          { name: 'X', redirectUri, maxAccess: McpAccess.read },
+          'admin-1'
+        )
       ).resolves.toBeDefined();
     }
   );
@@ -81,7 +97,11 @@ describe('McpClientService.revoke', () => {
   it('marks the client revoked and drops its grants and tokens at once', async () => {
     const { prisma, service } = setup();
     const { client } = await service.create(
-      { name: 'A', redirectUri: 'https://ai.example.com/cb' },
+      {
+        name: 'A',
+        redirectUri: 'https://ai.example.com/cb',
+        maxAccess: McpAccess.read,
+      },
       'admin-1'
     );
     await prisma.mcpOAuthArtifact.create({

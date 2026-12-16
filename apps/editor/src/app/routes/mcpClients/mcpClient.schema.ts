@@ -1,4 +1,11 @@
+import { McpAccess } from '@wepublish/editor/api';
 import { z } from 'zod/v4';
+
+const accessLevels = [
+  McpAccess.Read,
+  McpAccess.Write,
+  McpAccess.Dangerous,
+] as const;
 
 export const mcpClientSchema = z.object({
   name: z.string().min(1).meta({ label: 'mcpClients.panels.name' }),
@@ -11,4 +18,9 @@ export const mcpClientSchema = z.object({
       label: 'mcpClients.panels.redirectUri',
       helperText: 'mcpClients.panels.redirectUriHelp',
     }),
+  maxAccess: z.enum(accessLevels).default(McpAccess.Read).meta({
+    label: 'mcpClients.panels.maxAccess',
+    helperText: 'mcpClients.panels.maxAccessHelp',
+    optionLabelPrefix: 'mcpClients.access.',
+  }),
 });

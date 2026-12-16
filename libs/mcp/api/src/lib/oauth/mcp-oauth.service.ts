@@ -1,10 +1,11 @@
 import {
+  BadRequestException,
   ForbiddenException,
   Inject,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { PrismaClient } from '@prisma/client';
+import { McpAccess, PrismaClient } from '@prisma/client';
 import {
   AuthSession,
   AuthSessionType,
@@ -99,10 +100,16 @@ export class McpOAuthService {
       accountId: result.userId,
       clientId: String(details.params['client_id']),
     });
-    grant.addResourceScope(
-      this.config.resource,
-      this.grantable(result.scopes).join(' ')
+    const granted = this.grantable(result.scopes);
+    const rejected = this.grantable(splitScope(details.params['scope'])).filter(
+      scope => !granted.includes(scope)
     );
+
+    grant.addResourceScope(this.config.resource, granted.join(' '));
+
+    if (rejected.length) {
+      grant.rejectResourceScope(this.config.resource, rejected.join(' '));
+    }
 
     // no meaning of its own here, but the consent prompt asks for it once requested
     if (splitScope(details.params['scope']).includes('offline_access')) {
@@ -149,20 +156,33 @@ export class McpOAuthService {
         String(interaction.params['client_id'])
       ));
 
-    if (!interaction || !client) {
+    const row =
+      client &&
+      (await this.prisma.mcpClient.findUnique({
+        where: { clientId: client.clientId },
+      }));
+
+    if (!interaction || !client || !row) {
       return null;
     }
 
     return {
       clientName: client.metadata().client_name ?? client.clientId,
       instance: new URL(this.config.hostURL).host,
-      scopes: this.grantable(splitScope(interaction.params['scope'])),
+      scopes: this.grantable(
+        splitScope(interaction.params['scope']),
+        row.maxAccess
+      ),
       abortUrl: `${this.config.issuer}/interaction/${encodeURIComponent(uid)}/abort`,
     };
   }
 
   /** The user allowed the connection in the editor; returns where the browser goes next. */
-  async approve(uid: string, session: AuthSession | null | undefined) {
+  async approve(
+    uid: string,
+    session: AuthSession | null | undefined,
+    scopes: string[]
+  ) {
     if (
       session?.type !== AuthSessionType.User ||
       session.impersonatedBy ||
@@ -187,7 +207,15 @@ export class McpOAuthService {
       );
     }
 
-    return this.login.handoff(uid, session.user.id, request.scopes);
+    const granted = request.scopes.filter(scope => scopes.includes(scope));
+
+    if (!granted.length) {
+      throw new BadRequestException(
+        'Choose at least one of the rights the client asked for.'
+      );
+    }
+
+    return this.login.handoff(uid, session.user.id, granted);
   }
 
   /**
@@ -238,8 +266,8 @@ export class McpOAuthService {
   }
 
   /** The requested scopes this instance grants; mcp:read if none of them. */
-  private grantable(requested: string[]) {
-    const allowed = mcpScopes(this.config);
+  private grantable(requested: string[], maxAccess?: McpAccess) {
+    const allowed = mcpScopes(this.config, maxAccess);
     const scopes = requested.filter(scope => allowed.includes(scope));
 
     return scopes.length ? scopes : [MCP_READ_SCOPE];

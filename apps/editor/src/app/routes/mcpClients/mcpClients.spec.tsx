@@ -7,6 +7,7 @@ import {
   type McpClientsQuery,
   type RevokeMcpClientMutation,
   CreateMcpClientDocument,
+  McpAccess,
   McpClientsDocument,
   RevokeMcpClientDocument,
 } from '@wepublish/editor/api';
@@ -42,6 +43,7 @@ const openWebUi: FullMcpClientFragment = {
   name: 'Open WebUI',
   clientId: 'mcp_abc',
   redirectUri: 'https://chat.example.test/oauth/clients/mcp:wep/callback',
+  maxAccess: McpAccess.Write,
   createdAt: '2026-12-01T10:00:00.000Z',
   revokedAt: null,
 };
@@ -52,6 +54,7 @@ const retired: FullMcpClientFragment = {
   name: 'Old laptop',
   clientId: 'mcp_old',
   redirectUri: 'http://localhost:8080/callback',
+  maxAccess: McpAccess.Read,
   revokedAt: '2026-12-05T10:00:00.000Z',
 };
 
@@ -99,6 +102,7 @@ const createMock: MockLink.MockedResponse = {
           clientId: 'mcp_new',
           name: variables.name,
           redirectUri: variables.redirectUri,
+          maxAccess: variables.maxAccess,
         },
       },
     };
@@ -201,6 +205,10 @@ describe('McpClientList', () => {
       within(row as HTMLElement).getByText('mcpClients.overview.active')
     ).toBeInTheDocument();
 
+    expect(
+      within(row as HTMLElement).getByText('mcpClients.access.write')
+    ).toBeInTheDocument();
+
     const retiredRow = screen.getByText('Old laptop').closest('tr');
 
     expect(
@@ -267,6 +275,7 @@ describe('McpClientCreateRoute', () => {
     expect(created.mock.calls[0][0]).toStrictEqual({
       name: 'Newsroom chat',
       redirectUri: 'https://chat.example.test/oauth/clients/mcp:wep/callback',
+      maxAccess: 'read',
     });
 
     expect(
@@ -288,6 +297,37 @@ describe('McpClientCreateRoute', () => {
       within(drawer()).queryByTestId('saveButton')
     ).not.toBeInTheDocument();
     expect(currentPath()).toBe('/mcp-clients/create');
+  });
+
+  it('lets the admin decide how far the client may go at most', async () => {
+    const { user } = renderMcpClients('/mcp-clients/create');
+
+    await user.type(nameInput(), 'Newsroom chat');
+    await user.type(redirectUriInput(), 'https://chat.example.test/callback');
+    await user.click(
+      within(drawer()).getByRole('combobox', {
+        name: /mcpClients\.panels\.maxAccess/,
+      })
+    );
+
+    expect(
+      screen.getAllByRole('option').map(option => option.textContent)
+    ).toEqual([
+      'mcpClients.access.read',
+      'mcpClients.access.write',
+      'mcpClients.access.dangerous',
+    ]);
+
+    await user.click(
+      screen.getByRole('option', { name: 'mcpClients.access.dangerous' })
+    );
+    await user.click(within(drawer()).getByTestId('saveButton'));
+
+    await waitFor(() =>
+      expect(created).toHaveBeenCalledWith(
+        expect.objectContaining({ maxAccess: 'dangerous' })
+      )
+    );
   });
 
   it('shows the server refusing a redirect URI under that field', async () => {

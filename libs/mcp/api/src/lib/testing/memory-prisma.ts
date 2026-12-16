@@ -126,6 +126,7 @@ export const memoryPrisma = () => ({
     id: `client-row-${++ids}`,
     createdAt: new Date(),
     modifiedAt: new Date(),
+    maxAccess: 'read',
     revokedAt: null,
     createdById: null,
   })),
