@@ -1347,8 +1347,10 @@ model Subscription {
   monthlyAmount      Float
   autoRenew          Boolean
   startsAt           DateTime                  @db.Timestamptz(3)
-  /// Deprecated, no longer read or written: «Abo-Start» as a day. Replaced by
-  /// firstPrintIssue; dropped once every instance runs the new code.
+  /// Deprecated, no longer written: «Abo-Start» as a day. Replaced by
+  /// firstPrintIssue and read only while that is null (an instance still on
+  /// the old code stored it during a rollout); dropped once every instance
+  /// runs the new code.
   firstPrintIssueFrom DateTime?                @db.Date
   /// «Abo-Start»: the printed issue the subscription starts with, or with
   /// firstPrintIssueAfter the one it follows (the reader chose the upcoming
