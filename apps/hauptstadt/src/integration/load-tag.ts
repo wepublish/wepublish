@@ -1,6 +1,10 @@
 import { ApolloClient } from '@apollo/client';
 import { createServerFn } from '@tanstack/react-start';
-import { revalidateFor } from '@wepublish/utils/website';
+import {
+  prefetchPageForTag,
+  revalidateFor,
+  type WebsiteShell,
+} from '@wepublish/utils/website';
 import { runContentQueries } from '@wepublish/utils/website/tanstack/server';
 import {
   ArticleListDocument,
@@ -18,11 +22,14 @@ import {
 
 export const TAG_PAGE_TAKE = 25;
 
-// A null filter is getStaticProps' notFound; a failing api throws (revalidateFor), so the page cache keeps the last good page.
+// null is getStaticProps' notFound; a failing api throws (revalidateFor), so the page cache keeps the last good page.
 export const prefetchTagPage = async (
   client: ApolloClient,
   tag: string
-): Promise<TagArticleFilter | null> => {
+): Promise<{
+  articleFilter: TagArticleFilter;
+  pageForTag: Awaited<ReturnType<typeof prefetchPageForTag>>;
+} | null> => {
   const tagResult = await client.query({
     query: TagDocument,
     variables: { tag, type: TagType.Article },
@@ -62,26 +69,37 @@ export const prefetchTagPage = async (
 
   const articleFilter = tagArticleFilter(pageTag.id, rule, ruleTagIds);
 
-  await client.query({
-    query: ArticleListDocument,
-    variables: { take: TAG_PAGE_TAKE, skip: 0, filter: articleFilter },
-  });
+  // An editor chose a page to show instead of the tag's articles.
+  const pageForTag = await prefetchPageForTag(client, pageTag);
 
-  return articleFilter;
+  if (!pageForTag) {
+    await client.query({
+      query: ArticleListDocument,
+      variables: { take: TAG_PAGE_TAKE, skip: 0, filter: articleFilter },
+    });
+  }
+
+  return { articleFilter, pageForTag };
 };
 
 export const loadTag = createServerFn({ method: 'GET' })
   .validator((data: { tag: string }) => data)
   .handler(async ({ data: { tag } }) => {
     let articleFilter = null as TagArticleFilter | null;
+    let shell: WebsiteShell | undefined;
 
     const apollo = await runContentQueries(async client => {
-      articleFilter = await prefetchTagPage(client, tag);
+      const result = await prefetchTagPage(client, tag);
 
-      if (!articleFilter) {
+      if (!result) {
         return null;
       }
+
+      articleFilter = result.articleFilter;
+      shell = result.pageForTag?.shell;
+
+      return result.pageForTag?.page;
     });
 
-    return { apollo, articleFilter };
+    return { apollo, articleFilter, shell };
   });

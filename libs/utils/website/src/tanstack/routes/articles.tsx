@@ -98,13 +98,15 @@ export const tagRoute = () => ({
     params: { tag: string };
     deps: { page?: number };
   }) => {
-    const { apollo, found } = await loadTag({ data: { tag, page } });
+    const { apollo, found, shell } = await loadTag({ data: { tag, page } });
 
     mergeApolloCache(context.apolloClient, apollo);
 
     if (!found) {
       await bailOutNotFound(context);
     }
+
+    return { shell };
   },
   head: ({ match, params }: JsonLdHeadContext & { params: { tag: string } }) =>
     tagJsonLd(match.context, params),

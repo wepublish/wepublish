@@ -9090,6 +9090,11 @@ type Tag {
   description: RichText
   id: String!
   main: Boolean!
+
+  """
+  The published page tagged `p-<tag>`, shown at the url of the tag instead of its list of articles.
+  """
+  pageId: String
   tag: String
   type: TagType!
   url: String!

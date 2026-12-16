@@ -2,6 +2,7 @@ import { useQuery } from '@apollo/client/react';
 import { css } from '@emotion/react';
 import styled from '@emotion/styled';
 import { createFileRoute } from '@tanstack/react-router';
+import { PageContainer } from '@wepublish/page/website';
 import { TagTitleWrapper } from '@wepublish/tag/website';
 import {
   bailOutNotFound,
@@ -38,7 +39,7 @@ const StyledHauptstadtTagPage = styled(HauptstadtTagPage)`
 export const Route = createFileRoute('/a/tag/$tag')({
   validateSearch: pageSearchSchema,
   loader: async ({ context, params: { tag } }) => {
-    const { apollo, articleFilter } = await loadTag({ data: { tag } });
+    const { apollo, articleFilter, shell } = await loadTag({ data: { tag } });
 
     mergeApolloCache(context.apolloClient, apollo);
 
@@ -46,7 +47,7 @@ export const Route = createFileRoute('/a/tag/$tag')({
       return bailOutNotFound(context);
     }
 
-    return { articleFilter };
+    return { articleFilter, shell };
   },
   head: ({ match, params }) => ({
     ...tagJsonLd(match.context, params),
@@ -71,12 +72,25 @@ function HauptstadtTagPage({ className }: { className?: string }) {
     },
   });
 
+  const pageId = tagData.data?.tag?.pageId;
+
   const articles = useQuery(ArticleListDocument, {
+    skip: !!pageId,
     variables: {
       ...variables,
       filter: articleFilter,
     },
   });
+
+  // An editor chose a page to show instead of the tag's articles.
+  if (pageId) {
+    return (
+      <PageContainer
+        id={pageId}
+        className={className}
+      />
+    );
+  }
 
   return (
     <Tag

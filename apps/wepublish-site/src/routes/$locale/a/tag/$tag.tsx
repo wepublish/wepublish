@@ -1,5 +1,6 @@
 import { useQuery } from '@apollo/client/react';
 import { createFileRoute } from '@tanstack/react-router';
+import { PageContainer } from '@wepublish/page/website';
 import { usePageLocale } from '@wepublish/tenant/wepublish-site';
 import { tagRoute, useReplaceSearch } from '@wepublish/utils/website/tanstack';
 import {
@@ -44,8 +45,10 @@ function TagPage() {
     },
   });
 
+  const pageId = tagData.data?.tag?.pageId;
+
   const articles = useQuery(ArticleListDocument, {
-    skip: !tagData.data?.tag?.id,
+    skip: !tagData.data?.tag?.id || !!pageId,
     variables: {
       ...variables,
       filter: {
@@ -68,6 +71,11 @@ function TagPage() {
     }),
     [articles.data, articles.loading, articles.error, locale]
   );
+
+  // An editor chose a page to show instead of the tag's articles.
+  if (pageId) {
+    return <PageContainer id={pageId} />;
+  }
 
   return (
     <Tag

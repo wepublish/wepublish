@@ -10610,6 +10610,8 @@ export type Tag = {
   description?: Maybe<Scalars['RichText']['output']>;
   id: Scalars['String']['output'];
   main: Scalars['Boolean']['output'];
+  /** The published page tagged `p-<tag>`, shown at the url of the tag instead of its list of articles. */
+  pageId?: Maybe<Scalars['String']['output']>;
   tag?: Maybe<Scalars['String']['output']>;
   type: TagType;
   url: Scalars['String']['output'];

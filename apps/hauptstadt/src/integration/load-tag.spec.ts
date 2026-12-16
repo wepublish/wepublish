@@ -1,5 +1,9 @@
 import { ApolloClient, CombinedGraphQLErrors } from '@apollo/client';
-import { ArticleListDocument, TagDocument } from '@wepublish/website/api';
+import {
+  ArticleListDocument,
+  PageDocument,
+  TagDocument,
+} from '@wepublish/website/api';
 
 import { prefetchTagPage } from './load-tag';
 
@@ -55,6 +59,29 @@ describe('prefetchTagPage', () => {
 
     await expect(prefetchTagPage(client, 'klima')).resolves.not.toBeNull();
     expect(query).toHaveBeenCalledWith(
+      expect.objectContaining({ query: ArticleListDocument })
+    );
+  });
+
+  it('keeps the tag filter and prefetches the page chosen for the tag instead of its articles', async () => {
+    const { client, query } = clientReturning({
+      data: { tag: { id: 'tag-1', tag: 'klima', pageId: 'page-1' } },
+    });
+
+    const result = await prefetchTagPage(client, 'klima');
+
+    expect(result?.articleFilter).toEqual({ tags: ['tag-1'] });
+    expect(result?.pageForTag?.shell).toEqual({
+      showNavigation: true,
+      showFooter: true,
+    });
+    expect(query).toHaveBeenCalledWith(
+      expect.objectContaining({
+        query: PageDocument,
+        variables: { id: 'page-1' },
+      })
+    );
+    expect(query).not.toHaveBeenCalledWith(
       expect.objectContaining({ query: ArticleListDocument })
     );
   });

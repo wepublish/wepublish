@@ -32,13 +32,15 @@ export const Route = createFileRoute('/a/tag/$tag')({
     context: ApolloRouterContext;
     params: { tag: string };
   }) => {
-    const { apollo, found } = await loadEenewsTag({ data: { tag } });
+    const { apollo, found, shell } = await loadEenewsTag({ data: { tag } });
 
     mergeApolloCache(context.apolloClient, apollo);
 
     if (!found) {
       await bailOutNotFound(context);
     }
+
+    return { shell };
   },
   // No title here: EenewsTagPage renders TagSEO ("<tag> — ee-news.ch").
   // Only the JSON-LD, which the Head shim drops from TagSEO.

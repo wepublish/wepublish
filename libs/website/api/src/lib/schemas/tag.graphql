@@ -11,6 +11,7 @@ fragment FullTag on Tag {
 query Tag($tag: String!, $type: TagType!) {
   tag(tag: $tag, type: $type) {
     ...FullTag
+    pageId
   }
 }
 
