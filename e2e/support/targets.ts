@@ -265,7 +265,8 @@ function tanstackProdServer(
     name: target.app,
     command: [
       `pnpm nx build ${target.app} --skip-nx-cache`,
-      `node --import ${server}/instrument.server.mjs ${server}/index.mjs`,
+      // A bare `dist/...` is a package name to --import.
+      `node --import ./${server}/instrument.server.mjs ${server}/index.mjs`,
     ].join(' && '),
     url: target.websiteUrl,
     timeout: 600_000,
