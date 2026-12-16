@@ -77,7 +77,7 @@ beforeEach(() => {
       },
     },
     loading: false,
-    refetch: vi.fn(),
+    refetch: vi.fn().mockResolvedValue({}),
   });
   mockedUseMutation.mockReset();
   mockedUseMutation.mockImplementation(() => [vi.fn(), { loading: false }]);
@@ -168,6 +168,29 @@ describe('MemberPlanList', () => {
     expect(
       mockedUseQuery.mock.results.at(-1)?.value.refetch
     ).toHaveBeenCalled();
+  });
+
+  // A failed reload has nobody to report to: left alone it is an unhandled rejection.
+  it('takes care of a reload that fails too', async () => {
+    const handleFailure = vi.fn();
+    const refetch = vi.fn(() => ({ catch: handleFailure }));
+    mockedUseQuery.mockReturnValue({
+      data: {
+        memberPlans: {
+          nodes: [plan],
+          totalCount: 1,
+          pageInfo: { hasNextPage: false, hasPreviousPage: false },
+        },
+      },
+      loading: false,
+      refetch,
+    });
+    mockDelete(vi.fn().mockRejectedValue(new Error('Something went wrong')));
+    renderList();
+
+    await confirmDelete();
+
+    await waitFor(() => expect(handleFailure).toHaveBeenCalled());
   });
 
   it('removes the deleted plan from the list whatever its sort order', async () => {
