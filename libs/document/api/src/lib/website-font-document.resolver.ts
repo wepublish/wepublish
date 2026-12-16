@@ -1,11 +1,11 @@
 import { Parent, ResolveField, Resolver } from '@nestjs/graphql';
-import { PrismaClient } from '@prisma/client';
 import { WebsiteRemoteFont } from '@wepublish/settings/api';
 import { Document } from './document.model';
+import { DocumentDataloader } from './document.dataloader';
 
 @Resolver(() => WebsiteRemoteFont)
 export class WebsiteFontDocumentResolver {
-  constructor(private prisma: PrismaClient) {}
+  constructor(private documents: DocumentDataloader) {}
 
   @ResolveField(() => Document, { nullable: true })
   public async document(@Parent() font: WebsiteRemoteFont) {
@@ -13,6 +13,6 @@ export class WebsiteFontDocumentResolver {
       return null;
     }
 
-    return this.prisma.document.findUnique({ where: { id: font.documentId } });
+    return this.documents.load(font.documentId);
   }
 }
