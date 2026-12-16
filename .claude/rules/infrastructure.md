@@ -4,6 +4,7 @@ paths:
   - "Dockerfile"
   - "docker-compose.yml"
   - ".github/**"
+  - "tools/ci/**"
   - "apps/*/package.json"
   - "pnpm-workspace.yaml"
   - "helm/**"
@@ -26,6 +27,34 @@ paths:
 - **GitHub Actions** for all build, test, and deployment pipelines
 - Review environments deployed per PR
 - Docker images pushed to GitHub Container Registry (GHCR)
+- **Auto review** (`auto-review.yml`): Claude reviews a PR to `master` from a
+  branch in this repo once someone turns on auto-merge, and again on each push
+  while it stays on; earlier pushes cost no tokens. It keeps one comment up to
+  date, with a fix for each problem, and approves only if
+  [tools/ci/low-risk.js](../../tools/ci/low-risk.js) finds no sensitive path or
+  code **and** Claude calls the change low risk (looks, wording, translations,
+  or tests that lose no check) and fine. GitHub's auto-merge then merges. What
+  the script stops gets `/code-review` on Opus, bugs and security in one run,
+  with a "Look here first" list for the reviewer, and a lookup of the packages
+  the PR adds in GitHub's vulnerability database. The rest gets a short review
+  on Sonnet. [REVIEW.md](../../REVIEW.md) holds the review and security rules;
+  the job, `/code-review` and Claude Ship's Code Review all read `master`'s copy
+  only. Ship runs outside this repo, when someone comments `@claude review`; the
+  job waits for a Ship review that is running and counts it in the grade, but
+  does not need one. `claude.yml` ignores Ship's own comment commands on pull
+  requests. The
+  `code_review` step has `Bash` to read the change with `git show`, so keep its
+  `--permission-mode default` and `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`: the
+  action's own default lets Claude run other commands.
+  The grade (A+ to F) is computed from the worst problem's severity,
+  security included, and does not decide the approval. Approving needs the repo
+  variable `AUTO_APPROVE=true`. A run that does not approve dismisses the job's
+  earlier approvals, but only once it ends: keep the variable off unless branch
+  protection dismisses stale approvals, or an approval outlives the next push
+  until then. It runs on
+  `pull_request_target` from `master`'s copy: never check out or run the PR's
+  code there, and never give the `review` job write access. Specs:
+  `pnpm nx test ci-scripts`.
 
 ## Containerization
 
