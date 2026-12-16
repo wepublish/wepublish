@@ -362,3 +362,17 @@ privateKey or credential makes `formLeafPaths` throw until it says
 `secret: true` or `secret: false`; `apps/editor/src/app/routes/form-schemas.spec.ts`
 runs it over every `*.schema.ts` of the editor and its libs, so CI catches it
 before a form does.
+
+---
+
+### ⚠️ Editor specs run under the React Compiler: re-rendering the root reaches no memoised child
+
+`apps/editor/vitest.config.ts` sets `reactCompiler: true`. A spec that changes
+what a mocked `useQuery` returns and then calls RTL's `rerender()` re-renders
+only the root: the compiler memoised `<Child prop={sameObject}/>`, so the child
+whose `useQuery` should see the new answer never runs again. A mock written as a
+`use…` hook is compiled too, and memoises `store.get(document)` by `document`.
+
+Make the mock re-render its caller the way Apollo does: read the answer as the
+snapshot of `useSyncExternalStore` and notify inside `act()`. Pinned by
+`mailchimpSyncIntegrationForm.spec.tsx` (`useStoredAnswer`).

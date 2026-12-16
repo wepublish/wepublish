@@ -28,7 +28,12 @@ const FullWidth = styled.div`
 const fontInputs = (
   fonts: readonly WebsiteRemoteFontInput[]
 ): WebsiteRemoteFontInput[] =>
-  fonts.map(({ name, weight, style }) => ({ name, weight, style }));
+  fonts.map(({ name, weight, style, documentId }) => ({
+    name,
+    weight,
+    style,
+    ...(documentId && { documentId }),
+  }));
 
 export const WebsiteTheme = () => {
   const [websiteFonts, setWebsiteFonts] = useState<WebsiteRemoteFontInput[]>(
