@@ -24,13 +24,15 @@ type Env = Record<string, string | undefined>;
 export const MCP_READ_SCOPE = 'mcp:read';
 export const MCP_WRITE_SCOPE = 'mcp:write';
 
-export const isMcpEnabled = (env: Env) => env['MCP_ENABLED'] === 'true';
+export const isMcpEnabled = (env: Env) =>
+  ['', 'false'].includes(env['MCP_DISABLED']?.trim() ?? '') &&
+  ['HOST_URL', 'EDITOR_URL'].every(name => env[name]?.trim());
 
 const requiredURL = (env: Env, name: string) => {
   const value = env[name]?.trim();
 
   if (!value) {
-    throw new Error(`${name} must be set when MCP_ENABLED=true`);
+    throw new Error(`${name} must be set for /mcp`);
   }
 
   return new URL(value).toString().replace(/\/+$/, '');

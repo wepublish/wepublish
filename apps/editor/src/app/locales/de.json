@@ -6735,7 +6735,7 @@
         "title": "MCP-Clients",
         "info": "Anwendungen wie Open WebUI, die sich über MCP mit dieser Instanz verbinden dürfen. Jede Person meldet sich dabei mit ihrem eigenen Konto an und sieht nur, was sie auch im Editor sehen darf.",
         "create": "Client anlegen",
-        "disabled": "MCP ist auf dieser Instanz ausgeschaltet (MCP_ENABLED). Du kannst Clients anlegen, verbinden können sie sich aber erst, wenn MCP eingeschaltet ist.",
+        "disabled": "MCP ist auf dieser Instanz ausgeschaltet (MCP_DISABLED). Du kannst Clients anlegen, verbinden können sie sich aber erst, wenn MCP eingeschaltet ist.",
         "mcpUrl": "MCP-URL",
         "readOnly": "nur lesen",
         "writeEnabled": "lesen und schreiben",

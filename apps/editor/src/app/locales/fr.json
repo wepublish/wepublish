@@ -6735,7 +6735,7 @@
         "title": "Clients MCP",
         "info": "Applications comme Open WebUI qui peuvent se connecter à cette instance via MCP. Chaque personne se connecte avec son propre compte et ne voit que ce qu’elle peut voir dans l’éditeur.",
         "create": "Ajouter un client",
-        "disabled": "MCP est désactivé sur cette instance (MCP_ENABLED). Tu peux ajouter des clients, mais ils ne pourront se connecter qu’une fois MCP activé.",
+        "disabled": "MCP est désactivé sur cette instance (MCP_DISABLED). Tu peux ajouter des clients, mais ils ne pourront se connecter qu’une fois MCP activé.",
         "mcpUrl": "URL MCP",
         "readOnly": "lecture seule",
         "writeEnabled": "lecture et écriture",

@@ -7,14 +7,23 @@ const base = {
 
 describe('isMcpEnabled', () => {
   it.each([
-    [undefined, false],
-    ['', false],
-    ['false', false],
+    [undefined, true],
+    ['', true],
+    ['false', true],
+    ['true', false],
     ['1', false],
-    ['true', true],
-  ])('MCP_ENABLED=%s is %s', (value, expected) => {
-    expect(isMcpEnabled({ MCP_ENABLED: value })).toBe(expected);
+    ['yes', false],
+  ])('MCP_DISABLED=%s makes it %s', (value, expected) => {
+    expect(isMcpEnabled({ ...base, MCP_DISABLED: value })).toBe(expected);
   });
+
+  it.each(['HOST_URL', 'EDITOR_URL'])(
+    'stays off without %s, so the API still starts',
+    name => {
+      expect(isMcpEnabled({ ...base, [name]: undefined })).toBe(false);
+      expect(isMcpEnabled({ ...base, [name]: ' ' })).toBe(false);
+    }
+  );
 });
 
 describe('readMcpConfig', () => {
