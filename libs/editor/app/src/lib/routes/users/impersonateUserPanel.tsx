@@ -13,6 +13,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
+import { toSession, useUser } from '@wepublish/authentication/website/session';
 import {
   CreateWebsiteImpersonationDocument,
   CurrentSessionDocument,
@@ -22,7 +23,11 @@ import {
 import { FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { startEditorImpersonation, useReloadTo } from '../../impersonation';
+import {
+  startEditorImpersonation,
+  useCookiePath,
+  useReloadTo,
+} from '../../impersonation';
 import { startPreviewHandshake } from '../../openPreview';
 
 type Target = 'editor' | 'website';
@@ -51,6 +56,8 @@ export function ImpersonateUserPanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const reloadTo = useReloadTo();
+  const cookiePath = useCookiePath();
+  const { setToken } = useUser();
 
   if (
     !data?.currentSession.canImpersonate ||
@@ -76,13 +83,18 @@ export function ImpersonateUserPanel({
 
     try {
       const response = await impersonateUser({ variables: variables() });
-      const token = response.data?.impersonateUser.token;
+      const session = response.data?.impersonateUser;
 
-      if (!token) {
+      if (!session?.token) {
         throw new Error('No session');
       }
 
-      startEditorImpersonation(token, reloadTo);
+      await startEditorImpersonation(
+        toSession(session),
+        setToken,
+        reloadTo,
+        cookiePath
+      );
     } catch {
       setBusy(false);
       setError(t('impersonation.failed'));

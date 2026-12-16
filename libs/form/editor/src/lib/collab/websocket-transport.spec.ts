@@ -1,4 +1,5 @@
-import { LocalStorageKey } from '@wepublish/editor/api';
+import { EditorAuthTokenStorageKey } from '@wepublish/editor/api';
+import { deleteCookie, setCookie } from 'cookies-next';
 import * as decoding from 'lib0/decoding';
 import { Awareness } from 'y-protocols/awareness';
 import * as Y from 'yjs';
@@ -86,6 +87,17 @@ vi.mock('@wepublish/editor/api', async importActual => ({
   getSettings: () => ({ collabURL: 'wss://collab.example.org' }),
 }));
 
+const signIn = (token: string, storageKey = EditorAuthTokenStorageKey) =>
+  setCookie(
+    storageKey,
+    JSON.stringify({
+      __typename: 'SessionWithTokenWithoutUser',
+      token,
+      expiresAt: new Date('2030-01-01').toISOString(),
+      createdAt: new Date('2026-01-01').toISOString(),
+    })
+  );
+
 describe('websocketTransport', () => {
   const OriginalWebSocket = globalThis.WebSocket;
   const opened: { url: string; protocols: unknown }[] = [];
@@ -93,7 +105,8 @@ describe('websocketTransport', () => {
   beforeEach(() => {
     providers.length = 0;
     opened.length = 0;
-    localStorage.clear();
+    deleteCookie(EditorAuthTokenStorageKey);
+    deleteCookie('auth.token');
     globalThis.WebSocket = class {
       constructor(url: string, protocols?: unknown) {
         opened.push({ url, protocols });
@@ -110,8 +123,15 @@ describe('websocketTransport', () => {
     expect(providers).toHaveLength(0);
   });
 
+  it('does not connect with only the website session of the same host', () => {
+    signIn('reader-token', 'auth.token');
+
+    expect(websocketTransport('tag:1', new Y.Doc(), vi.fn())).toBeNull();
+    expect(providers).toHaveLength(0);
+  });
+
   it('joins the room and sends the current session token as a subprotocol', () => {
-    localStorage.setItem(LocalStorageKey.SessionToken, 'first');
+    signIn('first');
 
     const connection = websocketTransport('tag:1', new Y.Doc(), vi.fn());
     const [provider] = providers;
@@ -123,7 +143,7 @@ describe('websocketTransport', () => {
     });
     expect(connection?.awareness).toBe(provider?.awareness);
 
-    localStorage.setItem(LocalStorageKey.SessionToken, 'second');
+    signIn('second');
     new (provider?.options.WebSocketPolyfill ?? Object)('wss://x');
 
     expect(opened).toEqual([
@@ -132,7 +152,7 @@ describe('websocketTransport', () => {
   });
 
   it('reports a terminal close and destroys the provider', () => {
-    localStorage.setItem(LocalStorageKey.SessionToken, 'token');
+    signIn('token');
 
     const onUnavailable = vi.fn();
     const connection = websocketTransport('tag:1', new Y.Doc(), onUnavailable);
@@ -146,7 +166,7 @@ describe('websocketTransport', () => {
   });
 
   it('resolves synced only once the provider reports a completed sync', async () => {
-    localStorage.setItem(LocalStorageKey.SessionToken, 'token');
+    signIn('token');
 
     const connection = websocketTransport('tag:1', new Y.Doc(), vi.fn());
     const [provider] = providers;
@@ -165,7 +185,7 @@ describe('websocketTransport', () => {
   });
 
   it('sends only the local awareness state, never echoes of remote ones', () => {
-    localStorage.setItem(LocalStorageKey.SessionToken, 'token');
+    signIn('token');
 
     websocketTransport('tag:1', new Y.Doc(), vi.fn());
     const [provider] = providers;
@@ -188,7 +208,7 @@ describe('websocketTransport', () => {
 
   it('throttles local awareness updates and flushes the last one', () => {
     vi.useFakeTimers();
-    localStorage.setItem(LocalStorageKey.SessionToken, 'token');
+    signIn('token');
 
     const connection = websocketTransport('tag:1', new Y.Doc(), vi.fn());
     const [provider] = providers;
@@ -222,7 +242,7 @@ describe('websocketTransport', () => {
   });
 
   it('does not send while disconnected', () => {
-    localStorage.setItem(LocalStorageKey.SessionToken, 'token');
+    signIn('token');
 
     websocketTransport('tag:1', new Y.Doc(), vi.fn());
     const [provider] = providers;

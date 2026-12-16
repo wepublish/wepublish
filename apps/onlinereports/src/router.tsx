@@ -5,6 +5,7 @@ import {
   ErrorPage,
   FourOhFourPage,
 } from '@wepublish/utils/website/tanstack';
+import { editorRewrite } from '@wepublish/utils/website/tanstack/editor-host';
 import { registerSentryClient } from '@wepublish/utils/website/tanstack/sentry/client';
 
 import { routeTree } from './routeTree.gen';
@@ -15,6 +16,7 @@ export function getRouter() {
 
   const router = createRouter({
     routeTree,
+    rewrite: editorRewrite,
     defaultPreload: 'render',
     // As long as Next kept getStaticProps JSON: a finite window re-runs loaders and blanks the article.
     defaultPreloadStaleTime: Infinity,

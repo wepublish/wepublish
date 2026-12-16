@@ -26,6 +26,7 @@ describe('getRouter', () => {
     ['/profile', '/profile/'],
     ['/profile/gift-codes', '/profile/gift-codes'],
     ['/login', '/login'],
+    ['/editor/discountCodes', '/editor/$'],
   ])('still matches %s', (pathname, routeId) => {
     expect(foundRouteId(pathname)).toBe(routeId);
   });

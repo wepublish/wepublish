@@ -8,6 +8,7 @@ import {
   createMiddleware,
   createStart,
 } from '@tanstack/react-start';
+import { isEditorRequest } from '@wepublish/utils/website/tanstack/editor-host';
 
 import articleRedirects from './redirects/article-redirects.generated.json';
 import { resolveLegacyRedirect } from './redirects/legacy-redirect';
@@ -97,6 +98,10 @@ const legacyRedirectFor = createIsomorphicFn()
 
 const legacyRedirects = createMiddleware({ type: 'request' }).server(
   async ({ next, request }) => {
+    if (isEditorRequest(request)) {
+      return next();
+    }
+
     const { pathname } = new URL(request.url);
     const destination = legacyRedirectFor(pathname);
 

@@ -17,7 +17,8 @@ export const withoutLocale = (pathname: string) =>
   pathname.replace(LOCALE_PREFIX, '') || '/';
 
 // What the matcher of proxy.ts left out, below the locale prefix.
-const NOT_PROXIED = /^\/(api|_next|_serverFn|favicon\.ico|deployed_version)|\./;
+const NOT_PROXIED =
+  /^\/(api|_next|_serverFn|editor(?=\/|$)|favicon\.ico|deployed_version)|\./;
 
 const isDocumentRequest = (headers: Headers) =>
   headers.get('sec-fetch-dest') === 'document' ||

@@ -6,10 +6,12 @@ import {
 } from '@wepublish/website/api';
 import {
   AuthTokenStorageKey,
+  deleteSessionCookie,
   isFramed,
   SessionTokenContext,
-} from '@wepublish/authentication/website';
-import { deleteCookie, getCookie, setCookie } from 'cookies-next';
+  writeSessionCookie,
+} from '@wepublish/authentication/website/session';
+import { getCookie } from 'cookies-next';
 import {
   memo,
   PropsWithChildren,
@@ -21,8 +23,15 @@ import {
 export const SessionProvider = memo<
   PropsWithChildren<{
     sessionToken: FullSessionWithTokenWithoutUserFragment | null;
+    storageKey?: string;
+    cookiePath?: string;
   }>
->(function SessionProvider({ sessionToken, children }) {
+>(function SessionProvider({
+  sessionToken,
+  storageKey = AuthTokenStorageKey,
+  cookiePath = '/',
+  children,
+}) {
   const [token, setToken] = useState<typeof sessionToken>(sessionToken);
   const [user, setUser] = useState<FullSensitiveDataUserFragment | null>(null);
 
@@ -33,9 +42,9 @@ export const SessionProvider = memo<
   const clearSession = useCallback(() => {
     setToken(null);
     setUser(null);
-    sessionStorage.removeItem(AuthTokenStorageKey);
-    deleteCookie(AuthTokenStorageKey);
-  }, []);
+    sessionStorage.removeItem(storageKey);
+    deleteSessionCookie(storageKey, cookiePath);
+  }, [storageKey, cookiePath]);
 
   const fetchMe = useCallback(async () => {
     try {
@@ -62,26 +71,22 @@ export const SessionProvider = memo<
         // authLink falls back to. Top-level pages stay cookie-only, so a logout
         // in one tab still ends the session in all of them.
         if (isFramed()) {
-          sessionStorage.setItem(AuthTokenStorageKey, JSON.stringify(newToken));
+          sessionStorage.setItem(storageKey, JSON.stringify(newToken));
         }
 
-        await setCookie(AuthTokenStorageKey, JSON.stringify(newToken), {
-          expires: new Date(newToken.expiresAt),
-          sameSite: 'strict',
-          secure: process.env.NODE_ENV === 'production',
-        });
+        await writeSessionCookie(newToken, storageKey, cookiePath);
         fetchMe();
       } else {
         clearSession();
       }
     },
-    [fetchMe, clearSession]
+    [fetchMe, clearSession, storageKey, cookiePath]
   );
 
   useEffect(() => {
     const stored =
-      getCookie(AuthTokenStorageKey)?.toString() ??
-      (isFramed() ? sessionStorage.getItem(AuthTokenStorageKey) : null);
+      getCookie(storageKey)?.toString() ??
+      (isFramed() ? sessionStorage.getItem(storageKey) : null);
     const sToken =
       sessionToken ? sessionToken
       : stored ? (JSON.parse(stored) as FullSessionWithTokenWithoutUserFragment)

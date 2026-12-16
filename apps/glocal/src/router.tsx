@@ -5,6 +5,7 @@ import {
   ErrorPage,
   FourOhFourPage,
 } from '@wepublish/utils/website/tanstack';
+import { editorRewrite } from '@wepublish/utils/website/tanstack/editor-host';
 import { registerSentryClient } from '@wepublish/utils/website/tanstack/sentry/client';
 
 import { routeTree } from './routeTree.gen';
@@ -19,6 +20,7 @@ export function getRouter() {
 
   const router = createRouter({
     routeTree,
+    rewrite: editorRewrite,
     // `next/link` prefetched when a link entered the viewport, which is what
     // kept its navigations instant. 'intent' (hover/focus) misses touch and
     // keyboard entirely, and Start forces `autoCodeSplitting`, so a route

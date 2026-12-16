@@ -9,6 +9,11 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig, loadEnv, Plugin } from 'vite';
 import tsconfigPaths from 'vite-tsconfig-paths';
 
+import {
+  EDITOR_RUNTIME_ENV,
+  editorOwnReactIcons,
+} from '../../libs/utils/website/src/tanstack/vite/editor';
+
 const projectRoot = dirname(fileURLToPath(import.meta.url));
 const workspaceRoot = join(projectRoot, '../..');
 const projectName = basename(projectRoot);
@@ -73,6 +78,7 @@ const RUNTIME_ENV = [
   'SSR_FETCH_TIMEOUT_MS',
   'SENTRY_DSN',
   'WEBSITE_URL',
+  ...EDITOR_RUNTIME_ENV,
 ] as const;
 
 export default defineConfig(({ mode }) => {
@@ -160,6 +166,7 @@ export default defineConfig(({ mode }) => {
 
     plugins: [
       pageCacheCommonJs(),
+      editorOwnReactIcons(),
 
       tsconfigPaths({
         root: workspaceRoot,

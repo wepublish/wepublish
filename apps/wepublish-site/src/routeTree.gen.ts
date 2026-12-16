@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as SplatRouteImport } from './routes/$'
 import { Route as LocaleRouteRouteImport } from './routes/$locale/route'
 import { Route as AtomDotxmlRouteImport } from './routes/atom[.]xml'
+import { Route as EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesRouteRouteImport } from './../../../libs/editor/app/src/routes/route'
 import { Route as FeedDotjsonRouteImport } from './routes/feed[.]json'
 import { Route as LlmsDottxtRouteImport } from './routes/llms[.]txt'
 import { Route as RssDotxmlRouteImport } from './routes/rss[.]xml'
@@ -24,6 +25,7 @@ import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as ApiJsonFeedRouteImport } from './routes/api/json-feed'
 import { Route as ApiLlmsRouteImport } from './routes/api/llms'
 import { Route as ApiRssFeedRouteImport } from './routes/api/rss-feed'
+import { Route as EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesSplatRouteImport } from './../../../libs/editor/app/src/routes/$'
 import { Route as SitemapChunkRouteImport } from './routes/sitemap/$chunk'
 import { Route as LocaleAIndexRouteImport } from './routes/$locale/a/index'
 import { Route as LocaleASlugRouteImport } from './routes/$locale/a/$slug'
@@ -52,6 +54,14 @@ const AtomDotxmlRoute = AtomDotxmlRouteImport.update({
   path: '/atom.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesRouteRoute =
+  EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesRouteRouteImport.update(
+    {
+      id: '/editor',
+      path: '/editor',
+      getParentRoute: () => rootRouteImport,
+    } as any,
+  )
 const FeedDotjsonRoute = FeedDotjsonRouteImport.update({
   id: '/feed.json',
   path: '/feed.json',
@@ -112,6 +122,15 @@ const ApiRssFeedRoute = ApiRssFeedRouteImport.update({
   path: '/api/rss-feed',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesSplatRoute =
+  EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesSplatRouteImport.update(
+    {
+      id: '/$',
+      path: '/$',
+      getParentRoute: () =>
+        EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesRouteRoute,
+    } as any,
+  )
 const SitemapChunkRoute = SitemapChunkRouteImport.update({
   id: '/sitemap/$chunk',
   path: '/sitemap/$chunk',
@@ -175,6 +194,7 @@ const LocaleATagTagRoute = LocaleATagTagRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/$locale': typeof LocaleRouteRouteWithChildren
+  '/editor': typeof EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesRouteRouteWithChildren
   '/$': typeof SplatRoute
   '/atom.xml': typeof AtomDotxmlRoute
   '/feed.json': typeof FeedDotjsonRoute
@@ -188,6 +208,7 @@ export interface FileRoutesByFullPath {
   '/api/json-feed': typeof ApiJsonFeedRoute
   '/api/llms': typeof ApiLlmsRoute
   '/api/rss-feed': typeof ApiRssFeedRoute
+  '/editor/$': typeof EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesSplatRoute
   '/sitemap/$chunk': typeof SitemapChunkRoute
   '/$locale/': typeof LocaleIndexRoute
   '/$locale/a/$slug': typeof LocaleASlugRoute
@@ -203,6 +224,7 @@ export interface FileRoutesByFullPath {
   '/$locale/a/tag/$tag': typeof LocaleATagTagRoute
 }
 export interface FileRoutesByTo {
+  '/editor': typeof EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesRouteRouteWithChildren
   '/$': typeof SplatRoute
   '/atom.xml': typeof AtomDotxmlRoute
   '/feed.json': typeof FeedDotjsonRoute
@@ -216,6 +238,7 @@ export interface FileRoutesByTo {
   '/api/json-feed': typeof ApiJsonFeedRoute
   '/api/llms': typeof ApiLlmsRoute
   '/api/rss-feed': typeof ApiRssFeedRoute
+  '/editor/$': typeof EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesSplatRoute
   '/sitemap/$chunk': typeof SitemapChunkRoute
   '/$locale': typeof LocaleIndexRoute
   '/$locale/a/$slug': typeof LocaleASlugRoute
@@ -233,6 +256,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/$locale': typeof LocaleRouteRouteWithChildren
+  '/editor': typeof EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesRouteRouteWithChildren
   '/$': typeof SplatRoute
   '/atom.xml': typeof AtomDotxmlRoute
   '/feed.json': typeof FeedDotjsonRoute
@@ -246,6 +270,7 @@ export interface FileRoutesById {
   '/api/json-feed': typeof ApiJsonFeedRoute
   '/api/llms': typeof ApiLlmsRoute
   '/api/rss-feed': typeof ApiRssFeedRoute
+  '/editor/$': typeof EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesSplatRoute
   '/sitemap/$chunk': typeof SitemapChunkRoute
   '/$locale/': typeof LocaleIndexRoute
   '/$locale/a/$slug': typeof LocaleASlugRoute
@@ -264,6 +289,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/$locale'
+    | '/editor'
     | '/$'
     | '/atom.xml'
     | '/feed.json'
@@ -277,6 +303,7 @@ export interface FileRouteTypes {
     | '/api/json-feed'
     | '/api/llms'
     | '/api/rss-feed'
+    | '/editor/$'
     | '/sitemap/$chunk'
     | '/$locale/'
     | '/$locale/a/$slug'
@@ -292,6 +319,7 @@ export interface FileRouteTypes {
     | '/$locale/a/tag/$tag'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/editor'
     | '/$'
     | '/atom.xml'
     | '/feed.json'
@@ -305,6 +333,7 @@ export interface FileRouteTypes {
     | '/api/json-feed'
     | '/api/llms'
     | '/api/rss-feed'
+    | '/editor/$'
     | '/sitemap/$chunk'
     | '/$locale'
     | '/$locale/a/$slug'
@@ -321,6 +350,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/$locale'
+    | '/editor'
     | '/$'
     | '/atom.xml'
     | '/feed.json'
@@ -334,6 +364,7 @@ export interface FileRouteTypes {
     | '/api/json-feed'
     | '/api/llms'
     | '/api/rss-feed'
+    | '/editor/$'
     | '/sitemap/$chunk'
     | '/$locale/'
     | '/$locale/a/$slug'
@@ -351,6 +382,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   LocaleRouteRoute: typeof LocaleRouteRouteWithChildren
+  EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesRouteRoute: typeof EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesRouteRouteWithChildren
   SplatRoute: typeof SplatRoute
   AtomDotxmlRoute: typeof AtomDotxmlRoute
   FeedDotjsonRoute: typeof FeedDotjsonRoute
@@ -388,6 +420,13 @@ declare module '@tanstack/react-router' {
       path: '/atom.xml'
       fullPath: '/atom.xml'
       preLoaderRoute: typeof AtomDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/editor': {
+      id: '/editor'
+      path: '/editor'
+      fullPath: '/editor'
+      preLoaderRoute: typeof EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/feed.json': {
@@ -473,6 +512,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/rss-feed'
       preLoaderRoute: typeof ApiRssFeedRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/editor/$': {
+      id: '/editor/$'
+      path: '/$'
+      fullPath: '/editor/$'
+      preLoaderRoute: typeof EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesSplatRouteImport
+      parentRoute: typeof EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesRouteRoute
     }
     '/sitemap/$chunk': {
       id: '/sitemap/$chunk'
@@ -595,8 +641,25 @@ const LocaleRouteRouteWithChildren = LocaleRouteRoute._addFileChildren(
   LocaleRouteRouteChildren,
 )
 
+interface EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesRouteRouteChildren {
+  EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesSplatRoute: typeof EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesSplatRoute
+}
+
+const EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesRouteRouteChildren: EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesRouteRouteChildren =
+  {
+    EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesSplatRoute:
+      EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesSplatRoute,
+  }
+
+const EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesRouteRouteWithChildren =
+  EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesRouteRoute._addFileChildren(
+    EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesRouteRouteChildren,
+  )
+
 const rootRouteChildren: RootRouteChildren = {
   LocaleRouteRoute: LocaleRouteRouteWithChildren,
+  EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesRouteRoute:
+    EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesRouteRouteWithChildren,
   SplatRoute: SplatRoute,
   AtomDotxmlRoute: AtomDotxmlRoute,
   FeedDotjsonRoute: FeedDotjsonRoute,

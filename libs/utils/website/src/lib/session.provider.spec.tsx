@@ -10,10 +10,20 @@ import {
   MeDocument,
   SessionWithTokenWithoutUser,
 } from '@wepublish/website/api';
-import { deleteCookie, getCookie } from 'cookies-next';
+import { deleteCookie, getCookie, setCookie } from 'cookies-next';
 import { ContextType, useContext } from 'react';
 
 import { SessionProvider } from './session.provider';
+
+vi.mock('cookies-next', async importOriginal => {
+  const actual = await importOriginal<typeof import('cookies-next')>();
+
+  return {
+    ...actual,
+    setCookie: vi.fn(actual.setCookie),
+    deleteCookie: vi.fn(actual.deleteCookie),
+  };
+});
 
 const session: SessionWithTokenWithoutUser = {
   token: 'session-token',
@@ -49,14 +59,24 @@ const meMock: MockedResponse = {
   maxUsageCount: Number.POSITIVE_INFINITY,
 };
 
-const renderProvider = (mocks: MockedResponse[] = [meMock]) =>
+const renderProvider = (
+  mocks: MockedResponse[] = [meMock],
+  storageKey?: string,
+  cookiePath?: string
+) =>
   render(
     <MockedProvider mocks={mocks}>
-      <SessionProvider sessionToken={null}>
+      <SessionProvider
+        sessionToken={null}
+        storageKey={storageKey}
+        cookiePath={cookiePath}
+      >
         <Consumer />
       </SessionProvider>
     </MockedProvider>
   );
+
+const otherKey = 'auth.other-token';
 
 const setToken = (token: SessionWithTokenWithoutUser | null) =>
   act(async () => {
@@ -68,6 +88,7 @@ describe('SessionProvider', () => {
     setParent(window);
     sessionStorage.clear();
     deleteCookie(AuthTokenStorageKey);
+    deleteCookie(otherKey);
     meRequests.count = 0;
   });
 
@@ -162,6 +183,74 @@ describe('SessionProvider', () => {
       await act(async () => undefined);
 
       expect(context?.[1]).toBe(true);
+      expect(getCookie(AuthTokenStorageKey)).toBe(JSON.stringify(session));
+    });
+  });
+
+  describe('with its own storage key', () => {
+    it('keeps the session under that key and leaves the default one alone', async () => {
+      renderProvider([meMock], otherKey);
+      await setToken(session);
+
+      expect(getCookie(otherKey)).toBe(JSON.stringify(session));
+      expect(getCookie(AuthTokenStorageKey)).toBeUndefined();
+    });
+
+    it('restores the session from that key only', async () => {
+      setCookie(AuthTokenStorageKey, JSON.stringify(session));
+
+      renderProvider([meMock], otherKey);
+      await act(async () => undefined);
+
+      expect(context?.[1]).toBe(false);
+    });
+
+    it('restores the session stored under that key', async () => {
+      setCookie(otherKey, JSON.stringify(session));
+
+      renderProvider([meMock], otherKey);
+
+      await waitFor(() => expect(context?.[1]).toBe(true));
+    });
+
+    it('keeps the website cookie on every path', async () => {
+      renderProvider();
+      await setToken(session);
+      await setToken(null);
+
+      expect(setCookie).toHaveBeenCalledWith(
+        AuthTokenStorageKey,
+        JSON.stringify(session),
+        expect.objectContaining({ path: '/' })
+      );
+      expect(deleteCookie).toHaveBeenCalledWith(AuthTokenStorageKey, {
+        path: '/',
+      });
+    });
+
+    // The editor under /editor: website pages and their scripts never get its admin session.
+    it('keeps the cookie below the path it is given', async () => {
+      renderProvider([meMock], otherKey, '/editor');
+      await setToken(session);
+      await setToken(null);
+
+      expect(setCookie).toHaveBeenCalledWith(
+        otherKey,
+        JSON.stringify(session),
+        expect.objectContaining({ path: '/editor' })
+      );
+      expect(deleteCookie).toHaveBeenCalledWith(otherKey, { path: '/editor' });
+    });
+
+    it('removes only that key on logout', async () => {
+      setCookie(AuthTokenStorageKey, JSON.stringify(session));
+      setParent({});
+      renderProvider([meMock], otherKey);
+      await setToken(session);
+      await setToken(null);
+
+      expect(getCookie(otherKey)).toBeUndefined();
+      expect(sessionStorage.getItem(otherKey)).toBeNull();
       expect(getCookie(AuthTokenStorageKey)).toBe(JSON.stringify(session));
     });
   });

@@ -1,16 +1,9 @@
 import { ApolloLink, DefaultContext } from '@apollo/client';
-import { AuthTokenStorageKey } from '@wepublish/authentication/website';
-import { getCookie } from 'cookies-next';
+import { readSessionToken } from '@wepublish/authentication/website';
 import { from, mergeMap, Observable } from 'rxjs';
 
 export const authLink = new ApolloLink((operation, forward) => {
-  const { token: cookieToken } = JSON.parse(
-    getCookie(AuthTokenStorageKey)?.toString() ?? '{}'
-  );
-  const { token: sessionStorageToken } = JSON.parse(
-    sessionStorage.getItem(AuthTokenStorageKey) ?? '{}'
-  );
-  const token = cookieToken ?? sessionStorageToken;
+  const token = readSessionToken();
 
   operation.setContext((context: DefaultContext) => ({
     ...context,

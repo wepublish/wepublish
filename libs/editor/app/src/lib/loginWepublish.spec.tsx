@@ -11,6 +11,9 @@ import {
 const navigate = vi.fn();
 const authenticate = vi.fn();
 const authDispatch = vi.fn();
+const { setToken } = vi.hoisted(() => ({
+  setToken: vi.fn(async () => undefined),
+}));
 vi.mock('react-router-dom', () => ({
   useNavigate: () => navigate,
   Link: ({ to, children }: { to: string; children: React.ReactNode }) => (
@@ -22,8 +25,14 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
 
+vi.mock('@wepublish/authentication/website/session', async importActual => ({
+  ...(await importActual<
+    typeof import('@wepublish/authentication/website/session')
+  >()),
+  useUser: () => ({ setToken }),
+}));
+
 vi.mock('@wepublish/editor/api', () => ({
-  LocalStorageKey: { SessionToken: 'sessionToken' },
   CreateSessionWithWepublishLoginDocument:
     'CreateSessionWithWepublishLoginDocument',
 }));
@@ -59,6 +68,8 @@ const session = (overrides: Record<string, unknown> = {}) => ({
   data: {
     createSessionWithWepublishLogin: {
       token: 'session-token',
+      expiresAt: '2030-01-01T00:00:00.000Z',
+      createdAt: '2026-01-01T00:00:00.000Z',
       user: {
         email: 'jane@wepublish.ch',
         roles: [{ permissions: [{ id: 'CAN_LOGIN_EDITOR' }] }],
@@ -71,7 +82,6 @@ const session = (overrides: Record<string, unknown> = {}) => ({
 describe('LoginWepublish', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    localStorage.clear();
     (takeCapturedWepublishLoginResult as Mock).mockReturnValue({
       code: 'the-code',
       state: 'state-1',
@@ -94,7 +104,15 @@ describe('LoginWepublish', () => {
     expect(authenticate).toHaveBeenCalledWith({
       variables: { code: 'the-code', codeVerifier: 'the-verifier' },
     });
-    expect(localStorage.getItem('sessionToken')).toBe('session-token');
+    expect(setToken).toHaveBeenCalledWith({
+      __typename: 'SessionWithTokenWithoutUser',
+      token: 'session-token',
+      expiresAt: '2030-01-01T00:00:00.000Z',
+      createdAt: '2026-01-01T00:00:00.000Z',
+    });
+    expect(setToken.mock.invocationCallOrder[0]).toBeLessThan(
+      authDispatch.mock.invocationCallOrder[0]
+    );
     expect(authDispatch).toHaveBeenCalledWith({
       type: 'login',
       payload: {
@@ -131,7 +149,7 @@ describe('LoginWepublish', () => {
 
     await screen.findByText('login.wepublish.failed');
     expect(authenticate).not.toHaveBeenCalled();
-    expect(localStorage.getItem('sessionToken')).toBeNull();
+    expect(setToken).not.toHaveBeenCalled();
   });
 
   it('refuses an account that may not use the editor', async () => {
@@ -142,7 +160,7 @@ describe('LoginWepublish', () => {
     render(<LoginWepublish />);
 
     await screen.findByText('login.unauthorized');
-    expect(localStorage.getItem('sessionToken')).toBeNull();
+    expect(setToken).not.toHaveBeenCalled();
     expect(authDispatch).not.toHaveBeenCalled();
   });
 
@@ -161,7 +179,7 @@ describe('LoginWepublish', () => {
     render(<LoginWepublish />);
 
     await screen.findByText('login.wepublish.forbidden');
-    expect(localStorage.getItem('sessionToken')).toBeNull();
+    expect(setToken).not.toHaveBeenCalled();
   });
 
   it('says so when the api refuses the code', async () => {
@@ -170,6 +188,6 @@ describe('LoginWepublish', () => {
     render(<LoginWepublish />);
 
     await screen.findByText('login.wepublish.failed');
-    expect(localStorage.getItem('sessionToken')).toBeNull();
+    expect(setToken).not.toHaveBeenCalled();
   });
 });

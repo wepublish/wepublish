@@ -1,10 +1,11 @@
-import { createRouter } from '@tanstack/react-router';
+import { composeRewrites, createRouter } from '@tanstack/react-router';
 import {
   apolloRouterOptions,
   createRouterApolloClient,
   ErrorPage,
   FourOhFourPage,
 } from '@wepublish/utils/website/tanstack';
+import { editorRewrite } from '@wepublish/utils/website/tanstack/editor-host';
 import { registerSentryClient } from '@wepublish/utils/website/tanstack/sentry/client';
 
 import { localeRewrite } from './locale-rewrite';
@@ -15,7 +16,8 @@ export function getRouter() {
 
   const router = createRouter({
     routeTree,
-    rewrite: localeRewrite,
+    // Editor first: its input adds /editor on the editor host, which the locale rewrite then leaves alone.
+    rewrite: composeRewrites([editorRewrite, localeRewrite]),
     defaultPreload: 'render',
     // As long as Next kept getStaticProps JSON: a finite window re-runs loaders and blanks the article.
     defaultPreloadStaleTime: Infinity,

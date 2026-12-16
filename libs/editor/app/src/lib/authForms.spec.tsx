@@ -1,6 +1,7 @@
 import { CombinedGraphQLErrors } from '@apollo/client';
 import { createTheme, ThemeProvider } from '@mui/material';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { AuthDispatchContext } from '@wepublish/ui/editor';
 import { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
@@ -15,6 +16,29 @@ const resetPassword = vi.fn();
 const authenticateWithJwt = vi.fn();
 const enableTotp = vi.fn();
 const generateTotpSetup = vi.fn(async () => ({ data: undefined }));
+const authDispatch = vi.fn();
+
+const { setToken } = vi.hoisted(() => ({
+  setToken: vi.fn(async () => undefined),
+}));
+
+vi.mock('@wepublish/authentication/website/session', async importActual => ({
+  ...(await importActual<
+    typeof import('@wepublish/authentication/website/session')
+  >()),
+  useUser: () => ({ setToken }),
+  readSessionToken: () => 'session',
+}));
+
+const expiresAt = '2030-01-01T00:00:00.000Z';
+const createdAt = '2026-01-01T00:00:00.000Z';
+
+const storedSession = {
+  __typename: 'SessionWithTokenWithoutUser',
+  token: 'session',
+  expiresAt,
+  createdAt,
+};
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
@@ -57,12 +81,14 @@ const theme = createTheme({ cssVariables: true });
 const renderPage = (page: ReactNode, url = '/login', basename?: string) =>
   render(
     <ThemeProvider theme={theme}>
-      <MemoryRouter
-        basename={basename}
-        initialEntries={[url]}
-      >
-        {page}
-      </MemoryRouter>
+      <AuthDispatchContext.Provider value={authDispatch}>
+        <MemoryRouter
+          basename={basename}
+          initialEntries={[url]}
+        >
+          {page}
+        </MemoryRouter>
+      </AuthDispatchContext.Provider>
     </ThemeProvider>
   );
 
@@ -75,9 +101,64 @@ beforeEach(() => {
   resetPassword.mockReset();
   authenticateWithJwt.mockReset();
   enableTotp.mockReset();
+  authDispatch.mockReset();
+  setToken.mockClear();
 });
 
 describe('Login', () => {
+  it('stores the editor session before it signs in', async () => {
+    authenticate.mockResolvedValue({
+      data: {
+        createSession: {
+          token: 'session',
+          expiresAt,
+          createdAt,
+          totpEnabled: true,
+          user: {
+            email: 'editor@example.com',
+            totpExempt: false,
+            roles: [{ permissions: [{ id: 'CAN_LOGIN_EDITOR' }] }],
+          },
+        },
+      },
+    });
+    renderPage(<Login />);
+
+    type('login.email', 'editor@example.com');
+    type('login.password', 'x');
+    fireEvent.click(screen.getByRole('button', { name: 'login.login' }));
+
+    await waitFor(() => expect(authDispatch).toHaveBeenCalled());
+    expect(setToken).toHaveBeenCalledWith(storedSession);
+    expect(setToken.mock.invocationCallOrder[0]).toBeLessThan(
+      authDispatch.mock.invocationCallOrder[0]
+    );
+  });
+
+  it('stores no session for an account that may not use the editor', async () => {
+    authenticate.mockResolvedValue({
+      data: {
+        createSession: {
+          token: 'session',
+          expiresAt,
+          createdAt,
+          totpEnabled: true,
+          user: { email: 'reader@example.com', totpExempt: false, roles: [] },
+        },
+      },
+    });
+    renderPage(<Login />);
+
+    type('login.email', 'reader@example.com');
+    type('login.password', 'x');
+    fireEvent.click(screen.getByRole('button', { name: 'login.login' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'login.unauthorized'
+    );
+    expect(setToken).not.toHaveBeenCalled();
+  });
+
   it('has a page heading', () => {
     renderPage(<Login />);
 
@@ -136,6 +217,8 @@ describe('Login', () => {
       data: {
         createSession: {
           token: 'session',
+          expiresAt,
+          createdAt,
           totpEnabled: false,
           user: { email: 'someone@example.com', totpExempt: false, roles: [] },
         },
@@ -151,6 +234,7 @@ describe('Login', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'login.totp.setupError'
     );
+    expect(setToken).toHaveBeenCalledWith(storedSession);
     expect(screen.getByLabelText('login.totp.code')).not.toHaveAttribute(
       'aria-invalid',
       'true'
@@ -297,6 +381,8 @@ describe('LoginJwt', () => {
       data: {
         createSessionWithJWT: {
           token: 'session',
+          expiresAt,
+          createdAt,
           totpEnabled: false,
           user: { email: 'someone@example.com', totpExempt: false },
         },
@@ -317,6 +403,8 @@ describe('LoginJwt', () => {
     renderJwt();
 
     await screen.findByLabelText('login.totp.code');
+
+    expect(setToken).toHaveBeenCalledWith(storedSession);
 
     expect(
       screen.getByRole('heading', { level: 1, name: 'login.login' })

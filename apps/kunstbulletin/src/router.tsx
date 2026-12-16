@@ -5,6 +5,7 @@ import {
   ErrorPage,
   FourOhFourPage,
 } from '@wepublish/utils/website/tanstack';
+import { editorRewrite } from '@wepublish/utils/website/tanstack/editor-host';
 import { registerSentryClient } from '@wepublish/utils/website/tanstack/sentry/client';
 
 import { routeTree } from './routeTree.gen';
@@ -15,6 +16,7 @@ export function getRouter() {
 
   const router = createRouter({
     routeTree,
+    rewrite: editorRewrite,
     // Next matched case-sensitively; /PROFILE must not reach a no-store route outside the lowercase cache rules.
     caseSensitive: true,
     // Like `next/link`'s viewport prefetch; 'intent' leaves a blank Suspense fallback on touch.

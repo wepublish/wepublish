@@ -20,6 +20,13 @@ The editor code (routes, shell, i18n, theme) lives in `libs/editor/app`
 (`@wepublish/editor/app`); `apps/editor` only holds `src/main.tsx` and the
 Express host.
 
+**Every TanStack tenant serves the editor too**, from its own build: at
+`<website>/editor` and on its editor host (`EDITOR_URL`), client-rendered
+inside one TanStack route, with runtime settings from `window.PUBLIC_ENV`
+instead of the settings blob. The standalone `apps/editor` deployment keeps
+running until it is removed. Wiring and pitfalls:
+[tanstack-start-migration.md §6.30](../.claude/docs/tanstack-start-migration.md).
+
 **Collaborative forms.** Edit and singleton forms built with the form builder
 open a Y.js websocket (`y-websocket` client) to `collab` at
 `<COLLAB_URL>/v1/collab?room=<resource>[:<id>]`; `COLLAB_URL` is

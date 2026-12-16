@@ -44,6 +44,7 @@ import type {
 } from '../lib/page-cache/page-cache';
 import { createSharedStore } from '../lib/page-cache/shared-store';
 import { PAGE_CACHE_REVALIDATE } from './content-cache-control';
+import { isEditorRequest } from './editor-host';
 
 /** `page-cache.js` marks a stale entry by dating it to the epoch plus 1ms. */
 const STALE = 1;
@@ -187,6 +188,15 @@ const withoutWindow = (response: Response) => {
   return stripped;
 };
 
+const privateNoStore = (response: Response) => {
+  const copy = new Response(response.body, response);
+
+  copy.headers.set('cache-control', 'private, no-store');
+  copy.headers.delete(PAGE_CACHE_REVALIDATE);
+
+  return copy;
+};
+
 const toResponse = (value: PageCacheValue, stale: boolean) =>
   new Response(value.html ?? '', {
     status: value.status ?? 200,
@@ -296,6 +306,11 @@ export const createStartPageCache = (
     );
 
   return fetch => async (request, opts) => {
+    // The key has no host, so the editor host would get the website's pages; and nothing of the editor is public.
+    if (isEditorRequest(request)) {
+      return privateNoStore(await fetch(request, opts));
+    }
+
     if (!isDocumentRequest(request)) {
       return withoutWindow(await fetch(request, opts));
     }

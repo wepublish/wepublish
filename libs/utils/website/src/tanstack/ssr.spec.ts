@@ -55,6 +55,20 @@ describe('getPublicEnv', () => {
 
     expect(JSON.stringify(getPublicEnv())).not.toContain('cluster.local');
   });
+
+  it('ships what the editor reads at runtime to the browser', () => {
+    process.env.EDITOR_URL = 'https://editor-example.wepublish.cloud';
+    process.env.COLLAB_URL = 'wss://collab.example.ch';
+    process.env.WEP_ONE_URL = 'https://one.wepublish.ch';
+    process.env.IMG_MIN_SIZE_TO_COMPRESS = '10';
+
+    expect(getPublicEnv()).toMatchObject({
+      EDITOR_URL: 'https://editor-example.wepublish.cloud',
+      COLLAB_URL: 'wss://collab.example.ch',
+      WEP_ONE_URL: 'https://one.wepublish.ch',
+      IMG_MIN_SIZE_TO_COMPRESS: '10',
+    });
+  });
 });
 
 describe('withAcceptedSession', () => {

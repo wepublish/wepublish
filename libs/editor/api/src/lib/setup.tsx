@@ -10,6 +10,7 @@ import {
 } from '@apollo/client';
 import { ApolloProvider } from '@apollo/client/react';
 import { RemoveTypenameFromVariablesLink } from '@apollo/client/link/remove-typename';
+import { readSessionToken } from '@wepublish/authentication/website/session';
 import UploadHttpLink from 'apollo-upload-client/UploadHttpLink.mjs';
 
 import { ComponentType, createElement, memo } from 'react';
@@ -37,14 +38,15 @@ export interface ClientSettings {
   editorURL?: string;
 }
 
+export const EditorAuthTokenStorageKey = 'auth.editor-token';
+
 export enum LocalStorageKey {
-  SessionToken = 'sessionToken',
   ImageListLayout = 'imageListLayout',
   AudienceDashboardFilter = 'audienceDashboardFilter',
 }
 
 const authLink = new ApolloLink((operation, forward) => {
-  const token = localStorage.getItem(LocalStorageKey.SessionToken);
+  const token = readSessionToken(EditorAuthTokenStorageKey);
   const context = operation.getContext();
 
   operation.setContext({

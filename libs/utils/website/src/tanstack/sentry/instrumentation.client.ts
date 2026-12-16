@@ -1,3 +1,4 @@
+import type { Event, StreamedSpanJSON } from '@sentry/core';
 import type * as SentryTypes from '@sentry/tanstackstart-react';
 import {
   getBaseConfig,
@@ -6,6 +7,14 @@ import {
   getBrowserTracePropagationTargets,
   setCommonTags,
 } from '@wepublish/utils';
+
+import { isEditorPath } from '../editor-host';
+import {
+  scrubBreadcrumb,
+  scrubEvent,
+  scrubRecordingEvent,
+  scrubSpan,
+} from './scrub';
 
 export type RouterLike = Parameters<
   typeof SentryTypes.tanstackRouterBrowserTracingIntegration
@@ -22,11 +31,31 @@ export const registerSentryClient = async (router: RouterLike) => {
     return;
   }
 
+  const baseConfig = getBaseConfig();
+  const inEditor = () => isEditorPath(router.state.location.pathname);
+
+  // One client per document, so events from the mounted editor are told apart here.
+  const editorAware = <T extends Event>(event: T): T => {
+    if (inEditor()) {
+      event.tags = { ...event.tags, component: 'editor' };
+    }
+
+    return scrubEvent(event);
+  };
+
+  const editorAwareSpan = (span: StreamedSpanJSON) => {
+    if (inEditor()) {
+      span.attributes['component'] = 'editor';
+    }
+
+    return scrubSpan(baseConfig.beforeSendSpan(span));
+  };
+
   try {
     const Sentry = await import('@sentry/tanstackstart-react');
 
     Sentry.init({
-      ...getBaseConfig(),
+      ...baseConfig,
       tracePropagationTargets: getBrowserTracePropagationTargets(),
       denyUrls: getBrowserDenyUrls(),
       ignoreErrors: getBrowserIgnoreErrors(),
@@ -36,6 +65,7 @@ export const registerSentryClient = async (router: RouterLike) => {
           maskAllText: false,
           blockAllMedia: false,
           maskAllInputs: true,
+          beforeAddRecordingEvent: scrubRecordingEvent,
         }),
         Sentry.browserProfilingIntegration(),
         Sentry.graphqlClientIntegration({ endpoints: [/.*/] }),
@@ -45,6 +75,9 @@ export const registerSentryClient = async (router: RouterLike) => {
         process.env.APP_ENVIRONMENT === 'production' ? 0.1 : 1.0,
       replaysSessionSampleRate: 0.1,
       replaysOnErrorSampleRate: 1.0,
+      beforeSend: editorAware,
+      beforeSendSpan: editorAwareSpan,
+      beforeBreadcrumb: scrubBreadcrumb,
     });
 
     setCommonTags(Sentry, 'tanstack-client');

@@ -5,6 +5,7 @@ import {
   ErrorPage,
   FourOhFourPage,
 } from '@wepublish/utils/website/tanstack';
+import { editorRewrite } from '@wepublish/utils/website/tanstack/editor-host';
 import { registerSentryClient } from '@wepublish/utils/website/tanstack/sentry/client';
 
 import { routeTree } from './routeTree.gen';
@@ -20,6 +21,7 @@ export function getRouter() {
 
   const router = createRouter({
     routeTree,
+    rewrite: editorRewrite,
     // Next matched case-sensitively; /PROFILE must not render the profile with the content window.
     caseSensitive: true,
     // `next/link` prefetched when a link entered the viewport, which is what

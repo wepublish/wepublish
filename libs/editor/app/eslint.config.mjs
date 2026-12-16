@@ -1,4 +1,7 @@
-import baseConfig, { reactCompilerRules } from '../../../eslint.config.mjs';
+import baseConfig, {
+  reactCompilerRules,
+  restrictedImportPaths,
+} from '../../../eslint.config.mjs';
 import nx from '@nx/eslint-plugin';
 import eslintPluginI18next from 'eslint-plugin-i18next';
 import eslintPluginSimpleImportSort from 'eslint-plugin-simple-import-sort';
@@ -83,6 +86,18 @@ export default [
     files: ['**/*.ts', '**/*.tsx'],
     rules: {
       curly: ['error', 'all'],
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            ...restrictedImportPaths,
+            ...['@wepublish/utils/website', '@wepublish/authentication/website'].map(name => ({
+              name,
+              message: `Import from ${name}/session: the barrel puts the website into the standalone editor.`,
+            })),
+          ],
+        },
+      ],
     },
   },
   {

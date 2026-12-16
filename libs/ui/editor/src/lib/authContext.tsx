@@ -1,13 +1,18 @@
 import { useQuery } from '@apollo/client/react';
 import {
+  readSessionToken,
+  SessionTokenContext,
+} from '@wepublish/authentication/website/session';
+import {
+  EditorAuthTokenStorageKey,
   FullUserRoleFragment,
-  LocalStorageKey,
   MeDocument,
 } from '@wepublish/editor/api';
 import {
   createContext,
   Dispatch,
   ReactNode,
+  useContext,
   useEffect,
   useReducer,
 } from 'react';
@@ -71,6 +76,7 @@ export interface AuthProviderProps {
 }
 
 export function AuthProvider({ children }: AuthProviderProps) {
+  const hasToken = useContext(SessionTokenContext)?.[1] ?? false;
   const { data, loading, refetch, error } = useQuery(MeDocument);
   const [state, dispatch] = useReducer(authReducer, {});
 
@@ -97,7 +103,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
         type: AuthDispatchActionType.Login,
         payload: {
           email,
-          sessionToken: localStorage.getItem(LocalStorageKey.SessionToken)!,
+          sessionToken: readSessionToken(EditorAuthTokenStorageKey) ?? '',
           sessionRoles: roles,
         },
       });
@@ -107,6 +113,14 @@ export function AuthProvider({ children }: AuthProviderProps) {
       });
     }
   }, [data, error, loading]);
+
+  useEffect(() => {
+    if (!hasToken) {
+      dispatch({
+        type: AuthDispatchActionType.Logout,
+      });
+    }
+  }, [hasToken]);
 
   // only the very first load may hide the editor: a refetch flips `loading`
   // too, and unmounting the tree there would remount (and refetch) everything

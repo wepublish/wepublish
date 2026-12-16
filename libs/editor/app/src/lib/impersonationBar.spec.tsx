@@ -34,11 +34,19 @@ vi.mock('@wepublish/ui/editor', async () => {
   };
 });
 
-const { reloadTo } = vi.hoisted(() => ({ reloadTo: vi.fn() }));
+const { reloadTo, setToken } = vi.hoisted(() => ({
+  reloadTo: vi.fn(),
+  setToken: vi.fn(),
+}));
+
+vi.mock('@wepublish/authentication/website/session', () => ({
+  useUser: () => ({ setToken }),
+}));
 
 vi.mock('./impersonation', () => ({
   endEditorImpersonation: vi.fn(),
   useReloadTo: () => reloadTo,
+  useCookiePath: () => '/editor',
 }));
 
 const endImpersonation = vi.fn();
@@ -83,7 +91,11 @@ describe('ImpersonationBar', () => {
     fireEvent.click(screen.getByRole('button', { name: 'impersonation.end' }));
 
     await waitFor(() =>
-      expect(endEditorImpersonation).toHaveBeenCalledWith(reloadTo)
+      expect(endEditorImpersonation).toHaveBeenCalledWith(
+        setToken,
+        reloadTo,
+        '/editor'
+      )
     );
     expect(endImpersonation).toHaveBeenCalled();
   });

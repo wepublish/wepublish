@@ -14,6 +14,7 @@ import { Route as SplatRouteImport } from './routes/$'
 import { Route as SlugRouteImport } from './routes/$slug'
 import { Route as AtomDotxmlRouteImport } from './routes/atom[.]xml'
 import { Route as ConfirmEmailRouteImport } from './routes/confirm-email'
+import { Route as EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesRouteRouteImport } from './../../../libs/editor/app/src/routes/route'
 import { Route as FeedDotjsonRouteImport } from './routes/feed[.]json'
 import { Route as LlmsDottxtRouteImport } from './routes/llms[.]txt'
 import { Route as LoginRouteImport } from './routes/login'
@@ -28,6 +29,7 @@ import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as ApiJsonFeedRouteImport } from './routes/api/json-feed'
 import { Route as ApiRssFeedRouteImport } from './routes/api/rss-feed'
 import { Route as ApiSitemapRouteImport } from './routes/api/sitemap'
+import { Route as EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesSplatRouteImport } from './../../../libs/editor/app/src/routes/$'
 import { Route as IdIdRouteImport } from './routes/id/$id'
 import { Route as ProfileIndexRouteImport } from './routes/profile/index'
 import { Route as ProfileGiftCodesRouteImport } from './routes/profile/gift-codes'
@@ -65,6 +67,14 @@ const ConfirmEmailRoute = ConfirmEmailRouteImport.update({
   path: '/confirm-email',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesRouteRoute =
+  EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesRouteRouteImport.update(
+    {
+      id: '/editor',
+      path: '/editor',
+      getParentRoute: () => rootRouteImport,
+    } as any,
+  )
 const FeedDotjsonRoute = FeedDotjsonRouteImport.update({
   id: '/feed.json',
   path: '/feed.json',
@@ -135,6 +145,15 @@ const ApiSitemapRoute = ApiSitemapRouteImport.update({
   path: '/api/sitemap',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesSplatRoute =
+  EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesSplatRouteImport.update(
+    {
+      id: '/$',
+      path: '/$',
+      getParentRoute: () =>
+        EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesRouteRoute,
+    } as any,
+  )
 const IdIdRoute = IdIdRouteImport.update({
   id: '/id/$id',
   path: '/id/$id',
@@ -195,6 +214,7 @@ const ProfileSubscriptionDeactivatedRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/editor': typeof EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesRouteRouteWithChildren
   '/$': typeof SplatRoute
   '/$slug': typeof SlugRoute
   '/atom.xml': typeof AtomDotxmlRoute
@@ -213,6 +233,7 @@ export interface FileRoutesByFullPath {
   '/api/json-feed': typeof ApiJsonFeedRoute
   '/api/rss-feed': typeof ApiRssFeedRoute
   '/api/sitemap': typeof ApiSitemapRoute
+  '/editor/$': typeof EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesSplatRoute
   '/id/$id': typeof IdIdRoute
   '/profile/gift-codes': typeof ProfileGiftCodesRoute
   '/profile/rechnungen': typeof ProfileRechnungenRoute
@@ -227,6 +248,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/editor': typeof EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesRouteRouteWithChildren
   '/$': typeof SplatRoute
   '/$slug': typeof SlugRoute
   '/atom.xml': typeof AtomDotxmlRoute
@@ -245,6 +267,7 @@ export interface FileRoutesByTo {
   '/api/json-feed': typeof ApiJsonFeedRoute
   '/api/rss-feed': typeof ApiRssFeedRoute
   '/api/sitemap': typeof ApiSitemapRoute
+  '/editor/$': typeof EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesSplatRoute
   '/id/$id': typeof IdIdRoute
   '/profile/gift-codes': typeof ProfileGiftCodesRoute
   '/profile/rechnungen': typeof ProfileRechnungenRoute
@@ -260,6 +283,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/editor': typeof EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesRouteRouteWithChildren
   '/$': typeof SplatRoute
   '/$slug': typeof SlugRoute
   '/atom.xml': typeof AtomDotxmlRoute
@@ -278,6 +302,7 @@ export interface FileRoutesById {
   '/api/json-feed': typeof ApiJsonFeedRoute
   '/api/rss-feed': typeof ApiRssFeedRoute
   '/api/sitemap': typeof ApiSitemapRoute
+  '/editor/$': typeof EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesSplatRoute
   '/id/$id': typeof IdIdRoute
   '/profile/gift-codes': typeof ProfileGiftCodesRoute
   '/profile/rechnungen': typeof ProfileRechnungenRoute
@@ -294,6 +319,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/editor'
     | '/$'
     | '/$slug'
     | '/atom.xml'
@@ -312,6 +338,7 @@ export interface FileRouteTypes {
     | '/api/json-feed'
     | '/api/rss-feed'
     | '/api/sitemap'
+    | '/editor/$'
     | '/id/$id'
     | '/profile/gift-codes'
     | '/profile/rechnungen'
@@ -326,6 +353,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/editor'
     | '/$'
     | '/$slug'
     | '/atom.xml'
@@ -344,6 +372,7 @@ export interface FileRouteTypes {
     | '/api/json-feed'
     | '/api/rss-feed'
     | '/api/sitemap'
+    | '/editor/$'
     | '/id/$id'
     | '/profile/gift-codes'
     | '/profile/rechnungen'
@@ -358,6 +387,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/editor'
     | '/$'
     | '/$slug'
     | '/atom.xml'
@@ -376,6 +406,7 @@ export interface FileRouteTypes {
     | '/api/json-feed'
     | '/api/rss-feed'
     | '/api/sitemap'
+    | '/editor/$'
     | '/id/$id'
     | '/profile/gift-codes'
     | '/profile/rechnungen'
@@ -391,6 +422,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesRouteRoute: typeof EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesRouteRouteWithChildren
   SplatRoute: typeof SplatRoute
   SlugRoute: typeof SlugRoute
   AtomDotxmlRoute: typeof AtomDotxmlRoute
@@ -457,6 +489,13 @@ declare module '@tanstack/react-router' {
       path: '/confirm-email'
       fullPath: '/confirm-email'
       preLoaderRoute: typeof ConfirmEmailRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/editor': {
+      id: '/editor'
+      path: '/editor'
+      fullPath: '/editor'
+      preLoaderRoute: typeof EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/feed.json': {
@@ -557,6 +596,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiSitemapRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/editor/$': {
+      id: '/editor/$'
+      path: '/$'
+      fullPath: '/editor/$'
+      preLoaderRoute: typeof EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesSplatRouteImport
+      parentRoute: typeof EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesRouteRoute
+    }
     '/id/$id': {
       id: '/id/$id'
       path: '/id/$id'
@@ -637,8 +683,25 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesRouteRouteChildren {
+  EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesSplatRoute: typeof EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesSplatRoute
+}
+
+const EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesRouteRouteChildren: EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesRouteRouteChildren =
+  {
+    EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesSplatRoute:
+      EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesSplatRoute,
+  }
+
+const EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesRouteRouteWithChildren =
+  EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesRouteRoute._addFileChildren(
+    EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesRouteRouteChildren,
+  )
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesRouteRoute:
+    EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesRouteRouteWithChildren,
   SplatRoute: SplatRoute,
   SlugRoute: SlugRoute,
   AtomDotxmlRoute: AtomDotxmlRoute,

@@ -1,7 +1,18 @@
-import { LocalStorageKey } from '@wepublish/editor/api';
+import {
+  deleteSessionCookie,
+  readSession,
+  writeSessionCookie,
+} from '@wepublish/authentication/website/session';
+import { EditorAuthTokenStorageKey } from '@wepublish/editor/api';
+import type { FullSessionWithTokenWithoutUserFragment } from '@wepublish/website/api';
+import { getCookie } from 'cookies-next';
 import { useHref } from 'react-router-dom';
 
-export const IMPERSONATOR_SESSION_KEY = 'wepublish/impersonator-session';
+export const IMPERSONATOR_SESSION_KEY = 'auth.editor-impersonator';
+
+type SetToken = (
+  session: FullSessionWithTokenWithoutUserFragment | null
+) => Promise<void>;
 
 const reload = (url: string) => window.location.assign(url);
 
@@ -11,31 +22,50 @@ export function useReloadTo(assign: (url: string) => void = reload) {
   return (to: string) => assign(`${root.replace(/\/$/, '')}${to}`);
 }
 
-export function startEditorImpersonation(
-  token: string,
-  navigate: (to: string) => void
-) {
-  const supporter = localStorage.getItem(LocalStorageKey.SessionToken);
+// The editor's cookies stay below its base path, out of reach of the website's pages.
+export const useCookiePath = () => useHref('/');
 
-  if (supporter && !localStorage.getItem(IMPERSONATOR_SESSION_KEY)) {
-    localStorage.setItem(IMPERSONATOR_SESSION_KEY, supporter);
+const takeSupporterSession = (
+  cookiePath: string
+): FullSessionWithTokenWithoutUserFragment | null => {
+  try {
+    return readSession(IMPERSONATOR_SESSION_KEY);
+  } catch {
+    return null;
+  } finally {
+    deleteSessionCookie(IMPERSONATOR_SESSION_KEY, cookiePath);
+  }
+};
+
+export async function startEditorImpersonation(
+  session: FullSessionWithTokenWithoutUserFragment,
+  setToken: SetToken,
+  navigate: (to: string) => void,
+  cookiePath: string
+) {
+  const supporter = readSession(EditorAuthTokenStorageKey);
+
+  if (supporter && !getCookie(IMPERSONATOR_SESSION_KEY)) {
+    writeSessionCookie(supporter, IMPERSONATOR_SESSION_KEY, cookiePath);
   }
 
-  localStorage.setItem(LocalStorageKey.SessionToken, token);
+  await setToken(session);
   navigate('/');
 }
 
-export function endEditorImpersonation(navigate: (to: string) => void) {
-  const supporter = localStorage.getItem(IMPERSONATOR_SESSION_KEY);
-
-  localStorage.removeItem(IMPERSONATOR_SESSION_KEY);
+export async function endEditorImpersonation(
+  setToken: SetToken,
+  navigate: (to: string) => void,
+  cookiePath: string
+) {
+  const supporter = takeSupporterSession(cookiePath);
 
   if (supporter) {
-    localStorage.setItem(LocalStorageKey.SessionToken, supporter);
+    await setToken(supporter);
     navigate('/users');
     return;
   }
 
-  localStorage.removeItem(LocalStorageKey.SessionToken);
+  await setToken(null);
   navigate('/login');
 }

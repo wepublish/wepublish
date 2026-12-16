@@ -133,7 +133,7 @@ Order matters; several steps leave the repo un-typecheckable if done early.
    touching the app's `src/sitemap.ts`, or that file will not typecheck.
 8. Swap the app: delete `pages/`, `next.config.js`, `next-env.d.ts`,
    `instrumentation*.ts`; add `vite.config.mts`, `src/routes/**`, `src/start.ts`,
-   `src/server.ts`, `src/router.tsx`.
+   `src/server.ts`, `src/router.tsx`, and mount the editor (§6.30).
 9. Patch the stragglers the pre-flight finds (§6.1).
 10. Build, boot, `tools/tanstack-route-parity.mjs`.
 11. `node tools/tanstack-shell-parity.mjs <tenant>` — the route check proves
@@ -422,7 +422,8 @@ Found porting hauptstadt (2026-12):
 ### 6.26 A tenant with Next i18n (`locales` in `next.config.js`)
 
 TanStack has no locale routing. wepublish-site keeps every URL with the
-router's `rewrite` (`src/locale-rewrite.ts`): the input puts `/default` in
+router's `rewrite` (`src/locale-rewrite.ts`, composed after `editorRewrite`,
+which must run first — `src/router.spec.ts`): the input puts `/default` in
 front of a page path without `de`/`fr`, the output takes it off again, and
 every page route lives below a `src/routes/$locale/` layout whose
 `beforeLoad` 404s an unknown locale and hands `locale` to the loaders.
@@ -448,6 +449,54 @@ a UTF-8 decoder is valid UTF-8 afterwards (`apps/kunstbulletin/src/integration/r
 kunstbulletin's, glocal's and ponto's set is website-example's, byte for byte once
 mangled the same way, so that is where a clean copy comes from when production
 serves the broken one too.
+
+### 6.30 The editor at `/editor` and on the editor host
+
+Every TanStack tenant serves the admin editor (react-router inside one splat
+route until its pages become file routes). Per app, five pieces:
+
+- `src/routes/editor/__virtual.ts` mounts `libs/editor/app/src/routes`
+  (`route.tsx` + `$.tsx`) as a physical subtree. It must mount at exactly
+  `/editor`: the generator rewrites the `createFileRoute` literals in those
+  shared files.
+- `rewrite: editorRewrite` in `createRouter` (wepublish-site composes it, §6.26).
+- `<WebsiteOrEditor website={<App …>}>{children}</WebsiteOrEditor>` in
+  `__root.tsx`: under `/editor` no tenant theme, navbar, analytics or
+  `withJwtHandler`. Nothing editor-specific may be imported by `__root` or a
+  website route, or the editor lands in website chunks.
+- `vite.config.mts`: `...EDITOR_RUNTIME_ENV` in `RUNTIME_ENV` (`EDITOR_URL`,
+  `COLLAB_URL`, `WEP_ONE_URL`, `IMG_MIN_SIZE_TO_COMPRESS`, all also in
+  `getPublicEnv`) and `editorOwnReactIcons()`.
+- `if (isEditorRequest(request)) return next()` first in any redirect
+  middleware in `start.ts`, so no tenant rule ever redirects an editor path.
+
+The editor host is `EDITOR_URL` when it is a host root
+(`https://editor-x.wepublish.cloud`), port included, and always any host whose
+first label is `editor` or starts with `editor-`, so the old
+`editor-<app>.<tdl>` URLs keep serving the editor whatever `EDITOR_URL` says.
+`WEBSITE_URL` plays no part — the browser's falls back to the request host, so
+comparing against it made server and client disagree. There
+`editorRewrite` adds `/editor` on input and strips it on output. The route is
+`ssr: false`, `caseSensitive` (`/Editor` would get the tenant shell), sends
+`private, no-store` + `noindex`, and `withPageCache` forces `private, no-store`
+on every editor response (the router's own 307 for `/editor/…` on the editor
+host too) and never caches one.
+
+The editor session is the `auth.editor-token` cookie, written by the website
+`SessionProvider` with `storageKey` and `cookiePath` = the editor's base path
+(`/editor`, or `/` on the editor host), so website pages and their requests
+never carry it. A path is not a wall: a same-origin website script can still
+open `/editor` in a frame and read it. The editor host is the isolated option.
+
+**Load-bearing, though the build is green without them:**
+`editorOwnReactIcons()` gives editor imports of `react-icons/*` their own
+module, otherwise the shared module keeps every icon either side uses and each
+website page gains ~2 MB. The `import.meta.env.SSR ? () => null : lazy(…)` in
+`$.tsx` keeps the editor graph and its CJS deps (react-grid-layout & co.) out
+of `.output/server`. Pinned by `vite/editor.spec.ts` and
+`apps/website-example/src/router.spec.tsx`; proof is
+`docker/check-nitro-output.js` plus grepping the client entry chunk for an
+editor-only string.
 
 ### 6.27 Redirects answer differently from Next
 

@@ -54,8 +54,9 @@ in `libs/session/api/src/lib/wepublish-*.ts`, editor side in
   (`startPreviewHandshake`). Both sessions last an hour, carry
   `impersonatedBy` (the supporter's email) and `impersonationReason`, cannot
   impersonate themselves and are refused for inactive and We.Publish
-  accounts. The editor keeps the supporter's token under
-  `wepublish/impersonator-session` and shows `ImpersonationBar`; the website
+  accounts. The editor keeps the supporter's session in the
+  `auth.editor-impersonator` cookie (scoped to the editor's base path like
+  `auth.editor-token`, expiring with that session) and shows `ImpersonationBar`; the website
   shows its own bar from `withJwtHandler`. Every action in such a session
   carries `impersonatedBy` in the audit log.
 - An impersonation cannot outlive itself or leave access behind:

@@ -9,6 +9,7 @@ import {
   createStart,
 } from '@tanstack/react-start';
 import { referrerPolicyFor } from '@wepublish/utils/website/tanstack';
+import { isEditorRequest } from '@wepublish/utils/website/tanstack/editor-host';
 
 import { responseCacheControl } from './cache-rules';
 import { trailingSlashRedirect } from './integration/trailing-slash';
@@ -18,6 +19,10 @@ const SERVER_FUNCTION_BASE = '/_serverFn';
 // Next's own trailing-slash redirect: a 308 without cache-control, before any route runs.
 const trailingSlash = createMiddleware({ type: 'request' }).server(
   async ({ next, request }) => {
+    if (isEditorRequest(request)) {
+      return next();
+    }
+
     const location = trailingSlashRedirect(new URL(request.url));
 
     if (location) {
@@ -80,6 +85,12 @@ const sentryMiddleware = createIsomorphicFn()
 const sentry = sentryMiddleware();
 
 export const startInstance = createStart(() => ({
-  requestMiddleware: [...sentry.request, trailingSlash, cacheHeaders, referrerPolicy, csrf],
+  requestMiddleware: [
+    ...sentry.request,
+    trailingSlash,
+    cacheHeaders,
+    referrerPolicy,
+    csrf,
+  ],
   functionMiddleware: [...sentry.fn],
 }));

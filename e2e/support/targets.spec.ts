@@ -77,3 +77,62 @@ describe('TanStack Start tenants', () => {
     );
   });
 });
+
+describe('the local editor', () => {
+  it('lives under /editor of a TanStack tenant', () => {
+    expect(
+      resolveTarget({ E2E_APP: 'website-example' } as NodeJS.ProcessEnv)
+        .editorUrl
+    ).toBe('http://localhost:5200/editor');
+  });
+
+  it('follows an overridden website URL', () => {
+    expect(
+      resolveTarget({
+        E2E_APP: 'website-example',
+        BASE_URL: 'http://localhost:4299/',
+      } as NodeJS.ProcessEnv).editorUrl
+    ).toBe('http://localhost:4299/editor');
+  });
+
+  it('is served by the website, also when only the editor is selected', () => {
+    const target = resolveTarget({
+      E2E_APP: 'website-example',
+    } as NodeJS.ProcessEnv);
+    const servers = localDevServers(target, {
+      E2E_PROJECTS: 'editor',
+    } as NodeJS.ProcessEnv);
+
+    expect(servers.map(({ name }) => name)).toEqual([
+      'api-example',
+      'website-example',
+    ]);
+    expect(servers[0].env.EDITOR_URL).toBe('http://localhost:5200/editor');
+  });
+
+  it('starts nothing for an overridden editor URL', () => {
+    const target = resolveTarget({
+      E2E_APP: 'website-example',
+      E2E_EDITOR_URL: 'http://localhost:3999',
+    } as NodeJS.ProcessEnv);
+
+    expect(
+      localDevServers(target, {
+        E2E_PROJECTS: 'editor',
+        E2E_EDITOR_URL: 'http://localhost:3999',
+      } as NodeJS.ProcessEnv)
+    ).toEqual([]);
+  });
+
+  // reflekt is still Next.js and does not mount the editor.
+  it('is apps/editor for a Next tenant', () => {
+    const target = resolveTarget({ E2E_APP: 'reflekt' } as NodeJS.ProcessEnv);
+
+    expect(target.editorUrl).toBe('http://localhost:3010');
+    expect(
+      localDevServers(target, {
+        E2E_PROJECTS: 'editor',
+      } as NodeJS.ProcessEnv).map(({ name }) => name)
+    ).toEqual(['api-example', 'editor']);
+  });
+});

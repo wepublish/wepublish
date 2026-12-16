@@ -1,5 +1,6 @@
 import type { MockLink } from '@apollo/client/testing';
 import { screen, waitFor, within } from '@testing-library/react';
+import { SessionTokenContext } from '@wepublish/authentication/website/session';
 import {
   type CreateUserMutationVariables,
   type FullUserFragment,
@@ -69,9 +70,11 @@ const admin: AuthContextState = {
 
 function Admin({ children }: { children: ReactNode }) {
   return (
-    <AuthContext.Provider value={admin}>
-      <FeaturesProvider>{children}</FeaturesProvider>
-    </AuthContext.Provider>
+    <SessionTokenContext.Provider value={[null, true, async () => undefined]}>
+      <AuthContext.Provider value={admin}>
+        <FeaturesProvider>{children}</FeaturesProvider>
+      </AuthContext.Provider>
+    </SessionTokenContext.Provider>
   );
 }
 

@@ -29,6 +29,9 @@ describe('locale rewrite', () => {
     ['/de/sitemap.xml', '/de/sitemap.xml'],
     ['/de/api/health', '/de/api/health'],
     ['/apiary', '/default/apiary'],
+    ['/editor', '/editor'],
+    ['/editor/articles', '/editor/articles'],
+    ['/editorial', '/default/editorial'],
   ])('routes the address %s as %s', (address, path) => {
     expect(toInternalPath(address)).toBe(path);
     expect(rewrite('input', address)).toBe(path);
@@ -40,6 +43,7 @@ describe('locale rewrite', () => {
     ['/de', '/de'],
     ['/fr/start', '/fr/start'],
     ['/api/health', '/api/health'],
+    ['/editor/articles', '/editor/articles'],
   ])('links the route %s as %s', (path, address) => {
     expect(rewrite('output', path)).toBe(address);
   });

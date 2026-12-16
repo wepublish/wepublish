@@ -60,7 +60,9 @@ not stored, 0 authenticated API requests). Locally it works, because
 Reproduce with a host page on `127.0.0.1` around `localhost:4204`.
 
 A framed page therefore also writes the token to `sessionStorage`, which
-`authLink` falls back to. Making the cookie `SameSite=None` instead would loosen
+`authLink` falls back to. (The editor under `<website>/editor` is same-origin
+with its preview and keeps the cookie; on the editor host it is cross-site as
+before.) Making the cookie `SameSite=None` instead would loosen
 it for every page and is partitioned or blocked in some browsers. Writing
 `sessionStorage` for _top-level_ pages too breaks logout: it only clears the
 browser side, so a per-tab copy would keep other tabs logged in (and in preview

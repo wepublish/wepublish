@@ -1,5 +1,6 @@
 import { useMutation, useQuery } from '@apollo/client/react';
 import { Alert, Button } from '@mui/material';
+import { useUser } from '@wepublish/authentication/website/session';
 import {
   CurrentSessionDocument,
   EndImpersonationDocument,
@@ -8,7 +9,11 @@ import { AuthContext } from '@wepublish/ui/editor';
 import { useContext, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { endEditorImpersonation, useReloadTo } from './impersonation';
+import {
+  endEditorImpersonation,
+  useCookiePath,
+  useReloadTo,
+} from './impersonation';
 
 export function ImpersonationBar() {
   const { t } = useTranslation();
@@ -17,6 +22,8 @@ export function ImpersonationBar() {
   const [endImpersonation] = useMutation(EndImpersonationDocument);
   const [ending, setEnding] = useState(false);
   const reloadTo = useReloadTo();
+  const cookiePath = useCookiePath();
+  const { setToken } = useUser();
 
   const supporter = data?.currentSession.impersonatedBy;
 
@@ -27,7 +34,7 @@ export function ImpersonationBar() {
   const end = async () => {
     setEnding(true);
     await endImpersonation().catch(() => undefined);
-    endEditorImpersonation(reloadTo);
+    await endEditorImpersonation(setToken, reloadTo, cookiePath);
   };
 
   return (

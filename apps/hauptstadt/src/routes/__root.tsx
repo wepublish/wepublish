@@ -18,6 +18,7 @@ import {
   ApolloRouterContext,
   getRenderEmotionCache,
   prefetchShared,
+  WebsiteOrEditor,
   WepublishApolloProvider,
 } from '@wepublish/utils/website/tanstack';
 import { PublicEnv, WebsiteSettingsFragment } from '@wepublish/website/api';
@@ -145,7 +146,13 @@ function RootDocument({ children }: { children: ReactNode }) {
         <CacheProvider value={emotionCache}>
           <ThemeProvider theme={hauptstadtTheme}>
             <WepublishApolloProvider client={apolloClient}>
-              <App websiteSettings={websiteSettings}>{children}</App>
+              <WebsiteOrEditor
+                website={
+                  <App websiteSettings={websiteSettings}>{children}</App>
+                }
+              >
+                {children}
+              </WebsiteOrEditor>
             </WepublishApolloProvider>
           </ThemeProvider>
         </CacheProvider>
