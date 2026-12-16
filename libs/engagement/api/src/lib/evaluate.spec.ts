@@ -467,6 +467,28 @@ describe('resolvePrompts', () => {
     ).toEqual(['plans', 'anonymous', 'all-but-members', 'everyone']);
   });
 
+  // Master's primaryBanner showed "unsubscribed" before "logged in".
+  it('puts everyone but members before everyone but anonymous readers', () => {
+    const allButAnonymous = announcement({
+      id: 'all-but-anonymous',
+      createdAt: new Date('2025-01-01'),
+      excludedAudiences: [EngagementAudience.ANONYMOUS],
+    });
+    const allButMembers = announcement({
+      id: 'all-but-members',
+      createdAt: new Date('2024-01-01'),
+      excludedAudiences: [EngagementAudience.MEMBERS],
+    });
+
+    expect(
+      resolvePrompts({
+        rules: [allButAnonymous, allButMembers],
+        articleId: 'x',
+        now,
+      }).map(({ rule }) => rule.id)
+    ).toEqual(['all-but-members', 'all-but-anonymous']);
+  });
+
   it('puts rules for chosen pages before rules for every article', () => {
     const everywhere = announcement({
       id: 'everywhere',

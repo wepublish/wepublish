@@ -83,7 +83,12 @@ export const audienceSpecificity = ({
         : AUDIENCE_SPECIFICITY[audience]
       )
     )
-  : Number(excludedAudiences.length > 0);
+  : excludedAudiences.length ?
+    // Master's banners showed "unsubscribed" before "logged in".
+    excludedAudiences.includes(EngagementAudience.Members) ?
+      1.5
+    : 1
+  : 0;
 
 type Reader = 'anonymous' | 'registered' | 'member';
 

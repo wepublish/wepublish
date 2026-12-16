@@ -105,7 +105,6 @@ describe('findConflicts', () => {
     });
     const fromNewsletter = banner({
       audiences: [EngagementAudience.Utm],
-      audienceUtm: ['utm_medium=email'],
     });
 
     expect(
@@ -174,6 +173,19 @@ describe('findConflicts', () => {
 
     expect(byPriority.first).toBe(true);
     expect(byAge.first).toBe(false);
+  });
+
+  it('shows everyone but members before everyone but anonymous readers, like the API', () => {
+    const [conflict] = findConflicts(
+      banner({
+        id: 'new',
+        createdAt: '2026-06-01T00:00:00.000Z',
+        excludedAudiences: [EngagementAudience.Anonymous],
+      }),
+      [banner({ excludedAudiences: [EngagementAudience.Members] })]
+    );
+
+    expect(conflict.first).toBe(false);
   });
 
   const metered = (

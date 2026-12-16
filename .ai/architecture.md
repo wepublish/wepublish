@@ -63,7 +63,8 @@ A rule's readers are `audiences` (shown to, everyone when empty) minus
 `key=value` params; the website keeps the landing page's `utm_*` params in the
 session cookie `wep_utm` and sends them as `utm` — client-sent on purpose).
 `evaluate.ts` orders the prompts: `priority` (an editor "show this first"
-override), then the more specific rule (narrower audience, pages only), then
+override), then the more specific rule (narrower audience, pages only; "all
+but members" before "all but anonymous", as master's banners), then
 the newest; the website shows at most one per slot (banner, modal, in-article)
 in `resolve-engagement.ts`. The editor mirrors this order to show conflicts
 (`engagement-conflicts.ts`) — change both together. A `NEWSLETTER`

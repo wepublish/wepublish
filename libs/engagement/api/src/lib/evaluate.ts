@@ -165,7 +165,7 @@ export const AUDIENCE_SPECIFICITY: Record<EngagementAudience, number> = {
   UTM: 3,
 };
 
-/** Everyone 0, everyone but some 1, else its narrowest segment; chosen plans narrow members further. */
+/** Everyone 0, everyone but some 1 (but members 1.5), else its narrowest segment; chosen plans narrow members further. */
 export const audienceSpecificity = ({
   audiences,
   excludedAudiences,
@@ -185,7 +185,12 @@ export const audienceSpecificity = ({
         : AUDIENCE_SPECIFICITY[audience]
       )
     )
-  : Number(excludedAudiences.length > 0);
+  : excludedAudiences.length ?
+    // Master's banners showed "unsubscribed" before "logged in".
+    excludedAudiences.includes(EngagementAudience.MEMBERS) ?
+      1.5
+    : 1
+  : 0;
 
 const createdAtOf = (rule: EvaluatedRule) =>
   rule.createdAt ? new Date(rule.createdAt).getTime() : 0;
