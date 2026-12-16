@@ -32,6 +32,7 @@ export * from './tanstack/internal-href';
 export * from './tanstack/pages/error-page';
 export * from './tanstack/session-token';
 export * from './tanstack/website-shell';
+export * from './tanstack/website-or-editor';
 export * from './tanstack/routes';
 
 export * from './tanstack/pages/404-page';

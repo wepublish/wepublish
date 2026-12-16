@@ -9,6 +9,10 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig, loadEnv, Plugin } from 'vite';
 import tsconfigPaths from 'vite-tsconfig-paths';
 
+import {
+  EDITOR_RUNTIME_ENV,
+  editorOwnReactIcons,
+} from '../../libs/utils/website/src/tanstack/vite/editor';
 import { ISR_60 } from './src/cache-rules';
 
 // `.mts` so Vite loads this config as ESM: `@tanstack/react-start/plugin/vite`
@@ -103,6 +107,7 @@ const RUNTIME_ENV = [
   // `window.PUBLIC_ENV` like everything else here rather than from its own
   // `location`.
   'WEBSITE_URL',
+  ...EDITOR_RUNTIME_ENV,
 ] as const;
 
 export default defineConfig(({ mode }) => {
@@ -285,6 +290,7 @@ export default defineConfig(({ mode }) => {
 
     plugins: [
       pageCacheCommonJs(),
+      editorOwnReactIcons(),
 
       // Resolves the `@wepublish/*` path mappings from the workspace
       // tsconfig.base.json. `root` must be the workspace root, not the app.

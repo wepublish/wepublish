@@ -33,6 +33,10 @@ pnpm nx affected -t typecheck --exclude=editor,editor-app   # apps, as CI runs i
 For `editor`, `media` and `api-example`, `tsc -p ./apps/<app>` checks nothing
 (solution-style `tsconfig.json`: `"files": []`, only `references`): use their `typecheck`/`build` target or `-p apps/<app>/tsconfig.app.json`.
 An editor lib's types are only checked there — its Vitest run strips them.
+`libs/editor/app/src/routes/**` is the exception: `editor-app:typecheck` excludes
+it, because `createFileRoute('/editor')` only type-checks against an app's
+`routeTree.gen.ts`. Check those files with a tenant's typecheck
+(`pnpm nx run website-example:typecheck`).
 
 `nx build <project>` runs `tsc` across the whole library rather than only the
 files a spec happens to import, so it is what catches a type error in a file no

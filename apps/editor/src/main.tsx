@@ -1,35 +1,13 @@
-import { ApolloProvider } from '@apollo/client/react';
-import { CssBaseline, ThemeProvider } from '@mui/material';
 import * as Sentry from '@sentry/react';
-import { getApiClientV2, getSettings } from '@wepublish/editor/api';
+import { getSettings } from '@wepublish/editor/api';
+import { captureWepublishLoginResult, EditorRoot } from '@wepublish/editor/app';
 import {
-  App,
-  captureWepublishLoginResult,
-  createEditorTheme,
-  EditorCommandPaletteProvider,
-  i18n,
-  initI18N,
   scrubBreadcrumb,
   scrubEvent,
   scrubRecordingEvent,
-} from '@wepublish/editor/app';
-import {
-  CollabTransportContext,
-  websocketTransport,
-} from '@wepublish/form/editor';
-import {
-  AuthProvider,
-  FacebookProvider,
-  FeaturesProvider,
-  InstagramProvider,
-  TwitterProvider,
-} from '@wepublish/ui/editor';
-import { Locale } from 'date-fns';
-import { de, enGB, fr } from 'date-fns/locale';
-import { registerLocale, setDefaultLocale } from 'react-datepicker';
+  scrubSpan,
+} from '@wepublish/utils/website/tanstack/sentry/scrub';
 import { createRoot } from 'react-dom/client';
-import { I18nextProvider, useTranslation } from 'react-i18next';
-import { IconContext } from 'react-icons';
 
 import { ElementID } from './shared/elementID';
 
@@ -59,7 +37,7 @@ if (sentryDSN) {
     replaysSessionSampleRate: 0.1,
     replaysOnErrorSampleRate: 1.0,
     beforeSend: scrubEvent,
-    beforeSendTransaction: scrubEvent,
+    beforeSendSpan: scrubSpan,
     beforeBreadcrumb: scrubBreadcrumb,
   });
 
@@ -67,76 +45,6 @@ if (sentryDSN) {
   Sentry.setTag('component', 'editor');
 }
 
-const DATE_LOCALES: Record<string, Locale> = { de, en: enGB, fr };
-
-Object.entries(DATE_LOCALES).forEach(([language, locale]) =>
-  registerLocale(language, locale)
+createRoot(document.getElementById(ElementID.ReactRoot)!).render(
+  <EditorRoot basename="/" />
 );
-
-const editorTheme = createEditorTheme();
-
-function ThemedApp() {
-  const { i18n } = useTranslation();
-
-  setDefaultLocale(DATE_LOCALES[i18n.language] ? i18n.language : 'en');
-
-  return (
-    <ThemeProvider
-      theme={editorTheme}
-      defaultMode="system"
-      noSsr
-      disableTransitionOnChange
-    >
-      <CssBaseline enableColorScheme />
-      <App />
-    </ThemeProvider>
-  );
-}
-
-const onDOMContentLoaded = async () => {
-  const client = getApiClientV2();
-
-  window.addEventListener('dragover', e => e.preventDefault());
-  window.addEventListener('drop', e => e.preventDefault());
-
-  const container = document.getElementById(ElementID.ReactRoot);
-  const root = createRoot(container!);
-
-  root.render(
-    <I18nextProvider i18n={i18n}>
-      <ApolloProvider client={client}>
-        <AuthProvider>
-          <FeaturesProvider>
-            <CollabTransportContext.Provider value={websocketTransport}>
-              <EditorCommandPaletteProvider>
-                <IconContext.Provider value={{ className: 'rs-icon' }}>
-                  <FacebookProvider sdkLanguage={'en_US'}>
-                    <InstagramProvider>
-                      <TwitterProvider>
-                        <ThemedApp />
-                      </TwitterProvider>
-                    </InstagramProvider>
-                  </FacebookProvider>
-                </IconContext.Provider>
-              </EditorCommandPaletteProvider>
-            </CollabTransportContext.Provider>
-          </FeaturesProvider>
-        </AuthProvider>
-      </ApolloProvider>
-    </I18nextProvider>
-  );
-};
-
-initI18N();
-
-if (document.readyState !== 'loading') {
-  onDOMContentLoaded().catch(console.error);
-} else {
-  document.addEventListener('DOMContentLoaded', async () => {
-    try {
-      await onDOMContentLoaded();
-    } catch (e) {
-      console.log(e);
-    }
-  });
-}

@@ -1,5 +1,3 @@
-import { gql } from '@apollo/client';
-import { useMutation } from '@apollo/client/react';
 import { css, Global } from '@emotion/react';
 import {
   BannerList,
@@ -19,11 +17,7 @@ import {
   CrowdfundingList,
   EditCrowdfundingForm,
 } from '@wepublish/crowdfunding/editor';
-import {
-  getApiClientV2,
-  LocalStorageKey,
-  TagType,
-} from '@wepublish/editor/api';
+import { TagType } from '@wepublish/editor/api';
 import { ImportableEventListView } from '@wepublish/event/import/editor';
 import {
   DeliveryChannelPage,
@@ -41,30 +35,23 @@ import {
 } from '@wepublish/membership/editor';
 import { SettingList } from '@wepublish/settings/editor';
 import {
-  AuthContext,
-  AuthDispatchActionType,
-  AuthDispatchContext,
   createCheckedFeatureComponent,
   SnackbarHost,
   useReportQueryErrors,
 } from '@wepublish/ui/editor';
-import { lazy, Suspense, useContext, useEffect } from 'react';
+import { lazy, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  createBrowserRouter,
-  Navigate,
-  Route,
-  RouterProvider,
-  Routes,
-} from 'react-router-dom';
+import { Navigate, Route, RouterProvider, Routes } from 'react-router-dom';
 
 import { Base } from './base';
 import { EditorCommandPaletteSurface } from './commandPalette/editorCommandPalette';
 import { EditorGlobalStyles } from './editorGlobalStyles';
+import { editorRouter } from './editorRouter';
 import { Login } from './login';
 import { LoginJwt } from './loginJwt';
 import { useLoginRedirect } from './loginRedirect';
 import { LoginWepublish } from './loginWepublish';
+import { Logout } from './logout';
 import { DocumentTitle } from './pageTitle/documentTitle';
 import { ResetPassword } from './resetPassword';
 import { RouteErrorBoundary } from './routeErrorBoundary';
@@ -177,35 +164,6 @@ const GiftCodeOfferList = withGiftCodesFeature(GiftCodeOfferListRoute);
 const GiftCodeOfferCreateView = withGiftCodesFeature(GiftCodeOfferCreateRoute);
 const GiftCodeOfferEditView = withGiftCodesFeature(GiftCodeOfferEditRoute);
 const GiftCodeList = withGiftCodesFeature(GiftCodeListRoute);
-
-const LogoutMutation = gql`
-  mutation Logout {
-    revokeActiveSession
-  }
-`;
-
-const Logout = () => {
-  const [logout] = useMutation(LogoutMutation, {
-    client: getApiClientV2(),
-  });
-  const { session } = useContext(AuthContext);
-  const authDispatch = useContext(AuthDispatchContext);
-
-  useEffect(() => {
-    if (session) {
-      logout().catch(error => console.warn('Error logging out ', error));
-      localStorage.removeItem(LocalStorageKey.SessionToken);
-      authDispatch({ type: AuthDispatchActionType.Logout });
-    }
-  }, [authDispatch, logout, session]);
-
-  return (
-    <Navigate
-      to="/login"
-      replace
-    />
-  );
-};
 
 // Stationery only exists for letters, which ship dark.
 const PaperLetterLayoutList =
@@ -1431,10 +1389,9 @@ function AppRoutes() {
   );
 }
 
-const router = createBrowserRouter([{ path: '*', element: <AppRoutes /> }]);
-
-export function App() {
+export function App({ basename }: { basename: string }) {
   const { t } = useTranslation();
+  const router = editorRouter(basename, <AppRoutes />);
 
   useReportQueryErrors();
 

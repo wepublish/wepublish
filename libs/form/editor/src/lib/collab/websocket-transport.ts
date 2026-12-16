@@ -1,4 +1,5 @@
-import { getSettings, LocalStorageKey } from '@wepublish/editor/api';
+import { readSessionToken } from '@wepublish/authentication/website/session';
+import { EditorAuthTokenStorageKey, getSettings } from '@wepublish/editor/api';
 import * as encoding from 'lib0/encoding';
 import { encodeAwarenessUpdate } from 'y-protocols/awareness';
 import { messageAwareness, WebsocketProvider } from 'y-websocket';
@@ -8,7 +9,7 @@ export const COLLAB_PROTOCOL = 'wepublish-collab';
 
 const AWARENESS_INTERVAL = 50;
 
-const sessionToken = () => localStorage.getItem(LocalStorageKey.SessionToken);
+const sessionToken = () => readSessionToken(EditorAuthTokenStorageKey);
 
 type AwarenessChanges = {
   added: number[];

@@ -2,10 +2,15 @@ import { useMutation } from '@apollo/client/react';
 import styled from '@emotion/styled';
 import { Alert, Button, Stack, TextField, Typography } from '@mui/material';
 import {
+  readSessionToken,
+  toSession,
+  useUser,
+} from '@wepublish/authentication/website/session';
+import {
   CreateSessionWithJwtDocument,
+  EditorAuthTokenStorageKey,
   EnableTotpDocument,
   GenerateTotpSetupDocument,
-  LocalStorageKey,
 } from '@wepublish/editor/api';
 import {
   AuthDispatchActionType,
@@ -13,6 +18,7 @@ import {
   enqueueSnackbar,
   LoginTemplate,
 } from '@wepublish/ui/editor';
+import type { FullSessionWithTokenWithoutUserFragment } from '@wepublish/website/api';
 import {
   FormEvent,
   useCallback,
@@ -75,6 +81,7 @@ export function LoginJwt() {
   const { jwt } = useParams<{ jwt: string }>();
   const navigate = useNavigate();
   const authDispatch = useContext(AuthDispatchContext);
+  const { setToken } = useUser();
   const { t } = useTranslation();
 
   const [authenticateWithJWT] = useMutation(CreateSessionWithJwtDocument);
@@ -94,8 +101,8 @@ export function LoginJwt() {
   const totpInputRef = useRef<HTMLInputElement>(null);
 
   const forceTotpSetup = useCallback(
-    async (sessionToken: string) => {
-      localStorage.setItem(LocalStorageKey.SessionToken, sessionToken);
+    async (session: FullSessionWithTokenWithoutUserFragment) => {
+      await setToken(session);
       setStep('totp-setup');
 
       try {
@@ -108,7 +115,7 @@ export function LoginJwt() {
         setSetupError(t('login.totp.setupError'));
       }
     },
-    [generateTotpSetup, t]
+    [generateTotpSetup, setToken, t]
   );
 
   useEffect(() => {
@@ -125,11 +132,11 @@ export function LoginJwt() {
           return;
         }
 
-        const { token, totpEnabled, user } = session;
+        const { totpEnabled, user } = session;
 
         if (!totpEnabled && !user.totpExempt) {
           setEmail(user.email);
-          forceTotpSetup(token);
+          forceTotpSetup(toSession(session));
         } else {
           navigate('/login', { replace: true });
         }
@@ -158,7 +165,7 @@ export function LoginJwt() {
           autoHideDuration: 3000,
         });
 
-        const sessionToken = localStorage.getItem(LocalStorageKey.SessionToken);
+        const sessionToken = readSessionToken(EditorAuthTokenStorageKey);
         if (!sessionToken) {
           navigate('/login', { replace: true });
           return;

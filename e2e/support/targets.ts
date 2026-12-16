@@ -146,10 +146,15 @@ function conventionUrls(
     case 'local': {
       // The tenant's serve port from its project.json (4200 if none), shifted.
       const port = servePort(app) + localStack.websitePortOffset;
+      const websiteUrl = `http://localhost:${port}`;
 
       return {
-        websiteUrl: `http://localhost:${port}`,
-        editorUrl: `http://localhost:${localStack.editorPort}`,
+        websiteUrl,
+        // A TanStack tenant serves the editor at /editor; a Next one still has apps/editor.
+        editorUrl:
+          isTanstack(app) ?
+            `${trimSlash(env.BASE_URL) ?? websiteUrl}/editor`
+          : `http://localhost:${localStack.editorPort}`,
         apiUrl: `http://localhost:${localStack.apiPort}`,
       };
     }
@@ -312,11 +317,14 @@ export function localDevServers(
   const servers: WebServer[] = [];
   const apiEnv = { API_URL: target.apiUrl ?? '', API_URL_INTERNAL: '' };
 
-  if (selected('website') && !env.BASE_URL) {
+  const editor = selected('editor') && !env.E2E_EDITOR_URL;
+  const editorInWebsite = isTanstack(target.app);
+
+  if ((selected('website') || (editor && editorInWebsite)) && !env.BASE_URL) {
     servers.push(websiteServer(target, apiEnv, env));
   }
 
-  if (selected('editor') && !env.E2E_EDITOR_URL && target.editorUrl) {
+  if (editor && !editorInWebsite && target.editorUrl) {
     servers.push({
       name: 'editor',
       command: `pnpm nx serve editor --port=${portOf(target.editorUrl)}`,

@@ -13,7 +13,7 @@ folder (steps are shared):
 | Project   | Features             | Tests                                     |
 | --------- | -------------------- | ----------------------------------------- |
 | `website` | `features/website/`  | a tenant website (`apps/<tenant>`)        |
-| `editor`  | `features/editor/`   | the editor (`apps/editor`) of that tenant |
+| `editor`  | `features/editor/`   | the editor of that tenant                 |
 
 `E2E_APP` picks the tenant, `E2E_ENV` the deployment; the website, editor and
 API URLs follow from the deploy workflows' conventions
@@ -21,14 +21,15 @@ API URLs follow from the deploy workflows' conventions
 
 | `E2E_ENV`         | Website                                        | Editor                                | API                                |
 | ----------------- | ---------------------------------------------- | ------------------------------------- | ---------------------------------- |
-| `local` (default) | `localhost:<serve port in project.json> + 1000` | `localhost:3010`                      | `localhost:4010`                   |
+| `local` (default) | `localhost:<serve port in project.json> + 1000` | `<website>/editor` (Next: `:3010`)    | `localhost:4010`                   |
 | `review`          | `review<N>.wepublish.works`                    | `editor-review<N>.wepublish.works`    | `api-review<N>.wepublish.works`    |
 | `staging`         | `custom_domain` or `<app>.wepublish.works`     | `editor-<app>.wepublish.works`        | `api-<app>.wepublish.works`        |
 | `production`      | `custom_domain` or `<app>.wepublish.cloud`     | — (set `E2E_EDITOR_URL`)              | `api-<app>.wepublish.cloud`        |
 
 `review` needs `E2E_REVIEW_SLOT` (the N of the PR label `review_<N>_<app>`;
 a slot hosts one app at a time). `BASE_URL`, `E2E_EDITOR_URL` and
-`E2E_API_URL` override any of the three. `E2E_APP` defaults to
+`E2E_API_URL` override any of the three (locally the editor follows
+`BASE_URL`). `E2E_APP` defaults to
 `website-example`; only tenant apps (Next.js or TanStack Start) are accepted
 (not `wepublish-site`).
 
@@ -52,6 +53,10 @@ them both projects of `E2E_APP` run. `--app`, `--environment` and
 `E2E_REVIEW_SLOT` (`run.ts`); every other flag goes to
 `playwright test`. It is `--environment`, not `--env`: Nx's run-commands owns
 `--env`.
+
+**Editor paths are relative** (`Given I open "login"`, no leading slash):
+the editor's `baseURL` ends in a slash, so the same step opens
+`<website>/editor/login` locally and `/login` on an editor host.
 
 **Tenant-specific scenarios** carry `@app:<name>` (several allowed). They run
 only when `E2E_APP` is one of them and skip otherwise; untagged scenarios are
@@ -218,7 +223,7 @@ from your dev servers and dev database (`localStack` in `support/targets.ts`):
 | ------------- | ---------------------------- | -------------------------------------------- |
 | `api-example` | 4010                         | database `wepublish_e2e`, Dragonfly db 1     |
 | tenant        | its serve port + 1000 (5204) | API :4010                                    |
-| editor        | 3010                         | API :4010                                    |
+| editor        | the tenant's, at `/editor`   | API :4010                                    |
 
 Before the tests, `run.ts` runs `prisma migrate deploy` against
 `wepublish_e2e` (creating it on the first run) and seeds it whenever
@@ -227,7 +232,9 @@ the seeded provider, mails at http://localhost:8025). `E2E_DATABASE_URL` picks a
 servers are started unless already running on those ports (then reused), and
 stopped after the run. Only the selected targets are served, and nothing is
 started (nor migrated) for a URL you override (`BASE_URL`, `E2E_EDITOR_URL`,
-`E2E_API_URL`). Other Docker services are not started. Cold starts take a while (API
+`E2E_API_URL`). A TanStack tenant serves the editor itself, so selecting
+only `editor` still builds and starts the tenant; reflekt (Next.js) runs
+`nx serve editor` on 3010 instead. Other Docker services are not started. Cold starts take a while (API
 ~1–2 min).
 
 - The tenant is a production build (`nx build --skip-nx-cache

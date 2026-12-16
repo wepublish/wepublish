@@ -1,9 +1,10 @@
-const SECRET_PATH = /\/login\/jwt\/[^/?#\s]+/g;
-const WEPUBLISH_LOGIN_FRAGMENT = /(\/login\/wepublish)#[^\s]*/g;
+// `^` too: a route param holds the splat without its leading slash.
+const SECRET_PATH = /((?:^|\/)login\/jwt\/)[^/?#\s]+/gi;
+const WEPUBLISH_LOGIN_FRAGMENT = /(\/login\/wepublish)#[^\s]*/gi;
 
 export function scrubLoginSecrets(value: string): string {
   return value
-    .replace(SECRET_PATH, '/login/jwt/[redacted]')
+    .replace(SECRET_PATH, '$1[redacted]')
     .replace(WEPUBLISH_LOGIN_FRAGMENT, '$1');
 }
 
@@ -46,4 +47,18 @@ export function scrubRecordingEvent<
   }
 
   return event;
+}
+
+export function scrubSpan<
+  T extends { name: string; attributes?: Record<string, unknown> },
+>(span: T): T {
+  const attributes: Record<string, unknown> = span.attributes ?? {};
+
+  span.name = scrubbed(span.name);
+
+  for (const [key, value] of Object.entries(attributes)) {
+    attributes[key] = scrubbed(value);
+  }
+
+  return span;
 }

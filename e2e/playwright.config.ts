@@ -65,7 +65,11 @@ export default defineConfig({
         features: 'features/editor/**/*.feature',
         steps: 'steps/**/*.ts',
       }),
-      use: { ...devices['Desktop Chrome'], baseURL: target.editorUrl },
+      use: {
+        ...devices['Desktop Chrome'],
+        // Trailing slash: relative paths resolve under /editor as well as on a host root.
+        baseURL: target.editorUrl && `${target.editorUrl}/`,
+      },
     },
   ],
 });

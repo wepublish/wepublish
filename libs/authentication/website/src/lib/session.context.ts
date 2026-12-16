@@ -3,9 +3,55 @@ import {
   FullSensitiveDataUserFragment,
   FullSessionWithTokenWithoutUserFragment,
 } from '@wepublish/website/api';
+import { deleteCookie, getCookie, setCookie } from 'cookies-next';
 import { createContext, useContext } from 'react';
 
 export const AuthTokenStorageKey = 'auth.token';
+
+export const isFramed = () => window.parent !== window;
+
+export const readSession = (
+  storageKey = AuthTokenStorageKey
+): FullSessionWithTokenWithoutUserFragment | null => {
+  const stored =
+    getCookie(storageKey)?.toString() ?? sessionStorage.getItem(storageKey);
+
+  return stored ? JSON.parse(stored) : null;
+};
+
+export const toSession = ({
+  token,
+  expiresAt,
+  createdAt,
+}: Pick<
+  FullSessionWithTokenWithoutUserFragment,
+  'token' | 'expiresAt' | 'createdAt'
+>): FullSessionWithTokenWithoutUserFragment => ({
+  __typename: 'SessionWithTokenWithoutUser',
+  token,
+  expiresAt,
+  createdAt,
+});
+
+export const readSessionToken = (storageKey = AuthTokenStorageKey) =>
+  readSession(storageKey)?.token ?? null;
+
+export const writeSessionCookie = (
+  session: FullSessionWithTokenWithoutUserFragment,
+  storageKey = AuthTokenStorageKey,
+  path = '/'
+) =>
+  setCookie(storageKey, JSON.stringify(session), {
+    expires: new Date(session.expiresAt),
+    sameSite: 'strict',
+    secure: process.env.NODE_ENV === 'production',
+    path,
+  });
+
+export const deleteSessionCookie = (
+  storageKey = AuthTokenStorageKey,
+  path = '/'
+) => deleteCookie(storageKey, { path });
 
 export const SessionTokenContext = createContext<
   | [

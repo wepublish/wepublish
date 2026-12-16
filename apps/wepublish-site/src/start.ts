@@ -9,6 +9,7 @@ import {
   createStart,
 } from '@tanstack/react-start';
 import { referrerPolicyFor } from '@wepublish/utils/website/tanstack';
+import { isEditorRequest } from '@wepublish/utils/website/tanstack/editor-host';
 
 import { responseCacheControl } from './cache-rules';
 import { redirectHeaders, resolveRedirect, withoutLocale } from './redirects';
@@ -18,6 +19,10 @@ const SERVER_FUNCTION_BASE = '/_serverFn';
 // next.config.js#redirects() and proxy.ts ran before any page; a request middleware is the only place that sees every path.
 const nextConfigRedirects = createMiddleware({ type: 'request' }).server(
   async ({ next, request }) => {
+    if (isEditorRequest(request)) {
+      return next();
+    }
+
     const { pathname, search } = new URL(request.url);
     const redirect = resolveRedirect(pathname, search, request.headers);
 

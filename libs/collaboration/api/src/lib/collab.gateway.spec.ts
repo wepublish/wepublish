@@ -6,7 +6,6 @@ import { WebsocketProvider } from 'y-websocket';
 import * as encoding from 'lib0/encoding';
 import * as syncProtocol from 'y-protocols/sync';
 import * as Y from 'yjs';
-import { LocalStorageKey } from '@wepublish/editor/api';
 import { websocketTransport } from '@wepublish/form/editor';
 import { CollaborationModule } from './collaboration.module';
 import { CollabWsAdapter } from './collab-ws-adapter';
@@ -18,6 +17,12 @@ const TOKEN = 'session-token';
 const TENANTS = ['test', 'other', 'third', 'fourth', 'fifth'];
 
 const settings = vi.hoisted(() => ({ collabURL: '' }));
+const editorSession = vi.hoisted(() => ({ token: null as string | null }));
+
+vi.mock('@wepublish/authentication/website/session', () => ({
+  readSessionToken: (key: string) =>
+    key === 'auth.editor-token' ? editorSession.token : null,
+}));
 
 vi.mock('@wepublish/editor/api', async importActual => ({
   ...(await importActual<typeof import('@wepublish/editor/api')>()),
@@ -200,10 +205,7 @@ describe('CollabGateway', () => {
 
   it('connects the editor transport to the collab server', async () => {
     settings.collabURL = `${base}/test`;
-    vi.stubGlobal('localStorage', {
-      getItem: (key: string) =>
-        key === LocalStorageKey.SessionToken ? TOKEN : null,
-    });
+    editorSession.token = TOKEN;
     const docA = new Y.Doc();
     const docB = new Y.Doc();
     const a = websocketTransport('tag:abc', docA, vi.fn());

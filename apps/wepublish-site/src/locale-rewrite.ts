@@ -1,4 +1,5 @@
 import { toLocale, toPublicPath } from '@wepublish/tenant/wepublish-site';
+import { isEditorPath } from '@wepublish/utils/website/tanstack/editor-host';
 
 // The server routes; Next served llms.txt below every locale too.
 const SERVER_ROUTE =
@@ -11,7 +12,11 @@ export const toInternalPath = (pathname: string) => {
     return pathname.replace(LOCALIZED_LLMS, '$2');
   }
 
-  if (SERVER_ROUTE.test(pathname) || toLocale(pathname.split('/')[1])) {
+  if (
+    SERVER_ROUTE.test(pathname) ||
+    isEditorPath(pathname) ||
+    toLocale(pathname.split('/')[1])
+  ) {
     return pathname;
   }
 

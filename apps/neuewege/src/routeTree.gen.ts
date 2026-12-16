@@ -15,6 +15,7 @@ import { Route as SlugRouteImport } from './routes/$slug'
 import { Route as R404RouteImport } from './routes/404'
 import { Route as AtomDotxmlRouteImport } from './routes/atom[.]xml'
 import { Route as ConfirmEmailRouteImport } from './routes/confirm-email'
+import { Route as EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesRouteRouteImport } from './../../../libs/editor/app/src/routes/route'
 import { Route as FeedDotjsonRouteImport } from './routes/feed[.]json'
 import { Route as LlmsDottxtRouteImport } from './routes/llms[.]txt'
 import { Route as LoginRouteImport } from './routes/login'
@@ -32,6 +33,7 @@ import { Route as ApiRssFeedRouteImport } from './routes/api/rss-feed'
 import { Route as ApiSitemapRouteImport } from './routes/api/sitemap'
 import { Route as AuthorIndexRouteImport } from './routes/author/index'
 import { Route as AuthorSlugRouteImport } from './routes/author/$slug'
+import { Route as EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesSplatRouteImport } from './../../../libs/editor/app/src/routes/$'
 import { Route as EventIndexRouteImport } from './routes/event/index'
 import { Route as EventIdRouteImport } from './routes/event/$id'
 import { Route as IdIdRouteImport } from './routes/id/$id'
@@ -75,6 +77,14 @@ const ConfirmEmailRoute = ConfirmEmailRouteImport.update({
   path: '/confirm-email',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesRouteRoute =
+  EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesRouteRouteImport.update(
+    {
+      id: '/editor',
+      path: '/editor',
+      getParentRoute: () => rootRouteImport,
+    } as any,
+  )
 const FeedDotjsonRoute = FeedDotjsonRouteImport.update({
   id: '/feed.json',
   path: '/feed.json',
@@ -160,6 +170,15 @@ const AuthorSlugRoute = AuthorSlugRouteImport.update({
   path: '/author/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesSplatRoute =
+  EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesSplatRouteImport.update(
+    {
+      id: '/$',
+      path: '/$',
+      getParentRoute: () =>
+        EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesRouteRoute,
+    } as any,
+  )
 const EventIndexRoute = EventIndexRouteImport.update({
   id: '/event/',
   path: '/event/',
@@ -225,6 +244,7 @@ const ProfileSubscriptionDeactivatedRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/editor': typeof EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesRouteRouteWithChildren
   '/$': typeof SplatRoute
   '/$slug': typeof SlugRoute
   '/404': typeof R404Route
@@ -245,6 +265,7 @@ export interface FileRoutesByFullPath {
   '/api/rss-feed': typeof ApiRssFeedRoute
   '/api/sitemap': typeof ApiSitemapRoute
   '/author/$slug': typeof AuthorSlugRoute
+  '/editor/$': typeof EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesSplatRoute
   '/event/$id': typeof EventIdRoute
   '/id/$id': typeof IdIdRoute
   '/p/$': typeof PSplatRoute
@@ -262,6 +283,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/editor': typeof EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesRouteRouteWithChildren
   '/$': typeof SplatRoute
   '/$slug': typeof SlugRoute
   '/404': typeof R404Route
@@ -282,6 +304,7 @@ export interface FileRoutesByTo {
   '/api/rss-feed': typeof ApiRssFeedRoute
   '/api/sitemap': typeof ApiSitemapRoute
   '/author/$slug': typeof AuthorSlugRoute
+  '/editor/$': typeof EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesSplatRoute
   '/event/$id': typeof EventIdRoute
   '/id/$id': typeof IdIdRoute
   '/p/$': typeof PSplatRoute
@@ -300,6 +323,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/editor': typeof EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesRouteRouteWithChildren
   '/$': typeof SplatRoute
   '/$slug': typeof SlugRoute
   '/404': typeof R404Route
@@ -320,6 +344,7 @@ export interface FileRoutesById {
   '/api/rss-feed': typeof ApiRssFeedRoute
   '/api/sitemap': typeof ApiSitemapRoute
   '/author/$slug': typeof AuthorSlugRoute
+  '/editor/$': typeof EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesSplatRoute
   '/event/$id': typeof EventIdRoute
   '/id/$id': typeof IdIdRoute
   '/p/$': typeof PSplatRoute
@@ -339,6 +364,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/editor'
     | '/$'
     | '/$slug'
     | '/404'
@@ -359,6 +385,7 @@ export interface FileRouteTypes {
     | '/api/rss-feed'
     | '/api/sitemap'
     | '/author/$slug'
+    | '/editor/$'
     | '/event/$id'
     | '/id/$id'
     | '/p/$'
@@ -376,6 +403,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/editor'
     | '/$'
     | '/$slug'
     | '/404'
@@ -396,6 +424,7 @@ export interface FileRouteTypes {
     | '/api/rss-feed'
     | '/api/sitemap'
     | '/author/$slug'
+    | '/editor/$'
     | '/event/$id'
     | '/id/$id'
     | '/p/$'
@@ -413,6 +442,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/editor'
     | '/$'
     | '/$slug'
     | '/404'
@@ -433,6 +463,7 @@ export interface FileRouteTypes {
     | '/api/rss-feed'
     | '/api/sitemap'
     | '/author/$slug'
+    | '/editor/$'
     | '/event/$id'
     | '/id/$id'
     | '/p/$'
@@ -451,6 +482,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesRouteRoute: typeof EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesRouteRouteWithChildren
   SplatRoute: typeof SplatRoute
   SlugRoute: typeof SlugRoute
   R404Route: typeof R404Route
@@ -529,6 +561,13 @@ declare module '@tanstack/react-router' {
       path: '/confirm-email'
       fullPath: '/confirm-email'
       preLoaderRoute: typeof ConfirmEmailRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/editor': {
+      id: '/editor'
+      path: '/editor'
+      fullPath: '/editor'
+      preLoaderRoute: typeof EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/feed.json': {
@@ -650,6 +689,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthorSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/editor/$': {
+      id: '/editor/$'
+      path: '/$'
+      fullPath: '/editor/$'
+      preLoaderRoute: typeof EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesSplatRouteImport
+      parentRoute: typeof EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesRouteRoute
+    }
     '/event/': {
       id: '/event/'
       path: '/event'
@@ -737,8 +783,25 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesRouteRouteChildren {
+  EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesSplatRoute: typeof EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesSplatRoute
+}
+
+const EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesRouteRouteChildren: EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesRouteRouteChildren =
+  {
+    EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesSplatRoute:
+      EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesSplatRoute,
+  }
+
+const EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesRouteRouteWithChildren =
+  EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesRouteRoute._addFileChildren(
+    EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesRouteRouteChildren,
+  )
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesRouteRoute:
+    EditorDotDotDotDotDotDotDotDotDotDotLibsEditorAppSrcRoutesRouteRouteWithChildren,
   SplatRoute: SplatRoute,
   SlugRoute: SlugRoute,
   R404Route: R404Route,

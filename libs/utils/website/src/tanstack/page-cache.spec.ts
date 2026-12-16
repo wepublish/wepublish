@@ -142,6 +142,62 @@ describe('createStartPageCache', () => {
     expect(calls).toEqual(['/a/one', '/rss.xml', '/a/one', '/a/one']);
   });
 
+  // The key has no host, and `/editor/login/jwt/<jwt>` would be stored with the token in its key.
+  it('never serves or stores the editor, under /editor or on its host', async () => {
+    vi.stubEnv('EDITOR_URL', 'https://editor-site.test');
+    vi.stubEnv('WEBSITE_URL', 'https://site.test');
+
+    const { fetch, calls, settled } = setup(() =>
+      html('<p>one</p>', { headers: { 'cache-control': ISR_60 } })
+    );
+
+    await fetch(document('https://site.test/'));
+    await settled();
+    const onEditorHost = await fetch(document('https://editor-site.test/'));
+    await fetch(document('https://site.test/editor/login/jwt/a.b.c'));
+    await settled();
+    await fetch(document('https://site.test/editor/login/jwt/a.b.c'));
+
+    vi.unstubAllEnvs();
+
+    expect(onEditorHost.headers.get('x-page-cache')).toBeNull();
+    expect(calls).toEqual([
+      '/',
+      '/',
+      '/editor/login/jwt/a.b.c',
+      '/editor/login/jwt/a.b.c',
+    ]);
+  });
+
+  // The router's own 307 for /editor/... on the editor host, or a tenant cache rule, must not make it public.
+  it('answers every editor response private, no-store', async () => {
+    vi.stubEnv('EDITOR_URL', 'https://editor-site.test');
+
+    const { fetch } = setup(
+      () =>
+        new Response(null, {
+          status: 307,
+          headers: { location: '/articles', 'cache-control': ISR_60 },
+        })
+    );
+
+    const redirect = await fetch(
+      document('https://editor-site.test/editor/articles')
+    );
+    const underPath = await fetch(
+      document('https://site.test/editor/articles')
+    );
+    const website = await fetch(document('https://site.test/articles'));
+
+    vi.unstubAllEnvs();
+
+    expect(redirect.status).toBe(307);
+    expect(redirect.headers.get('location')).toBe('/articles');
+    expect(redirect.headers.get('cache-control')).toBe('private, no-store');
+    expect(underPath.headers.get('cache-control')).toBe('private, no-store');
+    expect(website.headers.get('cache-control')).toBe(ISR_60);
+  });
+
   /**
    * A client-side navigation fetches a server function payload instead of
    * HTML, so those are cacheable — but only the content loaders opt in. The

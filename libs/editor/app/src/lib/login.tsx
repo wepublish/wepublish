@@ -2,12 +2,17 @@ import { useLazyQuery, useMutation } from '@apollo/client/react';
 import styled from '@emotion/styled';
 import { Alert, Button, Stack, TextField } from '@mui/material';
 import {
+  readSessionToken,
+  toSession,
+  useUser,
+} from '@wepublish/authentication/website/session';
+import {
   CheckLoginOtpDocument,
   CreateSessionDocument,
+  EditorAuthTokenStorageKey,
   EnableTotpDocument,
   FullUserRoleFragment,
   GenerateTotpSetupDocument,
-  LocalStorageKey,
 } from '@wepublish/editor/api';
 import { CanLoginEditor } from '@wepublish/permissions';
 import {
@@ -16,6 +21,7 @@ import {
   enqueueSnackbar,
   LoginTemplate,
 } from '@wepublish/ui/editor';
+import type { FullSessionWithTokenWithoutUserFragment } from '@wepublish/website/api';
 import {
   FormEvent,
   useCallback,
@@ -114,6 +120,7 @@ export function Login() {
   const next = query.get('next');
 
   const authDispatch = useContext(AuthDispatchContext);
+  const { setToken } = useUser();
   const navigate = useNavigate();
 
   const [checkLoginOtp] = useLazyQuery(CheckLoginOtpDocument);
@@ -127,8 +134,8 @@ export function Login() {
   const { t } = useTranslation();
 
   const finalizeLogin = useCallback(
-    (
-      sessionToken: string,
+    async (
+      session: FullSessionWithTokenWithoutUserFragment,
       responseEmail: string,
       userRoles: FullUserRoleFragment[]
     ) => {
@@ -144,13 +151,13 @@ export function Login() {
         return;
       }
 
-      localStorage.setItem(LocalStorageKey.SessionToken, sessionToken);
+      await setToken(session);
 
       authDispatch({
         type: AuthDispatchActionType.Login,
         payload: {
           email: responseEmail,
-          sessionToken,
+          sessionToken: session.token,
           sessionRoles: userRoles,
         },
       });
@@ -162,7 +169,7 @@ export function Login() {
 
       navigate('/', { replace: true });
     },
-    [authDispatch, navigate, next, t]
+    [authDispatch, navigate, next, setToken, t]
   );
 
   const otpRequired = isValidEmail(email) && otpChecked;
@@ -207,12 +214,13 @@ export function Login() {
         return;
       }
 
-      const { token, totpEnabled, user } = response.data.createSession;
+      const { totpEnabled, user } = response.data.createSession;
+      const session = toSession(response.data.createSession);
 
       if (totpEnabled || user.totpExempt) {
-        finalizeLogin(token, user.email, user.roles);
+        await finalizeLogin(session, user.email, user.roles);
       } else {
-        forceTotpSetup(token);
+        await forceTotpSetup(session);
       }
     } catch (error: any) {
       setError(
@@ -224,8 +232,10 @@ export function Login() {
     }
   }
 
-  async function forceTotpSetup(sessionToken: string) {
-    localStorage.setItem(LocalStorageKey.SessionToken, sessionToken);
+  async function forceTotpSetup(
+    session: FullSessionWithTokenWithoutUserFragment
+  ) {
+    await setToken(session);
     setLoginStep('totp-setup');
 
     try {
@@ -258,7 +268,7 @@ export function Login() {
           type: AuthDispatchActionType.Login,
           payload: {
             email,
-            sessionToken: localStorage.getItem(LocalStorageKey.SessionToken)!,
+            sessionToken: readSessionToken(EditorAuthTokenStorageKey) ?? '',
           },
         });
 

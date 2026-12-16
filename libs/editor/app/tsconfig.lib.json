@@ -6,6 +6,7 @@
   },
   "exclude": [
     "vitest.config.ts",
+    "src/routes/**",
     "src/**/*.spec.ts",
     "src/**/*.test.ts",
     "src/**/*.spec.tsx",

@@ -1,8 +1,6 @@
 import { useMutation } from '@apollo/client/react';
-import {
-  CreateSessionWithWepublishLoginDocument,
-  LocalStorageKey,
-} from '@wepublish/editor/api';
+import { toSession, useUser } from '@wepublish/authentication/website/session';
+import { CreateSessionWithWepublishLoginDocument } from '@wepublish/editor/api';
 import {
   AuthDispatchActionType,
   AuthDispatchContext,
@@ -34,6 +32,7 @@ function takeLogin() {
 export function LoginWepublish() {
   const navigate = useNavigate();
   const authDispatch = useContext(AuthDispatchContext);
+  const { setToken } = useUser();
   const { t } = useTranslation();
 
   const [authenticate] = useMutation(CreateSessionWithWepublishLoginDocument);
@@ -51,7 +50,7 @@ export function LoginWepublish() {
     started.current = true;
 
     authenticate({ variables: login })
-      .then(response => {
+      .then(async response => {
         const session = response.data?.createSessionWithWepublishLogin;
 
         if (!session) {
@@ -68,7 +67,7 @@ export function LoginWepublish() {
           return;
         }
 
-        localStorage.setItem(LocalStorageKey.SessionToken, session.token);
+        await setToken(toSession(session));
 
         authDispatch({
           type: AuthDispatchActionType.Login,
@@ -88,7 +87,7 @@ export function LoginWepublish() {
           : 'login.wepublish.failed'
         )
       );
-  }, [authenticate, authDispatch, login, navigate]);
+  }, [authenticate, authDispatch, login, navigate, setToken]);
 
   return (
     <LoginTemplate backgroundChildren={<Background />}>

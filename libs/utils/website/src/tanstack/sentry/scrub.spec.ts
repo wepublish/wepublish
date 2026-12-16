@@ -3,7 +3,8 @@ import {
   scrubEvent,
   scrubLoginSecrets,
   scrubRecordingEvent,
-} from './sentryScrub';
+  scrubSpan,
+} from './scrub';
 
 const GRANT = 'eyJhbGciOiJFZERTQSJ9.eyJzdWIiOiJ1In0.c2lnbmF0dXJl';
 
@@ -18,7 +19,11 @@ describe('scrubbing login secrets before they reach Sentry', () => {
       'https://editor.medium.ch/login/wepublish#code=the-code&state=s',
       'https://editor.medium.ch/login/wepublish',
     ],
+    [`login/jwt/${GRANT}`, 'login/jwt/[redacted]'],
+    [`/editor/Login/JWT/${GRANT}`, '/editor/Login/JWT/[redacted]'],
+    ['/editor/login/wepublish#code=c', '/editor/login/wepublish'],
     ['/articles/edit/123', '/articles/edit/123'],
+    ['/a/login/jwt-explained', '/a/login/jwt-explained'],
   ])('turns %s into %s', (value, scrubbed) => {
     expect(scrubLoginSecrets(value)).toBe(scrubbed);
   });
@@ -56,6 +61,34 @@ describe('scrubbing login secrets before they reach Sentry', () => {
     ).toEqual({
       type: 4,
       data: { href: 'https://editor.medium.ch/login/jwt/[redacted]' },
+    });
+  });
+
+  it('scrubs the name and every attribute of a streamed span', () => {
+    expect(
+      scrubSpan({
+        name: `/editor/login/jwt/${GRANT}`,
+        attributes: {
+          'url.full': `https://site.ch/editor/login/jwt/${GRANT}`,
+          'url.path': `/editor/login/jwt/${GRANT}`,
+          'params._splat': `login/jwt/${GRANT}`,
+          'url.path.parameter.*': `login/jwt/${GRANT}`,
+          'sentry.op': 'pageload',
+          'sentry.sdk.integrations': ['BrowserTracing'],
+          'http.response.status_code': 200,
+        },
+      })
+    ).toEqual({
+      name: '/editor/login/jwt/[redacted]',
+      attributes: {
+        'url.full': 'https://site.ch/editor/login/jwt/[redacted]',
+        'url.path': '/editor/login/jwt/[redacted]',
+        'params._splat': 'login/jwt/[redacted]',
+        'url.path.parameter.*': 'login/jwt/[redacted]',
+        'sentry.op': 'pageload',
+        'sentry.sdk.integrations': ['BrowserTracing'],
+        'http.response.status_code': 200,
+      },
     });
   });
 });

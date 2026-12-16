@@ -24,11 +24,29 @@ vi.mock('@wepublish/editor/api', () => ({
   CreateWebsiteImpersonationDocument: 'CreateWebsiteImpersonation',
 }));
 
-const { reloadTo } = vi.hoisted(() => ({ reloadTo: vi.fn() }));
+const { reloadTo, setToken } = vi.hoisted(() => ({
+  reloadTo: vi.fn(),
+  setToken: vi.fn(),
+}));
+
+vi.mock('@wepublish/authentication/website/session', async importActual => ({
+  ...(await importActual<
+    typeof import('@wepublish/authentication/website/session')
+  >()),
+  useUser: () => ({ setToken }),
+}));
+
+const userSession = {
+  __typename: 'SessionWithTokenWithoutUser',
+  token: 'user-token',
+  expiresAt: '2030-01-01T00:00:00.000Z',
+  createdAt: '2026-01-01T00:00:00.000Z',
+};
 
 vi.mock('../../impersonation', () => ({
   startEditorImpersonation: vi.fn(),
   useReloadTo: () => reloadTo,
+  useCookiePath: () => '/editor',
 }));
 
 vi.mock('../../openPreview', () => ({
@@ -82,7 +100,15 @@ beforeEach(() => {
     { loading: false },
   ]);
   impersonateUser.mockResolvedValue({
-    data: { impersonateUser: { token: 'user-token' } },
+    data: {
+      impersonateUser: {
+        __typename: 'SessionWithToken',
+        token: 'user-token',
+        expiresAt: '2030-01-01T00:00:00.000Z',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        user: { email: 'editor@medium.ch', roles: [] },
+      },
+    },
   });
   createWebsiteImpersonation.mockResolvedValue({
     data: {
@@ -140,8 +166,10 @@ describe('ImpersonateUserPanel', () => {
 
     await waitFor(() =>
       expect(startEditorImpersonation).toHaveBeenCalledWith(
-        'user-token',
-        reloadTo
+        userSession,
+        setToken,
+        reloadTo,
+        '/editor'
       )
     );
     expect(impersonateUser).toHaveBeenCalledWith({
@@ -162,8 +190,10 @@ describe('ImpersonateUserPanel', () => {
 
     await waitFor(() =>
       expect(startEditorImpersonation).toHaveBeenCalledWith(
-        'user-token',
-        reloadTo
+        userSession,
+        setToken,
+        reloadTo,
+        '/editor'
       )
     );
   });

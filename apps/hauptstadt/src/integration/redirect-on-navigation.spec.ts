@@ -36,6 +36,8 @@ describe('redirectOnNavigation', () => {
     '/a/tag/politik',
     '/a/some-article?articleId=abc',
     '/profile/subscription/abc',
+    '/editor',
+    '/editor/articles/edit/abc',
   ])('leaves %s alone', href => {
     expect(thrownFor(href)).toBeUndefined();
   });

@@ -113,6 +113,10 @@ export type RuntimePublicEnv = {
   SENTRY_DSN: string;
   STRIPE_PUBLIC_KEY: string;
   WEBSITE_URL: string;
+  EDITOR_URL: string;
+  COLLAB_URL: string;
+  WEP_ONE_URL: string;
+  IMG_MIN_SIZE_TO_COMPRESS: string;
 };
 
 export const getPublicEnv = (): RuntimePublicEnv => {
@@ -131,6 +135,10 @@ export const getPublicEnv = (): RuntimePublicEnv => {
     // another one; see `toInternalHref`. Falling back to the request host
     // keeps it correct without every deployment having to set the variable.
     WEBSITE_URL: getSiteUrl(),
+    EDITOR_URL: process.env.EDITOR_URL ?? '',
+    COLLAB_URL: process.env.COLLAB_URL ?? '',
+    WEP_ONE_URL: process.env.WEP_ONE_URL ?? '',
+    IMG_MIN_SIZE_TO_COMPRESS: process.env.IMG_MIN_SIZE_TO_COMPRESS ?? '',
   };
 };
 

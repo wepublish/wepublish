@@ -1,3 +1,5 @@
+import { isFramed } from './session.context';
+
 export type PreviewHandshakeState =
   'unknown' | 'pending' | 'succeeded' | 'failed';
 
@@ -18,8 +20,6 @@ export const subscribeToPreviewHandshake = (listener: () => void) => {
     listeners.delete(listener);
   };
 };
-
-export const isFramed = () => window.parent !== window;
 
 export const getPreviewHost = (): Window | null => {
   if (window.opener) {

@@ -1,3 +1,6 @@
+import { deleteCookie, setCookie } from 'cookies-next';
+import { gql } from 'graphql-tag';
+
 const importSetup = async () => {
   vi.resetModules();
 
@@ -147,5 +150,84 @@ describe('getSettings', () => {
     const { getSettings } = await importSetup();
 
     expect(getSettings().collabURL).toBe('ws://localhost:4300/local');
+  });
+});
+
+describe('the editor api client', () => {
+  const session = (token: string) =>
+    JSON.stringify({
+      __typename: 'SessionWithTokenWithoutUser',
+      token,
+      expiresAt: new Date('2030-01-01').toISOString(),
+      createdAt: new Date('2026-01-01').toISOString(),
+    });
+
+  const fetchMock = vi.fn(
+    async (_uri: string, _options: { headers: Record<string, string> }) =>
+      new Response(JSON.stringify({ data: { me: null } }), {
+        headers: { 'content-type': 'application/json' },
+      })
+  );
+
+  const headersSent = async (headers?: Record<string, string>) => {
+    const { getApiClientV2 } = await importSetup();
+
+    await getApiClientV2().query({
+      query: gql`
+        query Me {
+          me {
+            id
+          }
+        }
+      `,
+      ...(headers && { context: { headers } }),
+    });
+
+    return fetchMock.mock.calls[0][1].headers;
+  };
+
+  beforeEach(() => vi.stubGlobal('fetch', fetchMock));
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    fetchMock.mockClear();
+    deleteCookie('auth.editor-token');
+    deleteCookie('auth.token');
+    localStorage.clear();
+  });
+
+  it('keeps the editor session under its own storage key', async () => {
+    const { EditorAuthTokenStorageKey } = await importSetup();
+
+    expect(EditorAuthTokenStorageKey).toBe('auth.editor-token');
+  });
+
+  it('sends the editor session and asks for drafts', async () => {
+    setCookie('auth.editor-token', session('editor-token'));
+
+    expect(await headersSent()).toMatchObject({
+      authorization: 'Bearer editor-token',
+      preview: 'preview',
+    });
+  });
+
+  it('never sends the website session of the same host', async () => {
+    setCookie('auth.token', session('reader-token'));
+
+    expect((await headersSent()).authorization).toBe('');
+  });
+
+  it('ignores a token the old editor left in localStorage', async () => {
+    localStorage.setItem('sessionToken', 'old-token');
+
+    expect((await headersSent()).authorization).toBe('');
+  });
+
+  it('lets a header set for one operation win', async () => {
+    setCookie('auth.editor-token', session('editor-token'));
+
+    expect(
+      (await headersSent({ authorization: 'Bearer other-token' })).authorization
+    ).toBe('Bearer other-token');
   });
 });
