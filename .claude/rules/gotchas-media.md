@@ -10,8 +10,8 @@ Load-bearing constraints that only matter when working on the media server. Same
 
 ### ⚠️ The R2 client must bound its sockets
 
-Both `S3Disk`s in [`app.module.ts`](../../apps/media/src/app/app.module.ts) get
-`fetch: createStorageFetch()`
+Every tenant's `S3Disk`s in [`media-tenants.ts`](../../libs/media/api/src/lib/tenants/media-tenants.ts) get
+the one `fetch: createStorageFetch()`
 ([`storage-fetch.ts`](../../libs/media/api/src/lib/storage/storage-fetch.ts)):
 undici's `fetch` over an `Agent` with `connections: 50` per origin and a 30 s
 `headersTimeout`/`bodyTimeout` (undici's default is 300 s, so one stalled R2
@@ -67,14 +67,15 @@ with `S3Disk`'s retries). Only the cap bounds it regardless of load.
 last one hangs until the connect timeout either way (measured on Node 22.16).
 
 **Load-bearing:** `fetch: createStorageFetch()` sits in the options _shared_ by
-both disks — one dispatcher, so the cap covers the whole R2 origin (a fetch per
-disk would double it). `fetch` and `Agent` must both come from the `undici`
+all disks of all tenants — one dispatcher, so the cap covers the whole R2 origin (a fetch per
+disk or tenant would multiply it). The shared server has one cap for every tenant;
+raise `DEFAULT_MAX_CONNECTIONS` if tenants queue behind each other. `fetch` and `Agent` must both come from the `undici`
 package: Node 22 bundles undici 6, and a v7 dispatcher is not guaranteed to work
 with the global `fetch`. The `as unknown as typeof globalThis.fetch` cast is
 only there because undici's types and `@types/node`'s don't line up.
 
 Pinned by `storage-fetch.spec.ts`, which checks the cap and the timeouts through
-the real `fetch` against a local server. The wiring in `app.module.ts` is not tested.
+the real `fetch` against a local server. The wiring in `media-tenants.ts` is not tested.
 
 ---
 
@@ -105,7 +106,9 @@ shared one kept locally for 2 s:
   days); any shorter and a forgotten link comes back. Every link key hashes
   `[id, generation, variant]`, so a delete orphans all variants of that id on
   every replica within 2 s (each replica re-reads an id's generation at most
-  every 2 s, remembered in the local `media:generation-checks`). Variants
+  every 2 s, remembered in the local `media:generation-checks`). Every id is
+  prefixed with its tenant (`LinkCache.forTenant`), so tenants never share a
+  link or a generation. Variants
   cannot be deleted one by one: their keys are hashes and `SCAN` is denied.
 
 **Load-bearing:** anyone can request random image or document ids without a

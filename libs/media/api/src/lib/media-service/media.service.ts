@@ -1,9 +1,5 @@
-import { Injectable, Logger } from '@nestjs/common';
-import {
-  InjectDisk,
-  StorageDisk,
-  StorageFileNotFoundError,
-} from '@nestjs/storage';
+import { Logger } from '@nestjs/common';
+import { StorageDisk, StorageFileNotFoundError } from '@nestjs/storage';
 import sharp from 'sharp';
 import { TransformGuard } from './transform.guard';
 import { createConcurrencyLimit } from './concurrency-limit';
@@ -26,7 +22,10 @@ import {
   TransformationsDto,
 } from '@wepublish/media-transform-guard';
 import { JwksClientService } from '../authentication/jwks-client.service';
-import { LinkCache, TRANSFORMED_IMAGE_TTL } from '../link-cache/link-cache';
+import {
+  TenantLinkCache,
+  TRANSFORMED_IMAGE_TTL,
+} from '../link-cache/link-cache';
 import {
   getDocumentCategory,
   getMimeTypeForExtension,
@@ -34,10 +33,6 @@ import {
 } from './supported-documents-validator';
 import { getMimeTypeForAudioExtension } from './supported-audios-validator';
 import { getMimeTypeForVideoExtension } from './supported-videos-validator';
-
-export const UPLOAD_DISK = 'upload';
-
-export const TRANSFORMATION_DISK = 'transformation';
 
 const GENERIC_CONTENT_TYPE = 'application/octet-stream';
 
@@ -101,19 +96,18 @@ export type ImageURIObject = {
   exists: boolean;
 };
 
-@Injectable()
+const limitTransforms = createConcurrencyLimit(MAX_CONCURRENT_TRANSFORMS);
+
 export class MediaService {
   private readonly pendingImages = new Map<string, Promise<ImageURIObject>>();
 
-  private readonly limitTransforms = createConcurrencyLimit(
-    MAX_CONCURRENT_TRANSFORMS
-  );
+  private readonly limitTransforms = limitTransforms;
 
   constructor(
-    @InjectDisk(UPLOAD_DISK) private uploads: StorageDisk,
-    @InjectDisk(TRANSFORMATION_DISK) private transformations: StorageDisk,
+    private uploads: StorageDisk,
+    private transformations: StorageDisk,
     private jwksClient: JwksClientService,
-    private links: LinkCache
+    private links: TenantLinkCache
   ) {}
 
   public generateETag(buffer: Buffer): string {

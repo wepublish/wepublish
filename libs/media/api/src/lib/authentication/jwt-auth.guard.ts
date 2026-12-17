@@ -7,16 +7,17 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { jwtVerify } from 'jose';
-import { JwksClientService } from './jwks-client.service';
+import { MediaTenants } from '../tenants/media-tenants';
 
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
   private readonly logger = new Logger(JwtAuthGuard.name);
 
-  constructor(private readonly jwksClient: JwksClientService) {}
+  constructor(private readonly tenants: MediaTenants) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest();
+    const { jwks } = this.tenants.get(request.params?.tenant ?? '');
     const token = this.extractBearerToken(request);
 
     if (!token) {
@@ -25,7 +26,7 @@ export class JwtAuthGuard implements CanActivate {
 
     let publicKey;
     try {
-      publicKey = await this.jwksClient.getPublicKey();
+      publicKey = await jwks.getPublicKey();
     } catch (error) {
       this.logger.error('Failed to fetch public key from JWKS endpoint', error);
       throw new UnauthorizedException(
@@ -38,7 +39,6 @@ export class JwtAuthGuard implements CanActivate {
       const result = await jwtVerify(token, publicKey, {
         algorithms: ['EdDSA'],
         audience: 'wepublish-media-server',
-        issuer: this.jwksClient.getApiUrl(),
       });
       payload = result.payload;
     } catch (error) {

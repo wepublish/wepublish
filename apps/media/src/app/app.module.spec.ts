@@ -4,7 +4,7 @@ import { Test } from '@nestjs/testing';
 import type { NodeRequest, NodeResponse } from '@nestjs/platform-node';
 import { DragonflyConnection } from '@wepublish/dragonfly/api';
 import { FakeDragonfly } from '@wepublish/dragonfly/api/testing';
-import { LinkCache, MediaService } from '@wepublish/media/api';
+import { MediaService, MediaTenants } from '@wepublish/media/api';
 import { getTransformationKey } from '@wepublish/media-transform-guard';
 import { AppController } from './app.controller';
 import { AppModule } from './app.module';
@@ -13,12 +13,18 @@ import { NodeAdapter } from '@nestjs/platform-node';
 const ENV = {
   S3_ENDPOINT: 's3.example',
   S3_PORT: '443',
-  S3_ACCESS_KEY: 'access',
-  S3_SECRET_KEY: 'secret',
-  S3_PUBLIC_HOST: 'https://media.example',
-  API_URL: 'https://api.example',
+  MEDIA_TENANTS: JSON.stringify({
+    bajour: {
+      accessKey: 'access',
+      secretKey: 'secret',
+      uploadBucket: 'uploaded',
+      transformationBucket: 'transformed',
+      publicHost: 'https://media.example',
+      fallbackUrl: 'https://fallback.example',
+    },
+  }),
+  API_URL: 'http://{tenant}-api',
   APP_RELEASE_ID: '2026.10.1',
-  MEDIA_FALLBACK_URL: 'https://fallback.example',
 };
 
 const createResponse = () => {
@@ -63,12 +69,11 @@ describe('AppModule', () => {
     const module = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(DragonflyConnection)
       .useValue(dragonfly)
-      .overrideProvider(MediaService)
-      .useValue(media)
       .compile();
 
     app = module.createNestApplication(new NodeAdapter());
     await app.init();
+    Object.assign(app.get(MediaTenants).get('bajour').media, media);
 
     return app;
   };
@@ -76,16 +81,20 @@ describe('AppModule', () => {
   it('serves a link through the shared link cache', async () => {
     const dragonfly = new FakeDragonfly();
     const started = await start(dragonfly);
-    await started.get(LinkCache).set('image-1', getTransformationKey({}), {
-      uri: 'images/image-1/{}',
-      exists: true,
-    });
+    await started
+      .get(MediaTenants)
+      .get('bajour')
+      .links.set('image-1', getTransformationKey({}), {
+        uri: 'images/image-1/{}',
+        exists: true,
+      });
 
     await started
       .get(AppController)
       .transformImage(
         createResponse() as unknown as NodeResponse,
-        { url: '/v1/image-1' } as unknown as NodeRequest,
+        'bajour',
+        { url: '/bajour/image-1' } as unknown as NodeRequest,
         'image-1',
         {}
       );
@@ -108,7 +117,8 @@ describe('AppModule', () => {
       .get(AppController)
       .transformImage(
         createResponse() as unknown as NodeResponse,
-        { url: '/v1/image-1' } as unknown as NodeRequest,
+        'bajour',
+        { url: '/bajour/image-1' } as unknown as NodeRequest,
         'image-1',
         {}
       );
