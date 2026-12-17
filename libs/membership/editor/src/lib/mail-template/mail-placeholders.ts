@@ -86,6 +86,105 @@ export const ALWAYS_PLACEHOLDERS: MailPlaceholder[] = [
     example: '14.05.1990',
     kind: 'date',
   },
+  // The recipient's postal address. The block and the lines are put together
+  // by the API (`deriveAddressFields`), the rest are the fields as stored.
+  {
+    key: 'user_address_block',
+    label: 'Address block',
+    description:
+      'Die ganze Postadresse auf mehreren Zeilen, wie ein Brief sie druckt: Name oder Firma, Zusatz, Strasse, Postfach, PLZ und Ort, das Land nur im Ausland.',
+    example: 'Jane Doe\nMusterstrasse 1\n8000 Zürich',
+    set: 'address',
+  },
+  {
+    key: 'user_address_company',
+    label: 'Company',
+    description: 'Firma aus der Adresse; leer, wenn keine erfasst ist.',
+    example: 'Muster AG',
+    set: 'address',
+  },
+  {
+    key: 'user_address_addition',
+    label: 'Address addition',
+    description:
+      'Zweite Adresszeile ohne ein darin erkanntes Postfach, z.B. «c/o Redaktion».',
+    example: 'c/o Redaktion',
+    set: 'address',
+  },
+  {
+    key: 'user_address_street',
+    label: 'Street and number',
+    description:
+      'Strasse und Hausnummer auf einer Zeile. Leer, wenn die Adresse nur ein Postfach nennt.',
+    example: 'Musterstrasse 1',
+    set: 'address',
+  },
+  {
+    key: 'user_address_pobox',
+    label: 'P.O. box',
+    description:
+      'Das Postfach, wenn eine der beiden Adresszeilen eines nennt («Postfach 12», «Case postale 7»); sonst leer.',
+    example: 'Postfach 12',
+    set: 'address',
+  },
+  {
+    key: 'user_address_zipCity',
+    label: 'Zip code and city',
+    description: 'Postleitzahl und Ort auf einer Zeile.',
+    example: '8000 Zürich',
+    set: 'address',
+  },
+  {
+    key: 'user_address_zipCode',
+    label: 'Zip code',
+    description: 'Postleitzahl.',
+    example: '8000',
+    set: 'address',
+  },
+  {
+    key: 'user_address_city',
+    label: 'City',
+    description: 'Ort.',
+    example: 'Zürich',
+    set: 'address',
+  },
+  {
+    key: 'user_address_country',
+    label: 'Country',
+    description: 'Land, wie es in der Adresse erfasst ist.',
+    example: 'Schweiz',
+    set: 'address',
+  },
+  {
+    key: 'user_address_streetAddress',
+    label: 'Address line 1',
+    description:
+      'Erste Adresszeile, wie erfasst (meist die Strasse), ohne Nummer.',
+    example: 'Musterstrasse',
+    set: 'address',
+  },
+  {
+    key: 'user_address_streetAddressNumber',
+    label: 'Address line 1: number',
+    description: 'Hausnummer zur ersten Adresszeile.',
+    example: '1',
+    set: 'address',
+  },
+  {
+    key: 'user_address_streetAddress2',
+    label: 'Address line 2',
+    description:
+      'Zweite Adresszeile, wie erfasst (Zusatz oder Postfach), ohne Nummer.',
+    example: 'c/o Redaktion, Postfach',
+    set: 'address',
+  },
+  {
+    key: 'user_address_streetAddress2Number',
+    label: 'Address line 2: number',
+    description: 'Nummer zur zweiten Adresszeile.',
+    example: '12',
+    set: 'address',
+  },
   {
     key: 'user_id',
     label: 'User ID',

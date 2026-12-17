@@ -285,7 +285,8 @@ stripping is only defence in depth.
 ### The address block
 
 `toLetterAddress` (`libs/letter/api/src/lib/letter-recipient.ts`) reads a
-user's two address lines: the first is the street, the second
+user's two address lines (with `readAddressLines` from
+`libs/template/api/src/lib/postal-address.ts`): the first is the street, the second
 (`streetAddress2`, the editor's «Zusatz») is the `addition` printed between
 name and street — for every reader, with or without a company. A line that is
 a P.O. box or ends in one after a comma («Redaktion, Postfach 334») gives its
@@ -305,6 +306,18 @@ six lines, Pingen's limit: the P.O. box goes first when there is a street,
 then the addition. Six lines print at 10pt so they fit the 25.5mm window;
 `MailLog.addressSnapshot` goes through the same function, so the mail log
 shows what was printed.
+
+**Address placeholders.** The same reader feeds the template placeholders
+`{{user_address_street}}`, `_addition`, `_pobox`, `_zipCity` and `_block`
+(`deriveAddressFields`, called from `deriveComputedFields`), next to the
+stored fields (`{{user_address_city}}` …). They work in mails, letters and
+Word attachments. `user_address_block` is derived with `\n`: an html body
+gets `<br>` (`withHtmlLineBreaks`, in `composeMail` and `composeLetter`), a
+subject `, ` (`withoutLineBreaks`), text parts and Word take it as it is. A
+sender that hands `MailController` a user without the `address` key has it
+looked up (`recipientWithAddress`); `address: null` means «has none» and is
+not looked up again. A new placeholder must also go into the editor's
+hand-kept list (`mail-placeholders.ts`) and the three locale files.
 
 ### Letter layouts (Briefpapier)
 

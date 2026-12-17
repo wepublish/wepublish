@@ -7,6 +7,8 @@
  * used, so the same placeholders resolve identically in an email and on paper.
  */
 
+import { deriveAddressFields } from './postal-address';
+
 /**
  * Flatten a (possibly nested) data object into flat, underscore-separated keys.
  * e.g. `{user: {firstName: 'Jane'}}` becomes `{user_firstName: 'Jane'}`.
@@ -378,6 +380,8 @@ export function deriveComputedFields(
   if (fullName) {
     derived['user_fullName'] = fullName;
   }
+
+  Object.assign(derived, deriveAddressFields(user));
 
   // Invoice total from line items (Rappen), wherever the items live.
   const items: any[] | undefined =
