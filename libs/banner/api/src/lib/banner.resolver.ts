@@ -89,7 +89,10 @@ export class BannerResolver {
   }
 
   @Permissions(CanUpdateBanner)
-  @Mutation(() => Banner)
+  @Mutation(() => Banner, {
+    description:
+      'Changes a banner and returns it. Required fields must always be sent: read the banner first and send its current values for the ones you do not change. Optional fields that are left out stay as they are, except imageId: leaving it out removes the image.',
+  })
   async updateBanner(@Args('input') args: UpdateBannerInput) {
     return this.bannerService.update(args);
   }

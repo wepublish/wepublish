@@ -10,6 +10,8 @@ const PRUNE_EVERY_MS = 10_000;
 
 export const RETRY_AFTER_SECONDS = WINDOW_MS / 1000;
 
+export const SOON_RETRY_AFTER_SECONDS = 10;
+
 /**
  * Requests per minute and key, counted in this process and, when Dragonfly
  * is configured, across replicas. Dragonfly being away never blocks a
@@ -27,7 +29,11 @@ export class McpRateLimiter {
     return this.local.size;
   }
 
-  async allow(key: string, perMinute: number): Promise<boolean> {
+  async allow(
+    key: string,
+    perMinute: number,
+    { shared: isShared = true }: { shared?: boolean } = {}
+  ): Promise<boolean> {
     const now = Date.now();
     const known = this.local.get(key);
     const entry =
@@ -39,12 +45,15 @@ export class McpRateLimiter {
     this.local.set(key, entry);
 
     // keys carry IPs and user ids: Dragonfly only sees a hash
-    const shared = await this.counters
-      .increment(
-        `mcp-rate:${createHash('sha256').update(key).digest('base64url')}:${Math.floor(now / WINDOW_MS)}`,
-        WINDOW_MS
-      )
-      .catch(() => ({ status: 'unavailable' as const }));
+    const shared =
+      isShared ?
+        await this.counters
+          .increment(
+            `mcp-rate:${createHash('sha256').update(key).digest('base64url')}:${Math.floor(now / WINDOW_MS)}`,
+            WINDOW_MS
+          )
+          .catch(() => ({ status: 'unavailable' as const }))
+      : ({ status: 'not-configured' } as const);
 
     if (entry.count === perMinute + 1) {
       this.logger.warn(

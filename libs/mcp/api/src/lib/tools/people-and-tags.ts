@@ -11,6 +11,11 @@ export const FIND_AUTHOR = /* GraphQL */ `
       nodes {
         id
         name
+        slug
+        peerId
+        peer {
+          name
+        }
       }
     }
   }
@@ -28,16 +33,56 @@ export const FIND_TAG = /* GraphQL */ `
   }
 `;
 
+type Candidate = {
+  id: string;
+  name: string;
+  slug?: string | null;
+  peerId?: string | null;
+  peer?: { name: string } | null;
+};
+
+const nameOf = ({ name }: Candidate) => name.trim().toLowerCase();
+
+const isOneName = (candidates: Candidate[]) =>
+  new Set(candidates.map(nameOf)).size === 1;
+
+const fitting = (text: string, nodes: Candidate[]) => {
+  const same = nodes.filter(node => nameOf(node) === text.toLowerCase());
+
+  return same.length ? same : nodes;
+};
+
+const preferOwn = (candidates: Candidate[]) => {
+  const own = candidates.filter(({ peerId }) => !peerId);
+
+  return own.length === 1 && isOneName(candidates) ? own : candidates;
+};
+
+const labelOf = (
+  kind: 'author' | 'tag',
+  { id, name, slug, peerId, peer }: Candidate
+) =>
+  `${name} (${[
+    peerId && (peer?.name ? `partner: ${peer.name}` : 'partner'),
+    slug && `slug ${slug}`,
+    `${kind}:${id}`,
+  ]
+    .filter(Boolean)
+    .join(', ')})`;
+
+const listOf = (kind: 'author' | 'tag', candidates: Candidate[]) =>
+  `${candidates
+    .slice(0, CANDIDATES)
+    .map(candidate => labelOf(kind, candidate))
+    .join(', ')}${candidates.length > CANDIDATES ? ' and more' : ''}`;
+
 const pick = (
   kind: 'author' | 'tag',
   text: string,
   id: string | undefined,
-  nodes: { id: string; name: string }[]
+  nodes: Candidate[]
 ) => {
-  const same = nodes.filter(
-    ({ name }) => name.trim().toLowerCase() === text.toLowerCase()
-  );
-  const [only, ...others] = same.length ? same : nodes;
+  const [only, ...others] = preferOwn(fitting(text, nodes));
 
   if (only && !others.length) {
     return only.id;
@@ -49,12 +94,7 @@ const pick = (
 
   throw new OperationRefused(
     only ?
-      `Several ${kind}s fit "${text}": ${[only, ...others]
-        .slice(0, CANDIDATES)
-        .map(({ id, name }) => `${name} (${kind}:${id})`)
-        .join(
-          ', '
-        )}${others.length >= CANDIDATES ? ' and more' : ''}. Send the full name or the id in brackets.`
+      `Several ${kind}s fit "${text}": ${listOf(kind, [only, ...others])}. Send the full name or the ${kind}:<id> from the brackets.`
     : `There is no ${kind} called "${text}". Try only a part of the name, or look with search and type: ${kind}.`
   );
 };
@@ -77,13 +117,36 @@ const wordsOf = (
   };
 };
 
-export async function findAuthor(value: string, context: ToolContext) {
+const authorsLike = async (value: string, context: ToolContext) => {
   const { id, text } = wordsOf(value, 'author', context);
   const { data } = await context.ask<{
-    authors: { nodes: { id: string; name: string }[] };
+    authors: { nodes: Candidate[] };
   }>(FIND_AUTHOR, { filter: { name: text } });
 
-  return pick('author', text, id, data.authors.nodes);
+  return { id, text, nodes: data.authors.nodes };
+};
+
+export async function findAuthor(value: string, context: ToolContext) {
+  const { id, text, nodes } = await authorsLike(value, context);
+
+  return pick('author', text, id, nodes);
+}
+
+export async function findAuthors(
+  value: string,
+  context: ToolContext
+): Promise<{ ids: string[]; note?: string }> {
+  const { id, text, nodes } = await authorsLike(value, context);
+  const namesakes = fitting(text, nodes);
+
+  if (namesakes.length > 1 && isOneName(namesakes)) {
+    return {
+      ids: namesakes.map(({ id }) => id),
+      note: `Several authors are called "${namesakes[0].name.trim()}", articles by all of them are listed: ${listOf('author', namesakes)}. For only one of them, send author: "author:<id>" from the brackets.`,
+    };
+  }
+
+  return { ids: [pick('author', text, id, nodes)] };
 }
 
 const TAG_TYPES: Partial<Record<ContentType, string>> = {

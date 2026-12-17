@@ -30,10 +30,10 @@ import { issueFileLabel, issueLabel, issueNumbers } from './rules/issue';
 
 export type PrintIssueInput = {
   number: number;
-  /** the last number of a double issue («3/4.26»: 4); null or left out for a single one */
+  /** the last number of a double issue («3/4.26»: 4); null for a single one; left out: a new issue is a single one, an edit keeps it */
   numberTo?: number | null;
   year: number;
-  /** what it counts as against a reader's period; left out: the numbers it covers */
+  /** what it counts as against a reader's period; null: the numbers it covers; left out: the same for a new issue, an edit keeps it while the issue covers as many numbers */
   countsAs?: number | null;
   /** the issue's topic */
   title?: string | null;
@@ -161,6 +161,9 @@ const fileBase = (
 /** «2027-01-15» → 2027 */
 const yearOf = (ymd: string) => Number(ymd.slice(0, 4));
 
+const kept = <T>(value: T | undefined, stored: T) =>
+  value === undefined ? stored : value;
+
 const chunked = <T>(items: T[], size: number): T[][] => {
   const chunks: T[][] = [];
 
@@ -256,7 +259,20 @@ export class PrintIssueService {
   ): Promise<PrintIssueWithDeliveries> {
     const existing = await this.findById(id);
     const numbering = await this.numbering();
-    const data = this.data(input, numbering);
+    const numberTo = kept(input.numberTo, existing.numberTo);
+    const sameNumbers =
+      issueNumbers({ number: input.number, numberTo }) ===
+      issueNumbers(existing);
+    const data = this.data(
+      {
+        ...input,
+        numberTo,
+        countsAs: kept(input.countsAs, sameNumbers ? existing.countsAs : null),
+        title: kept(input.title, existing.title),
+        note: kept(input.note, existing.note),
+      },
+      numbering
+    );
     const current = optionsFrom(existing.options);
     const options = optionsFrom(input.options, current);
     // the label and what the issue counts as go into the list as well

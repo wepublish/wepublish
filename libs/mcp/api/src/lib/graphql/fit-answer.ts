@@ -10,6 +10,18 @@ type Place = {
 const NOTE_ROOM = 160;
 const CUT_AT_LEAST = 200;
 const MAX_ROUNDS = 40;
+const GIVE_UP_AT = 50;
+const SHORT_TEXT = 200;
+const TEXTS_SHORTENED = 'Texts are shortened';
+
+type ListHint = (path: string, shown: number) => string;
+
+type Options = { textsFirst?: boolean; tail?: string; listHint?: ListHint };
+
+type How = { textsFirst: boolean; listHint: ListHint };
+
+export const BLOCKS_HINT =
+  'cannot be paged: read an article or page with fetch, in parts';
 
 const bytesOf = (value: unknown) =>
   Buffer.byteLength(JSON.stringify(value) ?? '');
@@ -80,10 +92,16 @@ const largestOf = (places: Place[], excess: number) => {
   return chosen;
 };
 
+const defaultHint: ListHint = (path, shown) =>
+  /(^|\.)nodes$/.test(path) ? `go on with skip raised by ${shown}`
+  : /(^|\.)blocks$/.test(path) ? BLOCKS_HINT
+  : 'cannot be paged: use a filter';
+
 const shortenList = (
   { holder, key, path, bytes }: Place,
   excess: number,
-  count: number
+  count: number,
+  { textsFirst, listHint }: How
 ) => {
   const list = holder[key] as unknown[];
   let room = bytes - excess;
@@ -97,33 +115,53 @@ const shortenList = (
   holder[key] = list.slice(0, shown);
 
   const total = holder['totalCount'];
+  const hint = textsFirst ? '' : listHint(path, shown);
 
   return `${path}: the first ${shown} of ${count} entries${
     typeof total === 'number' && total > count ? ` (${total} in all)` : ''
-  }, go on with skip raised by ${shown}`;
+  }${hint ? `, ${hint}` : ''}`;
 };
 
 const shortenText = (
   { holder, key, path, bytes }: Place,
   excess: number,
-  count: number
+  count: number,
+  { textsFirst }: How
 ) => {
   const text = holder[key] as string;
   const shown = Math.max(
-    0,
+    textsFirst && text.length > 2 * SHORT_TEXT ? SHORT_TEXT : 0,
     Math.floor(text.length * Math.max(0, 1 - (excess + 8) / bytes))
   );
 
   holder[key] = `${text.slice(0, shown).replace(/[\ud800-\udbff]$/, '')}…`;
 
-  return `${path}: the first ${shown} of ${count} characters`;
+  return textsFirst ? TEXTS_SHORTENED : (
+      `${path}: the first ${shown} of ${count} characters`
+    );
 };
 
-export function fitAnswer(answer: object, maxBytes: number): string {
+export function fitAnswer(
+  answer: object,
+  maxBytes: number,
+  {
+    textsFirst = false,
+    tail = 'Or ask for fewer fields.',
+    listHint = defaultHint,
+  }: Options = {}
+): string {
   const whole = JSON.stringify(answer);
+  const bytes = Buffer.byteLength(whole);
 
-  if (Buffer.byteLength(whole) <= maxBytes) {
+  if (bytes <= maxBytes) {
     return whole;
+  }
+
+  if (bytes > GIVE_UP_AT * maxBytes) {
+    return JSON.stringify({
+      truncated: `Too long: about ${Math.round(bytes / maxBytes)} times what fits. Ask for fewer fields or a smaller take.`,
+      data: null,
+    });
   }
 
   const parsed: Holder = JSON.parse(whole);
@@ -134,13 +172,16 @@ export function fitAnswer(answer: object, maxBytes: number): string {
   const counts = new Map<string, number>();
 
   const written = () => {
-    const shown = [...notes.values()].slice(0, 5);
-    const more = notes.size - shown.length;
+    const all = [...new Set(notes.values())].sort(
+      (a, b) => Number(b === TEXTS_SHORTENED) - Number(a === TEXTS_SHORTENED)
+    );
+    const shown = all.slice(0, 5);
+    const more = all.length - shown.length;
 
     return JSON.stringify({
       truncated: `Too long, so something is missing. ${shown.join('; ')}${
         more > 0 ? `; and ${more} more` : ''
-      }. Or ask for fewer fields.`,
+      }. ${tail}`,
       ...rest,
       ...(isWrapped ? { data: isHolder(data) ? root : root['data'] } : root),
     });
@@ -161,7 +202,10 @@ export function fitAnswer(answer: object, maxBytes: number): string {
       counts.set(path, count);
       notes.set(
         path,
-        shorten(place, Math.ceil((excess * place.bytes) / bytes), count)
+        shorten(place, Math.ceil((excess * place.bytes) / bytes), count, {
+          textsFirst,
+          listHint,
+        })
       );
     }
   };
@@ -176,8 +220,13 @@ export function fitAnswer(answer: object, maxBytes: number): string {
 
     const { lists, texts } = placesIn(root);
     const wanted = Math.max(excess, 0) + NOTE_ROOM;
+    const long = texts.filter(
+      ({ holder, key }) => (holder[key] as string).length > 2 * SHORT_TEXT
+    );
 
-    if (lists.length) {
+    if (textsFirst && long.length) {
+      cut(largestOf(long, wanted), shortenText, wanted);
+    } else if (lists.length) {
       cut(largestOf(lists, wanted), shortenList, wanted);
     } else if (texts.length) {
       cut(largestOf(texts, wanted), shortenText, wanted);
@@ -190,4 +239,21 @@ export function fitAnswer(answer: object, maxBytes: number): string {
     truncated: 'Too long. Ask for fewer fields.',
     data: null,
   });
+}
+
+export function fitToolAnswer(
+  output: object,
+  maxBytes: number,
+  tail = 'Read an article or page in full with fetch.'
+) {
+  const text = fitAnswer(output, maxBytes, { textsFirst: true, tail });
+  const fitted = JSON.parse(text);
+
+  if (!fitted.truncated || fitted.metadata?.revision === undefined) {
+    return text;
+  }
+
+  delete fitted.metadata.revision;
+
+  return JSON.stringify(fitted);
 }

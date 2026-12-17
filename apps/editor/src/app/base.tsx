@@ -235,6 +235,7 @@ import { ImpersonationBar } from './impersonationBar';
 import { ColorModePreference, useColorMode } from './colorMode';
 import { useMobileNavigation } from './mobileNavigation';
 import { areaOf } from './onlineArea';
+import { useMcpEnabled } from './routes/mcpConnections/useMcpEnabled';
 import { useSidebarMenu } from './sidebarMenu';
 import { Logo } from './ui/logo';
 import { NavIconButton as IconButton } from './ui/navIconButton';
@@ -510,6 +511,7 @@ export function Base({ children }: BaseProps) {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+  const mcpEnabled = useMcpEnabled();
   const { preference: colorModePreference, setPreference: setColorMode } =
     useColorMode();
   const {
@@ -631,12 +633,14 @@ export function Base({ children }: BaseProps) {
                   </SidebarNavItem>
                 </PermissionControl>
 
-                <SidebarNavItem
-                  href="/mcp-connections"
-                  icon={<MdSmartToy />}
-                >
-                  {t('navbar.mcpConnections')}
-                </SidebarNavItem>
+                {mcpEnabled && (
+                  <SidebarNavItem
+                    href="/mcp-connections"
+                    icon={<MdSmartToy />}
+                  >
+                    {t('navbar.mcpConnections')}
+                  </SidebarNavItem>
+                )}
               </SidebarNavMenu>
 
               <PermissionControl

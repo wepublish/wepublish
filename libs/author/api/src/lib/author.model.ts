@@ -160,7 +160,8 @@ export class CreateAuthorInput extends PickType(
   ArgsType
 ) {
   @Field(() => [String], {
-    description: 'On updateAuthor it replaces all tags; left out, they stay.',
+    description:
+      'Ids of tags of type Author; a tag of another type is refused unless the author already has it. On updateAuthor it replaces all tags; left out, they stay.',
   })
   tagIds!: string[];
 

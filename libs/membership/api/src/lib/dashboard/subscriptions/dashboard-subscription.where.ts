@@ -106,3 +106,18 @@ export const activeWhere = (
   createdAt: { lte: endOfDay(day) },
   ...memberPlanWhere(memberPlanIds),
 });
+
+export const runsOutWhere = (
+  firstDay: Date,
+  lastDay: Date,
+  memberPlanIds: string[]
+): Prisma.SubscriptionWhereInput => ({
+  paidUntil: withinDays(firstDay, lastDay),
+  deactivation: null,
+  ...memberPlanWhere(memberPlanIds),
+});
+
+export const startedPeriods = () =>
+  ({
+    select: { periods: { where: { startsAt: { lte: new Date() } } } },
+  }) satisfies Prisma.SubscriptionCountOutputTypeDefaultArgs;

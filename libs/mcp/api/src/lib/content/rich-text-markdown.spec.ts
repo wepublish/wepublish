@@ -278,6 +278,15 @@ describe('rich text as Markdown', () => {
     );
   });
 
+  it('keeps the boxes of a task list as text', () => {
+    expect(nodesOf('- [x] erledigt\n- [ ] offen').map(canonical)).toEqual([
+      canonical({
+        type: 'bulletList',
+        content: [item(p(text('[x] erledigt'))), item(p(text('[ ] offen')))],
+      }),
+    ]);
+  });
+
   it('turns a bare address into a link', () => {
     expect(nodesOf('Siehe https://bajour.ch/a.').map(canonical)).toEqual([
       canonical(

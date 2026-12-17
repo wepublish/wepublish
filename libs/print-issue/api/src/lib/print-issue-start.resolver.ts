@@ -49,7 +49,7 @@ export class PrintIssueStartResolver {
   @Query(() => PrintIssueStart, {
     nullable: true,
     description:
-      'The issues a new subscriber chooses where the subscription starts from; null while the print export is off or nothing shipped yet.',
+      'The issues a new subscriber chooses where the subscription starts from; null while the print export is off or nothing shipped yet. Whether the print export is on: the features query lists print-export.',
   })
   printIssueStart() {
     return this.start.start();

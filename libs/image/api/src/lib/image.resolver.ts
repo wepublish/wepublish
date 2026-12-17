@@ -12,6 +12,7 @@ import {
   ImageListArgs,
   PaginatedImages,
   UpdateImageInput,
+  UploadImageFromUrlInput,
   UploadImageInput,
 } from './image.model';
 import { ImageDataloaderService } from './image-dataloader.service';
@@ -75,6 +76,14 @@ export class ImageResolver {
   @Mutation(returns => Image, { description: `Uploads a new image.` })
   public uploadImage(@Args() image: UploadImageInput) {
     return this.service.createImage(image);
+  }
+
+  @Permissions(CanCreateImage)
+  @Mutation(() => Image, {
+    description: `Loads an image from a public link and adds it to the library.`,
+  })
+  public uploadImageFromUrl(@Args() image: UploadImageFromUrlInput) {
+    return this.service.createImageFromUrl(image);
   }
 
   @Permissions(CanCreateImage)

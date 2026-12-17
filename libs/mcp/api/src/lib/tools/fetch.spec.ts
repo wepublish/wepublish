@@ -1,3 +1,4 @@
+import * as vm from 'node:vm';
 import { renderBlocks } from '../content/content-markdown';
 import { fetchContent, FetchInput } from './fetch';
 import { fakeContext } from './testing';
@@ -455,6 +456,41 @@ describe('fetch', () => {
     ).rejects.toThrow(/4 parts/);
   });
 
+  it('does not convert a long text again for its next part', async () => {
+    const blocks = [
+      {
+        __typename: 'RichTextBlock',
+        richText: {
+          type: 'doc',
+          content: Array.from({ length: 900 }, (_, n) => ({
+            type: 'paragraph',
+            content: [
+              { type: 'text', text: `Absatz ${n} aus dem Liveticker.` },
+            ],
+          })),
+        },
+      },
+    ];
+    const answers = {
+      FetchArticle: {
+        article: article({ published: revision('r1', { blocks }) }),
+      },
+    };
+    const first = (await ask({ id: `article:${id}` }, answers)).result;
+    const entered = vi.spyOn(vm.Script.prototype, 'runInContext');
+
+    try {
+      const second = (await ask({ id: `article:${id}`, part: 2 }, answers))
+        .result;
+
+      expect(entered).not.toHaveBeenCalled();
+      expect(second.note).toMatch(/part 2 of 2/);
+      expect(`${first.text}\n\n${second.text}`).toBe(renderBlocks(blocks));
+    } finally {
+      entered.mockRestore();
+    }
+  }, 60_000);
+
   it('gives no revision with a part of a text, so that nobody saves it as the whole', async () => {
     const long = (count: number) => ({
       FetchArticle: {
@@ -477,6 +513,81 @@ describe('fetch', () => {
     expect(part.metadata).not.toHaveProperty('revision');
     expect(part.metadata).toHaveProperty('edit_url');
     expect(part.note).toMatch(/change it with `edits`/);
+  });
+
+  it('makes parts that fit into the answer limit of the server', async () => {
+    const blocks = Array.from({ length: 40 }, () =>
+      text('Wort '.repeat(400).trim())
+    );
+    const answers = {
+      FetchArticle: {
+        article: article({ published: revision('r1', { blocks }) }),
+      },
+    };
+    const read = async (part: number, maxBytes = 12_000) =>
+      (
+        await ask({ id: `article:${id}`, part }, answers, {
+          permissions: ALL,
+          maxBytes,
+        })
+      ).result;
+    const first = await read(1);
+    const count = Number(first.note?.match(/of (\d+)/)?.[1]);
+    const parts = [first];
+
+    while (parts.length < count) {
+      parts.push(await read(parts.length + 1));
+    }
+
+    expect(count).toBeGreaterThan(7);
+    for (const part of parts) {
+      expect(Buffer.byteLength(JSON.stringify(part))).toBeLessThanOrEqual(
+        12_000
+      );
+    }
+    expect(parts.map(({ text }) => text).join('\n\n')).toBe(
+      renderBlocks(blocks)
+    );
+  });
+
+  it('splits a text that fits a part but not the answer limit, without its revision', async () => {
+    const answers = {
+      FetchArticle: {
+        article: article({
+          published: revision('r1', {
+            blocks: Array.from({ length: 5 }, () =>
+              text('Wort '.repeat(400).trim())
+            ),
+          }),
+        }),
+      },
+    };
+    const whole = await ask({ id: `article:${id}` }, answers);
+    const small = await ask({ id: `article:${id}` }, answers, {
+      permissions: ALL,
+      maxBytes: 8_000,
+    });
+
+    expect(whole.result.metadata).toHaveProperty('revision', 'r1');
+    expect(small.result.note).toMatch(/part 1 of [2-9]/);
+    expect(small.result.metadata).not.toHaveProperty('revision');
+  });
+
+  it('reads an article that has no text yet', async () => {
+    const { result } = await ask(
+      { id: `article:${id}`, version: 'draft' },
+      {
+        FetchArticle: {
+          article: article({ latest: revision('r2', { blocks: [] }) }),
+        },
+      }
+    );
+
+    expect(result).toMatchObject({
+      id: `article:${id}`,
+      text: '',
+      metadata: { revision: 'r2' },
+    });
   });
 
   it('says that another version is planned', async () => {
@@ -646,7 +757,7 @@ describe('fetch', () => {
         'Schreibt.',
         '[Mastodon](https://m.example/@anna)\nx\\](https://evil.example) !\\[p\\](https://evil.example/p.png',
         'Newest of 31 articles:',
-        '- 2026-11-03 [Budget](https://example.ch/a/x1) (article:x1)',
+        '- 2026-11-03 [Budget](https://example.ch/a/x1) (article:x1)\nAll of them: call search with {"query":"","author":"author:a1"}.',
       ].join('\n\n')
     );
     expect(result.metadata).toMatchObject({ job_title: 'Redaktorin' });
@@ -678,6 +789,143 @@ describe('fetch', () => {
       id: `tag:${id}`,
       title: 'Politik',
       text: 'No articles yet.',
+    });
+  });
+
+  it('says how to list all articles of a tag', async () => {
+    const { result } = await ask(
+      { id: `tag:${id}` },
+      {
+        FetchTag: {
+          tag: {
+            id,
+            url: null,
+            tag: 'Politik',
+            type: 'Article',
+            description: null,
+          },
+        },
+        NewestArticles: {
+          articles: {
+            totalCount: 57,
+            nodes: [
+              {
+                id: 'x1',
+                url: null,
+                published: {
+                  title: 'Budget',
+                  publishedAt: '2026-11-03T13:05:00Z',
+                },
+              },
+            ],
+          },
+        },
+      }
+    );
+
+    expect(result.text).toMatch(
+      new RegExp(
+        `\\nAll of them: call search with \\{"query":"","tag":"tag:${id}"\\}\\.$`
+      )
+    );
+  });
+});
+
+describe('fetch and images', () => {
+  const image = {
+    id: 'i1',
+    title: 'Rathaus',
+    description: 'Fassade im Winter',
+    filename: 'dsc_1.jpg',
+    source: 'Anna Muster',
+    license: 'CC BY',
+    link: null,
+    width: 1600,
+    height: 900,
+    tags: ['Zürich'],
+    url: 'https://media.example.ch/i1',
+    createdAt: '2026-11-03T12:00:00Z',
+  };
+
+  it('reads one of the library', async () => {
+    const { result, asked } = await ask(
+      { id: 'image:clx4k2p1c0000qzrmn831i7r1' },
+      { FetchImage: { image } },
+      { permissions: ['CAN_GET_IMAGE'], mayWrite: true }
+    );
+
+    expect(asked).toEqual([
+      { name: 'FetchImage', variables: { id: 'clx4k2p1c0000qzrmn831i7r1' } },
+    ]);
+    expect(result).toEqual({
+      id: 'image:i1',
+      title: 'Rathaus',
+      url: 'https://editor.example.ch/images/edit/i1',
+      metadata: {
+        credit: 'Anna Muster',
+        license: 'CC BY',
+        size: '1600 × 900',
+        tags: 'Zürich',
+        uploaded_at: '2026-11-03T13:00+01:00',
+        file: 'https://media.example.ch/i1',
+      },
+      text: 'Fassade im Winter',
+    });
+  });
+
+  it('says if it is not there', async () => {
+    await expect(
+      ask(
+        { id: 'image:clx4k2p1c0000qzrmn831i7r1' },
+        { FetchImage: {} },
+        { permissions: ['CAN_GET_IMAGE'] }
+      )
+    ).rejects.toThrow(/no image/);
+  });
+
+  it('needs the permission', async () => {
+    await expect(
+      ask(
+        { id: 'image:clx4k2p1c0000qzrmn831i7r1' },
+        { FetchImage: { image } },
+        { permissions: [] }
+      )
+    ).rejects.toThrow(/may not see.*images/);
+  });
+
+  it('names those of an article', async () => {
+    const { result } = await ask(
+      { id: `article:${id}` },
+      {
+        FetchArticle: {
+          article: article({
+            published: revision('r1', {
+              image,
+              blocks: [
+                text('Absatz'),
+                {
+                  __typename: 'ImageBlock',
+                  caption: null,
+                  imageID: 'i2',
+                  image: { id: 'i2', title: null, filename: 'saal.jpg' },
+                },
+                { __typename: 'ImageBlock', caption: 'leer', imageID: null },
+                {
+                  __typename: 'QuoteBlock',
+                  quote: 'Ja',
+                  image: { id: 'i3', title: 'Porträt', source: 'Beat' },
+                },
+              ],
+            }),
+          }),
+        },
+      }
+    );
+
+    expect(result.metadata).toMatchObject({
+      image: 'Rathaus – Credit: Anna Muster (image:i1)',
+      images:
+        'block 1: saal.jpg (image:i2); block 3: Porträt – Credit: Beat (image:i3)',
     });
   });
 });

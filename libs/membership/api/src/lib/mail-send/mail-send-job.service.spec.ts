@@ -316,8 +316,12 @@ const recipientServiceFor = (users: string[]) => {
 
   return {
     count: vi.fn(async () => recipients.length),
+    countWithoutAddress: vi.fn(async () => 0),
     allowsSubscriptionTemplates: () => false,
     resolvePage: vi.fn(async (_audience: any, skip: number, take: number) =>
+      recipients.slice(skip, skip + take)
+    ),
+    resolveSendPage: vi.fn(async (_audience: any, skip: number, take: number) =>
       recipients.slice(skip, skip + take)
     ),
     loadQueued: vi.fn(
@@ -874,8 +878,9 @@ describe('MailSendJobService', () => {
 
       return {
         count: vi.fn(async () => 1),
+        countWithoutAddress: vi.fn(async () => 0),
         allowsSubscriptionTemplates: () => true,
-        resolvePage: vi.fn(async (_audience: any, skip: number) =>
+        resolveSendPage: vi.fn(async (_audience: any, skip: number) =>
           skip === 0 ? [recipient] : []
         ),
         loadQueued: vi.fn(
@@ -936,7 +941,10 @@ describe('MailSendJobService', () => {
     it('tells the letter log the same', async () => {
       const prisma = fakePrisma(template('renewal'));
       prisma.invoice.findFirst.mockResolvedValue({ id: 'inv-1', items: [] });
-      const letterContext = { sendLetter: vi.fn(async () => 'log-1') };
+      const letterContext = {
+        isConfigured: vi.fn(async () => true),
+        sendLetter: vi.fn(async () => 'log-1'),
+      };
 
       await makeService(
         prisma,
@@ -981,7 +989,10 @@ describe('MailSendJobService', () => {
       const prisma = fakePrisma();
       const recipientService = recipientServiceFor(['u1', 'u2']);
       const mailContext = { sendMail: vi.fn(async () => undefined) };
-      const letterContext = { sendLetter: vi.fn(async () => 'log-1') };
+      const letterContext = {
+        isConfigured: vi.fn(async () => true),
+        sendLetter: vi.fn(async () => 'log-1'),
+      };
 
       await makeService(
         prisma,
@@ -1020,7 +1031,10 @@ describe('MailSendJobService', () => {
         ...template('custom'),
         htmlContent: '<p>{{purlCode}}</p>',
       });
-      const letterContext = { sendLetter: vi.fn(async () => 'log-1') };
+      const letterContext = {
+        isConfigured: vi.fn(async () => true),
+        sendLetter: vi.fn(async () => 'log-1'),
+      };
 
       await makeService(
         prisma,
@@ -1060,7 +1074,10 @@ describe('MailSendJobService', () => {
         prisma,
         { sendMail: vi.fn(), buildMailData },
         recipientServiceFor(['u1']),
-        { sendLetter: vi.fn(async () => 'log-1') }
+        {
+          isConfigured: vi.fn(async () => true),
+          sendLetter: vi.fn(async () => 'log-1'),
+        }
       ).createJob(
         { mailTemplateId: 'tpl-1', audience, channel: MailChannel.letter },
         'editor-1'
@@ -1099,7 +1116,10 @@ describe('MailSendJobService', () => {
         prisma,
         { sendMail: vi.fn(), buildMailData },
         recipientServiceFor(['u1']),
-        { sendLetter: vi.fn(async () => 'log-1') }
+        {
+          isConfigured: vi.fn(async () => true),
+          sendLetter: vi.fn(async () => 'log-1'),
+        }
       ).createJob(
         { mailTemplateId: 'tpl-1', audience, channel: MailChannel.letter },
         'editor-1'
@@ -1153,8 +1173,15 @@ describe('MailSendJobService', () => {
           mailLog,
           letterLayout: { findFirst: vi.fn(async () => null) },
         } as unknown as PrismaClient,
-        letterProvider: { id: 'pingen', sendLetter: post } as any,
-        pdfRenderer: { render: vi.fn(async () => Buffer.from('pdf')) } as any,
+        letterProvider: {
+          id: 'pingen',
+          sendLetter: post,
+          isConfigured: vi.fn(async () => true),
+        } as any,
+        pdfRenderer: {
+          render: vi.fn(async () => Buffer.from('pdf')),
+          isConfigured: vi.fn(async () => true),
+        } as any,
         attachmentRenderer: { ...attachments, render: vi.fn(async () => []) },
       });
       const sendLetter = vi.spyOn(letterContext, 'sendLetter');
@@ -1298,7 +1325,10 @@ describe('MailSendJobService', () => {
         prisma,
         { sendMail: vi.fn(async () => undefined) },
         recipientService,
-        { sendLetter: vi.fn(async () => 'log-1') }
+        {
+          isConfigured: vi.fn(async () => true),
+          sendLetter: vi.fn(async () => 'log-1'),
+        }
       ).createJob(
         { mailTemplateId: 'tpl-1', audience, channel: MailChannel.letter },
         'editor-1'
@@ -1309,7 +1339,7 @@ describe('MailSendJobService', () => {
         audience,
         MailChannel.letter
       );
-      expect(recipientService.resolvePage).toHaveBeenCalledWith(
+      expect(recipientService.resolveSendPage).toHaveBeenCalledWith(
         audience,
         0,
         expect.any(Number),
@@ -1317,10 +1347,87 @@ describe('MailSendJobService', () => {
       );
     });
 
+    it('skips the people withoutAddressCount counts instead of queuing them to fail', async () => {
+      const prisma = fakePrisma();
+      const page =
+        (ids: string[]) => async (_audience: any, skip: number, take: number) =>
+          ids
+            .slice(skip, skip + take)
+            .map(id => ({ user: { id, email: `${id}@x.ch` } }));
+      const recipientService = {
+        ...recipientServiceFor(['u1', 'u2', 'u3']),
+        resolvePage: vi.fn(page(['u1', 'u2', 'u3'])),
+        resolveSendPage: vi.fn(page(['u1', 'u3'])),
+      };
+      const letterContext = {
+        isConfigured: vi.fn(async () => true),
+        sendLetter: vi.fn(async () => 'log-1'),
+      };
+
+      await makeService(
+        prisma,
+        { sendMail: vi.fn() },
+        recipientService,
+        letterContext
+      ).createJob(
+        { mailTemplateId: 'tpl-1', audience, channel: MailChannel.letter },
+        'editor-1'
+      );
+      await settle(prisma);
+
+      expect(recipientService.resolveSendPage).toHaveBeenCalledWith(
+        audience,
+        0,
+        expect.any(Number),
+        MailChannel.letter
+      );
+      expect(prisma.entries.map((entry: any) => entry.userId)).toEqual([
+        'u1',
+        'u3',
+      ]);
+      expect(letterContext.sendLetter).toHaveBeenCalledTimes(2);
+      expect(prisma.jobs[0]).toMatchObject({
+        status: 'done',
+        totalCount: 2,
+        sentCount: 2,
+        failedCount: 0,
+      });
+    });
+
+    it('plans a letter job from the start without the people it skips for lack of an address', async () => {
+      const prisma = fakePrisma();
+      const recipientService = {
+        ...recipientServiceFor(['u1', 'u2', 'u3']),
+        countWithoutAddress: vi.fn(async () => 1),
+      };
+
+      const job = await makeService(
+        prisma,
+        { sendMail: vi.fn() },
+        recipientService,
+        {
+          isConfigured: vi.fn(async () => true),
+          sendLetter: vi.fn(async () => 'log-1'),
+        }
+      ).createJob(
+        { mailTemplateId: 'tpl-1', audience, channel: MailChannel.letter },
+        'editor-1'
+      );
+
+      expect(job.totalCount).toBe(2);
+      expect(recipientService.countWithoutAddress).toHaveBeenCalledWith(
+        audience,
+        MailChannel.letter
+      );
+
+      await settle(prisma);
+    });
+
     it('records a letter that could not be posted and keeps going', async () => {
       const prisma = fakePrisma();
       const recipientService = recipientServiceFor(['u1', 'u2']);
       const letterContext = {
+        isConfigured: vi.fn(async () => true),
         sendLetter: vi
           .fn()
           .mockRejectedValueOnce(new Error('no postal address'))
@@ -1343,6 +1450,32 @@ describe('MailSendJobService', () => {
         'sent',
       ]);
       expect(prisma.entries[0].error).toBe('no postal address');
+    });
+
+    it('refuses a letter send while no letter integration is set up, before anything is queued', async () => {
+      const prisma = fakePrisma();
+      const recipientService = recipientServiceFor(['u1']);
+      const letterContext = {
+        isConfigured: vi.fn(async () => false),
+        sendLetter: vi.fn(async () => 'log-1'),
+      };
+
+      await expect(
+        makeService(
+          prisma,
+          { sendMail: vi.fn() },
+          recipientService,
+          letterContext
+        ).createJob(
+          { mailTemplateId: 'tpl-1', audience, channel: MailChannel.letter },
+          'editor-1'
+        )
+      ).rejects.toThrow(
+        new BadRequestException('Letters are not set up for this medium.')
+      );
+      expect(prisma.jobs).toHaveLength(0);
+      expect(recipientService.count).not.toHaveBeenCalled();
+      expect(letterContext.sendLetter).not.toHaveBeenCalled();
     });
 
     it('defaults to mail when no channel is chosen', async () => {
@@ -1519,7 +1652,7 @@ describe('MailSendJobService', () => {
       ).drain();
 
       expect(prisma.jobs[0].status).toBe('failed');
-      expect(recipientService.resolvePage).not.toHaveBeenCalled();
+      expect(recipientService.resolveSendPage).not.toHaveBeenCalled();
     });
 
     it('does not process a job another worker is already running', async () => {
@@ -1533,7 +1666,7 @@ describe('MailSendJobService', () => {
         recipientService
       ).drain();
 
-      expect(recipientService.resolvePage).not.toHaveBeenCalled();
+      expect(recipientService.resolveSendPage).not.toHaveBeenCalled();
     });
   });
 
@@ -1576,7 +1709,7 @@ describe('MailSendJobService', () => {
         recipientService
       ).drain();
 
-      expect(recipientService.resolvePage).not.toHaveBeenCalled();
+      expect(recipientService.resolveSendPage).not.toHaveBeenCalled();
       expect(prisma.entries).toHaveLength(2);
     });
 

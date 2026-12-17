@@ -1,7 +1,7 @@
-const ID =
-  '(?:article|page|event|author|tag):([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|c[a-z0-9]{24})';
-const WHOLE = new RegExp(`^${ID}$`);
-const QUOTED = new RegExp(`"${ID}"`, 'g');
+import { Lexer, Source, TokenKind } from 'graphql';
+
+const WHOLE =
+  /^(?:article|page|event|author|tag|image|comment):([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|c[a-z0-9]{24})$/;
 
 export const withPlainIds = <T>(value: T): T => {
   if (typeof value === 'string') {
@@ -19,5 +19,30 @@ export const withPlainIds = <T>(value: T): T => {
     : value;
 };
 
-export const withPlainIdsInDocument = (source: string) =>
-  source.replace(QUOTED, '"$1"');
+export const withPlainIdsInDocument = (source: string) => {
+  const lexer = new Lexer(new Source(source));
+  let plain = '';
+  let from = 0;
+
+  try {
+    for (
+      let token = lexer.advance();
+      token.kind !== TokenKind.EOF;
+      token = lexer.advance()
+    ) {
+      const id =
+        token.kind === TokenKind.STRING ?
+          WHOLE.exec(token.value ?? '')?.[1]
+        : undefined;
+
+      if (id) {
+        plain += `${source.slice(from, token.start)}"${id}"`;
+        from = token.end;
+      }
+    }
+  } catch {
+    return source;
+  }
+
+  return plain + source.slice(from);
+};

@@ -1,6 +1,11 @@
 import { DistributedCounters } from '@wepublish/dragonfly/api';
 import { FakeDragonfly } from '@wepublish/dragonfly/api/testing';
-import { McpRateLimiter, rateLimitAddress } from './mcp-rate-limiter';
+import {
+  McpRateLimiter,
+  RETRY_AFTER_SECONDS,
+  rateLimitAddress,
+  SOON_RETRY_AFTER_SECONDS,
+} from './mcp-rate-limiter';
 
 const counters = (
   result: Awaited<ReturnType<DistributedCounters['increment']>>
@@ -82,6 +87,24 @@ describe('McpRateLimiter', () => {
     await expect(new McpRateLimiter(failing).allow('ip-a', 3)).resolves.toBe(
       true
     );
+  });
+
+  it('counts only in this process when asked to, also with Dragonfly there', async () => {
+    const shared = counters({ status: 'counted', count: 1000 });
+    const limiter = new McpRateLimiter(shared);
+    const answers = [];
+
+    for (let i = 0; i < 3; i++) {
+      answers.push(await limiter.allow('mcp-total', 2, { shared: false }));
+    }
+
+    expect(answers).toEqual([true, true, false]);
+    expect(shared.increment).not.toHaveBeenCalled();
+  });
+
+  it('asks to come back soon after a limit for everyone, later after one per person', () => {
+    expect(RETRY_AFTER_SECONDS).toBe(60);
+    expect(SOON_RETRY_AFTER_SECONDS).toBe(10);
   });
 
   it('never hands the raw key to Dragonfly', async () => {

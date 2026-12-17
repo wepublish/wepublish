@@ -75,6 +75,29 @@ const rethrowDuplicateMemberPlan = (error: unknown): never => {
   throw error;
 };
 
+const NOT_NULL_ON_UPDATE = [
+  'name',
+  'active',
+  'memberPlanId',
+  'periodicity',
+  'price',
+  'paymentMethodIds',
+  'allowDiscountCodes',
+  'autoRenew',
+  'issueBeforePayment',
+  'redeemBeforePayment',
+] as const satisfies readonly (keyof UpdateGiftCodeOfferInput)[];
+
+const refuseNullForRequiredFields = (input: UpdateGiftCodeOfferInput) => {
+  const nulls = NOT_NULL_ON_UPDATE.filter(field => input[field] === null);
+
+  if (nulls.length) {
+    throw new BadRequestException(
+      `These fields cannot be null: ${nulls.join(', ')}. Leave a field out to keep its current value.`
+    );
+  }
+};
+
 @Injectable()
 export class GiftCodeOfferService {
   constructor(
@@ -156,6 +179,8 @@ export class GiftCodeOfferService {
     allowDiscountCodes,
     autoRenew,
     renewalPaymentMethodId,
+    issueBeforePayment,
+    redeemBeforePayment,
     ...input
   }: CreateGiftCodeOfferInput) {
     await this.validate({
@@ -174,6 +199,8 @@ export class GiftCodeOfferService {
           allowDiscountCodes: allowDiscountCodes ?? undefined,
           autoRenew: autoRenew ?? undefined,
           renewalPaymentMethodId: renewalPaymentMethodId ?? undefined,
+          issueBeforePayment: issueBeforePayment ?? undefined,
+          redeemBeforePayment: redeemBeforePayment ?? undefined,
           paymentMethods: {
             connect: paymentMethodIds.map(id => ({ id })),
           },
@@ -186,14 +213,16 @@ export class GiftCodeOfferService {
     return offer;
   }
 
-  async updateOffer({
-    id,
-    paymentMethodIds,
-    allowDiscountCodes,
-    autoRenew,
-    renewalPaymentMethodId,
-    ...input
-  }: UpdateGiftCodeOfferInput) {
+  async updateOffer(update: UpdateGiftCodeOfferInput) {
+    refuseNullForRequiredFields(update);
+
+    const {
+      id,
+      paymentMethodIds,
+      autoRenew,
+      renewalPaymentMethodId,
+      ...input
+    } = update;
     const existing = await this.prisma.giftCodeOffer.findUnique({
       where: { id },
     });
@@ -215,7 +244,7 @@ export class GiftCodeOfferService {
           input.redemptionWindowMonths
         : existing.redemptionWindowMonths,
       paymentMethodIds,
-      price: input.price ?? undefined,
+      price: input.price,
       autoRenew: autoRenew ?? existing.autoRenew,
       renewalPaymentMethodId:
         renewalPaymentMethodUpdate !== undefined ?
@@ -233,9 +262,7 @@ export class GiftCodeOfferService {
         where: { id },
         data: {
           ...input,
-          price: input.price ?? undefined,
-          allowDiscountCodes: allowDiscountCodes ?? undefined,
-          autoRenew: autoRenew ?? undefined,
+          autoRenew,
           renewalPaymentMethodId: renewalPaymentMethodUpdate,
           paymentMethods:
             paymentMethodIds ?
@@ -251,13 +278,22 @@ export class GiftCodeOfferService {
   }
 
   async deleteOffer(id: string) {
-    const soldCodes = await this.prisma.giftCode.count({
+    const existing = await this.prisma.giftCodeOffer.findUnique({
+      where: { id },
+      select: { id: true },
+    });
+
+    if (!existing) {
+      throw new NotFoundException(`Gift code offer ${id} was not found.`);
+    }
+
+    const codes = await this.prisma.giftCode.count({
       where: { offerId: id },
     });
 
-    if (soldCodes) {
+    if (codes) {
       throw new BadRequestException(
-        'This offer has gift codes. Deactivate it instead.'
+        'This offer has gift codes, canceled and free ones included, so it cannot be deleted. Deactivate it instead (active: false).'
       );
     }
 
@@ -464,19 +500,19 @@ export class GiftCodeOfferService {
 function createGiftCodeOfferOrder(
   field: GiftCodeOfferSort,
   sortOrder: SortOrder
-): Prisma.GiftCodeOfferOrderByWithRelationInput {
+): Prisma.GiftCodeOfferOrderByWithRelationInput[] {
   const direction = sortOrder === SortOrder.Ascending ? 'asc' : 'desc';
 
   switch (field) {
     case GiftCodeOfferSort.Name:
-      return { name: direction };
+      return [{ name: direction }, { id: direction }];
 
     case GiftCodeOfferSort.CreatedAt:
-      return { createdAt: direction };
+      return [{ createdAt: direction }, { id: direction }];
 
     case GiftCodeOfferSort.ModifiedAt:
     default:
-      return { modifiedAt: direction };
+      return [{ modifiedAt: direction }, { id: direction }];
   }
 }
 

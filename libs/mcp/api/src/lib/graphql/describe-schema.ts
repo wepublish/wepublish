@@ -22,6 +22,8 @@ export type SchemaQuestion = {
   types?: string[];
 };
 
+type MayNot = (coordinate: string) => boolean;
+
 const MAX_FOUND = 25;
 const MAX_RELATED_CHARS = 8_000;
 const MAX_SEARCH_CHARS = 10_000;
@@ -63,7 +65,9 @@ const choicesIn = (
 
 const signature = (
   field: GraphQLField<unknown, unknown>,
-  words: SearchWord[]
+  words: SearchWord[],
+  isForbidden: boolean,
+  byArguments: string[] = []
 ) => {
   const args =
     field.args.length ? `(${field.args.map(printArgument).join(', ')})` : '';
@@ -72,7 +76,10 @@ const signature = (
     .map(({ type, values }) => ` ${type}: ${values.join(', ')}.`)
     .join('');
 
-  return `- ${field.name}${args}: ${field.type}${description ? ` — ${description}` : ''}${choices}`;
+  const found =
+    byArguments.length ? ` Argument: ${byArguments.join(', ')}.` : '';
+
+  return `- ${field.name}${args}: ${field.type}${isForbidden ? ' (NOT ALLOWED for this person)' : ''}${description ? ` — ${description}` : ''}${choices}${found}`;
 };
 
 const rootsOf = (schema: GraphQLSchema) =>
@@ -101,6 +108,26 @@ const partsOf = (name: string) =>
     .toLowerCase()
     .split(' ');
 
+const isPartOf = (name: string, { word }: SearchWord) =>
+  partsOf(name).some(part => part === word || part === `${word}s`);
+
+const argumentsOf = (
+  field: GraphQLField<unknown, unknown>,
+  searched: SearchWord
+) =>
+  field.args.flatMap(({ name, type }) => {
+    const named = getNamedType(type);
+
+    return (
+      isPartOf(name, searched) ? [name]
+      : isInputObjectType(named) ?
+        Object.keys(named.getFields())
+          .filter(inner => isPartOf(inner, searched))
+          .map(inner => `${name}.${inner}`)
+      : []
+    );
+  });
+
 const scoreOf = (
   field: GraphQLField<unknown, unknown>,
   searched: SearchWord
@@ -112,12 +139,15 @@ const scoreOf = (
   const parts = partsOf(name);
   const isPart = (term: string) =>
     parts.some(part => part === term || part === `${term}s`);
+  const byArgument = argumentsOf(field, searched);
 
   return (
     isPart(word) ? 8
     : terms.some(isPart) ? 7
     : lower.includes(word) ? 6
     : terms.some(term => lower.includes(term)) ? 5
+    : byArgument.some(found => !found.includes('.')) ? 3
+    : byArgument.length ? 2
     : text.includes(word) ? 2
     : terms.some(term => text.includes(term)) ? 1
     : choicesIn(field, [searched]).length ? 1
@@ -157,7 +187,8 @@ const closure = (
 
 const describeField = (
   root: GraphQLObjectType,
-  field: GraphQLField<unknown, unknown>
+  field: GraphQLField<unknown, unknown>,
+  mayNot: MayNot
 ) => {
   const definition = printType(
     new GraphQLObjectType({
@@ -196,6 +227,11 @@ const describeField = (
   }
 
   return [
+    ...(mayNot(`${root.name}.${field.name}`) ?
+      [
+        `# The signed-in person may not use ${field.name}: their role does not allow it. Tell them, and do not try it.`,
+      ]
+    : []),
     definition,
     ...printed,
     ...(further.length ?
@@ -218,6 +254,10 @@ const matchesIn = (schema: GraphQLSchema, words: SearchWord[]) =>
           field,
           words: scores.filter(Boolean).length,
           score: scores.reduce((sum, score) => sum + score, 0),
+          byArguments:
+            scores.some(score => score >= 5) ?
+              []
+            : [...new Set(words.flatMap(word => argumentsOf(field, word)))],
         };
       })
       .filter(({ words }) => words > 0)
@@ -265,7 +305,12 @@ const withheldFrom = (
   return undefined;
 };
 
-const search = (schema: GraphQLSchema, text: string, wider: WiderSchema[]) => {
+const search = (
+  schema: GraphQLSchema,
+  text: string,
+  wider: WiderSchema[],
+  mayNot: MayNot
+) => {
   const words = searchWords(text);
   const found = best(matchesIn(schema, words));
   const withheld = withheldFrom(found, words, wider);
@@ -282,26 +327,34 @@ const search = (schema: GraphQLSchema, text: string, wider: WiderSchema[]) => {
   const first =
     found.find(match => match.score === found[0].score && isList(match)) ??
     found[0];
-  const detail = describeField(first.type, first.field);
+  const detail = describeField(first.type, first.field, mayNot);
   const groups = rootsOf(schema)
-    .map(({ title }) => ({
+    .map(({ title, type }) => ({
       title,
-      fields: found
-        .filter(match => match.title === title)
-        .map(({ field }) => field),
+      root: type.name,
+      fields: found.filter(match => match.title === title),
     }))
     .filter(({ fields }) => fields.length);
 
   const list = groups
-    .map(({ title, fields }) =>
+    .map(({ title, root, fields }) =>
       [
         `${title}:`,
-        ...fields.slice(0, MAX_FOUND).map(field => signature(field, words)),
+        ...fields
+          .slice(0, MAX_FOUND)
+          .map(({ field, byArguments }) =>
+            signature(
+              field,
+              words,
+              mayNot(`${root}.${field.name}`),
+              byArguments
+            )
+          ),
         ...(fields.length > MAX_FOUND ?
           [
             `… and ${fields.length - MAX_FOUND} more: ${fields
               .slice(MAX_FOUND)
-              .map(({ name }) => name)
+              .map(({ field }) => field.name)
               .join(', ')}`,
           ]
         : []),
@@ -336,7 +389,9 @@ const namedType = (schema: GraphQLSchema, name: string) =>
 export function describeSchema(
   schema: GraphQLSchema,
   { search: text, fields = [], types = [] }: SchemaQuestion = {},
-  wider: WiderSchema[] = []
+  wider: WiderSchema[] = [],
+  mayNot: MayNot = () => false,
+  maxBytes = 30_000
 ): string {
   const reason = (name: string) =>
     wider.find(
@@ -344,30 +399,53 @@ export function describeSchema(
     )?.because;
 
   const answers = [
-    ...(text?.trim() ? [search(schema, text.trim(), wider)] : []),
+    ...(text?.trim() ?
+      [{ name: 'search', text: search(schema, text.trim(), wider, mayNot) }]
+    : []),
     ...fields.map(name => {
       const found = rootField(schema, name);
       const type = namedType(schema, name);
 
-      return (
-        found ? describeField(found.type, found.field)
-        : type ?
-          `# ${name} is a type, not a field of Query or Mutation. Call get_schema with types: ["${type.name}"].`
-        : `# ${name}: ${reason(name) ?? 'no such field. Find it with `search`.'}`
-      );
+      return {
+        name,
+        text:
+          found ? describeField(found.type, found.field, mayNot)
+          : type ?
+            `# ${name} is a type, not a field of Query or Mutation. Call get_schema with types: ["${type.name}"].`
+          : `# ${name}: ${reason(name) ?? 'no such field. Find it with `search`.'}`,
+      };
     }),
     ...types.map(name => {
       const type = namedType(schema, name);
       const found = rootField(schema, name);
 
-      return (
-        type ? printType(type)
-        : found ?
-          `# ${name} is a field, not a type. Call get_schema with fields: ["${found.field.name}"].`
-        : `# ${name}: ${reason(name) ?? 'no such type. Find the field that returns it with `search`.'}`
-      );
+      return {
+        name,
+        text:
+          type ? printType(type)
+          : found ?
+            `# ${name} is a field, not a type. Call get_schema with fields: ["${found.field.name}"].`
+          : `# ${name}: ${reason(name) ?? 'no such type. Find the field that returns it with `search`.'}`,
+      };
     }),
   ];
+  const written = (count: number) =>
+    [
+      ...answers.slice(0, count).map(({ text }) => text),
+      ...(count < answers.length ?
+        [
+          `# Not described here, the answer would be too long: ${answers
+            .slice(count)
+            .map(({ name }) => name)
+            .join(', ')}. Ask for them in another call.`,
+        ]
+      : []),
+    ].join('\n\n');
+  let count = answers.length;
 
-  return answers.length ? answers.join('\n\n') : names(schema);
+  while (count > 1 && Buffer.byteLength(written(count)) > maxBytes) {
+    count--;
+  }
+
+  return answers.length ? written(count) : names(schema);
 }

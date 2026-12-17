@@ -119,15 +119,17 @@ export const createUserRoleOrder = (
 ): Prisma.UserRoleFindManyArgs['orderBy'] => {
   switch (field) {
     case UserRoleSort.ModifiedAt:
-      return {
-        modifiedAt: graphQLSortOrderToPrisma(sortOrder),
-      };
+      return [
+        { modifiedAt: graphQLSortOrderToPrisma(sortOrder) },
+        { id: graphQLSortOrderToPrisma(sortOrder) },
+      ];
 
     case UserRoleSort.CreatedAt:
     default:
-      return {
-        createdAt: graphQLSortOrderToPrisma(sortOrder),
-      };
+      return [
+        { createdAt: graphQLSortOrderToPrisma(sortOrder) },
+        { id: graphQLSortOrderToPrisma(sortOrder) },
+      ];
   }
 };
 

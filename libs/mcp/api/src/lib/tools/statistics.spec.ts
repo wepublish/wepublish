@@ -1,4 +1,4 @@
-import { statistics, StatisticsInput } from './statistics';
+import { forgetStatistics, statistics, StatisticsInput } from './statistics';
 import { fakeContext } from './testing';
 
 const subscriptionSummary = {
@@ -9,6 +9,8 @@ const subscriptionSummary = {
   renewed: 40,
   deactivated: 20,
   overdue: 3,
+  renewalRate: 65,
+  cancellationRate: 35,
   byMemberPlan: [
     { memberPlan: 'Abo', activeAtEnd: 90, created: 20, deactivated: 15 },
     { memberPlan: 'Gönner:in', activeAtEnd: 20, created: 10, deactivated: 5 },
@@ -21,6 +23,13 @@ const subscriptionSummary = {
     { reason: 'invoiceNotPaid', count: 12 },
     { reason: 'userSelfDeactivated', count: 8 },
   ],
+};
+
+const upcoming = {
+  upcomingFirstRenewals: 12,
+  upcomingRepeatRenewals: 30,
+  ending: 7,
+  upcomingDeactivations: 5,
 };
 
 const revenueSummary = {
@@ -42,7 +51,10 @@ const revenueSummary = {
 };
 
 const answers = {
-  SubscriptionStatistics: { subscriptionSummary },
+  SubscriptionStatistics: ({ untilNow, fromNow }: Record<string, unknown>) => ({
+    ...(untilNow && { subscriptionSummary }),
+    ...(fromNow && { upcoming }),
+  }),
   RevenueStatistics: { revenueSummary: [revenueSummary] },
   ArticleStatistics: {
     articles: { totalCount: 321 },
@@ -75,6 +87,8 @@ const localDay = (text: string) => {
 };
 
 describe('statistics', () => {
+  beforeEach(() => forgetStatistics());
+
   it('answers with numbers a person would say', async () => {
     const { result } = await ask({ from: '2026-11', to: '2026-12' });
 
@@ -90,6 +104,15 @@ describe('statistics', () => {
         renewed: 40,
         changed_plan: 2,
         overdue: 3,
+        renewal_rate_percent: 65,
+        cancellation_rate_percent: 35,
+        upcoming: {
+          renewals: 42,
+          first_renewals: 12,
+          repeat_renewals: 30,
+          ending: 12,
+          cancelled: 5,
+        },
         by_plan: [
           { plan: 'Abo', active_at_end: 90, new: 20, ended: 15 },
           { plan: 'Gönner:in', active_at_end: 20, new: 10, ended: 5 },
@@ -128,7 +151,7 @@ describe('statistics', () => {
         ],
       },
       note: expect.stringMatching(
-        /active.*new.*ended.*overdue.*paid.*by hand.*still_open/s
+        /active.*new.*ended.*overdue.*renewal_rate.*upcoming.*paid.*by hand.*still_open/s
       ),
     });
   });
@@ -141,7 +164,9 @@ describe('statistics', () => {
     expect(await note(['revenue'])).not.toMatch(/overdue/);
     expect(await note(['subscriptions'])).toMatch(/overdue/);
     expect(await note(['subscriptions'])).not.toMatch(/still_open/);
-    expect(await note(['articles'])).toBeUndefined();
+    expect(await note(['articles'])).toBe(
+      'The numbers may be up to a minute old.'
+    );
   });
 
   it('covers the last twelve months if no time is given', async () => {
@@ -188,6 +213,130 @@ describe('statistics', () => {
     expect(articles.untilNow).toBe(false);
   });
 
+  it('counts until today and looks ahead from today', async () => {
+    const days = async (input: StatisticsInput) => {
+      const { asked, result } = await ask({
+        about: ['subscriptions'],
+        ...input,
+      });
+      const { start, end, today, last, untilNow, fromNow } = asked[0]
+        .variables as Record<string, any>;
+
+      return {
+        counted: untilNow && [localDay(start), localDay(end)],
+        ahead: fromNow && [localDay(today), localDay(last)],
+        shown: Object.keys(result.subscriptions ?? {}),
+        note: result.note,
+      };
+    };
+
+    const past = await days({ from: '2026-11', to: '2026-11' });
+
+    expect(past).toMatchObject({
+      counted: ['2026-11-1', '2026-11-30'],
+      ahead: false,
+    });
+    expect(past.shown).not.toContain('upcoming');
+    expect(past.note).not.toMatch(/upcoming/);
+
+    const untilToday = await days({ from: '2026-12', to: 'today' });
+
+    expect(untilToday).toMatchObject({
+      counted: ['2026-12-1', '2026-12-17'],
+      ahead: false,
+    });
+
+    const both = await days({ from: '2026-12', to: '2027-01' });
+
+    expect(both).toMatchObject({
+      counted: ['2026-12-1', '2026-12-17'],
+      ahead: ['2026-12-17', '2027-1-31'],
+    });
+    expect(both.note).toMatch(/active_at_end is as of today/);
+    expect(both.note).toMatch(/`upcoming` is from today until `to`/);
+
+    const future = await days({ from: '2027-01', to: '2027-01' });
+
+    expect(future).toMatchObject({
+      counted: false,
+      ahead: ['2027-1-1', '2027-1-31'],
+      shown: ['upcoming'],
+    });
+    expect(future.note).toMatch(/`upcoming` is from `from` until `to`/);
+    expect(future.note).not.toMatch(/active_at_end|overdue|today/);
+  });
+
+  it('says that renewals are due, not done, and what ends', async () => {
+    const { result } = await ask({
+      from: '2026-12',
+      to: '2027-01',
+      about: ['subscriptions'],
+    });
+
+    expect(result.note).toMatch(/due for renewal/);
+    expect(result.note).toMatch(/depends on payment/);
+    expect(result.note).toMatch(/`ending`.*`cancelled` of them/);
+    expect(result.note).not.toMatch(/will renew/);
+    expect(statistics.description).toMatch(/due for renewal/);
+    expect(statistics.description).not.toMatch(/will renew/);
+  });
+
+  it('claims only the numbers it has, so gift codes, print issues or mails are counted elsewhere', () => {
+    expect(statistics.description).not.toMatch(/every question/);
+    expect(statistics.description).toMatch(
+      /questions about subscriptions, revenue or articles/
+    );
+  });
+
+  it('splits the time where the day of the server ends', async () => {
+    const zone = process.env.TZ;
+    process.env.TZ = 'UTC';
+
+    try {
+      const context = fakeContext(answers, {
+        permissions: ALL,
+        now: new Date('2026-12-16T23:30:00Z'),
+      });
+
+      await statistics.run(
+        { from: '2026-12', to: '2026-12-31', about: ['subscriptions'] },
+        context
+      );
+
+      const { end, today } = context.asked[0].variables as Record<
+        string,
+        string
+      >;
+
+      expect(localDay(end)).toBe('2026-12-16');
+      expect(localDay(today)).toBe('2026-12-16');
+    } finally {
+      process.env.TZ = zone;
+    }
+  });
+
+  it('leaves out a rate if nothing came to its end', async () => {
+    const { subscriptions } = await statistics.run(
+      { about: ['subscriptions'] },
+      fakeContext(
+        {
+          SubscriptionStatistics: {
+            subscriptionSummary: {
+              ...subscriptionSummary,
+              renewalRate: null,
+              cancellationRate: null,
+            },
+          },
+        },
+        { permissions: ALL }
+      )
+    );
+
+    expect(subscriptions).not.toHaveProperty('renewal_rate_percent');
+    expect(subscriptions).not.toHaveProperty('cancellation_rate_percent');
+    expect(subscriptions).toHaveProperty('why_ended');
+  });
+
   it('says if nobody knows what was read', async () => {
     const note = async (input: StatisticsInput, hotAndTrending?: unknown[]) =>
       (
@@ -225,5 +374,178 @@ describe('statistics', () => {
     await expect(
       ask({ about: ['subscriptions'] }, ['CAN_GET_INVOICES'])
     ).rejects.toThrow(/may not see/);
+  });
+
+  it('says so if it shows only the largest plans', async () => {
+    const plans = Array.from({ length: 34 }, (_, index) => `Plan ${index}`);
+    const context = fakeContext(
+      {
+        ...answers,
+        SubscriptionStatistics: {
+          subscriptionSummary: {
+            ...subscriptionSummary,
+            byMemberPlan: plans.map(memberPlan => ({
+              memberPlan,
+              activeAtEnd: 1,
+              created: 0,
+              deactivated: 0,
+            })),
+          },
+        },
+        RevenueStatistics: {
+          revenueSummary: [
+            {
+              ...revenueSummary,
+              byMemberPlan: plans.map(memberPlan => ({
+                memberPlan,
+                amount: 100,
+                invoiceCount: 1,
+              })),
+            },
+          ],
+        },
+      },
+      { permissions: ALL }
+    );
+    const result = await statistics.run(
+      { about: ['subscriptions', 'revenue'], to: '2026-11' },
+      context
+    );
+
+    expect(result.subscriptions?.by_plan).toHaveLength(30);
+    expect(result.revenue?.[0].by_plan).toHaveLength(30);
+    expect(result.note).toContain(
+      'by_plan of subscriptions shows the 30 largest of 34 plans.'
+    );
+    expect(result.note).toContain(
+      'by_plan of revenue shows the 30 largest of 34 plans.'
+    );
+  });
+
+  it('does not mention the largest plans if all are there', async () => {
+    const { result } = await ask({ from: '2026-11', to: '2026-12' });
+
+    expect(result.note).not.toMatch(/largest/);
+  });
+
+  describe('for a minute', () => {
+    const at = (seconds: number, permissions = ALL) =>
+      fakeContext(answers, {
+        permissions,
+        now: new Date(Date.parse('2026-12-17T12:00:00Z') + seconds * 1000),
+      });
+
+    const askAt = async (
+      input: StatisticsInput,
+      seconds: number,
+      permissions = ALL
+    ) => {
+      const context = at(seconds, permissions);
+      const result = await statistics.run(input, context);
+
+      return { result, asked: context.asked.length };
+    };
+
+    it('answers the same question again without asking the database', async () => {
+      const first = await askAt({ from: '2026-11' }, 0);
+      const again = await askAt({ from: '2026-11' }, 59);
+
+      expect(first.asked).toBe(3);
+      expect(again).toEqual({ result: first.result, asked: 0 });
+      expect(again.result.note).toMatch(/may be up to a minute old/);
+    });
+
+    it('asks the database again after a minute', async () => {
+      await askAt({ from: '2026-11' }, 0);
+
+      expect((await askAt({ from: '2026-11' }, 61)).asked).toBe(3);
+    });
+
+    it('never shares an answer between people with different rights', async () => {
+      await askAt({ from: '2026-11' }, 0, ALL);
+
+      const fewer = await askAt({ from: '2026-11' }, 1, [
+        'CAN_GET_SUBSCRIPTIONS',
+      ]);
+
+      expect(fewer.asked).toBe(2);
+      expect(fewer.result).not.toHaveProperty('revenue');
+      expect(fewer.result.not_allowed).toMatch(/revenue/);
+    });
+
+    it('keeps apart other days and other topics, but not the order of the topics', async () => {
+      await askAt({ from: '2026-11', about: ['revenue', 'articles'] }, 0);
+
+      expect(
+        (await askAt({ from: '2026-11', about: ['articles', 'revenue'] }, 1))
+          .asked
+      ).toBe(0);
+      expect(
+        (await askAt({ from: '2026-10', about: ['revenue', 'articles'] }, 1))
+          .asked
+      ).toBe(2);
+      expect(
+        (await askAt({ from: '2026-11', about: ['revenue'] }, 1)).asked
+      ).toBe(1);
+    });
+
+    it('counts a question asked twice at once only once', async () => {
+      const [one, other] = [at(0), at(0)];
+
+      await Promise.all([
+        statistics.run({ from: '2026-11' }, one),
+        statistics.run({ from: '2026-11' }, other),
+      ]);
+
+      expect(one.asked.length + other.asked.length).toBe(3);
+    });
+
+    it('answers someone who asks the same at once, even when the call of the other one fails', async () => {
+      const hungUp = fakeContext({}, { permissions: ALL });
+      const other = at(0);
+
+      const [failed, answered] = await Promise.allSettled([
+        statistics.run({ from: '2026-11' }, hungUp),
+        statistics.run({ from: '2026-11' }, other),
+      ]);
+
+      expect(failed.status).toBe('rejected');
+      expect(answered).toMatchObject({
+        status: 'fulfilled',
+        value: { subscriptions: { active_at_end: 110 } },
+      });
+      expect(other.asked).toHaveLength(3);
+    });
+
+    it('does not keep a failed answer', async () => {
+      await expect(
+        statistics.run(
+          { from: '2026-11', about: ['revenue'] },
+          fakeContext({}, { permissions: ALL })
+        )
+      ).rejects.toThrow(/Nobody expected/);
+
+      expect(
+        (await askAt({ from: '2026-11', about: ['revenue'] }, 1)).asked
+      ).toBe(1);
+    });
+
+    it('keeps the last 100 answers', async () => {
+      const day = (index: number) =>
+        `2026-01-${String(1 + (index % 28)).padStart(2, '0')}`;
+      const input = (index: number): StatisticsInput => ({
+        from: day(index),
+        to: `2026-${String(2 + Math.floor(index / 28)).padStart(2, '0')}-01`,
+        about: ['revenue'],
+      });
+
+      for (let index = 0; index <= 100; index++) {
+        await askAt(input(index), 0);
+      }
+
+      expect((await askAt(input(100), 1)).asked).toBe(0);
+      expect((await askAt(input(1), 1)).asked).toBe(0);
+      expect((await askAt(input(0), 1)).asked).toBe(1);
+    });
   });
 });

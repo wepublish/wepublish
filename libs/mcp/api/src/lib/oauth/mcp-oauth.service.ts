@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { AuditLogAction, McpAccess, PrismaClient } from '@prisma/client';
 import { AuditLogService, describeActor } from '@wepublish/audit-log/api';
+import { MCP_CLIENT_PAUSED } from '@wepublish/permissions';
 import {
   assertNotImpersonating,
   AuthSession,
@@ -32,6 +33,7 @@ export type VerifiedToken = {
   clientId: string;
   /** Seconds since the epoch. */
   expiresAt: number;
+  paused: boolean;
 };
 
 type AuthorizationRequest = {
@@ -40,6 +42,7 @@ type AuthorizationRequest = {
   scopes: string[];
   enforcePrivacyMode: boolean;
   abortUrl: string;
+  paused: boolean;
 };
 
 const splitScope = (scope: unknown) =>
@@ -48,6 +51,13 @@ const splitScope = (scope: unknown) =>
 class InteractionFromElsewhereError extends Error {
   override name = 'InteractionFromElsewhereError';
 }
+
+export class McpClientPausedError extends Error {
+  override name = 'McpClientPausedError';
+}
+
+export const pausedBy = ({ websiteURL, hostURL }: McpConfig) =>
+  `An administrator of ${new URL(websiteURL ?? hostURL).host} has paused this application.`;
 
 const cookiesOf = (header = '') =>
   header
@@ -65,6 +75,8 @@ const maxAccessOf = (client: Client) =>
 
 const enforcesPrivacyMode = (client: Client) =>
   client.metadata()['enforce_privacy_mode'] !== false;
+
+const isPaused = (client: Client) => client.metadata()['paused'] === true;
 
 @Injectable()
 export class McpOAuthService {
@@ -96,7 +108,12 @@ export class McpOAuthService {
 
   /** The provider asks us to sign the user in: send them to the editor. */
   async startInteraction(req: Req, res: ServerResponse) {
-    const { uid } = await this.details(req, res);
+    const { uid, params } = await this.details(req, res);
+    const client = await this.provider.Client.find(String(params['client_id']));
+
+    if (client && isPaused(client)) {
+      throw this.cannotConnect();
+    }
 
     redirect(res, this.login.start(uid));
   }
@@ -119,6 +136,10 @@ export class McpOAuthService {
     const eligible =
       result && (await this.accounts.eligibleUser(result.userId));
     const client = await this.provider.Client.find(clientId);
+
+    if (client && isPaused(client)) {
+      throw this.cannotConnect();
+    }
 
     if (!result || !eligible || !client) {
       return this.provider.interactionFinished(
@@ -226,6 +247,7 @@ export class McpOAuthService {
       ),
       enforcePrivacyMode: enforcesPrivacyMode(client),
       abortUrl: `${this.config.issuer}/interaction/${encodeURIComponent(uid)}/abort`,
+      paused: isPaused(client),
     };
   }
 
@@ -250,6 +272,10 @@ export class McpOAuthService {
       throw new NotFoundException(
         'This connection request has expired. Start again from the client.'
       );
+    }
+
+    if (request.paused) {
+      throw new ForbiddenException(MCP_CLIENT_PAUSED);
     }
 
     if (!(await this.accounts.eligibleUser(session.user.id))) {
@@ -319,7 +345,14 @@ export class McpOAuthService {
       personalData: !enforcesPrivacyMode(client) && !eligible.privacyMode,
       clientId,
       expiresAt: accessToken.exp,
+      paused: isPaused(client),
     };
+  }
+
+  private cannotConnect() {
+    return new McpClientPausedError(
+      `${pausedBy(this.config)} It can connect again once they resume it.`
+    );
   }
 
   /** The scopes up to the requested level that this instance grants; mcp:read if it names none. */

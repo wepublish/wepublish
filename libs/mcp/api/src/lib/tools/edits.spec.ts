@@ -1,3 +1,4 @@
+import { timeLimit } from '../content/time-limit';
 import { OperationRefused } from '../graphql/operation-guard';
 import { applyEdits } from './edits';
 
@@ -82,6 +83,31 @@ describe('applyEdits', () => {
     ).toThrow(OperationRefused);
     expect(performance.now() - started).toBeLessThan(1500);
   }, 60_000);
+
+  it('looks only as long as the time left for the whole call', () => {
+    const within = timeLimit(400);
+    const started = performance.now();
+    const slow = { find: `${'a '.repeat(999)}b`, replace: '' };
+
+    expect(() => applyEdits('a '.repeat(50_000), [slow], within)).toThrow(
+      /takes too long. Send fewer words/
+    );
+    expect(() => applyEdits('a '.repeat(50_000), [slow], within)).toThrow(
+      /too long to change here/
+    );
+    expect(performance.now() - started).toBeLessThan(700);
+  }, 60_000);
+
+  it('says what to do when the call had no time left for looking', () => {
+    const within = timeLimit(20);
+    const until = performance.now() + 30;
+
+    while (performance.now() < until);
+
+    expect(() =>
+      applyEdits(text, [{ find: '3 Millionen', replace: '4' }], within)
+    ).toThrow(/too long to change here.*nothing was saved.*editor/);
+  });
 
   it('says if it is not there', () => {
     expect(() =>

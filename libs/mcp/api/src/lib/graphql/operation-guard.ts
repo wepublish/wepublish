@@ -1,6 +1,5 @@
 import {
   DocumentNode,
-  FieldNode,
   FragmentDefinitionNode,
   getArgumentValues,
   getNamedType,
@@ -37,20 +36,53 @@ type CheckedOperation = {
 // A list without take/first is assumed to hold this many entries.
 const DEFAULT_LIST_SIZE = 10;
 const PAGE_SIZE_ARGUMENTS = ['take', 'first', 'limit'];
+const MAX_PAGE = 100;
 const MAX_TOKENS = 2000;
 const MAX_ROOT_FIELDS = 20;
 const MAX_REPEATS = 200;
 const MAX_ERRORS = 20;
 const MAX_ERROR_LENGTH = 1000;
 
-type Cost = { complexity: number; depth: number; width: number };
+const PRICES: Record<string, number> = {
+  subscriptionSummary: 1000,
+  revenueSummary: 1000,
+  peerArticles: 1000,
+  importedEvents: 1000,
+  phrase: 500,
+  hotAndTrending: 500,
+};
+const SEARCH = {
+  field: 'articles',
+  label: 'articles with filter.body',
+  price: 500,
+};
+
+type Cost = { complexity: number; depth: number; width: number; extra: number };
+
+type Values = Record<string, unknown> | undefined;
+
+const isSearch = (values: Values) => {
+  const filter = values?.['filter'];
+
+  return (
+    typeof filter === 'object' &&
+    filter !== null &&
+    typeof (filter as Record<string, unknown>)['body'] === 'string' &&
+    (filter as Record<string, unknown>)['body'] !== ''
+  );
+};
+
+const priceOf = (name: string, values: Values) =>
+  name in PRICES ? { label: name, price: PRICES[name] }
+  : name === SEARCH.field && isSearch(values) ? SEARCH
+  : undefined;
 
 function measure(
   document: DocumentNode,
   operation: OperationDefinitionNode,
   schema: GraphQLSchema,
   variables: Record<string, unknown>
-): Cost {
+): Cost & { priced: Map<string, number> } {
   const fragments = new Map(
     document.definitions
       .filter(
@@ -59,13 +91,34 @@ function measure(
       )
       .map(fragment => [fragment.name.value, fragment])
   );
+  const query = schema.getQueryType();
+  const priced = new Map<string, number>();
 
   const pageSize = (
-    field: FieldNode,
+    values: Values,
     definition: GraphQLField<unknown, unknown> | undefined
   ) => {
-    const values =
-      definition && getArgumentValues(definition, field, variables);
+    const take = values?.['take'];
+
+    if (
+      [...PAGE_SIZE_ARGUMENTS, 'skip']
+        .map(name => values?.[name])
+        .some(value => typeof value === 'number' && value < 0)
+    ) {
+      throw new OperationRefused('skip and take must be 0 or more.');
+    }
+
+    if (
+      typeof take === 'number' &&
+      take > MAX_PAGE &&
+      definition &&
+      getNamedType(definition.type).name.startsWith('Paginated')
+    ) {
+      throw new OperationRefused(
+        `take is at most ${MAX_PAGE}: send take: ${MAX_PAGE} and page with skip.`
+      );
+    }
+
     const sizes = PAGE_SIZE_ARGUMENTS.map(name => values?.[name])
       .filter(value => typeof value === 'number')
       .map(Math.abs);
@@ -98,6 +151,7 @@ function measure(
     let complexity = 0;
     let depth = 0;
     let width = 0;
+    let extra = 0;
 
     for (const selection of selectionSet?.selections ?? []) {
       let inner: Cost;
@@ -111,23 +165,36 @@ function measure(
           isObjectType(parent) || isInterfaceType(parent) ?
             parent.getFields()[selection.name.value]
           : undefined;
-        const size = pageSize(selection, definition);
+        const values =
+          definition && getArgumentValues(definition, selection, variables);
+        const size = pageSize(values, definition);
         const type = definition && getNamedType(definition.type);
+        const price =
+          parent && parent === query ?
+            priceOf(selection.name.value, values)
+          : undefined;
+        const own = price?.price ?? 1;
+
+        if (price) {
+          priced.set(price.label, price.price);
+        }
 
         if (definition && isListType(getNullableType(definition.type))) {
           const children = walk(selection.selectionSet, type, undefined);
+          const entries = size ?? pending ?? DEFAULT_LIST_SIZE;
           inner = {
-            complexity:
-              1 + (size ?? pending ?? DEFAULT_LIST_SIZE) * children.complexity,
+            complexity: own + entries * children.complexity,
             depth: 1 + children.depth,
             width: 1,
+            extra: own - 1 + entries * children.extra,
           };
         } else {
           const children = walk(selection.selectionSet, type, size ?? pending);
           inner = {
-            complexity: 1 + children.complexity,
+            complexity: own + children.complexity,
             depth: 1 + children.depth,
             width: 1,
+            extra: own - 1 + children.extra,
           };
         }
       } else {
@@ -151,18 +218,49 @@ function measure(
       complexity += inner.complexity;
       depth = Math.max(depth, inner.depth);
       width += inner.width;
+      extra += inner.extra;
     }
 
-    return { complexity, depth, width };
+    return { complexity, depth, width, extra };
   };
 
   const root =
-    operation.operation === 'mutation' ?
-      schema.getMutationType()
-    : schema.getQueryType();
+    operation.operation === 'mutation' ? schema.getMutationType() : query;
 
-  return walk(operation.selectionSet, root ?? undefined, undefined);
+  return {
+    ...walk(operation.selectionSet, root ?? undefined, undefined),
+    priced,
+  };
 }
+
+const tooComplex = (
+  kind: 'query' | 'mutation',
+  maxComplexity: number,
+  { complexity, extra, priced }: ReturnType<typeof measure>
+) => {
+  const head = `The ${kind}'s complexity is ${complexity}, the limit is ${maxComplexity}.`;
+  const lists = `A list multiplies its fields by take (${DEFAULT_LIST_SIZE} if not set).`;
+
+  if (!priced.size) {
+    return `${head} ${lists} Use a smaller take (${Math.ceil(complexity / maxComplexity)} times smaller) and page with skip, ask for fewer fields or split it.`;
+  }
+
+  const groups = [...new Set(priced.values())]
+    .sort((a, b) => b - a)
+    .map(
+      price =>
+        `${[...priced]
+          .filter(([, other]) => other === price)
+          .map(([label]) => label)
+          .join(' and ')} ${price} each`
+    );
+  const note = `Some fields start many database queries and count more: ${groups.join(', ')}.`;
+  const split = `the ${kind} into several calls with fewer of them in each.`;
+
+  return complexity - extra <= maxComplexity / 2 ?
+      `${head} ${note} Split ${split}`
+    : `${head} ${lists} ${note} Use a smaller take and page with skip, ask for fewer fields or split ${split}`;
+};
 
 export const shorten = (message: string) =>
   message.length > MAX_ERROR_LENGTH ?
@@ -191,6 +289,10 @@ const namesInstead = (messages: string[], schema: GraphQLSchema) => {
     const type = name ? schema.getType(name) : undefined;
     const names = namesIn(type);
 
+    if (isObjectType(type) && names.includes('nodes')) {
+      return `${name} is a list: put the fields into nodes { … }. It has: ${names.join(', ')}.`;
+    }
+
     if (roots.some(root => root && root === type)) {
       return 'Find the right name with get_schema.';
     }
@@ -201,8 +303,46 @@ const namesInstead = (messages: string[], schema: GraphQLSchema) => {
   });
 };
 
+const UNKNOWN_FIELD = /^Cannot query field ("\w+") on type ("\w+")\.$/;
+
+const onePerType = (messages: string[]) => {
+  const fields = new Map<string, string[]>();
+
+  return messages
+    .filter(message => {
+      const [, field, type] = message.match(UNKNOWN_FIELD) ?? [];
+      const others = fields.get(type);
+
+      if (type) {
+        fields.set(type, [...(others ?? []), field]);
+      }
+
+      return !others;
+    })
+    .map(message => {
+      const [, , type] = message.match(UNKNOWN_FIELD) ?? [];
+
+      return type ?
+          `Cannot query field ${fields.get(type)?.join(', ')} on type ${type}.`
+        : message;
+    });
+};
+
 const withoutSuggestion = (message: string) =>
   message.split(' Did you mean ', 1)[0];
+
+const QUOTED_ENUM =
+  /^Enum "\w+" cannot represent non-enum value: "(\w+)"\. Did you mean the enum value "\1"/;
+
+const enumHint = (messages: string[]) => {
+  const value = messages
+    .map(message => message.match(QUOTED_ENUM)?.[1])
+    .find(Boolean);
+
+  return value ?
+      [`Write the value of an enum without quotes: ${value}, not "${value}".`]
+    : [];
+};
 
 const refuseOnErrors = (
   errors: readonly GraphQLError[],
@@ -213,12 +353,17 @@ const refuseOnErrors = (
     const messages = errors
       .slice(0, MAX_ERRORS)
       .map(({ message }) =>
-        shorten(because ? withoutSuggestion(message) : message)
+        shorten(
+          because || QUOTED_ENUM.test(message) ?
+            withoutSuggestion(message)
+          : message
+        )
       );
 
     throw new OperationRefused(
       [
-        ...messages,
+        ...onePerType(messages),
+        ...enumHint(errors.slice(0, MAX_ERRORS).map(({ message }) => message)),
         ...(because ? [because]
         : schema ? namesInstead(messages, schema)
         : []),
@@ -267,6 +412,16 @@ const rootFieldsOf = (
     return fragment ? rootFieldsOf(document, fragment, seen) : [];
   });
 
+const withStringIds = (document: DocumentNode, schema: GraphQLSchema) =>
+  schema.getType('ID') ? document : (
+    visit(document, {
+      NamedType: type =>
+        type.name.value === 'ID' ?
+          { ...type, name: { ...type.name, value: 'String' } }
+        : undefined,
+    })
+  );
+
 function measureWithVariables(
   document: DocumentNode,
   operation: OperationDefinitionNode,
@@ -274,7 +429,7 @@ function measureWithVariables(
   filteredSchema: GraphQLSchema,
   variables: Record<string, unknown>,
   wider: WiderSchema[]
-): Cost {
+): ReturnType<typeof measure> {
   const errorsIn = (schema: GraphQLSchema) =>
     getVariableValues(schema, operation.variableDefinitions ?? [], variables, {
       maxErrors: MAX_ERRORS,
@@ -334,7 +489,10 @@ export function checkOperation({
   let document: DocumentNode;
 
   try {
-    document = parse(source, { maxTokens: MAX_TOKENS });
+    document = withStringIds(
+      parse(source, { maxTokens: MAX_TOKENS }),
+      fullSchema
+    );
   } catch (error) {
     const { message } = error as Error;
 
@@ -403,7 +561,7 @@ export function checkOperation({
   );
   refuseOnErrors(validate(fullSchema, document, [ValuesOfCorrectTypeRule]));
 
-  const { depth, complexity, width } = measureWithVariables(
+  const cost = measureWithVariables(
     document,
     operation,
     fullSchema,
@@ -412,22 +570,20 @@ export function checkOperation({
     wider
   );
 
-  if (width > MAX_ROOT_FIELDS) {
+  if (cost.width > MAX_ROOT_FIELDS) {
     throw new OperationRefused(
-      `The ${kind} has ${width} fields at the top level, at most ${MAX_ROOT_FIELDS} are allowed. Split it into several calls.`
+      `The ${kind} has ${cost.width} fields at the top level, at most ${MAX_ROOT_FIELDS} are allowed. Split it into several calls.`
     );
   }
 
-  if (depth > maxDepth) {
+  if (cost.depth > maxDepth) {
     throw new OperationRefused(
-      `The query reaches depth ${depth}, the limit is ${maxDepth}. Ask for fewer nested fields.`
+      `The query reaches depth ${cost.depth}, the limit is ${maxDepth}. Ask for fewer nested fields.`
     );
   }
 
-  if (complexity > maxComplexity) {
-    throw new OperationRefused(
-      `The ${kind}'s complexity is ${complexity}, the limit is ${maxComplexity}. A list multiplies its fields by take (${DEFAULT_LIST_SIZE} if not set). Use a smaller take (${Math.ceil(complexity / maxComplexity)} times smaller) and page with skip, ask for fewer fields or split it.`
-    );
+  if (cost.complexity > maxComplexity) {
+    throw new OperationRefused(tooComplex(kind, maxComplexity, cost));
   }
 
   return {

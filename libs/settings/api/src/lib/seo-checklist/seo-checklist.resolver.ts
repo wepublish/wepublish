@@ -19,7 +19,7 @@ export class SeoChecklistResolver {
 
   @Permissions(CanGetSettings)
   @Query(() => SeoChecklist, {
-    description: `Returns a checklist of the SEO setup of the website.`,
+    description: `Returns the SEO checklist of the website: automatic checks in checks, ticked manual items in completedItems.`,
   })
   public seoChecklist() {
     return this.seoChecklistService.getChecklist();

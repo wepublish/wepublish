@@ -59,6 +59,7 @@ export class McpConnectionService {
                 id: grant.idHash,
                 clientId: client.clientId,
                 clientName: client.name,
+                clientPausedAt: client.pausedAt,
                 access: accessOfGrant(grant),
                 privacyMode:
                   client.enforcePrivacyMode || grant.privacyMode !== false,

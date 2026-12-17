@@ -7,7 +7,11 @@ import {
   rateLimitAddress,
   RETRY_AFTER_SECONDS,
 } from '../rate-limit/mcp-rate-limiter';
-import { MCP_CONFIG, McpOAuthService } from './mcp-oauth.service';
+import {
+  MCP_CONFIG,
+  McpClientPausedError,
+  McpOAuthService,
+} from './mcp-oauth.service';
 
 const MAX_URL_LENGTH = 4096;
 const TOKEN_ENDPOINT = /^\/oauth\/token(?:[/?]|$)/i;
@@ -101,6 +105,10 @@ export class McpOAuthController {
     try {
       await work();
     } catch (error) {
+      if (error instanceof McpClientPausedError) {
+        return plain(res, 403, error.message);
+      }
+
       // interactionDetails throws when the interaction cookie is gone or expired
       this.logger.warn(`OAuth interaction failed: ${(error as Error)?.name}`);
 

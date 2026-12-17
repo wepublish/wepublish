@@ -19,9 +19,16 @@ import {
   AuthSession,
   AuthSessionType,
 } from '@wepublish/authentication/api';
-import { DistributedCounters } from '@wepublish/dragonfly/api';
+import {
+  DistributedCounters,
+  DragonflyConnection,
+  MemoryDragonflyConnection,
+} from '@wepublish/dragonfly/api';
 import { PrismaModule } from '@wepublish/nest-modules';
-import { SIGNED_IN_AS_SOMEONE_ELSE } from '@wepublish/permissions';
+import {
+  MCP_CLIENT_PAUSED,
+  SIGNED_IN_AS_SOMEONE_ELSE,
+} from '@wepublish/permissions';
 import {
   buildSchema,
   GraphQLError,
@@ -33,7 +40,12 @@ import { createServer, type AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { McpClientService } from './clients/mcp-client.service';
 import { GraphqlExecutor } from './graphql/graphql-executor';
+import { BUSY, LoadRefused } from './load/limits';
+import { McpLoadModule } from './load/mcp-load.module';
+import { McpLoadService } from './load/mcp-load.service';
+import { ToolGate } from './load/tool-gate';
 import { McpModule } from './mcp.module';
+import { EditorHandoffLoginProvider } from './oauth/editor-handoff.login-provider';
 import { McpOAuthService } from './oauth/mcp-oauth.service';
 import { sha256 } from './oauth/oauth-adapter';
 import { memoryPrisma, MemoryPrisma } from './testing/memory-prisma';
@@ -158,6 +170,8 @@ async function startInstance({
   enforcePrivacyMode = false,
   graphqlSchema = schema,
   hostURL,
+  totalRateLimit = 10_000,
+  clientRateLimit = totalRateLimit,
 }: {
   writeEnabled: boolean;
   rateLimit?: number;
@@ -166,6 +180,8 @@ async function startInstance({
   enforcePrivacyMode?: boolean;
   graphqlSchema?: GraphQLSchema;
   hostURL?: string;
+  totalRateLimit?: number;
+  clientRateLimit?: number;
 }) {
   const port = await freePort();
   const host = `http://127.0.0.1:${port}`;
@@ -177,6 +193,8 @@ async function startInstance({
   vi.stubEnv('MCP_RATE_LIMIT_PER_MINUTE', String(rateLimit));
   vi.stubEnv('MCP_OAUTH_RATE_LIMIT_PER_MINUTE', String(rateLimit));
   vi.stubEnv('MCP_OAUTH_TOKEN_RATE_LIMIT_PER_MINUTE', String(tokenRateLimit));
+  vi.stubEnv('MCP_TOTAL_RATE_LIMIT_PER_MINUTE', String(totalRateLimit));
+  vi.stubEnv('MCP_CLIENT_RATE_LIMIT_PER_MINUTE', String(clientRateLimit));
 
   const prisma = memoryPrisma();
   await seed(prisma);
@@ -226,13 +244,17 @@ async function startInstance({
         provide: DistributedCounters,
         useValue: { increment: async () => ({ status: 'not-configured' }) },
       },
+      {
+        provide: DragonflyConnection,
+        useValue: new MemoryDragonflyConnection(),
+      },
     ],
-    exports: [GraphQLSchemaHost, DistributedCounters],
+    exports: [GraphQLSchemaHost, DistributedCounters, DragonflyConnection],
   })
   class FakeInfrastructureModule {}
 
   const module = await Test.createTestingModule({
-    imports: [FakeInfrastructureModule, McpModule],
+    imports: [FakeInfrastructureModule, McpLoadModule, McpModule],
   })
     .overrideModule(PrismaModule)
     .useModule(FakePrismaModule)
@@ -439,6 +461,13 @@ async function readRpc(res: Response) {
 
 let ids = 0;
 
+const deferred = () => {
+  let resolve: () => void = () => undefined;
+  const promise = new Promise<void>(done => (resolve = done));
+
+  return { promise, resolve };
+};
+
 async function rpc(
   instance: Instance,
   accessToken: string | undefined,
@@ -481,6 +510,26 @@ const callTool = async (
     };
     error?: { message: string };
   };
+};
+
+const ping = async (instance: Instance, accessToken: string) => {
+  const res = await fetch(`${instance.host}/mcp`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      accept: 'application/json, text/event-stream',
+      authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: ++ids,
+      method: 'tools/list',
+      params: {},
+    }),
+  });
+  await res.text();
+
+  return { status: res.status, retryAfter: res.headers.get('retry-after') };
 };
 
 const textOf = (answer: Awaited<ReturnType<typeof callTool>>) =>
@@ -572,7 +621,15 @@ describe('/mcp over HTTP, writing off', () => {
     expect(status).toBe(200);
     expect(
       body.result.tools.map((tool: { name: string }) => tool.name).sort()
-    ).toEqual(['fetch', 'get_schema', 'graphql_query', 'search', 'statistics']);
+    ).toEqual([
+      'comments',
+      'design',
+      'fetch',
+      'get_schema',
+      'graphql_query',
+      'search',
+      'statistics',
+    ]);
     expect(
       body.result.tools.every(
         (tool: { annotations: { readOnlyHint: boolean } }) =>
@@ -1727,6 +1784,160 @@ describe('/mcp over HTTP, writing off', () => {
     );
   });
 
+  describe('while an admin has paused the client', () => {
+    const PAUSED =
+      /^An administrator of \S+ has paused this application\. Nothing was done\. Tell the person: it works again once an administrator resumes it\.$/;
+    const CANNOT_CONNECT =
+      /^An administrator of \S+ has paused this application\. It can connect again once they resume it\.$/;
+    const pause = () => instance.clients.pause(instance.client.id);
+    const resume = () => instance.clients.resume(instance.client.id);
+    const me = async (accessToken: string) =>
+      textOf(
+        await callTool(instance, accessToken, 'graphql_query', {
+          query: '{ me }',
+        })
+      );
+
+    afterEach(resume);
+
+    it('runs no tool and no GraphQL, and says why in an answer that keeps the tokens', async () => {
+      const tokens = await connect(instance);
+      const executor = (['run', 'ask', 'describe'] as const).map(method =>
+        vi.spyOn(GraphqlExecutor.prototype, method)
+      );
+
+      await pause();
+
+      try {
+        for (const [name, args] of [
+          ['graphql_query', { query: '{ me }' }],
+          ['get_schema', {}],
+          ['search', { query: 'budget' }],
+        ] as const) {
+          const { status, challenge, body } = await rpc(
+            instance,
+            tokens.access_token,
+            'tools/call',
+            { name, arguments: args }
+          );
+
+          expect(status).toBe(200);
+          expect(challenge).toBeNull();
+          expect(body.result.isError).toBe(true);
+          expect(body.result.content[0].text).toMatch(PAUSED);
+        }
+
+        expect(
+          (await rpc(instance, tokens.access_token, 'tools/list')).status
+        ).toBe(200);
+
+        for (const spy of executor) {
+          expect(spy).not.toHaveBeenCalled();
+        }
+      } finally {
+        executor.forEach(spy => spy.mockRestore());
+      }
+    });
+
+    it('works again with the same token once resumed', async () => {
+      const tokens = await connect(instance);
+
+      await pause();
+      expect(await me(tokens.access_token)).toMatch(PAUSED);
+
+      await resume();
+      expect(JSON.parse(await me(tokens.access_token))).toEqual({
+        data: { me: 'ada@example.com' },
+      });
+    });
+
+    it('keeps refreshing tokens, so resuming needs no new sign-in', async () => {
+      const tokens = await connect(instance);
+
+      await pause();
+      const refreshed = await token(instance, {
+        grant_type: 'refresh_token',
+        refresh_token: tokens.refresh_token,
+      });
+
+      expect(refreshed.status).toBe(200);
+      expect(await me(refreshed.body.access_token)).toMatch(PAUSED);
+
+      await resume();
+      expect(JSON.parse(await me(refreshed.body.access_token))).toEqual({
+        data: { me: 'ada@example.com' },
+      });
+    });
+
+    it('lets nobody connect it anew, on a page that says why', async () => {
+      await pause();
+      instance.audit.record.mockClear();
+      const grants = artifacts(instance, 'Grant').length;
+
+      const answer = await authorize(instance, { userId: 'bob' });
+
+      expect(answer.status).toBe(403);
+      expect(answer.body).toMatch(CANNOT_CONNECT);
+      expect(artifacts(instance, 'Grant')).toHaveLength(grants);
+      expect(instance.audit.record).not.toHaveBeenCalled();
+    });
+
+    it('refuses the approval with a reason the editor recognises when it was paused after the request started', async () => {
+      const approve = instance.oauth.approve.bind(instance.oauth);
+      const handoff = vi.spyOn(EditorHandoffLoginProvider.prototype, 'handoff');
+      const spy = vi
+        .spyOn(instance.oauth, 'approve')
+        .mockImplementation(async (...args) => {
+          await pause();
+
+          return approve(...args);
+        });
+      const grants = artifacts(instance, 'Grant').length;
+
+      try {
+        const refusal = await authorize(instance, { userId: 'bob' }).catch(
+          (error: unknown) => error
+        );
+
+        expect(refusal).toBeInstanceOf(ForbiddenException);
+        expect((refusal as Error).message).toBe(MCP_CLIENT_PAUSED);
+        expect(handoff).not.toHaveBeenCalled();
+      } finally {
+        spy.mockRestore();
+        handoff.mockRestore();
+      }
+
+      expect(artifacts(instance, 'Grant')).toHaveLength(grants);
+    });
+
+    it('does not connect it when it was paused between approving and returning', async () => {
+      const approve = instance.oauth.approve.bind(instance.oauth);
+      const spy = vi
+        .spyOn(instance.oauth, 'approve')
+        .mockImplementation(async (...args) => {
+          const url = await approve(...args);
+          await pause();
+
+          return url;
+        });
+      instance.audit.record.mockClear();
+      const grants = artifacts(instance, 'Grant').length;
+
+      try {
+        const answer = await authorize(instance, { userId: 'bob' });
+
+        expect(answer.code).toBeUndefined();
+        expect(answer.status).toBe(403);
+        expect(answer.body).toMatch(CANNOT_CONNECT);
+      } finally {
+        spy.mockRestore();
+      }
+
+      expect(artifacts(instance, 'Grant')).toHaveLength(grants);
+      expect(instance.audit.record).not.toHaveBeenCalled();
+    });
+  });
+
   it('lets browsers in from the origins that are allowed by name', async () => {
     vi.stubEnv('MCP_ALLOWED_ORIGINS', 'https://inspector.example');
     const open = await startInstance({ writeEnabled: false });
@@ -1755,6 +1966,47 @@ describe('/mcp over HTTP, writing off', () => {
     expect(close).toHaveBeenCalledOnce();
   }, 30_000);
 
+  it('says that its tools never change, so a client keeps no stream open to hear it', async () => {
+    const tokens = await connect(instance);
+    const { status, body } = await rpc(
+      instance,
+      tokens.access_token,
+      'initialize',
+      {
+        protocolVersion: '2025-06-18',
+        capabilities: {},
+        clientInfo: { name: 'spec', version: '1.0.0' },
+      }
+    );
+
+    expect(status).toBe(200);
+    expect(body.result.capabilities.tools).toEqual({ listChanged: false });
+  });
+
+  it('keeps a client that ignores 429 away from the database', async () => {
+    const limited = await startInstance({ writeEnabled: false, rateLimit: 8 });
+
+    try {
+      const tokens = await connect(limited);
+      const verify = vi.spyOn(limited.oauth, 'verifyAccessToken');
+      const answers = [];
+
+      for (let i = 0; i < 19; i++) {
+        answers.push(await ping(limited, tokens.access_token));
+      }
+
+      expect(answers.map(({ status }) => status)).toEqual([
+        ...Array(8).fill(200),
+        ...Array(11).fill(429),
+      ]);
+      expect(answers.at(-1)?.retryAfter).toBe('60');
+      expect(verify).toHaveBeenCalledTimes(16);
+    } finally {
+      await limited.app.close();
+      vi.stubEnv('HOST_URL', instance.host);
+    }
+  }, 30_000);
+
   it('refuses a request from a foreign browser origin', async () => {
     const tokens = await connect(instance);
     const res = await fetch(`${instance.host}/mcp`, {
@@ -1774,6 +2026,274 @@ describe('/mcp over HTTP, writing off', () => {
     });
 
     expect(res.status).toBe(403);
+  });
+});
+
+describe('/mcp limits for everyone on one replica', () => {
+  let instance: Instance | undefined;
+
+  afterEach(async () => {
+    await instance?.app.close();
+    instance = undefined;
+  });
+
+  afterAll(() => {
+    vi.unstubAllEnvs();
+  });
+
+  const connectWith = async (
+    on: Instance,
+    client: { clientId: string; secret: string },
+    userId = 'ada'
+  ) => {
+    const { code, verifier } = await authorize(on, {
+      userId,
+      clientId: client.clientId,
+    });
+    const { body } = await token(
+      on,
+      {
+        grant_type: 'authorization_code',
+        code: code ?? '',
+        code_verifier: verifier ?? '',
+        redirect_uri: REDIRECT_URI,
+        resource: `${on.host}/mcp`,
+      },
+      client
+    );
+
+    return body.access_token as string;
+  };
+
+  it('refuses more than the total per minute, whoever asks, and asks to come back in 10 s', async () => {
+    instance = await startInstance({
+      writeEnabled: false,
+      totalRateLimit: 4,
+      clientRateLimit: 100,
+    });
+    const ada = (await connect(instance)).access_token;
+    const cleo = (await connect(instance, { userId: 'cleo' })).access_token;
+    const answers = [];
+
+    for (const accessToken of [ada, cleo, ada, cleo, cleo]) {
+      answers.push(await ping(instance, accessToken));
+    }
+
+    expect(answers).toEqual([
+      ...Array(4).fill({ status: 200, retryAfter: null }),
+      { status: 429, retryAfter: '10' },
+    ]);
+    expect(
+      (await instance.app.get(McpLoadService).read(1)).clients
+    ).toMatchObject([
+      {
+        clientId: instance.client.clientId,
+        lastHour: { refused: 1 },
+      },
+    ]);
+  }, 30_000);
+
+  it('refuses more than one application may use of the total, and lets another one in', async () => {
+    instance = await startInstance({
+      writeEnabled: false,
+      totalRateLimit: 100,
+      clientRateLimit: 3,
+    });
+    const other = await instance.clients.create(
+      {
+        name: 'We.Assist',
+        redirectUri: REDIRECT_URI,
+        maxAccess: McpAccess.read,
+        enforcePrivacyMode: true,
+      },
+      'ada'
+    );
+    const ada = (await connect(instance)).access_token;
+    const cleo = (await connect(instance, { userId: 'cleo' })).access_token;
+    const elsewhere = await connectWith(instance, {
+      clientId: other.client.clientId,
+      secret: other.secret,
+    });
+    const answers = [];
+
+    for (const accessToken of [ada, cleo, ada, cleo]) {
+      answers.push(await ping(instance, accessToken));
+    }
+
+    expect(answers).toEqual([
+      ...Array(3).fill({ status: 200, retryAfter: null }),
+      { status: 429, retryAfter: '10' },
+    ]);
+    expect(await ping(instance, elsewhere)).toEqual({
+      status: 200,
+      retryAfter: null,
+    });
+  }, 30_000);
+
+  it('still holds each person to their own limit, and asks them to come back in a minute', async () => {
+    instance = await startInstance({ writeEnabled: false, rateLimit: 10 });
+    const ada = (await connect(instance)).access_token;
+    const cleo = (await connect(instance, { userId: 'cleo' })).access_token;
+    const answers = [];
+
+    for (let i = 0; i < 11; i++) {
+      answers.push(await ping(instance, ada));
+    }
+
+    expect(answers.slice(0, 10).map(({ status }) => status)).toEqual(
+      Array(10).fill(200)
+    );
+    expect(answers[10]).toEqual({ status: 429, retryAfter: '60' });
+    expect((await ping(instance, cleo)).status).toBe(200);
+  }, 30_000);
+});
+
+describe('the gate around tool calls', () => {
+  const slowSchema = buildSchema(`
+    type Query {
+      me: String
+      slow: String
+    }
+  `);
+  let instance: Instance;
+  let entered = deferred();
+  let open = deferred();
+
+  fieldsOf(slowSchema.getQueryType())['me'].resolve = () => 'me';
+  fieldsOf(slowSchema.getQueryType())['slow'].resolve = async () => {
+    entered.resolve();
+    await open.promise;
+
+    return 'done';
+  };
+
+  beforeAll(async () => {
+    vi.stubEnv('MCP_MAX_RUNNING_TOOLS', '2');
+    vi.stubEnv('MCP_MAX_RUNNING_TOOLS_PER_USER', '1');
+    instance = await startInstance({
+      writeEnabled: false,
+      graphqlSchema: slowSchema,
+    });
+  }, 30_000);
+
+  beforeEach(() => {
+    entered = deferred();
+    open = deferred();
+  });
+
+  afterEach(() => open.resolve());
+
+  afterAll(async () => {
+    await instance?.app.close();
+    vi.unstubAllEnvs();
+  });
+
+  const settledWithin = async (promise: Promise<unknown>, ms: number) => {
+    let done = false;
+    void promise.then(() => (done = true));
+    await new Promise(resolve => setTimeout(resolve, ms));
+
+    return done;
+  };
+
+  it('lets one person run one tool call at a time; the next, get_schema too, waits for its turn', async () => {
+    const { access_token } = await connect(instance);
+    const first = callTool(instance, access_token, 'graphql_query', {
+      query: '{ slow }',
+    });
+    await entered.promise;
+    const second = callTool(instance, access_token, 'get_schema', {
+      fields: ['slow'],
+    });
+
+    expect(await settledWithin(second, 300)).toBe(false);
+    expect(await instance.app.get(McpLoadService).read(1)).toMatchObject({
+      running: 1,
+      waiting: 1,
+      capacity: 2,
+    });
+
+    open.resolve();
+
+    expect(JSON.parse(textOf(await first))).toEqual({
+      data: { slow: 'done' },
+    });
+    expect((await second).result?.isError).toBeFalsy();
+  });
+
+  it('lets another person in meanwhile, up to the total', async () => {
+    const ada = await connect(instance);
+    const cleo = await connect(instance, { userId: 'cleo' });
+    const first = callTool(instance, ada.access_token, 'graphql_query', {
+      query: '{ slow }',
+    });
+    await entered.promise;
+
+    expect(
+      await settledWithin(
+        callTool(instance, cleo.access_token, 'graphql_query', {
+          query: '{ me }',
+        }),
+        1000
+      )
+    ).toBe(true);
+
+    open.resolve();
+    await first;
+  });
+
+  it('refuses when it is full, says that nothing was done, and runs nothing', async () => {
+    const { access_token } = await connect(instance);
+    const load = instance.app.get(McpLoadService);
+    const refusedBefore =
+      (await load.read(1)).clients[0]?.lastHour.refused ?? 0;
+    const enter = vi
+      .spyOn(ToolGate.prototype, 'enter')
+      .mockRejectedValueOnce(new LoadRefused(BUSY));
+    const run = vi.spyOn(GraphqlExecutor.prototype, 'run');
+
+    try {
+      const answer = await callTool(instance, access_token, 'graphql_query', {
+        query: '{ me }',
+      });
+
+      expect(answer.result?.isError).toBe(true);
+      expect(textOf(answer)).toBe(
+        'Too much is running at the moment; nothing was done. Wait a moment, then try again.'
+      );
+      expect(run).not.toHaveBeenCalled();
+      expect((await load.read(1)).clients[0].lastHour.refused).toBe(
+        refusedBefore + 1
+      );
+    } finally {
+      enter.mockRestore();
+      run.mockRestore();
+    }
+  });
+
+  it('counts the calls of each application for the load display, never what was asked or answered', async () => {
+    const { access_token } = await connect(instance);
+    const load = instance.app.get(McpLoadService);
+    const before = (await load.read(1)).clients[0]?.lastHour ?? {
+      calls: 0,
+      errors: 0,
+    };
+
+    await callTool(instance, access_token, 'graphql_query', {
+      query: '{ me }',
+    });
+    await callTool(instance, access_token, 'graphql_query', {
+      query: '{ nothingLikeThis }',
+    });
+
+    const answer = await load.read(1);
+
+    expect(answer.clients).toHaveLength(1);
+    expect(answer.clients[0]).toMatchObject({
+      clientId: instance.client.clientId,
+      lastHour: { calls: before.calls + 2, errors: before.errors + 1 },
+    });
+    expect(JSON.stringify(answer)).not.toMatch(/nothingLikeThis|"me"/);
   });
 });
 
@@ -1810,7 +2330,7 @@ describe('/mcp over HTTP, writing on', () => {
       destructiveHint: true,
     });
     expect(mutate.description).toContain(
-      'slug, tags, hidden, shared, paywall and likes are not part of the draft'
+      'slug, tagIds, hidden, shared, paywall and likes change on the live site at once'
     );
     expect(mutate.description).toContain('blocks(onlyDisplayed: false)');
   });
@@ -1834,7 +2354,15 @@ describe('/mcp over HTTP, writing on', () => {
 
     expect(tokens.scope).toBe('mcp:read');
     expect(body.result.tools.map(({ name }: { name: string }) => name)).toEqual(
-      ['search', 'fetch', 'statistics', 'get_schema', 'graphql_query']
+      [
+        'search',
+        'fetch',
+        'statistics',
+        'comments',
+        'design',
+        'get_schema',
+        'graphql_query',
+      ]
     );
     expect(textOf(answer)).toMatch(/graphql_mutate/);
     expect(textOf(answer)).not.toContain('renameMe');
@@ -1890,6 +2418,39 @@ describe('/mcp over HTTP, writing on', () => {
       expect(textOf(answer)).toMatch(expected);
     }
   );
+
+  it('runs no mutation while the client is paused, and runs it again once resumed', async () => {
+    const tokens = await connect(instance, {
+      scope: 'mcp:read mcp:write mcp:dangerous',
+      allowed: ['mcp:read', 'mcp:write', 'mcp:dangerous'],
+    });
+    const mutate = () =>
+      callTool(instance, tokens.access_token, 'graphql_mutate', {
+        query: 'mutation { updateUserRole(id: "admin") }',
+      });
+    const executor = (['run', 'ask'] as const).map(method =>
+      vi.spyOn(GraphqlExecutor.prototype, method)
+    );
+
+    await instance.clients.pause(instance.client.id);
+
+    try {
+      const answer = await mutate();
+
+      expect(answer.result?.isError).toBe(true);
+      expect(textOf(answer)).toMatch(
+        /^An administrator of \S+ has paused this application\. Nothing was done\./
+      );
+      for (const spy of executor) {
+        expect(spy).not.toHaveBeenCalled();
+      }
+    } finally {
+      executor.forEach(spy => spy.mockRestore());
+      await instance.clients.resume(instance.client.id);
+    }
+
+    expect(textOf(await mutate())).toMatch(/"updateUserRole":"admin"/);
+  });
 
   it.each([
     ['mcp:write', ['mcp:read'], 'mcp:read mcp:write', 'mcp:read'],
@@ -1974,7 +2535,15 @@ describe('/mcp over HTTP, writing on', () => {
     expect(refreshed.status).toBe(200);
     expect(status).toBe(200);
     expect(body.result.tools.map(({ name }: { name: string }) => name)).toEqual(
-      ['search', 'fetch', 'statistics', 'get_schema', 'graphql_query']
+      [
+        'search',
+        'fetch',
+        'statistics',
+        'comments',
+        'design',
+        'get_schema',
+        'graphql_query',
+      ]
     );
   });
 
@@ -2205,6 +2774,7 @@ describe('the tools for content over HTTP', () => {
   const id = 'clx4k2p1c0000qzrmn831i7rn';
   const patched = vi.fn();
   let instance: Instance;
+  let listArticles: () => unknown;
 
   beforeAll(async () => {
     const graphqlSchema = buildSchema(
@@ -2243,8 +2813,11 @@ describe('the tools for content over HTTP', () => {
     };
     const query = fieldsOf(graphqlSchema.getQueryType());
 
+    const allArticles = () => ({ totalCount: 1, nodes: [article] });
+
+    listArticles = allArticles;
     query['article'].resolve = () => article;
-    query['articles'].resolve = () => ({ totalCount: 1, nodes: [article] });
+    query['articles'].resolve = () => listArticles();
     fieldsOf(graphqlSchema.getMutationType())['patchArticle'].resolve = (
       _,
       input
@@ -2285,7 +2858,13 @@ describe('the tools for content over HTTP', () => {
       ['search', true],
       ['fetch', true],
       ['statistics', true],
+      ['comments', true],
+      ['design', true],
       ['save_draft', true],
+      ['publish', true],
+      ['unpublish', true],
+      ['upload_image', true],
+      ['moderate_comments', true],
       ['get_schema', false],
       ['graphql_query', false],
       ['graphql_mutate', false],
@@ -2298,6 +2877,24 @@ describe('the tools for content over HTTP', () => {
         .filter(({ name }) => name !== 'graphql_mutate')
         .filter(({ description }) => description.length > 800)
     ).toEqual([]);
+  });
+
+  it('lets only a connection allowed dangerous writing change the design', async () => {
+    const namesOf = async (scope: string) => {
+      const { access_token } = await connect(instance, { scope });
+      const { body } = await rpc(instance, access_token, 'tools/list');
+
+      return body.result.tools as { name: string; annotations: object }[];
+    };
+
+    expect(
+      (await namesOf('mcp:read mcp:write')).map(({ name }) => name)
+    ).not.toContain('change_design');
+    expect(
+      (await namesOf('mcp:read mcp:write mcp:dangerous')).find(
+        ({ name }) => name === 'change_design'
+      )?.annotations
+    ).toMatchObject({ readOnlyHint: false, destructiveHint: true });
   });
 
   it('answers with the same data as text and as structure', async () => {
@@ -2386,6 +2983,59 @@ describe('the tools for content over HTTP', () => {
     );
   });
 
+  it('stops asking once the application hangs up', async () => {
+    const { access_token } = await connectWriter();
+    const ask = vi.spyOn(GraphqlExecutor.prototype, 'ask');
+    const listed = listArticles;
+    const search = (signal?: AbortSignal) =>
+      fetch(`${instance.host}/mcp`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          accept: 'application/json, text/event-stream',
+          authorization: `Bearer ${access_token}`,
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: ++ids,
+          method: 'tools/call',
+          params: { name: 'search', arguments: { query: 'Budget' } },
+        }),
+        signal,
+      }).then(readRpc);
+
+    try {
+      expect((await search()).result.isError).toBeFalsy();
+      const whole = ask.mock.calls.length;
+      ask.mockClear();
+
+      const entered = deferred();
+      const open = deferred();
+      listArticles = async () => {
+        entered.resolve();
+        await open.promise;
+
+        return listed();
+      };
+      const abort = new AbortController();
+      const hungUp = search(abort.signal).catch(error => error);
+
+      await entered.promise;
+      const before = ask.mock.calls.length;
+      abort.abort();
+      expect(await hungUp).toBeInstanceOf(Error);
+      await new Promise(resolve => setTimeout(resolve, 100));
+      open.resolve();
+      await new Promise(resolve => setTimeout(resolve, 300));
+
+      expect(before).toBeLessThan(whole);
+      expect(ask.mock.calls.length).toBe(before);
+    } finally {
+      listArticles = listed;
+      ask.mockRestore();
+    }
+  });
+
   it('lets nobody save who may not write in the editor', async () => {
     const { access_token } = await connect(instance, {
       userId: 'bob',
@@ -2402,5 +3052,148 @@ describe('the tools for content over HTTP', () => {
     expect(answer.result?.isError).toBe(true);
     expect(textOf(answer)).toMatch(/may not change articles/);
     expect(patched).not.toHaveBeenCalled();
+  });
+});
+
+describe('a tool answer too long for the limit', () => {
+  const id = 'clx4k2p1c0000qzrmn831i7rn';
+  let instance: Instance;
+
+  beforeAll(async () => {
+    const graphqlSchema = buildSchema(
+      readFileSync(
+        join(__dirname, '../../../../../apps/api-example/schema-v2.graphql'),
+        'utf8'
+      )
+    );
+
+    fieldsOf(graphqlSchema.getQueryType())['article'].resolve = () => ({
+      id,
+      url: 'https://example.com/a/budget',
+      hidden: false,
+      tags: [],
+      published: null,
+      latest: {
+        id: 'r1',
+        title: 'Budget',
+        authors: [],
+        createdAt: '2026-12-01T12:00:00Z',
+        blocks: [],
+      },
+    });
+    vi.stubEnv('MCP_MAX_RESPONSE_BYTES', '60');
+    instance = await startInstance({ writeEnabled: false, graphqlSchema });
+  }, 30_000);
+
+  afterAll(async () => {
+    await instance?.app.close();
+    vi.unstubAllEnvs();
+  });
+
+  it('is an error that says to ask for less, not a broken answer', async () => {
+    const { access_token } = await connect(instance, { userId: 'cleo' });
+    const answer = await callTool(instance, access_token, 'fetch', {
+      id: `article:${id}`,
+      version: 'draft',
+    });
+
+    expect(answer.error).toBeUndefined();
+    expect(answer.result?.isError).toBe(true);
+    expect(answer.result).not.toHaveProperty('structuredContent');
+    expect(textOf(answer)).toBe(
+      'The answer is too long. Ask for less: fewer results, a smaller page or one part of the text.'
+    );
+  });
+});
+
+describe('mails to many people over HTTP', () => {
+  const sent = vi.fn();
+  let instance: Instance;
+
+  beforeAll(async () => {
+    const graphqlSchema = buildSchema(
+      readFileSync(
+        join(__dirname, '../../../../../apps/api-example/schema-v2.graphql'),
+        'utf8'
+      )
+    );
+
+    fieldsOf(graphqlSchema.getQueryType())['mailSendRecipientPreview'].resolve =
+      () => ({ count: 12, userCount: 11, withoutAddressCount: 0 });
+    fieldsOf(graphqlSchema.getMutationType())['createMailSendJob'].resolve = (
+      _,
+      { input }
+    ) => {
+      sent(input);
+
+      return { id: 'job1' };
+    };
+    instance = await startInstance({ writeEnabled: true, graphqlSchema });
+  }, 30_000);
+
+  afterAll(async () => {
+    await instance?.app.close();
+    vi.unstubAllEnvs();
+  });
+
+  const send = (accessToken: string, confirm?: number) =>
+    callTool(instance, accessToken, 'graphql_mutate', {
+      query:
+        'mutation { createMailSendJob(input: { mailTemplateId: "t1", audience: { base: allUsers } }) { id } }',
+      ...(confirm !== undefined && { confirm }),
+    });
+
+  it('sends nothing until the call carries the number of mails the person said yes to', async () => {
+    const { access_token } = await connect(instance, {
+      scope: 'mcp:read mcp:write mcp:dangerous',
+    });
+    const refused = await send(access_token);
+
+    expect(refused.result?.isError).toBe(true);
+    expect(textOf(refused)).toMatch(
+      /^Nothing was sent\. This sends 12 mails to 11 people\..*confirm: 12/
+    );
+    expect(sent).not.toHaveBeenCalled();
+
+    const done = await send(access_token, 12);
+
+    expect(textOf(done)).toContain('"createMailSendJob":{"id":"job1"}');
+    expect(sent).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends nothing without the number when the template id is declared as ID', async () => {
+    const { access_token } = await connect(instance, {
+      scope: 'mcp:read mcp:write mcp:dangerous',
+    });
+    sent.mockClear();
+
+    const refused = await callTool(instance, access_token, 'graphql_mutate', {
+      query:
+        'mutation($t: ID!) { createMailSendJob(input: { mailTemplateId: $t, audience: { base: allUsers } }) { id } }',
+      variables: { t: 't1' },
+    });
+
+    expect(textOf(refused)).toMatch(/^Nothing was sent\. This sends 12 mails/);
+    expect(sent).not.toHaveBeenCalled();
+  });
+
+  it('offers confirm only where mails to many people can be sent', async () => {
+    const inputOf = async (scope: string) => {
+      const { access_token } = await connect(instance, { scope });
+      const { body } = await rpc(instance, access_token, 'tools/list');
+
+      return Object.keys(
+        body.result.tools.find(
+          ({ name }: { name: string }) => name === 'graphql_mutate'
+        ).inputSchema.properties
+      );
+    };
+
+    expect(await inputOf('mcp:read mcp:write')).toEqual(['query', 'variables']);
+    expect(await inputOf('mcp:read mcp:write mcp:dangerous')).toEqual([
+      'query',
+      'variables',
+      'confirm',
+    ]);
   });
 });

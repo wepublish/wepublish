@@ -18,6 +18,7 @@ import {
   McpAccess,
   McpAuthorizationRequestDocument,
 } from '@wepublish/editor/api';
+import { MCP_CLIENT_PAUSED } from '@wepublish/permissions';
 import {
   AuthContext,
   humanizeError,
@@ -90,6 +91,10 @@ const sessionEnded = (error: unknown) =>
     ({ extensions }) => extensions?.['code'] === 'UNAUTHENTICATED'
   );
 
+const clientPaused = (error: unknown) =>
+  CombinedGraphQLErrors.is(error) &&
+  error.errors.some(({ message }) => message === MCP_CLIENT_PAUSED);
+
 export type McpConsentProps = {
   /** Leaves the editor for the OAuth server; replaced in tests. */
   readonly leave?: (url: string) => void;
@@ -108,7 +113,10 @@ export function McpConsent({
   const navigate = useNavigate();
   const { interactionId = '' } = useParams();
   const { session } = useContext(AuthContext);
-  const [refusal, setRefusal] = useState<string | null>(null);
+  const [refusal, setRefusal] = useState<{
+    text: string;
+    severity: 'error' | 'warning';
+  } | null>(null);
   const [access, setAccess] = useState(McpAccess.Read);
   const [wantsPrivacy, setWantsPrivacy] = useState(true);
   const [askingPrivacy, setAskingPrivacy] = useState(false);
@@ -241,7 +249,14 @@ export function McpConsent({
       }
 
       if (!(await isGone().catch(() => false))) {
-        setRefusal(humanizeError(failure));
+        setRefusal(
+          clientPaused(failure) ?
+            {
+              text: t('mcpConsent.paused', { client: request?.clientName }),
+              severity: 'warning',
+            }
+          : { text: humanizeError(failure), severity: 'error' }
+        );
       }
 
       setAnswering(null);
@@ -444,9 +459,9 @@ export function McpConsent({
               <Alert
                 ref={refusalRef}
                 tabIndex={-1}
-                severity="error"
+                severity={refusal.severity}
               >
-                {refusal}
+                {refusal.text}
               </Alert>
             )}
 

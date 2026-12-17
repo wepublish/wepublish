@@ -463,33 +463,46 @@ export class PrintIssueModel extends HasImageLc {
 
 @InputType()
 export class PrintIssueInputModel {
-  @Field(() => Int)
+  @Field(() => Int, {
+    description:
+      'The (first) number of the issue, 1 or more. Required, for an update too.',
+  })
   number!: number;
 
   @Field(() => Int, {
     nullable: true,
     description:
-      'The last number of a double issue («3/4.26»: 4); null for a single one.',
+      'The last number of a double issue («3/4.26»: 4), greater than number. null: a single issue. Left out: a new issue is a single one, an update keeps it.',
   })
   numberTo?: number | null;
 
-  @Field(() => Int)
+  @Field(() => Int, {
+    description:
+      'Required, for an update too. Where the issue numbers run on («#117»), the year of issueDate is stored instead.',
+  })
   year!: number;
 
   @Field(() => Int, {
     nullable: true,
     description:
-      "How many issues it counts as against a reader's period, 1 up to the numbers it covers. Left out: the numbers it covers.",
+      "How many issues it counts as against a reader's period, 1 up to the numbers it covers. null: the numbers it covers. Left out: the same for a new issue; an update keeps it, unless it changes how many numbers the issue covers.",
   })
   countsAs?: number | null;
 
-  @Field(() => String, { nullable: true, description: "The issue's topic." })
+  @Field(() => String, {
+    nullable: true,
+    description:
+      "The issue's topic. null or empty removes it. Left out: an update keeps it.",
+  })
   title?: string | null;
 
-  @Field({ description: 'Ship day, YYYY-MM-DD.' })
+  @Field({ description: 'Ship day, YYYY-MM-DD. Required, for an update too.' })
   issueDate!: string;
 
-  @Field(() => String, { nullable: true })
+  @Field(() => String, {
+    nullable: true,
+    description: 'null removes the note. Left out: an update keeps it.',
+  })
   note?: string | null;
 
   @Field(() => PrintIssueOptionsInput, {
@@ -501,7 +514,8 @@ export class PrintIssueInputModel {
 
   @Field({
     defaultValue: false,
-    description: 'Shipped before the export tracked issues.',
+    description:
+      'Only for createPrintIssue: shipped before the export tracked issues. updatePrintIssue ignores it and keeps the status.',
   })
   historic!: boolean;
 

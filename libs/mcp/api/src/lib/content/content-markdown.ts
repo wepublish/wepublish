@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import {
   canonical,
   isEmpty,
@@ -8,8 +9,16 @@ import {
   plainText,
   RichTextMark,
   RichTextNode,
+  topBlocks,
 } from './rich-text-markdown';
-import { TimeLimit, timeLimit, TookTooLong } from './time-limit';
+import { Found, MediaBlock, mediaFrom } from './media-markdown';
+import {
+  eachInTime,
+  NoTimeLeft,
+  TimeLimit,
+  timeLimit,
+  TookTooLong,
+} from './time-limit';
 
 type RichText = { type?: string; content?: RichTextNode[] } | null | undefined;
 
@@ -29,6 +38,7 @@ export type BlockPatch =
 export type MarkdownPatch = {
   blockPatch: BlockPatch[];
   lostLooks: number;
+  removed?: number[];
 };
 
 type Part = {
@@ -42,9 +52,14 @@ type Part = {
 
 const PLACEHOLDER =
   /^\[\[block (\d{1,4})(?:\.(\d{1,5}))?[ \t]*(?::(.*))?\]\]$/i;
+const MEDIA_START = /^ {0,3}[!>[<h]/i;
 
 const CONVERSION_TIME = 1000;
 const TIME_PER_PARAGRAPH = 250;
+const KEPT_RENDERINGS = 20;
+const PARAGRAPHS_WORTH_KEEPING = 50;
+
+export const conversionTime = () => timeLimit(CONVERSION_TIME);
 
 const KINDS: Record<string, string> = {
   TitleBlock: 'title',
@@ -188,32 +203,61 @@ const describe = (block: StoredBlock) => {
 const lineOf = (position: string | number, description: string) =>
   `[[block ${position}: ${description}]]`;
 
-const markdownInTime = (node: RichTextNode, within: TimeLimit) => {
-  try {
-    return within(() => markdownOf(node), TIME_PER_PARAGRAPH);
-  } catch (error) {
-    if (error instanceof TookTooLong) {
-      return null;
-    }
+type Rendering = { markdown: (string | null)[]; text: string };
 
-    throw error;
+const renderings = new Map<string, Rendering>();
+
+const keyOf = (blocks: StoredBlock[]) =>
+  createHash('sha256').update(JSON.stringify(blocks)).digest('base64');
+
+const keep = (key: string, rendering: Rendering) => {
+  renderings.delete(key);
+  renderings.set(key, rendering);
+
+  if (renderings.size > KEPT_RENDERINGS) {
+    renderings.delete(renderings.keys().next().value as string);
   }
 };
 
-const partsOf = (blocks: StoredBlock[], within: TimeLimit): Part[] =>
-  blocks
-    .flatMap((stored, block) =>
-      isText(stored) ?
-        nodesIn(stored.richText).map((node, index) => ({
-          block,
-          node: index,
-          stored: node,
-          markdown: markdownInTime(node, within),
-          empty: isEmpty(node),
-        }))
-      : []
-    )
-    .map((part, index) => ({ ...part, index }));
+const renderingOf = (blocks: StoredBlock[], within: TimeLimit) => {
+  const nodes = blocks.flatMap((stored, block) =>
+    isText(stored) ?
+      nodesIn(stored.richText).map((node, index) => ({
+        block,
+        node: index,
+        stored: node,
+      }))
+    : []
+  );
+  const key = keyOf(blocks);
+  const kept = renderings.get(key);
+  const written: (string | null | TookTooLong)[] =
+    kept?.markdown ??
+    eachInTime(
+      within,
+      nodes,
+      ({ stored }) => markdownOf(stored),
+      TIME_PER_PARAGRAPH
+    );
+  const markdown = written.map(one =>
+    one instanceof TookTooLong ? null : one
+  );
+  const parts: Part[] = nodes.map((node, index) => ({
+    ...node,
+    index,
+    markdown: markdown[index],
+    empty: isEmpty(node.stored),
+  }));
+  const text = kept?.text ?? textOf(blocks, parts);
+  const late = written.filter(one => one instanceof TookTooLong);
+  const isWorth = nodes.length >= PARAGRAPHS_WORTH_KEEPING || late.length > 0;
+
+  if (kept || (isWorth && !late.some(one => one instanceof NoTimeLeft))) {
+    keep(key, kept ?? { markdown, text });
+  }
+
+  return { parts, text };
+};
 
 const lineOfPart = ({ block, node, stored }: Part) =>
   lineOf(`${block}.${node}`, label([kindOf(stored.type), plainText(stored)]));
@@ -235,9 +279,14 @@ const mustKeepLine = (blocks: StoredBlock[], index: number) => {
   );
 };
 
-export function renderBlocks(blocks: StoredBlock[]): string {
-  const parts = partsOf(blocks, timeLimit(CONVERSION_TIME));
+export function renderBlocks(
+  blocks: StoredBlock[],
+  within = conversionTime()
+): string {
+  return renderingOf(blocks, within).text;
+}
 
+function textOf(blocks: StoredBlock[], parts: Part[]): string {
   return blocks
     .flatMap((block, index) => {
       const written = parts.filter(part => part.block === index && !part.empty);
@@ -259,13 +308,38 @@ export function renderBlocks(blocks: StoredBlock[]): string {
 const letters = (text: string) =>
   text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 
+const CUT = /…|\.\.\./;
+
 const isSameLabel = (given: string | undefined, line: string) => {
   const actual = letters(line.replace(/^\[\[block [\d.]+:/, ''));
 
+  if (!given) {
+    return true;
+  }
+
+  const [first, ...others] = given.split(CUT).map(letters);
+  const last = others.pop();
+
+  if (last === undefined) {
+    return first === actual;
+  }
+
+  let at = first.length;
+
+  for (const piece of others) {
+    const found = actual.indexOf(piece, at);
+
+    if (found === -1) {
+      return false;
+    }
+
+    at = found + piece.length;
+  }
+
   return (
-    !given ||
-    letters(given) === actual ||
-    (/(…|\.\.\.)$/.test(given) && actual.startsWith(letters(given)))
+    actual.startsWith(first) &&
+    actual.endsWith(last) &&
+    actual.length - last.length >= at
   );
 };
 
@@ -366,15 +440,182 @@ const forEditor = (node: RichTextNode): RichTextNode => {
   };
 };
 
+const LOOK = ['disabled', 'blockStyle', 'blockStyleName', 'timing'] as const;
+
+const fieldsOf = (block: StoredBlock, names: readonly string[]) =>
+  Object.fromEntries(
+    names.filter(name => name in block).map(name => [name, block[name]])
+  );
+
+const withOtherWords = (
+  block: StoredBlock,
+  given: string
+): MediaBlock | undefined => {
+  const [head] = describe(block).split(' – ', 1);
+  const words = given
+    .slice(head.length)
+    .match(/^\s*[–—:-]\s*(.*)$/)?.[1]
+    .trim();
+
+  if (!given.toLowerCase().startsWith(head.toLowerCase()) || !words) {
+    return undefined;
+  }
+
+  if (block.__typename === 'ImageBlock' && block['imageID']) {
+    return {
+      image: {
+        ...fieldsOf(block, [...LOOK, 'imageID', 'linkUrl']),
+        caption: words,
+      },
+    };
+  }
+
+  if (block.__typename !== 'QuoteBlock') {
+    return undefined;
+  }
+
+  const [quote, author] = [label([block['quote']]), label([block['author']])];
+  const changed =
+    author && words.endsWith(` – ${author}`) ?
+      { quote: words.slice(0, -` – ${author}`.length) }
+    : quote && words.startsWith(`${quote} – `) ?
+      { author: words.slice(`${quote} – `.length) }
+    : !author && !words.includes(' – ') ? { quote: words }
+    : undefined;
+
+  return (
+    changed && {
+      quote: {
+        ...fieldsOf(block, [...LOOK, 'imageID', 'quote', 'author']),
+        ...changed,
+      },
+    }
+  );
+};
+
 type Item = { node: RichTextNode; part?: Part };
 type Segment = { base: number | null; home: number | null; items: Item[] };
 
+export type HowWritten = {
+  edited?: boolean;
+  removed?: number[];
+  dropped?: number[];
+  fresh?: [number, number][];
+};
+
+export const changedPart = (
+  before: string,
+  after: string
+): [number, number] => {
+  const most = Math.min(before.length, after.length);
+  let start = 0;
+  let end = 0;
+
+  while (start < most && before[start] === after[start]) {
+    start++;
+  }
+
+  while (
+    end < most - start &&
+    before[before.length - 1 - end] === after[after.length - 1 - end]
+  ) {
+    end++;
+  }
+
+  return [start, after.length - end];
+};
+
+type Shape = { type: string; start: number; lines: number };
+
+const newlinesIn = (text: string) => {
+  let count = 0;
+
+  for (
+    let at = text.indexOf('\n');
+    at !== -1;
+    at = text.indexOf('\n', at + 1)
+  ) {
+    count++;
+  }
+
+  return count;
+};
+
+const mediaIn = (lines: string[], within: TimeLimit) => {
+  const starts = lines.flatMap((line, index) =>
+    MEDIA_START.test(line) && !PLACEHOLDER.test(line.trim()) ? [index] : []
+  );
+  const found = eachInTime(within, starts, start => mediaFrom(lines, start));
+  const late = found.find(one => one instanceof TookTooLong);
+
+  if (late) {
+    throw late;
+  }
+
+  return new Map(
+    starts.map((start, index) => [start, found[index] as Found | undefined])
+  );
+};
+
+const shapesOf = (lines: string[], within: TimeLimit) => {
+  const shapes = new Array<Shape | undefined>(lines.length);
+
+  for (let first = 0; first < lines.length;) {
+    let end = first;
+
+    while (end < lines.length && !PLACEHOLDER.test(lines[end].trim())) {
+      end++;
+    }
+
+    if (lines.slice(first, end).some(line => MEDIA_START.test(line))) {
+      const text = lines.slice(first, end).join('\n');
+      let offset = 0;
+      let line = first;
+
+      for (const { type, raw } of within(() => topBlocks(text))) {
+        const at = text.indexOf(raw, offset);
+
+        if (at === -1 || !raw) {
+          break;
+        }
+
+        line += newlinesIn(text.slice(offset, at));
+
+        let last = raw.length;
+
+        while (last && raw[last - 1] === '\n') {
+          last--;
+        }
+
+        const shape = {
+          type,
+          start: line,
+          lines: newlinesIn(raw.slice(0, last)) + 1,
+        };
+
+        if (type !== 'space') {
+          shapes.fill(shape, line, line + shape.lines);
+        }
+
+        line += newlinesIn(raw);
+        offset = at + raw.length;
+      }
+    }
+
+    first = end + 1;
+  }
+
+  return shapes;
+};
+
 export function patchFromMarkdown(
   markdown: string,
-  blocks: StoredBlock[]
+  blocks: StoredBlock[],
+  how: HowWritten = {},
+  within = conversionTime()
 ): MarkdownPatch {
   try {
-    return convert(markdown, blocks, timeLimit(CONVERSION_TIME));
+    return convert(markdown, blocks, how, within);
   } catch (error) {
     if (error instanceof TookTooLong) {
       throw new MarkdownRefused(
@@ -389,14 +630,15 @@ export function patchFromMarkdown(
 function convert(
   markdown: string,
   blocks: StoredBlock[],
+  { edited = false, removed = [], dropped = [], fresh }: HowWritten,
   within: TimeLimit
 ): MarkdownPatch {
-  const parts = partsOf(blocks, timeLimit(CONVERSION_TIME));
+  const { parts, text: storedText } = renderingOf(blocks, within);
   const partsIn = blocks.map((): Part[] => []);
   const waiting = new Map<string, Part[]>();
   const used = new Set<Part>();
   const named = new Set<string>();
-  const result: (Segment | number)[] = [];
+  const result: (Segment | number | { content: MediaBlock })[] = [];
   let segment: Segment | null = null;
   let lines: string[] = [];
   let lastBlock = -1;
@@ -466,27 +708,104 @@ function convert(
       return;
     }
 
-    for (const node of within(() => nodesOf(text))) {
-      if (isEmpty(node)) {
-        continue;
-      }
+    const read = within(() =>
+      nodesOf(text)
+        .filter(node => !isEmpty(node))
+        .map(node => ({ node, written: markdownOf(node) }))
+    );
 
-      const target = openSegment();
-      const stored = storedAs(within(() => markdownOf(node)));
+    for (const { node, written } of read) {
+      const stored = storedAs(written);
 
-      if (stored) {
-        take(target, stored);
+      if (stored && dropped.includes(stored.block)) {
+        used.add(stored);
+      } else if (stored) {
+        take(openSegment(), stored);
       } else {
-        target.items.push({ node: forEditor(node) });
+        openSegment().items.push({ node: forEditor(node) });
       }
     }
   };
 
-  for (const line of markdown.split(/\r?\n/)) {
+  const isStored = (text: string) =>
+    within(() =>
+      nodesOf(text).every(node => {
+        const written = markdownOf(node);
+
+        return written !== null && !!waiting.get(written)?.length;
+      })
+    );
+
+  const written = markdown.split(/\r?\n/);
+  const media = mediaIn(written, within);
+  const starts: number[] = [];
+  let shapes: (Shape | undefined)[] | undefined;
+  let newParts = fresh;
+
+  for (let at = 0, index = 0; index < written.length; index++) {
+    const { length } = written[index];
+
+    starts.push(at);
+    at += length + (markdown[at + length] === '\r' ? 2 : 1);
+  }
+
+  const isFresh = (first: number, count: number) => {
+    newParts ??=
+      blocks.length ?
+        [changedPart(storedText, markdown)]
+      : [[0, markdown.length]];
+
+    const [head, tail] = [written[first], written[first + count - 1]];
+    const from = starts[first] + head.length - head.trimStart().length;
+    const to = starts[first + count - 1] + tail.trimEnd().length;
+
+    return newParts.some(([start, end]) => start <= from && to <= end);
+  };
+
+  const fits = (start: number, { block, lines }: Found, source: string) => {
+    shapes ??= shapesOf(written, within);
+
+    const shape = shapes[start];
+
+    if ('image' in block) {
+      return shape?.type === 'paragraph';
+    }
+
+    return (
+      shape?.start === start &&
+      shape.lines === lines &&
+      shape.type === ('quote' in block ? 'blockquote' : 'paragraph') &&
+      isFresh(start, lines) &&
+      !isStored(source)
+    );
+  };
+
+  for (let start = 0; start < written.length; start++) {
+    const line = written[start];
     const [, position, inner, given] = line.trim().match(PLACEHOLDER) ?? [];
 
     if (!position) {
-      lines.push(line);
+      const found = media.get(start);
+      const source =
+        found && written.slice(start, start + found.lines).join('\n');
+
+      if (found && source && fits(start, found, source)) {
+        flush();
+
+        const around: Segment | null = segment;
+
+        result.push({ content: found.block });
+        segment = null;
+        start += found.lines - 1;
+
+        if (around?.base != null) {
+          segment = { base: around.base, home: around.base, items: [] };
+          result.push(segment);
+        }
+      } else {
+        lines.push(line);
+      }
+
       continue;
     }
 
@@ -509,11 +828,30 @@ function convert(
       );
     }
 
-    const expected = part ? lineOfPart(part) : lineOf(index, describe(block));
+    if (part && dropped.includes(index)) {
+      used.add(part);
+      continue;
+    }
 
-    if (!isSameLabel(given?.trim(), expected)) {
+    const expected = part ? lineOfPart(part) : lineOf(index, describe(block));
+    const isCut = CUT.test(given ?? '');
+    const isSame =
+      isSameLabel(given?.trim(), expected) &&
+      !(edited && !part && given && !isCut && line.trim() !== expected);
+    const changed =
+      isSame || part || isCut ?
+        undefined
+      : withOtherWords(block, given?.trim() ?? '');
+
+    if (!isSame && isCut) {
       throw new MarkdownRefused(
-        `What is inside ${expected} cannot be changed here. Send the line as [[block ${name}]]; a title or lead is changed with \`title\` and \`lead\`, other blocks in the editor.`
+        `The line ${line.trim()} was shortened with … and does not fit block ${name}. Send it as [[block ${name}]] to keep the block, or write the whole new caption or quote without ….`
+      );
+    }
+
+    if (!isSame && !changed) {
+      throw new MarkdownRefused(
+        `What is inside ${expected} cannot be changed here. Send the line as [[block ${name}]]; a title or lead is changed with \`title\` and \`lead\`, other blocks in the editor. Only the caption of an image, and either the words or the source of a quote, can be changed within the line.`
       );
     }
 
@@ -532,7 +870,7 @@ function convert(
       result.push(segment);
     } else {
       segment = null;
-      result.push(index);
+      result.push(changed ? { content: changed } : index);
     }
   }
 
@@ -540,21 +878,31 @@ function convert(
 
   const missing = [
     ...blocks.flatMap((block, index) =>
-      mustKeepLine(blocks, index) && !named.has(`${index}`) ?
+      (
+        mustKeepLine(blocks, index) &&
+        !named.has(`${index}`) &&
+        !removed.includes(index)
+      ) ?
         [lineOf(index, describe(block))]
       : []
     ),
     ...parts
-      .filter(part => part.markdown === null && !used.has(part))
+      .filter(
+        part =>
+          part.markdown === null &&
+          !used.has(part) &&
+          !dropped.includes(part.block)
+      )
       .map(lineOfPart),
   ];
 
   if (missing.length) {
     throw new MarkdownRefused(
-      `The text leaves out ${missing.slice(0, 5).join(' and ')}${missing.length > 5 ? ` and ${missing.length - 5} more` : ''}. It would be deleted. Put each line back where it belongs; blocks are removed in the editor only.`
+      `The text leaves out ${missing.slice(0, 5).join(' and ')}${missing.length > 5 ? ` and ${missing.length - 5} more` : ''}. It would be deleted. Put each line back where it belongs. If a block shall go away, send \`edits\` with the whole line [[block …]] as \`find\`.`
     );
   }
 
+  const gone = removed.filter(index => !named.has(`${index}`));
   const kept = new Set<unknown>();
   const spareLinks = new Map<unknown, Link[]>();
 
@@ -689,6 +1037,10 @@ function convert(
         return [{ keep: entry }];
       }
 
+      if ('content' in entry) {
+        return [entry];
+      }
+
       const items = settled(entry);
       const block = entry.base ?? items[0]?.part?.block;
       const source = block === undefined ? undefined : blocks[block];
@@ -727,7 +1079,11 @@ function convert(
       ];
     }),
     lostLooks: parts.filter(
-      part => !used.has(part) && hasLooks(part.stored, kept)
+      part =>
+        !used.has(part) &&
+        !dropped.includes(part.block) &&
+        hasLooks(part.stored, kept)
     ).length,
+    ...(gone.length && { removed: gone }),
   };
 }

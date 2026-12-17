@@ -34,6 +34,10 @@ import {
 } from '@wepublish/block-content/api';
 import { omit, reject } from 'ramda';
 
+const NOT_THROWN_AWAY = {
+  OR: [{ archivedAt: null }, { publishedAt: { not: null } }],
+} satisfies Prisma.PageRevisionWhereInput;
+
 const NOT_NULLABLE = [
   'hidden',
   'hideHeader',
@@ -365,12 +369,21 @@ export class PageService {
     return deleted;
   }
 
+  private newestRevision(pageId: string) {
+    return this.prisma.pageRevision.findFirst({
+      where: { pageId },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true },
+    });
+  }
+
   @PrimeDataLoader(PageDataloaderService)
   async publishPage(id: string, publishedAt: Date) {
     const page = await this.prisma.page.findUnique({
       where: { id },
       include: {
         revisions: {
+          where: NOT_THROWN_AWAY,
           take: 1,
           orderBy: {
             createdAt: 'desc',
@@ -379,7 +392,10 @@ export class PageService {
       },
     });
 
-    if (!page?.revisions?.[0]) {
+    const revision =
+      page && (page.revisions[0] ?? (await this.newestRevision(id)));
+
+    if (!page || !revision) {
       throw new NotFoundException(`Page with id ${id} not found`);
     }
 
@@ -391,6 +407,7 @@ export class PageService {
       },
       where: {
         pageId: id,
+        id: { not: revision.id },
         publishedAt: {
           gte: new Date(),
         },
@@ -417,7 +434,7 @@ export class PageService {
         revisions: {
           update: {
             where: {
-              id: page.revisions[0].id,
+              id: revision.id,
             },
             data: {
               publishedAt,
@@ -442,6 +459,13 @@ export class PageService {
     if (!page) {
       throw new NotFoundException(`Page with id ${id} not found`);
     }
+
+    const kept =
+      (await this.prisma.pageRevision.findFirst({
+        where: { pageId: id, ...NOT_THROWN_AWAY },
+        orderBy: { createdAt: 'desc' },
+        select: { id: true },
+      })) ?? (await this.newestRevision(id));
 
     const updatedPage = await this.prisma.page.update({
       where: {
@@ -473,11 +497,11 @@ export class PageService {
       },
     });
 
-    if (updatedPage.revisions[0]) {
+    if (kept) {
       // Latest revision should not be archived
       await this.prisma.pageRevision.update({
         where: {
-          id: updatedPage.revisions[0].id,
+          id: kept.id,
         },
         data: {
           archivedAt: null,
@@ -733,8 +757,20 @@ export class PageService {
     return result;
   }
 
+  private async isIndexedSearch(searchQuery: string) {
+    const [indexed] = await this.prisma.$queryRaw<
+      Array<{ tree: string | null }>
+    >`SELECT querytree(websearch_to_tsquery('german', ${searchQuery})) AS tree`;
+
+    return !!indexed?.tree && indexed.tree !== 'T';
+  }
+
   async performPageFullTextSearch(searchQuery: string): Promise<string[]> {
     try {
+      if (!(await this.isIndexedSearch(searchQuery))) {
+        return [];
+      }
+
       const foundPageIds = await this.prisma.$queryRaw<Array<{ id: string }>>`
         SELECT DISTINCT p.id
         FROM pages p
@@ -765,19 +801,22 @@ export const createPageOrder = (
 ): Prisma.PageFindManyArgs['orderBy'] => {
   switch (field) {
     case PageSort.CreatedAt:
-      return {
-        createdAt: graphQLSortOrderToPrisma(sortOrder),
-      };
+      return [
+        { createdAt: graphQLSortOrderToPrisma(sortOrder) },
+        { id: graphQLSortOrderToPrisma(sortOrder) },
+      ];
 
     case PageSort.ModifiedAt:
-      return {
-        modifiedAt: graphQLSortOrderToPrisma(sortOrder),
-      };
+      return [
+        { modifiedAt: graphQLSortOrderToPrisma(sortOrder) },
+        { id: graphQLSortOrderToPrisma(sortOrder) },
+      ];
 
     case PageSort.PublishedAt:
-      return {
-        publishedAt: graphQLSortOrderToPrisma(sortOrder),
-      };
+      return [
+        { publishedAt: graphQLSortOrderToPrisma(sortOrder) },
+        { id: graphQLSortOrderToPrisma(sortOrder) },
+      ];
   }
 };
 

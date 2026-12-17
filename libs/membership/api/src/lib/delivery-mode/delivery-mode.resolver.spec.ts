@@ -182,13 +182,30 @@ describe('DeliveryModeResolver', () => {
     );
   });
 
-  it('reports zeros when a recompute was skipped', async () => {
+  it('answers zeros as before while letters are not set up, and says it skipped', async () => {
     const { resolver } = setup();
 
     await expect(resolver.recomputeDeliverySuggestions()).resolves.toEqual({
       toLetter: 0,
       toMail: 0,
       removed: 0,
+      skipped: true,
+    });
+  });
+
+  it('reports what a recompute did', async () => {
+    const { resolver, suggestions } = setup();
+    suggestions.recomputeAll.mockResolvedValueOnce({
+      toLetter: 2,
+      toMail: 1,
+      removed: 3,
+    } as never);
+
+    await expect(resolver.recomputeDeliverySuggestions()).resolves.toEqual({
+      toLetter: 2,
+      toMail: 1,
+      removed: 3,
+      skipped: false,
     });
   });
 

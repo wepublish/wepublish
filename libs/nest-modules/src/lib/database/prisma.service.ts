@@ -2,6 +2,24 @@ import { Injectable, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 
+const MAX_STATEMENT_TIMEOUT_MS = 2_147_483_647;
+
+const statementTimeoutMs = () => {
+  const ms = Number(process.env['DATABASE_STATEMENT_TIMEOUT_MS'] || 0);
+
+  return Number.isInteger(ms) && ms > 0 && ms <= MAX_STATEMENT_TIMEOUT_MS ?
+      ms
+    : 0;
+};
+
+const sessionOptions = () => {
+  const timeout = statementTimeoutMs();
+
+  return timeout ?
+      `-c timezone=UTC -c statement_timeout=${timeout}`
+    : '-c timezone=UTC';
+};
+
 @Injectable()
 export class PrismaService
   extends PrismaClient
@@ -12,7 +30,7 @@ export class PrismaService
 
     const adapter = new PrismaPg({
       connectionString: connectionString ?? 'postgresql://',
-      options: '-c timezone=UTC',
+      options: sessionOptions(),
       max: parseInt(process.env['DATABASE_POOL_SIZE'] ?? '20'),
       connectionTimeoutMillis: 5_000,
       idleTimeoutMillis: 300_000,

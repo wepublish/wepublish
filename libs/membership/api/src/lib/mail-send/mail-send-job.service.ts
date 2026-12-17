@@ -195,9 +195,7 @@ export class MailSendJobService {
   private async letterPrintFor(
     user: Parameters<typeof canReceiveLetters>[0]
   ): Promise<LetterPrintSettings> {
-    if (!(await this.letterContext.isConfigured())) {
-      throw new BadRequestException('Letters are not set up for this medium.');
-    }
+    await this.assertLettersConfigured();
 
     if (!canReceiveLetters(user)) {
       throw new BadRequestException(
@@ -206,6 +204,12 @@ export class MailSendJobService {
     }
 
     return this.letterContext.resolvePrintDefaults();
+  }
+
+  private async assertLettersConfigured() {
+    if (!(await this.letterContext.isConfigured())) {
+      throw new BadRequestException('Letters are not set up for this medium.');
+    }
   }
 
   /**
@@ -227,14 +231,21 @@ export class MailSendJobService {
     const template = await this.loadTemplate(input.mailTemplateId);
     await this.loadVariant(template.id, input.channel ?? MailChannel.mail);
 
+    if (input.channel === MailChannel.letter) {
+      await this.assertLettersConfigured();
+    }
+
     // Rolling dates are fixed here: the count, the queue and the record of
     // the send then all mean the same people, however long the queue takes.
     const audience = freezeRollingDates(input.audience, new Date());
 
-    const totalCount = await this.recipientService.count(
-      audience,
-      input.channel
-    );
+    const [count, skipped] = await Promise.all([
+      this.recipientService.count(audience, input.channel),
+      input.channel === MailChannel.letter ?
+        this.recipientService.countWithoutAddress(audience, input.channel)
+      : 0,
+    ]);
+    const totalCount = Math.max(0, count - skipped);
 
     const job = await this.prisma.mailSendJob.create({
       data: {
@@ -497,7 +508,7 @@ export class MailSendJobService {
     let position = 0;
 
     for (;;) {
-      const recipients = await this.recipientService.resolvePage(
+      const recipients = await this.recipientService.resolveSendPage(
         audience,
         position,
         BATCH_SIZE,

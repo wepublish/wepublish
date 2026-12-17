@@ -20,6 +20,7 @@ export type ToolContext = Urls & {
   mayWrite: boolean;
   now: Date;
   timeZone: string;
+  maxBytes: number;
 };
 
 export type ContentTool<Input, Output extends object> = {
@@ -29,6 +30,7 @@ export type ContentTool<Input, Output extends object> = {
   inputSchema: JsonSchemaType;
   outputSchema: JsonSchemaType;
   documents: string[];
+  whenCut?: string;
   run: (input: Input, context: ToolContext) => Promise<Output>;
 };
 

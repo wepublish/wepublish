@@ -523,6 +523,33 @@ describe('GraphqlExecutor.run', () => {
     expect(JSON.stringify(result)).not.toContain('internal detail');
   });
 
+  it('leaves the server code out of a database error', async () => {
+    fields(schema.getQueryType())['failing'].resolve = () => {
+      throw new Error(
+        [
+          '',
+          'Invalid `this.prisma.article.findMany()` invocation in',
+          '/app/dist/apps/api-example/main.js:64135:37',
+          '',
+          '  64132 this.prisma.article.count({',
+          '→ 64135 this.prisma.article.findMany({',
+          '          skip: -5',
+          '',
+          'AssertionError("Invalid value for skip argument: Value can only be positive, found: -5")',
+        ].join('\n')
+      );
+    };
+    const result = await answer(run(executor(), 'query', '{ failing }'));
+
+    expect(result.errors).toEqual([
+      {
+        message:
+          'AssertionError("Invalid value for skip argument: Value can only be positive, found: -5")',
+        path: ['failing'],
+      },
+    ]);
+  });
+
   it('puts errors first, so a long answer does not push them out', async () => {
     const { text } = await run(executor(), 'query', '{ whoami broken }');
 
@@ -564,7 +591,25 @@ describe('GraphqlExecutor.run', () => {
     );
 
     expect(text.length).toBeLessThan(600);
-    expect(JSON.parse(text).truncated).toMatch(/the first \d+ of \d+/);
+    expect(JSON.parse(text).truncated).toMatch(
+      /^Too long, so something is missing\. articles: the first \d+ of 50 entries, cannot be paged\. Or ask for fewer fields\.$/
+    );
+  });
+
+  it('describes the schema only as far as the answer limit goes', () => {
+    const question = {
+      fields: ['articles', 'whoami', 'slow', 'broken', 'failing'],
+    };
+    const whole = executor().describe(question, ['mcp:read']);
+    const text = executor({ maxResponseBytes: 250 }).describe(question, [
+      'mcp:read',
+    ]);
+
+    expect(whole).not.toMatch(/Not described here/);
+    expect(Buffer.byteLength(text)).toBeLessThanOrEqual(250);
+    expect(text).toMatch(
+      /\n# Not described here, the answer would be too long: whoami, slow, broken, failing\. Ask for them in another call\.$/
+    );
   });
 
   it.each([200, 201, 202, 203])(

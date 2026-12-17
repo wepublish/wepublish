@@ -1729,9 +1729,6 @@ importers:
       '@tiptap/core':
         specifier: 'catalog:'
         version: 3.32.0(@tiptap/pm@3.32.0)
-      '@tiptap/html':
-        specifier: 'catalog:'
-        version: 3.32.0(@tiptap/core@3.32.0(@tiptap/pm@3.32.0))(@tiptap/pm@3.32.0)(happy-dom@20.11.15)
       axios:
         specifier: 'catalog:'
         version: 1.20.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
@@ -1861,6 +1858,9 @@ importers:
       tslib:
         specifier: 'catalog:'
         version: 2.8.1
+      undici:
+        specifier: 'catalog:'
+        version: 7.29.0
       uuid:
         specifier: 'catalog:'
         version: 11.1.1

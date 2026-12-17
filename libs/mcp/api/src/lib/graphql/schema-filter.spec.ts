@@ -21,6 +21,7 @@ import {
   PERSONAL_TYPES,
   RISKY_FIELDS,
 } from './denylist';
+import { GraphqlExecutor } from './graphql-executor';
 import { filterSchema } from './schema-filter';
 
 const fullSchema = buildSchema(
@@ -122,6 +123,7 @@ const NOT_A_SEARCH_FOR_PEOPLE: Record<string, string> = {
   'ExternalAppFilter.name': 'an app',
   'GiftCodeOfferFilter.name': 'an offer',
   'GoodieFilter.name': 'a goodie',
+  'ImageFilter.text': 'images; portraits are left out in privacy mode',
   'ImportedEventFilter.name': 'an event',
   'MemberPlanFilter.name': 'a plan',
   'PageTemplateFilter.name': 'a template',
@@ -162,7 +164,6 @@ const REVIEWED_TEXT: Record<string, string> = {
   ChangelogEntry: 'description lead name title',
   Comment: 'lead text title url',
   Crowdfunding: 'name',
-  DailySubscriptionStats: 'date',
   DeliveryModeBulkChangeModel: 'audience',
   DeliverySuggestionModel: 'reason',
   EmailEvidenceModel: 'providerName',
@@ -338,7 +339,6 @@ none of that.
 `;
 
 const WRITE_MUTATIONS = [
-  'addUserComment',
   'approveComment',
   'archiveNewsletterCampaign',
   'createArticle',
@@ -361,7 +361,6 @@ const WRITE_MUTATIONS = [
   'deleteArticleTemplate',
   'deleteAudio',
   'deleteAuthor',
-  'deleteBlockStyle',
   'deleteBlockTemplate',
   'deleteComment',
   'deleteCrowdfunding',
@@ -379,21 +378,18 @@ const WRITE_MUTATIONS = [
   'deleteVideo',
   'discardArticleDraft',
   'discardPageDraft',
-  'dislikeArticle',
   'dryRunMailchimpSync',
   'duplicateArticle',
   'duplicateNewsletterCampaign',
   'duplicatePage',
   'importEvent',
   'importPeerArticle',
-  'likeArticle',
   'markNotificationRead',
   'patchArticle',
   'patchPage',
   'publishArticle',
   'publishNewsletterCampaign',
   'publishPage',
-  'rateComment',
   'rejectComment',
   'requestChangesOnComment',
   'restoreArticleRevision',
@@ -405,7 +401,6 @@ const WRITE_MUTATIONS = [
   'updateArticleTemplate',
   'updateAudio',
   'updateAuthor',
-  'updateBlockStyle',
   'updateBlockTemplate',
   'updateComment',
   'updateCrowdfunding',
@@ -419,9 +414,8 @@ const WRITE_MUTATIONS = [
   'updatePoll',
   'updateSeoChecklistItem',
   'updateTag',
-  'updateUserComment',
   'updateVideo',
-  'voteOnPoll',
+  'uploadImageFromUrl',
 ];
 
 describe('filterSchema', () => {
@@ -464,6 +458,17 @@ describe('filterSchema', () => {
     ],
   ])('removes %s', (_, source, message) => {
     expect(errorsOf(readOnly, source).join('\n')).toContain(message);
+  });
+
+  it.each([
+    'voteOnPoll',
+    'likeArticle',
+    'dislikeArticle',
+    'rateComment',
+    'addUserComment',
+    'updateUserComment',
+  ])("never acts as a reader in the person's name: %s", name => {
+    expect(dangerous.getMutationType()?.getFields()[name]).toBeUndefined();
   });
 
   it('has no mutations while writing is off, and never subscriptions', () => {
@@ -547,6 +552,28 @@ describe('filterSchema', () => {
     expect(errorsOf(dangerous, source)).toEqual([]);
   });
 
+  it.each([
+    'mutation { updateBlockStyle(id: "1", name: "Wide") { id } }',
+    'mutation { deleteBlockStyle(id: "1") { id } }',
+  ])(
+    'renames or deletes a block style, which changes the live website at once, only with dangerous writing: %s',
+    source => {
+      expect(errorsOf(writable, source).join()).toMatch(
+        /Cannot query field "(update|delete)BlockStyle"/
+      );
+      expect(errorsOf(dangerous, source)).toEqual([]);
+    }
+  );
+
+  it('lets ordinary writing create a block style', () => {
+    expect(
+      errorsOf(
+        writable,
+        'mutation { createBlockStyle(name: "Wide", blocks: [Image]) { id } }'
+      )
+    ).toEqual([]);
+  });
+
   it('lets ordinary writing run exactly the reviewed mutations', () => {
     expect(
       Object.keys(writable.getMutationType()?.getFields() ?? {}).sort(),
@@ -562,6 +589,79 @@ describe('filterSchema', () => {
       'mediumStats',
     ]) {
       expect(dangerous.getQueryType()?.getFields()).not.toHaveProperty(field);
+    }
+  });
+
+  const UNBOUNDED_DASHBOARD = [
+    'dailySubscriptionStats',
+    'revenue',
+    'expectedRevenue',
+    'newSubscribers',
+    'newDeactivations',
+    'renewingSubscribers',
+    'activeSubscribers',
+  ];
+  const everyLevel: Record<string, GraphQLSchema> = {
+    reading: readOnly,
+    writing: writable,
+    'dangerous writing': dangerous,
+    ...Object.fromEntries(
+      Object.entries(privateLevels).map(([level, schema]) => [
+        `${level} in privacy mode`,
+        schema,
+      ])
+    ),
+  };
+
+  it.each(
+    UNBOUNDED_DASHBOARD.flatMap(field =>
+      Object.keys(everyLevel).map(level => [field, level])
+    )
+  )(
+    'keeps out %s, a dashboard query that loads every row or day of its range, while %s',
+    (field, level) => {
+      expect(fullSchema.getQueryType()?.getFields()).toHaveProperty(field);
+      expect(everyLevel[level].getQueryType()?.getFields()).not.toHaveProperty(
+        field
+      );
+    }
+  );
+
+  it.each([true, false])(
+    'answers graphql_query on such a query that it is never available, with personal data %s',
+    async personalData => {
+      const executor = new GraphqlExecutor(fullSchema, {
+        writeEnabled: true,
+        maxDepth: 10,
+        maxComplexity: 5000,
+        timeoutMs: 1000,
+        maxResponseBytes: 40_000,
+      });
+
+      await expect(
+        executor.run({
+          kind: 'query',
+          source:
+            '{ dailySubscriptionStats(start: "2026-01-01T00:00:00Z") { date } }',
+          variables: {},
+          session: { type: 'user', user: { id: 'u1' } } as never,
+          scopes: ['mcp:read', 'mcp:write', 'mcp:dangerous'],
+          personalData,
+        })
+      ).rejects.toThrow(
+        /Cannot query field "dailySubscriptionStats".*\nThis is never available over this connection/
+      );
+    }
+  );
+
+  it('keeps the bounded summaries the statistics tool reads', () => {
+    for (const schema of Object.values(everyLevel)) {
+      expect(schema.getQueryType()?.getFields()).toHaveProperty(
+        'subscriptionSummary'
+      );
+      expect(schema.getQueryType()?.getFields()).toHaveProperty(
+        'revenueSummary'
+      );
     }
   });
 
@@ -608,6 +708,10 @@ describe('filterSchema', () => {
     '{ paymentProviderSettings { id } }',
     '{ mcpClients { id } }',
     'mutation { revokeMcpClient(id: "1") { id } }',
+    'mutation { pauseMcpClient(id: "1") { id } }',
+    'mutation { resumeMcpClient(id: "1") { id } }',
+    'mutation { pauseAllMcpClients }',
+    'mutation { resumeAllMcpClients }',
     'mutation { approveMcpAuthorization(id: "1", scopes: []) { redirectUrl } }',
     '{ mcpServerInfo { enabled } }',
     '{ mcpAuthorizationRequest(id: "1") { clientName } }',

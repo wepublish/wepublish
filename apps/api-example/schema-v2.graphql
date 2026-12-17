@@ -184,7 +184,9 @@ type Article implements HasOptionalPaywall & HasOptionalPeerLc {
   """
   latest: ArticleRevision!
 
-  """Counter behind likeArticle and dislikeArticle."""
+  """
+  Likes from readers; a reader who takes a like back lowers it again, never below 0.
+  """
   likes: Int!
 
   """Last change of any kind, also a saved draft or a like."""
@@ -227,6 +229,10 @@ type Article implements HasOptionalPaywall & HasOptionalPeerLc {
   """Last part of the URL, in lower case. Duplicates are not refused."""
   slug: String
   tags: [Tag!]!
+
+  """
+  Counting pixels of the article, e.g. for ProLitteris. One with error could not be made: error says why.
+  """
   trackingPixels: [TrackingPixel!]!
 
   """Also filled in when it is not published."""
@@ -452,6 +458,7 @@ type ArticleTemplate {
 }
 
 input ArticleTemplateFilter {
+  """Part of the name, case-insensitive."""
   name: String
 }
 
@@ -828,7 +835,14 @@ interface BaseAction {
 }
 
 interface BaseBlock {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   disabled: Boolean
 
@@ -843,6 +857,9 @@ interface BaseBlock {
 }
 
 interface BaseCrowdfundingGoal {
+  """
+  Target of the goal. Unit follows the crowdfunding's goalType: cents for Revenue (10000 = 100.00), number of subscriptions for Subscription.
+  """
   amount: Float!
   createdAt: DateTime!
   description: String
@@ -893,7 +910,14 @@ interface BaseUser {
 }
 
 type BildwurfAdBlock implements BaseBlock {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   disabled: Boolean
 
@@ -909,7 +933,14 @@ type BildwurfAdBlock implements BaseBlock {
 }
 
 input BildwurfAdBlockInput {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   disabled: Boolean
 
@@ -992,7 +1023,14 @@ type BlockTemplate implements HasBlockContent {
 }
 
 type BlockTemplateBlock implements BaseBlock {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   disabled: Boolean
 
@@ -1009,7 +1047,14 @@ type BlockTemplateBlock implements BaseBlock {
 }
 
 input BlockTemplateBlockInput {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   disabled: Boolean
   templateId: String!
@@ -1126,7 +1171,14 @@ input BlockWithAlignmentInput {
 }
 
 type BreakBlock implements BaseBlock & HasImage {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   disabled: Boolean
   hideButton: Boolean
@@ -1149,7 +1201,14 @@ type BreakBlock implements BaseBlock & HasImage {
 }
 
 input BreakBlockInput {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   disabled: Boolean
   hideButton: Boolean
@@ -1210,7 +1269,14 @@ type ChangelogEntry {
 }
 
 input ChangelogEntryFilter {
+  """
+  true: only changes where the medium itself has to do something; false: only the others.
+  """
   actionRequired: Boolean
+
+  """
+  true: only those confirmed as done (confirmedAt is set); false: only those not confirmed yet.
+  """
   confirmed: Boolean
 }
 
@@ -1285,7 +1351,14 @@ enum CommentAuthorType {
 }
 
 type CommentBlock implements BaseBlock {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   comments: [Comment!]!
   disabled: Boolean
@@ -1314,7 +1387,14 @@ input CommentBlockFilterInput {
 }
 
 input CommentBlockInput {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   disabled: Boolean
   filter: CommentBlockFilterInput!
@@ -1468,12 +1548,18 @@ input CreateBannerInput {
 }
 
 input CreateCrowdfundingGoalInput {
+  """
+  Target of the goal. Unit follows the crowdfunding's goalType: cents for Revenue (10000 = 100.00), number of subscriptions for Subscription.
+  """
   amount: Float!
   description: String
   title: String!
 }
 
 input CreateCrowdfundingInput {
+  """
+  Added on top of what is counted here, e.g. money paid outside We.Publish. Unit follows goalType: cents for Revenue (10000 = 100.00), extra subscriptions for Subscription. It is added to both revenue and subscriptions, so only the one matching goalType is meaningful.
+  """
   additionalRevenue: Float
   countSubscriptionsFrom: DateTime
   countSubscriptionsUntil: DateTime
@@ -1527,6 +1613,10 @@ type CreatedMcpClient {
 
 type Crowdfunding {
   activeGoal: CrowdfundingGoalWithProgress
+
+  """
+  Added on top of what is counted here, e.g. money paid outside We.Publish. Unit follows goalType: cents for Revenue (10000 = 100.00), extra subscriptions for Subscription. It is added to both revenue and subscriptions, so only the one matching goalType is meaningful.
+  """
   additionalRevenue: Float
   countSubscriptionsFrom: DateTime
   countSubscriptionsUntil: DateTime
@@ -1542,7 +1632,14 @@ type Crowdfunding {
 }
 
 type CrowdfundingBlock implements BaseBlock & HasOptionalCrowdfunding {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   crowdfunding: Crowdfunding
   crowdfundingId: String
@@ -1559,7 +1656,14 @@ type CrowdfundingBlock implements BaseBlock & HasOptionalCrowdfunding {
 }
 
 input CrowdfundingBlockInput {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   crowdfundingId: String
   disabled: Boolean
@@ -1571,6 +1675,9 @@ input CrowdfundingBlockInput {
 }
 
 type CrowdfundingGoal implements BaseCrowdfundingGoal {
+  """
+  Target of the goal. Unit follows the crowdfunding's goalType: cents for Revenue (10000 = 100.00), number of subscriptions for Subscription.
+  """
   amount: Float!
   createdAt: DateTime!
   description: String
@@ -1585,6 +1692,9 @@ enum CrowdfundingGoalType {
 }
 
 type CrowdfundingGoalWithProgress implements BaseCrowdfundingGoal {
+  """
+  Target of the goal. Unit follows the crowdfunding's goalType: cents for Revenue (10000 = 100.00), number of subscriptions for Subscription.
+  """
   amount: Float!
   createdAt: DateTime!
   description: String
@@ -1874,6 +1984,11 @@ type DeliverySuggestionReasonCount {
 type DeliverySuggestionRecomputeResult {
   """Suggestions that no longer apply."""
   removed: Int!
+
+  """
+  True when nothing was computed because no letter integration is set up (letterChannelAvailable is false); the counts are then 0 and mean nothing.
+  """
+  skipped: Boolean!
   toLetter: Int!
   toMail: Int!
 }
@@ -1892,7 +2007,15 @@ type DiscountCode implements HasMemberPlanLc {
 
   """Number of times this discountCode was redeemed."""
   usageCount: Int!
+
+  """
+  First moment the code is accepted, compared to the exact time, not the day. Before it the code is refused as invalid.
+  """
   validFrom: DateTime!
+
+  """
+  Last moment the code is accepted, compared to the exact time, not the day. For "valid through 31 January" give the end of that day in the site's time zone, e.g. 2027-01-31T23:59:59.999+01:00 for Zurich; midnight at the start of the day ends it a day early.
+  """
   validTo: DateTime!
 }
 
@@ -2060,7 +2183,14 @@ type Event {
 }
 
 type EventBlock implements BaseBlock {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   disabled: Boolean
   events: [Event!]!
@@ -2087,7 +2217,14 @@ input EventBlockFilterInput {
 }
 
 input EventBlockInput {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   disabled: Boolean
   filter: EventBlockFilterInput!
@@ -2228,7 +2365,14 @@ type ExternalNavigationLink implements BaseNavigationLink {
 }
 
 type FacebookPostBlock implements BaseBlock {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   disabled: Boolean
   postID: String
@@ -2245,7 +2389,14 @@ type FacebookPostBlock implements BaseBlock {
 }
 
 input FacebookPostBlockInput {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   disabled: Boolean
   postID: String
@@ -2258,7 +2409,14 @@ input FacebookPostBlockInput {
 }
 
 type FacebookVideoBlock implements BaseBlock {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   disabled: Boolean
 
@@ -2275,7 +2433,14 @@ type FacebookVideoBlock implements BaseBlock {
 }
 
 input FacebookVideoBlockInput {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   disabled: Boolean
 
@@ -2324,7 +2489,14 @@ input FlexAlignmentInput {
 }
 
 type FlexBlock implements BaseBlock {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   blocks: [BlockWithAlignment!]!
   disabled: Boolean
@@ -2340,7 +2512,14 @@ type FlexBlock implements BaseBlock {
 }
 
 input FlexBlockInput {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   blocks: [BlockWithAlignmentInput!]!
   disabled: Boolean
@@ -2520,6 +2699,10 @@ type GiftCodeOffer implements HasImage & HasMemberPlanLc {
 
   """Mail template sent to the reader who redeemed a code. None, no mail."""
   redemptionMailTemplateId: String
+
+  """
+  Months a code can be redeemed after it is issued, at least 1. Null, codes never expire.
+  """
   redemptionWindowMonths: Int
 
   """The payment method of subscriptions that renew automatically."""
@@ -2534,6 +2717,8 @@ type GiftCodeOffer implements HasImage & HasMemberPlanLc {
 input GiftCodeOfferFilter {
   active: Boolean
   memberPlanId: String
+
+  """Lists offers whose name contains this text, case-insensitive."""
   name: String
 }
 
@@ -2545,7 +2730,15 @@ enum GiftCodeOfferSort {
 
 type GiftCodeOffersBlock implements BaseBlock {
   askRecipientName: Boolean!
+
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   defaultGiftCodeOfferId: String
   disabled: Boolean
@@ -2566,7 +2759,15 @@ type GiftCodeOffersBlock implements BaseBlock {
 
 input GiftCodeOffersBlockInput {
   askRecipientName: Boolean! = true
+
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   defaultGiftCodeOfferId: String
   disabled: Boolean
@@ -2603,11 +2804,19 @@ enum GiftCodeSort {
 }
 
 enum GiftCodeSource {
+  """
+  Created for free with createGiftCodes: no buyer, no invoice and no amount.
+  """
   admin
+
+  """Bought by a reader, with an invoice."""
   purchase
 }
 
 enum GiftCodeStatus {
+  """
+  Canceled, cannot be redeemed. cancellationReason says why: manual (an admin canceled it), invoiceCanceled (its order was canceled or not paid within 14 days) or chargeback (the payment was charged back).
+  """
   canceled
 
   """Not redeemed in time."""
@@ -2658,7 +2867,14 @@ enum GoodieSort {
 scalar GraphQLSettingValueType
 
 type HTMLBlock implements BaseBlock {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   disabled: Boolean
   html: String
@@ -2674,7 +2890,14 @@ type HTMLBlock implements BaseBlock {
 }
 
 input HTMLBlockInput {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   disabled: Boolean
   html: String
@@ -2828,7 +3051,14 @@ interface HasUserLc {
 }
 
 type IFrameBlock implements BaseBlock {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   disabled: Boolean
   height: Int
@@ -2849,7 +3079,14 @@ type IFrameBlock implements BaseBlock {
 }
 
 input IFrameBlockInput {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   disabled: Boolean
   height: Int
@@ -2909,7 +3146,14 @@ type Image implements HasOptionalPeerLc {
 }
 
 type ImageBlock implements BaseBlock & HasImage {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   caption: String
   disabled: Boolean
@@ -2928,7 +3172,14 @@ type ImageBlock implements BaseBlock & HasImage {
 }
 
 input ImageBlockInput {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   caption: String
   disabled: Boolean
@@ -2947,12 +3198,24 @@ input ImageFilter {
   """
   tags: [String!]
 
+  """
+  Words; each has to be in the title, the file name, the description or the source, case-insensitive, or be a whole tag, as written, in lower case, capitalized or in capitals. Only the first 10 words count.
+  """
+  text: String
+
   """Part of the title or of the file name, case-insensitive."""
   title: String
 }
 
 type ImageGalleryBlock implements BaseBlock {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   disabled: Boolean
   images: [ImageGalleryImage!]!
@@ -2968,7 +3231,14 @@ type ImageGalleryBlock implements BaseBlock {
 }
 
 input ImageGalleryBlockInput {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   disabled: Boolean
   images: [ImageGalleryImageInput!]!
@@ -3022,22 +3292,49 @@ input ImportArticleOptions {
 }
 
 input ImportedEventFilter {
+  """Starts after this time, e.g. 2027-01-01T00:00:00+01:00."""
   from: String
+
+  """Part of the address, case-insensitive."""
   location: String
+
+  """Part of the name, case-insensitive."""
   name: String
+
+  """
+  Only events of these agendas, names from eventProviders, e.g. ["KulturZueri"].
+  """
   providers: [String]
+
+  """
+  Ends before this time, e.g. 2027-01-31T23:59:59+01:00. Events without an end are left out.
+  """
   to: String
 }
 
 enum ImportedEventSort {
+  """Not used: always by start."""
   CREATED_AT
+
+  """Not used: always by start."""
   ENDS_AT
+
+  """Not used: always by start."""
   MODIFIED_AT
+
+  """Not used: always by start."""
   STARTS_AT
 }
 
 type InstagramPostBlock implements BaseBlock {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   disabled: Boolean
   postID: String
@@ -3053,7 +3350,14 @@ type InstagramPostBlock implements BaseBlock {
 }
 
 input InstagramPostBlockInput {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   disabled: Boolean
   postID: String
@@ -3266,7 +3570,14 @@ enum LetterProviderType {
 }
 
 type ListicleBlock implements BaseBlock {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   disabled: Boolean
   items: [ListicleItem!]!
@@ -3282,7 +3593,14 @@ type ListicleBlock implements BaseBlock {
 }
 
 input ListicleBlockInput {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   disabled: Boolean
   items: [ListicleItemInput!]!
@@ -3317,12 +3635,34 @@ enum LoginCodeSecondFactor {
   postalCode
 }
 
+"""
+Which readers see a banner. If several active banners fit a reader, the most specific status wins and ALL comes last.
+"""
 enum LoginStatus {
+  """
+  Every reader. Shown only when no banner with a more specific status fits.
+  """
   ALL
+
+  """
+  All logged-in readers, with or without a subscription. A fitting SUBSCRIBED or UNSUBSCRIBED banner wins over it.
+  """
   LOGGED_IN
+
+  """Readers who are not logged in. Wins over UNSUBSCRIBED for them."""
   LOGGED_OUT
+
+  """
+  Readers with a paywall bypass (primaryBanner argument hasPaywallBypass: true). Wins over every other status.
+  """
   PAYWALL_BYPASSED
+
+  """Logged-in readers with an active subscription. Wins over LOGGED_IN."""
   SUBSCRIBED
+
+  """
+  Readers without an active subscription, logged in or logged out. A logged-out reader gets a LOGGED_OUT banner first, a logged-in one gets UNSUBSCRIBED before LOGGED_IN.
+  """
   UNSUBSCRIBED
 }
 
@@ -3430,6 +3770,10 @@ input MailAudienceInput {
   Subscribers audience only: only subscriptions that started on or before this date.
   """
   startsAtTo: DateTime
+
+  """
+  Subscribers audience (hasSubscription) only. Left out: subscriptions in every state, also ended ones.
+  """
   subscriptionState: MailSubscriptionState
 }
 
@@ -3638,15 +3982,24 @@ enum MailProviderType {
 
 """Base set of users a manual-send audience is drawn from."""
 enum MailRecipientBase {
+  """
+  Every user account, with or without a subscription; the active flag of the account is not checked. One recipient per person.
+  """
   allUsers
 
   """
-  Ended in the last 90 days, if no other time is given, and not subscribed again.
+  One recipient per confirmed subscription whose deactivation date lies in the last 90 days, if no other time is given, and whose owner has no active subscription now. A subscription only past paidUntil, without a deactivation, is not included.
   """
   endedSubscription
+
+  """
+  One recipient per subscription, in any state: also ended, cancelled and unconfirmed ones, unless subscriptionState or the other subscription filters narrow it. Someone with two matching subscriptions gets two mails; a letter send reaches each person once. For current subscribers set subscriptionState to active.
+  """
   hasSubscription
 
-  """Includes people who never had a subscription."""
+  """
+  People without an active subscription (as MailSubscriptionState.active), including people who never had one. One recipient per person.
+  """
   noActiveSubscription
 }
 
@@ -3717,6 +4070,10 @@ type MailSendJobModel {
   sentCount: Int!
   startedAt: DateTime
   status: MailSendJobState!
+
+  """
+  Messages planned, counted when the job is created and recounted once its queue is built. A letter send leaves out the people without a postal address (withoutAddressCount of mailSendRecipientPreview): they are not queued.
+  """
   totalCount: Int!
 }
 
@@ -3839,7 +4196,7 @@ type MailSendRecipientPreview {
   allowsSubscriptionTemplates: Boolean!
 
   """
-  Number of messages that would be sent over the given channel. A letter send reaches every person once, so it equals `userCount`.
+  Number of recipients over the given channel; for an email the number of messages sent. A letter send reaches every person once, so it equals `userCount`, and posts `count` minus `withoutAddressCount` letters.
   """
   count: Int!
 
@@ -3854,21 +4211,28 @@ type MailSendRecipientPreview {
   userCount: Int!
 
   """
-  How many of the recipients have no usable postal address and would be skipped by a letter send.
+  How many of the recipients have no complete postal address (an address line, zip code, city and country). A letter send skips them: they are not queued and get nothing; reach them by email instead. An address that is complete but unusable (an unknown country, no name) is not counted here and fails in the send.
   """
   withoutAddressCount: Int!
 }
 
+"""
+Which subscriptions a subscriber audience keeps. A confirmed subscription past paidUntil without a deactivation (overdue) is in none of the three states.
+"""
 enum MailSubscriptionState {
-  """Confirmed, without a deactivation, and paid or never paid yet."""
+  """
+  Confirmed, without a deactivation, and paidUntil empty (never paid yet) or not past. The start date is not checked.
+  """
   active
 
   """
-  Cancelled, ran out or not paid, even if it still runs until a later date.
+  Has a deactivation, whatever its reason and date, so also a cancellation that takes effect later while the subscription still runs. Confirmation and payment are not checked.
   """
   deactivated
 
-  """Not confirmed by the reader yet."""
+  """
+  Not confirmed by the reader yet (confirmed is false), whatever else holds; can also be deactivated.
+  """
   pending
 }
 
@@ -3886,7 +4250,14 @@ enum MailTemplateContext {
 }
 
 input MailTemplateInput {
+  """
+  The mail type: which placeholders and sample data the template has and where it can be chosen. account and emailChange templates cannot have a letter version. On update, left out keeps it and null removes it.
+  """
   context: MailTemplateContext
+
+  """
+  Note for the team on what the template is for; never sent. On update, left out keeps it and null removes it.
+  """
   description: String
   name: String!
 
@@ -3994,6 +4365,10 @@ input MailTemplateVariantInput {
   attachmentIds: [String!]
   channel: MailChannel!
   htmlContent: String!
+
+  """
+  Letter only: id of the stationery (letterLayouts) the letter is printed on; null prints it on the default stationery. On update, left out keeps the stationery the letter has. Ignored for the email.
+  """
   letterLayoutId: String
 
   """
@@ -4073,7 +4448,15 @@ type MailchimpDraft {
 
 type MailchimpFormBlock implements BaseBlock {
   autoFocus: Boolean!
+
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   buttonColor: String
   buttonFontColor: String
@@ -4099,7 +4482,15 @@ type MailchimpFormBlock implements BaseBlock {
 
 input MailchimpFormBlockInput {
   autoFocus: Boolean! = true
+
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   buttonColor: String
   buttonFontColor: String
@@ -4331,11 +4722,38 @@ type McpClient {
   maxAccess: McpAccess!
   name: String!
 
+  """
+  Set while an admin has paused the client (pauseMcpClient): /mcp runs nothing for its connections until it is resumed, but they stay.
+  """
+  pausedAt: DateTime
+
   """The one redirect URI the client may use, compared exactly."""
   redirectUri: String!
 
   """Set once the client was revoked; its tokens stopped working then."""
   revokedAt: DateTime
+}
+
+"""How much one MCP client used /mcp."""
+type McpClientLoad {
+  """The OAuth client_id, as McpClient.clientId has it."""
+  clientId: String!
+
+  """The last 24 hours together."""
+  lastDay: McpLoadCount!
+
+  """The last 60 minutes together."""
+  lastHour: McpLoadCount!
+
+  """
+  The last request of the client in the last 24 hours, refused ones included.
+  """
+  lastUsedAt: DateTime
+
+  """
+  One entry per minute, oldest first; the last one is the current minute, which is still running.
+  """
+  minutes: [McpLoadMinute!]!
 }
 
 """A person's running connection to /mcp. One per person and client."""
@@ -4346,6 +4764,11 @@ type McpConnection {
   """The OAuth client_id."""
   clientId: String!
   clientName: String!
+
+  """
+  Set while an admin has paused the client: the connection stays, but the application can do nothing until the client is resumed.
+  """
+  clientPausedAt: DateTime
   createdAt: DateTime!
 
   """When the person has to sign in and allow the client again."""
@@ -4363,6 +4786,73 @@ type McpConnection {
   privacyMode: Boolean!
   userEmail: String!
   userName: String!
+}
+
+"""
+How much the MCP clients use /mcp, and how full the tool gate of the answering replica is now.
+"""
+type McpLoad {
+  """
+  How many tool calls may run at once on one replica (MCP_MAX_RUNNING_TOOLS); 0 where /mcp is switched off.
+  """
+  capacity: Int!
+
+  """
+  Every client with a request in the last 24 hours, the most recently used first.
+  """
+  clients: [McpClientLoad!]!
+
+  """Tool calls running now on the replica that answered."""
+  running: Int!
+
+  """
+  True when the counts include every replica, shared through Dragonfly; other replicas then show up about 10 seconds late. False when they come from the replica that answered only.
+  """
+  sharedAcrossReplicas: Boolean!
+
+  """
+  Tool calls waiting for their turn now on the replica that answered; each waits at most 10 seconds.
+  """
+  waiting: Int!
+}
+
+"""
+What one MCP client did in a span of time. Counts only: what was asked or answered is never stored.
+"""
+type McpLoadCount {
+  """Tool calls that ran, the failed ones included."""
+  calls: Int!
+
+  """How long the tool calls took together, in milliseconds."""
+  durationMs: Float!
+
+  """Tool calls that ended with an error, e.g. a refused or failed query."""
+  errors: Int!
+
+  """
+  Requests and tool calls turned away to protect the website: too many per minute (per person, per client or for all of one replica), too much running at once, or too many lookups in one call. Not part of calls.
+  """
+  refused: Int!
+}
+
+"""What one MCP client did in one minute."""
+type McpLoadMinute {
+  """Tool calls that ran, the failed ones included."""
+  calls: Int!
+
+  """How long the tool calls took together, in milliseconds."""
+  durationMs: Float!
+
+  """Tool calls that ended with an error, e.g. a refused or failed query."""
+  errors: Int!
+
+  """
+  Requests and tool calls turned away to protect the website: too many per minute (per person, per client or for all of one replica), too much running at once, or too many lookups in one call. Not part of calls.
+  """
+  refused: Int!
+
+  """When the minute started."""
+  start: DateTime!
 }
 
 """What a client needs to connect to this instance."""
@@ -4939,7 +5429,9 @@ type Mutation {
     name: String!
     slug: Slug!
 
-    """On updateAuthor it replaces all tags; left out, they stay."""
+    """
+    Ids of tags of type Author; a tag of another type is refused unless the author already has it. On updateAuthor it replaces all tags; left out, they stay.
+    """
     tagIds: [String!]!
   ): Author!
   createBanner(input: CreateBannerInput!): Banner!
@@ -4985,7 +5477,21 @@ type Mutation {
   """
   Creates a discount code for one member plan. For several plans create it once for each, with the same code. Upper and lower case do not matter; it is stored in lower case.
   """
-  createDiscountCode(code: String!, discountPercent: Int!, memberPlanId: String!, validFrom: DateTime!, validTo: DateTime!): DiscountCode!
+  createDiscountCode(
+    code: String!
+    discountPercent: Int!
+    memberPlanId: String!
+
+    """
+    First moment the code is accepted, compared to the exact time, not the day. Before it the code is refused as invalid.
+    """
+    validFrom: DateTime!
+
+    """
+    Last moment the code is accepted, compared to the exact time, not the day. For "valid through 31 January" give the end of that day in the site's time zone, e.g. 2027-01-31T23:59:59.999+01:00 for Zurich; midnight at the start of the day ends it a day early.
+    """
+    validTo: DateTime!
+  ): DiscountCode!
 
   """Creates a new event."""
   createEvent(description: RichText, endsAt: DateTime, imageId: String, lead: String, location: String, name: String!, startsAt: DateTime!, status: EventStatus! = Scheduled, tagIds: [String!]): Event!
@@ -4998,16 +5504,30 @@ type Mutation {
   """
   createExternalAppToken(externalAppId: String!): ExternalAppToken!
 
-  """Creates a gift code offer."""
+  """
+  Creates a gift code offer: readers buy a code that starts a subscription of the member plan. There is one offer per member plan; a second offer for the same plan is refused, update that offer instead.
+  """
   createGiftCodeOffer(
     active: Boolean!
+
+    """
+    Whether buyers can enter a discount code of the member plan. Left out on create: false.
+    """
     allowDiscountCodes: Boolean
+
+    """
+    Whether subscriptions started with codes of this offer renew automatically. True needs renewalPaymentMethodId and a member plan that can be extended. Left out on create: false.
+    """
     autoRenew: Boolean
     description: RichText
 
     """Page the buyer lands on when the payment failed. None, the profile."""
     failPageId: String
     imageID: String
+
+    """
+    Whether codes are issued and mailed at the order instead of once paid. Left out on create: false.
+    """
     issueBeforePayment: Boolean
     memberPlanId: String!
     name: String!
@@ -5016,6 +5536,10 @@ type Mutation {
     Mail template sent to the buyer at the order, before any payment. None, no mail.
     """
     orderMailTemplateId: String
+
+    """
+    Payment methods buyers can pay with: at least one, each active and able to take one-off payments. On update, replaces the whole list.
+    """
     paymentMethodIds: [String!]!
     periodicity: PaymentPeriodicity!
 
@@ -5028,11 +5552,23 @@ type Mutation {
     Mail template sent to the buyer once the code is issued. None, no mail.
     """
     purchaseMailTemplateId: String
+
+    """
+    Whether codes can be redeemed before the purchase is paid. Only takes effect with issueBeforePayment. Left out on create: false.
+    """
     redeemBeforePayment: Boolean
 
     """Mail template sent to the reader who redeemed a code. None, no mail."""
     redemptionMailTemplateId: String
+
+    """
+    Months a code can be redeemed after it is issued, at least 1. Null, codes never expire.
+    """
     redemptionWindowMonths: Int
+
+    """
+    Payment method of the automatic renewal. Required when autoRenew is true, and the member plan must offer it for the periodicity; must be empty when autoRenew is false.
+    """
     renewalPaymentMethodId: String
 
     """Page the buyer lands on after paying. None, the profile."""
@@ -5040,7 +5576,7 @@ type Mutation {
   ): GiftCodeOffer!
 
   """
-  Creates issued gift codes without a purchase, e.g. to hand out at events.
+  Creates issued gift codes without a purchase, e.g. to hand out at events. The codes themselves are only visible in the editor, never over MCP: tell the user to copy them from the gift code list there.
   """
   createGiftCodes(
     """Number of codes to create, 1 to 500."""
@@ -5113,7 +5649,9 @@ type Mutation {
   """Sets up the mail provider. Only possible while none is configured."""
   createMailProviderSetting(apiKey: String, fromAddress: String, id: String!, mailchimp_baseURL: String, mailgun_baseDomain: String, mailgun_mailDomain: String, name: String, replyToAddress: String, slack_webhookURL: String, smtp_host: String, smtp_port: Int, smtp_secure: Boolean, smtp_user: String, type: MailProviderType!, webhookEndpointSecret: String): SettingMailProvider!
 
-  """Start a background job sending a template to a filtered audience"""
+  """
+  Start a background job that begins at once to send a mail template to We.Publish accounts: every recipient of the audience. Not for a newsletter: it goes to its subscribers from Mailchimp (publishNewsletterCampaign saves it there as a draft). What is sent cannot be called back. Before calling it, run mailSendRecipientPreview with the same audience and channel, tell the person its count (messages) and userCount (people), and wait for their yes. A letter send (channel letter) is refused before anything is queued while no letter integration is set up (letterChannelAvailable false), and it skips the withoutAddressCount people without a postal address: tell the person that number too.
+  """
   createMailSendJob(input: MailSendJobInput!): MailSendJobModel!
 
   """Create a new mail template"""
@@ -5166,7 +5704,38 @@ type Mutation {
 
   """Creates a new navigation."""
   createNavigation(key: String!, links: [NavigationLinkInput!]!, name: String!): Navigation!
-  createNewsletterCampaign(document: JSONObject, title: String!): NewsletterCampaign!
+
+  """
+  Creates an issue; it reaches Mailchimp only with publishNewsletterCampaign. Without document it starts from the template: the title as heading, one "Lorem ipsum" placeholder paragraph to replace, and the footer block. Keep the footer: it holds the unsubscribe link and the postal address Mailchimp requires, and publishing is refused without them.
+  """
+  createNewsletterCampaign(
+    """
+    Optional. Left out: the template, i.e. the title as heading, one "Lorem ipsum" placeholder paragraph and the footer block. A document without blocks is refused.
+    Format: JSON {"preheader": string, "blocks": [block, ...]}.
+    preheader: the inbox preview line, max 300 characters, not shown in the mail; left out = "".
+    blocks: at most 500, drawn top to bottom. Each block is {"type": ..., plus the fields of its type}; fields not marked optional are required:
+    - heading: text (max 300 characters): the issue title or a section title.
+    - text: paragraphs (list of strings, one per paragraph).
+    - rubric: name (max 100): a section bar, e.g. "Solar".
+    - teaser: variant ("big": with the article image, or "short": without), articleId (id of a published article; headline, lead, image and link are read from the article on every render).
+    - image: imageId (id from the media library; optional, left out = no image yet), alt (alt text; optional), href (link on the image; optional), caption (optional).
+    - button: label (max 200), href (link).
+    - panel: a box: title (max 300), paragraphs (list of strings), link ({"label", "href"}; optional), imageId (image on the left; optional).
+    - meta: left, right (max 100 each; optional): the row under the logo, e.g. "Newsletter" and the date.
+    - divider: a horizontal line; no fields.
+    - footer: title (max 200; optional), lines (list of strings; optional), legal (list of strings; optional, left out = the default notice with the unsubscribe link *|UNSUB|* and the postal address *|LIST:ADDRESSLINE|*). At most one; keep it as the last block. Without the unsubscribe link and the postal address somewhere in the issue, publishing is refused.
+    Strings in paragraphs, lines and legal may hold **bold**, [label](link) and Mailchimp merge tags like *|FNAME|*; in paragraphs and lines, "- " at the start of a string makes it a list item.
+    A link is https://…, http://…, mailto: with an address, or a merge tag like *|UNSUB|*.
+    Any block may have "gutter", its inset from the column edge: "article" (24 px), "intro" (48 px) or "none" (0 px); left out = "article" for text, rubric, teaser, image, button, panel, divider; "intro" for heading, meta, footer.
+    Any block but footer may have "condition": {"kind": "field" (default) or "interest", "field": name, "operator": "is" (default) or "not", "value": compared value}; then only subscribers who match see the block. With kind "field", field is a merge field name like FNAME; with kind "interest", field is a group category title and value a group name (both from newsletterMergeFields). A condition with an empty field or value is dropped.
+    """
+    document: JSONObject
+
+    """
+    The issue title, also the subject line in Mailchimp. A blank title is refused.
+    """
+    title: String!
+  ): NewsletterCampaign!
 
   """Creates an page."""
   createPage(
@@ -5214,7 +5783,15 @@ type Mutation {
   ): Page!
 
   """Creates a new page template."""
-  createPageTemplate(blocks: [BlockContentInput!]!, metadata: PageTemplateMetadataInput!, name: String!): PageTemplate!
+  createPageTemplate(
+    blocks: [BlockContentInput!]!
+
+    """
+    What a new page made from the template starts with. Saved whole: on updatePageTemplate a value left out is emptied, hideHeader and hideFooter left out become false.
+    """
+    metadata: PageTemplateMetadataInput!
+    name: String!
+  ): PageTemplate!
 
   """
   This mutation allows to create payment by taking an input of type PaymentFromInvoiceInput.
@@ -5252,9 +5829,12 @@ type Mutation {
   createPeer(hostURL: String!, information: RichText, isDisabled: Boolean, name: String!, slug: String!, token: String!): Peer!
 
   """
-  Creates a new poll with two empty answers. Then fill them with updatePoll, by their ids, and add further ones with createPollAnswer.
+  Creates a new poll with the given answers. Change them later with updatePoll, by their ids, and add further ones with createPollAnswer.
   """
   createPoll(
+    """The answers to choose from. Left out: two empty ones."""
+    answers: [String!]
+
     """Votes after this time are refused; null: open without end."""
     closedAt: DateTime
     infoText: RichText
@@ -5479,7 +6059,12 @@ type Mutation {
   createWebsiteImpersonation(reason: String!, userId: String!): WebsiteImpersonation!
 
   """Deletes all sync errors for a config so all contacts will be retried."""
-  deleteAllMailchimpSyncErrors(configId: String!): Boolean!
+  deleteAllMailchimpSyncErrors(
+    """
+    Id of the Mailchimp sync config, a sync provider setting; set up in the editor it is "mailchimp-sync". An unknown id is refused.
+    """
+    configId: String!
+  ): Boolean!
 
   """Deletes an article."""
   deleteArticle(id: String!): String!
@@ -5487,17 +6072,23 @@ type Mutation {
   """Deletes an existing article template."""
   deleteArticleTemplate(id: String!): ArticleTemplate!
 
-  """Deletes an existing audio."""
+  """
+  Deletes an audio for good: removes the file from the media server and the audio from the library. Cannot be undone. Returns the id of the deleted audio. Fails with a not-found error if no audio has this id.
+  """
   deleteAudio(id: String!): String!
 
   """Deletes an existing author."""
   deleteAuthor(id: String!): Author!
   deleteBanner(id: String!): Boolean
 
-  """Deletes an existing block style."""
+  """
+  Deletes an existing block style. The website shows a style by its name: renaming or deleting one changes every block that uses it, on the live site at once.
+  """
   deleteBlockStyle(id: String!): BlockStyle!
 
-  """Deletes an existing block template."""
+  """
+  Deletes an existing block template. It is not refused while articles, pages or other block templates still contain a blockTemplate block with this templateId: those blocks stay, their template becomes null, and the website shows nothing in their place, in published articles and pages too. Refused for the block template of an article or page template.
+  """
   deleteBlockTemplate(id: String!): BlockTemplate!
 
   """Deletes a comment"""
@@ -5519,7 +6110,9 @@ type Mutation {
   """Deletes an external app."""
   deleteExternalApp(id: String!): ExternalApp!
 
-  """Deletes a gift code offer that has not sold any codes."""
+  """
+  Deletes a gift code offer without any gift codes. Any code blocks it, canceled codes and codes created without a purchase included; deactivate such an offer instead with updateGiftCodeOffer(active: false).
+  """
   deleteGiftCodeOffer(id: String!): GiftCodeOffer!
 
   """Deletes an existing goodie."""
@@ -5539,7 +6132,9 @@ type Mutation {
   """Deletes an existing letter provider setting."""
   deleteLetterProviderSetting(id: String!): SettingLetterProvider!
 
-  """Delete an existing mail template"""
+  """
+  Delete a mail template for good. Refused while a subscription flow, a system mail or a gift code offer sends it (take it off there first), and for good once it sent a mail or a manual send (createMailSendJob, sendMailTemplateToUser) used it: rename it instead.
+  """
   deleteMailTemplate(id: String!): Boolean
 
   """
@@ -5548,7 +6143,10 @@ type Mutation {
   deleteMailTemplateVariant(channel: MailChannel!, templateId: String!): Boolean
 
   """Deletes a single sync error so the contact will be retried."""
-  deleteMailchimpSyncError(id: String!): Boolean!
+  deleteMailchimpSyncError(
+    """Id of the sync error, from mailchimpSyncErrors."""
+    id: String!
+  ): Boolean!
 
   """Deletes an existing memberplan."""
   deleteMemberPlan(id: String!): MemberPlan!
@@ -5628,7 +6226,9 @@ type Mutation {
   """Deletes an existing userrole."""
   deleteUserRole(id: String!): UserRole!
 
-  """Deletes an existing video."""
+  """
+  Deletes a video for good: removes the file and its poster from the media server and the video from the library. Cannot be undone. Returns the id of the deleted video. Fails with a not-found error if no video has this id.
+  """
   deleteVideo(id: String!): String!
 
   """
@@ -5650,9 +6250,15 @@ type Mutation {
   dislikeArticle(id: String!): Article!
 
   """
-  Simulates a mailchimp sync without making changes. Returns what would be updated.
+  Simulates a mailchimp sync without making changes. Returns what would be updated. Refused when the config is switched off (enabled false).
   """
-  dryRunMailchimpSync(id: String!, limit: Int): MailchimpSyncDryRunResult!
+  dryRunMailchimpSync(
+    """
+    Id of the Mailchimp sync config, a sync provider setting; set up in the editor it is "mailchimp-sync". An unknown id is refused.
+    """
+    id: String!
+    limit: Int
+  ): MailchimpSyncDryRunResult!
 
   """Duplicates an article."""
   duplicateArticle(id: String!): Article!
@@ -5703,8 +6309,16 @@ type Mutation {
   """
   impersonateUser(reason: String!, userId: String!): SessionWithToken!
 
-  "\n      Creates and event based on data from importable events list and an id and provider.\n      Also, uploads an image to WePublish Image library.\n    "
-  importEvent(id: String!, source: String!): String!
+  """
+  Takes one event of importedEvents over into this site as a new event, its image into the image library. Returns the id of the new event.
+  """
+  importEvent(
+    """id of the event in importedEvents."""
+    id: String!
+
+    """Its agenda: externalSourceName, e.g. KulturZueri."""
+    source: String!
+  ): String!
 
   """Import HTML/subject from the mail provider, overwriting local content"""
   importMailTemplatesFromProvider: Int!
@@ -5906,6 +6520,16 @@ type Mutation {
     title: String
   ): Page!
 
+  """
+  Pauses every MCP client that is neither paused nor revoked, e.g. in an emergency; see pauseMcpClient. Returns how many it paused. Resume them one by one with resumeMcpClient, or all at once with resumeAllMcpClients.
+  """
+  pauseAllMcpClients: Int!
+
+  """
+  Pauses an MCP client, e.g. while it causes problems. From the next request on, /mcp runs no tool and no GraphQL for any of its connections and tells the application why; nobody can connect it anew. Connections, grants and tokens stay, so after resumeMcpClient everything works again without signing in. Pausing a paused client keeps the first date.
+  """
+  pauseMcpClient(id: String!): McpClient!
+
   """Starts a new payment for an unpaid gift code."""
   payGiftCode(failureURL: String, id: String!, paymentMethodId: String, paymentMethodSlug: Slug, successURL: String): Payment!
 
@@ -5946,7 +6570,9 @@ type Mutation {
   """
   reactivateUserSubscription(id: String!): PublicSubscription!
 
-  """Rebuild the suggestions now instead of waiting for the night"""
+  """
+  Rebuild the suggestions now instead of waiting for the night. While no letter integration is set up (letterChannelAvailable is false), nothing is computed: skipped is true and the counts are 0.
+  """
   recomputeDeliverySuggestions: DeliverySuggestionRecomputeResult!
 
   """
@@ -5962,7 +6588,12 @@ type Mutation {
   """
   Registers (or renews) the audience webhook at Mailchimp, so cleaned and unsubscribed members reach the email quality as they happen.
   """
-  registerMailchimpAudienceWebhook(id: String!): MailchimpAudienceWebhook!
+  registerMailchimpAudienceWebhook(
+    """
+    Id of the Mailchimp sync config, a sync provider setting; set up in the editor it is "mailchimp-sync". An unknown id is refused.
+    """
+    id: String!
+  ): MailchimpAudienceWebhook!
 
   """
   This mutation registers a new member by providing name, email, and other required information.
@@ -6034,9 +6665,19 @@ type Mutation {
   restorePageRevision(id: String!, revisionId: String!): Page!
 
   """
-  Continue a send job that stopped early. Recipients already sent are skipped.
+  Resumes every paused MCP client that is not revoked; see resumeMcpClient. Returns how many it resumed. Their connections work again from the next request, without signing in again.
+  """
+  resumeAllMcpClients: Int!
+
+  """
+  Continue a send job that stopped early. Recipients already sent are skipped; it sends to every recipient still open (totalCount minus sentCount, failedCount and sendingCount), with retryUnfinished also to the failed and sending ones again. Before calling it, read the job with mailSendJob, tell the person how many that is, and wait for their yes.
   """
   resumeMailSendJob(id: String!, retryUnfinished: Boolean): MailSendJobModel!
+
+  """
+  Resumes a paused MCP client: its connections work again from the next request, without signing in again.
+  """
+  resumeMcpClient(id: String!): McpClient!
 
   """
   Retries the failed periodic job and then catches up every run up to today. Answers once the failed run is taken over; the runs go on in the background. Refused while a run is going on.
@@ -6078,7 +6719,7 @@ type Mutation {
   sendJWTLogin(email: String!): String!
 
   """
-  Manually send a mail template to a single user, as an email or a letter
+  Manually send a mail template to a single user, as an email or a letter. Sends one message to this one user right away.
   """
   sendMailTemplateToUser(
     """The channel to send on; an email when left out"""
@@ -6126,8 +6767,17 @@ type Mutation {
   """Sends a test email for the given event"""
   testSystemMail(event: UserEvent!): Boolean!
 
-  """Triggers a mailchimp sync in the background."""
-  triggerMailchimpSync(id: String!): Boolean!
+  """
+  Starts a Mailchimp sync of the config in the background and returns true at once; mailchimpSyncProgress shows how it goes. Refused when the config is switched off (enabled false) or a sync of it is already running.
+  """
+  triggerMailchimpSync(
+    """
+    Id of the Mailchimp sync config, a sync provider setting; set up in the editor it is "mailchimp-sync". An unknown id is refused.
+    """
+    id: String!
+  ): Boolean!
+
+  """Shows an archived campaign in the default list again."""
   unarchiveNewsletterCampaign(id: String!): NewsletterCampaign!
 
   """
@@ -6236,7 +6886,9 @@ type Mutation {
   """Updates an existing article template."""
   updateArticleTemplate(blocks: [BlockContentInput!]!, id: String!, metadata: ArticleTemplateMetadataInput!, name: String!): ArticleTemplate!
 
-  """Updates an existing audio."""
+  """
+  Changes the details of an existing audio: title, description, source, link, license. Partial update: fields left out stay unchanged, null clears a field. The file itself cannot be changed. Fails with a not-found error if no audio has this id.
+  """
   updateAudio(description: String, id: String!, license: String, link: String, source: String, title: String): Audio!
 
   """Updates an existing author."""
@@ -6260,12 +6912,20 @@ type Mutation {
     name: String
     slug: Slug
 
-    """On updateAuthor it replaces all tags; left out, they stay."""
+    """
+    Ids of tags of type Author; a tag of another type is refused unless the author already has it. On updateAuthor it replaces all tags; left out, they stay.
+    """
     tagIds: [String!]
   ): Author!
+
+  """
+  Changes a banner and returns it. Required fields must always be sent: read the banner first and send its current values for the ones you do not change. Optional fields that are left out stay as they are, except imageId: leaving it out removes the image.
+  """
   updateBanner(input: UpdateBannerInput!): Banner!
 
-  """Updates an existing block style."""
+  """
+  Updates an existing block style. The website shows a style by its name: renaming or deleting one changes every block that uses it, on the live site at once.
+  """
   updateBlockStyle(blocks: [EditorBlockType!], id: String!, name: String): BlockStyle!
 
   """Updates an existing block template."""
@@ -6309,13 +6969,28 @@ type Mutation {
   ): SensitiveDataUser!
 
   """Updates an existing discountCode."""
-  updateDiscountCode(code: String, discountPercent: Int, id: String!, memberPlanId: String, validFrom: DateTime, validTo: DateTime): DiscountCode!
+  updateDiscountCode(
+    code: String
+    discountPercent: Int
+    id: String!
+    memberPlanId: String
+
+    """
+    First moment the code is accepted, compared to the exact time, not the day. Before it the code is refused as invalid.
+    """
+    validFrom: DateTime
+
+    """
+    Last moment the code is accepted, compared to the exact time, not the day. For "valid through 31 January" give the end of that day in the site's time zone, e.g. 2027-01-31T23:59:59.999+01:00 for Zurich; midnight at the start of the day ends it a day early.
+    """
+    validTo: DateTime
+  ): DiscountCode!
 
   """Updates an existing document."""
   updateDocument(description: String, id: String!, title: String): Document!
 
   """Updates an existing event."""
-  updateEvent(description: RichText, endsAt: DateTime, id: String!, imageId: String, lead: String, location: String, name: String, startsAt: DateTime, status: EventStatus = Scheduled, tagIds: [String!]): Event!
+  updateEvent(description: RichText, endsAt: DateTime, id: String!, imageId: String, lead: String, location: String, name: String, startsAt: DateTime, status: EventStatus, tagIds: [String!]): Event!
 
   """Updates an existing external app."""
   updateExternalApp(
@@ -6331,10 +7006,20 @@ type Mutation {
     url: String
   ): ExternalApp!
 
-  """Updates a gift code offer."""
+  """
+  Updates a gift code offer. Left-out fields keep their value. paymentMethodIds replaces the whole list, so send every method to keep. null clears description, imageID, redemptionWindowMonths (new codes never expire), the three mail templates, successPageId and failPageId, and renewalPaymentMethodId only with autoRenew false; null for any other field is refused. autoRenew false clears renewalPaymentMethodId by itself. There is one offer per member plan, so moving the offer to a plan that has one is refused. Codes that already exist keep the plan, periodicity, redemption window and renewal they were created with.
+  """
   updateGiftCodeOffer(
     active: Boolean
+
+    """
+    Whether buyers can enter a discount code of the member plan. Left out on create: false.
+    """
     allowDiscountCodes: Boolean
+
+    """
+    Whether subscriptions started with codes of this offer renew automatically. True needs renewalPaymentMethodId and a member plan that can be extended. Left out on create: false.
+    """
     autoRenew: Boolean
     description: RichText
 
@@ -6342,6 +7027,10 @@ type Mutation {
     failPageId: String
     id: String!
     imageID: String
+
+    """
+    Whether codes are issued and mailed at the order instead of once paid. Left out on create: false.
+    """
     issueBeforePayment: Boolean
     memberPlanId: String
     name: String
@@ -6350,6 +7039,10 @@ type Mutation {
     Mail template sent to the buyer at the order, before any payment. None, no mail.
     """
     orderMailTemplateId: String
+
+    """
+    Payment methods buyers can pay with: at least one, each active and able to take one-off payments. On update, replaces the whole list.
+    """
     paymentMethodIds: [String!]
     periodicity: PaymentPeriodicity
 
@@ -6362,11 +7055,23 @@ type Mutation {
     Mail template sent to the buyer once the code is issued. None, no mail.
     """
     purchaseMailTemplateId: String
+
+    """
+    Whether codes can be redeemed before the purchase is paid. Only takes effect with issueBeforePayment. Left out on create: false.
+    """
     redeemBeforePayment: Boolean
 
     """Mail template sent to the reader who redeemed a code. None, no mail."""
     redemptionMailTemplateId: String
+
+    """
+    Months a code can be redeemed after it is issued, at least 1. Null, codes never expire.
+    """
     redemptionWindowMonths: Int
+
+    """
+    Payment method of the automatic renewal. Required when autoRenew is true, and the member plan must offer it for the periodicity; must be empty when autoRenew is false.
+    """
     renewalPaymentMethodId: String
 
     """Page the buyer lands on after paying. None, the profile."""
@@ -6398,12 +7103,12 @@ type Mutation {
     """
     0 is the left edge, 1 the right. A cropped image keeps this point in view.
     """
-    focalPointX: Float = 0.5
+    focalPointX: Float
 
     """
     0 is the top edge, 1 the bottom. A cropped image keeps this point in view.
     """
-    focalPointY: Float = 0.5
+    focalPointY: Float
     id: String!
     license: String
     link: String
@@ -6435,7 +7140,9 @@ type Mutation {
     subscriptionID: String
   ): Invoice!
 
-  """Update a letter layout."""
+  """
+  Update a letter layout: every field is replaced by the input. isDefault true makes it the only default. An unknown id is refused as not found; letterLayouts lists the ids.
+  """
   updateLetterLayout(id: String!, input: LetterLayoutInput!): LetterLayoutModel!
 
   """Updates an existing letter provider setting."""
@@ -6463,7 +7170,9 @@ type Mutation {
   """Updates an existing mail provider setting."""
   updateMailProviderSetting(apiKey: String, fromAddress: String, id: String, mailchimp_baseURL: String, mailgun_baseDomain: String, mailgun_mailDomain: String, name: String, replyToAddress: String, slack_webhookURL: String, smtp_host: String, smtp_port: Int, smtp_secure: Boolean, smtp_user: String, type: MailProviderType, webhookEndpointSecret: String): SettingMailProvider!
 
-  """Update an existing mail template"""
+  """
+  Update a mail template. name is always written; description, context and a letter's letterLayoutId left out stay as they are. A version handed in replaces that version: a left-out textContent, sameAsMail or ownAttachments is cleared, left-out attachmentIds keep its documents. A version left out stays. An unknown id is refused as not found (mailTemplates lists the ids).
+  """
   updateMailTemplate(id: String!, input: MailTemplateInput!): MailTemplateModel!
 
   """
@@ -6514,10 +7223,35 @@ type Mutation {
 
   """Updates an existing navigation."""
   updateNavigation(id: String!, key: String!, links: [NavigationLinkInput!]!, name: String!): Navigation!
+
+  """
+  Changes the title, the document or both; a left-out argument keeps the stored value. Does not change the Mailchimp draft: publishNewsletterCampaign does.
+  """
   updateNewsletterCampaign(
-    """The whole document; it replaces the stored one."""
-    document: JSONObject!
+    """
+    Optional. The whole new document: it replaces the stored one and blocks are not merged, so read the document first and send it back complete. Left out: the stored document stays, e.g. to only rename. A document without blocks is refused.
+    Format: JSON {"preheader": string, "blocks": [block, ...]}.
+    preheader: the inbox preview line, max 300 characters, not shown in the mail; left out = "".
+    blocks: at most 500, drawn top to bottom. Each block is {"type": ..., plus the fields of its type}; fields not marked optional are required:
+    - heading: text (max 300 characters): the issue title or a section title.
+    - text: paragraphs (list of strings, one per paragraph).
+    - rubric: name (max 100): a section bar, e.g. "Solar".
+    - teaser: variant ("big": with the article image, or "short": without), articleId (id of a published article; headline, lead, image and link are read from the article on every render).
+    - image: imageId (id from the media library; optional, left out = no image yet), alt (alt text; optional), href (link on the image; optional), caption (optional).
+    - button: label (max 200), href (link).
+    - panel: a box: title (max 300), paragraphs (list of strings), link ({"label", "href"}; optional), imageId (image on the left; optional).
+    - meta: left, right (max 100 each; optional): the row under the logo, e.g. "Newsletter" and the date.
+    - divider: a horizontal line; no fields.
+    - footer: title (max 200; optional), lines (list of strings; optional), legal (list of strings; optional, left out = the default notice with the unsubscribe link *|UNSUB|* and the postal address *|LIST:ADDRESSLINE|*). At most one; keep it as the last block. Without the unsubscribe link and the postal address somewhere in the issue, publishing is refused.
+    Strings in paragraphs, lines and legal may hold **bold**, [label](link) and Mailchimp merge tags like *|FNAME|*; in paragraphs and lines, "- " at the start of a string makes it a list item.
+    A link is https://…, http://…, mailto: with an address, or a merge tag like *|UNSUB|*.
+    Any block may have "gutter", its inset from the column edge: "article" (24 px), "intro" (48 px) or "none" (0 px); left out = "article" for text, rubric, teaser, image, button, panel, divider; "intro" for heading, meta, footer.
+    Any block but footer may have "condition": {"kind": "field" (default) or "interest", "field": name, "operator": "is" (default) or "not", "value": compared value}; then only subscribers who match see the block. With kind "field", field is a merge field name like FNAME; with kind "interest", field is a group category title and value a group name (both from newsletterMergeFields). A condition with an empty field or value is dropped.
+    """
+    document: JSONObject
     id: String!
+
+    """New title. Left out or blank: the stored title stays."""
     title: String
   ): NewsletterCampaign!
 
@@ -6569,8 +7303,19 @@ type Mutation {
     title: String
   ): Page!
 
-  """Updates an existing page template."""
-  updatePageTemplate(blocks: [BlockContentInput!]!, id: String!, metadata: PageTemplateMetadataInput!, name: String!): PageTemplate!
+  """
+  Replaces the whole template: name, blocks and metadata. A metadata value left out is emptied; hideHeader and hideFooter left out become false. Read the template first to keep what should stay.
+  """
+  updatePageTemplate(
+    blocks: [BlockContentInput!]!
+    id: String!
+
+    """
+    What a new page made from the template starts with. Saved whole: on updatePageTemplate a value left out is emptied, hideHeader and hideFooter left out become false.
+    """
+    metadata: PageTemplateMetadataInput!
+    name: String!
+  ): PageTemplate!
 
   """
   This mutation allows to update the user's password by entering the new password. The repeated new password gives an error if the passwords don't match or if the user is not authenticated.
@@ -6610,11 +7355,14 @@ type Mutation {
 
   """Updates an existing poll."""
   updatePoll(
-    answers: [PollAnswerInput!]!
+    """Those to change, by their ids. Those left out stay."""
+    answers: [PollAnswerInput!]
 
     """Votes after this time are refused; null: open without end."""
     closedAt: DateTime
-    externalVoteSources: [PollExternalVoteSourceInput!]!
+
+    """Those to change, by their ids. Those left out stay."""
+    externalVoteSources: [PollExternalVoteSourceInput!]
     id: String!
     infoText: RichText
 
@@ -6624,7 +7372,7 @@ type Mutation {
   ): FullPoll!
 
   """
-  Update a print issue. The status never changes; a stored list is dropped when the ship day or the options change.
+  Update a print issue. number, year and issueDate are required: send the stored values to keep them. numberTo, countsAs, title, note, options and imageId left out keep their stored value. null makes it a single issue (numberTo), removes the title, note or image, and makes countsAs the numbers the issue covers. A left-out countsAs becomes the numbers it covers too when the update changes how many numbers that is. historic is ignored: the status never changes. A computed list waiting to be checked is dropped when number, numberTo, year, countsAs, issueDate or the options change.
   """
   updatePrintIssue(id: String!, input: PrintIssueInputModel!): PrintIssue!
 
@@ -6639,7 +7387,14 @@ type Mutation {
   """
   Marks an SEO checklist item as done or not done and returns all completed items.
   """
-  updateSeoChecklistItem(completed: Boolean!, itemId: String!): [SeoChecklistItem!]!
+  updateSeoChecklistItem(
+    completed: Boolean!
+
+    """
+    Id of a manual SEO checklist item: gsc-verify (Verify the website in Google Search Console); gsc-sitemap (Submit the sitemap in Google Search Console); gsc-pages (Check the indexing report (Pages) in Google Search Console regularly); gsc-performance (Learn from the search queries in the Performance report of Google Search Console); gsc-inspect (Request indexing of important articles with URL inspection in Google Search Console); seo-titles (Write specific SEO titles); meta-descriptions (Write meta descriptions); structure (Structure longer texts with a lead, subheadings and short paragraphs); internal-links (Link related articles); stable-slugs (Keep slugs short and do not change them after publishing); author-pages (Maintain author pages with name, image and bio); share-images (Set a share image for every article); image-descriptions (Describe images (used as alternative text)); social-texts (Use separate social media titles and descriptions); preview-before-publishing (Check the previews before publishing). Ticking any other id is refused; unticking also accepts an old id. Automatic checks cannot be ticked: read them from seoChecklist.checks.
+    """
+    itemId: String!
+  ): [SeoChecklistItem!]!
 
   """Updates an existing setting."""
   updateSetting(name: SettingName!, value: GraphQLSettingValueType): Setting!
@@ -6728,7 +7483,7 @@ type Mutation {
     id: String!
 
     """Shown above the title in teasers of articles without a preTitle."""
-    main: Boolean = false
+    main: Boolean
 
     """The name, unique per type."""
     tag: String
@@ -6775,11 +7530,31 @@ type Mutation {
   """
   updateUserSubscription(id: String!, input: UpdateUserSubscriptionInput!): PublicSubscription
 
-  """Updates an existing video."""
+  """
+  Changes the details of an existing video: title, description, source, link, license. Partial update: fields left out stay unchanged, null clears a field. The file and the poster cannot be changed. Fails with a not-found error if no video has this id.
+  """
   updateVideo(description: String, id: String!, license: String, link: String, source: String, title: String): Video!
 
-  """Updates the website settings."""
-  updateWebsiteSettings(ads: WebsiteAdsInput, analytics: WebsiteAnalyticsInput, fonts: [WebsiteRemoteFontInput!], theme: JSONObject): WebsiteSettings!
+  """
+  Updates the website settings. What is left out stays; theme and fonts are replaced as a whole.
+  """
+  updateWebsiteSettings(
+    """Left out: unchanged. A key left out stays; null removes it."""
+    ads: WebsiteAdsInput
+
+    """Left out: unchanged. A key left out stays; null removes it."""
+    analytics: WebsiteAnalyticsInput
+
+    """
+    Replaces the whole list, uploaded fonts too: read it first and send all of it.
+    """
+    fonts: [WebsiteRemoteFontInput!]
+
+    """
+    Replaces the whole theme: read it first and send palette and typography together, colors as #hex.
+    """
+    theme: JSONObject
+  ): WebsiteSettings!
 
   """"""
   upgradeUserSubscription(discountCode: String, failureURL: String, goodieId: String, memberPlanId: String!, monthlyAmount: Float!, paymentMethodId: String!, subscriptionId: String!, successURL: String): Payment!
@@ -6826,6 +7601,36 @@ type Mutation {
     """Free words, not the ids of Tag."""
     tags: [String!]!
     title: String
+  ): Image!
+
+  """Loads an image from a public link and adds it to the library."""
+  uploadImageFromUrl(
+    """Also the alternative text for screen readers; if empty, title is used."""
+    description: String
+
+    """
+    0 is the left edge, 1 the right. A cropped image keeps this point in view.
+    """
+    focalPointX: Float! = 0.5
+
+    """
+    0 is the top edge, 1 the bottom. A cropped image keeps this point in view.
+    """
+    focalPointY: Float! = 0.5
+    license: String
+    link: String
+
+    """Credit, for example the photographer; shown with the image."""
+    source: String
+
+    """Free words, not the ids of Tag."""
+    tags: [String!]! = []
+    title: String
+
+    """
+    A public https link to the image file itself: JPEG, PNG, WebP, GIF or AVIF, at most 20 MB.
+    """
+    url: String!
   ): Image!
 
   """This mutation allows to upload and update the user's profile image."""
@@ -6908,15 +7713,45 @@ enum NavigationLinkType {
 }
 
 type NewsletterCampaign {
+  """Number of blocks in document."""
   blockCount: Int!
   createdAt: DateTime!
+
+  """
+  The issue's content.
+  Format: JSON {"preheader": string, "blocks": [block, ...]}.
+  preheader: the inbox preview line, max 300 characters, not shown in the mail; left out = "".
+  blocks: at most 500, drawn top to bottom. Each block is {"type": ..., plus the fields of its type}; fields not marked optional are required:
+  - heading: text (max 300 characters): the issue title or a section title.
+  - text: paragraphs (list of strings, one per paragraph).
+  - rubric: name (max 100): a section bar, e.g. "Solar".
+  - teaser: variant ("big": with the article image, or "short": without), articleId (id of a published article; headline, lead, image and link are read from the article on every render).
+  - image: imageId (id from the media library; optional, left out = no image yet), alt (alt text; optional), href (link on the image; optional), caption (optional).
+  - button: label (max 200), href (link).
+  - panel: a box: title (max 300), paragraphs (list of strings), link ({"label", "href"}; optional), imageId (image on the left; optional).
+  - meta: left, right (max 100 each; optional): the row under the logo, e.g. "Newsletter" and the date.
+  - divider: a horizontal line; no fields.
+  - footer: title (max 200; optional), lines (list of strings; optional), legal (list of strings; optional, left out = the default notice with the unsubscribe link *|UNSUB|* and the postal address *|LIST:ADDRESSLINE|*). At most one; keep it as the last block. Without the unsubscribe link and the postal address somewhere in the issue, publishing is refused.
+  Strings in paragraphs, lines and legal may hold **bold**, [label](link) and Mailchimp merge tags like *|FNAME|*; in paragraphs and lines, "- " at the start of a string makes it a list item.
+  A link is https://…, http://…, mailto: with an address, or a merge tag like *|UNSUB|*.
+  Any block may have "gutter", its inset from the column edge: "article" (24 px), "intro" (48 px) or "none" (0 px); left out = "article" for text, rubric, teaser, image, button, panel, divider; "intro" for heading, meta, footer.
+  Any block but footer may have "condition": {"kind": "field" (default) or "interest", "field": name, "operator": "is" (default) or "not", "value": compared value}; then only subscribers who match see the block. With kind "field", field is a merge field name like FNAME; with kind "interest", field is a group category title and value a group name (both from newsletterMergeFields). A condition with an empty field or value is dropped.
+  """
   document: JSONObject!
   id: String!
   images: [Image!]!
 
   """Set once the issue was saved as a draft in Mailchimp."""
   mailchimpCampaignId: String
+
+  """
+  Mailchimp's numeric id of the draft, used in links into the Mailchimp admin. Null until publishNewsletterCampaign has run.
+  """
   mailchimpCampaignWebId: Int
+
+  """
+  Link to edit the draft in the Mailchimp admin. Null until publishNewsletterCampaign has run, or when no Mailchimp integration is set up.
+  """
   mailchimpEditUrl: String
   modifiedAt: DateTime!
   status: NewsletterCampaignStatus!
@@ -6950,12 +7785,18 @@ type NewsletterMergeTag {
 
 type NewsletterPublishResult {
   campaign: MailchimpDraft!
+
+  """
+  True when this publish made a new Mailchimp draft (the first time, or when the old draft was deleted or already sent); false when it updated the existing draft.
+  """
   created: Boolean!
   report: NewsletterReport!
 }
 
 type NewsletterReport {
-  """Size of the finished HTML."""
+  """
+  Size of the finished HTML in bytes (UTF-8). Gmail clips a mail over 102 KB (104448 bytes) and cuts off its end, the footer with the unsubscribe link; the editor warns from 80 % (83559 bytes), because Mailchimp makes the sent mail larger.
+  """
   bytes: Int!
 
   """Articles in the issue that could not be loaded."""
@@ -8165,7 +9006,14 @@ type Phrase {
 }
 
 type PolisConversationBlock implements BaseBlock {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   conversationID: String
   disabled: Boolean
@@ -8181,7 +9029,14 @@ type PolisConversationBlock implements BaseBlock {
 }
 
 input PolisConversationBlockInput {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   conversationID: String
   disabled: Boolean
@@ -8221,7 +9076,14 @@ input PollAnswerInput {
 }
 
 type PollBlock implements BaseBlock & HasOptionalPoll {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   disabled: Boolean
   poll: FullPoll
@@ -8238,7 +9100,14 @@ type PollBlock implements BaseBlock & HasOptionalPoll {
 }
 
 input PollBlockInput {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   disabled: Boolean
   pollId: String
@@ -8482,23 +9351,31 @@ type PrintIssueFileModel {
 
 input PrintIssueInputModel {
   """
-  How many issues it counts as against a reader's period, 1 up to the numbers it covers. Left out: the numbers it covers.
+  How many issues it counts as against a reader's period, 1 up to the numbers it covers. null: the numbers it covers. Left out: the same for a new issue; an update keeps it, unless it changes how many numbers the issue covers.
   """
   countsAs: Int
 
-  """Shipped before the export tracked issues."""
+  """
+  Only for createPrintIssue: shipped before the export tracked issues. updatePrintIssue ignores it and keeps the status.
+  """
   historic: Boolean! = false
 
   """e.g. the cover. Left out: an edit keeps the image; null removes it."""
   imageId: String
 
-  """Ship day, YYYY-MM-DD."""
+  """Ship day, YYYY-MM-DD. Required, for an update too."""
   issueDate: String!
+
+  """null removes the note. Left out: an update keeps it."""
   note: String
+
+  """
+  The (first) number of the issue, 1 or more. Required, for an update too.
+  """
   number: Int!
 
   """
-  The last number of a double issue («3/4.26»: 4); null for a single one.
+  The last number of a double issue («3/4.26»: 4), greater than number. null: a single issue. Left out: a new issue is a single one, an update keeps it.
   """
   numberTo: Int
 
@@ -8507,8 +9384,14 @@ input PrintIssueInputModel {
   """
   options: PrintIssueOptionsInput
 
-  """The issue's topic."""
+  """
+  The issue's topic. null or empty removes it. Left out: an update keeps it.
+  """
   title: String
+
+  """
+  Required, for an update too. Where the issue numbers run on («#117»), the year of issueDate is stored instead.
+  """
   year: Int!
 }
 
@@ -8877,7 +9760,7 @@ type Query {
     types: [ActionType!]
   ): [Action!]!
 
-  "\n      Returns the first name and creation date of every active subscription, newest first.\n      Active means the same as for activeSubscribers. Nothing else about the subscriber is exposed.\n    "
+  "\n      Returns the first name and creation date of every active subscription, newest first.\n      Active includes a cancelled subscription that has not run out yet. Nothing else about the subscriber is exposed.\n    "
   activeSubscriberFirstNames: [AnonymousSubscriber!]!
 
   "\n      Returns all active subscribers.\n      Includes subscribers with a cancelled but not run out subscription.\n    "
@@ -8943,7 +9826,9 @@ type Query {
   """Returns a single article template by ID."""
   articleTemplate(id: String!): ArticleTemplate!
 
-  """Returns a paginated list of article templates."""
+  """
+  Returns a paginated list of article templates: the blocks (blockTemplate.blocks) and settings (metadata, with tags and authors) that a new article starts with.
+  """
   articleTemplates(
     """Cursor for pagination"""
     cursorId: String
@@ -8973,7 +9858,9 @@ type Query {
     take: Int = 10
   ): PaginatedArticles!
 
-  """Returns a audio by id."""
+  """
+  Returns an audio by id. Fails with a not-found error if no audio has this id.
+  """
   audio(id: String!): Audio!
 
   """Returns the current audio storage usage and limit."""
@@ -8983,7 +9870,7 @@ type Query {
   audios(cursorId: String, filter: AudioFilter, order: SortOrder = Descending, skip: Int = 0, sort: AudioSort = ModifiedAt, take: Int = 10): PaginatedAudios!
 
   """
-  Returns a paginated list of audit log entries based on the filters given.
+  Who changed what and when, newest first: each mutation with the person (userId) and the AI application or API token it went through (tokenName). The changes to one article, page or other record: filter: { recordId: <its id> }.
   """
   auditLogs(
     """
@@ -9068,7 +9955,7 @@ type Query {
   challengeProviderSettings(filter: SettingChallengeProviderFilter): [SettingChallengeProvider!]!
 
   """
-  Returns the changelog entries of this instance, newest first. Requires authentication.
+  What is new in We.Publish: the changelog of this instance, newest first. What the medium still has to do: filter: { actionRequired: true, confirmed: false }; these can be older than the newest entries. Requires authentication.
   """
   changelogEntries(
     """Filter for changelog entries"""
@@ -9140,7 +10027,7 @@ type Query {
   crowdfundings: [Crowdfunding!]!
   currentSession: CurrentSession!
 
-  "\n      Returns daily stats in a given timeframe.\n    "
+  "\n      Returns daily stats in a given timeframe of at most 36 months.\n    "
   dailySubscriptionStats(end: DateTime, memberPlanIds: [String!], start: DateTime!): [DailySubscriptionStats!]!
 
   """How many people each channel reaches, the default channel first"""
@@ -9202,7 +10089,9 @@ type Query {
   """Returns an event by id."""
   event(id: String!): Event!
 
-  "\n      Returns a list of Importable Event Providers\n    "
+  """
+  The external agendas whose events importedEvents lists: KulturZueri is the culture agenda of Zurich (kulturzueri.ch), AgendaBasel the one of Basel (agendabasel.ch).
+  """
   eventProviders: [String!]!
 
   """Returns a paginated list of events based on the filters given."""
@@ -9338,13 +10227,37 @@ type Query {
     take: Int = 10
   ): PaginatedImages!
 
-  "\n      Returns a more detailed version of a single importable event, by id and source.\n    "
-  importedEvent(filter: SingleEventFilter!): EventFromSource!
+  """
+  One event of importedEvents in full, by its id and its agenda (source).
+  """
+  importedEvent(
+    """id and agenda of the event."""
+    filter: SingleEventFilter!
+  ): EventFromSource!
 
-  "\n      Returns a list of imported events from external sources, transformed to match our model.\n    "
-  importedEvents(filter: ImportedEventFilter, order: Int, skip: Int, sort: ImportedEventSort, take: Int): PaginatedEventsFromSources!
+  """
+  Events of the external agendas (eventProviders) that can be taken over into this site with importEvent, earliest start first. importedEventsIds lists the ids already taken over.
+  """
+  importedEvents(
+    """Left out: the events of all agendas."""
+    filter: ImportedEventFilter
 
-  "\n      Returns a list of external source ids of already imported events.\n    "
+    """Not used: always earliest start first."""
+    order: Int
+
+    """How many to skip, for the next page. Left out: 0."""
+    skip: Int
+
+    """Not used: always by start."""
+    sort: ImportedEventSort
+
+    """How many. Left out: 10."""
+    take: Int
+  ): PaginatedEventsFromSources!
+
+  """
+  The ids (externalSourceId) of the agenda events that were already taken over with importEvent.
+  """
   importedEventsIds: [String!]!
 
   """Returns a invoice by id."""
@@ -9373,7 +10286,7 @@ type Query {
   ): InvoiceConnection!
 
   """
-  Whether a letter integration is configured, so letters can be previewed and sent
+  Whether a letter integration is configured, so letters can be previewed and sent. False: sending letters and recomputeDeliverySuggestions are refused, and letter previews fail. Needs the permission to read mail templates or the one to send them.
   """
   letterChannelAvailable: Boolean!
 
@@ -9449,28 +10362,70 @@ type Query {
   mailTemplates: [MailTemplateModel!]!
 
   """Fetches available interest groups for a Mailchimp list."""
-  mailchimpInterestGroups(configId: String!, listId: String!): [MailchimpInterestGroup!]!
+  mailchimpInterestGroups(
+    """
+    Id of the Mailchimp sync config, a sync provider setting; set up in the editor it is "mailchimp-sync". An unknown id is refused.
+    """
+    configId: String!
+    listId: String!
+  ): [MailchimpInterestGroup!]!
 
   """Fetches available Mailchimp lists/audiences for a sync config."""
-  mailchimpLists(configId: String!): [MailchimpList!]!
+  mailchimpLists(
+    """
+    Id of the Mailchimp sync config, a sync provider setting; set up in the editor it is "mailchimp-sync". An unknown id is refused.
+    """
+    configId: String!
+  ): [MailchimpList!]!
 
   """Fetches available merge fields for a Mailchimp list."""
-  mailchimpMergeFields(configId: String!, listId: String!): [MailchimpMergeField!]!
+  mailchimpMergeFields(
+    """
+    Id of the Mailchimp sync config, a sync provider setting; set up in the editor it is "mailchimp-sync". An unknown id is refused.
+    """
+    configId: String!
+    listId: String!
+  ): [MailchimpMergeField!]!
 
   """Returns sync errors for a given config."""
-  mailchimpSyncErrors(configId: String!, skip: Int, take: Int): MailchimpSyncErrorList!
+  mailchimpSyncErrors(
+    """
+    Id of the Mailchimp sync config, a sync provider setting; set up in the editor it is "mailchimp-sync". An unknown id is refused.
+    """
+    configId: String!
+    skip: Int
+    take: Int
+  ): MailchimpSyncErrorList!
 
-  """Returns the current sync progress for a config."""
-  mailchimpSyncProgress(configId: String!): MailchimpSyncProgressType
+  """
+  Progress of the last sync started with triggerMailchimpSync on this api instance; null if there was none since it started.
+  """
+  mailchimpSyncProgress(
+    """
+    Id of the Mailchimp sync config, a sync provider setting; set up in the editor it is "mailchimp-sync". An unknown id is refused.
+    """
+    configId: String!
+  ): MailchimpSyncProgressType
 
   """The connection request the consent page shows; null once it expired."""
   mcpAuthorizationRequest(id: String!): McpAuthorizationRequest
+
+  """
+  How much each MCP client used /mcp: per minute, for the last hour and for the last day, with calls, errors, refusals and time. Never what was asked or answered.
+  """
+  mcpClientLoad(
+    """How many of the last minutes to list one by one, 1 to 60."""
+    minutes: Int! = 60
+  ): McpLoad!
 
   """All MCP clients, newest first."""
   mcpClients: [McpClient!]!
 
   """The running connections of everyone, newest first."""
   mcpConnections: [McpConnection!]!
+
+  """Whether /mcp runs on this instance, so AI applications can connect."""
+  mcpEnabled: Boolean!
   mcpServerInfo: McpServerInfo!
 
   """This query returns the user."""
@@ -9517,6 +10472,10 @@ type Query {
 
   "\n      Returns all new subscribers in a given timeframe.\n      Includes already deactivated ones.\n    "
   newSubscribers(end: DateTime, start: DateTime!): [DashboardSubscription!]!
+
+  """
+  One issue with its document, by id from newsletterCampaigns. An unknown id is refused as not found.
+  """
   newsletterCampaign(id: String!): NewsletterCampaign!
 
   """The stored issue rendered as the HTML Mailchimp receives."""
@@ -9528,9 +10487,13 @@ type Query {
   newsletterCampaignReport(id: String!): NewsletterReport!
 
   """
-  The issues written in the editor, last changed first, at most 200. Archived ones only with includeArchived.
+  The issues written in the editor, last changed first: at most 200, with no paging, so older ones are left out. Archived ones only with includeArchived.
   """
   newsletterCampaigns(includeArchived: Boolean! = false): [NewsletterCampaign!]!
+
+  """
+  What Mailchimp knows about subscribers, for *|TAG|* text and block conditions: fields are the merge fields of the audience (e.g. *|FNAME|*; system tags like *|UNSUB|* are not listed), interests the group categories with their group names. Mailchimp problems, e.g. no integration set up, are reported in error, not as a failed query.
+  """
   newsletterMergeFields: NewsletterMergeFields!
 
   """
@@ -9734,11 +10697,13 @@ type Query {
   printIssueRun(id: String!): PrintIssueRun
 
   """
-  The issues a new subscriber chooses where the subscription starts from; null while the print export is off or nothing shipped yet.
+  The issues a new subscriber chooses where the subscription starts from; null while the print export is off or nothing shipped yet. Whether the print export is on: the features query lists print-export.
   """
   printIssueStart: PrintIssueStart
 
-  """All print issues, the newest first."""
+  """
+  All print issues, the newest first. An empty list means none has been created yet.
+  """
   printIssues: [PrintIssue!]!
   promptHTML(chatId: String, query: String!): Chat!
   provider: MailProviderModel!
@@ -9756,7 +10721,7 @@ type Query {
   revenue(end: DateTime, start: DateTime!): [DashboardInvoice!]!
 
   """
-  Revenue figures from start to end in cents: totals, per member plan and per month, one entry for each currency with invoices in the range, highest amount first. Never add up entries: they are different currencies. The amounts equal the sum of what revenue returns for the same range, so prefer this for figures. Counts from start (included) to end (not included), not rounded to whole days: for November 2026 pass 2026-11-01T00:00:00Z and 2026-12-01T00:00:00Z. At most 36 months. No personal data.
+  Revenue figures from start to end in cents: totals, per member plan and per month, one entry for each currency with invoices in the range, highest amount first. Never add up entries: they are different currencies. The amounts are the sums over the invoices paid in the range, as the dashboard lists them, so prefer this for figures. Counts from start (included) to end (not included), not rounded to whole days: for November 2026 pass 2026-11-01T00:00:00Z and 2026-12-01T00:00:00Z. At most 36 months. No personal data.
   """
   revenueSummary(
     """End of the range, not included. Default: now."""
@@ -9771,7 +10736,9 @@ type Query {
   """
   savedAudienceFilters: [SavedAudienceFilterModel!]!
 
-  """Returns a checklist of the SEO setup of the website."""
+  """
+  Returns the SEO checklist of the website: automatic checks in checks, ticked manual items in completedItems.
+  """
   seoChecklist: SeoChecklist!
 
   """
@@ -9825,7 +10792,7 @@ type Query {
   subscriptionFlows(defaultFlowOnly: Boolean!, memberPlanId: String): [SubscriptionFlowModel!]!
 
   """
-  Subscription figures from start to end: totals, per member plan, per month and by deactivation reason. Equals dailySubscriptionStats added up over the days, so prefer it for figures. Covers whole days in the time zone of the server (normally UTC), at most 36 months. Days after today count 0 for created, replaced, renewed, deactivated and overdue. Counts subscriptions, not people. No personal data.
+  Subscription figures from start to end: totals, per member plan, per month and by deactivation reason. Equals the daily figures of the dashboard added up over the days, so prefer it for figures. Covers whole days in the time zone of the server (normally UTC), at most 36 months. Days after today count 0 for created, replaced, renewed, deactivated and overdue. Counts subscriptions, not people. No personal data.
   """
   subscriptionSummary(
     """A moment on the last day. The whole day is covered. Default: today."""
@@ -10036,7 +11003,9 @@ type Query {
   usersByDeliveryChannel(channel: MailChannel!, search: String, skip: Int, take: Int): PaginatedDeliveryChannelUsers!
   versionInformation: VersionInformation!
 
-  """Returns a video by id."""
+  """
+  Returns a video by id. Fails with a not-found error if no video has this id.
+  """
   video(id: String!): Video!
 
   """Returns the current video storage usage and limit."""
@@ -10056,7 +11025,15 @@ type Query {
 
 type QuoteBlock implements BaseBlock & HasImage {
   author: String
+
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   disabled: Boolean
   image: Image
@@ -10075,7 +11052,15 @@ type QuoteBlock implements BaseBlock & HasImage {
 
 input QuoteBlockInput {
   author: String
+
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   disabled: Boolean
   imageID: String
@@ -10112,7 +11097,14 @@ type ReceivedPrintIssue {
 }
 
 type RedeemGiftCodeBlock implements BaseBlock {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   disabled: Boolean
   fields: [SubscribeBlockField!]!
@@ -10128,7 +11120,14 @@ type RedeemGiftCodeBlock implements BaseBlock {
 }
 
 input RedeemGiftCodeBlockInput {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   disabled: Boolean
   fields: [SubscribeBlockField!]! = [FirstName, Password, PasswordRepeated]
@@ -10240,7 +11239,14 @@ A Tiptap (ProseMirror) JSON document, not HTML or Markdown, e.g. {"type":"doc","
 scalar RichText
 
 type RichTextBlock implements BaseBlock {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   disabled: Boolean
   richText: RichText
@@ -10256,7 +11262,14 @@ type RichTextBlock implements BaseBlock {
 }
 
 input RichTextBlockInput {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   disabled: Boolean
   richText: RichText
@@ -10381,6 +11394,10 @@ enum SeoCheckStatus {
 type SeoChecklist {
   atomFeedUrl: String!
   checks: [SeoCheck!]!
+
+  """
+  Manual items that were ticked with updateSeoChecklistItem. Ids: gsc-verify, gsc-sitemap, gsc-pages, gsc-performance, gsc-inspect, seo-titles, meta-descriptions, structure, internal-links, stable-slugs, author-pages, share-images, image-descriptions, social-texts, preview-before-publishing. Automatic checks are not here: see checks.
+  """
   completedItems: [SeoChecklistItem!]!
   jsonFeedUrl: String!
   rssFeedUrl: String!
@@ -10791,7 +11808,10 @@ type SettingTrackingPixelProvider implements SettingProvider {
 }
 
 input SingleEventFilter {
+  """id of the event in importedEvents."""
   id: String!
+
+  """Its agenda: externalSourceName, e.g. KulturZueri."""
   source: String!
 }
 
@@ -10844,7 +11864,14 @@ enum SortOrder {
 }
 
 type SoundCloudTrackBlock implements BaseBlock {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   disabled: Boolean
 
@@ -10860,7 +11887,14 @@ type SoundCloudTrackBlock implements BaseBlock {
 }
 
 input SoundCloudTrackBlockInput {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   disabled: Boolean
 
@@ -10888,7 +11922,14 @@ type Stats {
 }
 
 type StreamableVideoBlock implements BaseBlock {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   disabled: Boolean
 
@@ -10904,7 +11945,14 @@ type StreamableVideoBlock implements BaseBlock {
 }
 
 input StreamableVideoBlockInput {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   disabled: Boolean
 
@@ -10941,7 +11989,14 @@ enum StripePaymentMethod {
 }
 
 type SubscribeBlock implements BaseBlock {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   disabled: Boolean
   fields: [SubscribeBlockField!]!
@@ -10979,7 +12034,14 @@ enum SubscribeBlockField {
 }
 
 input SubscribeBlockInput {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   disabled: Boolean
   fields: [SubscribeBlockField!]! = [FirstName, Password, PasswordRepeated, Address]
@@ -11320,6 +12382,11 @@ type SubscriptionSummary {
   byMonth: [SubscriptionSummaryMonth!]!
 
   """
+  Percent: deactivated and overdue among all that were to be renewed. 100 minus renewalRate.
+  """
+  cancellationRate: Int
+
+  """
   New subscriptions: created in the range and paid (a paid-until date is set). Upgrades are not included, see replaced.
   """
   created: Int!
@@ -11340,9 +12407,19 @@ type SubscriptionSummary {
   end: DateTime!
 
   """
+  From now on: subscriptions whose paid time runs out in the range, with automatic renewal off and not cancelled. Cancelled ones are in upcomingDeactivations.
+  """
+  ending: Int!
+
+  """
   Subscriptions whose paid time ran out on the day before one of the days in the range and that are neither renewed nor deactivated as of now.
   """
   overdue: Int!
+
+  """
+  Percent: renewed and replaced among all that were to be renewed (renewed, replaced, deactivated and overdue). Null if there were none.
+  """
+  renewalRate: Int
 
   """
   Renewals: a new period of an earlier created subscription starts in the range and is paid. Counts renewals, not subscriptions: a monthly one can count once per month.
@@ -11356,6 +12433,21 @@ type SubscriptionSummary {
 
   """First moment of the first day covered."""
   start: DateTime!
+
+  """
+  After today: subscriptions whose deactivation takes effect in the range, such as cancelled ones paid until then. Upgrades and subscriptions never paid are not included.
+  """
+  upcomingDeactivations: Int!
+
+  """
+  From now on: subscriptions due for renewal in the range, with automatic renewal on, for the first time. Whether they renew depends on payment.
+  """
+  upcomingFirstRenewals: Int!
+
+  """
+  From now on: subscriptions due for renewal in the range, with automatic renewal on, that renewed before. Whether they renew depends on payment.
+  """
+  upcomingRepeatRenewals: Int!
 }
 
 type SubscriptionSummaryDeactivationReason {
@@ -11473,7 +12565,14 @@ enum TagType {
 union Teaser = ArticleTeaser | CustomTeaser | EventTeaser | PageTeaser
 
 type TeaserGridBlock implements BaseBlock {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   disabled: Boolean
   numColumns: Int!
@@ -11491,7 +12590,14 @@ type TeaserGridBlock implements BaseBlock {
 }
 
 input TeaserGridBlockInput {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   disabled: Boolean
   numColumns: Int!
@@ -11505,7 +12611,14 @@ input TeaserGridBlockInput {
 }
 
 type TeaserGridFlexBlock implements BaseBlock {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   disabled: Boolean
   flexTeasers: [FlexTeaser!]!
@@ -11522,7 +12635,14 @@ type TeaserGridFlexBlock implements BaseBlock {
 }
 
 input TeaserGridFlexBlockInput {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   disabled: Boolean
   flexTeasers: [FlexTeaserInput!]!
@@ -11542,7 +12662,14 @@ input TeaserInput {
 }
 
 type TeaserListBlock implements BaseBlock {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   disabled: Boolean
   filter: TeaserListBlockFilter!
@@ -11573,7 +12700,14 @@ input TeaserListBlockFilterInput {
 }
 
 input TeaserListBlockInput {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   disabled: Boolean
   filter: TeaserListBlockFilterInput!
@@ -11611,7 +12745,14 @@ enum TeaserSlotType {
 }
 
 type TeaserSlotsAutofillConfig implements BaseBlock {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   disabled: Boolean
   enabled: Boolean!
@@ -11639,7 +12780,15 @@ input TeaserSlotsAutofillConfigInput {
 type TeaserSlotsBlock implements BaseBlock {
   autofillConfig: TeaserSlotsAutofillConfig!
   autofillTeasers: [Teaser!]!
+
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   disabled: Boolean
 
@@ -11658,7 +12807,15 @@ type TeaserSlotsBlock implements BaseBlock {
 
 input TeaserSlotsBlockInput {
   autofillConfig: TeaserSlotsAutofillConfigInput!
+
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   disabled: Boolean
   slots: [TeaserSlotInput!]!
@@ -11678,7 +12835,14 @@ enum TeaserType {
 }
 
 type TikTokVideoBlock implements BaseBlock {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   disabled: Boolean
 
@@ -11695,7 +12859,14 @@ type TikTokVideoBlock implements BaseBlock {
 }
 
 input TikTokVideoBlockInput {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   disabled: Boolean
 
@@ -11708,7 +12879,14 @@ input TikTokVideoBlockInput {
 }
 
 type TitleBlock implements BaseBlock {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   disabled: Boolean
   lead: String
@@ -11726,7 +12904,14 @@ type TitleBlock implements BaseBlock {
 }
 
 input TitleBlockInput {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   disabled: Boolean
   lead: String
@@ -11763,10 +12948,17 @@ type TotpSetup {
 }
 
 type TrackingPixel {
+  """
+  Why the pixel could not be made, as the provider answered; empty when it works.
+  """
   error: String
   id: String!
   pixelUid: String
   trackingPixelMethod: TrackingPixelMethod!
+
+  """
+  Address of the pixel the website shows; empty when it could not be made.
+  """
   uri: String
 }
 
@@ -11781,7 +12973,14 @@ enum TrackingPixelProviderType {
 }
 
 type TwitterTweetBlock implements BaseBlock {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   disabled: Boolean
 
@@ -11798,7 +12997,14 @@ type TwitterTweetBlock implements BaseBlock {
 }
 
 input TwitterTweetBlockInput {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   disabled: Boolean
 
@@ -11827,7 +13033,14 @@ input UmamiAnalyticsInput {
 }
 
 type UnknownBlock {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   disabled: Boolean
 
@@ -11842,18 +13055,43 @@ type UnknownBlock {
 }
 
 input UpdateBannerInput {
+  """
+  Buttons of the banner. A sent list replaces all buttons; [] or null removes them all. Left out: the buttons stay as they are.
+  """
   actions: [CreateBannerActionInput!]
   active: Boolean!
   collapsible: Boolean!
+
+  """
+  Call-to-action sentence shown above the buttons. Left out: stays as it is. null: removed.
+  """
   cta: String
   delay: Int!
+
+  """
+  URL of a page embedded as an iframe instead of the banner content. Left out: stays as it is. null: removed.
+  """
   embedUrl: String
   hideForMinutes: Int!
+
+  """
+  Custom HTML shown instead of title, text, cta and buttons. Left out: stays as it is. null: removed.
+  """
   html: String
+
+  """ID of the banner to change."""
   id: String!
+
+  """
+  ID of the banner image. Left out or null: the image is removed. Send the current imageId to keep it.
+  """
   imageId: String
   showForLoginStatus: LoginStatus!
   showOnArticles: Boolean!
+
+  """
+  Pages the banner is shown on. A sent list replaces all pages; [] or null removes them all. Left out: the pages stay as they are.
+  """
   showOnPages: [PageModelInput!]
   text: String!
   title: String!
@@ -11866,6 +13104,9 @@ input UpdateCommentRatingSystemAnswerInput {
 }
 
 input UpdateCrowdfundingInput {
+  """
+  Added on top of what is counted here, e.g. money paid outside We.Publish. Unit follows goalType: cents for Revenue (10000 = 100.00), extra subscriptions for Subscription. It is added to both revenue and subscriptions, so only the one matching goalType is meaningful.
+  """
   additionalRevenue: Float
   countSubscriptionsFrom: DateTime
   countSubscriptionsUntil: DateTime
@@ -12103,7 +13344,7 @@ enum UserSubscriptionStatus {
   Active
 
   """
-  Cancelled, ran out or not paid, even if it still runs until a later date.
+  Has a deactivation, whatever its reason and date, so also a cancellation that takes effect later while it still runs. Checked first: wins over the other states.
   """
   Deactivated
 
@@ -12160,7 +13401,14 @@ type VideoStorageUsage {
 }
 
 type VimeoVideoBlock implements BaseBlock {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   disabled: Boolean
 
@@ -12176,7 +13424,14 @@ type VimeoVideoBlock implements BaseBlock {
 }
 
 input VimeoVideoBlockInput {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   disabled: Boolean
 
@@ -12227,16 +13482,40 @@ type WebsiteRemoteFont {
 
   """The uploaded font file; without one it is a Google font."""
   documentId: String
+
+  """
+  A Google font by its exact name as on fonts.google.com, e.g. "Playfair Display"; an uploaded font by any name.
+  """
   name: String!
+
+  """
+  The styles the website loads: normal, italic or both; a Google font only styles it has.
+  """
   style: [FontStyle!]!
+
+  """
+  The weights the website loads, at least one; a Google font only weights it has.
+  """
   weight: [FontWeight!]!
 }
 
 input WebsiteRemoteFontInput {
   """The uploaded font file; without one it is a Google font."""
   documentId: String
+
+  """
+  A Google font by its exact name as on fonts.google.com, e.g. "Playfair Display"; an uploaded font by any name.
+  """
   name: String!
+
+  """
+  The styles the website loads: normal, italic or both; a Google font only styles it has.
+  """
   style: [FontStyle!]!
+
+  """
+  The weights the website loads, at least one; a Google font only weights it has.
+  """
   weight: [FontWeight!]!
 }
 
@@ -12244,6 +13523,10 @@ type WebsiteSettings {
   ads: WebsiteAds!
   analytics: WebsiteAnalytics!
   fonts: [WebsiteRemoteFont!]!
+
+  """
+  Colors and fonts of the website, as MUI theme options: palette (primary, secondary, accent, info, success, warning, error with main, light, dark, contrastText; background.default and paper; text.primary; divider) and typography (allVariants for all text, h1–h6, body1, body2, caption, teaser…, banner…, block…). Colors are #hex, e.g. #006400; paper is the background of cards and boxes. A fontFamily must name one of fonts. Palette and typography are sent together. A website with its design in code may use only part of it.
+  """
   theme: JSONObject!
 }
 
@@ -12269,7 +13552,14 @@ type WepublishLoginClient {
 }
 
 type YouTubeVideoBlock implements BaseBlock {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   disabled: Boolean
 
@@ -12285,7 +13575,14 @@ type YouTubeVideoBlock implements BaseBlock {
 }
 
 input YouTubeVideoBlockInput {
+  """
+  Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.
+  """
   blockStyle: String
+
+  """
+  Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.
+  """
   blockStyleName: String
   disabled: Boolean
 

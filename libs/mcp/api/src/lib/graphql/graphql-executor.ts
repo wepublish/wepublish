@@ -1,5 +1,8 @@
-import { execute, ExecutionResult, GraphQLSchema } from 'graphql';
+import { Logger } from '@nestjs/common';
+import { DocumentNode, execute, ExecutionResult, GraphQLSchema } from 'graphql';
 import { UserSession } from '@wepublish/authentication/api';
+import { hasPermission, permissionsOf } from '@wepublish/permissions/api';
+import { CANCELLED, LoadRefused } from '../load/limits';
 import { MCP_DANGEROUS_SCOPE, MCP_WRITE_SCOPE } from '../mcp.config';
 import { describeSchema, SchemaQuestion } from './describe-schema';
 import {
@@ -10,6 +13,8 @@ import {
 } from './operation-guard';
 import { OperationSlots } from './operation-slots';
 import { fitAnswer } from './fit-answer';
+import { listHints } from './list-paging';
+import { neededPermissions } from './needed-permissions';
 import { withPlainIds, withPlainIdsInDocument } from './plain-ids';
 import { filterSchema } from './schema-filter';
 
@@ -20,6 +25,7 @@ type ExecutorConfig = {
   timeoutMs: number;
   maxResponseBytes: number;
   maxRunningPerUser?: number;
+  holdMs?: number;
 };
 
 export type Answer = {
@@ -37,9 +43,15 @@ export type OperationRequest = {
   personalData?: boolean;
   /** Called once a mutation has run, also after a timeout; never gets its payload. */
   onMutation?: (outcome: { mutations: string[]; success: boolean }) => void;
+  signal?: AbortSignal;
 };
 
 type AnswerError = { message: string; path?: readonly (string | number)[] };
+
+const withoutCode = (message: string) =>
+  /^\s*Invalid `[^`\n]*` invocation/.test(message) ?
+    (message.trim().split('\n').at(-1) ?? '')
+  : message;
 
 type Limits = Pick<ExecutorConfig, 'maxDepth' | 'maxComplexity'>;
 
@@ -70,16 +82,23 @@ const NO_PERMISSION =
 export class GraphqlExecutor {
   private filtered = new Map<string, GraphQLSchema>();
   private slots: OperationSlots;
+  private needed?: ReturnType<typeof neededPermissions>;
 
   constructor(
     private schema: GraphQLSchema,
     private config: ExecutorConfig
   ) {
+    const holdMs = config.holdMs ?? config.timeoutMs * HOLD_AT_MOST_TIMEOUTS;
+
     this.slots = new OperationSlots({
       perUser: config.maxRunningPerUser ?? MAX_RUNNING_PER_USER,
       total: MAX_RUNNING,
       waitMs: config.timeoutMs,
-      holdMs: config.timeoutMs * HOLD_AT_MOST_TIMEOUTS,
+      holdMs,
+      onReclaim: () =>
+        new Logger('McpGraphql').warn(
+          `An operation ran longer than ${holdMs} ms; its slot was given back although it may still run.`
+        ),
     });
   }
 
@@ -125,17 +144,30 @@ export class GraphqlExecutor {
   public describe(
     question: SchemaQuestion,
     scopes: string[],
-    personalData = false
+    personalData = false,
+    session?: UserSession
   ): string {
+    this.needed ??= neededPermissions();
+
     return describeSchema(
       this.schemaFor(scopes, personalData),
       question,
-      this.widerThan(scopes, personalData)
+      this.widerThan(scopes, personalData),
+      coordinate => {
+        const permissions = this.needed?.get(coordinate);
+
+        return (
+          !!session &&
+          !!permissions &&
+          !hasPermission(permissions, permissionsOf(session))
+        );
+      },
+      this.config.maxResponseBytes
     );
   }
 
   public async run(request: OperationRequest): Promise<Answer> {
-    const { data, errors } = await this.execute(
+    const { data, errors, document } = await this.execute(
       {
         ...request,
         source: withPlainIdsInDocument(request.source),
@@ -147,7 +179,13 @@ export class GraphqlExecutor {
     return {
       text: fitAnswer(
         { ...(errors.length && { errors }), data },
-        this.config.maxResponseBytes
+        this.config.maxResponseBytes,
+        {
+          listHint: listHints(
+            this.schemaFor(request.scopes, request.personalData ?? false),
+            document
+          ),
+        }
       ),
       isError: !data || (request.kind === 'mutation' && errors.length > 0),
     };
@@ -168,9 +206,14 @@ export class GraphqlExecutor {
       scopes,
       personalData = false,
       onMutation,
+      signal,
     }: OperationRequest,
     { maxDepth, maxComplexity }: Limits
-  ): Promise<{ data: ExecutionResult['data']; errors: AnswerError[] }> {
+  ): Promise<{
+    data: ExecutionResult['data'];
+    errors: AnswerError[];
+    document: DocumentNode;
+  }> {
     // Checked here as well as by tool registration and the filtered schema.
     if (kind === 'mutation' && !this.config.writeEnabled) {
       throw new OperationRefused('Writing is switched off on this instance.');
@@ -193,10 +236,14 @@ export class GraphqlExecutor {
       wider: this.widerThan(scopes, personalData),
     });
 
-    const release = await this.slots.take(session.user.id);
+    const release = await this.slots.take(session.user.id, signal);
+
+    if (!release && signal?.aborted) {
+      throw new OperationRefused(CANCELLED);
+    }
 
     if (!release) {
-      throw new OperationRefused(
+      throw new LoadRefused(
         `Too much is running at the moment; this ${kind} was not started. Wait a moment, then send it again, one at a time.`
       );
     }
@@ -233,13 +280,14 @@ export class GraphqlExecutor {
 
     return {
       data: result.data,
+      document,
       errors: (result.errors ?? [])
         .slice(0, MAX_ERRORS)
         .map(({ message, path }) => ({
           message:
             /^Forbidden/.test(message) ? NO_PERMISSION
-            : personalData ? shorten(message)
-            : shorten(message.replace(EMAIL_ADDRESS, '[email]')),
+            : personalData ? shorten(withoutCode(message))
+            : shorten(withoutCode(message).replace(EMAIL_ADDRESS, '[email]')),
           path,
         })),
     };

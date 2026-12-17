@@ -161,7 +161,7 @@ export class GiftCodeResolver {
   @Permissions(CanUpdateGiftCodes)
   @Mutation(() => [GiftCode], {
     description:
-      'Creates issued gift codes without a purchase, e.g. to hand out at events.',
+      'Creates issued gift codes without a purchase, e.g. to hand out at events. The codes themselves are only visible in the editor, never over MCP: tell the user to copy them from the gift code list there.',
   })
   public createGiftCodes(
     @Args() input: CreateGiftCodesInput,

@@ -1,4 +1,9 @@
-import { timeLimit, TookTooLong } from '../content/time-limit';
+import {
+  NoTimeLeft,
+  TimeLimit,
+  timeLimit,
+  TookTooLong,
+} from '../content/time-limit';
 import { OperationRefused } from '../graphql/operation-guard';
 
 export type Edit = { find: string; replace: string };
@@ -82,10 +87,20 @@ const replaceEach = (text: string, edits: Edit[]) =>
     return `${current.slice(0, start)}${replace}${current.slice(end)}`;
   }, text);
 
-export const applyEdits = (text: string, edits: Edit[]) => {
+export const applyEdits = (
+  text: string,
+  edits: Edit[],
+  within: TimeLimit = timeLimit(SEARCH_TIME)
+) => {
   try {
-    return timeLimit(SEARCH_TIME)(() => replaceEach(text, edits));
+    return within(() => replaceEach(text, edits), SEARCH_TIME);
   } catch (error) {
+    if (error instanceof NoTimeLeft) {
+      throw new OperationRefused(
+        'This article is too long to change here; nothing was saved. Give the person its edit_url from fetch to change it in the editor.'
+      );
+    }
+
     if (error instanceof TookTooLong) {
       throw new OperationRefused(
         'Looking for `find` takes too long. Send fewer words in each `find`, exactly as they are in the text; nothing was saved.'

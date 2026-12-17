@@ -17,6 +17,7 @@ const claude: FullMcpConnectionFragment = {
   id: 'connection-1',
   clientId: 'mcp_claude',
   clientName: 'Claude',
+  clientPausedAt: null,
   access: McpAccess.Read,
   privacyMode: true,
   userName: 'Ada Lovelace',
@@ -93,6 +94,73 @@ describe('MyMcpConnections', () => {
     renderConnections();
 
     expect(await screen.findByText(text)).toBeInTheDocument();
+  });
+
+  it('says when an administrator has paused the application, and that the connection stays', async () => {
+    connections = [
+      { ...claude, clientPausedAt: '2026-12-17T10:00:00.000Z' },
+      {
+        ...claude,
+        id: 'connection-2',
+        clientId: 'mcp_chatgpt',
+        clientName: 'ChatGPT',
+      },
+    ];
+    renderConnections();
+
+    const row = (await screen.findByText('Claude')).closest(
+      'tr'
+    ) as HTMLElement;
+    const other = screen.getByText('ChatGPT').closest('tr') as HTMLElement;
+
+    expect(within(row).getByText('mcpConnections.paused')).toBeInTheDocument();
+    expect(
+      within(other).queryByText('mcpConnections.paused')
+    ).not.toBeInTheDocument();
+    expect(screen.getAllByText('mcpConnections.pausedInfo')).toHaveLength(1);
+  });
+
+  it('puts the paused mark before the name, where a long name cannot hide it, with the date on hover and focus', async () => {
+    connections = [
+      {
+        ...claude,
+        clientName: 'A very long name of an application that does not fit',
+        clientPausedAt: '2026-12-17T10:00:00.000Z',
+      },
+    ];
+    const { user } = renderConnections();
+
+    const name = await screen.findByText(
+      'A very long name of an application that does not fit'
+    );
+    const cell = name.closest('td') as HTMLElement;
+    const mark = within(cell).getByText('mcpConnections.paused');
+
+    expect(cell.textContent?.startsWith('mcpConnections.paused')).toBe(true);
+    expect(cell.textContent).not.toContain('mcpConnections.pausedSince');
+
+    await user.tab();
+    while (
+      !(document.activeElement as HTMLElement).contains(mark) &&
+      document.activeElement !== document.body
+    ) {
+      await user.tab();
+    }
+
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      'mcpConnections.pausedSince'
+    );
+  });
+
+  it('says nothing about pausing while the application runs', async () => {
+    renderConnections();
+
+    await screen.findByText('Claude');
+
+    expect(screen.queryByText('mcpConnections.paused')).not.toBeInTheDocument();
+    expect(
+      screen.queryByText('mcpConnections.pausedInfo')
+    ).not.toBeInTheDocument();
   });
 
   it('ends a connection after confirmation and takes it off the list', async () => {
@@ -195,5 +263,20 @@ describe('MyMcpConnections', () => {
     renderConnections();
 
     expect(await screen.findByText('mcpConnections.empty')).toBeInTheDocument();
+  });
+
+  it('puts the explanation under the title, where a long one cannot squeeze the title', async () => {
+    renderConnections();
+
+    const title = await screen.findByRole('heading', {
+      name: 'mcpConnections.title',
+    });
+    const info = screen.getByText('mcpConnections.info');
+
+    expect(info.parentElement).toBe(title.parentElement);
+    expect(getComputedStyle(title.parentElement as HTMLElement)).toHaveProperty(
+      'flexDirection',
+      'column'
+    );
   });
 });

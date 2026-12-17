@@ -35,7 +35,7 @@ that keeps a photo hidden, or tells whether a person exists.
 deleted.
 
 **Then run `pnpm nx test mcp-api --skip-nx-cache`**, once `schema-v2.graphql` is
-regenerated. Two specs decide:
+regenerated. Three specs decide:
 
 - `privacy-surface.spec.ts` lists everything the privacy mode shows or accepts in
   `privacy-surface.txt` and fails on any new line. Read each one and decide: can
@@ -44,8 +44,54 @@ regenerated. Two specs decide:
 - `schema-filter.spec.ts` fails on names that look personal (`NOT_PERSONAL`,
   `NOT_A_SEARCH_FOR_PEOPLE`, `REVIEWED_TEXT`, `HARMLESS_SORTS` hold the harmless
   ones with a reason) and on a new mutation without a level (`WRITE_MUTATIONS`).
+- `schema-descriptions.spec.ts` fails on new GraphQL the AI can reach without a
+  description (see [mcp.md](mcp.md)).
 
 `PERSONAL_TYPES` takes output types only; for an input, list its fields.
+
+---
+
+### ⚠️ A new feature must work over MCP, not only in the editor
+
+AI applications (We.Assist and others) steer the CMS through `/mcp`, with the
+same GraphQL API the editor uses. They see only the schema and its
+descriptions; nothing the editor does reaches them. A feature is done when an
+AI can use it too:
+
+- **Logic lives in the API.** Defaults, checks, sums or a sequence of calls
+  that only the editor does are missing over MCP, and the AI gets them wrong.
+- **Every new type, field, argument, enum value and mutation gets a
+  `description`**: what it does, what it changes, the shape of a JSON value,
+  and whether a list or JSON replaces the whole value (then: read it first).
+  Small models act on these alone.
+- **A patch input is `PartialType(…, { omitDefaultValues: true })`**, or a
+  left-out field is saved as its default.
+- **Give every new mutation a level, and personal fields to the privacy mode**:
+  see [mcp.md](mcp.md) (`schema-filter.spec.ts`) and the entry above.
+- **When people call it differently from the type** (design → theme, colours),
+  add the words to `libs/mcp/api/src/lib/graphql/search-words.ts`, so
+  `get_schema` finds it.
+- **A common task that needs several calls or a read-modify-write gets an MCP
+  tool** in `libs/mcp/api/src/lib/tools`, with a spec (see [mcp.md](mcp.md)).
+- Update `docs/mcp/README.md` and run `pnpm nx test mcp-api --skip-nx-cache`.
+
+---
+
+### ⚠️ PgBouncer refuses startup parameters it does not track
+
+The cloud `DATABASE_URL` (postgres01:5432) goes through PgBouncer. It passes
+only the parameters it tracks (`TimeZone`, `DateStyle`, `application_name`, …);
+any other `-c` in the connection `options` fails **every** connection with
+`08P01 unsupported startup parameter`, and with `ignore_startup_parameters` it
+is silently dropped. `track_extra_parameters = statement_timeout` does not help:
+Postgres does not report that parameter, so in transaction mode a shared server
+connection loses or leaks it as soon as one client without it uses the pool.
+So the API sends no `statement_timeout` (`DATABASE_STATEMENT_TIMEOUT_MS` stays
+unset behind PgBouncer); the timeout comes from PgBouncer itself:
+`* = host=… port=5433 connect_query='SET statement_timeout = 60000'`, which
+every server connection gets, while migrations on 5433 stay without it
+(measured on 1.26.1 with one shared server connection, 2026-12-17; `RELOAD`
+applies it). `-c timezone=UTC` working proves nothing.
 
 ---
 
@@ -92,7 +138,9 @@ requests too. Writers call `NamespaceResets.reset(...)`,
 `PublicContentCacheInvalidator` from `@wepublish/public-content-cache/api`
 (`invalidate` for public changes, `invalidateDraft` for drafts,
 `invalidateComments`); otherwise stale data shows until the TTL ends, in the
-editor as well. Website pages rebuild only through `WebsiteResetListener`, so
+editor as well. Resets of `graphql:content` and `graphql:comments` are combined:
+the first at once, later ones at most one every 2 s; namespaces the editor reads
+(`content:*`, `navigations`) stay immediate. Website pages rebuild only through `WebsiteResetListener`, so
 `PublicContentCacheModule` must stay imported by the API root, or resets
 silently stop rebuilding them (`app.module.boot.spec.ts`). See the
 [public-content-cache README](../../libs/public-content-cache/api/README.md).
@@ -560,3 +608,16 @@ string, and the editor sends back what it read. So `navigations.links.type`
 holds `External` and `external`. `NavigationLinksDataloaderService` lowercases
 on reading, `NavigationService` on saving; a raw `External` makes every query
 that asks for `type` fail. Read links only through the dataloader.
+
+---
+
+### ⚠️ API code must not import `@tiptap/html`
+
+The bundle `require()`s externals, and `require('@tiptap/html')` gets the
+browser build: `generateJSON can only be used in a browser environment`. That
+broke the event import from the tiptap switch until 2026-12. Vitest imports it
+as the server build, so no spec catches it. `@tiptap/html/server` works but
+builds a happy-dom window per call: AgendaBasel's 939 events took 3–5 s of
+blocked event loop and +300 MB. Build the Tiptap JSON directly, like
+[kulturagenda-parser.ts](../../libs/event/import/api/src/lib/import/kulturagenda-parser.ts);
+api-example no longer lists `@tiptap/html`.

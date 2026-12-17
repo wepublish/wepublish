@@ -6,7 +6,9 @@ export const CONTENT_TYPES = [
   'tag',
 ] as const;
 
-export type ContentType = (typeof CONTENT_TYPES)[number];
+export const SEARCH_TYPES = [...CONTENT_TYPES, 'image'] as const;
+
+export type ContentType = (typeof SEARCH_TYPES)[number];
 
 export type Reference = {
   type?: ContentType;
@@ -28,10 +30,17 @@ const NAMES: Record<string, ContentType> = {
   autor: 'author',
   auteur: 'author',
   tag: 'tag',
+  image: 'image',
+  bild: 'image',
 };
 
 const ID =
   /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|(?=\D*\d)[a-z0-9]{16,40})$/i;
+
+const MADE_ID =
+  /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|c[a-z0-9]{24})$/i;
+
+export const mayBeSlug = (id: string) => !MADE_ID.test(id);
 
 const EDITOR_PATHS: [RegExp, ContentType][] = [
   [
@@ -42,6 +51,7 @@ const EDITOR_PATHS: [RegExp, ContentType][] = [
   [/^\/pages\/edit\/([^/]+)$/, 'page'],
   [/^\/events\/edit\/([^/]+)$/, 'event'],
   [/^\/authors\/edit\/([^/]+)$/, 'author'],
+  [/^\/images\/edit\/([^/]+)$/, 'image'],
 ];
 
 const inEditor = (path: string): Reference | undefined => {
@@ -147,6 +157,7 @@ const EDITOR_FOLDERS: Record<Exclude<ContentType, 'tag'>, string> = {
   page: 'pages',
   event: 'events',
   author: 'authors',
+  image: 'images',
 };
 
 export const editorLink = (

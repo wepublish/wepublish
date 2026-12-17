@@ -50,6 +50,7 @@ export const fakeContext = (
     websiteURL: 'https://example.ch',
     now: new Date('2026-12-17T12:00:00Z'),
     timeZone: 'Europe/Zurich',
+    maxBytes: 40_000,
     ...overrides,
   };
 };

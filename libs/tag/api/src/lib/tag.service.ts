@@ -120,23 +120,19 @@ export class TagService {
 function createTagOrder(
   field: TagSort,
   sortOrder: SortOrder
-): Prisma.TagOrderByWithRelationInput {
+): Prisma.TagOrderByWithRelationInput[] {
+  const direction = sortOrder === SortOrder.Ascending ? 'asc' : 'desc';
+
   switch (field) {
     case TagSort.Tag:
-      return {
-        tag: sortOrder === SortOrder.Ascending ? 'asc' : 'desc',
-      };
+      return [{ tag: direction }, { id: direction }];
 
     case TagSort.ModifiedAt:
-      return {
-        modifiedAt: sortOrder === SortOrder.Ascending ? 'asc' : 'desc',
-      };
+      return [{ modifiedAt: direction }, { id: direction }];
 
     case TagSort.CreatedAt:
     default:
-      return {
-        createdAt: sortOrder === SortOrder.Ascending ? 'asc' : 'desc',
-      };
+      return [{ createdAt: direction }, { id: direction }];
   }
 }
 

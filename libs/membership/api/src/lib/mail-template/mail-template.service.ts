@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ForbiddenException,
   Injectable,
+  NotFoundException,
 } from '@nestjs/common';
 import {
   LetterAddressPosition,
@@ -58,6 +59,9 @@ const CONTEXTS_WITHOUT_LETTER: MailTemplateContext[] = [
   MailTemplateContext.emailChange,
 ];
 
+const KEEP_INSTEAD =
+  'Rename it (for example with "old" in front) or change its description so nobody picks it by mistake.';
+
 /** A letter that says what the email says and prints what the email attaches. */
 const followsMailAttachments = (variant: MailTemplateVariantInput) =>
   variant.channel === MailChannel.letter &&
@@ -98,6 +102,10 @@ const variantData = (variant: MailTemplateVariantInput) => {
     letterLayoutId: isLetter ? (variant.letterLayoutId ?? null) : null,
   };
 };
+
+const keepsLetterLayout = (variant: MailTemplateVariantInput) =>
+  variant.channel === MailChannel.letter &&
+  variant.letterLayoutId === undefined;
 
 export interface PreviewResult {
   subject: string;
@@ -155,17 +163,29 @@ export class MailTemplateService {
     id: string,
     input: MailTemplateInput
   ): Promise<MailTemplate> {
-    const existing = await this.prisma.mailTemplateVariant.findMany({
-      where: { templateId: id },
-      select: {
-        channel: true,
-        attachments: { select: { documentId: true } },
-      },
-    });
+    const [template, existing] = await Promise.all([
+      this.prisma.mailTemplate.findUnique({
+        where: { id },
+        select: { context: true },
+      }),
+      this.prisma.mailTemplateVariant.findMany({
+        where: { templateId: id },
+        select: {
+          channel: true,
+          attachments: { select: { documentId: true } },
+        },
+      }),
+    ]);
+
+    if (!template) {
+      throw new NotFoundException(
+        `Mail template <${id}> not found. mailTemplates lists the existing ones.`
+      );
+    }
 
     await this.assertVariantsAllowed(
       input.variants,
-      input.context,
+      input.context === undefined ? template.context : input.context,
       existing.map(({ channel }) => channel)
     );
     await this.assertAttachable(input.variants, { id, versions: existing });
@@ -174,8 +194,8 @@ export class MailTemplateService {
       where: { id },
       data: {
         name: input.name,
-        description: input.description ?? null,
-        context: input.context ?? null,
+        description: input.description,
+        context: input.context,
         variants: {
           upsert: input.variants.map(variant => {
             const attachmentIds = ownAttachmentIds(variant);
@@ -193,6 +213,9 @@ export class MailTemplateService {
               },
               update: {
                 ...variantData(variant),
+                ...(keepsLetterLayout(variant) ?
+                  { letterLayoutId: undefined }
+                : {}),
                 ...(attachmentIds ?
                   {
                     attachments: {
@@ -469,6 +492,7 @@ export class MailTemplateService {
             giftCodeOfferRedemptionMails: true,
             giftCodeOfferOrderMails: true,
             mailLog: true,
+            mailSendJobs: true,
           },
         },
       },
@@ -502,7 +526,17 @@ export class MailTemplateService {
 
     if (template._count.mailLog > 0) {
       throw new BadRequestException(
-        'This template has already sent mails and cannot be deleted.'
+        `This template has already sent mails, whose log points to it, so it cannot be deleted. ${KEEP_INSTEAD}`
+      );
+    }
+
+    const sends = template._count.mailSendJobs;
+
+    if (sends > 0) {
+      throw new BadRequestException(
+        `This template was used by ${sends} manual send${
+          sends === 1 ? '' : 's'
+        }, whose history points to it, so it cannot be deleted. ${KEEP_INSTEAD}`
       );
     }
 

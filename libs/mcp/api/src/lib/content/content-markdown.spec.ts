@@ -1,9 +1,11 @@
+import * as vm from 'node:vm';
 import { MarkdownRefused, RichTextNode } from './rich-text-markdown';
 import {
   StoredBlock,
   patchFromMarkdown,
   renderBlocks,
 } from './content-markdown';
+import { timeLimit } from './time-limit';
 
 const p = (text: string, attrs?: Record<string, unknown>): RichTextNode => ({
   type: 'paragraph',
@@ -30,6 +32,8 @@ const quote: StoredBlock = {
   quote: 'Das ist zu viel',
   author: 'Anna Muster',
 };
+
+const IMAGE = '0f8fad5b-d9cb-469f-a165-70867728950e';
 
 const article = [
   title,
@@ -134,6 +138,44 @@ describe('renderBlocks', () => {
         '[[block 2: template – Spendenaufruf]]',
         '[[block 3: YouTube video – abc]]',
         '[[block 4: unknown]]',
+      ].join('\n\n')
+    );
+  });
+
+  it('shows the words of every other kind of block', () => {
+    expect(
+      renderBlocks([
+        {
+          __typename: 'ImageGalleryBlock',
+          images: [{ caption: 'Am Morgen' }, { caption: 'Am Abend' }],
+        },
+        {
+          __typename: 'BreakBlock',
+          text: 'Mitmachen',
+          richText: doc(p('Jetzt Mitglied werden')),
+          linkText: 'Zum Abo',
+          linkURL: 'https://example.com/abo',
+        },
+        { __typename: 'EventBlock', events: [{ name: 'Stadtfest' }] },
+        { __typename: 'PollBlock', poll: { question: 'Mehr Velowege?' } },
+        {
+          __typename: 'CrowdfundingBlock',
+          crowdfunding: { name: 'Neue Redaktion' },
+        },
+        {
+          __typename: 'IFrameBlock',
+          title: 'Karte',
+          url: 'https://example.com/karte',
+        },
+      ])
+    ).toBe(
+      [
+        '[[block 0: image gallery – Am Morgen – Am Abend]]',
+        '[[block 1: break – Mitmachen – Jetzt Mitglied werden – Zum Abo – https://example.com/abo]]',
+        '[[block 2: events – Stadtfest]]',
+        '[[block 3: poll – Mehr Velowege?]]',
+        '[[block 4: crowdfunding – Neue Redaktion]]',
+        '[[block 5: embed – Karte – https://example.com/karte]]',
       ].join('\n\n')
     );
   });
@@ -617,14 +659,24 @@ describe('patchFromMarkdown', () => {
       'no block 9',
     ],
     [
-      'changes the words of a block',
-      markdown.replace('Keystone', 'Reuters'),
+      'changes the words of the title block',
+      markdown.replace('Neue Brücke', 'Alte Brücke'),
       'cannot be changed here',
     ],
     [
-      'contains an image',
+      'changes both parts of a quote at once',
+      markdown.replace('Das ist zu viel – Anna Muster', 'Gut so – Beat Keller'),
+      'cannot be changed here',
+    ],
+    [
+      'contains an image that is not in the library',
       `${markdown}\n\n![x](https://example.com/a.png)`,
-      'image',
+      '![caption](image:…)',
+    ],
+    [
+      'has an image within a paragraph',
+      `${markdown}\n\nHier ![x](image:${IMAGE}) steht es.`,
+      'line of its own',
     ],
   ])('refuses a text that %s', (_name, text, message) => {
     expect(() => patch(text)).toThrow(MarkdownRefused);
@@ -679,6 +731,539 @@ describe('patchFromMarkdown', () => {
   });
 });
 
+describe('images, quotes and videos in the text', () => {
+  const text = (...content: RichTextNode[]) => ({
+    content: { richText: { richText: doc(...content) } },
+  });
+  const picture = (caption?: string) => ({
+    content: { image: { imageID: IMAGE, ...(caption && { caption }) } },
+  });
+
+  it('puts an image of the library between two paragraphs of a text', () => {
+    expect(
+      patchFromMarkdown(`a\n\n![Das Bad heute](image:${IMAGE})\n\nb`, [
+        rich(p('a'), p('b')),
+      ]).blockPatch
+    ).toEqual([text(p('a')), picture('Das Bad heute'), text(p('b'))]);
+  });
+
+  it.each([
+    [`![](image:${IMAGE})`, undefined],
+    [`![Das Bad [Foto: Keller]](image:${IMAGE})`, 'Das Bad [Foto: Keller]'],
+    [`  ![Das \\*Bad\\*](${IMAGE} "Titel")  `, 'Das *Bad*'],
+    [`![Das Bad](bild:${IMAGE})`, 'Das Bad'],
+    [`![Das Bad]( image:${IMAGE.toUpperCase()} )`, 'Das Bad'],
+  ])('reads %s', (line, caption) => {
+    expect(patchFromMarkdown(line, []).blockPatch).toEqual([picture(caption)]);
+  });
+
+  it('adds it before, between and after other blocks without touching them', () => {
+    expect(
+      patchFromMarkdown(
+        `![eins](image:${IMAGE})\n\n${markdown.replace('[[block 2', `![zwei](image:${IMAGE})\n[[block 2`)}\n![drei](image:${IMAGE})`,
+        article
+      ).blockPatch
+    ).toEqual([
+      picture('eins'),
+      { keep: 0 },
+      { keep: 1 },
+      picture('zwei'),
+      { keep: 2 },
+      { keep: 3 },
+      { keep: 4 },
+      picture('drei'),
+    ]);
+  });
+
+  it('keeps the looks of a text block on both sides of what is put into it', () => {
+    const looks = {
+      blockStyle: 'box',
+      blockStyleName: 'Infobox',
+      timing: { from: '2026-12-24T00:00:00.000Z' },
+      disabled: false,
+    };
+
+    expect(
+      patchFromMarkdown(`[[block 0]]\n\na\n\n![](image:${IMAGE})\n\nb`, [
+        { ...rich(p('a'), p('b')), ...looks },
+      ]).blockPatch
+    ).toEqual([
+      { content: { richText: { richText: doc(p('a')), ...looks } } },
+      picture(),
+      { content: { richText: { richText: doc(p('b')), ...looks } } },
+    ]);
+  });
+
+  it('keeps the looks of paragraphs and empty ones around it', () => {
+    const centered = p('a', { textAlign: 'center' });
+
+    expect(
+      patchFromMarkdown(`a\n\n![](image:${IMAGE})\n\nneu`, [
+        rich(centered, { type: 'paragraph' }, p('b', { textAlign: 'right' })),
+      ]).blockPatch
+    ).toEqual([
+      text(centered, { type: 'paragraph' }),
+      picture(),
+      text(p('neu', { textAlign: 'right' })),
+    ]);
+  });
+
+  it.each([
+    ['> Das Bad gehört allen.\n> — Ruth Frei', 'Das Bad gehört allen.'],
+    ['> Das Bad gehört allen.\n>\n> – Ruth Frei', 'Das Bad gehört allen.'],
+    ['> «Das Bad gehört allen.»\n-- Ruth Frei', '«Das Bad gehört allen.»'],
+    [
+      '> Das Bad – und zwar jedes –\n> gehört **allen**.\n> — *Ruth Frei*',
+      'Das Bad – und zwar jedes – gehört allen.',
+    ],
+    ['> «Das Bad gehört allen.» — Ruth Frei', '«Das Bad gehört allen.»'],
+  ])('makes a quote block of %s', (written, quote) => {
+    expect(patchFromMarkdown(`a\n\n${written}\n\nb`, []).blockPatch).toEqual([
+      text(p('a')),
+      { content: { quote: { quote, author: 'Ruth Frei' } } },
+      text(p('b')),
+    ]);
+  });
+
+  it.each([
+    '> Das Bad gehört allen.',
+    '> Das Bad – und zwar jedes – gehört allen.',
+    '> Es gibt zwei Dinge:\n>\n> - Dach\n> - Heizung',
+  ])('leaves %s a quote within the text', written => {
+    const [{ content }] = patchFromMarkdown(written, []).blockPatch as {
+      content: Record<string, unknown>;
+    }[];
+
+    expect(JSON.stringify(content['richText'])).toContain('"blockquote"');
+  });
+
+  it('refuses two images on one line', () => {
+    expect(() =>
+      patchFromMarkdown(`![Eins](image:${IMAGE}) ![Zwei](image:${IMAGE})`, [])
+    ).toThrow(/line of its own/);
+  });
+
+  it.each([
+    [
+      `![Bild: Instagram @zurich_tourism_ch](image:${IMAGE})`,
+      {
+        image: {
+          imageID: IMAGE,
+          caption: 'Bild: Instagram @zurich_tourism_ch',
+        },
+      },
+    ],
+    [
+      `![Quelle: https://example.com/a_b_c.pdf](image:${IMAGE})`,
+      {
+        image: {
+          imageID: IMAGE,
+          caption: 'Quelle: https://example.com/a_b_c.pdf',
+        },
+      },
+    ],
+    [
+      '> Laut [Bericht](https://example.ch/b) steigt der Preis. — Anna',
+      { quote: { quote: 'Laut Bericht steigt der Preis.', author: 'Anna' } },
+    ],
+    [
+      '> «Wir bleiben.»\n> — Anna_Muster',
+      { quote: { quote: '«Wir bleiben.»', author: 'Anna_Muster' } },
+    ],
+  ])('keeps the words of %s as they are meant', (written, content) => {
+    expect(patchFromMarkdown(written, []).blockPatch).toEqual([{ content }]);
+  });
+
+  it.each([
+    '> Ein Zitat ohne Quelle\n---',
+    '> Die Forderungen:\n> – mehr Lohn\n> – weniger Arbeit',
+  ])('invents no source for %s', written => {
+    const { blockPatch } = patchFromMarkdown(`a\n\n${written}\n\nb`, []);
+
+    expect(
+      blockPatch.some(entry => 'content' in entry && 'quote' in entry.content)
+    ).toBe(false);
+  });
+
+  it('leaves a quote longer than a quote block holds within the text', () => {
+    const [{ content }] = patchFromMarkdown(
+      `${`> ${'Wort '.repeat(160)}\n`.repeat(3)}> — Anna Muster`,
+      []
+    ).blockPatch as { content: Record<string, unknown> }[];
+
+    expect(JSON.stringify(content['richText'])).toContain('"blockquote"');
+  });
+
+  it('takes the id of an image as it is written', () => {
+    expect(
+      patchFromMarkdown('![Saal](image:Ab3dEf9GhIjK1LmN)', []).blockPatch
+    ).toEqual([
+      { content: { image: { imageID: 'Ab3dEf9GhIjK1LmN', caption: 'Saal' } } },
+    ]);
+  });
+
+  describe('stored as text', () => {
+    const video = 'https://youtu.be/abcdefghijk';
+    const tweet = 'https://x.com/nzz/status/1234567890';
+    const link = (href: string): RichTextNode => ({
+      type: 'text',
+      text: href,
+      marks: [{ type: 'link', attrs: { href } }],
+    });
+    const quoted = (words: string): RichTextNode => ({
+      type: 'blockquote',
+      content: [p(words)],
+    });
+
+    it.each<[string, RichTextNode]>([
+      [
+        'a link below a line break',
+        {
+          type: 'paragraph',
+          content: [
+            { type: 'text', text: 'Das Video:' },
+            { type: 'hardBreak' },
+            link(tweet),
+          ],
+        },
+      ],
+      [
+        'a link in a list',
+        {
+          type: 'bulletList',
+          content: [
+            {
+              type: 'listItem',
+              content: [
+                p('Punkt eins'),
+                { type: 'paragraph', content: [link(video)] },
+              ],
+            },
+            { type: 'listItem', content: [p('Punkt zwei')] },
+          ],
+        },
+      ],
+      [
+        'a quote in a list',
+        {
+          type: 'bulletList',
+          content: [
+            {
+              type: 'listItem',
+              content: [p('Punkt eins'), quoted('«Komm.» — Hans')],
+            },
+          ],
+        },
+      ],
+      [
+        'a quote in code',
+        {
+          type: 'codeBlock',
+          content: [{ type: 'text', text: 'a\n> foo\n> — bar\nb' }],
+        },
+      ],
+      [
+        'a link in code',
+        {
+          type: 'codeBlock',
+          content: [{ type: 'text', text: `x\n${video}\ny` }],
+        },
+      ],
+      [
+        'a quote with its source',
+        quoted('«Das Bad gehört allen.» — Ruth Frei'),
+      ],
+    ])('stays as it is when other words change: %s', (_, node) => {
+      const blocks = [title, rich(p('Erster Absatz.'), node)];
+      const rendered = renderBlocks(blocks);
+
+      expect(patchFromMarkdown(rendered, blocks).blockPatch).toEqual([
+        { keep: 0 },
+        { keep: 1 },
+      ]);
+      expect(
+        patchFromMarkdown(rendered.replace('Erster', 'Neuer'), blocks, {
+          edited: true,
+        }).blockPatch
+      ).toEqual([{ keep: 0 }, text(p('Neuer Absatz.'), node)]);
+    });
+
+    it.each([{}, { edited: true }])(
+      'stays a quote within the text when a word in it changes: %o',
+      how => {
+        const blocks = [
+          rich(
+            p('Davor.'),
+            quoted('«Das Bad gehört allen.» — Ruth Frei'),
+            p('Danach.')
+          ),
+        ];
+
+        expect(
+          patchFromMarkdown(
+            renderBlocks(blocks).replace('gehört', 'gehöre'),
+            blocks,
+            how
+          ).blockPatch
+        ).toEqual([
+          text(
+            p('Davor.'),
+            quoted('«Das Bad gehöre allen.» — Ruth Frei'),
+            p('Danach.')
+          ),
+        ]);
+      }
+    );
+
+    it('becomes a video only where it was written new', () => {
+      const blocks = [rich(p('Erster Absatz.'), p('Zweiter Absatz.'))];
+      const written = `Erster Absatz.\n\n${video}\n\nZweiter Absatz.`;
+
+      expect(
+        patchFromMarkdown(written, blocks, {
+          edited: true,
+          fresh: [[0, 0]],
+        }).blockPatch
+      ).toEqual([
+        text(
+          p('Erster Absatz.'),
+          {
+            type: 'paragraph',
+            content: [link(video)],
+          },
+          p('Zweiter Absatz.')
+        ),
+      ]);
+      expect(
+        patchFromMarkdown(written, blocks, {
+          edited: true,
+          fresh: [[16, 16 + video.length]],
+        }).blockPatch
+      ).toEqual([
+        text(p('Erster Absatz.')),
+        { content: { youTubeVideo: { videoID: 'abcdefghijk' } } },
+        text(p('Zweiter Absatz.')),
+      ]);
+    });
+  });
+
+  it('keeps a quote that is stored within the text as it is', () => {
+    const stored = rich({
+      type: 'blockquote',
+      content: [p('Das Bad gehört allen.'), p('— Ruth Frei')],
+    });
+
+    expect(
+      patchFromMarkdown(renderBlocks([stored]), [stored]).blockPatch
+    ).toEqual([{ keep: 0 }]);
+  });
+
+  it.each([
+    [
+      'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=10s',
+      { youTubeVideo: { videoID: 'dQw4w9WgXcQ' } },
+    ],
+    [
+      '<https://youtu.be/dQw4w9WgXcQ>',
+      { youTubeVideo: { videoID: 'dQw4w9WgXcQ' } },
+    ],
+    [
+      'https://www.youtube.com/shorts/dQw4w9WgXcQ',
+      { youTubeVideo: { videoID: 'dQw4w9WgXcQ' } },
+    ],
+    [
+      '[Das Video](https://m.youtube.com/watch?app=desktop&v=dQw4w9WgXcQ)',
+      { youTubeVideo: { videoID: 'dQw4w9WgXcQ' } },
+    ],
+    ['https://vimeo.com/76979871', { vimeoVideo: { videoID: '76979871' } }],
+    [
+      'https://www.instagram.com/p/CxYz_1-a/?img_index=1',
+      { instagramPost: { postID: 'CxYz_1-a' } },
+    ],
+    [
+      'https://x.com/stadtzuerich/status/1234567890',
+      { twitterTweet: { userID: 'stadtzuerich', tweetID: '1234567890' } },
+    ],
+    [
+      'https://www.tiktok.com/@stadt.zh/video/7234567890',
+      { tikTokVideo: { userID: 'stadt.zh', videoID: '7234567890' } },
+    ],
+  ])('shows %s on its own line', (link, content) => {
+    expect(patchFromMarkdown(`a\n\n${link}\n\nb`, []).blockPatch).toEqual([
+      text(p('a')),
+      { content },
+      text(p('b')),
+    ]);
+  });
+
+  it.each([
+    'https://example.org/watch?v=dQw4w9WgXcQ',
+    'https://youtube.com.example.org/watch?v=dQw4w9WgXcQ',
+    'https://www.youtube.com/@stadtzuerich',
+    'Das Video: https://youtu.be/dQw4w9WgXcQ',
+  ])('leaves %s a link', link => {
+    expect(
+      patchFromMarkdown(link, []).blockPatch.map(entry =>
+        'content' in entry ? Object.keys(entry.content) : entry
+      )
+    ).toEqual([['richText']]);
+  });
+
+  it('keeps a link to a video that is stored as text', () => {
+    const link = 'https://youtu.be/dQw4w9WgXcQ';
+    const stored = rich({
+      type: 'paragraph',
+      content: [
+        {
+          type: 'text',
+          text: link,
+          marks: [{ type: 'link', attrs: { href: link } }],
+        },
+      ],
+    });
+
+    expect(
+      patchFromMarkdown(renderBlocks([stored]), [stored]).blockPatch
+    ).toEqual([{ keep: 0 }]);
+  });
+
+  describe('that are there already', () => {
+    const stored = [
+      rich(p('a')),
+      {
+        ...image,
+        imageID: IMAGE,
+        linkUrl: 'https://example.org',
+        blockStyle: 's1',
+        blockStyleName: 'Gross',
+        timing: null,
+        disabled: true,
+      },
+      { ...quote, imageID: null },
+    ];
+    const rendered = renderBlocks(stored);
+    const keep = [{ keep: 0 }, { keep: 1 }, { keep: 2 }];
+
+    it('get another caption, and keep everything else', () => {
+      const [, change] = patchFromMarkdown(
+        rendered.replace('Die Brücke (Bild: Keystone)', 'Neu (Foto: Keller)'),
+        stored
+      ).blockPatch;
+
+      expect(change).toEqual({
+        content: {
+          image: {
+            imageID: IMAGE,
+            linkUrl: 'https://example.org',
+            blockStyle: 's1',
+            blockStyleName: 'Gross',
+            timing: null,
+            disabled: true,
+            caption: 'Neu (Foto: Keller)',
+          },
+        },
+      });
+    });
+
+    it('get a caption if they have none', () => {
+      const blocks = [{ __typename: 'ImageBlock', imageID: IMAGE }];
+
+      expect(
+        patchFromMarkdown('[[block 0: image – Neu]]', blocks).blockPatch
+      ).toEqual([{ content: { image: { imageID: IMAGE, caption: 'Neu' } } }]);
+    });
+
+    it.each([
+      ['Das ist zu viel', 'Das ist genug', { quote: 'Das ist genug' }],
+      ['Anna Muster', 'Beat Keller', { author: 'Beat Keller' }],
+    ])('get other words in a quote: %s', (from, to, changed) => {
+      const [, , change] = patchFromMarkdown(
+        rendered.replace(from, to),
+        stored
+      ).blockPatch;
+
+      expect(change).toEqual({
+        content: {
+          quote: {
+            imageID: null,
+            quote: 'Das ist zu viel',
+            author: 'Anna Muster',
+            ...changed,
+          },
+        },
+      });
+    });
+
+    it('change by a comma only if that was meant', () => {
+      const written = rendered.replace('(Bild: Keystone)', '(Bild Keystone)');
+
+      expect(patchFromMarkdown(written, stored).blockPatch).toEqual(keep);
+      expect(
+        patchFromMarkdown(written, stored, { edited: true }).blockPatch[1]
+      ).toMatchObject({
+        content: { image: { caption: 'Die Brücke (Bild Keystone)' } },
+      });
+    });
+
+    it.each([
+      [
+        {
+          ...image,
+          imageID: IMAGE,
+          caption: 'Das Rathaus von Bern im Winter, vom Bundesplatz aus',
+        },
+        '[[block 1: image – Das Rathaus von Bern im Winter…]]',
+      ],
+      [quote, '[[block 1: quote – Das ist zu viel – Anna…]]'],
+      [quote, '[[block 1: quote – Das ist … – Anna Muster]]'],
+      [
+        {
+          ...image,
+          imageID: IMAGE,
+          caption: 'Das Rathaus von Bern im Winter, vom Bundesplatz aus',
+        },
+        '[[block 1: image – Das Rathaus … im Winter … Bundesplatz aus]]',
+      ],
+    ])(
+      'keep their words when the line is cut short with …: %s',
+      (block, line) => {
+        expect(
+          patchFromMarkdown(`a\n\n${line}`, [rich(p('a')), block], {
+            edited: true,
+          }).blockPatch
+        ).toEqual([{ keep: 0 }, { keep: 1 }]);
+      }
+    );
+
+    it('are refused rather than taken as the caption when the cut line does not fit the block', () => {
+      const block = {
+        ...image,
+        imageID: IMAGE,
+        caption: 'Das Rathaus von Bern im Winter, vom Bundesplatz aus',
+      };
+
+      expect(() =>
+        patchFromMarkdown(
+          'a\n\n[[block 1: image – Das Rathaus … in Zürich … Bundesplatz aus]]',
+          [rich(p('a')), block],
+          { edited: true }
+        )
+      ).toThrow(
+        /^The line \[\[block 1: image – Das Rathaus … in Zürich … Bundesplatz aus\]\] was shortened with ….*\[\[block 1\]\].*whole new caption/
+      );
+    });
+
+    it('go away only if that was meant', () => {
+      const without = rendered.replace(/\[\[block 1.*\]\]\n\n/, '');
+
+      expect(() => patchFromMarkdown(without, stored)).toThrow(/edits/);
+      expect(
+        patchFromMarkdown(without, stored, { removed: [1] }).blockPatch
+      ).toEqual([{ keep: 0 }, { keep: 2 }]);
+    });
+  });
+});
+
 describe('a text made to take long', () => {
   const inAMoment = <T>(run: () => T) => {
     const started = performance.now();
@@ -694,6 +1279,13 @@ describe('a text made to take long', () => {
     ['spaces in a line of a block', `[[block 1:${' '.repeat(20_000)}x`],
     ['open links', '[a]('.repeat(4000)],
     ['stars', '*a '.repeat(20_000)],
+    [
+      'a quote of stars',
+      [
+        ...Array.from({ length: 49 }, () => `> ${'*a '.repeat(666)}`),
+        '> — Name',
+      ].join('\n'),
+    ],
     ['spaces', `a${' '.repeat(100_000)}b`],
     ['lines', '\n'.repeat(100_000)],
     ['short paragraphs', 'a\n\n'.repeat(60_000)],
@@ -951,4 +1543,94 @@ describe('any article', () => {
       });
     }
   }, 60_000);
+});
+
+describe('the time a long article takes', () => {
+  const entries = () => vi.spyOn(vm.Script.prototype, 'runInContext');
+  const long = (words: string, count = 2000) =>
+    rich(
+      ...Array.from({ length: count }, (_, n) => p(`Absatz ${n} ${words}.`))
+    );
+  const usedUp = () => {
+    const within = timeLimit(20);
+    const until = performance.now() + 30;
+
+    while (performance.now() < until);
+
+    return within;
+  };
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('converts many paragraphs at once', () => {
+    const entered = entries();
+    const text = renderBlocks([title, long('auf einmal')]);
+
+    expect(text).toContain('\n\nAbsatz 1999 auf einmal.');
+    expect(entered.mock.calls.length).toBeLessThanOrEqual(50);
+  }, 60_000);
+
+  it('still gives a paragraph that takes too long its own line among many', () => {
+    const blocks = [title, long('mit Falle', 300)];
+
+    blocks[1].richText?.content?.splice(134, 1, p('[a]('.repeat(4000)));
+
+    const text = renderBlocks(blocks);
+
+    expect(text).toContain(
+      '\n\nAbsatz 133 mit Falle.\n\n[[block 1.134: paragraph – [a]('
+    );
+    expect(text).toContain(']]\n\nAbsatz 135 mit Falle.');
+    expect(text).toMatch(/\n\nAbsatz 299 mit Falle\.$/);
+  }, 60_000);
+
+  it('does not convert the stored paragraphs again for the same blocks', () => {
+    const blocks = [title, long('nur einmal', 600)];
+    const text = renderBlocks(blocks);
+    const entered = entries();
+
+    expect(renderBlocks(blocks)).toBe(text);
+    expect(entered).not.toHaveBeenCalled();
+    expect(patchFromMarkdown(text, blocks).blockPatch).toEqual([
+      { keep: 0 },
+      { keep: 1 },
+    ]);
+    expect(entered.mock.calls.length).toBeLessThanOrEqual(5);
+  }, 60_000);
+
+  it('reads many new paragraphs at once', () => {
+    const entered = entries();
+    const { blockPatch } = patchFromMarkdown(
+      Array.from({ length: 1000 }, (_, n) => `Absatz ${n} neu.`).join('\n\n'),
+      []
+    );
+
+    expect(blockPatch).toHaveLength(1);
+    expect(entered.mock.calls.length).toBeLessThanOrEqual(50);
+  }, 60_000);
+
+  it('shows what a block shows now, though its article was not changed', () => {
+    const poll = (question: string): StoredBlock => ({
+      __typename: 'PollBlock',
+      poll: { question },
+    });
+
+    expect(
+      renderBlocks([title, long('mit Umfrage', 60), poll('Mehr Velowege?')])
+    ).toContain('[[block 2: poll – Mehr Velowege?]]');
+    expect(
+      renderBlocks([title, long('mit Umfrage', 60), poll('Mehr Busse?')])
+    ).toContain('[[block 2: poll – Mehr Busse?]]');
+  });
+
+  it('takes no more time than it was given', () => {
+    expect(renderBlocks([rich(p('a'), p('b'))], usedUp())).toBe(
+      '[[block 0.0: paragraph – a]]\n\n[[block 0.1: paragraph – b]]'
+    );
+    expect(() => patchFromMarkdown('Neu.', [], {}, usedUp())).toThrow(
+      /takes too long/
+    );
+  });
 });

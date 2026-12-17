@@ -15,6 +15,10 @@ registerEnumType(GiftCodeStatus, {
     ordered: { description: 'Ordered, but the code was not issued yet.' },
     issued: { description: 'Can be redeemed.' },
     redeemed: { description: 'Used.' },
+    canceled: {
+      description:
+        'Canceled, cannot be redeemed. cancellationReason says why: manual (an admin canceled it), invoiceCanceled (its order was canceled or not paid within 14 days) or chargeback (the payment was charged back).',
+    },
     expired: { description: 'Not redeemed in time.' },
   },
 });

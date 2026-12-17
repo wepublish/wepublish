@@ -7,6 +7,11 @@ fragment FullMcpClient on McpClient {
   enforcePrivacyMode
   createdAt
   revokedAt
+  pausedAt
+}
+
+query McpEnabled {
+  mcpEnabled
 }
 
 query McpClients {
@@ -56,10 +61,67 @@ mutation RevokeMcpClient($id: String!) {
   }
 }
 
+mutation PauseMcpClient($id: String!) {
+  pauseMcpClient(id: $id) {
+    ...FullMcpClient
+  }
+}
+
+mutation ResumeMcpClient($id: String!) {
+  resumeMcpClient(id: $id) {
+    ...FullMcpClient
+  }
+}
+
+mutation PauseAllMcpClients {
+  pauseAllMcpClients
+}
+
+mutation ResumeAllMcpClients {
+  resumeAllMcpClients
+}
+
+fragment McpLoadCountParts on McpLoadCount {
+  calls
+  errors
+  refused
+  durationMs
+}
+
+query McpClientLoad($minutes: Int!) {
+  mcpClientLoad(minutes: $minutes) {
+    running
+    waiting
+    capacity
+    sharedAcrossReplicas
+
+    clients {
+      clientId
+      lastUsedAt
+
+      minutes {
+        start
+        calls
+        errors
+        refused
+      }
+
+      lastHour {
+        ...McpLoadCountParts
+      }
+
+      lastDay {
+        ...McpLoadCountParts
+      }
+    }
+  }
+}
+
 fragment FullMcpConnection on McpConnection {
   id
   clientId
   clientName
+  clientPausedAt
   access
   privacyMode
   userName

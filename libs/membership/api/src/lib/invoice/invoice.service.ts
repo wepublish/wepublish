@@ -356,19 +356,22 @@ export const createInvoiceOrder = (
 ): Prisma.InvoiceFindManyArgs['orderBy'] => {
   switch (field) {
     case InvoiceSort.CreatedAt:
-      return {
-        createdAt: graphQLSortOrderToPrisma(sortOrder),
-      };
+      return [
+        { createdAt: graphQLSortOrderToPrisma(sortOrder) },
+        { id: graphQLSortOrderToPrisma(sortOrder) },
+      ];
 
     case InvoiceSort.ModifiedAt:
-      return {
-        modifiedAt: graphQLSortOrderToPrisma(sortOrder),
-      };
+      return [
+        { modifiedAt: graphQLSortOrderToPrisma(sortOrder) },
+        { id: graphQLSortOrderToPrisma(sortOrder) },
+      ];
 
     case InvoiceSort.PaidAt:
-      return {
-        paidAt: graphQLSortOrderToPrisma(sortOrder),
-      };
+      return [
+        { paidAt: graphQLSortOrderToPrisma(sortOrder) },
+        { id: graphQLSortOrderToPrisma(sortOrder) },
+      ];
   }
 };
 

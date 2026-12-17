@@ -304,7 +304,7 @@ export class DocumentAttachmentRenderer implements MailAttachmentRenderer {
     }
 
     const documents = await this.loadForMail(documentIds);
-    const enriched = enrichTemplateData(data);
+    const enriched = { ...enrichTemplateData(data), purlQr: '' };
     const attachments: MailAttachment[] = [];
     let bytes = 0;
 

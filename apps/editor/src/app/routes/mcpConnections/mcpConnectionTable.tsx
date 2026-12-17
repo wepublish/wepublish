@@ -1,10 +1,12 @@
 import { useMutation } from '@apollo/client/react';
 import {
   Button,
+  Chip,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
+  Tooltip,
 } from '@mui/material';
 import {
   type FullMcpConnectionFragment,
@@ -74,7 +76,7 @@ export function McpConnectionTable({
   ): DataTableColumn<FullMcpConnectionFragment> => ({
     id,
     label: t(`mcpConnections.${id}`),
-    width: 210,
+    width: 230,
     align: 'left',
     render: row => t('mcpConnections.date', { date: new Date(row[id]) }),
   });
@@ -115,9 +117,28 @@ export function McpConnectionTable({
               id: 'client',
               alwaysVisible: true,
               label: t('mcpConnections.client'),
-              width: 200,
+              width: 240,
               align: 'left',
-              render: row => row.clientName,
+              render: row => (
+                <>
+                  {row.clientPausedAt && (
+                    <Tooltip
+                      title={t('mcpConnections.pausedSince', {
+                        date: new Date(row.clientPausedAt),
+                      })}
+                    >
+                      <Chip
+                        size="small"
+                        color="warning"
+                        tabIndex={0}
+                        sx={{ mr: 1 }}
+                        label={t('mcpConnections.paused')}
+                      />
+                    </Tooltip>
+                  )}
+                  {row.clientName}
+                </>
+              ),
             },
             {
               id: 'access',

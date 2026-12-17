@@ -55,6 +55,37 @@ const CONCEPTS: [words: string, terms: string][] = [
   ['mail mails email brief briefe lettre letter nachricht message', 'mail'],
   ['einstellung einstellungen parametre reglage setting config', 'setting'],
   [
+    'design aussehen farbe farben hauptfarbe primarfarbe hintergrundfarbe akzentfarbe markenfarbe schriftfarbe couleur couleurs color colour colors palette schrift schriften schriftart police font fonts typografie typography logo theme',
+    'website peerprofile',
+  ],
+  [
+    'tracking analytics google plausible umami matomo piwik tagmanager gtm',
+    'website analytics',
+  ],
+  [
+    'bounce rebond unzustellbar zustellbarkeit zustellung zugestellt',
+    'evidence maillog',
+  ],
+  [
+    'zustellkanal zustellvorschlag zustellvorschlage lieferung livraison delivery',
+    'delivery',
+  ],
+  ['wepublish one onechannel', 'onechannel'],
+  ['captcha turnstile hcaptcha spamschutz challenge', 'challenge'],
+  ['prolitteris litteris pixel zahlpixel zaehlpixel trackingpixel', 'articles'],
+  [
+    'druck druckausgabe druckerei exemplar exemplare auflage heft nachlieferung impression imprime imprimerie numero exemplaire print',
+    'print',
+  ],
+  ['podcast horbeitrag folge episode', 'audio'],
+  ['mediathek', 'audio video image'],
+  [
+    'briefpapier briefkopf fusszeile courrier postal letterhead',
+    'letterlayout letter',
+  ],
+  ['ablauf ablaufe kommunikation flow workflow', 'flow'],
+  ['banniere banner', 'banner'],
+  [
     'rolle rollen recht rechte berechtigung berechtigungen droit droits permission role',
     'role permission',
   ],
@@ -81,7 +112,7 @@ const CONCEPTS: [words: string, terms: string][] = [
 ];
 
 const FILLERS = new Set(
-  `a about all alle aller alles als an and are au aux avec by combien count current das de den der des die do du ein eine einen einer es est et for from fur get gibt haben hat have how i ich im in is ist je jetzt kann la le les liste list lister m many me mes mir mit nach nous number of on or our par per pour quel quelle quels show sind sur the to un und une uns unsere unserer viele von was we welche welcher welches wer what when wie wieviele with wir zeig zeige zu zum zur`.split(
+  `a about all alle aller alles als an and are au aux avec by combien count current das de den der des die do du ein eine einen einer es est et for from fur get gibt haben hat have how i ich im in is ist je jetzt kann la le les liste list lister m many me mes mir mit nach nous number of on or our par per pour pro quel quelle quels show sind sur the to un und une uns unsere unserer viele von was we welche welcher welches wer what when wie wieviele with wir zeig zeige zu zum zur`.split(
     ' '
   )
 );
@@ -113,7 +144,11 @@ export type SearchWord = { word: string; terms: string[] };
 export function searchWords(text: string): SearchWord[] {
   const words = [
     ...new Set(
-      normalize(text.replace(/(\p{Ll})(\p{Lu})/gu, '$1 $2'))
+      normalize(
+        text
+          .replace(/\bwe\W?publish\b/giu, 'wepublish')
+          .replace(/(\p{Ll})(\p{Lu})/gu, '$1 $2')
+      )
         .split(/[^\p{L}\p{N}]+/u)
         .filter(Boolean)
     ),

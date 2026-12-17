@@ -2,6 +2,8 @@ import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { PrismaClient } from '@prisma/client';
 import { PrismaModule } from '@wepublish/nest-modules';
+import { eachDayOfInterval, endOfDay } from 'date-fns';
+import { setImmediate as nextTurn } from 'node:timers/promises';
 import { groupRows, matches, Row } from '../../testing/memory-query';
 import { DashboardSubscriptionService } from './dashboard-subscription.service';
 
@@ -19,10 +21,12 @@ const subscription = (
   createdAt: string,
   paidUntil: string | null,
   {
+    autoRenew = true,
     replaces = null,
     deactivated,
     periods = [],
   }: {
+    autoRenew?: boolean;
     replaces?: string | null;
     deactivated?: [date: string, reason: string];
     periods?: string[];
@@ -32,7 +36,7 @@ const subscription = (
   memberPlanID,
   createdAt: new Date(createdAt),
   paidUntil: paidUntil ? new Date(paidUntil) : null,
-  autoRenew: true,
+  autoRenew,
   replacesSubscriptionID: replaces,
   deactivation:
     deactivated ?
@@ -165,6 +169,20 @@ const subscriptions = [
     { deactivated: ['2023-04-01T12:00:00.000Z', 'chargeback'] }
   ),
   subscription(
+    'renews-for-the-first-time',
+    'plan-b',
+    '2022-05-01T10:00:00.000Z',
+    '2023-05-01T00:00:00.000Z',
+    { periods: ['2022-05-01T00:00:00.000Z', '2023-05-02T00:00:00.000Z'] }
+  ),
+  subscription(
+    'ends-without-renewal',
+    'plan-b',
+    '2022-05-02T10:00:00.000Z',
+    '2023-05-02T00:00:00.000Z',
+    { autoRenew: false, periods: ['2022-05-02T00:00:00.000Z'] }
+  ),
+  subscription(
     'created-later-today',
     'plan-a',
     '2023-03-15T20:00:00.000Z',
@@ -213,7 +231,11 @@ describe('DashboardSubscriptionService.subscriptionSummary', () => {
             periods: row['periods'].filter((period: Row) =>
               matches(period, select?.periods?.where)
             ),
-            _count: { periods: row['periods'].length },
+            _count: {
+              periods: row['periods'].filter((period: Row) =>
+                matches(period, select?._count?.select?.periods?.where)
+              ).length,
+            },
           }))
       ),
       answer(
@@ -245,18 +267,24 @@ describe('DashboardSubscriptionService.subscriptionSummary', () => {
     await expect(service.subscriptionSummary(start, end, [])).resolves.toEqual({
       start: new Date('2023-01-10T00:00:00.000Z'),
       end: new Date('2023-03-10T23:59:59.999Z'),
-      activeAtStart: 10,
-      activeAtEnd: 7,
+      activeAtStart: 12,
+      activeAtEnd: 9,
       created: 2,
       replaced: 1,
       renewed: 3,
       deactivated: 3,
       overdue: 3,
+      renewalRate: 40,
+      cancellationRate: 60,
+      upcomingFirstRenewals: 0,
+      upcomingRepeatRenewals: 0,
+      ending: 0,
+      upcomingDeactivations: 0,
       byMemberPlan: [
         {
           memberPlanId: 'plan-b',
           memberPlan: 'Abo B',
-          activeAtEnd: 4,
+          activeAtEnd: 6,
           created: 2,
           deactivated: 2,
         },
@@ -271,7 +299,7 @@ describe('DashboardSubscriptionService.subscriptionSummary', () => {
       byMonth: [
         {
           month: '2023-01',
-          activeAtEnd: 10,
+          activeAtEnd: 12,
           created: 1,
           replaced: 0,
           renewed: 1,
@@ -279,7 +307,7 @@ describe('DashboardSubscriptionService.subscriptionSummary', () => {
         },
         {
           month: '2023-02',
-          activeAtEnd: 9,
+          activeAtEnd: 11,
           created: 0,
           replaced: 1,
           renewed: 2,
@@ -287,7 +315,7 @@ describe('DashboardSubscriptionService.subscriptionSummary', () => {
         },
         {
           month: '2023-03',
-          activeAtEnd: 7,
+          activeAtEnd: 9,
           created: 1,
           replaced: 0,
           renewed: 0,
@@ -355,6 +383,20 @@ describe('DashboardSubscriptionService.subscriptionSummary', () => {
           (sum, day) => sum + day.overdueSubscriptionCount,
           0
         ),
+        upcomingFirstRenewals: daily.reduce(
+          (sum, day) =>
+            sum + day.predictedSubscriptionRenewalCount.perDayLowProbability,
+          0
+        ),
+        upcomingRepeatRenewals: daily.reduce(
+          (sum, day) =>
+            sum + day.predictedSubscriptionRenewalCount.perDayHighProbability,
+          0
+        ),
+        ending: daily.reduce(
+          (sum, day) => sum + day.endingSubscriptionCount,
+          0
+        ),
       });
       expect(summary.byMonth).toEqual(
         months.map(month => ({
@@ -382,6 +424,58 @@ describe('DashboardSubscriptionService.subscriptionSummary', () => {
     });
   });
 
+  test('says what renews and what ends from today on', async () => {
+    await expect(
+      service.subscriptionSummary(start, new Date('2023-05-20'), [])
+    ).resolves.toMatchObject({
+      upcomingFirstRenewals: 1,
+      upcomingRepeatRenewals: 1,
+      ending: 1,
+    });
+  });
+
+  test('counts a renewal as the first one while the next period has not started yet', async () => {
+    const day = new Date('2023-05-01T12:00:00.000Z');
+    const [daily] = await service.dailySubscriptionStats(day, day, []);
+
+    expect(daily.predictedSubscriptionRenewalCount).toMatchObject({
+      perDayLowProbability: 1,
+      perDayHighProbability: 0,
+    });
+    await expect(
+      service.subscriptionSummary(day, day, [])
+    ).resolves.toMatchObject({
+      upcomingFirstRenewals: 1,
+      upcomingRepeatRenewals: 0,
+    });
+  });
+
+  test('counts a deactivation after today as upcoming, not as deactivated', async () => {
+    await expect(
+      service.subscriptionSummary(start, new Date('2023-05-20'), [])
+    ).resolves.toMatchObject({ deactivated: 3, upcomingDeactivations: 1 });
+    await expect(
+      service.subscriptionSummary(
+        new Date('2023-04-01'),
+        new Date('2023-05-20'),
+        []
+      )
+    ).resolves.toMatchObject({ deactivated: 0, upcomingDeactivations: 1 });
+    await expect(
+      service.subscriptionSummary(start, new Date('2023-03-31'), [])
+    ).resolves.toMatchObject({ upcomingDeactivations: 0 });
+  });
+
+  test('has no rates where nothing was to be renewed', async () => {
+    await expect(
+      service.subscriptionSummary(
+        new Date('2023-04-01'),
+        new Date('2023-05-20'),
+        []
+      )
+    ).resolves.toMatchObject({ renewalRate: null, cancellationRate: null });
+  });
+
   test('is empty when the end is before the start, like the daily stats', async () => {
     const before = new Date('2023-01-05T08:00:00.000Z');
 
@@ -394,8 +488,8 @@ describe('DashboardSubscriptionService.subscriptionSummary', () => {
     ).resolves.toMatchObject({
       start: new Date('2023-01-10T00:00:00.000Z'),
       end: new Date('2023-01-09T23:59:59.999Z'),
-      activeAtStart: 10,
-      activeAtEnd: 10,
+      activeAtStart: 12,
+      activeAtEnd: 12,
       created: 0,
       replaced: 0,
       renewed: 0,
@@ -449,6 +543,104 @@ describe('DashboardSubscriptionService.subscriptionSummary', () => {
     findMany.mock.calls.forEach(([args]: any) => {
       expect(args.select).toBeDefined();
       expect(args.select).not.toHaveProperty('user');
+    });
+  });
+
+  describe('load on the database', () => {
+    const countQueriesAtOnce = () => {
+      let running = 0;
+      let peak = 0;
+
+      queries.forEach(query => {
+        const answer = query.getMockImplementation();
+
+        query.mockImplementation(async (args: unknown) => {
+          running++;
+          peak = Math.max(peak, running);
+          await nextTurn();
+          running--;
+          return answer?.(args);
+        });
+      });
+
+      return () => peak;
+    };
+
+    test('asks for the daily stats of a year with at most 63 queries at once', async () => {
+      const peak = countQueriesAtOnce();
+
+      const days = await service.dailySubscriptionStats(
+        new Date('2022-01-01'),
+        new Date('2022-12-31'),
+        []
+      );
+
+      expect(days).toHaveLength(365);
+      expect(peak()).toBeGreaterThan(1);
+      expect(peak()).toBeLessThanOrEqual(63);
+    });
+
+    test('asks for a summary of 36 months with at most 12 queries at once', async () => {
+      const peak = countQueriesAtOnce();
+
+      const summary = await service.subscriptionSummary(
+        new Date('2017-01-01'),
+        new Date('2019-12-31'),
+        []
+      );
+
+      expect(summary.byMonth).toHaveLength(36);
+      expect(peak()).toBeLessThanOrEqual(12);
+    });
+
+    test('refuses daily stats over more than 36 months before it asks the database', async () => {
+      await expect(
+        service.dailySubscriptionStats(
+          new Date('2014-01-01'),
+          new Date('2017-01-02'),
+          []
+        )
+      ).rejects.toThrow(
+        new BadRequestException(
+          'The range from start to end is longer than 36 months. Choose a shorter range, or split it into several calls.'
+        )
+      );
+
+      queries.forEach(query => expect(query).not.toHaveBeenCalled());
+    });
+
+    test('accepts daily stats over exactly 36 months', async () => {
+      vi.spyOn(service, 'generateDailyData').mockImplementation(
+        async day => ({ date: day.toISOString() }) as never
+      );
+
+      const days = await service.dailySubscriptionStats(
+        new Date('2010-01-01'),
+        new Date('2013-01-01'),
+        []
+      );
+
+      expect(days).toHaveLength(1097);
+      expect(days.at(-1)).toEqual({ date: '2013-01-01T23:59:59.999Z' });
+    });
+
+    test('returns every day as if it had been asked on its own', async () => {
+      const from = new Date('2023-02-20T08:00:00.000Z');
+      const to = new Date('2023-04-10T08:00:00.000Z');
+      const memberPlanIds = ['plan-a', 'plan-b'];
+
+      const days = await service.dailySubscriptionStats(from, to, [
+        'plan-b',
+        'plan-a',
+      ]);
+      const eachOnItsOwn = await Promise.all(
+        eachDayOfInterval({ start: from, end: to }).map(day =>
+          service.generateDailyData(endOfDay(day), memberPlanIds, from)
+        )
+      );
+
+      expect(days).toHaveLength(50);
+      expect(days).toEqual(eachOnItsOwn);
     });
   });
 });

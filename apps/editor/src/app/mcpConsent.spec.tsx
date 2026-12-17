@@ -8,7 +8,10 @@ import {
   McpAuthorizationRequestDocument,
 } from '@wepublish/editor/api';
 import { renderFormRoutes } from '@wepublish/form/editor/testing';
-import { SIGNED_IN_AS_SOMEONE_ELSE } from '@wepublish/permissions';
+import {
+  MCP_CLIENT_PAUSED,
+  SIGNED_IN_AS_SOMEONE_ELSE,
+} from '@wepublish/permissions';
 import { type AuthContextState, AuthContext } from '@wepublish/ui/editor';
 import type { GraphQLFormattedError } from 'graphql';
 import i18next from 'i18next';
@@ -681,6 +684,35 @@ describe('McpConsent', () => {
     expect(
       screen.queryByRole('button', { name: 'mcpConsent.allow' })
     ).not.toBeInTheDocument();
+  });
+
+  it('says in the language of the page that an administrator paused the application, instead of the English reason', async () => {
+    vi.spyOn(i18next, 't').mockImplementation(
+      ((key: string) => key) as typeof i18next.t
+    );
+
+    const { user } = renderConsent([
+      requestMock(),
+      requestMock(),
+      brokenApproveMock({
+        message: MCP_CLIENT_PAUSED,
+        extensions: { code: 'FORBIDDEN' },
+      }),
+    ]);
+
+    await screen.findByText('Open WebUI');
+    await user.click(risks());
+    await user.click(allow());
+
+    const alert = (await screen.findByText('mcpConsent.paused')).closest(
+      '[role=alert]'
+    );
+
+    expect(screen.queryByText(MCP_CLIENT_PAUSED)).not.toBeInTheDocument();
+    expect(screen.queryByText('errors.forbidden')).not.toBeInTheDocument();
+    await waitFor(() => expect(alert).toHaveFocus());
+    expect(leave).not.toHaveBeenCalled();
+    expect(allow()).toBeEnabled();
   });
 
   it('shows why the API refused, and stays', async () => {

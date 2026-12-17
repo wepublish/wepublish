@@ -1,7 +1,19 @@
-import { All, Controller, Get, Inject, Logger, Req, Res } from '@nestjs/common';
+import {
+  All,
+  Controller,
+  Get,
+  Inject,
+  Logger,
+  Optional,
+  Req,
+  Res,
+} from '@nestjs/common';
 import type { AuthInfo } from '@modelcontextprotocol/server';
 import type { NodeRequest, NodeResponse } from '@nestjs/platform-node';
 import { ChecksOwnToken, Public } from '@wepublish/authentication/api';
+import { createHash } from 'node:crypto';
+import { McpLoadLimits, readMcpLoadLimits } from '../load/limits';
+import { McpLoadService } from '../load/mcp-load.service';
 import { MCP_READ_SCOPE, McpConfig, mcpScopes } from '../mcp.config';
 import {
   MCP_CONFIG,
@@ -12,18 +24,21 @@ import {
   McpRateLimiter,
   rateLimitAddress,
   RETRY_AFTER_SECONDS,
+  SOON_RETRY_AFTER_SECONDS,
 } from '../rate-limit/mcp-rate-limiter';
 import { McpServerService } from './mcp-server.service';
 
 @Controller()
 export class McpController {
   private logger = new Logger('McpController');
+  private limits: McpLoadLimits = readMcpLoadLimits(process.env);
 
   constructor(
     @Inject(MCP_CONFIG) private config: McpConfig,
     private oauth: McpOAuthService,
     private server: McpServerService,
-    private limiter: McpRateLimiter
+    private limiter: McpRateLimiter,
+    @Optional() private load?: McpLoadService
   ) {}
 
   private get metadataUrl() {
@@ -63,6 +78,17 @@ export class McpController {
 
     const token = /^Bearer (\S+)$/i.exec(req.headers.authorization ?? '')?.[1];
     let caller: VerifiedToken | null;
+
+    if (
+      token &&
+      !(await this.limiter.allow(
+        `mcp-token:${createHash('sha256').update(token).digest('base64url')}`,
+        2 * this.config.rateLimitPerMinute,
+        { shared: false }
+      ))
+    ) {
+      return tooMany(res);
+    }
 
     try {
       caller = await this.oauth.verifyAccessToken(token);
@@ -110,7 +136,20 @@ export class McpController {
         this.config.rateLimitPerMinute
       ))
     ) {
+      this.load?.record(caller.clientId, 'refused');
+
       return tooMany(res);
+    }
+
+    for (const [key, perMinute] of [
+      [`mcp-client:${caller.clientId}`, this.limits.clientRateLimitPerMinute],
+      ['mcp-total', this.limits.totalRateLimitPerMinute],
+    ] as const) {
+      if (!(await this.limiter.allow(key, perMinute, { shared: false }))) {
+        this.load?.record(caller.clientId, 'refused');
+
+        return tooMany(res, SOON_RETRY_AFTER_SECONDS);
+      }
     }
 
     if (Array.isArray(req.body)) {
@@ -179,8 +218,8 @@ export class McpController {
   }
 }
 
-function tooMany(res: NodeResponse) {
-  res.setHeader('retry-after', RETRY_AFTER_SECONDS);
+function tooMany(res: NodeResponse, retryAfter = RETRY_AFTER_SECONDS) {
+  res.setHeader('retry-after', retryAfter);
   send(res, 429, { error: 'rate_limited' });
 }
 

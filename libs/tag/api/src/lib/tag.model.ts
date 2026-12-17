@@ -125,7 +125,10 @@ export class CreateTagInput extends PickType(
 ) {}
 
 @ArgsType()
-export class UpdateTagInput extends PartialType(CreateTagInput, ArgsType) {
+export class UpdateTagInput extends PartialType(CreateTagInput, {
+  decorator: ArgsType,
+  omitDefaultValues: true,
+}) {
   @Field()
   id!: string;
 }

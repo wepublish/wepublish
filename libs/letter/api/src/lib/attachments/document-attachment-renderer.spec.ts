@@ -134,6 +134,20 @@ describe('DocumentAttachmentRenderer', () => {
     expect(converted[0].text).toBe('Jane Doe, 2026');
   });
 
+  it('leaves out the QR code, which a Word document would show as code', async () => {
+    const { renderer, converted } = setup({
+      documents: [document('contract')],
+      files: { contract: docx('Scanne: {{purlQr}} oder {{purl}}') },
+    });
+
+    await renderer.render(['contract'], {
+      purl: 'https://example.ch/code/ABC',
+      purlQr: '<svg role="img"></svg>',
+    });
+
+    expect(converted[0].text).toBe('Scanne:  oder https://example.ch/code/ABC');
+  });
+
   it('renders nothing for no documents, without asking anyone', async () => {
     const { renderer, findMany, fetchMock } = setup();
 

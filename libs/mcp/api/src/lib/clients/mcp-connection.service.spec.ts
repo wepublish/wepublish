@@ -137,6 +137,22 @@ describe('McpConnectionService', () => {
     expect((await connections.list('ada')).map(({ id }) => id)).toEqual(['g1']);
   });
 
+  it('says since when an admin has paused the client of a connection', async () => {
+    const { connections, prisma } = await setup();
+    const paused = new Date('2026-12-17T10:00:00Z');
+    prisma.mcpClient.rows[0]['pausedAt'] = paused;
+
+    expect(
+      (await connections.list('ada')).map(({ id, clientPausedAt }) => [
+        id,
+        clientPausedAt,
+      ])
+    ).toEqual([
+      ['g3', null],
+      ['g1', paused],
+    ]);
+  });
+
   it('works while /mcp is switched off', async () => {
     const { prisma } = await setup();
 

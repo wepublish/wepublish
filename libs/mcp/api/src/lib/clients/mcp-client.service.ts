@@ -97,17 +97,24 @@ export class McpClientService {
     return this.prisma.mcpClient.findMany({ orderBy: { createdAt: 'desc' } });
   }
 
-  async update(
+  private change(
     id: string,
-    data: { enforcePrivacyMode: boolean }
+    data: { enforcePrivacyMode?: boolean; pausedAt?: null }
   ): Promise<McpClient> {
-    const client = await this.prisma.mcpClient
+    return this.prisma.mcpClient
       .update({ where: { id, revokedAt: null }, data })
       .catch(error => {
         throw error?.code === 'P2025' ?
             new NotFoundException(`MCP client with id ${id} not found`)
           : error;
       });
+  }
+
+  async update(
+    id: string,
+    data: { enforcePrivacyMode: boolean }
+  ): Promise<McpClient> {
+    const client = await this.change(id, data);
 
     if (client.enforcePrivacyMode) {
       await this.prisma.mcpOAuthArtifact.updateMany({
@@ -117,6 +124,45 @@ export class McpClientService {
     }
 
     return client;
+  }
+
+  async pause(id: string): Promise<McpClient> {
+    await this.prisma.mcpClient.updateMany({
+      where: { id, revokedAt: null, pausedAt: null },
+      data: { pausedAt: new Date() },
+    });
+
+    const client = await this.prisma.mcpClient.findFirst({
+      where: { id, revokedAt: null },
+    });
+
+    if (!client) {
+      throw new NotFoundException(`MCP client with id ${id} not found`);
+    }
+
+    return client;
+  }
+
+  resume(id: string): Promise<McpClient> {
+    return this.change(id, { pausedAt: null });
+  }
+
+  async pauseAll(): Promise<number> {
+    const { count } = await this.prisma.mcpClient.updateMany({
+      where: { revokedAt: null, pausedAt: null },
+      data: { pausedAt: new Date() },
+    });
+
+    return count;
+  }
+
+  async resumeAll(): Promise<number> {
+    const { count } = await this.prisma.mcpClient.updateMany({
+      where: { revokedAt: null, pausedAt: { not: null } },
+      data: { pausedAt: null },
+    });
+
+    return count;
   }
 
   /** Stops the client at once: its grants and tokens are deleted, not just left to expire. */

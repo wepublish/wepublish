@@ -206,6 +206,43 @@ describe('NewsletterCampaignService', () => {
     expect(prisma.newsletterCampaign.update).not.toHaveBeenCalled();
   });
 
+  it('keeps the stored document when an update brings only a title', async () => {
+    await service.update('campaign-1', 'Ausgabe 1b');
+
+    expect(prisma.newsletterCampaign.update).toHaveBeenCalledWith({
+      where: { id: 'campaign-1' },
+      data: { title: 'Ausgabe 1b' },
+    });
+    expect(
+      prisma.newsletterCampaign.update.mock.calls[0][0].data
+    ).not.toHaveProperty('document');
+  });
+
+  it('refuses to empty an issue through an update, before storing anything', async () => {
+    await expect(
+      service.update('campaign-1', 'Ausgabe 1b', { preheader: '', blocks: [] })
+    ).rejects.toThrow('Dokument.blocks ist leer');
+    expect(prisma.newsletterCampaign.update).not.toHaveBeenCalled();
+  });
+
+  it('refuses to create an issue from a document without blocks', async () => {
+    await expect(
+      service.create('Ausgabe 2', { preheader: '', blocks: [] })
+    ).rejects.toThrow('Dokument.blocks ist leer');
+    expect(prisma.newsletterCampaign.create).not.toHaveBeenCalled();
+  });
+
+  it('still duplicates an issue that was stored without blocks', async () => {
+    prisma.newsletterCampaign.findUnique.mockResolvedValue({
+      ...row,
+      document: { preheader: '', blocks: [] },
+    });
+
+    await service.duplicate('campaign-1');
+
+    expect(created().document.blocks).toEqual([]);
+  });
+
   it('keeps the title when an update brings none', async () => {
     await service.update('campaign-1', ' ', document);
 

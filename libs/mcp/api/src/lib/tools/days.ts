@@ -149,6 +149,63 @@ export function dayOf(
   return undefined;
 }
 
+const NOW = ['now', 'jetzt', 'sofort', 'maintenant'];
+const WITH_ZONE =
+  /^\d{4}-\d{2}-\d{2}[t ]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,6})?)?(?:z|[+-]\d{2}:?\d{2})$/;
+const CLOCK =
+  /^(\S.{0,38}?)(?:t|,?[ \t]+(?:(?:um|at|à)[ \t]+)?)(\d{1,2})(?:[:.h](\d{2}))?(?::\d{2}(?:\.\d{1,6})?)?(?:[ \t]*(am|pm|uhr|h))?$/;
+
+export function momentOf(
+  text: string,
+  now: Date,
+  timeZone: string
+): Date | undefined {
+  const value = text.trim().toLowerCase();
+
+  if (NOW.includes(value)) {
+    return now;
+  }
+
+  if (WITH_ZONE.test(value)) {
+    const date = new Date(value.toUpperCase().replace(' ', 'T'));
+
+    return isValid(date) ? date : undefined;
+  }
+
+  const [, dayPart, hours, minutes, suffix] = value.match(CLOCK) ?? [];
+  const day = dayPart && dayOf(dayPart, now, timeZone);
+  const isTwelveHours = suffix === 'am' || suffix === 'pm';
+  const hour =
+    isTwelveHours ?
+      (Number(hours) % 12) + (suffix === 'pm' ? 12 : 0)
+    : Number(hours);
+
+  if (
+    !day ||
+    day.first !== day.last ||
+    !(minutes || suffix) ||
+    (isTwelveHours && !(Number(hours) >= 1 && Number(hours) <= 12)) ||
+    hour > 23 ||
+    Number(minutes ?? 0) > 59
+  ) {
+    return undefined;
+  }
+
+  const clock = `${String(hour).padStart(2, '0')}:${minutes ?? '00'}`;
+  const moment = fromZonedTime(`${day.first}T${clock}:00`, timeZone);
+
+  if (
+    formatInTimeZone(moment, timeZone, 'yyyy-MM-dd HH:mm') !==
+    `${day.first} ${clock}`
+  ) {
+    throw new OperationRefused(
+      `There is no ${clock} on ${day.first}: the clock is put forward then. Ask the person which time they mean.`
+    );
+  }
+
+  return moment;
+}
+
 export function rangeOf(
   { from, to }: { from?: string; to?: string },
   now: Date,
@@ -200,3 +257,6 @@ export const localTime = (
   value ?
     formatInTimeZone(new Date(value), timeZone, "yyyy-MM-dd'T'HH:mmxxx")
   : undefined;
+
+export const clockTime = (value: Date, timeZone: string) =>
+  formatInTimeZone(value, timeZone, 'yyyy-MM-dd HH:mm');

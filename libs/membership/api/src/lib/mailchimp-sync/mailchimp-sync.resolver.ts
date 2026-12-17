@@ -13,6 +13,9 @@ import { MailchimpSyncService } from './mailchimp-sync.service';
 import { MailchimpAudienceWebhookService } from './mailchimp-audience-webhook.service';
 import { GraphQLJSONObject } from 'graphql-type-json';
 
+const CONFIG_ID_DESCRIPTION =
+  'Id of the Mailchimp sync config, a sync provider setting; set up in the editor it is "mailchimp-sync". An unknown id is refused.';
+
 @ObjectType({
   description:
     'The audience webhook the api registered at Mailchimp; the URL carries the secret.',
@@ -174,7 +177,7 @@ export class MailchimpSyncResolver {
       'Registers (or renews) the audience webhook at Mailchimp, so cleaned and unsubscribed members reach the email quality as they happen.',
   })
   async registerMailchimpAudienceWebhook(
-    @Args('id') id: string
+    @Args('id', { description: CONFIG_ID_DESCRIPTION }) id: string
   ): Promise<MailchimpAudienceWebhook> {
     return this.audienceWebhookService.register(id);
   }
@@ -186,7 +189,7 @@ export class MailchimpSyncResolver {
       'Fetches available Mailchimp lists/audiences for a sync config.',
   })
   async mailchimpLists(
-    @Args('configId') configId: string
+    @Args('configId', { description: CONFIG_ID_DESCRIPTION }) configId: string
   ): Promise<MailchimpList[]> {
     return this.mailchimpSyncService.getMailchimpLists(configId);
   }
@@ -197,7 +200,7 @@ export class MailchimpSyncResolver {
     description: 'Fetches available merge fields for a Mailchimp list.',
   })
   async mailchimpMergeFields(
-    @Args('configId') configId: string,
+    @Args('configId', { description: CONFIG_ID_DESCRIPTION }) configId: string,
     @Args('listId') listId: string
   ): Promise<MailchimpMergeField[]> {
     return this.mailchimpSyncService.getMailchimpMergeFields(configId, listId);
@@ -209,7 +212,7 @@ export class MailchimpSyncResolver {
     description: 'Fetches available interest groups for a Mailchimp list.',
   })
   async mailchimpInterestGroups(
-    @Args('configId') configId: string,
+    @Args('configId', { description: CONFIG_ID_DESCRIPTION }) configId: string,
     @Args('listId') listId: string
   ): Promise<MailchimpInterestGroup[]> {
     return this.mailchimpSyncService.getMailchimpInterestCategories(
@@ -222,21 +225,25 @@ export class MailchimpSyncResolver {
   @Query(returns => MailchimpSyncProgressType, {
     name: 'mailchimpSyncProgress',
     nullable: true,
-    description: 'Returns the current sync progress for a config.',
+    description:
+      'Progress of the last sync started with triggerMailchimpSync on this api instance; null if there was none since it started.',
   })
-  mailchimpSyncProgress(
-    @Args('configId') configId: string
-  ): MailchimpSyncProgressType | null {
+  async mailchimpSyncProgress(
+    @Args('configId', { description: CONFIG_ID_DESCRIPTION }) configId: string
+  ): Promise<MailchimpSyncProgressType | null> {
     return this.mailchimpSyncService.getSyncProgress(configId);
   }
 
   @Permissions(CanRunMailchimpSync)
   @Mutation(returns => Boolean, {
     name: 'triggerMailchimpSync',
-    description: 'Triggers a mailchimp sync in the background.',
+    description:
+      'Starts a Mailchimp sync of the config in the background and returns true at once; mailchimpSyncProgress shows how it goes. Refused when the config is switched off (enabled false) or a sync of it is already running.',
   })
-  triggerMailchimpSync(@Args('id') id: string): boolean {
-    this.mailchimpSyncService.startSyncInBackground(id);
+  async triggerMailchimpSync(
+    @Args('id', { description: CONFIG_ID_DESCRIPTION }) id: string
+  ): Promise<boolean> {
+    await this.mailchimpSyncService.startSyncInBackground(id);
     return true;
   }
 
@@ -244,10 +251,10 @@ export class MailchimpSyncResolver {
   @Mutation(returns => MailchimpSyncDryRunResult, {
     name: 'dryRunMailchimpSync',
     description:
-      'Simulates a mailchimp sync without making changes. Returns what would be updated.',
+      'Simulates a mailchimp sync without making changes. Returns what would be updated. Refused when the config is switched off (enabled false).',
   })
   async dryRunMailchimpSync(
-    @Args('id') id: string,
+    @Args('id', { description: CONFIG_ID_DESCRIPTION }) id: string,
     @Args('limit', { nullable: true, type: () => Int }) limit?: number
   ): Promise<MailchimpSyncDryRunResult> {
     const result = await this.mailchimpSyncService.executeSyncById(
@@ -271,7 +278,7 @@ export class MailchimpSyncResolver {
     description: 'Returns sync errors for a given config.',
   })
   async mailchimpSyncErrors(
-    @Args('configId') configId: string,
+    @Args('configId', { description: CONFIG_ID_DESCRIPTION }) configId: string,
     @Args('take', { nullable: true, type: () => Int }) take?: number,
     @Args('skip', { nullable: true, type: () => Int }) skip?: number
   ): Promise<MailchimpSyncErrorList> {
@@ -287,7 +294,12 @@ export class MailchimpSyncResolver {
     name: 'deleteMailchimpSyncError',
     description: 'Deletes a single sync error so the contact will be retried.',
   })
-  async deleteMailchimpSyncError(@Args('id') id: string): Promise<boolean> {
+  async deleteMailchimpSyncError(
+    @Args('id', {
+      description: 'Id of the sync error, from mailchimpSyncErrors.',
+    })
+    id: string
+  ): Promise<boolean> {
     await this.mailchimpSyncService.deleteSyncError(id);
     return true;
   }
@@ -299,7 +311,7 @@ export class MailchimpSyncResolver {
       'Deletes all sync errors for a config so all contacts will be retried.',
   })
   async deleteAllMailchimpSyncErrors(
-    @Args('configId') configId: string
+    @Args('configId', { description: CONFIG_ID_DESCRIPTION }) configId: string
   ): Promise<boolean> {
     await this.mailchimpSyncService.deleteAllSyncErrors(configId);
     return true;

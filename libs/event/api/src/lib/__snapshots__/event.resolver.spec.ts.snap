@@ -127,7 +127,6 @@ exports[`EventResolver > update 1`] = `
     {
       "id": "1234",
       "name": "Bar",
-      "status": "Scheduled",
     },
   ],
 ]

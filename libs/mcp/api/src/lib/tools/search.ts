@@ -2,8 +2,20 @@ import { CanGetArticle, CanGetPage, CanPreview } from '@wepublish/permissions';
 import { OperationRefused } from '../graphql/operation-guard';
 import { ContentTool, ToolContext, withoutEmpty } from './content-tool';
 import { DayRange, localTime, rangeOf } from './days';
-import { CONTENT_TYPES, ContentType, editorLink, websiteLink } from './links';
-import { findAuthor, findTag, FIND_AUTHOR, FIND_TAG } from './people-and-tags';
+import {
+  CONTENT_TYPES,
+  ContentType,
+  editorLink,
+  SEARCH_TYPES,
+  websiteLink,
+} from './links';
+import { findAuthors, findTag, FIND_AUTHOR, FIND_TAG } from './people-and-tags';
+import { SEARCH_IMAGES, searchImages } from './search-images';
+import {
+  FoundUnpublished,
+  SEARCH_UNPUBLISHED,
+  unpublishedSearch,
+} from './search-unpublished';
 
 const STATUSES = ['published', 'draft', 'scheduled'] as const;
 
@@ -22,6 +34,7 @@ export type Hit = {
   id: string;
   title: string;
   url: string;
+  status?: string;
   published_at?: string;
   saved_at?: string;
   starts_at?: string;
@@ -89,6 +102,7 @@ const ONE_KIND = 20;
 const ARTICLES_AMONG_ALL = 10;
 const OTHERS_AMONG_ALL = 3;
 const LEAD_LENGTH = 300;
+const UNPUBLISHED_BESIDES = 3;
 
 const SEARCH = /* GraphQL */ `
   query Search(
@@ -378,8 +392,50 @@ const hitsIn = (found: Found, live: boolean, context: ToolContext) => {
         text: `Tag for: ${type.toLowerCase()}`,
       })
     ),
-  } satisfies Record<ContentType, Hit[] | undefined>;
+  } satisfies Record<(typeof CONTENT_TYPES)[number], Hit[] | undefined>;
 };
+
+const unpublishedHit = (
+  { type, status, node }: FoundUnpublished,
+  context: ToolContext
+): Hit => {
+  const { title, lead, description, publishedAt, createdAt, authors } =
+    node.latest ?? {};
+
+  return withoutEmpty({
+    id: `${type}:${node.id}`,
+    title: title?.trim() || '(without title)',
+    url: editorLink(type, node.id, context),
+    status: node.published ? 'published' : status,
+    published_at: localTime(publishedAt, context.timeZone),
+    saved_at: publishedAt ? undefined : localTime(createdAt, context.timeZone),
+    hidden: node.hidden,
+    authors: authors?.map(({ author }) => author.name).join(', '),
+    text: shortened(lead ?? description),
+  });
+};
+
+const aboutUnpublished = (found: FoundUnpublished[], start: string) =>
+  [
+    start,
+    found.some(({ node }) => !node.published) &&
+      'Those with status draft or scheduled are not published yet: readers do not see them.',
+    found.some(({ node }) => node.published) &&
+      'Those with status published are online; only their newer draft, which readers do not see yet, has the words.',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+const besides = (found: FoundUnpublished[]) =>
+  `Not published yet: ${found
+    .slice(0, UNPUBLISHED_BESIDES)
+    .map(
+      ({ type, status, node }) =>
+        `"${node.latest?.title?.trim() || '(without title)'}" (${type}:${node.id})${status === 'scheduled' ? ', scheduled' : ''}`
+    )
+    .join(
+      '; '
+    )}${found.length > UNPUBLISHED_BESIDES ? ` and ${found.length - UNPUBLISHED_BESIDES} more: search with status: draft` : ''}.`;
 
 const totalsIn = (found: Found) =>
   Object.fromEntries(
@@ -410,6 +466,41 @@ const anyWord = (query: string) => {
     : undefined;
 };
 
+const onlyExcludes = (query: string) => {
+  const groups: { words: number; wanted: boolean }[] = [
+    { words: 0, wanted: false },
+  ];
+  let negated = false;
+
+  for (const token of query.match(/"[^"]*"?|[^\s"]+/g) ?? []) {
+    const group = groups[groups.length - 1];
+
+    if (/^or$/i.test(token) && group.words) {
+      groups.push({ words: 0, wanted: false });
+      negated = false;
+      continue;
+    }
+
+    const [, dashes, rest] = /^(-*)([\s\S]*)$/.exec(token) ?? [];
+
+    if (dashes && !rest) {
+      negated = true;
+      continue;
+    }
+
+    if (/[\p{L}\p{N}]/u.test(rest)) {
+      group.words++;
+      group.wanted ||= !negated && !dashes;
+    }
+
+    negated = false;
+  }
+
+  const used = groups.filter(({ words }) => words);
+
+  return used.length > 0 && used.some(({ wanted }) => !wanted);
+};
+
 async function run(
   input: SearchInput,
   context: ToolContext
@@ -419,8 +510,19 @@ async function run(
   const query = input.query.trim();
   const live = status === 'published';
   const kinds = kindsOf(input);
+
+  if (input.type === 'image') {
+    return (await searchImages(input, context)) as SearchOutput;
+  }
+
   const has = (type: ContentType) => kinds.includes(type);
   const range = rangeOf(input, now, timeZone);
+
+  if (live && (has('article') || has('page')) && onlyExcludes(query)) {
+    throw new OperationRefused(
+      'A word with - in front only leaves out texts that have it, and the search needs a word that must be in the text, on each side of "or" too. Add a word that must be in the text, e.g. "Gemeinderat -Budget", and search again.'
+    );
+  }
 
   if (
     !live &&
@@ -431,10 +533,9 @@ async function run(
     );
   }
 
-  const authors =
-    input.author?.trim() ?
-      [await findAuthor(input.author, context)]
-    : undefined;
+  const byAuthor =
+    input.author?.trim() ? await findAuthors(input.author, context) : undefined;
+  const authors = byAuthor?.ids;
   const tags =
     input.tag?.trim() ?
       [await findTag(input.tag, kinds[0], context)]
@@ -442,6 +543,19 @@ async function run(
 
   const take = kinds.length > 1 ? ARTICLES_AMONG_ALL : ONE_KIND;
   const takeOthers = kinds.length > 1 ? OTHERS_AMONG_ALL : ONE_KIND;
+  const afterMixed = !input.type && kindsOf({ ...input, page: 1 }).length > 1;
+  const skip =
+    afterMixed && page > 1 ?
+      ARTICLES_AMONG_ALL + (page - 2) * ONE_KIND
+    : (page - 1) * ONE_KIND;
+  const again = (changes: Partial<SearchInput>) => {
+    const { query, ...others } = input;
+
+    return JSON.stringify({
+      query,
+      ...withoutEmpty({ ...others, ...changes }),
+    });
+  };
   const pagesByPhrase =
     live && !!query && !tags && !range.from && !range.before;
   const state = {
@@ -464,7 +578,7 @@ async function run(
       live,
       take,
       takeOthers,
-      skip: (page - 1) * ONE_KIND,
+      skip,
       withArticles: has('article'),
       articleFilter: {
         ...articleFilter,
@@ -523,7 +637,7 @@ async function run(
 
   let found = await find(query);
   let isWidened = false;
-  const notes: string[] = [];
+  const notes: string[] = byAuthor?.note ? [byAuthor.note] : [];
 
   if (
     query &&
@@ -549,19 +663,29 @@ async function run(
       ).values(),
     ];
 
+    const inTitles = titled.articles?.totalCount ?? 0;
+
     if (tagged?.totalCount) {
       notes.push(
         `${tagged.totalCount} article${tagged.totalCount === 1 ? ' has' : 's have'} the tag "${tag?.tag?.trim()}": for only these search with tag: "${tag?.tag?.trim()}".`
       );
     }
 
+    if (inTitles > take) {
+      notes.push(
+        `${inTitles} articles have "${title}" in the title, not all are listed. Narrow it down with from and to.`
+      );
+    } else if (nodes.length > take && !tagged?.totalCount) {
+      notes.push(
+        'More articles fit than are listed. Narrow it down with from and to.'
+      );
+    }
+
     isWidened = true;
     found.articles = {
       totalCount: Math.max(
-        nodes.length,
         found.articles.totalCount,
-        titled.articles?.totalCount ?? 0,
-        tagged?.totalCount ?? 0
+        Math.min(nodes.length, take)
       ),
       nodes: nodes.slice(0, take),
     };
@@ -571,6 +695,70 @@ async function run(
     Object.values(hitsIn(found, live, context)).flatMap(list => list ?? []);
   let hits = listed();
   const loose = live && (has('article') || has('page')) && anyWord(query);
+  const firstKinds = page > 1 ? kindsOf({ ...input, page: 1 }) : kinds;
+  const draftsAtOnce = firstKinds.length > 1 ? ARTICLES_AMONG_ALL : ONE_KIND;
+  const unpublished =
+    (
+      !range.from &&
+      !range.before &&
+      (page === 1 ?
+        live || !hits.length
+      : !Object.values(totalsIn(found)).some(Boolean))
+    ) ?
+      unpublishedSearch(
+        query,
+        {
+          articles: firstKinds.includes('article'),
+          pages: firstKinds.includes('page'),
+          ...(status !== 'published' && { status }),
+          filter: {
+            ...(authors && { authors }),
+            ...(tags && { tags }),
+          },
+        },
+        context
+      )
+    : undefined;
+  const fitting = (await unpublished?.withAllWords()) ?? [];
+  const listUnpublished = (found: FoundUnpublished[]) =>
+    found.map(node => unpublishedHit(node, context));
+
+  if (hits.length) {
+    const others = fitting.filter(({ node }) => !node.published);
+
+    if (others.length) {
+      notes.push(besides(others));
+    }
+  } else if (fitting.length) {
+    const shown = fitting.slice((page - 1) * draftsAtOnce, page * draftsAtOnce);
+    const last = Math.ceil(fitting.length / draftsAtOnce);
+
+    return withoutEmpty({
+      results: listUnpublished(shown),
+      total: Object.fromEntries(
+        (['article', 'page'] as const)
+          .map(type => [type, fitting.filter(hit => hit.type === type).length])
+          .filter(([, count]) => count)
+      ),
+      note: [
+        shown.length > 0 && byAuthor?.note,
+        !shown.length &&
+          `Page ${page} is past the end: all ${fitting.length} are on ${last > 1 ? `pages 1 to ${last}` : 'page 1'}. Do not search further.`,
+        shown.length > 0 &&
+          (live || shown.some(({ node }) => node.published)) &&
+          aboutUnpublished(
+            shown,
+            live ? 'Nothing published has these words.' : ''
+          ),
+        unpublished?.full() && `At least ${fitting.length} fit, perhaps more.`,
+      ]
+        .filter(Boolean)
+        .join(' '),
+      next:
+        fitting.length > page * draftsAtOnce &&
+        `There are more: call search with ${again({ page: page + 1 })}.`,
+    }) as SearchOutput;
+  }
 
   if (
     !hits.length &&
@@ -589,28 +777,59 @@ async function run(
     notes.push('The next one first.');
   }
 
-  const total = totalsIn(found);
-  const note =
-    hits.length ?
-      notes.join(' ')
-    : `Nothing found. Try fewer or other words${input.type ? ' or leave out `type`' : ''}${live ? '' : '; drafts are found by words of their title only'}.`;
+  if (!hits.length && page === 1) {
+    const similar = (await unpublished?.withSomeWords()) ?? [];
 
-  const more =
+    if (similar.length) {
+      const shown = similar.slice(0, Math.min(take, ARTICLES_AMONG_ALL));
+
+      return {
+        results: listUnpublished(shown),
+        total: {},
+        note: [
+          byAuthor?.note,
+          aboutUnpublished(
+            shown,
+            'Nothing has all of the words. These have some of the words.'
+          ),
+        ]
+          .filter(Boolean)
+          .join(' '),
+      };
+    }
+  }
+
+  const total = totalsIn(found);
+  const all = kinds.length === 1 ? (total[kinds[0]] ?? 0) : 0;
+  const pages =
+    afterMixed && all > ARTICLES_AMONG_ALL ?
+      1 + Math.ceil((all - ARTICLES_AMONG_ALL) / ONE_KIND)
+    : Math.max(1, Math.ceil(all / ONE_KIND));
+  const note =
+    hits.length ? notes.join(' ')
+    : page > 1 ?
+      `Page ${page} is past the end${all ? `: all ${all} are on ${pages === 1 ? 'page 1' : `pages 1 to ${pages}`}` : ''}. Do not search further.`
+    : `Nothing found${unpublished ? ', not among the drafts either' : ''}. Templates, articles that partner media offer, events of other agendas to take over and what is new in We.Publish itself are not in search: find them with get_schema (search: "template", "peer", "agenda import", "changelog"). Otherwise try once more with one other word${input.type ? ' or without `type`' : ''}; if that finds nothing either, tell the person instead of searching on.`;
+  const withMore = kinds.filter(type =>
     kinds.length === 1 ?
-      !isWidened && (total[kinds[0]] ?? 0) > page * ONE_KIND
-    : kinds.some(
-        type => (total[type] ?? 0) > (type === 'article' ? take : takeOthers)
-      );
+      !isWidened && all > skip + hits.length
+    : (total[type] ?? 0) > (type === 'article' ? take : takeOthers)
+  );
 
   return withoutEmpty({
     results: hits,
     total,
     note,
     next:
-      !more ? undefined
-      : kinds.length === 1 ?
-        `There are more: search again with page: ${page + 1}.`
-      : 'There are more of one kind: search again with type (article, page, event, author or tag).',
+      kinds.length === 1 ?
+        withMore.length > 0 &&
+        `There are more: call search with ${again({ page: page + 1 })}.`
+      : withMore
+          .map(
+            type =>
+              `More ${type}s: call search with ${again(type === 'article' ? { page: 2 } : { type })}.`
+          )
+          .join(' '),
   }) as SearchOutput;
 }
 
@@ -618,7 +837,7 @@ export const search: ContentTool<SearchInput, SearchOutput> = {
   name: 'search',
   title: 'Search articles and other content',
   description:
-    'Finds articles, pages, events, authors and tags of this news site, newest first. An empty `query` lists the newest articles, with type: event the next events. Each result has the total number of hits, so it also answers "how many articles". Read a result in full with fetch.',
+    'Finds articles, pages, events, authors and tags of this news site, newest first, and with type: image the images of its library. An empty `query` lists the newest articles, with type: event the next events. Each result has the total number of hits, so it also answers "how many articles". Read a result in full with fetch.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -630,13 +849,15 @@ export const search: ContentTool<SearchInput, SearchOutput> = {
       },
       type: {
         type: 'string',
-        enum: [...CONTENT_TYPES],
-        description: 'Only this kind of content. Left out: all kinds.',
+        enum: [...SEARCH_TYPES],
+        description:
+          'Only this kind of content; image: the library of images. Left out: all kinds except images.',
       },
       author: {
         type: 'string',
         maxLength: 200,
-        description: 'Only articles by this author: the name.',
+        description:
+          'Only articles by this author: the name, or author:<id> for exactly one. A name that several authors share finds the articles of all of them.',
       },
       tag: {
         type: 'string',
@@ -658,7 +879,7 @@ export const search: ContentTool<SearchInput, SearchOutput> = {
         type: 'string',
         enum: [...STATUSES],
         description:
-          'Left out: only what is published. draft: unpublished work, found by words of the title only.',
+          'Left out: what is published, and drafts only if nothing published fits. draft: unpublished work; scheduled: planned for later.',
       },
       page: {
         type: 'integer',
@@ -681,6 +902,7 @@ export const search: ContentTool<SearchInput, SearchOutput> = {
             id: { type: 'string', description: 'For fetch.' },
             title: { type: 'string' },
             url: { type: 'string' },
+            status: { type: 'string' },
             published_at: { type: 'string' },
             saved_at: { type: 'string' },
             starts_at: { type: 'string' },
@@ -698,6 +920,13 @@ export const search: ContentTool<SearchInput, SearchOutput> = {
     },
     required: ['results'],
   },
-  documents: [SEARCH, WIDER, FIND_AUTHOR, FIND_TAG],
+  documents: [
+    SEARCH,
+    WIDER,
+    SEARCH_IMAGES,
+    SEARCH_UNPUBLISHED,
+    FIND_AUTHOR,
+    FIND_TAG,
+  ],
   run,
 };

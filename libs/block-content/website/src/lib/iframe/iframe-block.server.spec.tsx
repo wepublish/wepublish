@@ -9,7 +9,7 @@ const renderOnServer = (styleCustom: string) =>
   renderToString(<IFrameBlock {...mockIFrameBlock({ styleCustom })} />);
 
 const withoutStyleElements = (html: string) =>
-  html.replace(/<style[\s\S]*?<\/style[^>]*>/gi, '');
+  html.split(/<style[\s\S]*?<\/style[^>]*>/i).join('');
 
 describe('IFrameBlock on the server', () => {
   it.each([
@@ -45,6 +45,16 @@ describe('IFrameBlock on the server', () => {
   ])('keeps the range query %s', query => {
     expect(renderOnServer(`@media ${query} { height: 200px; }`)).toContain(
       `@media ${query}{`
+    );
+  });
+
+  it('keeps a picture drawn in the style', () => {
+    const html = renderOnServer(
+      `background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg'><rect/></svg>")`
+    );
+
+    expect(html).toContain(
+      `url("data:image/svg+xml;utf8,\\3c svg xmlns='http://www.w3.org/2000/svg'>\\3c rect/>\\3c /svg>")`
     );
   });
 });

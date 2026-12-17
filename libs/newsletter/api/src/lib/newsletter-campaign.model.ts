@@ -8,7 +8,9 @@ import {
 import { NewsletterCampaignStatus } from '@prisma/client';
 import { Image } from '@wepublish/image/api';
 import type { NewsletterDocument } from '@wepublish/newsletter/email';
+import { CLIP_LIMIT_BYTES, CLIP_WARN_RATIO } from '@wepublish/newsletter/email';
 import { GraphQLJSONObject } from 'graphql-type-json';
+import { NEWSLETTER_DOCUMENT_FORMAT } from './document-format';
 
 registerEnumType(NewsletterCampaignStatus, {
   name: 'NewsletterCampaignStatus',
@@ -34,10 +36,12 @@ export class NewsletterCampaign {
   @Field()
   title!: string;
 
-  @Field(() => GraphQLJSONObject)
+  @Field(() => GraphQLJSONObject, {
+    description: `The issue's content.\n${NEWSLETTER_DOCUMENT_FORMAT}`,
+  })
   document!: NewsletterDocument;
 
-  @Field(() => Int)
+  @Field(() => Int, { description: 'Number of blocks in document.' })
   blockCount!: number;
 
   @Field(() => NewsletterCampaignStatus)
@@ -49,19 +53,31 @@ export class NewsletterCampaign {
   })
   mailchimpCampaignId?: string;
 
-  @Field(() => Int, { nullable: true })
+  @Field(() => Int, {
+    nullable: true,
+    description:
+      "Mailchimp's numeric id of the draft, used in links into the Mailchimp admin. Null until publishNewsletterCampaign has run.",
+  })
   mailchimpCampaignWebId?: number;
 
-  @Field({ nullable: true })
+  @Field({
+    nullable: true,
+    description:
+      'Link to edit the draft in the Mailchimp admin. Null until publishNewsletterCampaign has run, or when no Mailchimp integration is set up.',
+  })
   mailchimpEditUrl?: string;
 
   @Field(() => [Image])
   images!: Image[];
 }
 
+const CLIP_WARN_BYTES = Math.ceil(CLIP_LIMIT_BYTES * CLIP_WARN_RATIO);
+
 @ObjectType()
 export class NewsletterReport {
-  @Field(() => Int, { description: 'Size of the finished HTML.' })
+  @Field(() => Int, {
+    description: `Size of the finished HTML in bytes (UTF-8). Gmail clips a mail over ${CLIP_LIMIT_BYTES / 1024} KB (${CLIP_LIMIT_BYTES} bytes) and cuts off its end, the footer with the unsubscribe link; the editor warns from ${CLIP_WARN_RATIO * 100} % (${CLIP_WARN_BYTES} bytes), because Mailchimp makes the sent mail larger.`,
+  })
   bytes!: number;
 
   @Field(() => [String], {
@@ -95,7 +111,10 @@ export class NewsletterPublishResult {
   @Field(() => MailchimpDraft)
   campaign!: MailchimpDraft;
 
-  @Field()
+  @Field({
+    description:
+      'True when this publish made a new Mailchimp draft (the first time, or when the old draft was deleted or already sent); false when it updated the existing draft.',
+  })
   created!: boolean;
 
   @Field(() => NewsletterReport)
@@ -140,10 +159,16 @@ export class NewsletterMergeFields {
 
 @ArgsType()
 export class CreateNewsletterCampaignArgs {
-  @Field()
+  @Field({
+    description:
+      'The issue title, also the subject line in Mailchimp. A blank title is refused.',
+  })
   title!: string;
 
-  @Field(() => GraphQLJSONObject, { nullable: true })
+  @Field(() => GraphQLJSONObject, {
+    nullable: true,
+    description: `Optional. Left out: the template, i.e. the title as heading, one "Lorem ipsum" placeholder paragraph and the footer block. A document without blocks is refused.\n${NEWSLETTER_DOCUMENT_FORMAT}`,
+  })
   document?: Record<string, unknown>;
 }
 
@@ -152,11 +177,15 @@ export class UpdateNewsletterCampaignArgs {
   @Field()
   id!: string;
 
-  @Field({ nullable: true })
+  @Field({
+    nullable: true,
+    description: 'New title. Left out or blank: the stored title stays.',
+  })
   title?: string;
 
   @Field(() => GraphQLJSONObject, {
-    description: 'The whole document; it replaces the stored one.',
+    nullable: true,
+    description: `Optional. The whole new document: it replaces the stored one and blocks are not merged, so read the document first and send it back complete. Left out: the stored document stays, e.g. to only rename. A document without blocks is refused.\n${NEWSLETTER_DOCUMENT_FORMAT}`,
   })
-  document!: Record<string, unknown>;
+  document?: Record<string, unknown>;
 }

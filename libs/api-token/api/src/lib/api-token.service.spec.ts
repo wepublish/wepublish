@@ -608,19 +608,21 @@ describe('sorting the key list', () => {
     ).toEqual([
       { revokedAt: { sort: 'asc', nulls: 'first' } },
       { expiresAt: 'desc' },
+      { id: 'asc' },
     ]);
     expect(
       createApiTokenOrder(ApiTokenSort.Status, SortOrder.Descending)
     ).toEqual([
       { revokedAt: { sort: 'desc', nulls: 'last' } },
       { expiresAt: 'asc' },
+      { id: 'desc' },
     ]);
   });
 
   it('sorts by the expiry date', () => {
     expect(
       createApiTokenOrder(ApiTokenSort.ExpiresAt, SortOrder.Ascending)
-    ).toEqual({ expiresAt: 'asc' });
+    ).toEqual([{ expiresAt: 'asc' }, { id: 'asc' }]);
   });
 
   it('sorts by the owner‘s name, then first name', () => {
@@ -629,6 +631,7 @@ describe('sorting the key list', () => {
     ).toEqual([
       { createdBy: { name: 'desc' } },
       { createdBy: { firstName: 'desc' } },
+      { id: 'desc' },
     ]);
   });
 

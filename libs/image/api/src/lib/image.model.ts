@@ -108,6 +108,13 @@ export class ImageFilter {
   })
   title?: string;
 
+  @Field({
+    nullable: true,
+    description:
+      'Words; each has to be in the title, the file name, the description or the source, case-insensitive, or be a whole tag, as written, in lower case, capitalized or in capitals. Only the first 10 words count.',
+  })
+  text?: string;
+
   @Field(() => [String], {
     nullable: true,
     description:
@@ -205,9 +212,28 @@ export class UploadImageInput extends PickType(
 }
 
 @ArgsType()
+export class UploadImageFromUrlInput extends OmitType(
+  UploadImageInput,
+  ['file', 'filename', 'tags'] as const,
+  ArgsType
+) {
+  @Field({
+    description:
+      'A public https link to the image file itself: JPEG, PNG, WebP, GIF or AVIF, at most 20 MB.',
+  })
+  url!: string;
+
+  @Field(() => [String], {
+    defaultValue: [],
+    description: 'Free words, not the ids of Tag.',
+  })
+  tags!: string[];
+}
+
+@ArgsType()
 export class UpdateImageInput extends PartialType(
   OmitType(UploadImageInput, ['file'] as const),
-  ArgsType
+  { decorator: ArgsType, omitDefaultValues: true }
 ) {
   @Field()
   id!: string;

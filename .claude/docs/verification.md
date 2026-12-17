@@ -85,7 +85,11 @@ everything, logs what `nx affected` would have picked, and warns if a failing
 project was outside that set. `.nxignore` hides `image/api`,
 `block-content/api`, `testing` and `mocks/website` from Nx, so `nx affected` never
 selects their dependents; the always-on `api-example` build is what catches
-breakage in the API ones. Their own tests run outside Nx: shard 1 of
+breakage in the API ones. It also hides `apps/api-example/schema-v2.graphql`:
+when a PR changes it, the script adds every project with a spec that spells out
+that path (today `mcp-api`) and names them in the step summary. Locally,
+`nx affected` never picks `mcp-api` for a schema change: run
+`pnpm nx test mcp-api` after regenerating it. Their own tests run outside Nx: shard 1 of
 `test.yml` calls Vitest on `libs/image/api`, `libs/block-content/api`
 and `libs/mocks/website` on every PR and every `master` push, and
 `codecov-upload.sh` falls back to the

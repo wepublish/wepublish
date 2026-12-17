@@ -50,9 +50,26 @@ ends the earlier one with its tokens, so a lower level really is lower. Two
 devices that should stay connected side by side need a client each.
 
 **Ending a connection**: everyone sees their own under *AI connections* in the
-editor (`/mcp-connections`) and can end them there. With
+editor (`/mcp-connections`, in the menu only while `/mcp` runs: `mcpEnabled`)
+and can end them there. With
 `CAN_MANAGE_MCP_CLIENTS`, *Settings → MCP clients* lists the connections of
 everyone. Ending takes effect with the next request and is in the audit log.
+
+**Pausing a client**: when an application causes problems, an admin pauses its
+client in *Settings → MCP clients*, or every active client at once
+(`pauseMcpClient`, `pauseAllMcpClients`, `resumeMcpClient`,
+`resumeAllMcpClients`, with
+`CAN_MANAGE_MCP_CLIENTS`). From the next request on, no tool and no GraphQL
+runs for any of its connections: every tool call answers with an error text
+(`isError`) saying that an administrator of the site paused the application and
+nothing was done. `initialize`, `tools/list` and refreshing tokens go on
+working, and nothing is `401` or `403`, so clients keep their tokens: after
+resuming, everything works again without signing in. A new connection is
+refused while it is paused, on a page that says why; one already on the consent
+page is told there, in the person's language (`approveMcpAuthorization` refuses
+with `MCP_CLIENT_PAUSED`). People see it under *AI connections*. *Resume all*
+(`resumeAllMcpClients`) brings every paused client back at once. Revoking
+instead ends the connections for good.
 
 ## Privacy mode
 
@@ -101,23 +118,31 @@ mutation that the privacy mode would show, until somebody has looked at it, and
 
 ## Tools
 
-The first four are made for the questions an editorial team asks all day, and
-for small models: few arguments, short answers, no GraphQL.
+All but the last three are made for the questions an editorial team asks all
+day, and for small models: few arguments, short answers, no GraphQL.
 
 | Tool | Level | What it does |
 | --- | --- | --- |
-| `search` | read | Finds articles, pages, events, authors and tags by words, author, tag, date and status. Without words, the newest. Says how many there are. |
+| `search` | read | Finds articles, pages, events, authors, tags and images by words, author, tag, date and status. Without words, the newest. Says how many there are. Finds unpublished ones too, marked with `status`; one that is online but only its newer draft matches stays `published`. |
 | `fetch` | read | Reads one of them in full as Markdown, by its ID or a pasted link of the website or the editor. Blocks without text are lines such as `[[block 3: image – …]]`; what the teasers of a page show is in `metadata.teasers`. Long texts come in parts. |
-| `statistics` | read | Subscriptions, revenue (per currency) and articles in a time range, by month and plan, at most 36 months. |
-| `save_draft` | write | Creates an article or a page, or changes the title, lead, authors, single passages (`edits`) or the whole text, always as a draft. Never publishes. |
+| `statistics` | read | Subscriptions, revenue (per currency) and articles in a time range, by month and plan, at most 36 months. Renewal and cancellation rate, and with `to` in the future the renewals that are due and the subscriptions that will end (`upcoming.ending`, already cancelled ones included and counted in `upcoming.cancelled`), are those of the Audience dashboard (`subscriptionSummary`); past figures then stop today. Answers are kept for a minute for the same question and permissions. |
+| `comments` | read | Comments waiting for approval, or all of one article or page. Plain text, without names. |
+| `save_draft` | write | Creates an article or a page, or changes the title, lead, teaser image, authors, single passages (`edits`) or the whole text, always as a draft. Images from the library (`![caption](image:…)`), quotes (`> …` and `— name`) and video links on lines of their own become blocks; an edit can remove a whole `[[block …]]` line. Tags are added, and visible at once. Never publishes. |
+| `publish`, `unpublish` | write | Publish the newest draft now or at a local time, move a planned time, or take it offline (a planned version too only with `all`). |
+| `moderate_comments` | write | Approves comments or rejects them with a reason. |
+| `upload_image` | write | Loads an image from a public https link into the library (`uploadImageFromUrl`). |
+| `design` | read | Colours, fonts and logo of the website, with links to change them in the editor. |
+| `change_design` | dangerous | Changes colours (hex or "default"), fonts of the website or the logo; a Google font that is not on the website yet is added as Google spells it, with regular and bold where it has them; a name Google does not have is refused with similar ones. Only what is sent; lighter and darker shades are worked out. Takes effect on the live site at once. |
 | `get_schema` | read | `search` finds operations by words, also German and French ones, with the best match in full, `fields` shows their arguments and result types, `types` further types. Mutations only with `mcp:write`, no denied fields; if the better match is one this connection may not use, it is named with the reason. |
 | `graphql_query` | read | Runs exactly one `query`. |
-| `graphql_mutate` | write | Runs exactly one `mutation`. |
+| `graphql_mutate` | write | Runs exactly one `mutation`. At the dangerous level, `createMailSendJob`, `resumeMailSendJob` and several `sendMailTemplateToUser` in one call run only with `confirm` equal to the number of recipients the server counts; without it nothing is sent and the answer gives the number. |
 
-Reading tools carry `readOnlyHint`, `graphql_mutate` also `destructiveHint`.
+Reading tools carry `readOnlyHint`; `graphql_mutate`, `publish`, `unpublish`,
+`moderate_comments` and `change_design` also `destructiveHint`, `upload_image`
+`openWorldHint`.
 `search` and `fetch` have the names, arguments and answers ChatGPT expects of a
-source for its company knowledge and deep research. Every tool answers with one JSON text; the first
-four also as `structuredContent`, with an `outputSchema`.
+source for its company knowledge and deep research. Every tool answers with one JSON text; all
+but `get_schema`, `graphql_query` and `graphql_mutate` also as `structuredContent`, with an `outputSchema`.
 
 The server's `instructions` are written for each connection: today's date, which
 tool for what, what the person may do, the level, the privacy mode and the links
@@ -137,12 +162,16 @@ to the editor. Open WebUI passes them on to the model.
 **Audit log.** A mutation through `/mcp` leaves the entry
 `mcp:<names of the mutations that ran>` with entity `mcp`, and beside it the
 usual one of each mutation (e.g. `patchArticle`, with its record) if it needs a
-permission. What a reader may do too, such as `cancelUserSubscription` or
-`addUserComment`, leaves only the first. `save_draft` counts as the mutation it
+permission. What a reader may do too, such as `cancelUserSubscription`, leaves
+only the first. What only a reader does (voting, liking, rating or writing
+comments as a reader) is never offered: an AI must not do it in the person's
+name. `save_draft` counts as the mutation it
 runs. Every entry carries the person, the session `mcp:<grant>`, the client's
 name in `tokenName`, the time and whether it worked; the editor shows them as
 «<person> via MCP «<client>»». A new connection is in the log as
-`mcp:connect:<level>` with the client ID, ending one as `endMcpConnection`. Never
+`mcp:connect:<level>` with the client ID, ending one as `endMcpConnection`,
+pausing and resuming clients as `pauseMcpClient`, `pauseAllMcpClients`,
+`resumeMcpClient` and `resumeAllMcpClients`. Never
 logged: the payload, reads (as in the editor), and calls refused before they
 ran, which are only in the server log.
 
@@ -164,12 +193,46 @@ part of a draft and change on the live site at once.
 variables below), 20 fields at the top level, 2000 tokens and the same field
 name at most 200 times. At most 4
 operations run at once per person and 10 per process; more wait for up to
-`MCP_TIMEOUT_MS` and are then refused. An answer that is too long stays valid JSON:
-lists and then texts are shortened, and the field `truncated` says what is missing
-and how to go on. These limits on size do not apply to what the first four tools
-ask themselves. A Markdown text gets one second to be converted, an edit half a
-second to be found: a text made to take long is refused instead of stopping the
-API.
+`MCP_TIMEOUT_MS` and are then refused. An answer that is too long stays valid JSON,
+and the field `truncated` says what is missing and how to go on. For
+`graphql_query`, lists are shortened first and then texts; the hint names the
+field whose `skip` pages the list, or a query that pages the same kind instead.
+Tools shorten long texts first, and a `fetch` answer that was cut never carries
+`revision`; one that cannot be shortened enough is an error that says to ask
+for less. `get_schema` describes only what
+fits and names the rest. `take` is at most 100, and a negative `skip` or `take`
+is refused. These limits on size do not apply to what the other tools
+ask themselves. `fetch` and `save_draft` get one second per call for converting
+Markdown and finding edits together (an edit at most half of it, a stored
+paragraph a quarter): a text made to take long is refused instead of stopping
+the API, and a stored paragraph that takes too long is shown as its own
+`[[block …]]` line. Each process keeps the Markdown of the 20 long texts it
+converted last, so further parts of a `fetch` cost almost nothing.
+
+**Load.** Every tool call, `get_schema` included, passes a gate
+(`MCP_MAX_RUNNING_TOOLS`, `MCP_MAX_RUNNING_TOOLS_PER_USER`): more wait up to 10
+seconds and are then refused with an answer saying that nothing was done. One
+tool call may look up at most 100 things (changes do not count, so a tool never
+stops between two of its changes). When the application hangs up, the tool
+stops before its next lookup or change. Besides the limit per person there are
+budgets per application and in total (`MCP_CLIENT_RATE_LIMIT_PER_MINUTE`,
+`MCP_TOTAL_RATE_LIMIT_PER_MINUTE`). The dashboard queries that load every row
+or day of their range (`dailySubscriptionStats`, `revenue`, `expectedRevenue`,
+`newSubscribers`, `newDeactivations`, `renewingSubscribers`,
+`activeSubscribers`) are never available over MCP; `subscriptionSummary` and
+`revenueSummary` answer the same questions. Fields that start many database
+queries count more in the complexity (see `MCP_MAX_COMPLEXITY`). A full-text
+search needs a word that must be in the text: one of only `-` words or stop
+words finds nothing, on the website too. `peerArticles` waits at most 10 s per
+partner, a failing event feed is asked again only after 5 minutes, and
+`refreshEmailQuality` runs once at a time across replicas. `statistics` keeps
+each answer 60 s per process, for the same question and the same permissions
+only. `mcpClientLoad(minutes)` (permission `CAN_MANAGE_MCP_CLIENTS`, never over
+`/mcp`) gives per application the calls, errors, refusals and their time per
+minute, for the last hour and day, and the calls running and waiting on the
+answering replica; only counts and client ids are kept, 24 hours, in Dragonfly
+(`mcp-load:*`) when `REDIS_URL` is set. *Settings → MCP clients* shows it,
+asking again every 30 seconds while the page is in view.
 
 **Logs.** One line per tool call, without what was asked or answered:
 `McpServer graphql_query ok client=mcp_… user=… ms=42 bytes=1830` (`ok`,
@@ -201,16 +264,22 @@ or a new operation that answers with a bare `String`, fails
 | `MCP_ACCESS_TOKEN_TTL_SECONDS` | `3600` | Access token lifetime. |
 | `MCP_REFRESH_TOKEN_TTL_DAYS` | `30` | Refresh token **and** connection lifetime: after it the user signs in again, however often the token was refreshed. |
 | `MCP_MAX_DEPTH` | `10` | Maximum query depth. |
-| `MCP_MAX_COMPLEXITY` | `5000` | Maximum query complexity: a field costs 1, a list multiplies its fields by `take` (10 if not set). |
+| `MCP_MAX_COMPLEXITY` | `5000` | Maximum query complexity: a field costs 1, a list multiplies its fields by `take` (10 if not set). `subscriptionSummary`, `revenueSummary`, `peerArticles` and `importedEvents` cost 1000 each, `phrase`, `hotAndTrending` and `articles` with `filter.body` 500 each. |
 | `MCP_TIMEOUT_MS` | `15000` | Timeout per GraphQL operation, and how long one waits for a free slot. |
-| `MCP_MAX_RESPONSE_BYTES` | `40000` | Longer answers are cut, with a hint to ask for less. |
-| `MCP_RATE_LIMIT_PER_MINUTE` | `120` | Requests to `/mcp` per user and minute. Also how many bad tokens one IP may send per minute before it gets `429`. |
+| `MCP_MAX_RESPONSE_BYTES` | `40000` | Longer answers are cut, with a hint to ask for less; one more than 50 times as long is refused at once. `fetch` sizes the parts of a long text by it, and `get_schema` stops before it. |
+| `MCP_RATE_LIMIT_PER_MINUTE` | `120` | Requests to `/mcp` per user and minute. Also how many bad tokens one IP may send per minute before it gets `429`. A token that keeps sending after its `429` is turned away from twice this number on, before the database is asked. |
+| `MCP_CLIENT_RATE_LIMIT_PER_MINUTE` | half of the total (`300`) | Requests to `/mcp` per application and minute on one replica, all its users together. Over it: `429` with `Retry-After: 10`. |
+| `MCP_TOTAL_RATE_LIMIT_PER_MINUTE` | `600` | Requests to `/mcp` per replica and minute, everyone together (where the website started to slow down in the load test). Over it: `429` with `Retry-After: 10`. |
+| `MCP_MAX_RUNNING_TOOLS` | `4` | Tool calls running at once on one replica; more wait up to 10 s and are then refused. |
+| `MCP_MAX_RUNNING_TOOLS_PER_USER` | `2` | The same per person. |
+| `DATABASE_STATEMENT_TIMEOUT_MS` | off | Not MCP's own: Postgres cancels any single API statement after this many milliseconds (`-c statement_timeout` in `PrismaService`). Only for a direct connection: through PgBouncer every connection fails with it. There, set the timeout on PgBouncer instead (`connect_query`, see `gotchas-api.md`). |
 | `MCP_OAUTH_RATE_LIMIT_PER_MINUTE` | `30` | Requests to `/oauth/*` and `/.well-known/oauth-authorization-server/oauth` per IP and minute, without the token endpoints. |
 | `MCP_OAUTH_TOKEN_RATE_LIMIT_PER_MINUTE` | `600` | Requests to `/oauth/token` and `/oauth/token/revocation` per IP and minute. Higher, because a client such as Open WebUI refreshes the tokens of all its users from one IP. |
 | `MCP_ALLOWED_ORIGINS` | empty | Comma-separated browser origins allowed besides `HOST_URL`'s own. A request with any other `Origin` header gets 403; one without `Origin` (server to server, like Open WebUI) is fine. |
 
-Rate limits count per replica and, with `REDIS_URL`, across replicas. A `429`
-says in `Retry-After` when to come back. If the database is away, `/mcp`
+The limits per person and per address count per replica and, with `REDIS_URL`,
+across replicas; the budgets per application and in total count on each replica
+on its own. A `429` says in `Retry-After` when to come back. If the database is away, `/mcp`
 answers `503` and not `401`, so clients keep their tokens.
 
 Expired codes, tokens and grants are deleted every hour, also while MCP is

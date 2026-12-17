@@ -2,10 +2,14 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildSchema, parse, validate } from 'graphql';
 import { filterSchema } from '../graphql/schema-filter';
+import { comments, moderateComments } from './comments';
+import { changeDesign, design } from './design';
 import { fetchContent } from './fetch';
+import { publish, unpublish } from './publish';
 import { saveDraft } from './save-draft';
 import { search } from './search';
 import { statistics } from './statistics';
+import { uploadImage } from './upload-image';
 
 const fullSchema = buildSchema(
   readFileSync(
@@ -36,7 +40,12 @@ describe.each(levels)(
           search,
           fetchContent,
           statistics,
-          ...(level.writeEnabled ? [saveDraft] : []),
+          comments,
+          design,
+          ...(level.writeEnabled ?
+            [saveDraft, publish, unpublish, moderateComments, uploadImage]
+          : []),
+          ...('dangerous' in level ? [changeDesign] : []),
         ])
       )('%s: %s', (_name, document) => {
         expect(

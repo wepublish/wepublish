@@ -67,27 +67,41 @@ registerEnumType(MailRecipientBase, {
   name: 'MailRecipientBase',
   description: 'Base set of users a manual-send audience is drawn from.',
   valuesMap: {
+    allUsers: {
+      description:
+        'Every user account, with or without a subscription; the active flag of the account is not checked. One recipient per person.',
+    },
+    hasSubscription: {
+      description:
+        'One recipient per subscription, in any state: also ended, cancelled and unconfirmed ones, unless subscriptionState or the other subscription filters narrow it. Someone with two matching subscriptions gets two mails; a letter send reaches each person once. For current subscribers set subscriptionState to active.',
+    },
     noActiveSubscription: {
-      description: 'Includes people who never had a subscription.',
+      description:
+        'People without an active subscription (as MailSubscriptionState.active), including people who never had one. One recipient per person.',
     },
     endedSubscription: {
       description:
-        'Ended in the last 90 days, if no other time is given, and not subscribed again.',
+        'One recipient per confirmed subscription whose deactivation date lies in the last 90 days, if no other time is given, and whose owner has no active subscription now. A subscription only past paidUntil, without a deactivation, is not included.',
     },
   },
 });
 
 registerEnumType(MailSubscriptionState, {
   name: 'MailSubscriptionState',
+  description:
+    'Which subscriptions a subscriber audience keeps. A confirmed subscription past paidUntil without a deactivation (overdue) is in none of the three states.',
   valuesMap: {
     active: {
       description:
-        'Confirmed, without a deactivation, and paid or never paid yet.',
+        'Confirmed, without a deactivation, and paidUntil empty (never paid yet) or not past. The start date is not checked.',
     },
-    pending: { description: 'Not confirmed by the reader yet.' },
+    pending: {
+      description:
+        'Not confirmed by the reader yet (confirmed is false), whatever else holds; can also be deactivated.',
+    },
     deactivated: {
       description:
-        'Cancelled, ran out or not paid, even if it still runs until a later date.',
+        'Has a deactivation, whatever its reason and date, so also a cancellation that takes effect later while the subscription still runs. Confirmation and payment are not checked.',
     },
   },
 });
@@ -324,7 +338,11 @@ export class MailAudienceInput {
   })
   memberPlanIDs?: string[];
 
-  @Field(() => MailSubscriptionState, { nullable: true })
+  @Field(() => MailSubscriptionState, {
+    nullable: true,
+    description:
+      'Subscribers audience (hasSubscription) only. Left out: subscriptions in every state, also ended ones.',
+  })
   subscriptionState?: MailSubscriptionState;
 
   @Field({ nullable: true })
@@ -747,7 +765,10 @@ export class MailSendJobModel {
   @Field(() => MailChannel)
   channel!: MailChannel;
 
-  @Field(() => Int)
+  @Field(() => Int, {
+    description:
+      'Messages planned, counted when the job is created and recounted once its queue is built. A letter send leaves out the people without a postal address (withoutAddressCount of mailSendRecipientPreview): they are not queued.',
+  })
   totalCount!: number;
 
   @Field(() => Int)
@@ -933,7 +954,7 @@ export class MailSendPreviewModel {
 export class MailSendRecipientPreview {
   @Field(() => Int, {
     description:
-      'Number of messages that would be sent over the given channel. A letter send reaches every person once, so it equals `userCount`.',
+      'Number of recipients over the given channel; for an email the number of messages sent. A letter send reaches every person once, so it equals `userCount`, and posts `count` minus `withoutAddressCount` letters.',
   })
   count!: number;
 
@@ -951,7 +972,7 @@ export class MailSendRecipientPreview {
 
   @Field(() => Int, {
     description:
-      'How many of the recipients have no usable postal address and would be skipped by a letter send.',
+      'How many of the recipients have no complete postal address (an address line, zip code, city and country). A letter send skips them: they are not queued and get nothing; reach them by email instead. An address that is complete but unusable (an unknown country, no name) is not counted here and fails in the send.',
   })
   withoutAddressCount!: number;
 

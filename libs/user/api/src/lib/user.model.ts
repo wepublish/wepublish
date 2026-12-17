@@ -190,7 +190,7 @@ registerEnumType(UserSubscriptionStatus, {
     Active: { description: 'Started, paid up and without a deactivation.' },
     Deactivated: {
       description:
-        'Cancelled, ran out or not paid, even if it still runs until a later date.',
+        'Has a deactivation, whatever its reason and date, so also a cancellation that takes effect later while it still runs. Checked first: wins over the other states.',
     },
     Planned: { description: 'Starts in the future.' },
     Unpaid: { description: 'Never paid.' },

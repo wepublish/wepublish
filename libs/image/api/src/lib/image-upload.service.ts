@@ -1,8 +1,9 @@
 import { PublicContentCacheInvalidator } from '@wepublish/public-content-cache/api';
 import { Injectable } from '@nestjs/common';
 import { MediaAdapter } from './media-adapter';
-import { PrismaClient } from '@prisma/client';
-import { UploadImageInput } from './image.model';
+import { Prisma, PrismaClient } from '@prisma/client';
+import { fetchPublicImage } from './image-fetcher/fetch-public-image';
+import { UploadImageFromUrlInput, UploadImageInput } from './image.model';
 import { ImageDataloaderService } from './image-dataloader.service';
 import { Image } from '@prisma/client';
 import { PrimeDataLoader } from '@wepublish/utils/api';
@@ -32,15 +33,37 @@ export class ImageUploadService {
     { file, ...input }: UploadImageInput,
     { portrait = false }: { portrait?: boolean } = {}
   ): Promise<Image> {
-    const { id, ...image } = await this.mediaAdapter.uploadImage(file);
+    return this.createImage(await this.mediaAdapter.uploadImage(file), {
+      ...input,
+      ...(portrait && { portrait: { create: {} } }),
+    });
+  }
 
+  @PrimeDataLoader(ImageDataloaderService)
+  async uploadImageFromUrl({
+    url,
+    ...input
+  }: UploadImageFromUrlInput): Promise<Image> {
+    const file = await fetchPublicImage(url);
+
+    return this.createImage(
+      await this.mediaAdapter.uploadImageFromArrayBuffer(Promise.resolve(file)),
+      input
+    );
+  }
+
+  private async createImage(
+    { id, ...image }: UploadImage,
+    input: Omit<Prisma.ImageCreateInput, keyof UploadImage> & {
+      filename?: string | null;
+    }
+  ) {
     const created = await this.prisma.image.create({
       data: {
         id,
         ...input,
         ...image,
         filename: input.filename ?? image.filename,
-        ...(portrait && { portrait: { create: {} } }),
       },
     });
     await this.publicContentCache.invalidateDraft('images');

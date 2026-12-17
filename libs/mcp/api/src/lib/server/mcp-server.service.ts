@@ -1,4 +1,10 @@
-import { Inject, Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  Logger,
+  OnModuleDestroy,
+  Optional,
+} from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { GraphQLSchemaHost } from '@nestjs/graphql';
 import {
@@ -17,23 +23,35 @@ import {
   OperationRequest,
 } from '../graphql/graphql-executor';
 import { SchemaQuestion } from '../graphql/describe-schema';
-import { fitAnswer } from '../graphql/fit-answer';
+import { fitToolAnswer } from '../graphql/fit-answer';
 import { OperationRefused } from '../graphql/operation-guard';
+import { holdMsFor, LoadRefused, readMcpLoadLimits } from '../load/limits';
+import { LoadOutcome, McpLoadService } from '../load/mcp-load.service';
+import { ToolGate } from '../load/tool-gate';
 import { MCP_DANGEROUS_SCOPE, MCP_WRITE_SCOPE, McpConfig } from '../mcp.config';
-import { MCP_CONFIG, VerifiedToken } from '../oauth/mcp-oauth.service';
+import {
+  MCP_CONFIG,
+  pausedBy,
+  VerifiedToken,
+} from '../oauth/mcp-oauth.service';
+import { comments, moderateComments } from '../tools/comments';
 import { ContentTool } from '../tools/content-tool';
+import { changeDesign, design } from '../tools/design';
 import { fetchContent } from '../tools/fetch';
+import { publish, unpublish } from '../tools/publish';
 import { saveDraft } from '../tools/save-draft';
 import { search } from '../tools/search';
 import { statistics } from '../tools/statistics';
 import { personContext, toolContext } from '../tools/tool-context';
 import { tolerantInput } from '../tools/tolerant-input';
+import { uploadImage } from '../tools/upload-image';
 import {
   instructions,
   mutateDescription,
   queryDescription,
   SCHEMA_DESCRIPTION,
 } from './instructions';
+import { refuseMailSend } from './mail-sends';
 
 const text = (
   value: string,
@@ -54,21 +72,46 @@ const SAVES: ToolAnnotations = {
   openWorldHint: false,
 };
 
+const LOADS: ToolAnnotations = { ...SAVES, openWorldHint: true };
+
+const GOES_LIVE: ToolAnnotations = { ...SAVES, destructiveHint: true };
+
+const operation = {
+  query: {
+    type: 'string',
+    description:
+      'One GraphQL operation. Put long or user-written values into `variables`.',
+    maxLength: 20_000,
+  },
+  variables: {
+    type: 'object',
+    description: 'Its variables as a JSON object, not as a string.',
+  },
+};
+
 const operationInput = tolerantInput<{
   query: string;
   variables?: Record<string, unknown>;
 }>({
   type: 'object',
+  properties: operation,
+  required: ['query'],
+  additionalProperties: false,
+});
+
+const confirmedInput = tolerantInput<{
+  query: string;
+  variables?: Record<string, unknown>;
+  confirm?: number;
+}>({
+  type: 'object',
   properties: {
-    query: {
-      type: 'string',
+    ...operation,
+    confirm: {
+      type: 'integer',
+      minimum: 0,
       description:
-        'One GraphQL operation. Put long or user-written values into `variables`.',
-      maxLength: 20_000,
-    },
-    variables: {
-      type: 'object',
-      description: 'Its variables as a JSON object, not as a string.',
+        'Only to send mails or letters to more than one person: how many the person said yes to. Without it, nothing is sent and the answer gives the number.',
     },
   },
   required: ['query'],
@@ -109,12 +152,31 @@ export class McpServerService implements OnModuleDestroy {
   );
   private executor?: GraphqlExecutor;
   private logger = new Logger('McpServer');
+  private holdMs: number;
+  private gate: ToolGate;
 
   constructor(
     @Inject(MCP_CONFIG) private config: McpConfig,
     private moduleRef: ModuleRef,
-    private audit: AuditLogService
-  ) {}
+    private audit: AuditLogService,
+    @Optional() private load?: McpLoadService
+  ) {
+    const limits = readMcpLoadLimits(process.env);
+
+    this.holdMs = holdMsFor({
+      timeoutMs: config.timeoutMs,
+      statementTimeoutMs: limits.statementTimeoutMs,
+    });
+    this.gate = new ToolGate(
+      {
+        total: limits.maxRunningTools,
+        perUser: limits.maxRunningToolsPerUser,
+        holdMs: this.holdMs,
+      },
+      this.logger
+    );
+    this.load?.watch(() => this.gate.occupancy);
+  }
 
   async onModuleDestroy() {
     await this.handler.close();
@@ -123,7 +185,7 @@ export class McpServerService implements OnModuleDestroy {
   private graphql() {
     this.executor ??= new GraphqlExecutor(
       this.moduleRef.get(GraphQLSchemaHost, { strict: false }).schema,
-      this.config
+      { ...this.config, holdMs: this.holdMs }
     );
 
     return this.executor;
@@ -142,13 +204,16 @@ export class McpServerService implements OnModuleDestroy {
         title: `We.Publish ${new URL(website).host}`,
         version: '1.0.0',
       },
-      caller && {
-        instructions: instructions({
-          ...personContext(this.config, caller),
-          website,
-          mayWrite,
-          dangerous: has(MCP_DANGEROUS_SCOPE),
-          personalData: caller.personalData,
+      {
+        capabilities: { tools: { listChanged: false } },
+        ...(caller && {
+          instructions: instructions({
+            ...personContext(this.config, caller),
+            website,
+            mayWrite,
+            dangerous: has(MCP_DANGEROUS_SCOPE),
+            personalData: caller.personalData,
+          }),
         }),
       }
     );
@@ -156,9 +221,19 @@ export class McpServerService implements OnModuleDestroy {
     this.offer(server, search, READS, caller);
     this.offer(server, fetchContent, READS, caller);
     this.offer(server, statistics, READS, caller);
+    this.offer(server, comments, READS, caller);
+    this.offer(server, design, READS, caller);
 
     if (mayWrite) {
       this.offer(server, saveDraft, SAVES, caller);
+      this.offer(server, publish, GOES_LIVE, caller);
+      this.offer(server, unpublish, GOES_LIVE, caller);
+      this.offer(server, uploadImage, LOADS, caller);
+      this.offer(server, moderateComments, GOES_LIVE, caller);
+    }
+
+    if (has(MCP_DANGEROUS_SCOPE)) {
+      this.offer(server, changeDesign, GOES_LIVE, caller);
     }
 
     server.registerTool(
@@ -169,11 +244,21 @@ export class McpServerService implements OnModuleDestroy {
         inputSchema: schemaInput,
         annotations: { readOnlyHint: true, openWorldHint: false },
       },
-      async question =>
-        this.run('get_schema', caller, async ({ scopes, personalData }) => ({
-          text: this.graphql().describe(question, scopes, personalData),
-          isError: false,
-        }))
+      async (question, context) =>
+        this.run(
+          'get_schema',
+          caller,
+          context.mcpReq.signal,
+          async ({ session, scopes, personalData }) => ({
+            text: this.graphql().describe(
+              question,
+              scopes,
+              personalData,
+              session
+            ),
+            isError: false,
+          })
+        )
     );
 
     server.registerTool(
@@ -184,28 +269,33 @@ export class McpServerService implements OnModuleDestroy {
         inputSchema: operationInput,
         annotations: { readOnlyHint: true, openWorldHint: true },
       },
-      async ({ query, variables }) =>
-        this.run('graphql_query', caller, ({ session, scopes, personalData }) =>
-          this.graphql().run({
-            kind: 'query',
-            source: query,
-            variables: variables ?? {},
-            session,
-            scopes,
-            personalData,
-          })
+      async ({ query, variables }, context) =>
+        this.run(
+          'graphql_query',
+          caller,
+          context.mcpReq.signal,
+          ({ session, scopes, personalData }) =>
+            this.graphql().run({
+              kind: 'query',
+              source: query,
+              variables: variables ?? {},
+              session,
+              scopes,
+              personalData,
+              signal: context.mcpReq.signal,
+            })
         )
     );
 
     if (mayWrite) {
+      const dangerous = has(MCP_DANGEROUS_SCOPE);
+
       server.registerTool(
         'graphql_mutate',
         {
           title: 'Run a GraphQL mutation',
-          description: mutateDescription({
-            dangerous: has(MCP_DANGEROUS_SCOPE),
-          }),
-          inputSchema: operationInput,
+          description: mutateDescription({ dangerous }),
+          inputSchema: dangerous ? confirmedInput : operationInput,
           annotations: {
             readOnlyHint: false,
             destructiveHint: true,
@@ -213,20 +303,58 @@ export class McpServerService implements OnModuleDestroy {
             openWorldHint: true,
           },
         },
-        async ({ query, variables }) =>
+        async (
+          {
+            query,
+            variables = {},
+            confirm,
+          }: {
+            query: string;
+            variables?: Record<string, unknown>;
+            confirm?: number;
+          },
+          context
+        ) =>
           this.run(
             'graphql_mutate',
             caller,
-            ({ session, scopes, personalData }) =>
-              this.graphql().run({
-                kind: 'mutation',
-                source: query,
-                variables: variables ?? {},
+            context.mcpReq.signal,
+            async ({ session, scopes, personalData }) => {
+              const as = {
                 session,
                 scopes,
                 personalData,
-                onMutation: this.recorder(session),
-              })
+                signal: context.mcpReq.signal,
+              };
+              const refusal =
+                dangerous ?
+                  await refuseMailSend({
+                    schema: this.moduleRef.get(GraphQLSchemaHost, {
+                      strict: false,
+                    }).schema,
+                    source: query,
+                    variables,
+                    confirm,
+                    lookup: (source, variables) =>
+                      this.graphql().ask({
+                        kind: 'query',
+                        source,
+                        variables,
+                        ...as,
+                      }),
+                  })
+                : undefined;
+
+              return refusal ?
+                  { text: refusal, isError: true }
+                : this.graphql().run({
+                    kind: 'mutation',
+                    source: query,
+                    variables,
+                    onMutation: this.recorder(session),
+                    ...as,
+                  });
+            }
           )
       );
     }
@@ -249,8 +377,8 @@ export class McpServerService implements OnModuleDestroy {
         outputSchema: fromJsonSchema<Output>(tool.outputSchema),
         annotations,
       },
-      async input =>
-        this.run(tool.name, caller, async caller => {
+      async (input, context) =>
+        this.run(tool.name, caller, context.mcpReq.signal, async caller => {
           const output = await tool.run(
             input,
             toolContext({
@@ -258,11 +386,22 @@ export class McpServerService implements OnModuleDestroy {
               config: this.config,
               caller,
               onMutation: this.recorder(caller.session),
+              signal: context.mcpReq.signal,
             })
           );
-          const text = fitAnswer(output, this.config.maxResponseBytes);
+          const text = fitToolAnswer(
+            output,
+            this.config.maxResponseBytes,
+            tool.whenCut
+          );
+          const structured = JSON.parse(text);
 
-          return { text, isError: false, structured: JSON.parse(text) };
+          return structured.data === null && structured.truncated ?
+              {
+                text: 'The answer is too long. Ask for less: fewer results, a smaller page or one part of the text.',
+                isError: true,
+              }
+            : { text, isError: false, structured };
         })
     );
   }
@@ -283,6 +422,7 @@ export class McpServerService implements OnModuleDestroy {
   private async run(
     tool: string,
     caller: VerifiedToken | undefined,
+    signal: AbortSignal | undefined,
     work: (caller: VerifiedToken) => Answer | Promise<Answer>
   ) {
     const started = Date.now();
@@ -290,25 +430,43 @@ export class McpServerService implements OnModuleDestroy {
       this.logger.log(
         `${tool} ${outcome} client=${caller?.clientId} user=${caller?.session.user.id} ms=${Date.now() - started} bytes=${Buffer.byteLength(answer)}`
       );
+    const count = (outcome: LoadOutcome) =>
+      caller &&
+      this.load?.record(caller.clientId, outcome, Date.now() - started);
 
     try {
       if (!caller) {
         throw new OperationRefused('Not signed in.');
       }
 
-      const answer = await work(caller);
-      log(answer.isError ? 'failed' : 'ok', answer.text);
+      if (caller.paused) {
+        throw new OperationRefused(
+          `${pausedBy(this.config)} Nothing was done. Tell the person: it works again once an administrator resumes it.`
+        );
+      }
 
-      return text(answer.text, answer.isError, answer.structured);
+      const leave = await this.gate.enter(caller.session.user.id, signal);
+
+      try {
+        const answer = await work(caller);
+        log(answer.isError ? 'failed' : 'ok', answer.text);
+        count(answer.isError ? 'error' : 'ok');
+
+        return text(answer.text, answer.isError, answer.structured);
+      } finally {
+        leave();
+      }
     } catch (error) {
       if (error instanceof OperationRefused) {
         log('refused', error.message);
+        count(error instanceof LoadRefused ? 'refused' : 'error');
 
         return text(error.message, true);
       }
 
       // the name only: a message may quote the arguments
       this.logger.error(`${tool} failed: ${(error as Error)?.name}`);
+      count('error');
 
       return text('The tool failed. Try again or ask for less.', true);
     }

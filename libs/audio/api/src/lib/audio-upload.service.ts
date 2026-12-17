@@ -1,4 +1,8 @@
-import { ForbiddenException, Injectable } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { MediaAdapter } from '@wepublish/image/api';
 import { PrismaClient } from '@prisma/client';
 import { UploadAudioInput } from './audio.model';
@@ -17,6 +21,19 @@ const STORAGE_LIMIT_BYTES =
   })() *
   1000 *
   1000; // convert MB to bytes (SI)
+
+export const ensureAudioExists = async (prisma: PrismaClient, id: string) => {
+  const audio = await prisma.audio.findUnique({
+    where: { id },
+    select: { id: true },
+  });
+
+  if (!audio) {
+    throw new NotFoundException(
+      `Audio with id ${id} was not found. Use the audios query to look up the id.`
+    );
+  }
+};
 
 @Injectable()
 export class AudioUploadService {
@@ -60,6 +77,7 @@ export class AudioUploadService {
   }
 
   async deleteAudio(audioId: string) {
+    await ensureAudioExists(this.prisma, audioId);
     await this.mediaAdapter.deleteAudio(audioId);
     await this.prisma.audio.delete({ where: { id: audioId } });
 

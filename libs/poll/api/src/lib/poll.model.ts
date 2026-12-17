@@ -166,20 +166,35 @@ export class PollListArgs {
 }
 
 @ArgsType()
-export class CreatePollInput extends PickType(
+class PollInput extends PickType(
   Poll,
   ['opensAt', 'closedAt', 'infoText', 'question'] as const,
   ArgsType
 ) {}
 
 @ArgsType()
-export class UpdatePollInput extends PartialType(CreatePollInput, ArgsType) {
+export class CreatePollInput extends PollInput {
+  @Field(() => [String], {
+    nullable: true,
+    description: 'The answers to choose from. Left out: two empty ones.',
+  })
+  answers?: string[];
+}
+
+@ArgsType()
+export class UpdatePollInput extends PartialType(PollInput, ArgsType) {
   @Field()
   id!: string;
 
-  @Field(() => [PollExternalVoteSourceInput])
-  externalVoteSources!: PollExternalVoteSourceInput[];
+  @Field(() => [PollExternalVoteSourceInput], {
+    nullable: true,
+    description: 'Those to change, by their ids. Those left out stay.',
+  })
+  externalVoteSources?: PollExternalVoteSourceInput[];
 
-  @Field(() => [PollAnswerInput])
-  answers!: PollAnswerInput[];
+  @Field(() => [PollAnswerInput], {
+    nullable: true,
+    description: 'Those to change, by their ids. Those left out stay.',
+  })
+  answers?: PollAnswerInput[];
 }

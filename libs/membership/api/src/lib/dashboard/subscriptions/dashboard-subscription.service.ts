@@ -17,6 +17,8 @@ import {
   renewalDaysOf,
   renewedWhere,
   replacedWhere,
+  runsOutWhere,
+  startedPeriods,
 } from './dashboard-subscription.where';
 import { assertSummaryRange, monthOf, monthsOf } from '../summary-range';
 import {
@@ -30,7 +32,7 @@ import NodeCache from 'node-cache';
 import { createHash } from 'crypto';
 import { deflate, inflate } from 'zlib';
 import { promisify } from 'util';
-import { gt } from 'ramda';
+import { gt, splitEvery } from 'ramda';
 
 /**
  * Stats cache configuration and setup
@@ -85,6 +87,35 @@ type MemberPlanCount = Counted & { memberPlanID: string };
 
 const total = (rows: Counted[]) =>
   rows.reduce((sum, { _count }) => sum + _count, 0);
+
+const ratesOf = (renewed: number, lost: number) => {
+  const toBeRenewed = renewed + lost;
+
+  if (!toBeRenewed) {
+    return { renewalRate: null, cancellationRate: null };
+  }
+
+  const cancellationRate = Math.round((lost * 100) / toBeRenewed);
+
+  return { renewalRate: 100 - cancellationRate, cancellationRate };
+};
+
+const DAYS_AT_ONCE = 7;
+const MONTH_ENDS_AT_ONCE = 4;
+
+const inBatches = async <Item, Result>(
+  items: Item[],
+  size: number,
+  work: (item: Item) => Promise<Result>
+) => {
+  const results: Result[] = [];
+
+  for (const batch of splitEvery(size, items)) {
+    results.push(...(await Promise.all(batch.map(work))));
+  }
+
+  return results;
+};
 
 const tally = <Row extends Counted, Key>(
   rows: Row[],
@@ -441,9 +472,7 @@ export class DashboardSubscriptionService {
             email: true,
           },
         },
-        _count: {
-          select: { periods: true },
-        },
+        _count: startedPeriods(),
       },
       where: {
         paidUntil: {
@@ -485,9 +514,7 @@ export class DashboardSubscriptionService {
     return await this.prisma.subscription.findMany({
       select: {
         id: true,
-        _count: {
-          select: { periods: true },
-        },
+        _count: startedPeriods(),
       },
       where: {
         paidUntil: {
@@ -745,30 +772,26 @@ export class DashboardSubscriptionService {
     end: Date,
     memberPlanIds: string[]
   ): Promise<DailySubscriptionStats[]> {
+    assertSummaryRange(start, end);
+
     const sortedPlanIds = memberPlanIds.sort();
 
     await this.assertMemberPlansExist(sortedPlanIds);
 
-    const dates = this.daysOf(start, end);
+    return inBatches(this.daysOf(start, end), DAYS_AT_ONCE, async date => {
+      const cacheKey = createHash('sha256')
+        .update(`${date.toISOString()}-${JSON.stringify(sortedPlanIds)}`)
+        .digest('hex');
 
-    // Parallelize data building
-    const results = await Promise.all(
-      dates.map(async date => {
-        const cacheKey = createHash('sha256')
-          .update(`${date.toISOString()}-${JSON.stringify(sortedPlanIds)}`)
-          .digest('hex');
+      const cached = await cacheGet(cacheKey);
+      if (cached) {
+        return cached;
+      }
 
-        const cached = await cacheGet(cacheKey);
-        if (cached) {
-          return cached;
-        }
-
-        const stats = await this.generateDailyData(date, sortedPlanIds, start);
-        await cacheSet(cacheKey, stats, this.getCacheTTLByDate(date));
-        return stats;
-      })
-    );
-    return results;
+      const stats = await this.generateDailyData(date, sortedPlanIds, start);
+      await cacheSet(cacheKey, stats, this.getCacheTTLByDate(date));
+      return stats;
+    });
   }
 
   async subscriptionSummary(
@@ -785,29 +808,30 @@ export class DashboardSubscriptionService {
     const lastDay = days.at(-1) ?? dayBefore;
     const months = monthsOf(firstDay, lastDay);
 
-    const [events, activeAtStart, activePlans, activeAtMonthEnds] =
-      await Promise.all([
-        this.subscriptionEvents(
-          days.filter(day => !isFutureDay(day)),
-          memberPlanIds
-        ),
-        this.getDailyTotalActiveSubscriptionCount(dayBefore, memberPlanIds),
-        this.prisma.subscription.groupBy({
-          by: ['memberPlanID'],
-          where: activeWhere(lastDay, memberPlanIds),
-          _count: true,
-        }),
-        Promise.all(
-          months
-            .slice(0, -1)
-            .map(month =>
-              this.getDailyTotalActiveSubscriptionCount(
-                month.end,
-                memberPlanIds
-              )
-            )
-        ),
-      ]);
+    const [
+      events,
+      activeAtStart,
+      activePlans,
+      activeAtMonthEnds,
+      upcoming,
+      upcomingDeactivations,
+    ] = await Promise.all([
+      this.subscriptionEvents(
+        days.filter(day => !isFutureDay(day)),
+        memberPlanIds
+      ),
+      this.getDailyTotalActiveSubscriptionCount(dayBefore, memberPlanIds),
+      this.prisma.subscription.groupBy({
+        by: ['memberPlanID'],
+        where: activeWhere(lastDay, memberPlanIds),
+        _count: true,
+      }),
+      inBatches(months.slice(0, -1), MONTH_ENDS_AT_ONCE, month =>
+        this.getDailyTotalActiveSubscriptionCount(month.end, memberPlanIds)
+      ),
+      this.upcomingEnds(firstDay, lastDay, memberPlanIds),
+      this.upcomingDeactivations(days.filter(isFutureDay), memberPlanIds),
+    ]);
 
     const activeAtEnd = total(activePlans);
     const activeByMonth = [...activeAtMonthEnds, activeAtEnd];
@@ -830,6 +854,12 @@ export class DashboardSubscriptionService {
       renewed: total(events.renewed),
       deactivated: total(events.deactivated),
       overdue: events.overdue,
+      ...ratesOf(
+        total(events.renewed) + total(events.replaced),
+        total(events.deactivated) + events.overdue
+      ),
+      ...upcoming,
+      upcomingDeactivations,
       byMemberPlan: await this.summarizeMemberPlans(
         activePlans,
         events.created,
@@ -849,6 +879,53 @@ export class DashboardSubscriptionService {
         .map(([reason, count]) => ({ reason, count }))
         .sort((a, b) => b.count - a.count || a.reason.localeCompare(b.reason)),
     };
+  }
+
+  private async upcomingEnds(
+    firstDay: Date,
+    lastDay: Date,
+    memberPlanIds: string[]
+  ) {
+    const now = new Date();
+
+    if (lastDay < now) {
+      return { upcomingFirstRenewals: 0, upcomingRepeatRenewals: 0, ending: 0 };
+    }
+
+    const runsOut = runsOutWhere(
+      firstDay < now ? now : firstDay,
+      lastDay,
+      memberPlanIds
+    );
+    const [renewals, ending] = await Promise.all([
+      this.prisma.subscription.findMany({
+        where: { ...runsOut, autoRenew: true },
+        select: { _count: startedPeriods() },
+      }),
+      this.prisma.subscription.count({
+        where: { ...runsOut, autoRenew: false },
+      }),
+    ]);
+    const repeated = renewals.filter(({ _count }) => _count.periods > 1).length;
+
+    return {
+      upcomingFirstRenewals: renewals.length - repeated,
+      upcomingRepeatRenewals: repeated,
+      ending,
+    };
+  }
+
+  private async upcomingDeactivations(days: Date[], memberPlanIds: string[]) {
+    const firstDay = days.at(0);
+    const lastDay = days.at(-1);
+
+    if (!firstDay || !lastDay) {
+      return 0;
+    }
+
+    return this.prisma.subscription.count({
+      where: deactivatedWhere(firstDay, lastDay, memberPlanIds),
+    });
   }
 
   private async subscriptionEvents(days: Date[], memberPlanIds: string[]) {

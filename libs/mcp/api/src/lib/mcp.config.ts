@@ -22,7 +22,7 @@ export type McpConfig = {
   allowedOrigins: string[];
 };
 
-type Env = Record<string, string | undefined>;
+export type Env = Record<string, string | undefined>;
 
 export const MCP_READ_SCOPE = 'mcp:read';
 export const MCP_WRITE_SCOPE = 'mcp:write';
@@ -50,7 +50,7 @@ const requiredURL = (env: Env, name: string) => {
   return new URL(value).toString().replace(/\/+$/, '');
 };
 
-const positiveInt = (env: Env, name: string, fallback: number) => {
+export const positiveInt = (env: Env, name: string, fallback: number) => {
   const raw = env[name]?.trim();
 
   if (!raw) {

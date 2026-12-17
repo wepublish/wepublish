@@ -32,7 +32,7 @@ export function IFrameBlock({
 }: BuilderIFrameBlockProps) {
   const styleCustomCss = useMemo(
     () => css`
-      ${styleCustom?.replace(LESS_THAN_OUTSIDE_RANGE_QUERY, '')}
+      ${styleCustom?.replace(LESS_THAN_OUTSIDE_RANGE_QUERY, '\\3c ')}
     `,
     [styleCustom]
   );

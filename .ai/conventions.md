@@ -148,7 +148,9 @@ never hand-write a query; see
 [graphql-prisma.md](../.claude/docs/graphql-prisma.md).
 
 Frontend errors surface through the Apollo `onError` link plus per-query error
-state, and report to Sentry alongside the backend.
+state, and report to Sentry alongside the backend. In the editor every failed
+query also shows an error snackbar (`queryErrorLink`); a query that shows its
+own failure quietly, such as a poll, passes `context: { quiet: true }`.
 
 ### Editor command palette
 

@@ -3,7 +3,10 @@ type SlotLimits = {
   total: number;
   waitMs: number;
   holdMs: number;
+  onReclaim?: () => void;
 };
+
+export type Occupancy = { running: number; waiting: number; capacity: number };
 
 export class OperationSlots {
   private running = new Map<string, number>();
@@ -12,20 +15,37 @@ export class OperationSlots {
 
   constructor(private limits: SlotLimits) {}
 
-  take(user: string): Promise<(() => void) | undefined> {
+  get occupancy(): Occupancy {
+    return {
+      running: this.total,
+      waiting: this.waiting.length,
+      capacity: this.limits.total,
+    };
+  }
+
+  take(user: string, signal?: AbortSignal): Promise<(() => void) | undefined> {
     return new Promise(resolve => {
+      if (signal?.aborted) {
+        return resolve(undefined);
+      }
+
+      const leave = () => {
+        clearTimeout(giveUp);
+        signal?.removeEventListener('abort', leave);
+        this.waiting = this.waiting.filter(other => other !== turn);
+        resolve(undefined);
+      };
       const turn = {
         user,
         start: () => {
           clearTimeout(giveUp);
+          signal?.removeEventListener('abort', leave);
           resolve(this.occupy(user));
         },
       };
-      const giveUp = setTimeout(() => {
-        this.waiting = this.waiting.filter(other => other !== turn);
-        resolve(undefined);
-      }, this.limits.waitMs);
+      const giveUp = setTimeout(leave, this.limits.waitMs);
 
+      signal?.addEventListener('abort', leave, { once: true });
       this.waiting.push(turn);
       this.startNext();
     });
@@ -44,7 +64,10 @@ export class OperationSlots {
       this.count(user, -1);
       this.startNext();
     };
-    const reclaim = setTimeout(release, this.limits.holdMs);
+    const reclaim = setTimeout(() => {
+      this.limits.onReclaim?.();
+      release();
+    }, this.limits.holdMs);
     reclaim.unref?.();
 
     return release;

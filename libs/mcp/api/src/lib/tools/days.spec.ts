@@ -1,4 +1,4 @@
-import { dayOf, localTime, rangeOf } from './days';
+import { clockTime, dayOf, localTime, momentOf, rangeOf } from './days';
 
 const now = new Date('2026-12-17T23:30:00Z');
 const timeZone = 'Europe/Zurich';
@@ -113,5 +113,58 @@ describe('localTime', () => {
   it('has no time for what has none', () => {
     expect(localTime(null, timeZone)).toBeUndefined();
     expect(localTime(undefined, timeZone)).toBeUndefined();
+  });
+});
+
+describe('momentOf', () => {
+  it.each([
+    ['2026-12-18 08:00', '2026-12-18 08:00'],
+    ['2026-12-18T08:00', '2026-12-18 08:00'],
+    ['2026-12-18T08:00:00', '2026-12-18 08:00'],
+    ['2026-12-18T07:00:00Z', '2026-12-18 08:00'],
+    ['2026-12-18T07:00:00.000Z', '2026-12-18 08:00'],
+    ['2026-07-01T08:00:00+02:00', '2026-07-01 08:00'],
+    ['2026-07-01 08:00', '2026-07-01 08:00'],
+    ['18.12.2026 8:00', '2026-12-18 08:00'],
+    ['18.12.2026, 08.30 Uhr', '2026-12-18 08:30'],
+    ['3. März 2027 um 8 Uhr', '2027-03-03 08:00'],
+    ['3 mars 2027 à 8h30', '2027-03-03 08:30'],
+    ['March 3, 2027 at 8:15 pm', '2027-03-03 20:15'],
+    ['March 3, 2027 at 12 am', '2027-03-03 00:00'],
+    ['morgen 18:00', '2026-12-19 18:00'],
+    ['tomorrow at 6pm', '2026-12-19 18:00'],
+    ['heute 20:00', '2026-12-18 20:00'],
+  ])('reads %s', (text, expected) => {
+    const date = momentOf(text, now, timeZone);
+
+    expect(date && clockTime(date, timeZone)).toBe(expected);
+  });
+
+  it('refuses a time the clock skips when it is put forward', () => {
+    expect(() => momentOf('2027-03-28 02:30', now, timeZone)).toThrow(
+      /no 02:30 on 2027-03-28.*clock.*Ask the person/
+    );
+    expect(
+      clockTime(momentOf('2027-03-28 03:00', now, timeZone)!, timeZone)
+    ).toBe('2027-03-28 03:00');
+  });
+
+  it.each(['now', ' Jetzt ', 'maintenant'])('reads %s', text => {
+    expect(momentOf(text, now, timeZone)).toEqual(now);
+  });
+
+  it.each([
+    '2026-12-18',
+    'morgen',
+    '18:00',
+    '2026-12 08:00',
+    '2026-12-18 25:00',
+    '2026-12-18 08:75',
+    '2026-02-30 08:00',
+    'tomorrow at 13pm',
+    'soon',
+    '',
+  ])('does not guess a time for "%s"', text => {
+    expect(momentOf(text, now, timeZone)).toBeUndefined();
   });
 });

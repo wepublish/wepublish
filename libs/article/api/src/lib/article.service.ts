@@ -38,6 +38,10 @@ import {
 import { omit, reject, uniqBy } from 'ramda';
 import { ArticlePublicationWatcher } from './article-publication.watcher';
 
+const NOT_THROWN_AWAY = {
+  OR: [{ archivedAt: null }, { publishedAt: { not: null } }],
+} satisfies Prisma.ArticleRevisionWhereInput;
+
 export const mapArticleRevisionAuthors = (
   authors: { authorId: string; role?: string | null }[]
 ): Prisma.ArticleRevisionAuthorCreateManyRevisionInput[] =>
@@ -519,12 +523,21 @@ export class ArticleService {
     return deleted;
   }
 
+  private newestRevision(articleId: string) {
+    return this.prisma.articleRevision.findFirst({
+      where: { articleId },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true },
+    });
+  }
+
   @PrimeDataLoader(ArticleDataloaderService)
   async publishArticle(id: string, publishedAt: Date) {
     const article = await this.prisma.article.findUnique({
       where: { id },
       include: {
         revisions: {
+          where: NOT_THROWN_AWAY,
           take: 1,
           orderBy: {
             createdAt: 'desc',
@@ -533,7 +546,10 @@ export class ArticleService {
       },
     });
 
-    if (!article?.revisions?.[0]) {
+    const revision =
+      article && (article.revisions[0] ?? (await this.newestRevision(id)));
+
+    if (!article || !revision) {
       throw new NotFoundException(`Article with id ${id} not found`);
     }
 
@@ -545,6 +561,7 @@ export class ArticleService {
       },
       where: {
         articleId: id,
+        id: { not: revision.id },
         publishedAt: {
           gte: new Date(),
         },
@@ -571,7 +588,7 @@ export class ArticleService {
         revisions: {
           update: {
             where: {
-              id: article.revisions[0].id,
+              id: revision.id,
             },
             data: {
               publishedAt,
@@ -597,6 +614,13 @@ export class ArticleService {
     if (!article) {
       throw new NotFoundException(`Article with id ${id} not found`);
     }
+
+    const kept =
+      (await this.prisma.articleRevision.findFirst({
+        where: { articleId: id, ...NOT_THROWN_AWAY },
+        orderBy: { createdAt: 'desc' },
+        select: { id: true },
+      })) ?? (await this.newestRevision(id));
 
     const updatedArticle = await this.prisma.article.update({
       where: {
@@ -628,11 +652,11 @@ export class ArticleService {
       },
     });
 
-    if (updatedArticle.revisions[0]) {
+    if (kept) {
       // Latest revision should not be archived
       await this.prisma.articleRevision.update({
         where: {
-          id: updatedArticle.revisions[0].id,
+          id: kept.id,
         },
         data: {
           archivedAt: null,
@@ -979,8 +1003,20 @@ export class ArticleService {
     ]);
   }
 
+  private async isIndexedSearch(searchQuery: string) {
+    const [indexed] = await this.prisma.$queryRaw<
+      Array<{ tree: string | null }>
+    >`SELECT querytree(websearch_to_tsquery('german', ${searchQuery})) AS tree`;
+
+    return !!indexed?.tree && indexed.tree !== 'T';
+  }
+
   async performFullTextSearch(searchQuery: string): Promise<string[]> {
     try {
+      if (!(await this.isIndexedSearch(searchQuery))) {
+        return [];
+      }
+
       const foundArticleIds = await this.prisma.$queryRaw<
         Array<{ id: string }>
       >`
@@ -1014,19 +1050,22 @@ export const createArticleOrder = (
 ): Prisma.ArticleFindManyArgs['orderBy'] => {
   switch (field) {
     case ArticleSort.CreatedAt:
-      return {
-        createdAt: graphQLSortOrderToPrisma(sortOrder),
-      };
+      return [
+        { createdAt: graphQLSortOrderToPrisma(sortOrder) },
+        { id: graphQLSortOrderToPrisma(sortOrder) },
+      ];
 
     case ArticleSort.ModifiedAt:
-      return {
-        modifiedAt: graphQLSortOrderToPrisma(sortOrder),
-      };
+      return [
+        { modifiedAt: graphQLSortOrderToPrisma(sortOrder) },
+        { id: graphQLSortOrderToPrisma(sortOrder) },
+      ];
 
     case ArticleSort.PublishedAt:
-      return {
-        publishedAt: graphQLSortOrderToPrisma(sortOrder),
-      };
+      return [
+        { publishedAt: graphQLSortOrderToPrisma(sortOrder) },
+        { id: graphQLSortOrderToPrisma(sortOrder) },
+      ];
   }
 };
 

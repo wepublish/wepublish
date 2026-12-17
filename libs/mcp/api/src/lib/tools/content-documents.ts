@@ -1,4 +1,11 @@
 const BLOCKS = /* GraphQL */ `
+  fragment Picture on Image {
+    id
+    title
+    description
+    filename
+    source
+  }
   fragment Look on BaseBlock {
     disabled
     blockStyle
@@ -27,6 +34,10 @@ const BLOCKS = /* GraphQL */ `
     ... on QuoteBlock {
       quote
       author
+      imageID
+      image {
+        ...Picture
+      }
     }
     ... on ListicleBlock {
       items {
@@ -36,6 +47,11 @@ const BLOCKS = /* GraphQL */ `
     }
     ... on ImageBlock {
       caption
+      imageID
+      linkUrl
+      image {
+        ...Picture
+      }
     }
     ... on ImageGalleryBlock {
       images {
@@ -202,6 +218,9 @@ const ARTICLE_REVISION = /* GraphQL */ `
     lead
     publishedAt
     createdAt
+    image {
+      ...Picture
+    }
     authors {
       role
       author {
@@ -227,6 +246,9 @@ const PAGE_REVISION = /* GraphQL */ `
     description
     publishedAt
     createdAt
+    image {
+      ...Picture
+    }
     blocks(onlyDisplayed: false) {
       ...Blocks
     }
@@ -342,6 +364,25 @@ export const FETCH_AUTHOR = /* GraphQL */ `
         id
         tag
       }
+    }
+  }
+`;
+
+export const FETCH_IMAGE = /* GraphQL */ `
+  query FetchImage($id: String!) {
+    image(id: $id) {
+      id
+      title
+      description
+      filename
+      source
+      license
+      link
+      width
+      height
+      tags
+      url
+      createdAt
     }
   }
 `;

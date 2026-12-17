@@ -25,7 +25,10 @@ import {
   NewsletterReport,
   UpdateNewsletterCampaignArgs,
 } from './newsletter-campaign.model';
-import { NewsletterCampaignService } from './newsletter-campaign.service';
+import {
+  LIST_LIMIT,
+  NewsletterCampaignService,
+} from './newsletter-campaign.service';
 import { NewsletterMailchimpService } from './newsletter-mailchimp.service';
 
 @Feature('newsletter-editor')
@@ -39,8 +42,7 @@ export class NewsletterCampaignResolver {
 
   @Permissions(CanGetNewsletterCampaigns)
   @Query(() => [NewsletterCampaign], {
-    description:
-      'The issues written in the editor, last changed first, at most 200. Archived ones only with includeArchived.',
+    description: `The issues written in the editor, last changed first: at most ${LIST_LIMIT}, with no paging, so older ones are left out. Archived ones only with includeArchived.`,
   })
   newsletterCampaigns(
     @Args('includeArchived', { defaultValue: false }) includeArchived: boolean
@@ -49,7 +51,10 @@ export class NewsletterCampaignResolver {
   }
 
   @Permissions(CanGetNewsletterCampaigns)
-  @Query(() => NewsletterCampaign)
+  @Query(() => NewsletterCampaign, {
+    description:
+      'One issue with its document, by id from newsletterCampaigns. An unknown id is refused as not found.',
+  })
   newsletterCampaign(@Args('id') id: string) {
     return this.campaigns.get(id);
   }
@@ -72,13 +77,19 @@ export class NewsletterCampaignResolver {
   }
 
   @Permissions(CanGetNewsletterCampaigns)
-  @Query(() => NewsletterMergeFields)
+  @Query(() => NewsletterMergeFields, {
+    description:
+      'What Mailchimp knows about subscribers, for *|TAG|* text and block conditions: fields are the merge fields of the audience (e.g. *|FNAME|*; system tags like *|UNSUB|* are not listed), interests the group categories with their group names. Mailchimp problems, e.g. no integration set up, are reported in error, not as a failed query.',
+  })
   newsletterMergeFields() {
     return this.mailchimp.mergeFields();
   }
 
   @Permissions(CanCreateNewsletterCampaign)
-  @Mutation(() => NewsletterCampaign)
+  @Mutation(() => NewsletterCampaign, {
+    description:
+      'Creates an issue; it reaches Mailchimp only with publishNewsletterCampaign. Without document it starts from the template: the title as heading, one "Lorem ipsum" placeholder paragraph to replace, and the footer block. Keep the footer: it holds the unsubscribe link and the postal address Mailchimp requires, and publishing is refused without them.',
+  })
   createNewsletterCampaign(
     @Args() { title, document }: CreateNewsletterCampaignArgs
   ) {
@@ -95,7 +106,10 @@ export class NewsletterCampaignResolver {
   }
 
   @Permissions(CanUpdateNewsletterCampaign)
-  @Mutation(() => NewsletterCampaign)
+  @Mutation(() => NewsletterCampaign, {
+    description:
+      'Changes the title, the document or both; a left-out argument keeps the stored value. Does not change the Mailchimp draft: publishNewsletterCampaign does.',
+  })
   updateNewsletterCampaign(
     @Args() { id, title, document }: UpdateNewsletterCampaignArgs
   ) {
@@ -112,7 +126,9 @@ export class NewsletterCampaignResolver {
   }
 
   @Permissions(CanDeleteNewsletterCampaign)
-  @Mutation(() => NewsletterCampaign)
+  @Mutation(() => NewsletterCampaign, {
+    description: 'Shows an archived campaign in the default list again.',
+  })
   unarchiveNewsletterCampaign(@Args('id') id: string) {
     return this.campaigns.unarchive(id);
   }

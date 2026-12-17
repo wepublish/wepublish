@@ -385,6 +385,7 @@ model McpClient {
   maxAccess          McpAccess @default(read)
   enforcePrivacyMode Boolean   @default(true)
   revokedAt          DateTime? @db.Timestamptz(3)
+  pausedAt           DateTime? @db.Timestamptz(3)
 
   createdById String?
   createdBy   User?   @relation(fields: [createdById], references: [id], onDelete: SetNull)

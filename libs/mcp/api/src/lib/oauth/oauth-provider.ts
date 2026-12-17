@@ -27,6 +27,7 @@ const clientMetadata = (row: McpClient): ClientMetadata => ({
   scope: 'offline_access',
   max_access: row.maxAccess,
   enforce_privacy_mode: row.enforcePrivacyMode,
+  paused: !!row.pausedAt,
 });
 
 export const startedHereCookie = (hostURL: string, uid: string) =>
@@ -66,7 +67,9 @@ export function createOAuthProvider({
     responseTypes: ['code'],
     scopes: ['offline_access'],
     clientAuthMethods: ['client_secret_basic', 'client_secret_post'],
-    extraClientMetadata: { properties: ['max_access', 'enforce_privacy_mode'] },
+    extraClientMetadata: {
+      properties: ['max_access', 'enforce_privacy_mode', 'paused'],
+    },
     pkce: { required: () => true },
     rotateRefreshToken: true,
     revokeGrantPolicy: () => true,

@@ -13,6 +13,34 @@ import { LoginStatus } from '@prisma/client';
 
 registerEnumType(LoginStatus, {
   name: 'LoginStatus',
+  description:
+    'Which readers see a banner. If several active banners fit a reader, the most specific status wins and ALL comes last.',
+  valuesMap: {
+    PAYWALL_BYPASSED: {
+      description:
+        'Readers with a paywall bypass (primaryBanner argument hasPaywallBypass: true). Wins over every other status.',
+    },
+    UNSUBSCRIBED: {
+      description:
+        'Readers without an active subscription, logged in or logged out. A logged-out reader gets a LOGGED_OUT banner first, a logged-in one gets UNSUBSCRIBED before LOGGED_IN.',
+    },
+    SUBSCRIBED: {
+      description:
+        'Logged-in readers with an active subscription. Wins over LOGGED_IN.',
+    },
+    LOGGED_IN: {
+      description:
+        'All logged-in readers, with or without a subscription. A fitting SUBSCRIBED or UNSUBSCRIBED banner wins over it.',
+    },
+    LOGGED_OUT: {
+      description:
+        'Readers who are not logged in. Wins over UNSUBSCRIBED for them.',
+    },
+    ALL: {
+      description:
+        'Every reader. Shown only when no banner with a more specific status fits.',
+    },
+  },
 });
 
 /*
@@ -101,11 +129,50 @@ export class UpdateBannerInput extends OmitType(
   ['image', 'actions', 'showOnPages'],
   InputType
 ) {
-  @Field(() => [CreateBannerActionInput], { nullable: true })
-  actions!: CreateBannerActionInput[];
+  @Field({ description: 'ID of the banner to change.' })
+  id!: string;
 
-  @Field(() => [PageModelInput], { nullable: true })
-  showOnPages?: PageModelInput[];
+  @Field({
+    nullable: true,
+    description:
+      'Call-to-action sentence shown above the buttons. Left out: stays as it is. null: removed.',
+  })
+  cta?: string;
+
+  @Field({
+    nullable: true,
+    description:
+      'Custom HTML shown instead of title, text, cta and buttons. Left out: stays as it is. null: removed.',
+  })
+  html?: string;
+
+  @Field({
+    nullable: true,
+    description:
+      'URL of a page embedded as an iframe instead of the banner content. Left out: stays as it is. null: removed.',
+  })
+  embedUrl?: string;
+
+  @Field({
+    nullable: true,
+    description:
+      'ID of the banner image. Left out or null: the image is removed. Send the current imageId to keep it.',
+  })
+  imageId?: string;
+
+  @Field(() => [CreateBannerActionInput], {
+    nullable: true,
+    description:
+      'Buttons of the banner. A sent list replaces all buttons; [] or null removes them all. Left out: the buttons stay as they are.',
+  })
+  actions?: CreateBannerActionInput[] | null;
+
+  @Field(() => [PageModelInput], {
+    nullable: true,
+    description:
+      'Pages the banner is shown on. A sent list replaces all pages; [] or null removes them all. Left out: the pages stay as they are.',
+  })
+  showOnPages?: PageModelInput[] | null;
 }
 
 export enum BannerDocumentType {

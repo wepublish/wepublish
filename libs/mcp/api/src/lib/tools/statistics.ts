@@ -1,4 +1,8 @@
-import { CanGetInvoices, CanGetSubscriptions } from '@wepublish/permissions';
+import {
+  AllPermissions,
+  CanGetInvoices,
+  CanGetSubscriptions,
+} from '@wepublish/permissions';
 import { addDays, addMonths, format } from 'date-fns';
 import { formatInTimeZone } from 'date-fns-tz';
 import { OperationRefused } from '../graphql/operation-guard';
@@ -24,16 +28,27 @@ type Payments = { paid: number; invoices: number };
 export type StatisticsOutput = {
   from: string;
   to: string;
-  subscriptions?: Subscriptions & {
-    active_at_start: number;
-    change: number;
-    renewed: number;
-    changed_plan: number;
-    overdue: number;
-    by_plan: (Plan & Subscriptions)[];
-    by_month: (Month & Subscriptions)[];
-    why_ended: Record<string, number>;
-  };
+  subscriptions?: Partial<
+    Subscriptions & {
+      active_at_start: number;
+      change: number;
+      renewed: number;
+      changed_plan: number;
+      overdue: number;
+      renewal_rate_percent: number;
+      cancellation_rate_percent: number;
+      upcoming: {
+        renewals: number;
+        first_renewals: number;
+        repeat_renewals: number;
+        ending: number;
+        cancelled: number;
+      };
+      by_plan: (Plan & Subscriptions)[];
+      by_month: (Month & Subscriptions)[];
+      why_ended: Record<string, number>;
+    }
+  >;
   revenue?: (Payments & {
     currency: string;
     set_as_paid_by_hand: number;
@@ -50,8 +65,15 @@ export type StatisticsOutput = {
 };
 
 const SUBSCRIPTIONS = /* GraphQL */ `
-  query SubscriptionStatistics($start: DateTime!, $end: DateTime!) {
-    subscriptionSummary(start: $start, end: $end) {
+  query SubscriptionStatistics(
+    $start: DateTime!
+    $end: DateTime!
+    $today: DateTime!
+    $last: DateTime!
+    $untilNow: Boolean!
+    $fromNow: Boolean!
+  ) {
+    subscriptionSummary(start: $start, end: $end) @include(if: $untilNow) {
       activeAtStart
       activeAtEnd
       created
@@ -59,6 +81,8 @@ const SUBSCRIPTIONS = /* GraphQL */ `
       renewed
       deactivated
       overdue
+      renewalRate
+      cancellationRate
       byMemberPlan {
         memberPlan
         activeAtEnd
@@ -75,6 +99,13 @@ const SUBSCRIPTIONS = /* GraphQL */ `
         reason
         count
       }
+    }
+    upcoming: subscriptionSummary(start: $today, end: $last)
+      @include(if: $fromNow) {
+      upcomingFirstRenewals
+      upcomingRepeatRenewals
+      ending
+      upcomingDeactivations
     }
   }
 `;
@@ -123,7 +154,11 @@ const ARTICLES = /* GraphQL */ `
 `;
 
 const ABOUT_SUBSCRIPTIONS =
-  'Subscriptions: active means paid for that day, also if already cancelled. `new` were created in this time and paid. `ended` were cancelled or not paid, see `why_ended`. `overdue` ran out in this time and were neither renewed nor cancelled; they are not in `ended`. So active_at_start + new - ended need not be active_at_end.';
+  'Subscriptions: active means paid for that day, also if already cancelled. `new` were created in this time and paid. `ended` were cancelled or not paid, see `why_ended`. `overdue` ran out in this time and were neither renewed nor cancelled; they are not in `ended`. So active_at_start + new - ended need not be active_at_end. `renewal_rate_percent`: of all that came to their end in this time, how many renewed or changed the plan; `cancellation_rate_percent` is the rest. These are the numbers of the audience dashboard in the editor.';
+const aboutUpcoming = (start: string) =>
+  `\`upcoming\` is from ${start} until \`to\`: \`renewals\` are due for renewal and have automatic renewal on, \`first_renewals\` of them for the first time; whether they renew depends on payment. \`ending\` will end: \`cancelled\` of them were cancelled, the others do not renew automatically.`;
+const COUNTED_UNTIL_TODAY =
+  'All other subscription numbers stop today: active_at_end is as of today.';
 const ABOUT_REVENUE =
   'Revenue: `paid` was paid in this time; invoices set as paid by hand are not in it. `still_open` was due in this time and is not paid as of today.';
 
@@ -133,6 +168,22 @@ const NOTHING_ABOUT_READING =
   'There are no numbers about reading: no web analytics is connected here, or it has nothing for this time.';
 
 const MOST_PLANS = 30;
+
+const FRESH_MS = 60_000;
+const MOST_ANSWERS = 100;
+const MAY_BE_OLD = 'The numbers may be up to a minute old.';
+
+const recent = new Map<
+  string,
+  { until: number; answer: Promise<StatisticsOutput> }
+>();
+
+export const forgetStatistics = () => recent.clear();
+
+const largestOf = (topic: string, plans: number) =>
+  plans > MOST_PLANS ?
+    `by_plan of ${topic} shows the ${MOST_PLANS} largest of ${plans} plans.`
+  : undefined;
 
 type Changes = { activeAtEnd: number; created: number; deactivated: number };
 type Paid = { amount: number; invoiceCount: number };
@@ -158,52 +209,112 @@ const paymentsOf = ({ amount, invoiceCount }: Paid) => ({
 
 type Days = ReturnType<typeof rangeOf> & { firstDay: string; lastDay: string };
 
+const today = ({ now, timeZone }: ToolContext) =>
+  formatInTimeZone(now, timeZone, 'yyyy-MM-dd');
+
+const todayOnServer = ({ now }: ToolContext) => format(now, 'yyyy-MM-dd');
+
+const looksAhead = ({ lastDay }: Days, context: ToolContext) =>
+  lastDay > todayOnServer(context);
+
+const looksBack = ({ firstDay }: Days, context: ToolContext) =>
+  firstDay <= todayOnServer(context);
+
+type Summary = Changes & {
+  activeAtStart: number;
+  replaced: number;
+  renewed: number;
+  overdue: number;
+  renewalRate: number | null;
+  cancellationRate: number | null;
+  byMemberPlan: (Changes & { memberPlan: string })[];
+  byMonth: (Changes & { month: string })[];
+  deactivationReasons: { reason: string; count: number }[];
+};
+
+type Upcoming = {
+  upcomingFirstRenewals: number;
+  upcomingRepeatRenewals: number;
+  ending: number;
+  upcomingDeactivations: number;
+};
+
+const upcomingOf = ({
+  upcomingFirstRenewals,
+  upcomingRepeatRenewals,
+  ending,
+  upcomingDeactivations,
+}: Upcoming) => ({
+  renewals: upcomingFirstRenewals + upcomingRepeatRenewals,
+  first_renewals: upcomingFirstRenewals,
+  repeat_renewals: upcomingRepeatRenewals,
+  ending: ending + upcomingDeactivations,
+  cancelled: upcomingDeactivations,
+});
+
+const summaryOf = (summary: Summary) => ({
+  active_at_start: summary.activeAtStart,
+  ...changesOf(summary),
+  change: summary.activeAtEnd - summary.activeAtStart,
+  renewed: summary.renewed,
+  changed_plan: summary.replaced,
+  overdue: summary.overdue,
+  renewal_rate_percent: summary.renewalRate,
+  cancellation_rate_percent: summary.cancellationRate,
+  by_plan: summary.byMemberPlan
+    .slice(0, MOST_PLANS)
+    .map(({ memberPlan, ...plan }) => ({
+      plan: memberPlan,
+      ...changesOf(plan),
+    })),
+  by_month: summary.byMonth.map(({ month, ...changes }) => ({
+    month,
+    ...changesOf(changes),
+  })),
+  why_ended: Object.fromEntries(
+    summary.deactivationReasons.map(({ reason, count }) => [reason, count])
+  ),
+});
+
 const subscriptionsIn = async (
-  { firstDay, lastDay }: Days,
-  { ask }: ToolContext
+  days: Days,
+  context: ToolContext,
+  cut: string[]
 ): Promise<StatisticsOutput['subscriptions']> => {
-  const { data } = await ask<{
-    subscriptionSummary: Changes & {
-      activeAtStart: number;
-      replaced: number;
-      renewed: number;
-      overdue: number;
-      byMemberPlan: (Changes & { memberPlan: string })[];
-      byMonth: (Changes & { month: string })[];
-      deactivationReasons: { reason: string; count: number }[];
-    };
+  const { firstDay, lastDay } = days;
+  const now = todayOnServer(context);
+  const untilNow = looksBack(days, context);
+  const fromNow = looksAhead(days, context);
+  const { data } = await context.ask<{
+    subscriptionSummary?: Summary;
+    upcoming?: Upcoming;
   }>(SUBSCRIPTIONS, {
     start: dayOnServer(firstDay, 12).toISOString(),
-    end: dayOnServer(lastDay, 12).toISOString(),
+    end: dayOnServer(fromNow ? now : lastDay, 12).toISOString(),
+    today: dayOnServer(untilNow ? now : firstDay, 12).toISOString(),
+    last: dayOnServer(lastDay, 12).toISOString(),
+    untilNow,
+    fromNow,
   });
-  const summary = data.subscriptionSummary;
+  const { upcoming, subscriptionSummary } = data;
+  const largest =
+    subscriptionSummary &&
+    largestOf('subscriptions', subscriptionSummary.byMemberPlan.length);
 
-  return {
-    active_at_start: summary.activeAtStart,
-    ...changesOf(summary),
-    change: summary.activeAtEnd - summary.activeAtStart,
-    renewed: summary.renewed,
-    changed_plan: summary.replaced,
-    overdue: summary.overdue,
-    by_plan: summary.byMemberPlan
-      .slice(0, MOST_PLANS)
-      .map(({ memberPlan, ...plan }) => ({
-        plan: memberPlan,
-        ...changesOf(plan),
-      })),
-    by_month: summary.byMonth.map(({ month, ...changes }) => ({
-      month,
-      ...changesOf(changes),
-    })),
-    why_ended: Object.fromEntries(
-      summary.deactivationReasons.map(({ reason, count }) => [reason, count])
-    ),
-  };
+  if (largest) {
+    cut.push(largest);
+  }
+
+  return withoutEmpty({
+    ...(subscriptionSummary && summaryOf(subscriptionSummary)),
+    upcoming: upcoming && upcomingOf(upcoming),
+  }) as StatisticsOutput['subscriptions'];
 };
 
 const revenueIn = async (
   { firstDay, lastDay }: Days,
-  { ask }: ToolContext
+  { ask }: ToolContext,
+  cut: string[]
 ): Promise<StatisticsOutput['revenue']> => {
   const { data } = await ask<{
     revenueSummary: (Paid & {
@@ -217,6 +328,18 @@ const revenueIn = async (
     start: dayOnServer(firstDay, 0).toISOString(),
     end: addDays(dayOnServer(lastDay, 0), 1).toISOString(),
   });
+
+  const largest = largestOf(
+    'revenue',
+    Math.max(
+      0,
+      ...data.revenueSummary.map(({ byMemberPlan }) => byMemberPlan.length)
+    )
+  );
+
+  if (largest) {
+    cut.push(largest);
+  }
 
   return data.revenueSummary.map(summary => ({
     currency: summary.currency,
@@ -236,8 +359,8 @@ const revenueIn = async (
   }));
 };
 
-const isUntilNow = (lastDay: string, { now, timeZone }: ToolContext) =>
-  lastDay >= formatInTimeZone(now, timeZone, 'yyyy-MM-dd');
+const isUntilNow = (lastDay: string, context: ToolContext) =>
+  lastDay >= today(context);
 
 const articlesIn = async (
   { from, before, lastDay }: Days,
@@ -281,12 +404,9 @@ const articlesIn = async (
   };
 };
 
-const daysOf = (
-  { from, to }: StatisticsInput,
-  { now, timeZone }: ToolContext
-) => {
-  const today = formatInTimeZone(now, timeZone, 'yyyy-MM-dd');
-  const { lastDay = today } = rangeOf({ to }, now, timeZone);
+const daysOf = ({ from, to }: StatisticsInput, context: ToolContext) => {
+  const { now, timeZone } = context;
+  const { lastDay = today(context) } = rangeOf({ to }, now, timeZone);
 
   return rangeOf(
     {
@@ -300,12 +420,12 @@ const daysOf = (
   ) as Days;
 };
 
-async function run(
+async function count(
   input: StatisticsInput,
+  days: Days,
   context: ToolContext
 ): Promise<StatisticsOutput> {
   const { can } = context;
-  const days = daysOf(input, context);
   const about = input.about?.length ? input.about : [...TOPICS];
   const allowed: Record<Topic, boolean> = {
     subscriptions: can(CanGetSubscriptions),
@@ -321,9 +441,11 @@ async function run(
     );
   }
 
+  const cut: string[] = [];
   const subscriptions =
-    wanted('subscriptions') ? await subscriptionsIn(days, context) : null;
-  const revenue = wanted('revenue') ? await revenueIn(days, context) : null;
+    wanted('subscriptions') ? await subscriptionsIn(days, context, cut) : null;
+  const revenue =
+    wanted('revenue') ? await revenueIn(days, context, cut) : null;
   const articles = wanted('articles') ? await articlesIn(days, context) : null;
 
   return withoutEmpty({
@@ -336,17 +458,74 @@ async function run(
       notAllowed.length > 0 &&
       `The signed-in person may not see ${notAllowed.join(' and ')}.`,
     note: [
-      subscriptions && ABOUT_SUBSCRIPTIONS,
+      subscriptions && looksBack(days, context) && ABOUT_SUBSCRIPTIONS,
+      subscriptions &&
+        looksAhead(days, context) &&
+        aboutUpcoming(looksBack(days, context) ? 'today' : '`from`'),
+      subscriptions &&
+        looksAhead(days, context) &&
+        looksBack(days, context) &&
+        COUNTED_UNTIL_TODAY,
       revenue && ABOUT_REVENUE,
+      ...cut,
       articles &&
         !articles.most_read &&
         (isUntilNow(days.lastDay, context) ?
           NOTHING_ABOUT_READING
         : READING_UNTIL_TODAY),
+      MAY_BE_OLD,
     ]
       .filter(Boolean)
       .join(' '),
   }) as StatisticsOutput;
+}
+
+const keyOf = (input: StatisticsInput, days: Days, context: ToolContext) =>
+  JSON.stringify([
+    days.firstDay,
+    days.lastDay,
+    today(context),
+    todayOnServer(context),
+    input.about?.length ? [...new Set(input.about)].sort() : TOPICS,
+    AllPermissions.map(permission => (context.can(permission) ? 1 : 0)).join(
+      ''
+    ),
+  ]);
+
+async function run(
+  input: StatisticsInput,
+  context: ToolContext
+): Promise<StatisticsOutput> {
+  const days = daysOf(input, context);
+  const key = keyOf(input, days, context);
+  const now = context.now.getTime();
+  const kept = recent.get(key);
+
+  recent.delete(key);
+
+  if (kept && kept.until > now) {
+    recent.set(key, kept);
+
+    return kept.answer.catch(() => count(input, days, context));
+  }
+
+  const answer = count(input, days, context);
+
+  recent.set(key, { until: now + FRESH_MS, answer });
+
+  if (recent.size > MOST_ANSWERS) {
+    const [oldest] = recent.keys();
+
+    recent.delete(oldest);
+  }
+
+  answer.catch(() => {
+    if (recent.get(key)?.answer === answer) {
+      recent.delete(key);
+    }
+  });
+
+  return answer;
 }
 
 const numbers = (...names: string[]) =>
@@ -364,7 +543,7 @@ export const statistics: ContentTool<StatisticsInput, StatisticsOutput> = {
   name: 'statistics',
   title: 'Statistics about subscriptions, revenue and articles',
   description:
-    'Ready-made numbers for a time range: active, new and ended subscriptions, revenue and open invoices, each also by member plan and by month, published and most read articles. Use this for every question about how many, how much or how it develops; do not count or add up yourself. Amounts are in the currency, not in cents. At most 36 months per call.',
+    'Ready-made numbers for a time range: active, new, renewed and ended subscriptions, renewal and cancellation rate, revenue and open invoices, each also by member plan and by month, published and most read articles. With `to` in the future also how many subscriptions are due for renewal or will end until then. Use this for questions about subscriptions, revenue or articles: how many, how much or how it develops; do not count or add up yourself. Amounts are in the currency, not in cents. At most 36 months per call.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -404,8 +583,20 @@ export const statistics: ContentTool<StatisticsInput, StatisticsOutput> = {
             'ended',
             'renewed',
             'changed_plan',
-            'overdue'
+            'overdue',
+            'renewal_rate_percent',
+            'cancellation_rate_percent'
           ),
+          upcoming: {
+            type: 'object',
+            properties: numbers(
+              'renewals',
+              'first_renewals',
+              'repeat_renewals',
+              'ending',
+              'cancelled'
+            ),
+          },
           by_plan: rows('plan', 'active_at_end', 'new', 'ended'),
           by_month: rows('month', 'active_at_end', 'new', 'ended'),
           why_ended: {

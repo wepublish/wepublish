@@ -1,4 +1,7 @@
 import * as permissions from '@wepublish/permissions';
+import { buildSchema, GraphQLInputObjectType } from 'graphql';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   instructions,
   InstructionsInput,
@@ -55,7 +58,9 @@ describe('instructions', () => {
   });
 
   it('do not mention tools that the connection does not have', () => {
-    expect(text()).not.toMatch(/save_draft|graphql_mutate/);
+    expect(text()).not.toMatch(
+      /save_draft|graphql_mutate|\bunpublish\b|upload_image|moderate_comments/
+    );
     expect(text()).toContain('This connection may only read');
     expect(text({ mayWrite: true })).toMatch(/save_draft[\s\S]*graphql_mutate/);
     expect(text({ mayWrite: true })).not.toContain('may only read');
@@ -77,14 +82,135 @@ describe('instructions', () => {
     );
   });
 
-  it('say how to publish now, later and not at all', () => {
+  it('name the tools for what people ask for most', () => {
+    const start = text({ mayWrite: true });
+
+    for (const tool of [
+      'save_draft',
+      'publish',
+      'unpublish',
+      'upload_image',
+      'comments',
+      'moderate_comments',
+    ]) {
+      expect(start).toMatch(new RegExp(`^- .*\\b${tool}\\b`, 'm'));
+    }
+  });
+
+  it('lead to the design, and to changing it only where the connection may', () => {
+    expect(text()).toMatch(/^- design: colors, fonts and logo/m);
+    expect(text({ mayWrite: true })).not.toContain('change_design');
+    expect(text({ mayWrite: true, dangerous: true })).toMatch(
+      /^- design:.*change_design/m
+    );
+  });
+
+  it('lead from mutations to change_design, which keeps the rest of the theme', () => {
+    expect(mutateDescription({ dangerous: true })).toMatch(
+      /change_design; updateWebsiteSettings replaces the whole theme and the whole font list/
+    );
+    expect(mutateDescription({ dangerous: false })).not.toContain(
+      'change_design'
+    );
+  });
+
+  it('link to the editor pages of audio, video, print issues, gift codes and letter layouts', () => {
+    const links = text();
+
+    for (const path of [
+      'audio/edit/<id>',
+      'videos/edit/<id>',
+      'print-issues/edit/<id>',
+      'gift-codes/offers/edit/<id>',
+      'letterlayouts/edit/<id>',
+    ]) {
+      expect(links).toContain(`https://editor.example.ch/${path}`);
+    }
+  });
+
+  it('count the recipients and wait for a yes before a mail to many, even when asked', () => {
+    expect(mutateDescription({ dangerous: true })).toMatch(
+      /createMailSendJob.*count the recipients.*number.*yes.*even if/
+    );
+    expect(mutateDescription({ dangerous: false })).not.toContain(
+      'createMailSendJob'
+    );
+  });
+
+  it('send mails to many people only with the number the person said yes to', () => {
+    expect(mutateDescription({ dangerous: true })).toMatch(
+      /wait for their yes, even if they asked for the send; then send it with confirm: <that number>/
+    );
+  });
+
+  it('send a newsletter from Mailchimp, never as a mail to the accounts', () => {
+    const dangerous = text({ mayWrite: true, dangerous: true });
+
+    expect(dangerous).toMatch(
+      /A newsletter goes out from Mailchimp: publishNewsletterCampaign saves it there as a draft/
+    );
+    expect(dangerous).toMatch(
+      /Never rebuild it as a mail template or send it with createMailSendJob/
+    );
+    expect(text({ mayWrite: true })).not.toContain('createMailSendJob');
+  });
+
+  it('lead to the events other agendas offer to take over', () => {
+    expect(text()).toMatch(
+      /^- Everything else \(.*events to take over from other agendas/m
+    );
+  });
+
+  it('lead to the changelog, which only the level for dangerous actions may confirm', () => {
+    expect(text()).toMatch(/^- Everything else \(.*the changelog/m);
+    expect(
+      text({ mayWrite: true }).match(/This connection may.*$/m)?.[0]
+    ).toMatch(/nor confirm the changelog: for that .*dangerous actions/);
+  });
+
+  it('lead to who changed something, and whether an AI application did it', () => {
+    expect(text()).toMatch(
+      /^- Who created or changed something, and whether an AI application did it: auditLogs\(filter: \{ recordId: <id> \}\)/m
+    );
+  });
+
+  it('lead to an audit log that finds the changes to one record and names the application', () => {
+    const schema = buildSchema(
+      readFileSync(
+        join(__dirname, '../../../../../../apps/api-example/schema-v2.graphql'),
+        'utf8'
+      )
+    );
+    const filter = schema.getType('AuditLogFilter') as GraphQLInputObjectType;
+
+    expect(schema.getQueryType()?.getFields()['auditLogs'].description).toMatch(
+      /^Who changed what and when, newest first.*the AI application or API token it went through \(tokenName\).*filter: \{ recordId: <its id> \}/
+    );
+    expect(Object.keys(filter.getFields())).toContain('recordId');
+  });
+
+  it('lead from mutations to the tools that are easier', () => {
     const description = mutateDescription({ dangerous: false });
 
-    expect(description).toMatch(
-      /in the future only schedules it.*`pending`.*`published` is null/
-    );
-    expect(description).toMatch(/unpublishArticle takes it offline/);
-    expect(description).toMatch(/publishPage and unpublishPage/);
+    for (const tool of [
+      'save_draft',
+      'publish',
+      'unpublish',
+      'moderate_comments',
+      'upload_image',
+    ]) {
+      expect(description).toMatch(new RegExp(`\\b${tool}\\b`));
+    }
+
+    expect(description.length).toBeLessThan(2_000);
+  });
+
+  it('keep for mutations what the other tools cannot do', () => {
+    const description = mutateDescription({ dangerous: false });
+
+    expect(description).toMatch(/new tags.*\(save_draft\)/);
+    expect(description).toMatch(/approving or rejecting comments/);
+    expect(description).toMatch(/remove a tag.*tagIds/);
   });
 
   it('say what is not possible at the level of writing', () => {
@@ -107,13 +233,21 @@ describe('instructions', () => {
     });
 
     expect(some).toMatch(/They may: .*write articles/);
-    expect(some).toMatch(/They may not: .*publish articles.*see invoices/);
+    expect(some).toMatch(
+      /They may not: .*publish articles.*approve comments.*upload images.*see invoices/
+    );
     expect(text()).not.toContain('They may not');
     expect(text({ granted: [] })).not.toContain('They may:');
   });
 
   it('say that ids work as search gives them', () => {
     expect(text()).toMatch(/ids .*with or without .*article:/i);
+  });
+
+  it('lead to the figures of the audience dashboard', () => {
+    expect(text()).toMatch(
+      /^- statistics:.*cancellation rate.*due to renew or will end/m
+    );
   });
 
   it('show the way to the front page', () => {

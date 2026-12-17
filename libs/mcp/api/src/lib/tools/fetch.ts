@@ -1,10 +1,16 @@
-import { CanGetArticle, CanGetPage, CanPreview } from '@wepublish/permissions';
+import {
+  CanGetArticle,
+  CanGetImage,
+  CanGetPage,
+  CanPreview,
+} from '@wepublish/permissions';
 import { renderBlocks, StoredBlock } from '../content/content-markdown';
 import { OperationRefused } from '../graphql/operation-guard';
 import {
   FETCH_ARTICLE,
   FETCH_AUTHOR,
   FETCH_EVENT,
+  FETCH_IMAGE,
   FETCH_PAGE,
   FETCH_TAG,
   NEWEST_ARTICLES,
@@ -18,6 +24,7 @@ import {
   referenceOf,
   websiteLink,
 } from './links';
+import { FoundImage, imageTitle } from './search-images';
 import { TeaserBlock, teasersOf } from './teasers';
 
 export type FetchInput = {
@@ -35,6 +42,11 @@ export type FetchOutput = {
   text: string;
 };
 
+type Picture = Pick<
+  FoundImage,
+  'id' | 'title' | 'description' | 'filename' | 'source'
+>;
+
 export type Revision = {
   id: string;
   title?: string | null;
@@ -44,12 +56,13 @@ export type Revision = {
   description?: string | null;
   publishedAt?: string | null;
   createdAt?: string;
+  image?: Picture | null;
   authors?: { role?: string | null; author: { id: string; name: string } }[];
   blocks?: StoredBlock[];
   teasers?: TeaserBlock[];
 };
 
-type Tag = { tag?: string | null };
+type Tag = { id?: string; tag?: string | null };
 
 export type Content = {
   id: string;
@@ -63,6 +76,10 @@ export type Content = {
 
 const PART_LENGTH = 25_000;
 const PART_BYTES = 28_000;
+const LEAST_PART_BYTES = 2_000;
+const NOTE_BYTES = 600;
+const MOST_PICTURES = 40;
+const MOST_OF_A_TITLE = 120;
 
 const namesOf = (tags: Tag[] | null | undefined) =>
   tags
@@ -70,33 +87,47 @@ const namesOf = (tags: Tag[] | null | undefined) =>
     .filter(Boolean)
     .join(', ');
 
-const markdownOf = (richText: unknown) =>
+const pictureLine = (picture: Picture) =>
+  [
+    imageTitle(picture).slice(0, MOST_OF_A_TITLE),
+    ...(picture.source?.trim() ? [`Credit: ${picture.source.trim()}`] : []),
+  ].join(' – ') + ` (image:${picture.id})`;
+
+const picturesIn = (blocks: StoredBlock[] = []) =>
+  blocks
+    .flatMap(({ image }, index) =>
+      image ? [`block ${index}: ${pictureLine(image as Picture)}`] : []
+    )
+    .slice(0, MOST_PICTURES)
+    .join('; ');
+
+export const markdownOf = (richText: unknown) =>
   richText ?
     renderBlocks([{ __typename: 'RichTextBlock', richText: richText as never }])
   : '';
 
-const lengthOfPart = (text: string) => {
+const lengthOfPart = (text: string, room: number) => {
   let length = Math.min(text.length, PART_LENGTH);
 
   for (;;) {
     const bytes = Buffer.byteLength(JSON.stringify(text.slice(0, length)));
 
-    if (bytes <= PART_BYTES) {
+    if (bytes <= room) {
       return length;
     }
 
-    length = Math.floor((length * PART_BYTES) / bytes) - 1;
+    length = Math.floor((length * room) / bytes) - 1;
   }
 };
 
-const partsOf = (text: string) => {
+const partsOf = (text: string, room: number) => {
   const parts: string[] = [];
   let rest = text;
 
   for (
-    let length = lengthOfPart(rest);
+    let length = lengthOfPart(rest, room);
     length < rest.length;
-    length = lengthOfPart(rest)
+    length = lengthOfPart(rest, room)
   ) {
     const piece = rest.slice(0, length + 2);
     const paragraph = piece.lastIndexOf('\n\n', length);
@@ -181,6 +212,8 @@ const contentOf = async (
         )
         .join(', '),
       tags: namesOf(tags),
+      image: revision.image && pictureLine(revision.image),
+      images: picturesIn(revision.blocks),
       teasers: teasersOf(revision.teasers, context),
       revision: isNewest && isSeenCompletely ? revision.id : undefined,
       edit_url: editorLink(type, id, context),
@@ -202,6 +235,7 @@ const contentOf = async (
 
 const newestArticles = async (
   filter: Record<string, unknown>,
+  all: { author: string } | { tag: string },
   { ask, timeZone, ...context }: ToolContext
 ) => {
   const { data } = await ask<{
@@ -218,6 +252,13 @@ const newestArticles = async (
           .map(
             ({ id, url, published }) =>
               `- ${localTime(published?.publishedAt, timeZone)?.slice(0, 10)} ${markdownLink(published?.title ?? '(without title)', websiteLink(url, context))} (article:${id})`
+          )
+          .concat(
+            totalCount > nodes.length ?
+              [
+                `All of them: call search with ${JSON.stringify({ query: '', ...all })}.`,
+              ]
+            : []
           )
           .join('\n'),
       ]
@@ -296,7 +337,11 @@ const authorOf = async ({ id, slug }: Reference, context: ToolContext) => {
         author.links
           .map(({ title, url }) => markdownLink(title, url))
           .join('\n'),
-        ...(await newestArticles({ authors: [author.id] }, context)),
+        ...(await newestArticles(
+          { authors: [author.id] },
+          { author: `author:${author.id}` },
+          context
+        )),
       ]
         .filter(Boolean)
         .join('\n\n'),
@@ -327,7 +372,11 @@ const tagOf = async ({ id, name, slug }: Reference, context: ToolContext) => {
       text: [
         markdownOf(tag.description),
         ...(tag.type === 'Article' ?
-          await newestArticles({ tags: [tag.id] }, context)
+          await newestArticles(
+            { tags: [tag.id] },
+            { tag: `tag:${tag.id}` },
+            context
+          )
         : [
             `A tag for ${tag.type.toLowerCase()}s. List what has it with search, \`type\` and \`tag\`.`,
           ]),
@@ -338,7 +387,51 @@ const tagOf = async ({ id, name, slug }: Reference, context: ToolContext) => {
   );
 };
 
-const READERS = { event: eventOf, author: authorOf, tag: tagOf };
+const imageOf = async ({ id, slug }: Reference, context: ToolContext) => {
+  if (!context.can(CanGetImage)) {
+    throw new OperationRefused(
+      'The signed-in person may not see the library of images. Tell them.'
+    );
+  }
+
+  const { data } = await context.ask<{
+    image?:
+      | (FoundImage & {
+          license?: string | null;
+          link?: string | null;
+          url: string;
+          createdAt: string;
+        })
+      | null;
+  }>(FETCH_IMAGE, { id: id ?? slug });
+  const { image } = data;
+
+  return (
+    image &&
+    ({
+      id: `image:${image.id}`,
+      title: imageTitle(image),
+      url: editorLink('image', image.id, context),
+      metadata: withoutEmpty({
+        credit: image.source,
+        license: image.license,
+        link: image.link,
+        size: `${image.width} × ${image.height}`,
+        tags: image.tags.join(', '),
+        uploaded_at: localTime(image.createdAt, context.timeZone),
+        file: image.url,
+      }),
+      text: image.description?.trim() ?? '',
+    } as FetchOutput)
+  );
+};
+
+const READERS = {
+  event: eventOf,
+  author: authorOf,
+  tag: tagOf,
+  image: imageOf,
+};
 
 async function run(
   { id: given, version, part = 1 }: FetchInput,
@@ -351,7 +444,7 @@ async function run(
     throw new OperationRefused(
       /^https?:/i.test(given.trim()) ?
         `This is not a link to content of this site. It reads links of ${websiteURL ?? 'the website'} and ${editorURL}; find the content with search otherwise.`
-      : 'Send an id from search, such as article:…, page:…, event:…, author:… or tag:…, or a link of this site.'
+      : 'Send an id from search, such as article:…, page:…, event:…, author:…, tag:… or image:…, or a link of this site.'
     );
   }
 
@@ -384,7 +477,18 @@ async function run(
     );
   }
 
-  const parts = partsOf(content.text);
+  const parts = partsOf(
+    content.text ?? '',
+    Math.max(
+      LEAST_PART_BYTES,
+      Math.min(
+        PART_BYTES,
+        context.maxBytes -
+          Buffer.byteLength(JSON.stringify({ ...content, text: '' })) -
+          NOTE_BYTES
+      )
+    )
+  );
 
   if (part > parts.length) {
     throw new OperationRefused(
@@ -393,7 +497,7 @@ async function run(
   }
 
   if (parts.length === 1) {
-    return content;
+    return { ...content, text: parts[0] };
   }
 
   const { text, note, metadata, ...head } = content;
@@ -417,7 +521,7 @@ export const fetchContent: ContentTool<FetchInput, FetchOutput> = {
   name: 'fetch',
   title: 'Read an article or other content',
   description:
-    'Reads one article, page, event, author or tag in full, as Markdown. Takes an id from search or a pasted link of the website or the editor. Lines like [[block 3: image – …]] stand for images, quotes, teasers and other blocks: they are not part of the text, do not show them to the person. What the teasers of a page show, such as the front page, is in metadata.teasers.',
+    'Reads one article, page, event, author, tag or image of the library in full, as Markdown. Takes an id from search or a pasted link of the website or the editor. Lines like [[block 3: image – …]] stand for images, quotes, teasers and other blocks: they are not part of the text, do not show them to the person. Which images they are is in metadata.images. What the teasers of a page show, such as the front page, is in metadata.teasers.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -462,6 +566,7 @@ export const fetchContent: ContentTool<FetchInput, FetchOutput> = {
     FETCH_EVENT,
     FETCH_AUTHOR,
     FETCH_TAG,
+    FETCH_IMAGE,
     NEWEST_ARTICLES,
   ],
   run,

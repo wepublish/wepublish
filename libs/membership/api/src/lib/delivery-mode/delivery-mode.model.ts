@@ -297,4 +297,10 @@ export class DeliverySuggestionRecomputeResult {
 
   @Field(() => Int, { description: 'Suggestions that no longer apply.' })
   removed!: number;
+
+  @Field({
+    description:
+      'True when nothing was computed because no letter integration is set up (letterChannelAvailable is false); the counts are then 0 and mean nothing.',
+  })
+  skipped!: boolean;
 }

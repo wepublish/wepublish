@@ -1,3 +1,4 @@
+import * as vm from 'node:vm';
 import { saveDraft, SaveDraftInput } from './save-draft';
 import { fakeContext } from './testing';
 
@@ -57,6 +58,7 @@ const ALL = [
   'CAN_GET_PAGE',
   'CAN_CREATE_PAGE',
   'CAN_PUBLISH_PAGE',
+  'CAN_GET_IMAGE',
 ];
 
 const saved = {
@@ -74,11 +76,13 @@ const save = async (
   const context = fakeContext(
     {
       FetchArticle: { article: article() },
+      FetchPage: { page: { id, latest: { id: 'r2', title: 'x', blocks: [] } } },
       SlugTaken: { articleOfSlug: null },
       PatchArticle: { patchArticle: saved.patchArticle },
       CreateArticle: { createArticle: saved.createArticle },
       PatchPage: { patchPage: saved.patchPage },
       CreatePage: { createPage: saved.createPage },
+      FindImage: ({ id }: any) => ({ image: { id } }),
       ...answers,
     },
     { permissions }
@@ -115,7 +119,9 @@ describe('save_draft of an existing article', () => {
       title: 'Budget',
       url: `https://editor.example.ch/articles/edit/${id}`,
       revision: 'r3',
-      next: expect.stringMatching(/draft.*publishArticle/s),
+      next: expect.stringMatching(
+        new RegExp(`draft.*publish with id: "article:${id}"`, 's')
+      ),
     });
   });
 
@@ -288,7 +294,6 @@ describe('save_draft of an existing article', () => {
     [{}, /nothing to change/i],
     [{ edits: [] }, /nothing to change/i],
     [{ edits: [{ find: 'Erster', replace: 'Erster' }] }, /nothing.*change/i],
-    [{ tags: ['Politik'] }, /tags.*live.*patchArticle/i],
     [
       { text: 'x', revision: 'r2', edits: [{ find: 'a', replace: 'b' }] },
       /either `text` or `edits`/,
@@ -320,67 +325,25 @@ describe('save_draft of an existing article', () => {
     );
 
     expect(result.next).toMatch(/may not publish/);
-    expect(result.next).not.toMatch(/publishArticle/);
+    expect(result.next).not.toMatch(/publish with/);
   });
 
-  it('suggests the date of the first publication for what is online', async () => {
+  it('says that the version that is planned is the one from before', async () => {
     const { result } = await save(
       { id: `article:${id}`, title: 'x' },
       {
         FetchArticle: {
           article: {
             ...article(),
-            published: { id: 'r1', publishedAt: '2026-11-03T08:00:00.000Z' },
+            pending: { id: 'r2', publishedAt: '2027-03-01T07:00:00.000Z' },
           },
         },
       }
     );
 
-    expect(result.next).toContain('publishedAt: "2026-11-03T08:00:00.000Z"');
-    expect(result.next).toMatch(/keeps its date/);
+    expect(result.note).toMatch(/2027-03-01T08:00\+01:00.*without this change/);
+    expect(result.next).toMatch(/at: "2027-03-01 08:00".*stays planned/);
   });
-
-  it('suggests now for what is not online yet', async () => {
-    for (const published of [
-      null,
-      { id: 'r1', publishedAt: '2026-12-24T08:00:00.000Z' },
-    ]) {
-      const { result } = await save(
-        { id: `article:${id}`, title: 'x' },
-        { FetchArticle: { article: { ...article(), published } } }
-      );
-
-      expect(result.next).toContain('publishedAt: "2026-12-17T12:00:00.000Z"');
-      expect(result.next).not.toMatch(/keeps its date/);
-    }
-  });
-
-  it.each([
-    ['is not online yet', null],
-    ['is online', { id: 'r1', publishedAt: '2026-11-03T08:00:00.000Z' }],
-  ])(
-    'keeps the date an article that %s is planned for, and says that the planned version is the old one',
-    async (_, published) => {
-      const { result } = await save(
-        { id: `article:${id}`, title: 'x' },
-        {
-          FetchArticle: {
-            article: {
-              ...article(),
-              published,
-              pending: { id: 'r2', publishedAt: '2027-03-01T07:00:00.000Z' },
-            },
-          },
-        }
-      );
-
-      expect(result.note).toMatch(
-        /2027-03-01T08:00\+01:00.*without this change/
-      );
-      expect(result.next).toContain('publishedAt: "2027-03-01T07:00:00.000Z"');
-      expect(result.next).toMatch(/stays planned for that time/);
-    }
-  );
 
   it('keeps a heading like the title if the stored text starts with it too', async () => {
     const heading = {
@@ -480,7 +443,7 @@ describe('save_draft of an existing article', () => {
     expect(result).toMatchObject({
       id: `page:${id}`,
       url: `https://editor.example.ch/pages/edit/${id}`,
-      next: expect.stringMatching(/publishPage/),
+      next: expect.stringMatching(/publish with id: "page:/),
     });
   });
 
@@ -507,6 +470,381 @@ describe('save_draft of an existing article', () => {
         { FetchArticle: { article: null } }
       )
     ).rejects.toThrow(/no article.*search/i);
+  });
+});
+
+const imageId = 'clx4k2p1c0000qzrmn831i7r1';
+const otherImageId = 'clx4k2p1c0000qzrmn831i7r2';
+
+const withImage = {
+  __typename: 'ImageBlock',
+  caption: 'Rathaus',
+  imageID: otherImageId,
+  linkUrl: 'https://example.ch',
+};
+
+describe('save_draft with images, quotes and videos', () => {
+  it('puts an image, a quote and a video between the paragraphs', async () => {
+    const { sent, asked } = await save({
+      id: `article:${id}`,
+      edits: [
+        {
+          find: 'Zweiter Absatz.',
+          replace: `Zweiter Absatz.\n\n![Der Saal](image:${imageId})\n\n> Das reicht nicht.\n— Anna Muster\n\nhttps://youtu.be/dQw4w9WgXcQ`,
+        },
+      ],
+    });
+
+    expect(asked).toEqual(['FetchArticle', 'FindImage', 'PatchArticle']);
+    expect(sent.blockPatch).toEqual([
+      { keep: 0 },
+      { keep: 1 },
+      { keep: 2 },
+      { keep: 3 },
+      { content: { image: { imageID: imageId, caption: 'Der Saal' } } },
+      {
+        content: {
+          quote: { quote: 'Das reicht nicht.', author: 'Anna Muster' },
+        },
+      },
+      { content: { youTubeVideo: { videoID: 'dQw4w9WgXcQ' } } },
+    ]);
+  });
+
+  it('writes a new article with an image of its own', async () => {
+    const { sent, result } = await save(
+      {
+        title: 'Titel',
+        text: `Text\n\n![](image:${imageId})`,
+        image: `image:${imageId}`,
+        authors: ['Anna Muster'],
+      },
+      {
+        FindAuthor: { authors: { nodes: [{ id: 'a1', name: 'Anna Muster' }] } },
+      }
+    );
+
+    expect(sent.imageID).toBe(imageId);
+    expect(sent.blocks[2]).toEqual({ image: { imageID: imageId } });
+    expect(result).not.toHaveProperty('note');
+  });
+
+  it.each(['article', 'page'] as const)(
+    'changes the image of an existing %s',
+    async type => {
+      const { sent } = await save({ id: `${type}:${id}`, image: imageId });
+
+      expect(sent).toEqual({ id, baseRevisionId: 'r2', imageID: imageId });
+    }
+  );
+
+  it.each([
+    [{ image: `image:${imageId}` }],
+    [
+      {
+        edits: [{ find: 'Erster Absatz.', replace: `![](image:${imageId})` }],
+      },
+    ],
+  ])('refuses an image that is not there: %o', async input => {
+    await expect(
+      save({ id: `article:${id}`, ...input }, { FindImage: {} })
+    ).rejects.toThrow(/no image.*type: image/i);
+  });
+
+  it('does not take something else for an image', async () => {
+    await expect(
+      save({ id: `article:${id}`, image: 'https://elsewhere.example/a.jpg' })
+    ).rejects.toThrow(/`image`.*image:….*upload_image/);
+  });
+
+  it('needs the permission to see images', async () => {
+    await expect(
+      save(
+        { id: `article:${id}`, image: imageId },
+        {},
+        ALL.filter(permission => permission !== 'CAN_GET_IMAGE')
+      )
+    ).rejects.toThrow(/may not.*images/);
+  });
+
+  it('changes a caption and keeps the rest of the image', async () => {
+    const { sent, asked } = await save(
+      {
+        id: `article:${id}`,
+        edits: [{ find: 'Rathaus', replace: 'Das alte Rathaus' }],
+      },
+      { FetchArticle: { article: article({ blocks: [withImage] }) } }
+    );
+
+    expect(asked).toEqual(['FetchArticle', 'PatchArticle']);
+    expect(sent.blockPatch).toEqual([
+      {
+        content: {
+          image: {
+            imageID: otherImageId,
+            linkUrl: 'https://example.ch',
+            caption: 'Das alte Rathaus',
+          },
+        },
+      },
+    ]);
+  });
+
+  it.each([
+    ['[[block 2: image – Rathaus]]', ''],
+    ['[[block 2]]', ''],
+    ['[[block 2: image – Rathaus]]\n\nZweiter', 'Zweiter'],
+  ])('takes a block away: %s', async (find, replace) => {
+    const { sent } = await save({
+      id: `article:${id}`,
+      edits: [{ find, replace }],
+    });
+
+    expect(sent.blockPatch).toEqual([
+      { keep: 0 },
+      {
+        content: {
+          richText: {
+            richText: {
+              type: 'doc',
+              content: ['Erster Absatz.', 'Zweiter Absatz.'].flatMap(
+                words => text(words).richText.content
+              ),
+            },
+          },
+        },
+      },
+    ]);
+  });
+
+  it('says which blocks it took away', async () => {
+    const { result } = await save({
+      id: `article:${id}`,
+      edits: [
+        { find: '[[block 2: image – Rathaus]]\n\nZweiter', replace: 'Zweiter' },
+      ],
+    });
+
+    expect(result.note).toContain('Removed [[block 2: image – Rathaus]].');
+  });
+
+  it.each([
+    [
+      'a box',
+      [
+        titleBlock,
+        text('Erster Absatz.'),
+        { __typename: 'ImageBlock', caption: 'Rathaus' },
+        {
+          ...text('Info: Die Abstimmung ist am Sonntag.'),
+          blockStyleName: 'Infobox',
+        },
+        text('Letzter Absatz.'),
+      ],
+      '[[block 3]]',
+      [{ keep: 0 }, { keep: 1 }, { keep: 2 }, { keep: 4 }],
+    ],
+    [
+      'the text after a box',
+      [
+        titleBlock,
+        { ...text('Info.'), blockStyleName: 'Infobox' },
+        text('Letzter Absatz.'),
+      ],
+      '[[block 2]]',
+      [{ keep: 0 }, { keep: 1 }],
+    ],
+  ])('takes away %s with its text', async (_, blocks, find, blockPatch) => {
+    const { sent, result } = await save(
+      { id: `article:${id}`, edits: [{ find, replace: '' }] },
+      { FetchArticle: { article: article({ blocks }) } }
+    );
+
+    expect(sent.blockPatch).toEqual(blockPatch);
+    expect(result.note).toMatch(/^Removed \[\[block \d: text/);
+  });
+
+  it('keeps a quote within the text when a word in it is corrected', async () => {
+    const quoted = (words: string) => [
+      { type: 'paragraph', content: [{ type: 'text', text: 'Davor.' }] },
+      {
+        type: 'blockquote',
+        content: [
+          { type: 'paragraph', content: [{ type: 'text', text: words }] },
+        ],
+      },
+    ];
+    const { sent } = await save(
+      { id: `article:${id}`, edits: [{ find: 'gehört', replace: 'gehöre' }] },
+      {
+        FetchArticle: {
+          article: article({
+            blocks: [
+              titleBlock,
+              {
+                __typename: 'RichTextBlock',
+                richText: {
+                  type: 'doc',
+                  content: quoted('«Das Bad gehört allen.» — Ruth Frei'),
+                },
+              },
+            ],
+          }),
+        },
+      }
+    );
+
+    expect(sent.blockPatch).toEqual([
+      { keep: 0 },
+      {
+        content: {
+          richText: {
+            richText: {
+              type: 'doc',
+              content: quoted('«Das Bad gehöre allen.» — Ruth Frei'),
+            },
+          },
+        },
+      },
+    ]);
+  });
+
+  it('puts a video where one of several edits writes it', async () => {
+    const { sent } = await save({
+      id: `article:${id}`,
+      edits: [
+        { find: 'Erster', replace: 'Neuer' },
+        {
+          find: 'Zweiter Absatz.',
+          replace: 'Zweiter Absatz.\n\nhttps://youtu.be/dQw4w9WgXcQ',
+        },
+        { find: 'Neuer', replace: 'Ganz neuer' },
+      ],
+    });
+
+    expect(sent.blockPatch).toEqual([
+      { keep: 0 },
+      richText('Ganz neuer Absatz.'),
+      { keep: 2 },
+      { keep: 3 },
+      { content: { youTubeVideo: { videoID: 'dQw4w9WgXcQ' } } },
+    ]);
+  });
+
+  it('puts another image in the place of one', async () => {
+    const { sent } = await save({
+      id: `article:${id}`,
+      edits: [
+        {
+          find: '[[block 2: image – Rathaus]]',
+          replace: `![Saal](image:${imageId})`,
+        },
+      ],
+    });
+
+    expect(sent.blockPatch).toEqual([
+      { keep: 0 },
+      { keep: 1 },
+      { content: { image: { imageID: imageId, caption: 'Saal' } } },
+      { keep: 3 },
+    ]);
+  });
+
+  it('never takes the title away', async () => {
+    await expect(
+      save({
+        id: `article:${id}`,
+        edits: [
+          { find: '[[block 0: title – Politik – Budget – Lead]]', replace: '' },
+        ],
+      })
+    ).rejects.toThrow(/title.*stay/i);
+  });
+});
+
+describe('save_draft with tags for an existing article', () => {
+  const tagged = {
+    FetchArticle: {
+      article: { ...article(), tags: [{ id: 't1', tag: 'Politik' }] },
+    },
+    FindTag: ({ filter }: any) => ({
+      tags: {
+        nodes: [
+          filter.tag === 'Politik' ?
+            { id: 't1', tag: 'Politik' }
+          : { id: 't2', tag: 'Verkehr' },
+        ],
+      },
+    }),
+  };
+
+  it('adds them to those it has, and says that they are visible at once', async () => {
+    const { sent, result } = await save(
+      { id: `article:${id}`, tags: ['Politik', 'Verkehr'] },
+      tagged
+    );
+
+    expect(sent).toEqual({
+      id,
+      baseRevisionId: 'r2',
+      tagIds: ['t1', 't2'],
+    });
+    expect(result.note).toMatch(/Verkehr.*at once/);
+    expect(result.next).toMatch(/nothing to publish/i);
+  });
+
+  it('adds them together with other changes', async () => {
+    const { sent, result } = await save(
+      { id: `article:${id}`, title: 'Neu', tags: ['Verkehr'] },
+      tagged
+    );
+
+    expect(sent).toMatchObject({ title: 'Neu', tagIds: ['t1', 't2'] });
+    expect(result.next).toMatch(/publish with/);
+  });
+
+  it('refuses if it has them all, and says how to take one away', async () => {
+    await expect(
+      save({ id: `article:${id}`, tags: ['Politik'] }, tagged)
+    ).rejects.toThrow(
+      /has .*Politik.*already.*remove.*tagIds.*graphql_mutate patchArticle/
+    );
+    expect((saveDraft.inputSchema.properties as any).tags.description).toMatch(
+      /remove.*graphql_mutate/
+    );
+  });
+});
+
+describe('save_draft with an id without its kind', () => {
+  it('finds the article', async () => {
+    const { asked, result } = await save({ id, title: 'x' });
+
+    expect(asked).toEqual(['FetchArticle', 'PatchArticle']);
+    expect(result.id).toBe(`article:${id}`);
+  });
+
+  it('finds the page', async () => {
+    const { asked, result } = await save(
+      { id, title: 'x' },
+      {
+        FetchArticle: { article: null },
+        FetchPage: {
+          page: { id, latest: { id: 'r2', title: 'y', blocks: [] } },
+        },
+      }
+    );
+
+    expect(asked).toEqual(['FetchArticle', 'FetchPage', 'PatchPage']);
+    expect(result.id).toBe(`page:${id}`);
+  });
+
+  it('says if there is neither', async () => {
+    await expect(
+      save(
+        { id, title: 'x' },
+        { FetchArticle: { article: null }, FetchPage: { page: null } }
+      )
+    ).rejects.toThrow(/no article or page.*search/i);
   });
 });
 
@@ -586,7 +924,17 @@ describe('save_draft of a new article', () => {
   it('hints at what is missing', async () => {
     const { result } = await save({ title: 'Titel', text: 'Text' });
 
-    expect(result.note).toMatch(/no author/i);
+    expect(result.note).toMatch(/no author.*no image/i);
+  });
+
+  it('says only what is missing', async () => {
+    const { result } = await save(
+      { title: 'Titel', text: 'Text', authors: ['Anna Muster'] },
+      people
+    );
+
+    expect(result.note).toMatch(/no image/i);
+    expect(result.note).not.toMatch(/author/i);
   });
 
   it('writes a page', async () => {
@@ -629,7 +977,123 @@ describe('save_draft of a new article', () => {
 });
 
 describe('save_draft', () => {
+  it('offers everything it understands, and explains how to write it', () => {
+    const properties = saveDraft.inputSchema.properties as Record<
+      string,
+      { description?: string }
+    >;
+
+    expect(Object.keys(properties).sort()).toEqual(
+      [
+        'authors',
+        'edits',
+        'id',
+        'image',
+        'lead',
+        'pre_title',
+        'revision',
+        'tags',
+        'text',
+        'title',
+        'type',
+      ].sort()
+    );
+    expect(properties.text.description).toMatch(
+      /!\[caption\]\(image:…\).*> .*— .*video/s
+    );
+    expect(properties.edits.description).toMatch(/\[\[block/);
+    expect(properties.tags.description).toMatch(/added/i);
+    expect(properties.image.description).toMatch(/teasers/);
+    expect(saveDraft.documents.join()).toContain('query FindImage');
+  });
+
   it('asks for facts, not for inventions', () => {
     expect(saveDraft.description).toMatch(/never invent/i);
   });
+
+  it('says how to start from a template and that a partner article is imported, not copied', () => {
+    expect(saveDraft.description).toMatch(
+      /template.*articleTemplates.*gaps filled in.*tags/i
+    );
+    expect(saveDraft.description).toMatch(
+      /partner medi.*importPeerArticle.*not copied/i
+    );
+  });
+});
+
+describe('save_draft of a long article', () => {
+  const paragraphs = (words: string[]) => ({
+    __typename: 'RichTextBlock',
+    richText: {
+      type: 'doc',
+      content: words.map(text => ({
+        type: 'paragraph',
+        content: [{ type: 'text', text }],
+      })),
+    },
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('converts its stored text only once', async () => {
+    const blocks = [
+      titleBlock,
+      paragraphs(
+        Array.from({ length: 600 }, (_, n) => `Absatz ${n} im Ticker.`)
+      ),
+    ];
+    const entered = vi.spyOn(vm.Script.prototype, 'runInContext');
+    const { asked, sent } = await save(
+      {
+        id: `article:${id}`,
+        edits: [{ find: 'Absatz 599 im', replace: 'Absatz 600 im' }],
+      },
+      { FetchArticle: { article: article({ blocks }) } }
+    );
+
+    expect(asked).toEqual(['FetchArticle', 'PatchArticle']);
+    expect(sent['blockPatch'][0]).toEqual({ keep: 0 });
+    expect(JSON.stringify(sent['blockPatch'][1])).toContain('Absatz 600 im');
+    expect(entered.mock.calls.length).toBeLessThanOrEqual(30);
+  }, 60_000);
+
+  it('never takes longer than its time, and says what to do then', async () => {
+    const blocks = [
+      titleBlock,
+      paragraphs(
+        Array.from({ length: 17 }, (_, n) =>
+          n % 2 ? '[a]('.repeat(4000) : `Absatz ${n}.`
+        )
+      ),
+    ];
+    const started = performance.now();
+
+    await expect(
+      save(
+        {
+          id: `article:${id}`,
+          edits: [{ find: 'Absatz 0.', replace: 'Erster Absatz.' }],
+        },
+        { FetchArticle: { article: article({ blocks }) } }
+      )
+    ).rejects.toThrow(/too long to change here.*nothing was saved.*editor/);
+    expect(performance.now() - started).toBeLessThan(1500);
+  }, 60_000);
+
+  it('reads edits full of unended lines [[block …]] in a moment', async () => {
+    const started = performance.now();
+
+    await expect(
+      save({
+        id: `article:${id}`,
+        edits: Array.from({ length: 20 }, () => ({
+          find: '[[block 1:'.repeat(2000),
+          replace: '[[block 1:'.repeat(5000),
+        })),
+      })
+    ).rejects.toThrow(/is not in the text/);
+    expect(performance.now() - started).toBeLessThan(1000);
+  }, 60_000);
 });

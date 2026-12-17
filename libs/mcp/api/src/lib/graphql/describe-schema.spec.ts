@@ -57,6 +57,23 @@ describe('describeSchema', () => {
     expect(text).not.toContain('Second line');
   });
 
+  it('says beforehand what the person may not do', () => {
+    const mayNot = (coordinate: string) =>
+      coordinate === 'Mutation.publishArticle';
+    const NOTE = /The signed-in person may not use publishArticle/;
+
+    const found = describeSchema(schema, { search: 'publish' }, [], mayNot);
+
+    expect(found).toMatch(/^- publishArticle\(.*NOT ALLOWED for this person/m);
+    expect(found).not.toMatch(/^- articles.*NOT ALLOWED/m);
+    expect(
+      describeSchema(schema, { fields: ['publishArticle'] }, [], mayNot)
+    ).toMatch(NOTE);
+    expect(
+      describeSchema(schema, { fields: ['articles'] }, [], mayNot)
+    ).not.toMatch(/may not/);
+  });
+
   it('wants every word of a search, and falls back to any of them', () => {
     const all = describeSchema(schema, { search: 'publish article' });
 
@@ -213,16 +230,16 @@ describe('describeSchema', () => {
     ['Artikel veröffentlichen', 'publishArticle'],
     ['publier un article', 'publishArticle'],
     ['Entwurf', 'patchArticle'],
-    ['Umsatz', 'revenue'],
-    ['Wie viel Umsatz haben wir?', 'revenue'],
-    ['chiffre d’affaires', 'revenue'],
-    ['churn', 'newDeactivations'],
-    ['Kündigungen', 'newDeactivations'],
+    ['Umsatz', 'revenueSummary'],
+    ['Wie viel Umsatz haben wir?', 'revenueSummary'],
+    ['chiffre d’affaires', 'revenueSummary'],
+    ['churn', 'subscriptionSummary'],
+    ['Kündigungen', 'subscriptionSummary'],
     ['Abos', 'subscriptions'],
-    ['Abozahlen', 'dailySubscriptionStats'],
-    ['statistics', 'dailySubscriptionStats'],
-    ['Statistiken', 'dailySubscriptionStats'],
-    ['abonnés', 'activeSubscribers'],
+    ['Abozahlen', 'subscriptionSummary'],
+    ['statistics', 'subscriptionSummary'],
+    ['Statistiken', 'subscriptionSummary'],
+    ['abonnés', 'subscriptions'],
     ['popular', 'hotAndTrending'],
     ['meistgelesene Artikel', 'hotAndTrending'],
     ['Rechnungen', 'invoices'],
@@ -241,6 +258,43 @@ describe('describeSchema', () => {
     ['createArticle', 'createArticle'],
     ['comment settings', 'updateSetting'],
     ['Einstellungen für Kommentare', 'updateSetting'],
+    ['Farbe der Website', 'updateWebsiteSettings'],
+    ['Primärfarbe', 'updateWebsiteSettings'],
+    ['Hauptfarbe ändern', 'updateWebsiteSettings'],
+    ['Hintergrundfarbe', 'updateWebsiteSettings'],
+    ['couleurs du site', 'updateWebsiteSettings'],
+    ['design', 'websiteSettings'],
+    ['Schriften', 'updateWebsiteSettings'],
+    ['Logo', 'updatePeerProfile'],
+    ['theme', 'updateWebsiteSettings'],
+    ['theme', 'tags'],
+    ['Google Analytics', 'websiteSettings'],
+    ['Tracking', 'websiteSettings'],
+    ['Bounces', 'emailEvidence'],
+    ['Zustellung der Mails', 'emailEvidence'],
+    ['rebonds', 'emailEvidence'],
+    ['We.Publish One', 'oneChannelStatus'],
+    ['SEO', 'seoChecklist'],
+    ['Druckausgaben', 'printIssues'],
+    ['Zustellvorschläge', 'deliverySuggestions'],
+    ['bannière', 'banners'],
+    ['agenda import', 'importedEvents'],
+    ['Podcast', 'audios'],
+    ['Hörbeitrag', 'audios'],
+    ['Mediathek Videos', 'videos'],
+    ['Briefpapier', 'letterLayouts'],
+    ['courrier postal', 'letterLayouts'],
+    ['Abo-Ablauf', 'subscriptionFlows'],
+    ['Exemplare', 'printIssues'],
+    ['Auflage', 'printIssues'],
+    ['numéro imprimé', 'printIssues'],
+    ['Newsletter-Ausgabe', 'newsletterCampaigns'],
+    ['Captcha', 'challenge'],
+    ['Spamschutz Turnstile', 'challenge'],
+    ['ProLitteris', 'articles'],
+    ['Zählpixel', 'articles'],
+    ['Kulturagenda', 'importedEvents'],
+    ['Veranstaltungen übernehmen', 'importedEvents'],
   ])('finds for %j the operation %s among the first', (text, name) => {
     const lines = describeSchema(real, { search: text })
       .split('\n')
@@ -248,6 +302,12 @@ describe('describeSchema', () => {
 
     expect(lines.slice(0, 12).map(line => line.match(/\w+/)?.[0])).toContain(
       name
+    );
+  });
+
+  it('says why a counting pixel of an article fails', () => {
+    expect(describeSchema(real, { search: 'ProLitteris' })).toMatch(
+      /could not be made: error says why\.[\s"]+trackingPixels/
     );
   });
 
@@ -267,6 +327,91 @@ describe('describeSchema', () => {
 
     expect(describeSchema(real, { fields: ['createArticle'] })).toMatch(
       /Further types: .*Input/
+    );
+  });
+
+  it('finds a field by its arguments, below fields of that name', () => {
+    const people = buildSchema(`
+      type Query {
+        flair: String
+        people(flair: String, take: Int): [Person!]!
+      }
+      type Mutation {
+        updatePerson(input: PersonInput!): Person
+        updateFlair(id: String!): Person
+      }
+      input PersonInput { flair: String }
+      type Person { id: ID! }
+    `);
+    const lines = describeSchema(people, { search: 'flair' })
+      .split('\n')
+      .filter(line => line.startsWith('- '));
+
+    expect(lines).toEqual([
+      '- flair: String',
+      '- people(flair: String, take: Int): [Person!]! Argument: flair.',
+      '- updateFlair(id: String!): Person',
+      '- updatePerson(input: PersonInput!): Person Argument: input.flair.',
+    ]);
+  });
+
+  it.each([
+    ['dangerous', 'ProLitteris'],
+    ['dangerous', 'Zählpixel'],
+    ['read', 'tracking pixel'],
+  ])(
+    'shows at the %s level for %j the pixels of the articles',
+    (level, search) => {
+      const schema =
+        level === 'read' ? filterSchema(real, { writeEnabled: false }) : real;
+
+      expect(describeSchema(schema, { search })).toContain(
+        'trackingPixels: [TrackingPixel!]!'
+      );
+    }
+  );
+
+  it('finds updateUser by its argument flair', () => {
+    expect(describeSchema(real, { search: 'flair' })).toMatch(
+      /^- updateUser\(.*flair: String.*Argument: flair\.$/m
+    );
+  });
+
+  it('describes only what fits into one answer and names the rest', () => {
+    const fields = [
+      'articles',
+      'pages',
+      'events',
+      'authors',
+      'tags',
+      'invoices',
+      'subscriptions',
+      'memberPlans',
+      'createArticle',
+      'updateArticle',
+      'createPage',
+      'updatePage',
+      'polls',
+      'navigations',
+      'images',
+      'paymentMethods',
+      'createEvent',
+      'updateEvent',
+      'createMemberPlan',
+      'updateMemberPlan',
+    ];
+    const text = describeSchema(real, { fields }, [], () => false, 30_000);
+    const rest = text
+      .match(
+        /\n# Not described here, the answer would be too long: (.+)\. Ask for them in another call\.$/
+      )?.[1]
+      .split(', ');
+
+    expect(Buffer.byteLength(text)).toBeLessThanOrEqual(30_000);
+    expect(rest?.length).toBeGreaterThan(0);
+    expect(fields.slice(-(rest?.length ?? 0))).toEqual(rest);
+    expect(describeSchema(real, { fields: fields.slice(0, 2) })).not.toMatch(
+      /Not described here/
     );
   });
 });

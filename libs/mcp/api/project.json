@@ -17,6 +17,10 @@
       }
     },
     "test": {
+      "inputs": [
+        "...",
+        { "runtime": "git hash-object apps/api-example/schema-v2.graphql" }
+      ],
       "options": {
         "config": "../../../{projectRoot}/vitest.config.ts"
       }

@@ -280,6 +280,44 @@ export class SubscriptionSummary {
   })
   overdue!: number;
 
+  @Field(() => Int, {
+    nullable: true,
+    description:
+      'Percent: renewed and replaced among all that were to be renewed (renewed, replaced, deactivated and overdue). Null if there were none.',
+  })
+  renewalRate?: number | null;
+
+  @Field(() => Int, {
+    nullable: true,
+    description:
+      'Percent: deactivated and overdue among all that were to be renewed. 100 minus renewalRate.',
+  })
+  cancellationRate?: number | null;
+
+  @Field(() => Int, {
+    description:
+      'From now on: subscriptions due for renewal in the range, with automatic renewal on, for the first time. Whether they renew depends on payment.',
+  })
+  upcomingFirstRenewals!: number;
+
+  @Field(() => Int, {
+    description:
+      'From now on: subscriptions due for renewal in the range, with automatic renewal on, that renewed before. Whether they renew depends on payment.',
+  })
+  upcomingRepeatRenewals!: number;
+
+  @Field(() => Int, {
+    description:
+      'From now on: subscriptions whose paid time runs out in the range, with automatic renewal off and not cancelled. Cancelled ones are in upcomingDeactivations.',
+  })
+  ending!: number;
+
+  @Field(() => Int, {
+    description:
+      'After today: subscriptions whose deactivation takes effect in the range, such as cancelled ones paid until then. Upgrades and subscriptions never paid are not included.',
+  })
+  upcomingDeactivations!: number;
+
   @Field(() => [SubscriptionSummaryMemberPlan], {
     description:
       'Figures per member plan, most active subscriptions first. Plans with only zeros are left out.',

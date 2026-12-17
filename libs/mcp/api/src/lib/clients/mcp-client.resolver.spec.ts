@@ -3,11 +3,16 @@ import {
   GraphQLSchemaBuilderModule,
   GraphQLSchemaFactory,
 } from '@nestjs/graphql';
+import { Reflector } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import { McpAccess } from '@prisma/client';
-import { AUDIT_LOG_METADATA_KEY } from '@wepublish/audit-log/api';
+import {
+  AUDIT_LOG_METADATA_KEY,
+  AuditLogInterceptor,
+} from '@wepublish/audit-log/api';
 import { ImpersonatingError } from '@wepublish/authentication/api';
 import { PERMISSIONS_METADATA_KEY } from '@wepublish/permissions/api';
+import { firstValueFrom, of } from 'rxjs';
 import { McpClientResolver } from './mcp-client.resolver';
 import { InvalidRedirectUriError } from './mcp-client.service';
 
@@ -56,6 +61,10 @@ describe('McpClientResolver', () => {
       'createMcpClient',
       'revokeMcpClient',
       'updateMcpClient',
+      'pauseMcpClient',
+      'resumeMcpClient',
+      'pauseAllMcpClients',
+      'resumeAllMcpClients',
       'mcpServerInfo',
       'mcpConnections',
     ] as const) {
@@ -69,6 +78,7 @@ describe('McpClientResolver', () => {
       'approveMcpAuthorization',
       'myMcpConnections',
       'endMcpConnection',
+      'mcpEnabled',
     ] as const) {
       expect(permissionsOf(method)).toEqual(['CAN_LOGIN_EDITOR']);
     }
@@ -172,6 +182,87 @@ describe('McpClientResolver', () => {
     expect(revoke).toHaveBeenCalledWith('c1');
   });
 
+  it('pauses, resumes, pauses all and resumes all clients, but not while impersonating', async () => {
+    const pause = vi.fn(async () => ({ id: 'c1' }));
+    const resume = vi.fn(async () => ({ id: 'c1' }));
+    const pauseAll = vi.fn(async () => 3);
+    const resumeAll = vi.fn(async () => 2);
+    const clients = resolver({
+      service: { pause, resume, pauseAll, resumeAll },
+    });
+    const impersonating = {
+      ...(session as object),
+      impersonatedBy: 'admin@example.com',
+    } as never;
+
+    for (const call of [
+      () => clients.pauseMcpClient('c1', impersonating),
+      () => clients.resumeMcpClient('c1', impersonating),
+      () => clients.pauseAllMcpClients(impersonating),
+      () => clients.resumeAllMcpClients(impersonating),
+    ]) {
+      await expect((async () => call())()).rejects.toBeInstanceOf(
+        ImpersonatingError
+      );
+    }
+    expect(pause).not.toHaveBeenCalled();
+    expect(resume).not.toHaveBeenCalled();
+    expect(pauseAll).not.toHaveBeenCalled();
+    expect(resumeAll).not.toHaveBeenCalled();
+
+    await clients.pauseMcpClient('c1', session);
+    await clients.resumeMcpClient('c1', session);
+    await expect(clients.pauseAllMcpClients(session)).resolves.toBe(3);
+    await expect(clients.resumeAllMcpClients(session)).resolves.toBe(2);
+    expect(pause).toHaveBeenCalledWith('c1');
+    expect(resume).toHaveBeenCalledWith('c1');
+  });
+
+  it.each([
+    ['revokeMcpClient', { id: 'c1' }, 'delete', 'c1'],
+    ['pauseMcpClient', { id: 'c1' }, 'update', 'c1'],
+    ['resumeMcpClient', { id: 'c1' }, 'update', 'c1'],
+    ['pauseAllMcpClients', {}, 'update', null],
+    ['resumeAllMcpClients', {}, 'update', null],
+  ] as const)(
+    'records %s in the audit log, with the client it changed',
+    async (mutation, args, action, recordId) => {
+      const record = vi.fn();
+      const interceptor = new AuditLogInterceptor(new Reflector(), {
+        record,
+      } as never);
+      const context = {
+        getType: () => 'graphql',
+        getHandler: () => McpClientResolver.prototype[mutation],
+        getClass: () => McpClientResolver,
+        getArgs: () => [
+          undefined,
+          args,
+          { req: { user: session } },
+          { operation: { operation: 'mutation' }, fieldName: mutation },
+        ],
+      } as never;
+
+      await firstValueFrom(
+        interceptor.intercept(context, {
+          handle: () => of(recordId ? { id: recordId } : 2),
+        })
+      );
+
+      expect(record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          mutation,
+          action,
+          entity: 'McpClient',
+          recordId,
+          userId: 'ada',
+          success: true,
+        }),
+        []
+      );
+    }
+  );
+
   it('answers a bad redirect URI as a bad request', async () => {
     const create = vi.fn(async () => {
       throw new InvalidRedirectUriError('must use https');
@@ -237,6 +328,11 @@ describe('McpClientResolver', () => {
       issuer: 'https://api.example/oauth',
       scopes: ['mcp:read'],
     });
+  });
+
+  it('tells every editor user whether /mcp runs, so the menu shows the connections only then', () => {
+    expect(resolver().mcpEnabled()).toBe(false);
+    expect(resolver({ oauth: {} }).mcpEnabled()).toBe(true);
   });
 
   it('has no request to show and refuses approval while /mcp is off', async () => {

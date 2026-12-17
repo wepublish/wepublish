@@ -107,13 +107,22 @@ registerEnumType(FontStyle, {
 
 @ObjectType()
 export class WebsiteRemoteFont {
-  @Field()
+  @Field({
+    description:
+      'A Google font by its exact name as on fonts.google.com, e.g. "Playfair Display"; an uploaded font by any name.',
+  })
   name!: string;
 
-  @Field(() => [FontWeight])
+  @Field(() => [FontWeight], {
+    description:
+      'The weights the website loads, at least one; a Google font only weights it has.',
+  })
   weight!: FontWeight[];
 
-  @Field(() => [FontStyle])
+  @Field(() => [FontStyle], {
+    description:
+      'The styles the website loads: normal, italic or both; a Google font only styles it has.',
+  })
   style!: FontStyle[];
 
   @Field(() => String, {
@@ -138,7 +147,10 @@ export class WebsiteSettings {
   @Field(() => WebsiteAds)
   ads!: WebsiteAds;
 
-  @Field(() => GraphQLJSONObject)
+  @Field(() => GraphQLJSONObject, {
+    description:
+      'Colors and fonts of the website, as MUI theme options: palette (primary, secondary, accent, info, success, warning, error with main, light, dark, contrastText; background.default and paper; text.primary; divider) and typography (allVariants for all text, h1–h6, body1, body2, caption, teaser…, banner…, block…). Colors are #hex, e.g. #006400; paper is the background of cards and boxes. A fontFamily must name one of fonts. Palette and typography are sent together. A website with its design in code may use only part of it.',
+  })
   theme!: Theme;
 
   @Field(() => [WebsiteRemoteFont])
@@ -147,12 +159,26 @@ export class WebsiteSettings {
 
 @ArgsType()
 export class UpdateWebsiteSettingsInput {
-  @Field(() => WebsiteAnalyticsInput, { nullable: true })
+  @Field(() => WebsiteAnalyticsInput, {
+    nullable: true,
+    description: 'Left out: unchanged. A key left out stays; null removes it.',
+  })
   analytics?: WebsiteAnalyticsInput;
-  @Field(() => WebsiteAdsInput, { nullable: true })
+  @Field(() => WebsiteAdsInput, {
+    nullable: true,
+    description: 'Left out: unchanged. A key left out stays; null removes it.',
+  })
   ads?: WebsiteAdsInput;
-  @Field(() => GraphQLJSONObject, { nullable: true })
+  @Field(() => GraphQLJSONObject, {
+    nullable: true,
+    description:
+      'Replaces the whole theme: read it first and send palette and typography together, colors as #hex.',
+  })
   theme?: Theme;
-  @Field(() => [WebsiteRemoteFontInput], { nullable: true })
+  @Field(() => [WebsiteRemoteFontInput], {
+    nullable: true,
+    description:
+      'Replaces the whole list, uploaded fonts too: read it first and send all of it.',
+  })
   fonts?: WebsiteRemoteFontInput[];
 }

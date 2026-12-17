@@ -193,7 +193,10 @@ export class CreateEventInput extends PickType(
 }
 
 @ArgsType()
-export class UpdateEventInput extends PartialType(CreateEventInput, ArgsType) {
+export class UpdateEventInput extends PartialType(CreateEventInput, {
+  decorator: ArgsType,
+  omitDefaultValues: true,
+}) {
   @Field()
   id!: string;
 }

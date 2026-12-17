@@ -51,6 +51,12 @@ export class McpClient {
     description: `Set once the client was revoked; its tokens stopped working then.`,
   })
   revokedAt?: Date | null;
+
+  @Field(() => Date, {
+    nullable: true,
+    description: `Set while an admin has paused the client (pauseMcpClient): /mcp runs nothing for its connections until it is resumed, but they stay.`,
+  })
+  pausedAt?: Date | null;
 }
 
 @ObjectType()
@@ -76,6 +82,12 @@ export class McpConnection {
 
   @Field(() => String)
   clientName!: string;
+
+  @Field(() => Date, {
+    nullable: true,
+    description: `Set while an admin has paused the client: the connection stays, but the application can do nothing until the client is resumed.`,
+  })
+  clientPausedAt?: Date | null;
 
   @Field(() => McpAccess, {
     description: `What the person allowed when connecting.`,

@@ -10,19 +10,26 @@ import {
 import { slugify } from '@wepublish/utils';
 import {
   BlockPatch,
+  changedPart,
+  conversionTime,
+  HowWritten,
+  MarkdownPatch,
   patchFromMarkdown,
   renderBlocks,
   StoredBlock,
 } from '../content/content-markdown';
 import { MarkdownRefused } from '../content/rich-text-markdown';
+import { TimeLimit } from '../content/time-limit';
 import { OperationRefused } from '../graphql/operation-guard';
 import { FETCH_ARTICLE, FETCH_PAGE } from './content-documents';
 import { ContentTool, ToolContext, withoutEmpty } from './content-tool';
-import { localTime } from './days';
+import { clockTime, localTime } from './days';
 import { applyEdits, Edit } from './edits';
 import { Content, readContent, Revision } from './fetch';
-import { editorLink, referenceOf } from './links';
+import { assertImages, FIND_IMAGE, imageIdOf } from './images';
+import { editorLink } from './links';
 import { findAuthor, findTag, FIND_AUTHOR, FIND_TAG } from './people-and-tags';
+import { assertMay, findTarget, Kind } from './target';
 
 export type SaveDraftInput = {
   id?: string;
@@ -33,6 +40,7 @@ export type SaveDraftInput = {
   pre_title?: string;
   text?: string;
   edits?: Edit[];
+  image?: string;
   authors?: string[];
   tags?: string[];
 };
@@ -45,8 +53,6 @@ export type SaveDraftOutput = {
   note?: string;
   next: string;
 };
-
-type Kind = 'article' | 'page';
 
 const SLUG_TAKEN = /* GraphQL */ `
   query SlugTaken($slug: String, $isArticle: Boolean!) {
@@ -87,7 +93,9 @@ const PATCH_ARTICLE = /* GraphQL */ `
     $seoTitle: String
     $lead: String
     $preTitle: String
+    $imageID: String
     $authors: [ArticleRevisionAuthorInput!]
+    $tagIds: [String!]
     $blockPatch: [BlockPatchInput!]
   ) {
     patchArticle(
@@ -97,7 +105,9 @@ const PATCH_ARTICLE = /* GraphQL */ `
       seoTitle: $seoTitle
       lead: $lead
       preTitle: $preTitle
+      imageID: $imageID
       authors: $authors
+      tagIds: $tagIds
       blockPatch: $blockPatch
     ) {
       ...Saved
@@ -113,6 +123,8 @@ const PATCH_PAGE = /* GraphQL */ `
     $title: String
     $seoTitle: String
     $description: String
+    $imageID: String
+    $tagIds: [String!]
     $blockPatch: [BlockPatchInput!]
   ) {
     patchPage(
@@ -121,6 +133,8 @@ const PATCH_PAGE = /* GraphQL */ `
       title: $title
       seoTitle: $seoTitle
       description: $description
+      imageID: $imageID
+      tagIds: $tagIds
       blockPatch: $blockPatch
     ) {
       ...Saved
@@ -135,6 +149,7 @@ const CREATE_ARTICLE = /* GraphQL */ `
     $seoTitle: String
     $lead: String
     $preTitle: String
+    $imageID: String
     $slug: String
     $authors: [ArticleRevisionAuthorInput!]!
     $tagIds: [String!]!
@@ -145,6 +160,7 @@ const CREATE_ARTICLE = /* GraphQL */ `
       seoTitle: $seoTitle
       lead: $lead
       preTitle: $preTitle
+      imageID: $imageID
       slug: $slug
       authors: $authors
       tagIds: $tagIds
@@ -168,6 +184,7 @@ const CREATE_PAGE = /* GraphQL */ `
     $title: String
     $seoTitle: String
     $description: String
+    $imageID: String
     $slug: String
     $tagIds: [String!]!
     $blocks: [BlockContentInput!]!
@@ -176,6 +193,7 @@ const CREATE_PAGE = /* GraphQL */ `
       title: $title
       seoTitle: $seoTitle
       description: $description
+      imageID: $imageID
       slug: $slug
       tagIds: $tagIds
       blocks: $blocks
@@ -197,9 +215,14 @@ const refuse = (message: string): never => {
   throw new OperationRefused(message);
 };
 
-const fromMarkdown = (markdown: string, blocks: StoredBlock[]) => {
+const fromMarkdown = (
+  markdown: string,
+  blocks: StoredBlock[],
+  how?: HowWritten,
+  within?: TimeLimit
+) => {
   try {
-    return patchFromMarkdown(markdown, blocks);
+    return patchFromMarkdown(markdown, blocks, how, within);
   } catch (error) {
     if (error instanceof MarkdownRefused) {
       throw new OperationRefused(`${error.message} Nothing was saved.`);
@@ -226,7 +249,8 @@ const withoutTitleLine = (text: string, title: string) => {
 const withoutNewTitleLine = (
   text: string,
   title: string,
-  blocks: StoredBlock[]
+  blocks: StoredBlock[],
+  within: TimeLimit
 ) => {
   const shortened = withoutTitleLine(text, title);
 
@@ -234,7 +258,7 @@ const withoutNewTitleLine = (
     return text;
   }
 
-  const stored = renderBlocks(blocks);
+  const stored = renderBlocks(blocks, within);
 
   return withoutTitleLine(stored, title) === stored ? shortened : text;
 };
@@ -243,6 +267,124 @@ const withTitleBlock = (text: string, blocks: StoredBlock[]) =>
   blocks[0]?.__typename === 'TitleBlock' && !/\[\[block 0\b/i.test(text) ?
     `[[block 0]]\n\n${text}`
   : text;
+
+const BLOCK_LINE = /\[\[block (\d{1,4})(?:[ \t]*:.*?)?\]\](?!\])/gi;
+const ONLY_A_BLOCK_LINE = /^\[\[block \d{1,4}(?:[ \t]*:[^\n]*)?\]\]$/i;
+
+const blocksIn = (text: string) =>
+  text
+    .split(/[\n\r\u2028\u2029]/)
+    .flatMap(line => [
+      ...line.slice(0, line.lastIndexOf(']]') + 2).matchAll(BLOCK_LINE),
+    ])
+    .map(([, index]) => Number(index));
+
+const blockLines = (rendered: string) =>
+  new Map(
+    rendered
+      .split('\n')
+      .flatMap(line =>
+        /^\[\[block \d+:/.test(line) ?
+          [[Number(line.match(/\d+/)?.[0]), line] as const]
+        : []
+      )
+  );
+
+const withWholeLines = (text: string, lines: Map<number, string>) =>
+  text.replace(
+    /\[\[block (\d{1,4})\]\]/gi,
+    (short, index) => lines.get(Number(index)) ?? short
+  );
+
+const freshIn = (rendered: string, edits: Edit[], within: TimeLimit) => {
+  let text = rendered;
+  let fresh: [number, number][] = [];
+
+  for (const edit of edits) {
+    const after = applyEdits(text, [edit], within);
+    const shift = after.length - text.length;
+    let [from, to] = changedPart(text, after);
+    const others: [number, number][] = [];
+
+    for (const [start, end] of fresh) {
+      if (end < from) {
+        others.push([start, end]);
+      } else if (start > to - shift) {
+        others.push([start + shift, end + shift]);
+      } else {
+        from = Math.min(from, start);
+        to = Math.max(to, end + shift);
+      }
+    }
+
+    fresh = [...others, [from, to]];
+    text = after;
+  }
+
+  return fresh;
+};
+
+const edited = (blocks: StoredBlock[], edits: Edit[], within: TimeLimit) => {
+  const rendered = renderBlocks(blocks, within);
+  const lines = blockLines(rendered);
+  const whole = edits.map(({ find, replace }) => ({
+    find: withWholeLines(find, lines),
+    replace,
+  }));
+  const stays = whole.flatMap(({ replace }) => blocksIn(replace));
+  const removed = whole.flatMap(({ find, replace }) => {
+    const stay = blocksIn(replace);
+
+    return blocksIn(find).filter(index => !stay.includes(index));
+  });
+  const dropped = whole.flatMap(({ find }) => {
+    const [index] = blocksIn(find);
+
+    return (
+        ONLY_A_BLOCK_LINE.test(find.trim()) &&
+          blocks[index]?.__typename === 'RichTextBlock' &&
+          !stays.includes(index)
+      ) ?
+        [index]
+      : [];
+  });
+
+  if (removed.some(index => blocks[index]?.__typename === 'TitleBlock')) {
+    refuse(
+      'The block with the title has to stay: change it with `title`, `lead` and `pre_title`. Nothing was saved.'
+    );
+  }
+
+  const written = fromMarkdown(
+    applyEdits(rendered, whole, within),
+    blocks,
+    {
+      edited: true,
+      removed,
+      dropped,
+      fresh: freshIn(rendered, whole, within),
+    },
+    within
+  );
+
+  return {
+    ...written,
+    gone: (written.removed ?? []).map(
+      index => lines.get(index) ?? `[[block ${index}]]`
+    ),
+  };
+};
+
+const newImagesIn = (patch: BlockPatch[], stored: StoredBlock[] = []) => {
+  const known = stored.map(({ imageID }) => imageID);
+
+  return patch
+    .flatMap(entry => ('content' in entry ? Object.values(entry.content) : []))
+    .map(({ imageID }) => imageID)
+    .filter(
+      (id): id is string => typeof id === 'string' && !known.includes(id)
+    );
+};
 
 const isUnchanged = (patch: BlockPatch[], blocks: StoredBlock[]) =>
   patch.length === blocks.length &&
@@ -268,23 +410,17 @@ const answerOf = (
   { id, latest }: Saved,
   notes: (string | false | undefined)[],
   context: ToolContext,
-  { published, pending }: Partial<Pick<Content, 'published' | 'pending'>> = {}
+  {
+    pending,
+    isOnlyTags,
+  }: Pick<Content, 'pending'> & { isOnlyTags?: boolean } = {}
 ): SaveDraftOutput => {
   const mayPublish = context.can(
     kind === 'article' ? CanPublishArticle : CanPublishPage
   );
-  const mutation = kind === 'article' ? 'publishArticle' : 'publishPage';
-  const dateOf = (
-    revision: Revision | null | undefined,
-    isWanted: (date: Date) => boolean
-  ) => {
-    const date = revision?.publishedAt && new Date(revision.publishedAt);
-
-    return date && isWanted(date) ? date : undefined;
-  };
-  const onlineSince = dateOf(published, date => date <= context.now);
-  const plannedFor = dateOf(pending, date => date > context.now);
-  const publishedAt = (plannedFor ?? onlineSince ?? context.now).toISOString();
+  const date = pending?.publishedAt && new Date(pending.publishedAt);
+  const plannedFor =
+    date && date > context.now && !isOnlyTags ? date : undefined;
 
   return withoutEmpty({
     id: `${kind}:${id}`,
@@ -298,15 +434,18 @@ const answerOf = (
     ]
       .filter(Boolean)
       .join(' '),
-    next: `Saved as a draft; readers do not see it yet. Give the person the link. ${
-      mayPublish ?
-        `Only if they say so, publish it with graphql_mutate: mutation { ${mutation}(id: "${id}", publishedAt: "${publishedAt}") { id url } }${
-          plannedFor ? ' That way it stays planned for that time.'
-          : onlineSince ? ' That way it keeps its date.'
-          : ''
-        }`
-      : 'This person may not publish: somebody else has to.'
-    }`,
+    next:
+      isOnlyTags ?
+        'There is nothing to publish for this. Give the person the link.'
+      : `Saved as a draft; readers do not see it yet. Give the person the link. ${
+          mayPublish ?
+            `Only if they say so, call publish with id: "${kind}:${id}"${
+              plannedFor ?
+                ` and at: "${clockTime(plannedFor, context.timeZone)}": that way it stays planned for that time`
+              : ''
+            }.`
+          : 'This person may not publish: somebody else has to.'
+        }`,
   }) as SaveDraftOutput;
 };
 
@@ -374,34 +513,43 @@ const withTitles = (
   };
 };
 
+const NEEDS = {
+  article: [CanPreview, CanGetArticle, CanCreateArticle],
+  page: [CanPreview, CanGetPage, CanCreatePage],
+};
+
+const moreTags = async (
+  kind: Kind,
+  names: string[],
+  { tags = [], published }: Content,
+  context: ToolContext
+) => {
+  const added = new Map<string, string>();
+
+  for (const name of names) {
+    const id = await findTag(name, kind, context);
+
+    if (!tags?.some(tag => tag.id === id)) {
+      added.set(id, name.trim());
+    }
+  }
+
+  return (
+    added.size > 0 && {
+      tagIds: [
+        ...(tags ?? []).flatMap(({ id }) => (id ? [id] : [])),
+        ...added.keys(),
+      ],
+      note: `Added the tag${added.size === 1 ? '' : 's'} ${[...added.values()].join(', ')}. Tags are not part of a draft: ${published ? 'on the website they are visible at once' : 'they are set at once'}.`,
+    }
+  );
+};
+
 async function change(
   input: SaveDraftInput & { id: string },
   context: ToolContext
 ): Promise<SaveDraftOutput> {
   const { text, edits = [], revision: base, authors, tags } = input;
-  const { type: kind, ...reference } = referenceOf(input.id, context) ?? {};
-
-  if (kind !== 'article' && kind !== 'page') {
-    return refuse(
-      'Only articles and pages can be saved here. Send the id from search: article:… or page:….'
-    );
-  }
-
-  assertMayWrite(kind, context);
-
-  if (kind === 'page') {
-    for (const name of ['authors', 'pre_title'] as const) {
-      if (input[name] !== undefined) {
-        refuse(`A page has no \`${name}\`. Leave it out.`);
-      }
-    }
-  }
-
-  if (tags) {
-    refuse(
-      `Tags are not part of a draft: they change on the live site at once. If the person wants that, use graphql_mutate with ${kind === 'article' ? 'patchArticle' : 'patchPage'}(id, tagIds).`
-    );
-  }
 
   if (text !== undefined && edits.length) {
     refuse('Send either `text` or `edits`, not both.');
@@ -413,12 +561,23 @@ async function change(
     );
   }
 
-  const content = await readContent(kind, reference, true, context);
+  const imageID = input.image?.trim() && imageIdOf(input.image, context);
+  const { kind, content } = await findTarget(
+    input.id,
+    {
+      verb: 'change',
+      needs: NEEDS,
+      read: (kind, reference) => readContent(kind, reference, true, context),
+    },
+    context
+  );
 
-  if (!content) {
-    return refuse(
-      `There is no ${kind} "${input.id.slice(0, 100)}". Find the right id with search.`
-    );
+  if (kind === 'page') {
+    for (const name of ['authors', 'pre_title'] as const) {
+      if (input[name] !== undefined) {
+        refuse(`A page has no \`${name}\`. Leave it out.`);
+      }
+    }
   }
 
   const { id, latest } = content;
@@ -430,17 +589,24 @@ async function change(
     );
   }
 
-  const written =
+  const within = conversionTime();
+  const written: MarkdownPatch & { gone?: string[] } =
     text !== undefined ?
       fromMarkdown(
         withTitleBlock(
-          withoutNewTitleLine(text, input.title ?? latest.title ?? '', blocks),
+          withoutNewTitleLine(
+            text,
+            input.title ?? latest.title ?? '',
+            blocks,
+            within
+          ),
           blocks
         ),
-        blocks
+        blocks,
+        undefined,
+        within
       )
-    : edits.length ?
-      fromMarkdown(applyEdits(renderBlocks(blocks), edits), blocks)
+    : edits.length ? edited(blocks, edits, within)
     : { blockPatch: blocks.map((_, keep) => ({ keep })), lostLooks: 0 };
   const { fields, patch, notes } = withTitles(
     input,
@@ -451,11 +617,12 @@ async function change(
   const roles = new Map(
     latest.authors?.map(({ role, author }) => [author.id, role])
   );
-  const variables = {
+  const drafted = {
     ...others,
     ...(lead !== undefined && {
       [kind === 'article' ? 'lead' : 'description']: lead,
     }),
+    ...(imageID && { imageID }),
     ...(authors && {
       authors: (await authorIdsOf(authors, context)).map(authorId => ({
         authorId,
@@ -464,12 +631,22 @@ async function change(
     }),
     ...(!isUnchanged(patch, blocks) && { blockPatch: patch }),
   };
+  const added =
+    !!tags?.length && (await moreTags(kind, tags, content, context));
+  const isOnlyTags = !Object.keys(drafted).length;
 
-  if (!Object.keys(variables).length) {
+  if (isOnlyTags && !added) {
     refuse(
-      'There is nothing to change: send a different `title`, `lead`, `text`, `edits` or `authors`.'
+      tags?.length ?
+        `It has the tag${tags.length === 1 ? '' : 's'} ${tags.join(', ')} already: there is nothing to change. To remove a tag, send the tagIds that stay with graphql_mutate ${kind === 'article' ? 'patchArticle' : 'patchPage'}.`
+      : 'There is nothing to change: send a different `title`, `lead`, `text`, `edits`, `image`, `authors` or `tags`.'
     );
   }
+
+  await assertImages(
+    [...(imageID ? [imageID] : []), ...newImagesIn(patch, blocks)],
+    context
+  );
 
   const { data } = await context.change<{
     patchArticle?: Saved;
@@ -477,7 +654,8 @@ async function change(
   }>(kind === 'article' ? PATCH_ARTICLE : PATCH_PAGE, {
     id,
     baseRevisionId: latest.id,
-    ...variables,
+    ...drafted,
+    ...(added && { tagIds: added.tagIds }),
   });
 
   return answerOf(
@@ -485,24 +663,15 @@ async function change(
     (data.patchArticle ?? data.patchPage) as Saved,
     [
       ...notes,
+      !!written.gone?.length && `Removed ${written.gone.join(' and ')}.`,
+      added && added.note,
       written.lostLooks > 0 &&
         `${written.lostLooks} changed paragraph${written.lostLooks === 1 ? '' : 's'} lost a colour, an alignment or another look that Markdown does not have: the person should check it in the editor.`,
     ],
     context,
-    content
+    { pending: content.pending, isOnlyTags }
   );
 }
-
-const assertMayWrite = (kind: Kind, { can }: ToolContext) => {
-  const needed =
-    kind === 'article' ?
-      [CanPreview, CanGetArticle, CanCreateArticle]
-    : [CanPreview, CanGetPage, CanCreatePage];
-
-  if (!needed.every(can)) {
-    refuse(`The signed-in person may not change ${kind}s. Tell them.`);
-  }
-};
 
 const freeSlug = async (kind: Kind, title: string, { ask }: ToolContext) => {
   const slug = slugify(title).slice(0, 100).replace(/-+$/, '');
@@ -547,8 +716,9 @@ async function create(
     refuse('A page has no `authors` and no `pre_title`. Leave them out.');
   }
 
-  assertMayWrite(kind, context);
+  assertMay('change', kind, NEEDS, context);
 
+  const imageID = input.image?.trim() && imageIdOf(input.image, context);
   const { blockPatch } = fromMarkdown(withoutTitleLine(text, title), []);
   const authorIds = await authorIdsOf(authors, context);
   const tagIds: string[] = [];
@@ -557,11 +727,21 @@ async function create(
     tagIds.push(await findTag(tag, kind, context));
   }
 
+  await assertImages(
+    [...(imageID ? [imageID] : []), ...newImagesIn(blockPatch)],
+    context
+  );
+
   const slug = await freeSlug(kind, title, context);
+  const missing = [
+    ...(kind === 'article' && !authorIds.length ? ['no author'] : []),
+    ...(kind === 'article' && !imageID ? ['no image for teasers'] : []),
+  ];
   const variables = {
     title,
     seoTitle: title,
     ...given(kind === 'article' ? { lead, preTitle } : { description: lead }),
+    ...(imageID && { imageID }),
     ...(slug && { slug }),
     ...(kind === 'article' && {
       authors: authorIds.map(authorId => ({ authorId })),
@@ -583,9 +763,7 @@ async function create(
     kind,
     (data.createArticle ?? data.createPage) as Saved,
     [
-      kind === 'article' &&
-        !authorIds.length &&
-        'It has no author and no image yet.',
+      missing.length > 0 && `It has ${missing.join(' and ')} yet.`,
       !slug && 'It has no address (slug) yet; it needs one to be published.',
     ],
     context
@@ -596,7 +774,7 @@ export const saveDraft: ContentTool<SaveDraftInput, SaveDraftOutput> = {
   name: 'save_draft',
   title: 'Save an article or page as a draft',
   description:
-    'Writes a new article or page, or changes one, and saves it as a draft. Readers see nothing of it until it is published. To change some words send `id` and `edits`; everything else stays as it is. Use this instead of graphql_mutate for title, lead, text and authors. Write only what the person told you or what you read here; never invent facts, numbers, names or quotes. What is missing, leave out and tell the person.',
+    'Writes a new article or page, or changes one, and saves it as a draft. Readers see nothing of it until it is published. To change some words send `id` and `edits`; everything else stays as it is. Use this, not graphql_mutate, for title, lead, text, images, quotes, videos, authors and tags. Write only what the person told you or what you read here; never invent facts, numbers, names or quotes. What is missing, leave out and tell the person. From an article template: read its blocks and tags with graphql_query articleTemplates first, then send its text with the gaps filled in, and its tags. An article that a partner medium offers is taken over with graphql_mutate importPeerArticle, not copied.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -623,7 +801,7 @@ export const saveDraft: ContentTool<SaveDraftInput, SaveDraftOutput> = {
         type: 'string',
         maxLength: 200_000,
         description:
-          'The whole text as Markdown, without title and lead. For an existing article only if most of it changes: start from fetch with version: draft and keep every line [[block …]] as it is.',
+          'The whole text as Markdown, without title and lead. On lines of their own, with an empty line around them: an image from the library as ![caption](image:…); a quote as > words, then — name on the next line; a video or post as its link. For an existing article only if most of it changes: start from fetch with version: draft and keep every line [[block …]] as it is.',
       },
       revision: {
         type: 'string',
@@ -634,7 +812,8 @@ export const saveDraft: ContentTool<SaveDraftInput, SaveDraftOutput> = {
       edits: {
         type: 'array',
         maxItems: 50,
-        description: 'Changes to single passages of the existing text.',
+        description:
+          'Changes to single passages of the existing text. To add something, find the sentence before it and repeat it in `replace`. To remove a block, find its whole line [[block …]] and leave `replace` empty.',
         items: {
           type: 'object',
           properties: {
@@ -647,12 +826,19 @@ export const saveDraft: ContentTool<SaveDraftInput, SaveDraftOutput> = {
             replace: {
               type: 'string',
               maxLength: 50_000,
-              description: 'What comes in their place, as Markdown.',
+              description:
+                'What comes in their place, as Markdown, also an image, a quote or a video as in `text`.',
             },
           },
           required: ['find', 'replace'],
           additionalProperties: false,
         },
+      },
+      image: {
+        type: 'string',
+        maxLength: 2000,
+        description:
+          'The image for teasers and shares, as image:… from search or upload_image. It does not appear in the text: put it there too if it should.',
       },
       authors: {
         type: 'array',
@@ -664,7 +850,8 @@ export const saveDraft: ContentTool<SaveDraftInput, SaveDraftOutput> = {
         type: 'array',
         maxItems: 50,
         items: { type: 'string', maxLength: 200 },
-        description: 'Tags by name; only for a new one.',
+        description:
+          'Tags by name. They are added to those it has; on one that is online readers see them at once. To remove one use graphql_mutate.',
       },
     },
     additionalProperties: false,
@@ -686,6 +873,7 @@ export const saveDraft: ContentTool<SaveDraftInput, SaveDraftOutput> = {
     FETCH_PAGE,
     FIND_AUTHOR,
     FIND_TAG,
+    FIND_IMAGE,
     SLUG_TAKEN,
     PATCH_ARTICLE,
     PATCH_PAGE,

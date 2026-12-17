@@ -8,12 +8,17 @@ import {
   DialogContent,
   DialogTitle,
   Switch,
+  Tooltip,
   Typography,
 } from '@mui/material';
 import {
   type FullMcpClientFragment,
   McpClientsDocument,
   McpConnectionsDocument,
+  PauseAllMcpClientsDocument,
+  PauseMcpClientDocument,
+  ResumeAllMcpClientsDocument,
+  ResumeMcpClientDocument,
   RevokeMcpClientDocument,
   UpdateMcpClientDocument,
 } from '@wepublish/editor/api';
@@ -34,12 +39,27 @@ import {
 } from '@wepublish/ui/editor';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { MdAdd, MdBlock } from 'react-icons/md';
+import {
+  MdAdd,
+  MdBlock,
+  MdPause,
+  MdPauseCircleOutline,
+  MdPlayArrow,
+  MdPlayCircleOutline,
+} from 'react-icons/md';
 import { Link as RouterLink, Outlet } from 'react-router-dom';
 
 import { McpConnectionTable } from '../mcpConnections/mcpConnectionTable';
 import { AccessLabel } from './accessLevels';
 import { mcpClientRoutes } from './mcpClient.view';
+import {
+  LoadChart,
+  LoadCount,
+  McpLoadSummary,
+  peakOf,
+  useLoadFormat,
+  useMcpClientLoad,
+} from './mcpClientLoad';
 import { PrivacyModeDialog } from './privacyMode';
 
 const showError = (error: Error) =>
@@ -77,6 +97,102 @@ function McpClientList() {
     UpdateMcpClientDocument,
     { refetchQueries: ['McpConnections'] }
   );
+  const [toPause, setToPause] = useState<FullMcpClientFragment | null>(null);
+  const [isPauseOpen, setIsPauseOpen] = useState(false);
+  const [toPauseAll, setToPauseAll] = useState(0);
+  const [isPauseAllOpen, setIsPauseAllOpen] = useState(false);
+  const hasPausedAll = useRef(false);
+  const [pauseMcpClient, { loading: isPausing }] = useMutation(
+    PauseMcpClientDocument,
+    { refetchQueries: ['McpConnections'] }
+  );
+  const [resumeMcpClient, { loading: isResuming }] = useMutation(
+    ResumeMcpClientDocument,
+    { refetchQueries: ['McpConnections'] }
+  );
+  const [pauseAllMcpClients, { loading: isPausingAll }] = useMutation(
+    PauseAllMcpClientsDocument,
+    { refetchQueries: ['McpClients', 'McpConnections'] }
+  );
+  const [toResumeAll, setToResumeAll] = useState(0);
+  const [isResumeAllOpen, setIsResumeAllOpen] = useState(false);
+  const hasResumedAll = useRef(false);
+  const [resumeAllMcpClients, { loading: isResumingAll }] = useMutation(
+    ResumeAllMcpClientsDocument,
+    { refetchQueries: ['McpClients', 'McpConnections'] }
+  );
+  const isChangingPause = isPausing || isResuming;
+  const activeCount = (data?.mcpClients ?? []).filter(
+    ({ revokedAt, pausedAt }) => !revokedAt && !pausedAt
+  ).length;
+  const pausedCount = (data?.mcpClients ?? []).filter(
+    ({ revokedAt, pausedAt }) => !revokedAt && pausedAt
+  ).length;
+  const { load, failed: loadFailed } = useMcpClientLoad();
+  const loadOf = (clientId: string) =>
+    load?.clients.find(entry => entry.clientId === clientId);
+  const scale = Math.max(
+    1,
+    ...(load?.clients ?? []).map(({ minutes }) => peakOf(minutes))
+  );
+  const format = useLoadFormat();
+
+  const changePause = async (client: FullMcpClientFragment) => {
+    const resume = Boolean(client.pausedAt);
+
+    try {
+      if (resume) {
+        await resumeMcpClient({ variables: { id: client.id } });
+      } else {
+        await pauseMcpClient({ variables: { id: client.id } });
+      }
+
+      enqueueSnackbar(
+        t(resume ? 'mcpClients.pause.resumed' : 'mcpClients.pause.paused', {
+          name: client.name,
+        }),
+        { variant: 'success' }
+      );
+    } catch (failure) {
+      showError(failure as Error);
+    } finally {
+      setIsPauseOpen(false);
+    }
+  };
+
+  const pauseAll = async () => {
+    try {
+      const { data: answer } = await pauseAllMcpClients();
+      hasPausedAll.current = true;
+      enqueueSnackbar(
+        t('mcpClients.pause.pausedAll', {
+          count: answer?.pauseAllMcpClients ?? 0,
+        }),
+        { variant: 'success' }
+      );
+    } catch (failure) {
+      showError(failure as Error);
+    } finally {
+      setIsPauseAllOpen(false);
+    }
+  };
+
+  const resumeAll = async () => {
+    try {
+      const { data: answer } = await resumeAllMcpClients();
+      hasResumedAll.current = true;
+      enqueueSnackbar(
+        t('mcpClients.pause.resumedAll', {
+          count: answer?.resumeAllMcpClients ?? 0,
+        }),
+        { variant: 'success' }
+      );
+    } catch (failure) {
+      showError(failure as Error);
+    } finally {
+      setIsResumeAllOpen(false);
+    }
+  };
 
   const enforcePrivacy = async (
     { id, name }: FullMcpClientFragment,
@@ -107,7 +223,7 @@ function McpClientList() {
   const info = data?.mcpServerInfo;
 
   return (
-    <>
+    <div style={{ flexShrink: 0 }}>
       <ListViewContainer>
         <ListViewHeader>
           <PageTitle>
@@ -117,6 +233,31 @@ function McpClientList() {
         </ListViewHeader>
 
         <ListViewActions>
+          <Button
+            variant="outlined"
+            color="warning"
+            startIcon={<MdPauseCircleOutline />}
+            disabled={!activeCount}
+            onClick={() => {
+              setToPauseAll(activeCount);
+              setIsPauseAllOpen(true);
+            }}
+          >
+            {t('mcpClients.pause.pauseAll')}
+          </Button>
+
+          <Button
+            variant="outlined"
+            startIcon={<MdPlayCircleOutline />}
+            disabled={!pausedCount}
+            onClick={() => {
+              setToResumeAll(pausedCount);
+              setIsResumeAllOpen(true);
+            }}
+          >
+            {t('mcpClients.pause.resumeAll')}
+          </Button>
+
           <Button
             component={RouterLink}
             ref={createRef}
@@ -142,6 +283,11 @@ function McpClientList() {
             {t('mcpClients.overview.disabled', { variable: info.disabledBy })}
           </Alert>)}
 
+      <McpLoadSummary
+        load={load}
+        failed={loadFailed}
+      />
+
       <TableWrapper>
         <DataTable
           storageKey="mcpClients"
@@ -155,7 +301,7 @@ function McpClientList() {
               id: 'status',
               alwaysVisible: true,
               label: t('mcpClients.overview.status'),
-              width: 120,
+              width: 260,
               align: 'left',
               render: row =>
                 row.revokedAt ?
@@ -163,6 +309,21 @@ function McpClientList() {
                     size="small"
                     label={t('mcpClients.overview.revoked')}
                   />
+                : row.pausedAt ?
+                  <Tooltip
+                    title={t('mcpClients.overview.pausedSince', {
+                      pausedAt: new Date(row.pausedAt),
+                    })}
+                  >
+                    <Chip
+                      size="small"
+                      color="warning"
+                      tabIndex={0}
+                      label={t('mcpClients.overview.paused', {
+                        pausedAt: new Date(row.pausedAt),
+                      })}
+                    />
+                  </Tooltip>
                 : <Chip
                     size="small"
                     color="success"
@@ -176,6 +337,82 @@ function McpClientList() {
               width: 200,
               align: 'left',
               render: row => row.name,
+            },
+            {
+              id: 'load',
+              label: t('mcpClients.load.chartColumn'),
+              width: 160,
+              align: 'left',
+              exportValue: false,
+              render: row =>
+                load ?
+                  <LoadChart
+                    minutes={loadOf(row.clientId)?.minutes ?? []}
+                    scale={scale}
+                  />
+                : '–',
+            },
+            {
+              id: 'callsHour',
+              label: t('mcpClients.load.callsHour'),
+              width: 120,
+              align: 'right',
+              render: row => (
+                <LoadCount
+                  value={load && (loadOf(row.clientId)?.lastHour.calls ?? 0)}
+                />
+              ),
+            },
+            {
+              id: 'callsDay',
+              label: t('mcpClients.load.callsDay'),
+              width: 130,
+              align: 'right',
+              render: row => (
+                <LoadCount
+                  value={load && (loadOf(row.clientId)?.lastDay.calls ?? 0)}
+                />
+              ),
+            },
+            {
+              id: 'errors',
+              label: t('mcpClients.load.errorsDay'),
+              width: 130,
+              align: 'right',
+              render: row => (
+                <LoadCount
+                  tone="error"
+                  value={load && (loadOf(row.clientId)?.lastDay.errors ?? 0)}
+                />
+              ),
+            },
+            {
+              id: 'refused',
+              label: t('mcpClients.load.refusedDay'),
+              width: 160,
+              align: 'right',
+              render: row => (
+                <LoadCount
+                  tone="warning"
+                  value={load && (loadOf(row.clientId)?.lastDay.refused ?? 0)}
+                />
+              ),
+            },
+            {
+              id: 'duration',
+              label: t('mcpClients.load.durationDay'),
+              width: 160,
+              align: 'right',
+              render: row =>
+                load ? format.duration(loadOf(row.clientId)?.lastDay) : '–',
+            },
+            {
+              id: 'lastUsed',
+              label: t('mcpClients.load.lastUsed'),
+              width: 190,
+              align: 'left',
+              render: row =>
+                load ? format.lastUsed(loadOf(row.clientId)?.lastUsedAt) : '–',
             },
             {
               id: 'maxAccess',
@@ -222,7 +459,7 @@ function McpClientList() {
             {
               id: 'clientId',
               label: t('mcpClients.overview.clientId'),
-              width: 220,
+              width: 260,
               align: 'left',
               render: row => <code>{row.clientId}</code>,
             },
@@ -236,7 +473,7 @@ function McpClientList() {
             {
               id: 'createdAt',
               label: t('mcpClients.overview.createdAt'),
-              width: 170,
+              width: 220,
               align: 'left',
               render: row =>
                 t('mcpClients.overview.createdAtDate', {
@@ -246,26 +483,55 @@ function McpClientList() {
             {
               id: 'action',
               label: t('action'),
-              width: 100,
+              width: 120,
               align: 'center',
               fixed: true,
               render: row => (
-                <IconButtonTooltip caption={t('mcpClients.overview.revoke')}>
-                  <IconButton
-                    size="small"
-                    color="error"
-                    disabled={Boolean(row.revokedAt)}
-                    aria-label={t('mcpClients.overview.revokeFor', {
-                      name: row.name,
-                    })}
-                    onClick={() => {
-                      setToRevoke(row);
-                      setIsRevokeOpen(true);
-                    }}
+                <>
+                  <IconButtonTooltip
+                    caption={t(
+                      row.pausedAt ?
+                        'mcpClients.pause.resume'
+                      : 'mcpClients.pause.pause'
+                    )}
                   >
-                    <MdBlock />
-                  </IconButton>
-                </IconButtonTooltip>
+                    <IconButton
+                      size="small"
+                      disabled={Boolean(row.revokedAt)}
+                      aria-label={t(
+                        row.pausedAt ?
+                          'mcpClients.pause.resumeFor'
+                        : 'mcpClients.pause.pauseFor',
+                        { name: row.name }
+                      )}
+                      onClick={() => {
+                        setToPause(row);
+                        setIsPauseOpen(true);
+                      }}
+                    >
+                      {row.pausedAt ?
+                        <MdPlayArrow />
+                      : <MdPause />}
+                    </IconButton>
+                  </IconButtonTooltip>
+
+                  <IconButtonTooltip caption={t('mcpClients.overview.revoke')}>
+                    <IconButton
+                      size="small"
+                      color="error"
+                      disabled={Boolean(row.revokedAt)}
+                      aria-label={t('mcpClients.overview.revokeFor', {
+                        name: row.name,
+                      })}
+                      onClick={() => {
+                        setToRevoke(row);
+                        setIsRevokeOpen(true);
+                      }}
+                    >
+                      <MdBlock />
+                    </IconButton>
+                  </IconButtonTooltip>
+                </>
               ),
             },
           ]}
@@ -298,6 +564,145 @@ function McpClientList() {
         onKeep={() => setToOpen(null)}
         onSwitchOff={() => toOpen && enforcePrivacy(toOpen, false)}
       />
+
+      <Dialog
+        open={isPauseOpen}
+        onClose={isChangingPause ? undefined : () => setIsPauseOpen(false)}
+      >
+        <DialogTitle>
+          {t(
+            toPause?.pausedAt ?
+              'mcpClients.pause.resumeTitle'
+            : 'mcpClients.pause.pauseTitle'
+          )}
+        </DialogTitle>
+
+        <DialogContent sx={{ overflowWrap: 'anywhere' }}>
+          {toPause?.pausedAt ?
+            t('mcpClients.pause.resumeText', { name: toPause.name })
+          : <>
+              <Typography sx={{ mb: 2 }}>
+                {t('mcpClients.pause.pauseText', { name: toPause?.name })}
+              </Typography>
+              <Typography>{t('mcpClients.pause.pauseRevokeHint')}</Typography>
+            </>
+          }
+        </DialogContent>
+
+        <DialogActions>
+          <Button
+            variant="text"
+            disabled={isChangingPause}
+            onClick={() => setIsPauseOpen(false)}
+          >
+            {t('mcpClients.panels.cancel')}
+          </Button>
+
+          <Button
+            variant="contained"
+            color={toPause?.pausedAt ? 'primary' : 'warning'}
+            loading={isChangingPause}
+            onClick={() => {
+              if (isPauseOpen && toPause) {
+                void changePause(toPause);
+              }
+            }}
+          >
+            {t(
+              toPause?.pausedAt ?
+                'mcpClients.pause.confirmResume'
+              : 'mcpClients.pause.confirmPause'
+            )}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog
+        open={isPauseAllOpen}
+        onClose={isPausingAll ? undefined : () => setIsPauseAllOpen(false)}
+        slotProps={{
+          transition: {
+            onExited: () => {
+              if (hasPausedAll.current) {
+                hasPausedAll.current = false;
+                createRef.current?.focus();
+              }
+            },
+          },
+        }}
+      >
+        <DialogTitle>{t('mcpClients.pause.pauseAllTitle')}</DialogTitle>
+
+        <DialogContent>
+          {t('mcpClients.pause.pauseAllText', { count: toPauseAll })}
+        </DialogContent>
+
+        <DialogActions>
+          <Button
+            variant="text"
+            disabled={isPausingAll}
+            onClick={() => setIsPauseAllOpen(false)}
+          >
+            {t('mcpClients.panels.cancel')}
+          </Button>
+
+          <Button
+            variant="contained"
+            color="warning"
+            loading={isPausingAll}
+            onClick={() => {
+              if (isPauseAllOpen) {
+                void pauseAll();
+              }
+            }}
+          >
+            {t('mcpClients.pause.confirmPauseAll')}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog
+        open={isResumeAllOpen}
+        onClose={isResumingAll ? undefined : () => setIsResumeAllOpen(false)}
+        slotProps={{
+          transition: {
+            onExited: () => {
+              if (hasResumedAll.current) {
+                hasResumedAll.current = false;
+                createRef.current?.focus();
+              }
+            },
+          },
+        }}
+      >
+        <DialogTitle>{t('mcpClients.pause.resumeAllTitle')}</DialogTitle>
+
+        <DialogContent>
+          {t('mcpClients.pause.resumeAllText', { count: toResumeAll })}
+        </DialogContent>
+
+        <DialogActions>
+          <Button
+            variant="text"
+            disabled={isResumingAll}
+            onClick={() => setIsResumeAllOpen(false)}
+          >
+            {t('mcpClients.panels.cancel')}
+          </Button>
+
+          <Button
+            variant="contained"
+            loading={isResumingAll}
+            onClick={() => {
+              if (isResumeAllOpen) {
+                void resumeAll();
+              }
+            }}
+          >
+            {t('mcpClients.pause.confirmResumeAll')}
+          </Button>
+        </DialogActions>
+      </Dialog>
 
       <Dialog
         open={isRevokeOpen}
@@ -342,7 +747,7 @@ function McpClientList() {
           </Button>
         </DialogActions>
       </Dialog>
-    </>
+    </div>
   );
 }
 

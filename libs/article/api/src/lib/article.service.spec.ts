@@ -127,6 +127,21 @@ describe('ArticleService', () => {
     service = module.get<ArticleService>(ArticleService);
   });
 
+  const isQueryTree = (strings: TemplateStringsArray) =>
+    strings.join('').includes('querytree(');
+
+  const searchFinds = (
+    found: { id: string }[],
+    tree: string | null = "'bodi'"
+  ) =>
+    prismaMock.$queryRaw.mockImplementation(
+      async (strings: TemplateStringsArray) =>
+        isQueryTree(strings) ? [{ tree }] : found
+    );
+
+  const searchCall = () =>
+    prismaMock.$queryRaw.mock.calls.find(([strings]) => !isQueryTree(strings));
+
   it('should query an article by slug', async () => {
     prismaMock.article.findFirst?.mockResolvedValue({});
     await service.getArticleBySlug('Some-Slug');
@@ -136,7 +151,7 @@ describe('ArticleService', () => {
 
   it('should query articles based on filter', async () => {
     prismaMock.article.findMany?.mockResolvedValue([]);
-    prismaMock.$queryRaw.mockResolvedValue([{ id: '1234' }, { id: '1235' }]);
+    searchFinds([{ id: '1234' }, { id: '1235' }]);
 
     await service.getArticles({
       filter: {
@@ -169,7 +184,7 @@ describe('ArticleService', () => {
       take: 5,
     });
 
-    expect(prismaMock.$queryRaw.mock.calls[0]).toMatchSnapshot();
+    expect(searchCall()).toMatchSnapshot();
     expect(prismaMock.article.findMany?.mock.calls[0]).toMatchSnapshot();
     expect(prismaMock.article.count?.mock.calls[0]).toMatchSnapshot();
   });
@@ -224,7 +239,7 @@ describe('ArticleService', () => {
 
   it('should query articles based on full text search', async () => {
     prismaMock.article.findMany?.mockResolvedValue([]);
-    prismaMock.$queryRaw.mockResolvedValue([{ id: '1234' }, { id: '1235' }]);
+    searchFinds([{ id: '1234' }, { id: '1235' }]);
 
     await service.getArticles({
       filter: {
@@ -257,7 +272,7 @@ describe('ArticleService', () => {
       take: 5,
     });
 
-    expect(prismaMock.$queryRaw.mock.calls[0]).toMatchSnapshot();
+    expect(searchCall()).toMatchSnapshot();
     expect(prismaMock.article.findMany?.mock.calls[0]).toMatchSnapshot();
     expect(prismaMock.article.count?.mock.calls[0]).toMatchSnapshot();
   });
@@ -276,7 +291,7 @@ describe('ArticleService', () => {
     'returns only what the full text search found: %s',
     async (_name, found, ids, expected) => {
       prismaMock.article.findMany?.mockResolvedValue([]);
-      prismaMock.$queryRaw.mockResolvedValue(found);
+      searchFinds(found);
 
       await service.getArticles({
         filter: { body: 'nowhere', ids },
@@ -288,9 +303,54 @@ describe('ArticleService', () => {
     }
   );
 
+  describe('full text search', () => {
+    it.each([
+      ['only words that must not be in the text', '-Basel', 'T'],
+      ['an alternative that must not be in the text', 'Basel or -Zürich', 'T'],
+      ['only stop words', 'und der', ''],
+      ['nothing to search', '', null],
+    ])(
+      'finds nothing without scanning the texts for %s',
+      async (_name, query, tree) => {
+        searchFinds([{ id: 'a' }], tree);
+
+        await expect(service.performFullTextSearch(query)).resolves.toEqual([]);
+        expect(prismaMock.$queryRaw).toHaveBeenCalledTimes(1);
+        expect(prismaMock.$queryRaw.mock.calls[0][0].join('')).toContain(
+          "querytree(websearch_to_tsquery('german', "
+        );
+        expect(prismaMock.$queryRaw.mock.calls[0].slice(1)).toEqual([query]);
+      }
+    );
+
+    it('searches when a word must be in the text, also beside one that must not', async () => {
+      searchFinds([{ id: 'a' }], "'basel'");
+
+      await expect(
+        service.performFullTextSearch('Basel -Zürich')
+      ).resolves.toEqual(['a']);
+      expect(prismaMock.$queryRaw).toHaveBeenCalledTimes(2);
+      expect(searchCall()?.slice(1)).toEqual(['Basel -Zürich']);
+    });
+
+    it('lists no article for a body of only negated words', async () => {
+      prismaMock.article.findMany?.mockResolvedValue([]);
+      searchFinds([{ id: 'a' }], 'T');
+
+      await service.getArticles({
+        filter: { body: '-Basel' },
+      } as ArticleListArgs);
+
+      expect(searchCall()).toBeUndefined();
+      expect(
+        JSON.stringify(prismaMock.article.findMany?.mock.calls[0][0].where)
+      ).toContain(JSON.stringify({ id: { in: [] } }));
+    });
+  });
+
   it('should query articles on all revisions', async () => {
     prismaMock.article.findMany?.mockResolvedValue([]);
-    prismaMock.$queryRaw.mockResolvedValue([]);
+    searchFinds([]);
 
     await service.getArticles({
       filter: {
@@ -321,7 +381,7 @@ describe('ArticleService', () => {
       take: 5,
     });
 
-    expect(prismaMock.$queryRaw.mock.calls[0]).toMatchSnapshot();
+    expect(searchCall()).toMatchSnapshot();
     expect(prismaMock.article.findMany?.mock.calls[0]).toMatchSnapshot();
     expect(prismaMock.article.count?.mock.calls[0]).toMatchSnapshot();
   });
@@ -604,9 +664,89 @@ describe('ArticleService', () => {
     ).toMatchSnapshot();
   });
 
+  it('publishes the newest revision that was not thrown away, and keeps it when it is the planned one', async () => {
+    prismaMock.article.findUnique?.mockResolvedValue({
+      id: '1234',
+      revisions: [{ id: 'planned' }],
+    });
+
+    await service.publishArticle('1234', new Date('2025-01-01'));
+
+    expect(
+      prismaMock.article.findUnique?.mock.calls[0][0].include.revisions.where
+    ).toEqual({
+      OR: [{ archivedAt: null }, { publishedAt: { not: null } }],
+    });
+    expect(
+      prismaMock.articleRevision.updateMany?.mock.calls[0][0].where
+    ).toMatchObject({ articleId: '1234', id: { not: 'planned' } });
+  });
+
+  it('keeps the newest revision that was not thrown away as the draft after unpublishing', async () => {
+    prismaMock.article.findUnique?.mockResolvedValue({ id: '1234' });
+    prismaMock.articleRevision.findFirst?.mockResolvedValue({ id: 'kept' });
+    prismaMock.article.update?.mockResolvedValue({
+      id: '1234',
+      revisions: [{ id: 'thrown-away' }],
+    });
+
+    await service.unpublishArticle('1234');
+
+    expect(prismaMock.articleRevision.findFirst?.mock.calls[0][0]).toEqual({
+      where: {
+        articleId: '1234',
+        OR: [{ archivedAt: null }, { publishedAt: { not: null } }],
+      },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true },
+    });
+    expect(prismaMock.articleRevision.update).toHaveBeenCalledWith({
+      where: { id: 'kept' },
+      data: { archivedAt: null },
+    });
+  });
+
+  it('falls back to the newest revision when every one was thrown away', async () => {
+    prismaMock.article.findUnique?.mockResolvedValue({
+      id: '1234',
+      revisions: [],
+    });
+    prismaMock.articleRevision.findFirst?.mockResolvedValue({ id: 'newest' });
+
+    await service.publishArticle('1234', new Date('2025-01-01'));
+
+    expect(prismaMock.articleRevision.findFirst).toHaveBeenCalledWith({
+      where: { articleId: '1234' },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true },
+    });
+    expect(
+      prismaMock.articleRevision.updateMany?.mock.calls[0][0].where
+    ).toMatchObject({ id: { not: 'newest' } });
+    expect(
+      prismaMock.article.update?.mock.calls[0][0].data.revisions.update.where
+    ).toEqual({ id: 'newest' });
+
+    prismaMock.articleRevision.findFirst?.mockReset();
+    prismaMock.articleRevision.findFirst
+      ?.mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ id: 'newest' });
+    prismaMock.article.update?.mockResolvedValue({ id: '1234', revisions: [] });
+
+    await service.unpublishArticle('1234');
+
+    expect(prismaMock.articleRevision.update).toHaveBeenCalledWith({
+      where: { id: 'newest' },
+      data: { archivedAt: null },
+    });
+  });
+
   it('should unpublish an article', async () => {
     prismaMock.article.findUnique?.mockResolvedValue({
       id: '1234',
+    });
+    prismaMock.articleRevision.findFirst?.mockResolvedValue({
+      id: '1234-1234',
     });
 
     prismaMock.article.update?.mockResolvedValue({

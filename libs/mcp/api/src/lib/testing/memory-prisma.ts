@@ -179,6 +179,7 @@ export const memoryPrisma = () => ({
     maxAccess: 'read',
     enforcePrivacyMode: true,
     revokedAt: null,
+    pausedAt: null,
     createdById: null,
   })),
   user: table(

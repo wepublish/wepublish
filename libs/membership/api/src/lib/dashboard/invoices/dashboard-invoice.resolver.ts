@@ -45,7 +45,7 @@ export class DashboardInvoiceResolver {
   @Query(returns => [RevenueSummary], {
     name: 'revenueSummary',
     description:
-      'Revenue figures from start to end in cents: totals, per member plan and per month, one entry for each currency with invoices in the range, highest amount first. Never add up entries: they are different currencies. The amounts equal the sum of what revenue returns for the same range, so prefer this for figures. Counts from start (included) to end (not included), not rounded to whole days: for November 2026 pass 2026-11-01T00:00:00Z and 2026-12-01T00:00:00Z. At most 36 months. No personal data.',
+      'Revenue figures from start to end in cents: totals, per member plan and per month, one entry for each currency with invoices in the range, highest amount first. Never add up entries: they are different currencies. The amounts are the sums over the invoices paid in the range, as the dashboard lists them, so prefer this for figures. Counts from start (included) to end (not included), not rounded to whole days: for November 2026 pass 2026-11-01T00:00:00Z and 2026-12-01T00:00:00Z. At most 36 months. No personal data.',
   })
   revenueSummary(
     @Args('start', { description: 'Start of the range, included.' })

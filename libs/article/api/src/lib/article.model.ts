@@ -218,7 +218,8 @@ export class Article implements HasOptionalPeerLc, HasOptionalPaywall {
   slug?: string;
 
   @Field(() => Int, {
-    description: 'Counter behind likeArticle and dislikeArticle.',
+    description:
+      'Likes from readers; a reader who takes a like back lowers it again, never below 0.',
   })
   likes!: number;
 
@@ -283,7 +284,10 @@ export class Article implements HasOptionalPeerLc, HasOptionalPaywall {
   @Field(() => [Tag])
   tags!: Tag[];
 
-  @Field(() => [TrackingPixel])
+  @Field(() => [TrackingPixel], {
+    description:
+      'Counting pixels of the article, e.g. for ProLitteris. One with error could not be made: error says why.',
+  })
   trackingPixels!: TrackingPixel[];
 
   @Field({

@@ -84,6 +84,15 @@ describe('findMissingPlaceholders', () => {
     ).toEqual(['optional_subscription_memberPlan_name']);
   });
 
+  it('flags the QR code in an attachment, where a Word document cannot show it', () => {
+    const tpl = template('<p>{{purlQr}}</p>');
+
+    expect(findMissingPlaceholders(tpl, false)).toEqual([]);
+    expect(findMissingPlaceholders(tpl, false, ['purlQr', 'purlCode'])).toEqual(
+      ['purlQr']
+    );
+  });
+
   it('flags a placeholder used in the template and an attachment once', () => {
     const tpl = template('<p>{{optional_does_not_exist}}</p>');
 

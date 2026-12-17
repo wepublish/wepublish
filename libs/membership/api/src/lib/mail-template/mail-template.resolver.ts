@@ -1,3 +1,4 @@
+import { ForbiddenException } from '@nestjs/common';
 import {
   Args,
   Int,
@@ -35,12 +36,17 @@ import {
 } from './mail-template.model';
 import { MailChannel, PrismaClient } from '@prisma/client';
 import {
+  Authenticated,
   AuthSession,
   CurrentUser,
   requireSessionUser,
 } from '@wepublish/authentication/api';
 import { Feature } from '@wepublish/features/api';
-import { Permissions } from '@wepublish/permissions/api';
+import {
+  hasPermission,
+  Permissions,
+  permissionsOf,
+} from '@wepublish/permissions/api';
 import { MailTemplateService } from './mail-template.service';
 import { UsedMailTemplateDataloader } from './used-mail-template.dataloader';
 import {
@@ -52,6 +58,8 @@ import {
 import { MailTemplateMemberPlanDataloader } from './mail-template-member-plan.dataloader';
 import { MailTemplateAttachmentDataloader } from './mail-template-attachment.dataloader';
 import { MailTemplateContextId } from './mail-template-data';
+
+const LETTER_CHANNEL_ASKED_BY = [CanGetMailTemplates, CanSendMailTemplates];
 
 @Resolver(() => MailTemplateModel)
 export class MailTemplatesResolver {
@@ -148,11 +156,25 @@ export class MailTemplatesResolver {
   // Asked by both the template editor and the send page, so either permission
   // is enough.
   @Feature('paper-letters')
-  @Permissions(CanGetMailTemplates, CanSendMailTemplates)
+  @Authenticated()
   @Query(() => Boolean, {
-    description: `Whether a letter integration is configured, so letters can be previewed and sent`,
+    description: `Whether a letter integration is configured, so letters can be previewed and sent. False: sending letters and recomputeDeliverySuggestions are refused, and letter previews fail. Needs the permission to read mail templates or the one to send them.`,
   })
-  letterChannelAvailable(): Promise<boolean> {
+  letterChannelAvailable(
+    @CurrentUser() session: AuthSession
+  ): Promise<boolean> {
+    const granted = permissionsOf(session);
+
+    if (
+      !LETTER_CHANNEL_ASKED_BY.some(permission =>
+        hasPermission(permission, granted)
+      )
+    ) {
+      throw new ForbiddenException(
+        'letterChannelAvailable needs the permission to read mail templates or the one to send them.'
+      );
+    }
+
     return this.mailTemplateService.isLetterChannelAvailable();
   }
 
@@ -183,7 +205,7 @@ export class MailTemplatesResolver {
 
   @Permissions(CanUpdateMailTemplates)
   @Mutation(() => MailTemplateModel, {
-    description: `Update an existing mail template`,
+    description: `Update a mail template. name is always written; description, context and a letter's letterLayoutId left out stay as they are. A version handed in replaces that version: a left-out textContent, sameAsMail or ownAttachments is cleared, left-out attachmentIds keep its documents. A version left out stays. An unknown id is refused as not found (mailTemplates lists the ids).`,
   })
   async updateMailTemplate(
     @Args('id') id: string,
@@ -210,7 +232,7 @@ export class MailTemplatesResolver {
   @Permissions(CanDeleteMailTemplates)
   @Mutation(() => Boolean, {
     nullable: true,
-    description: `Delete an existing mail template`,
+    description: `Delete a mail template for good. Refused while a subscription flow, a system mail or a gift code offer sends it (take it off there first), and for good once it sent a mail or a manual send (createMailSendJob, sendMailTemplateToUser) used it: rename it instead.`,
   })
   async deleteMailTemplate(@Args('id') id: string) {
     await this.mailTemplateService.deleteMailTemplate(id);

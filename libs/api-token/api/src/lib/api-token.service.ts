@@ -329,7 +329,7 @@ export class ApiTokenService {
     const sorted = (
       await this.prisma.apiToken.findMany({
         where,
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       })
     ).sort((a, b) => direction * (a.scopes.length - b.scopes.length));
     const start =
@@ -380,16 +380,28 @@ export const createApiTokenOrder = (
 ): Prisma.ApiTokenFindManyArgs['orderBy'] => {
   switch (field) {
     case ApiTokenSort.CreatedAt:
-      return { createdAt: graphQLSortOrderToPrisma(sortOrder) };
+      return [
+        { createdAt: graphQLSortOrderToPrisma(sortOrder) },
+        { id: graphQLSortOrderToPrisma(sortOrder) },
+      ];
 
     case ApiTokenSort.LastUsedAt:
-      return { lastUsedAt: graphQLSortOrderToPrisma(sortOrder) };
+      return [
+        { lastUsedAt: graphQLSortOrderToPrisma(sortOrder) },
+        { id: graphQLSortOrderToPrisma(sortOrder) },
+      ];
 
     case ApiTokenSort.Name:
-      return { name: graphQLSortOrderToPrisma(sortOrder) };
+      return [
+        { name: graphQLSortOrderToPrisma(sortOrder) },
+        { id: graphQLSortOrderToPrisma(sortOrder) },
+      ];
 
     case ApiTokenSort.ExpiresAt:
-      return { expiresAt: graphQLSortOrderToPrisma(sortOrder) };
+      return [
+        { expiresAt: graphQLSortOrderToPrisma(sortOrder) },
+        { id: graphQLSortOrderToPrisma(sortOrder) },
+      ];
 
     case ApiTokenSort.Owner: {
       const direction = graphQLSortOrderToPrisma(sortOrder);
@@ -397,6 +409,7 @@ export const createApiTokenOrder = (
       return [
         { createdBy: { name: direction } },
         { createdBy: { firstName: direction } },
+        { id: direction },
       ];
     }
 
@@ -406,14 +419,16 @@ export const createApiTokenOrder = (
           [
             { revokedAt: { sort: 'asc', nulls: 'first' } },
             { expiresAt: 'desc' },
+            { id: 'asc' },
           ]
         : [
             { revokedAt: { sort: 'desc', nulls: 'last' } },
             { expiresAt: 'asc' },
+            { id: 'desc' },
           ];
 
     // Sorted in memory, see `byScopeCount`.
     case ApiTokenSort.ScopeCount:
-      return { createdAt: 'desc' };
+      return [{ createdAt: 'desc' }, { id: 'desc' }];
   }
 };

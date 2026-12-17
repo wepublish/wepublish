@@ -13,6 +13,7 @@ import {
   ImageListArgs,
   ImageSort,
   UpdateImageInput,
+  UploadImageFromUrlInput,
   UploadImageInput,
 } from './image.model';
 import { ImageUploadService } from './image-upload.service';
@@ -93,6 +94,11 @@ export class ImageService {
     return this.upload.uploadImage(input);
   }
 
+  @PrimeDataLoader(ImageDataloaderService)
+  async createImageFromUrl(input: UploadImageFromUrlInput) {
+    return this.upload.uploadImageFromUrl(input);
+  }
+
   async deleteImage(id: string) {
     return this.upload.deleteImage(id);
   }
@@ -139,14 +145,16 @@ export const createImageOrder = (
 ): Prisma.ImageFindManyArgs['orderBy'] => {
   switch (field) {
     case ImageSort.CreatedAt:
-      return {
-        createdAt: graphQLSortOrderToPrisma(sortOrder),
-      };
+      return [
+        { createdAt: graphQLSortOrderToPrisma(sortOrder) },
+        { id: graphQLSortOrderToPrisma(sortOrder) },
+      ];
 
     case ImageSort.ModifiedAt:
-      return {
-        modifiedAt: graphQLSortOrderToPrisma(sortOrder),
-      };
+      return [
+        { modifiedAt: graphQLSortOrderToPrisma(sortOrder) },
+        { id: graphQLSortOrderToPrisma(sortOrder) },
+      ];
   }
 };
 
@@ -175,6 +183,44 @@ const createTitleFilter = (
   return {};
 };
 
+const MAX_WORDS = 10;
+
+const createTextFilter = ({
+  text,
+}: Partial<ImageFilter>): Prisma.ImageWhereInput => {
+  const words = text?.trim().split(/\s+/).filter(Boolean) ?? [];
+
+  return words.length ?
+      {
+        AND: words.slice(0, MAX_WORDS).map(word => {
+          const contains = { contains: word, mode: 'insensitive' as const };
+          const lower = word.toLowerCase();
+
+          return {
+            OR: [
+              { title: contains },
+              { filename: contains },
+              { description: contains },
+              { source: contains },
+              {
+                tags: {
+                  hasSome: [
+                    ...new Set([
+                      word,
+                      lower,
+                      lower.charAt(0).toUpperCase() + lower.slice(1),
+                      word.toUpperCase(),
+                    ]),
+                  ],
+                },
+              },
+            ],
+          };
+        }),
+      }
+    : {};
+};
+
 const createTagsFilter = (
   filter: Partial<ImageFilter>
 ): Prisma.ImageWhereInput => {
@@ -195,6 +241,7 @@ export const createImageFilter = (
 ): Prisma.ImageWhereInput => ({
   AND: [
     createTitleFilter(filter),
+    createTextFilter(filter),
     createTagsFilter(filter),
     ...(withoutPortraits ? [NO_PORTRAIT] : []),
   ],

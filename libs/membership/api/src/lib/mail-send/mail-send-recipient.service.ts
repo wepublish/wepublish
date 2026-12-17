@@ -467,6 +467,25 @@ export class MailSendRecipientService {
     }
   }
 
+  async resolveSendPage(
+    audience: MailAudienceInput,
+    skip: number,
+    take: number,
+    channel?: MailChannel | null
+  ): Promise<MailRecipient[]> {
+    if (!this.oncePerUser(channel)) {
+      return this.resolvePage(audience, skip, take, channel);
+    }
+
+    return this.resolveUserPage(
+      audience,
+      await this.buildUserLevelWhere(audience),
+      skip,
+      take,
+      WITH_ADDRESS
+    );
+  }
+
   /**
    * A page of recipients for the editor's preview. For a letter, the people a
    * send would skip for lack of an address come first, so they can be fixed

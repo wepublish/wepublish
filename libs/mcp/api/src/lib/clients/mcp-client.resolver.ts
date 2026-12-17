@@ -4,7 +4,7 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
-import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
+import { Args, Int, Mutation, Query, Resolver } from '@nestjs/graphql';
 import {
   actorOf,
   assertNotImpersonating,
@@ -115,6 +115,57 @@ export class McpClientResolver {
     assertNotImpersonating(session);
 
     return this.clients.update(id, { enforcePrivacyMode });
+  }
+
+  @AuditLogged({ entity: 'McpClient', action: AuditLogAction.update })
+  @Permissions(CanManageMcpClients)
+  @Mutation(() => McpClient, {
+    description: `Pauses an MCP client, e.g. while it causes problems. From the next request on, /mcp runs no tool and no GraphQL for any of its connections and tells the application why; nobody can connect it anew. Connections, grants and tokens stay, so after resumeMcpClient everything works again without signing in. Pausing a paused client keeps the first date.`,
+  })
+  pauseMcpClient(@Args('id') id: string, @CurrentUser() session: AuthSession) {
+    assertNotImpersonating(session);
+
+    return this.clients.pause(id);
+  }
+
+  @Permissions(CanManageMcpClients)
+  @Mutation(() => McpClient, {
+    description: `Resumes a paused MCP client: its connections work again from the next request, without signing in again.`,
+  })
+  resumeMcpClient(@Args('id') id: string, @CurrentUser() session: AuthSession) {
+    assertNotImpersonating(session);
+
+    return this.clients.resume(id);
+  }
+
+  @AuditLogged({ entity: 'McpClient', action: AuditLogAction.update })
+  @Permissions(CanManageMcpClients)
+  @Mutation(() => Int, {
+    description: `Pauses every MCP client that is neither paused nor revoked, e.g. in an emergency; see pauseMcpClient. Returns how many it paused. Resume them one by one with resumeMcpClient, or all at once with resumeAllMcpClients.`,
+  })
+  pauseAllMcpClients(@CurrentUser() session: AuthSession) {
+    assertNotImpersonating(session);
+
+    return this.clients.pauseAll();
+  }
+
+  @AuditLogged({ entity: 'McpClient', action: AuditLogAction.update })
+  @Permissions(CanManageMcpClients)
+  @Mutation(() => Int, {
+    description: `Resumes every paused MCP client that is not revoked; see resumeMcpClient. Returns how many it resumed. Their connections work again from the next request, without signing in again.`,
+  })
+  resumeAllMcpClients(@CurrentUser() session: AuthSession) {
+    assertNotImpersonating(session);
+
+    return this.clients.resumeAll();
+  }
+
+  @Permissions(CanLoginEditor)
+  @Query(() => Boolean, {
+    description: `Whether /mcp runs on this instance, so AI applications can connect.`,
+  })
+  mcpEnabled(): boolean {
+    return !!this.oauth && !!this.config;
   }
 
   @Permissions(CanManageMcpClients)

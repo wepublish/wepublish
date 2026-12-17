@@ -647,7 +647,7 @@ const readInline = (tokens: Token[]): RichTextNode[] => {
 
         case 'image':
           throw new MarkdownRefused(
-            'An image cannot be added through the Markdown text. Leave it out; images are added in the editor.'
+            'An image needs a line of its own, and it has to be in the library: ![caption](image:…). Find its id with search and type: image.'
           );
 
         case 'html': {
@@ -809,6 +809,16 @@ const readBlocks = (tokens: Token[]): RichTextNode[] =>
         );
     }
   });
+
+export const topBlocks = (markdown: string) =>
+  new Lexer({ gfm: true })
+    .blockTokens(markdown, [])
+    .map(({ type, raw }) => ({ type, raw }));
+
+export const plainOf = (markdown: string) =>
+  plainText(paragraph(Lexer.lexInline(markdown, { gfm: true })))
+    .replace(/\s+/g, ' ')
+    .trim();
 
 export const nodesOf = (markdown: string): RichTextNode[] => {
   try {
