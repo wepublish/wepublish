@@ -111,6 +111,23 @@ describe('PlaceholderPicker', () => {
     ]);
   });
 
+  it("titles the recipient's address as a set of its own, the whole block first", () => {
+    renderPicker();
+
+    const address = screen.getByRole('group', {
+      name: 'mailTemplates.placeholderGroups.address',
+    });
+    const chips = within(address)
+      .getAllByRole('button')
+      .map(chip => chip.textContent);
+
+    expect(chips).toHaveLength(13);
+    expect(chips[0]).toBe('mailTemplates.placeholderNames.user_address_block');
+    expect(chips).toContain(
+      'mailTemplates.placeholderNames.user_address_pobox'
+    );
+  });
+
   it('titles the first batch of the always-available fields too', () => {
     renderPicker();
 

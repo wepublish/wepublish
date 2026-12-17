@@ -67,6 +67,7 @@ function setup({
 
   const prisma = {
     mailLog: { count: vi.fn(async () => 0), create: vi.fn() },
+    userAddress: { findUnique: vi.fn(async () => null) },
     user: {
       findUnique: vi.fn(async () => ({
         ...user(),

@@ -7,6 +7,7 @@ import {
   SAMPLE_INVOICE,
   SAMPLE_JWT,
   SAMPLE_SUBSCRIPTION,
+  SAMPLE_USER_ADDRESS,
 } from '../mail-template/mail-template-data';
 
 /**
@@ -33,6 +34,7 @@ const SAMPLE_RECIPIENT = {
   lastLogin: new Date('2026-06-30T08:22:10.000Z'),
   userImageID: 'ckimg000001',
   note: 'A note',
+  address: SAMPLE_USER_ADDRESS,
 };
 
 /** One version's words, with the mail type of the template it belongs to. */
