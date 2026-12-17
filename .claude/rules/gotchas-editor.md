@@ -10,6 +10,14 @@ paths:
 
 Load-bearing constraints that only matter when working on the editor. Same house style as [gotchas.md](../docs/gotchas.md); add new entries for these paths here.
 
+### ⚠️ A feature built only in the editor does not exist for AI applications
+
+They use the CMS through `/mcp`, with GraphQL alone. Checks, defaults and
+sequences of calls belong in the API, with descriptions on the schema: see
+"A new feature must work over MCP" in [gotchas-api.md](gotchas-api.md).
+
+---
+
 ### ⚠️ Express 5 has no bare `*` route
 
 [apps/editor/src/server-app.ts](../../apps/editor/src/server-app.ts) serves

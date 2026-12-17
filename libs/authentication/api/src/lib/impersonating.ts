@@ -1,9 +1,10 @@
 import { ForbiddenException } from '@nestjs/common';
+import { SIGNED_IN_AS_SOMEONE_ELSE } from '@wepublish/permissions';
 import { AuthSession, AuthSessionType } from './auth-session';
 
 export class ImpersonatingError extends ForbiddenException {
   constructor() {
-    super('This is not possible while signed in as someone else.');
+    super(SIGNED_IN_AS_SOMEONE_ELSE);
   }
 }
 

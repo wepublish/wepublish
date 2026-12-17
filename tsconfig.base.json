@@ -185,6 +185,7 @@
       "@wepublish/user/api": ["libs/user/api/src/index.ts"],
       "@wepublish/user/website": ["libs/user/website/src/index.ts"],
       "@wepublish/utils": ["libs/utils/src/index.ts"],
+      "@wepublish/utils/google-fonts": ["libs/utils/src/lib/google-fonts.ts"],
       "@wepublish/utils/api": ["libs/utils/api/src/index.ts"],
       "@wepublish/utils/api/client-address": [
         "libs/utils/api/src/lib/client-address.ts"

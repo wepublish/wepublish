@@ -193,4 +193,43 @@ describe('TagResolver', () => {
         expect(response.body.data).toMatchSnapshot();
       });
   });
+
+  test.each([
+    ['color', { color: '#006400' }],
+    ['name', { tag: 'Klima' }],
+  ])('keeps a main tag main when only its %s changes', async (_, changes) => {
+    urlAdapter.getTagURL?.mockResolvedValue('url-id1');
+    tagService.updateTag?.mockResolvedValue({
+      id: 'id1',
+      tag: 'Klima',
+      createdAt: new Date('2023-01-01'),
+      description: [],
+      main: true,
+      modifiedAt: new Date('2023-01-01'),
+      peerId: null,
+      type: TagType.Article,
+      color: '#006400',
+      slateDescription: [],
+    });
+
+    await request(app.getHttpServer())
+      .post('')
+      .send({
+        query: `
+            mutation UpdateTag($id: String!, $color: Color, $tag: String) {
+              updateTag(id: $id, color: $color, tag: $tag) {
+                id
+              }
+            }
+          `,
+        variables: { id: 'id1', ...changes },
+      })
+      .expect(response => {
+        expect(response.body.errors).toBeUndefined();
+        expect(tagService.updateTag?.mock.calls[0][0]).toEqual({
+          id: 'id1',
+          ...changes,
+        });
+      });
+  });
 });

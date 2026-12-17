@@ -22,6 +22,13 @@ export enum GiftCodeSource {
 
 registerEnumType(GiftCodeSource, {
   name: 'GiftCodeSource',
+  valuesMap: {
+    purchase: { description: 'Bought by a reader, with an invoice.' },
+    admin: {
+      description:
+        'Created for free with createGiftCodes: no buyer, no invoice and no amount.',
+    },
+  },
 });
 
 export const GIFT_CODE_RECIPIENT_NAME_MAX_LENGTH = 200;

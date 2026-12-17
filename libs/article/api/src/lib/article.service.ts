@@ -1,9 +1,10 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, PrismaClient } from '@prisma/client';
+import { Article, Prisma, PrismaClient, TaggedArticles } from '@prisma/client';
 import {
   ArticleFilter,
   ArticleListArgs,
@@ -11,6 +12,7 @@ import {
   ArticleSort,
   CreateArticleInput,
   MAX_SITEMAP_ARTICLES,
+  PatchArticleInput,
   SitemapArticleListArgs,
   UpdateArticleInput,
 } from './article.model';
@@ -22,7 +24,10 @@ import {
   PrimeDataLoader,
   SortOrder,
 } from '@wepublish/utils/api';
-import { mapBlockUnionMap } from '@wepublish/block-content/api';
+import {
+  applyBlockPatch,
+  mapBlockUnionMap,
+} from '@wepublish/block-content/api';
 import { TrackingPixelService } from '@wepublish/tracking-pixel/api';
 import { NamespacedCache } from '@wepublish/kv-ttl-cache/api';
 import {
@@ -30,8 +35,12 @@ import {
   PublicContentCacheInvalidator,
   contentCacheNamespace,
 } from '@wepublish/public-content-cache/api';
-import { uniqBy } from 'ramda';
+import { omit, reject, uniqBy } from 'ramda';
 import { ArticlePublicationWatcher } from './article-publication.watcher';
+
+const NOT_THROWN_AWAY = {
+  OR: [{ archivedAt: null }, { publishedAt: { not: null } }],
+} satisfies Prisma.ArticleRevisionWhereInput;
 
 export const mapArticleRevisionAuthors = (
   authors: { authorId: string; role?: string | null }[]
@@ -43,6 +52,49 @@ export const mapArticleRevisionAuthors = (
       position,
     })
   );
+
+const NOT_NULLABLE = [
+  'shared',
+  'hidden',
+  'disableComments',
+  'likes',
+  'hideAuthor',
+  'breaking',
+  'blocks',
+  'tagIds',
+  'authors',
+  'socialMediaAuthorIds',
+  'properties',
+] as const satisfies (keyof PatchArticleInput)[];
+
+const revisionWithAuthors = {
+  include: {
+    articleRevision: {
+      include: {
+        authors: { orderBy: { position: 'asc' } },
+        socialMediaAuthors: true,
+      },
+    },
+  },
+} satisfies Prisma.ArticleRevisionDraftDefaultArgs;
+
+type ArticleDraft = Pick<
+  PatchArticleInput,
+  | 'likes'
+  | 'slug'
+  | 'shared'
+  | 'paywallId'
+  | 'hidden'
+  | 'disableComments'
+  | 'tagIds'
+> &
+  Omit<
+    Prisma.ArticleRevisionUncheckedCreateWithoutArticleInput,
+    'authors' | 'socialMediaAuthors'
+  > & {
+    authors: Parameters<typeof mapArticleRevisionAuthors>[0];
+    socialMediaAuthorIds: string[];
+  };
 
 @Injectable()
 export class ArticleService {
@@ -139,11 +191,15 @@ export class ArticleService {
     skip,
   }: ArticleListArgs) {
     if (filter?.body) {
-      const articleIds = await this.performFullTextSearch(filter.body);
+      const found = await this.performFullTextSearch(filter.body);
 
-      if (articleIds.length && !filter.ids?.length) {
-        filter.ids = articleIds;
-      }
+      filter = {
+        ...filter,
+        ids:
+          filter.ids?.length ?
+            filter.ids.filter(id => found.includes(id))
+          : found,
+      };
     }
 
     const orderBy = createArticleOrder(sort, order);
@@ -254,21 +310,7 @@ export class ArticleService {
 
   @PrimeDataLoader(ArticleDataloaderService)
   async updateArticle(
-    {
-      id,
-      likes,
-      slug,
-      shared,
-      paywallId,
-      hidden,
-      disableComments,
-      authors,
-      socialMediaAuthorIds,
-      tagIds,
-      properties,
-      blocks,
-      ...revision
-    }: UpdateArticleInput,
+    { id, blocks, properties, ...input }: UpdateArticleInput,
     userId: string | null | undefined
   ) {
     const article = await this.prisma.article.findUnique({
@@ -282,10 +324,124 @@ export class ArticleService {
       throw new NotFoundException(`Article with id ${id} not found`);
     }
 
-    const mappedBlocks = blocks.map(mapBlockUnionMap);
+    const result = await this.saveDraft(
+      this.prisma,
+      article,
+      {
+        ...input,
+        blocks: blocks.map(mapBlockUnionMap) as any[],
+        properties: properties as any,
+      },
+      userId
+    );
+    await this.invalidateSavedDraft(article, result);
 
-    const result = await this.prisma.article.update({
-      where: { id },
+    return result;
+  }
+
+  @PrimeDataLoader(ArticleDataloaderService)
+  async patchArticle(
+    { id, ...patch }: PatchArticleInput,
+    userId: string | null | undefined
+  ) {
+    const emptied = NOT_NULLABLE.filter(name => patch[name] === null);
+
+    if (emptied.length) {
+      throw new BadRequestException(
+        `${emptied.join(', ')} must not be null: leave an argument out to keep its value, send [] to empty a list.`
+      );
+    }
+
+    if (patch.blockPatch && patch.blocks) {
+      throw new BadRequestException('Send either blocks or blockPatch.');
+    }
+
+    if (patch.blockPatch && !patch.baseRevisionId) {
+      throw new BadRequestException(
+        'blockPatch needs baseRevisionId: the positions of the blocks only fit the revision they were read from.'
+      );
+    }
+
+    const { article, result } = await this.prisma.$transaction(async tx => {
+      await tx.article.updateMany({
+        where: { id },
+        data: { modifiedAt: new Date() },
+      });
+
+      const article = await tx.article.findUnique({
+        where: { id },
+        include: {
+          tags: true,
+          ArticleRevisionDraft: revisionWithAuthors,
+          ArticleRevisionPending: revisionWithAuthors,
+          ArticleRevisionPublished: revisionWithAuthors,
+        },
+      });
+      const latest =
+        article?.ArticleRevisionDraft ??
+        article?.ArticleRevisionPending ??
+        article?.ArticleRevisionPublished;
+
+      if (!article || !latest) {
+        throw new NotFoundException(`Article with id ${id} not found`);
+      }
+
+      const { blocks, blockPatch, baseRevisionId, ...given } = patch;
+      const { id: newestId } = latest.articleRevision;
+
+      if (baseRevisionId && baseRevisionId !== newestId) {
+        throw new ConflictException(
+          `The newest revision is ${newestId}, not ${baseRevisionId}: somebody saved the article in the meantime, or an older revision was read. Read the newest one and repeat the change.`
+        );
+      }
+
+      const { socialMediaAuthors, ...content } = omit(
+        ['id', 'createdAt', 'publishedAt', 'archivedAt', 'userId', 'articleId'],
+        latest.articleRevision
+      );
+      const result = await this.saveDraft(
+        tx,
+        article,
+        {
+          ...content,
+          socialMediaAuthorIds: socialMediaAuthors.map(
+            ({ authorId }) => authorId
+          ),
+          ...reject(value => value === undefined, given),
+          blocks: (blockPatch ?
+            applyBlockPatch(content.blocks, blockPatch)
+          : (blocks?.map(mapBlockUnionMap) ?? content.blocks)) as any[],
+          properties: (given.properties ?? content.properties) as any,
+        },
+        userId
+      );
+
+      return { article, result };
+    });
+    await this.invalidateSavedDraft(article, result);
+
+    return result;
+  }
+
+  private saveDraft(
+    tx: Prisma.TransactionClient,
+    article: Article & { tags: TaggedArticles[] },
+    {
+      likes,
+      slug,
+      shared,
+      paywallId,
+      hidden,
+      disableComments,
+      authors,
+      socialMediaAuthorIds,
+      tagIds,
+      ...revision
+    }: ArticleDraft,
+    userId: string | null | undefined
+  ) {
+    return tx.article.update({
+      where: { id: article.id },
       data: {
         likes,
         slug: slug && slug.toLowerCase(),
@@ -305,9 +461,7 @@ export class ArticleService {
           },
           create: {
             ...revision,
-            blocks: mappedBlocks as any[],
             userId,
-            properties: properties as any,
             authors: {
               createMany: {
                 data: mapArticleRevisionAuthors(authors),
@@ -320,7 +474,7 @@ export class ArticleService {
             },
           },
         },
-        tags: {
+        tags: tagIds && {
           deleteMany: {
             tagId: {
               notIn: tagIds,
@@ -336,14 +490,15 @@ export class ArticleService {
         },
       },
     });
+  }
+
+  private async invalidateSavedDraft(article: Article, result: Article) {
     if (article.publishedAt) {
       await this.publicContentCache.invalidate('articles');
       await this.publicContentCache.invalidateArticlePages(article, result);
     } else {
       await this.publicContentCache.invalidateDraft('articles');
     }
-
-    return result;
   }
 
   async deleteArticle(id: string) {
@@ -368,12 +523,21 @@ export class ArticleService {
     return deleted;
   }
 
+  private newestRevision(articleId: string) {
+    return this.prisma.articleRevision.findFirst({
+      where: { articleId },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true },
+    });
+  }
+
   @PrimeDataLoader(ArticleDataloaderService)
   async publishArticle(id: string, publishedAt: Date) {
     const article = await this.prisma.article.findUnique({
       where: { id },
       include: {
         revisions: {
+          where: NOT_THROWN_AWAY,
           take: 1,
           orderBy: {
             createdAt: 'desc',
@@ -382,7 +546,10 @@ export class ArticleService {
       },
     });
 
-    if (!article?.revisions?.[0]) {
+    const revision =
+      article && (article.revisions[0] ?? (await this.newestRevision(id)));
+
+    if (!article || !revision) {
       throw new NotFoundException(`Article with id ${id} not found`);
     }
 
@@ -394,6 +561,7 @@ export class ArticleService {
       },
       where: {
         articleId: id,
+        id: { not: revision.id },
         publishedAt: {
           gte: new Date(),
         },
@@ -420,7 +588,7 @@ export class ArticleService {
         revisions: {
           update: {
             where: {
-              id: article.revisions[0].id,
+              id: revision.id,
             },
             data: {
               publishedAt,
@@ -446,6 +614,13 @@ export class ArticleService {
     if (!article) {
       throw new NotFoundException(`Article with id ${id} not found`);
     }
+
+    const kept =
+      (await this.prisma.articleRevision.findFirst({
+        where: { articleId: id, ...NOT_THROWN_AWAY },
+        orderBy: { createdAt: 'desc' },
+        select: { id: true },
+      })) ?? (await this.newestRevision(id));
 
     const updatedArticle = await this.prisma.article.update({
       where: {
@@ -477,11 +652,11 @@ export class ArticleService {
       },
     });
 
-    if (updatedArticle.revisions[0]) {
+    if (kept) {
       // Latest revision should not be archived
       await this.prisma.articleRevision.update({
         where: {
-          id: updatedArticle.revisions[0].id,
+          id: kept.id,
         },
         data: {
           archivedAt: null,
@@ -828,8 +1003,20 @@ export class ArticleService {
     ]);
   }
 
+  private async isIndexedSearch(searchQuery: string) {
+    const [indexed] = await this.prisma.$queryRaw<
+      Array<{ tree: string | null }>
+    >`SELECT querytree(websearch_to_tsquery('german', ${searchQuery})) AS tree`;
+
+    return !!indexed?.tree && indexed.tree !== 'T';
+  }
+
   async performFullTextSearch(searchQuery: string): Promise<string[]> {
     try {
+      if (!(await this.isIndexedSearch(searchQuery))) {
+        return [];
+      }
+
       const foundArticleIds = await this.prisma.$queryRaw<
         Array<{ id: string }>
       >`
@@ -863,19 +1050,22 @@ export const createArticleOrder = (
 ): Prisma.ArticleFindManyArgs['orderBy'] => {
   switch (field) {
     case ArticleSort.CreatedAt:
-      return {
-        createdAt: graphQLSortOrderToPrisma(sortOrder),
-      };
+      return [
+        { createdAt: graphQLSortOrderToPrisma(sortOrder) },
+        { id: graphQLSortOrderToPrisma(sortOrder) },
+      ];
 
     case ArticleSort.ModifiedAt:
-      return {
-        modifiedAt: graphQLSortOrderToPrisma(sortOrder),
-      };
+      return [
+        { modifiedAt: graphQLSortOrderToPrisma(sortOrder) },
+        { id: graphQLSortOrderToPrisma(sortOrder) },
+      ];
 
     case ArticleSort.PublishedAt:
-      return {
-        publishedAt: graphQLSortOrderToPrisma(sortOrder),
-      };
+      return [
+        { publishedAt: graphQLSortOrderToPrisma(sortOrder) },
+        { id: graphQLSortOrderToPrisma(sortOrder) },
+      ];
   }
 };
 

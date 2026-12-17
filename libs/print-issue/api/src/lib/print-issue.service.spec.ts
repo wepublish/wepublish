@@ -435,6 +435,121 @@ describe('PrintIssueService', () => {
       ).not.toHaveProperty('imageId');
     });
 
+    it('keeps the last number, what it counts as, the topic and the note of an update that leaves them out', async () => {
+      const { service, prisma } = makeService();
+      prisma.printIssue.findUnique.mockResolvedValue(
+        issue({
+          number: 3,
+          numberTo: 5,
+          countsAs: 2,
+          title: 'Stadt',
+          note: 'Beilage',
+        }) as never
+      );
+
+      await service.update('issue-1', {
+        number: 3,
+        year: 2027,
+        issueDate: '2027-01-15',
+        historic: false,
+        options: options({ includeOpen: false }),
+      });
+
+      expect(prisma.printIssue.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            number: 3,
+            numberTo: 5,
+            countsAs: 2,
+            title: 'Stadt',
+            note: 'Beilage',
+            options: options({ includeOpen: false }),
+          }),
+        })
+      );
+    });
+
+    it('clears the topic and the note an update sets to null', async () => {
+      const { service, prisma } = makeService();
+      prisma.printIssue.findUnique.mockResolvedValue(
+        issue({ title: 'Stadt', note: 'Beilage' }) as never
+      );
+
+      await service.update('issue-1', input({ title: null, note: null }));
+
+      expect(prisma.printIssue.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ title: null, note: null }),
+        })
+      );
+    });
+
+    it('makes a double issue a single one when an update sets the last number to null', async () => {
+      const { service, prisma } = makeService();
+      prisma.printIssue.findUnique.mockResolvedValue(
+        issue({ number: 3, numberTo: 4, countsAs: 2, title: 'Stadt' }) as never
+      );
+
+      await service.update('issue-1', input({ number: 3, numberTo: null }));
+
+      expect(prisma.printIssue.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            number: 3,
+            numberTo: null,
+            countsAs: 1,
+            title: 'Stadt',
+          }),
+        })
+      );
+    });
+
+    it('lets a left-out countsAs follow the numbers only when an update changes how many the issue covers', async () => {
+      const { service, prisma } = makeService();
+      prisma.printIssue.findUnique.mockResolvedValue(
+        issue({ number: 3 }) as never
+      );
+
+      await service.update('issue-1', input({ number: 3, numberTo: 4 }));
+
+      expect(prisma.printIssue.update).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ numberTo: 4, countsAs: 2 }),
+        })
+      );
+
+      prisma.printIssue.findUnique.mockResolvedValue(
+        issue({ number: 3, numberTo: 4, countsAs: 1 }) as never
+      );
+
+      await service.update('issue-1', input({ number: 5, numberTo: 6 }));
+
+      expect(prisma.printIssue.update).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            number: 5,
+            numberTo: 6,
+            countsAs: 1,
+          }),
+        })
+      );
+    });
+
+    it('makes a double issue count as the numbers it covers when an update sets countsAs to null', async () => {
+      const { service, prisma } = makeService();
+      prisma.printIssue.findUnique.mockResolvedValue(
+        issue({ number: 3, numberTo: 4, countsAs: 1 }) as never
+      );
+
+      await service.update('issue-1', input({ number: 3, countsAs: null }));
+
+      expect(prisma.printIssue.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ numberTo: 4, countsAs: 2 }),
+        })
+      );
+    });
+
     it('keeps an imported historic issue historic when it is corrected', async () => {
       const { service, prisma } = makeService();
       prisma.printIssue.findUnique.mockResolvedValue(

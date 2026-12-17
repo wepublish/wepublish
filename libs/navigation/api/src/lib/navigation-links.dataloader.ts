@@ -22,21 +22,22 @@ export class NavigationLinksDataloaderService extends DataLoaderService<
   }
 
   protected async loadByKeys(navigationIds: string[]) {
+    const stored = await this.kv.getOrLoadNs(
+      NAVIGATION_CACHE_NAMESPACE,
+      `links:${[...navigationIds].sort().join(',')}`,
+      () =>
+        this.prisma.navigationLink.findMany({
+          where: {
+            navigationId: {
+              in: navigationIds,
+            },
+          },
+        }),
+      NAVIGATION_CACHE_TTL_SECONDS
+    );
     const links = groupBy(
       link => link.navigationId!,
-      await this.kv.getOrLoadNs(
-        NAVIGATION_CACHE_NAMESPACE,
-        `links:${[...navigationIds].sort().join(',')}`,
-        () =>
-          this.prisma.navigationLink.findMany({
-            where: {
-              navigationId: {
-                in: navigationIds,
-              },
-            },
-          }),
-        NAVIGATION_CACHE_TTL_SECONDS
-      )
+      stored.map(link => ({ ...link, type: link.type.toLowerCase() }))
     );
 
     return navigationIds.map(id => links[id] ?? []);

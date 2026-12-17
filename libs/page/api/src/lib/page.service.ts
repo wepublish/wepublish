@@ -6,16 +6,18 @@ import {
 } from '@wepublish/public-content-cache/api';
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, PrismaClient } from '@prisma/client';
+import { Page, Prisma, PrismaClient, TaggedPages } from '@prisma/client';
 import {
   CreatePageInput,
   PageFilter,
   PageListArgs,
   PageRevisionListArgs,
   PageSort,
+  PatchPageInput,
   UpdatePageInput,
 } from './page.model';
 import { PageDataloaderService } from './page-dataloader.service';
@@ -26,7 +28,30 @@ import {
   PrimeDataLoader,
   SortOrder,
 } from '@wepublish/utils/api';
-import { mapBlockUnionMap } from '@wepublish/block-content/api';
+import {
+  applyBlockPatch,
+  mapBlockUnionMap,
+} from '@wepublish/block-content/api';
+import { omit, reject } from 'ramda';
+
+const NOT_THROWN_AWAY = {
+  OR: [{ archivedAt: null }, { publishedAt: { not: null } }],
+} satisfies Prisma.PageRevisionWhereInput;
+
+const NOT_NULLABLE = [
+  'hidden',
+  'hideHeader',
+  'hideFooter',
+  'blocks',
+  'tagIds',
+  'properties',
+] as const satisfies (keyof PatchPageInput)[];
+
+type PageDraft = Pick<
+  PatchPageInput,
+  'slug' | 'hidden' | 'hideHeader' | 'hideFooter' | 'tagIds'
+> &
+  Prisma.PageRevisionUncheckedCreateWithoutPageInput;
 
 @Injectable()
 export class PageService {
@@ -159,17 +184,7 @@ export class PageService {
 
   @PrimeDataLoader(PageDataloaderService)
   async updatePage(
-    {
-      id,
-      hidden,
-      hideHeader,
-      hideFooter,
-      slug,
-      tagIds,
-      properties,
-      blocks,
-      ...revision
-    }: UpdatePageInput,
+    { id, blocks, properties, ...input }: UpdatePageInput,
     userId: string | null | undefined
   ) {
     const page = await this.prisma.page.findUnique({
@@ -183,8 +198,110 @@ export class PageService {
       throw new NotFoundException(`Page with id ${id} not found`);
     }
 
-    const result = await this.prisma.page.update({
-      where: { id },
+    const result = await this.saveDraft(
+      this.prisma,
+      page,
+      {
+        ...input,
+        blocks: blocks.map(mapBlockUnionMap) as any[],
+        properties: properties as any,
+      },
+      userId
+    );
+    await this.invalidateSavedDraft(page);
+
+    return result;
+  }
+
+  @PrimeDataLoader(PageDataloaderService)
+  async patchPage(
+    { id, ...patch }: PatchPageInput,
+    userId: string | null | undefined
+  ) {
+    const emptied = NOT_NULLABLE.filter(name => patch[name] === null);
+
+    if (emptied.length) {
+      throw new BadRequestException(
+        `${emptied.join(', ')} must not be null: leave an argument out to keep its value, send [] to empty a list.`
+      );
+    }
+
+    if (patch.blockPatch && patch.blocks) {
+      throw new BadRequestException('Send either blocks or blockPatch.');
+    }
+
+    if (patch.blockPatch && !patch.baseRevisionId) {
+      throw new BadRequestException(
+        'blockPatch needs baseRevisionId: the positions of the blocks only fit the revision they were read from.'
+      );
+    }
+
+    const { page, result } = await this.prisma.$transaction(async tx => {
+      await tx.page.updateMany({
+        where: { id },
+        data: { modifiedAt: new Date() },
+      });
+
+      const page = await tx.page.findUnique({
+        where: { id },
+        include: {
+          tags: true,
+          PagesRevisionDraft: { include: { pageRevision: true } },
+          PagesRevisionPending: { include: { pageRevision: true } },
+          PagesRevisionPublished: { include: { pageRevision: true } },
+        },
+      });
+      const latest =
+        page?.PagesRevisionDraft ??
+        page?.PagesRevisionPending ??
+        page?.PagesRevisionPublished;
+
+      if (!page || !latest) {
+        throw new NotFoundException(`Page with id ${id} not found`);
+      }
+
+      const { blocks, blockPatch, baseRevisionId, ...given } = patch;
+      const { id: newestId } = latest.pageRevision;
+
+      if (baseRevisionId && baseRevisionId !== newestId) {
+        throw new ConflictException(
+          `The newest revision is ${newestId}, not ${baseRevisionId}: somebody saved the page in the meantime, or an older revision was read. Read the newest one and repeat the change.`
+        );
+      }
+
+      const content = omit(
+        ['id', 'createdAt', 'publishedAt', 'archivedAt', 'userId', 'pageId'],
+        latest.pageRevision
+      );
+      const result = await this.saveDraft(
+        tx,
+        page,
+        {
+          ...content,
+          ...reject(value => value === undefined, given),
+          blocks: (blockPatch ?
+            applyBlockPatch(content.blocks, blockPatch)
+          : (blocks?.map(mapBlockUnionMap) ?? content.blocks)) as any[],
+          properties: (given.properties ?? content.properties) as any,
+        },
+        userId
+      );
+
+      return { page, result };
+    });
+    await this.invalidateSavedDraft(page);
+
+    return result;
+  }
+
+  private saveDraft(
+    tx: Prisma.TransactionClient,
+    page: Page & { tags: TaggedPages[] },
+    { slug, hidden, hideHeader, hideFooter, tagIds, ...revision }: PageDraft,
+    userId: string | null | undefined
+  ) {
+    return tx.page.update({
+      where: { id: page.id },
       data: {
         slug,
         hidden,
@@ -203,11 +320,9 @@ export class PageService {
           create: {
             ...revision,
             userId,
-            blocks: blocks.map(mapBlockUnionMap) as any[],
-            properties: properties as any,
           },
         },
-        tags: {
+        tags: tagIds && {
           deleteMany: {
             tagId: {
               notIn: tagIds,
@@ -223,13 +338,14 @@ export class PageService {
         },
       },
     });
+  }
+
+  private async invalidateSavedDraft(page: Page) {
     if (page.publishedAt) {
       await this.publicContentCache.invalidate('pages');
     } else {
       await this.publicContentCache.invalidateDraft('pages');
     }
-
-    return result;
   }
 
   async deletePage(id: string) {
@@ -253,12 +369,21 @@ export class PageService {
     return deleted;
   }
 
+  private newestRevision(pageId: string) {
+    return this.prisma.pageRevision.findFirst({
+      where: { pageId },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true },
+    });
+  }
+
   @PrimeDataLoader(PageDataloaderService)
   async publishPage(id: string, publishedAt: Date) {
     const page = await this.prisma.page.findUnique({
       where: { id },
       include: {
         revisions: {
+          where: NOT_THROWN_AWAY,
           take: 1,
           orderBy: {
             createdAt: 'desc',
@@ -267,7 +392,10 @@ export class PageService {
       },
     });
 
-    if (!page?.revisions?.[0]) {
+    const revision =
+      page && (page.revisions[0] ?? (await this.newestRevision(id)));
+
+    if (!page || !revision) {
       throw new NotFoundException(`Page with id ${id} not found`);
     }
 
@@ -279,6 +407,7 @@ export class PageService {
       },
       where: {
         pageId: id,
+        id: { not: revision.id },
         publishedAt: {
           gte: new Date(),
         },
@@ -305,7 +434,7 @@ export class PageService {
         revisions: {
           update: {
             where: {
-              id: page.revisions[0].id,
+              id: revision.id,
             },
             data: {
               publishedAt,
@@ -330,6 +459,13 @@ export class PageService {
     if (!page) {
       throw new NotFoundException(`Page with id ${id} not found`);
     }
+
+    const kept =
+      (await this.prisma.pageRevision.findFirst({
+        where: { pageId: id, ...NOT_THROWN_AWAY },
+        orderBy: { createdAt: 'desc' },
+        select: { id: true },
+      })) ?? (await this.newestRevision(id));
 
     const updatedPage = await this.prisma.page.update({
       where: {
@@ -361,11 +497,11 @@ export class PageService {
       },
     });
 
-    if (updatedPage.revisions[0]) {
+    if (kept) {
       // Latest revision should not be archived
       await this.prisma.pageRevision.update({
         where: {
-          id: updatedPage.revisions[0].id,
+          id: kept.id,
         },
         data: {
           archivedAt: null,
@@ -621,8 +757,20 @@ export class PageService {
     return result;
   }
 
+  private async isIndexedSearch(searchQuery: string) {
+    const [indexed] = await this.prisma.$queryRaw<
+      Array<{ tree: string | null }>
+    >`SELECT querytree(websearch_to_tsquery('german', ${searchQuery})) AS tree`;
+
+    return !!indexed?.tree && indexed.tree !== 'T';
+  }
+
   async performPageFullTextSearch(searchQuery: string): Promise<string[]> {
     try {
+      if (!(await this.isIndexedSearch(searchQuery))) {
+        return [];
+      }
+
       const foundPageIds = await this.prisma.$queryRaw<Array<{ id: string }>>`
         SELECT DISTINCT p.id
         FROM pages p
@@ -653,19 +801,22 @@ export const createPageOrder = (
 ): Prisma.PageFindManyArgs['orderBy'] => {
   switch (field) {
     case PageSort.CreatedAt:
-      return {
-        createdAt: graphQLSortOrderToPrisma(sortOrder),
-      };
+      return [
+        { createdAt: graphQLSortOrderToPrisma(sortOrder) },
+        { id: graphQLSortOrderToPrisma(sortOrder) },
+      ];
 
     case PageSort.ModifiedAt:
-      return {
-        modifiedAt: graphQLSortOrderToPrisma(sortOrder),
-      };
+      return [
+        { modifiedAt: graphQLSortOrderToPrisma(sortOrder) },
+        { id: graphQLSortOrderToPrisma(sortOrder) },
+      ];
 
     case PageSort.PublishedAt:
-      return {
-        publishedAt: graphQLSortOrderToPrisma(sortOrder),
-      };
+      return [
+        { publishedAt: graphQLSortOrderToPrisma(sortOrder) },
+        { id: graphQLSortOrderToPrisma(sortOrder) },
+      ];
   }
 };
 

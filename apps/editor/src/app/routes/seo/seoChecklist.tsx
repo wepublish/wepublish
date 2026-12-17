@@ -35,6 +35,10 @@ import {
   PageTitle,
   useAuthorisation,
 } from '@wepublish/ui/editor';
+import type {
+  SeoChecklistAutomaticItemId,
+  SeoChecklistItemId,
+} from '@wepublish/utils';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -69,6 +73,12 @@ export interface SeoChecklistSection {
   id: string;
   items: SeoChecklistEntry[];
 }
+
+type SharedSeoChecklistSection = Omit<SeoChecklistSection, 'items'> & {
+  items: (SeoChecklistEntry & {
+    id: SeoChecklistItemId | SeoChecklistAutomaticItemId;
+  })[];
+};
 
 const SEARCH_CONSOLE = 'https://search.google.com/search-console';
 
@@ -140,7 +150,7 @@ export const SEO_CHECKLIST: SeoChecklistSection[] = [
       },
     ],
   },
-];
+] satisfies SharedSeoChecklistSection[];
 
 export const isEntryDone = (
   entry: SeoChecklistEntry,

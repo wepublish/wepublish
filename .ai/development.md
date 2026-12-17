@@ -41,6 +41,7 @@ Key variables for local development (set via `.env` or docker-compose):
 | Variable | Default | Purpose |
 |----------|---------|---------|
 | `DATABASE_URL` | `postgresql://postgres@localhost:5432/wepublish?schema=public` | PostgreSQL connection |
+| `DATABASE_STATEMENT_TIMEOUT_MS` | off | Postgres cancels any single API statement after this many ms; only for direct connections, never behind PgBouncer (see gotchas-api) |
 | `JWT_SECRET_KEY` | `ThisIsSuperSecret` | JWT signing key |
 | `API_URL` | `http://localhost:4000` | Backend API URL |
 | `MEDIA_SERVER_URL` | `http://localhost:4100` | Public media URL |

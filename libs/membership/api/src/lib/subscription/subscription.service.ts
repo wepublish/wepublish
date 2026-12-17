@@ -403,6 +403,7 @@ export class SubscriptionService {
       where: {
         subscriptionID: subscription.id,
         paidAt: null,
+        canceledAt: null,
       },
     });
 
@@ -448,14 +449,16 @@ export const createSubscriptionOrder = (
 ): Prisma.SubscriptionFindManyArgs['orderBy'] => {
   switch (field) {
     case SubscriptionSort.CreatedAt:
-      return {
-        createdAt: graphQLSortOrderToPrisma(sortOrder),
-      };
+      return [
+        { createdAt: graphQLSortOrderToPrisma(sortOrder) },
+        { id: graphQLSortOrderToPrisma(sortOrder) },
+      ];
 
     case SubscriptionSort.ModifiedAt:
-      return {
-        modifiedAt: graphQLSortOrderToPrisma(sortOrder),
-      };
+      return [
+        { modifiedAt: graphQLSortOrderToPrisma(sortOrder) },
+        { id: graphQLSortOrderToPrisma(sortOrder) },
+      ];
   }
 };
 

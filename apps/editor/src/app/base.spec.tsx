@@ -1,3 +1,5 @@
+import type { MockLink } from '@apollo/client/testing';
+import { MockedProvider } from '@apollo/client/testing/react';
 import { ThemeProvider } from '@mui/material';
 import {
   act,
@@ -7,6 +9,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import { McpEnabledDocument } from '@wepublish/editor/api';
 import { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 
@@ -48,15 +51,30 @@ const emulateViewport = (width: 'mobile' | 'desktop') =>
     }))
   );
 
+let mcpRuns = true;
+const mcpAsked = vi.fn();
+
+const mcpEnabledMock: MockLink.MockedResponse = {
+  request: { query: McpEnabledDocument },
+  maxUsageCount: Number.POSITIVE_INFINITY,
+  result: () => {
+    mcpAsked();
+
+    return { data: { __typename: 'Query', mcpEnabled: mcpRuns } };
+  },
+};
+
 const renderBase = (children: ReactNode = <h1>{ARTICLES}</h1>) =>
   render(
-    <ThemeProvider
-      theme={theme}
-      defaultMode="system"
-      noSsr
-    >
-      <MemoryRouter initialEntries={['/articles']}>{children}</MemoryRouter>
-    </ThemeProvider>
+    <MockedProvider mocks={[mcpEnabledMock]}>
+      <ThemeProvider
+        theme={theme}
+        defaultMode="system"
+        noSsr
+      >
+        <MemoryRouter initialEntries={['/articles']}>{children}</MemoryRouter>
+      </ThemeProvider>
+    </MockedProvider>
   );
 
 const inBase = (children: ReactNode = <h1>{ARTICLES}</h1>) =>
@@ -174,6 +192,41 @@ describe('Base', () => {
       expect(
         screen.getByRole('menuitemradio', { name: 'navbar.colorMode.dark' })
       ).toHaveAttribute('aria-checked', 'false');
+    });
+  });
+
+  describe('AI connections', () => {
+    const openDashboard = () =>
+      fireEvent.click(screen.getByRole('button', { name: 'navbar.dashboard' }));
+    const connections = () =>
+      screen.queryByRole('link', { name: 'navbar.mcpConnections' });
+
+    beforeEach(() => {
+      mcpRuns = true;
+      mcpAsked.mockClear();
+    });
+
+    it('lists them in the menu while MCP runs', async () => {
+      inBase();
+      openDashboard();
+
+      expect(
+        await screen.findByRole('link', { name: 'navbar.mcpConnections' })
+      ).toBeInTheDocument();
+    });
+
+    it('leaves them out of the menu while MCP is off', async () => {
+      mcpRuns = false;
+      inBase();
+      openDashboard();
+
+      await waitFor(() => expect(mcpAsked).toHaveBeenCalled());
+      await act(() => new Promise(resolve => setTimeout(resolve, 0)));
+
+      expect(
+        screen.getByRole('link', { name: 'navbar.notifications' })
+      ).toBeInTheDocument();
+      expect(connections()).not.toBeInTheDocument();
     });
   });
 

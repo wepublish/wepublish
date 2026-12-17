@@ -21,6 +21,7 @@ export const SAMPLE_PURL_DATA: PurlData = {
   purlQr: renderQrSvg(SAMPLE_PURL),
 };
 export const EMPTY_PURL_DATA: PurlData = { purl: '', purlCode: '', purlQr: '' };
+export const SAMPLE_JWT = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.sample.token';
 
 const SENSITIVE_RECIPIENT_FIELDS = [
   'password',
@@ -49,6 +50,12 @@ export type MailData = {
   currentDate: Date;
 } & PurlData;
 
+export const throwWhenRead = (error: unknown): Record<string, any> => ({
+  get jwt() {
+    throw error;
+  },
+});
+
 export type BuildMailDataOptions = {
   recipient: { id: string } & object;
   optionalData: Record<string, unknown>;
@@ -66,20 +73,34 @@ type TemplateParts = {
   textContent?: string | null;
 };
 
-const usesPlaceholder = (template: TemplateParts, placeholder: RegExp) =>
-  [template.subject, template.htmlContent, template.textContent].some(
-    part => !!part && placeholder.test(part)
-  );
+const usesPlaceholder = (
+  template: TemplateParts,
+  attachmentPlaceholders: string[],
+  placeholder: RegExp
+) =>
+  [
+    template.subject,
+    template.htmlContent,
+    template.textContent,
+    ...attachmentPlaceholders.map(key => `{{${key}}}`),
+  ].some(part => !!part && placeholder.test(part));
 
 const JWT_PLACEHOLDER = /{{\s*jwt\s*}}/i;
 const PURL_PLACEHOLDER = /{{\s*purl(code|qr)?\s*}}/i;
 
-export const templateUsesJwt = (template: TemplateParts): boolean =>
-  usesPlaceholder(template, JWT_PLACEHOLDER);
+export const templateUsesJwt = (
+  template: TemplateParts,
+  attachmentPlaceholders: string[] = []
+): boolean =>
+  usesPlaceholder(template, attachmentPlaceholders, JWT_PLACEHOLDER);
 
 /**
- * Whether a template shows the login link, code or QR code. Only then is a
- * login code issued for its recipient, so no code exists that nobody received.
+ * Whether a template or a document attached to it shows the login link, code
+ * or QR code. Only then is a login code issued for its recipient, so no code
+ * exists that nobody received.
  */
-export const templateUsesPurl = (template: TemplateParts): boolean =>
-  usesPlaceholder(template, PURL_PLACEHOLDER);
+export const templateUsesPurl = (
+  template: TemplateParts,
+  attachmentPlaceholders: string[] = []
+): boolean =>
+  usesPlaceholder(template, attachmentPlaceholders, PURL_PLACEHOLDER);

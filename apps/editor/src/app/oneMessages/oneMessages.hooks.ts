@@ -12,7 +12,7 @@ function getBaseUrl(): string {
   );
 }
 
-function getMedium(): string {
+export function getMedium(): string {
   return (process.env.APP_NAME || getSettings().medium || '').toLowerCase();
 }
 

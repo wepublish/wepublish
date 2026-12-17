@@ -4,11 +4,30 @@ import {
   BuilderButtonProps,
   Link,
 } from '@wepublish/website/builder';
+import { CSSProperties } from 'react';
 
 const buttonLinkColors: Record<string, BuilderButtonProps['color']> = {
   buttonLinkMain: 'primary',
   buttonLinkSecondary: 'secondary',
 };
+
+const textStyles = [
+  'backgroundColor',
+  'color',
+  'fontFamily',
+  'fontSize',
+  'lineHeight',
+] as const;
+
+export const textStyleOf = (
+  attrs: Record<string, unknown> | null | undefined
+): CSSProperties =>
+  Object.fromEntries(
+    textStyles.flatMap(name => {
+      const value = attrs?.[name];
+      return typeof value === 'string' && value ? [[name, value]] : [];
+    })
+  );
 
 export const RenderLeaf = ({ mark, children }: BuilderRenderLeafProps) => {
   if (mark.type === 'bold') {
@@ -80,7 +99,7 @@ export const RenderLeaf = ({ mark, children }: BuilderRenderLeafProps) => {
   }
 
   if (mark.type === 'textStyle') {
-    return <span style={mark.attrs}>{children}</span>;
+    return <span style={textStyleOf(mark.attrs)}>{children}</span>;
   }
 
   return children;

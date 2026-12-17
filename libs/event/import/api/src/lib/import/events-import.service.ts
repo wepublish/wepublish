@@ -13,11 +13,11 @@ import { PrismaClient } from '@prisma/client';
 import { SortOrder } from '@wepublish/utils/api';
 
 export interface ImportedEventsResolverParams {
-  filter: ImportedEventFilter;
-  order: SortOrder;
-  skip: number;
-  take: number;
-  sort: ImportedEventSort;
+  filter?: ImportedEventFilter | null;
+  order?: SortOrder | null;
+  skip?: number | null;
+  take?: number | null;
+  sort?: ImportedEventSort | null;
 }
 
 export interface ImportedEventResolverParams {
@@ -50,10 +50,12 @@ export class EventsImportService {
   ) {}
 
   async importedEvents({
-    filter,
+    filter: given,
     skip,
     take,
   }: ImportedEventsResolverParams): Promise<PaginatedEventsFromSources> {
+    const filter = given ?? {};
+    const start = skip ?? 0;
     const importableEvents = Promise.all(
       this.providers.map(async provider => await provider.importedEvents())
     );
@@ -104,7 +106,7 @@ export class EventsImportService {
       }
 
       // apply pagination
-      const paginatedEvents = sortedEvents.slice(skip, skip + take);
+      const paginatedEvents = sortedEvents.slice(start, start + (take ?? 10));
 
       const firstEvent = sortedEvents[0];
       const lastEvent = sortedEvents[sortedEvents.length - 1];

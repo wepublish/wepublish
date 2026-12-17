@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  GatewayTimeoutException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { Prisma, PrismaClient, TagType } from '@prisma/client';
 import {
   ArticleDataloaderService,
@@ -25,6 +29,8 @@ import {
   PeerArticleFilter,
   PeerArticleListArgs,
 } from './peer-article.model';
+
+const PEER_TIMEOUT_MS = 10_000;
 
 const dateFilterToGqlDateFilter = (
   comparison: DateFilter
@@ -89,22 +95,27 @@ export class ImportPeerArticleService {
         const data = await client.request<
           remote.ArticleListQuery,
           remote.ArticleListQueryVariables
-        >(remote.ArticleList, {
-          filter: {
-            ...peerArticleFilterToGqlArticleFilter(filter ?? {}),
-            shared: true,
-            published: true,
+        >({
+          document: remote.ArticleList,
+          variables: {
+            filter: {
+              ...peerArticleFilterToGqlArticleFilter(filter ?? {}),
+              shared: true,
+              published: true,
+            },
+            order,
+            sort,
+            take: articleToTakeFromEachPeer,
+            skip: articleToSkipFromEachPeer,
           },
-          order,
-          sort,
-          take: articleToTakeFromEachPeer,
-          skip: articleToSkipFromEachPeer,
+          signal: AbortSignal.timeout(PEER_TIMEOUT_MS),
         });
 
         return {
           ...data.articles,
           nodes: data.articles.nodes.map(article => ({
             ...article,
+            peerId: peer.id,
             createdAt: new Date(article.createdAt),
             modifiedAt: new Date(article.modifiedAt),
             publishedAt:
@@ -141,13 +152,7 @@ export class ImportPeerArticleService {
       false
     );
 
-    const peerArticles = articles.flatMap((result, index) => {
-      const peer = peers[index];
-
-      return (
-        result?.nodes.map(article => ({ ...article, peerId: peer.id })) ?? []
-      );
-    });
+    const peerArticles = articles.flatMap(result => result?.nodes ?? []);
 
     return {
       nodes: peerArticles,
@@ -183,12 +188,20 @@ export class ImportPeerArticleService {
       },
     });
 
-    const { article } = await client.request<
-      remote.ArticleQuery,
-      remote.ArticleQueryVariables
-    >(remote.ArticleDocument, {
-      id: articleId,
-    });
+    const signal = AbortSignal.timeout(PEER_TIMEOUT_MS);
+    const { article } = await client
+      .request<remote.ArticleQuery, remote.ArticleQueryVariables>({
+        document: remote.ArticleDocument,
+        variables: { id: articleId },
+        signal,
+      })
+      .catch(error => {
+        throw signal.aborted ?
+            new GatewayTimeoutException(
+              `${peer.name} did not answer within ${PEER_TIMEOUT_MS / 1000} seconds, so nothing was imported. Try again later.`
+            )
+          : error;
+      });
 
     const authors =
       options.importAuthors ?

@@ -27,6 +27,7 @@ import {
   NotAuthorisedError,
 } from '@wepublish/api';
 import { ChallengeService } from '@wepublish/challenge/api';
+import { rememberPortrait } from '@wepublish/image/api';
 import { NamespacedCache } from '@wepublish/kv-ttl-cache/api';
 import {
   CONTENT_CACHE_TTL_SECONDS,
@@ -524,6 +525,8 @@ export class CommentService {
       });
     }
 
+    await rememberPortrait(this.prisma, input.guestUserImageID);
+
     const comment = await this.prisma.comment.update({
       where: { id },
       data: {
@@ -857,15 +860,17 @@ export const createCommentOrder = (
 ): Prisma.CommentFindManyArgs['orderBy'] => {
   switch (field) {
     case CommentSort.CreatedAt:
-      return {
-        createdAt: graphQLSortOrderToPrisma(sortOrder),
-      };
+      return [
+        { createdAt: graphQLSortOrderToPrisma(sortOrder) },
+        { id: graphQLSortOrderToPrisma(sortOrder) },
+      ];
 
     default:
     case CommentSort.ModifiedAt:
-      return {
-        modifiedAt: graphQLSortOrderToPrisma(sortOrder),
-      };
+      return [
+        { modifiedAt: graphQLSortOrderToPrisma(sortOrder) },
+        { id: graphQLSortOrderToPrisma(sortOrder) },
+      ];
   }
 };
 

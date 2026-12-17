@@ -1,6 +1,6 @@
 import { PublicContentCacheInvalidator } from '@wepublish/public-content-cache/api';
-import { Injectable } from '@nestjs/common';
-import { Prisma, PrismaClient } from '@prisma/client';
+import { BadRequestException, Injectable } from '@nestjs/common';
+import { Prisma, PrismaClient, TagType } from '@prisma/client';
 import {
   Author,
   AuthorFilter,
@@ -58,8 +58,10 @@ export class AuthorService {
     const where = createAuthorFilter(filter);
     const prismaOrder = graphQLSortOrderToPrisma(order);
 
-    const orderBy: Record<string, string> = {};
-    orderBy[lowercaseFirstLetter(sort)] = prismaOrder;
+    const orderBy: Record<string, string>[] = [
+      { [lowercaseFirstLetter(sort)]: prismaOrder },
+      { id: prismaOrder },
+    ];
 
     const [totalCount, authors] = await Promise.all([
       this.prisma.author.count({ where }),
@@ -95,6 +97,8 @@ export class AuthorService {
 
   @PrimeDataLoader(AuthorDataloaderService)
   async updateAuthor({ id, bio, links, tagIds, ...input }: UpdateAuthorInput) {
+    await this.refuseTagsOfOtherTypes(tagIds, id);
+
     const result = await this.prisma.author.update({
       where: {
         id,
@@ -102,28 +106,31 @@ export class AuthorService {
       data: {
         ...input,
         bio: bio as any,
-        links: {
-          deleteMany: {
-            authorId: {
-              equals: id,
-            },
-          },
-          create: links,
-        },
-        tags: {
-          deleteMany: {
-            tagId: {
-              notIn: tagIds,
-            },
-          },
-          createMany: {
-            skipDuplicates: true,
-            data:
-              tagIds?.map(tagId => ({
-                tagId,
-              })) ?? [],
-          },
-        },
+        links:
+          links ?
+            {
+              deleteMany: {
+                authorId: {
+                  equals: id,
+                },
+              },
+              create: links,
+            }
+          : undefined,
+        tags:
+          tagIds ?
+            {
+              deleteMany: {
+                tagId: {
+                  notIn: tagIds,
+                },
+              },
+              createMany: {
+                skipDuplicates: true,
+                data: tagIds.map(tagId => ({ tagId })),
+              },
+            }
+          : undefined,
       },
     });
     await this.publicContentCache.invalidate('authors');
@@ -133,6 +140,8 @@ export class AuthorService {
 
   @PrimeDataLoader(AuthorDataloaderService)
   async createAuthor({ bio, tagIds, links, ...input }: CreateAuthorInput) {
+    await this.refuseTagsOfOtherTypes(tagIds);
+
     const result = await this.prisma.author.create({
       data: {
         ...input,
@@ -153,6 +162,32 @@ export class AuthorService {
     await this.publicContentCache.invalidate('authors');
 
     return result;
+  }
+
+  private async refuseTagsOfOtherTypes(tagIds?: string[], authorId?: string) {
+    if (!tagIds?.length) {
+      return;
+    }
+
+    const wrongTags = await this.prisma.tag.findMany({
+      where: {
+        id: { in: tagIds },
+        type: { not: TagType.Author },
+        ...(authorId ? { authors: { none: { authorId } } } : {}),
+      },
+      select: { id: true, tag: true, type: true },
+    });
+
+    if (wrongTags.length) {
+      throw new BadRequestException(
+        wrongTags
+          .map(
+            ({ id, tag, type }) =>
+              `Tag "${tag ?? ''}" (${id}) is of type ${type}; authors only take tags of type Author.`
+          )
+          .join(' ')
+      );
+    }
   }
 
   async deleteAuthor(id: string) {

@@ -88,4 +88,59 @@ describe('event import cache', () => {
       ).resolves.toMatchObject({ name: 'Event 7' });
     }
   );
+
+  describe('a feed that fails', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it.each([
+      ['AgendaBasel', AgendaBaselService],
+      ['KulturZueri', KulturZueriService],
+    ] as const)(
+      'is loaded again only 5 minutes later, by any replica: %s',
+      async (source, Service) => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        const fetchAndParseKulturagenda = vi
+          .fn()
+          .mockRejectedValue(
+            new Error('Unable to get any data from the provided xml.')
+          );
+        const parser = {
+          fetchAndParseKulturagenda,
+        } as unknown as KulturagendaParser;
+        const [first, second] = replicas.map(
+          replica =>
+            new Service(
+              replica.cache,
+              {} as never,
+              {} as never,
+              {} as never,
+              parser
+            )
+        );
+
+        await expect(first.importedEvents()).rejects.toThrow(
+          /Unable to get any data.*5 minutes after it failed/
+        );
+        await expect(second.importedEvents()).rejects.toThrow(
+          /Unable to get any data.*5 minutes after it failed/
+        );
+        await expect(
+          first.importedEvent({ id: `${source}-7` })
+        ).rejects.toThrow(/5 minutes after it failed/);
+        expect(fetchAndParseKulturagenda).toHaveBeenCalledTimes(1);
+
+        vi.setSystemTime(Date.now() + 4 * 60 * 1000);
+        await expect(second.importedEvents()).rejects.toThrow();
+        expect(fetchAndParseKulturagenda).toHaveBeenCalledTimes(1);
+
+        vi.setSystemTime(Date.now() + 61 * 1000);
+        fetchAndParseKulturagenda.mockImplementation(async () => feed(source));
+
+        await expect(second.importedEvents()).resolves.toHaveLength(200);
+        expect(fetchAndParseKulturagenda).toHaveBeenCalledTimes(2);
+      }
+    );
+  });
 });

@@ -90,6 +90,7 @@ catalog:
   lib0: '^0.2.117'
   mailgun.js: '^8.2.2'
   mapped-replacer: '^1.2.2'
+  marked: 15.0.12
   minio: '^8.0.7'
   multer: '^2.4.0'
   nanoid: '^2.1.11'

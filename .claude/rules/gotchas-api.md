@@ -14,6 +14,87 @@ paths:
 
 Load-bearing constraints that only matter when working on the API. Same house style as [gotchas.md](../docs/gotchas.md); add new entries for these paths here.
 
+### ⚠️ New personal data in GraphQL: add it to the MCP privacy mode
+
+AI applications read this API through `/mcp`. With the privacy mode on (the
+default) they must not get data about a person. Nothing is blocked by itself:
+the mode removes only what `PERSONAL_FIELDS` and `PERSONAL_TYPES` in
+`libs/mcp/api/src/lib/graphql/denylist.ts` list.
+
+**Adding or renaming a GraphQL field, argument or type** that can hold or find
+a name, address, email, phone number, birthday, photo, note, fingerprint, or
+free text that may repeat one (an error message, a mail subject, a CSV, a
+`properties` list) → add it there in the same change. `Type.field`,
+`Input.field`, `Enum.VALUE` and `Type.field(argument:)` all work. **A mutation
+counts too** if it shows somebody's name or photo to others, takes away the link
+that keeps a photo hidden, or tells whether a person exists.
+
+**A new relation from a person to an `Image`** needs `rememberPortrait`
+(`@wepublish/image/api`) where it is set, and a place in `NO_PORTRAIT` and
+`isPortrait` (`image.service.ts`): the photo stays hidden when the person is
+deleted.
+
+**Then run `pnpm nx test mcp-api --skip-nx-cache`**, once `schema-v2.graphql` is
+regenerated. Three specs decide:
+
+- `privacy-surface.spec.ts` lists everything the privacy mode shows or accepts in
+  `privacy-surface.txt` and fails on any new line. Read each one and decide: can
+  it tell who a person is or what they wrote? Then it belongs into the denylist.
+  Only the rest is accepted with `-u`. **Never run `-u` to get it green.**
+- `schema-filter.spec.ts` fails on names that look personal (`NOT_PERSONAL`,
+  `NOT_A_SEARCH_FOR_PEOPLE`, `REVIEWED_TEXT`, `HARMLESS_SORTS` hold the harmless
+  ones with a reason) and on a new mutation without a level (`WRITE_MUTATIONS`).
+- `schema-descriptions.spec.ts` fails on new GraphQL the AI can reach without a
+  description (see [mcp.md](mcp.md)).
+
+`PERSONAL_TYPES` takes output types only; for an input, list its fields.
+
+---
+
+### ⚠️ A new feature must work over MCP, not only in the editor
+
+AI applications (We.Assist and others) steer the CMS through `/mcp`, with the
+same GraphQL API the editor uses. They see only the schema and its
+descriptions; nothing the editor does reaches them. A feature is done when an
+AI can use it too:
+
+- **Logic lives in the API.** Defaults, checks, sums or a sequence of calls
+  that only the editor does are missing over MCP, and the AI gets them wrong.
+- **Every new type, field, argument, enum value and mutation gets a
+  `description`**: what it does, what it changes, the shape of a JSON value,
+  and whether a list or JSON replaces the whole value (then: read it first).
+  Small models act on these alone.
+- **A patch input is `PartialType(…, { omitDefaultValues: true })`**, or a
+  left-out field is saved as its default.
+- **Give every new mutation a level, and personal fields to the privacy mode**:
+  see [mcp.md](mcp.md) (`schema-filter.spec.ts`) and the entry above.
+- **When people call it differently from the type** (design → theme, colours),
+  add the words to `libs/mcp/api/src/lib/graphql/search-words.ts`, so
+  `get_schema` finds it.
+- **A common task that needs several calls or a read-modify-write gets an MCP
+  tool** in `libs/mcp/api/src/lib/tools`, with a spec (see [mcp.md](mcp.md)).
+- Update `docs/mcp/README.md` and run `pnpm nx test mcp-api --skip-nx-cache`.
+
+---
+
+### ⚠️ PgBouncer refuses startup parameters it does not track
+
+The cloud `DATABASE_URL` (postgres01:5432) goes through PgBouncer. It passes
+only the parameters it tracks (`TimeZone`, `DateStyle`, `application_name`, …);
+any other `-c` in the connection `options` fails **every** connection with
+`08P01 unsupported startup parameter`, and with `ignore_startup_parameters` it
+is silently dropped. `track_extra_parameters = statement_timeout` does not help:
+Postgres does not report that parameter, so in transaction mode a shared server
+connection loses or leaks it as soon as one client without it uses the pool.
+So the API sends no `statement_timeout` (`DATABASE_STATEMENT_TIMEOUT_MS` stays
+unset behind PgBouncer); the timeout comes from PgBouncer itself:
+`* = host=… port=5433 connect_query='SET statement_timeout = 60000'`, which
+every server connection gets, while migrations on 5433 stay without it
+(measured on 1.26.1 with one shared server connection, 2026-12-17; `RELOAD`
+applies it). `-c timezone=UTC` working proves nothing.
+
+---
+
 ### ⚠️ Every Dragonfly key must start with `REDIS_KEY_PREFIX`
 
 All media share database 0; a medium's user may only touch `<prefix>:*` /
@@ -57,7 +138,9 @@ requests too. Writers call `NamespaceResets.reset(...)`,
 `PublicContentCacheInvalidator` from `@wepublish/public-content-cache/api`
 (`invalidate` for public changes, `invalidateDraft` for drafts,
 `invalidateComments`); otherwise stale data shows until the TTL ends, in the
-editor as well. Website pages rebuild only through `WebsiteResetListener`, so
+editor as well. Resets of `graphql:content` and `graphql:comments` are combined:
+the first at once, later ones at most one every 2 s; namespaces the editor reads
+(`content:*`, `navigations`) stay immediate. Website pages rebuild only through `WebsiteResetListener`, so
 `PublicContentCacheModule` must stay imported by the API root, or resets
 silently stop rebuilding them (`app.module.boot.spec.ts`). See the
 [public-content-cache README](../../libs/public-content-cache/api/README.md).
@@ -363,6 +446,19 @@ Pinned by `feature.guard.spec.ts` and `featureContext.spec.tsx`.
 
 ---
 
+### ⚠️ Guards do not run on `@ResolveField`
+
+`GraphQLModule` is set up without `fieldResolverEnhancers`, so `@Permissions`,
+`@Authenticated` and `@Feature` on a field resolver do nothing, silently. A new
+field that needs protection has to check in its body.
+
+**Do not "fix" `draft` and `pending` of articles and pages this way.** Their
+`@Permissions` looks like a forgotten guard, but reading them without an account
+is intended: external reviewers do, and the editor's preview button needs them
+for people who only have `CAN_PREVIEW`.
+
+---
+
 ### ⚠️ cache-manager 7: TTLs are milliseconds, `max` is ignored, tiers don't backfill
 
 `CacheModule.register({ttl, max})` without `stores` builds a plain Keyv `Map`.
@@ -502,3 +598,26 @@ it may not grant (`permissionsNotHeld`, `@wepublish/permissions`). A new
 mutation that hands out roles or changes accounts needs the same check.
 Pinned by `permission-ceiling.spec.ts` and
 `totp.resolver.permission-ceiling.spec.ts`.
+
+---
+
+### ⚠️ A navigation link's `type` is stored in both cases
+
+GraphQL reads the enum as `External`, but `NavigationLinkInput.type` is a
+string, and the editor sends back what it read. So `navigations.links.type`
+holds `External` and `external`. `NavigationLinksDataloaderService` lowercases
+on reading, `NavigationService` on saving; a raw `External` makes every query
+that asks for `type` fail. Read links only through the dataloader.
+
+---
+
+### ⚠️ API code must not import `@tiptap/html`
+
+The bundle `require()`s externals, and `require('@tiptap/html')` gets the
+browser build: `generateJSON can only be used in a browser environment`. That
+broke the event import from the tiptap switch until 2026-12. Vitest imports it
+as the server build, so no spec catches it. `@tiptap/html/server` works but
+builds a happy-dom window per call: AgendaBasel's 939 events took 3–5 s of
+blocked event loop and +300 MB. Build the Tiptap JSON directly, like
+[kulturagenda-parser.ts](../../libs/event/import/api/src/lib/import/kulturagenda-parser.ts);
+api-example no longer lists `@tiptap/html`.

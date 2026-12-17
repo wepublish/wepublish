@@ -5,6 +5,8 @@ import {
   MailChannel,
   MailLogState,
 } from '@prisma/client';
+import { DistributedLocks } from '@wepublish/dragonfly/api';
+import { FakeDragonfly } from '@wepublish/dragonfly/api/testing';
 import { SettingName } from '@wepublish/settings/api';
 import { EmailQualityService } from './email-quality.service';
 
@@ -467,6 +469,86 @@ describe('EmailQualityService', () => {
         expect.objectContaining({ cursor: { id: 'c' }, skip: 1 })
       );
       expect(prisma.userEmailQuality.upsert).toHaveBeenCalledTimes(3);
+    });
+  });
+
+  describe('runAlone', () => {
+    const ALREADY = /already being refreshed.*Wait until it has finished/;
+
+    const held = () => {
+      let finish: (value: string) => void = () => undefined;
+      const work = vi.fn(
+        () => new Promise<string>(resolve => (finish = resolve))
+      );
+
+      return { work, finish: (value: string) => finish(value) };
+    };
+
+    const withLocks = (dragonfly: FakeDragonfly) =>
+      new EmailQualityService({} as any, new DistributedLocks(dragonfly));
+
+    it('refuses a second refresh while one runs in this process', async () => {
+      const service = new EmailQualityService({} as any);
+      const { work, finish } = held();
+
+      const first = service.runAlone(work);
+      await expect(service.runAlone(async () => 'second')).rejects.toThrow(
+        ALREADY
+      );
+      finish('first');
+
+      await expect(first).resolves.toBe('first');
+      await expect(service.runAlone(async () => 'third')).resolves.toBe(
+        'third'
+      );
+    });
+
+    it('refuses a refresh while another replica runs one', async () => {
+      const dragonfly = new FakeDragonfly();
+      const [one, other] = [withLocks(dragonfly), withLocks(dragonfly)];
+      const { work, finish } = held();
+
+      const first = one.runAlone(work);
+      await vi.waitFor(() => expect(work).toHaveBeenCalled());
+      await expect(other.runAlone(async () => 'other')).rejects.toThrow(
+        ALREADY
+      );
+      finish('first');
+      await first;
+
+      await expect(other.runAlone(async () => 'other')).resolves.toBe('other');
+      expect(dragonfly.commands).toContainEqual(
+        expect.arrayContaining(['SET', 'lock:email-quality-refresh', 'NX'])
+      );
+    });
+
+    it('lets the next refresh run after one failed', async () => {
+      const dragonfly = new FakeDragonfly();
+      const [one, other] = [withLocks(dragonfly), withLocks(dragonfly)];
+
+      await expect(
+        one.runAlone(async () => {
+          throw new Error('provider down');
+        })
+      ).rejects.toThrow('provider down');
+
+      await expect(other.runAlone(async () => 'next')).resolves.toBe('next');
+    });
+
+    it('still runs only one refresh per process while Dragonfly cannot be reached', async () => {
+      const dragonfly = new FakeDragonfly();
+      dragonfly.down();
+      const service = withLocks(dragonfly);
+      const { work, finish } = held();
+
+      const first = service.runAlone(work);
+      await vi.waitFor(() => expect(work).toHaveBeenCalled());
+      await expect(service.runAlone(async () => 'second')).rejects.toThrow(
+        ALREADY
+      );
+      finish('first');
+
+      await expect(first).resolves.toBe('first');
     });
   });
 });

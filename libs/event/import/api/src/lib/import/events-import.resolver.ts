@@ -19,16 +19,38 @@ export class EventsImportResolver {
   @Permissions(CanGetImportedEvents)
   @Query(returns => PaginatedEventsFromSources, {
     name: 'importedEvents',
-    description: `
-      Returns a list of imported events from external sources, transformed to match our model.
-    `,
+    description:
+      'Events of the external agendas (eventProviders) that can be taken over into this site with importEvent, earliest start first. importedEventsIds lists the ids already taken over.',
   })
   importedEvents(
-    @Args('filter', { nullable: true }) filter: ImportedEventFilter,
-    @Args('order', { nullable: true, type: () => Int }) order: SortOrder,
-    @Args('skip', { nullable: true, type: () => Int }) skip: number,
-    @Args('take', { nullable: true, type: () => Int }) take: number,
-    @Args('sort', { nullable: true, type: () => ImportedEventSort })
+    @Args('filter', {
+      nullable: true,
+      description: 'Left out: the events of all agendas.',
+    })
+    filter: ImportedEventFilter,
+    @Args('order', {
+      nullable: true,
+      type: () => Int,
+      description: 'Not used: always earliest start first.',
+    })
+    order: SortOrder,
+    @Args('skip', {
+      nullable: true,
+      type: () => Int,
+      description: 'How many to skip, for the next page. Left out: 0.',
+    })
+    skip: number,
+    @Args('take', {
+      nullable: true,
+      type: () => Int,
+      description: 'How many. Left out: 10.',
+    })
+    take: number,
+    @Args('sort', {
+      nullable: true,
+      type: () => ImportedEventSort,
+      description: 'Not used: always by start.',
+    })
     sort: ImportedEventSort
   ) {
     return this.events.importedEvents({ filter, order, skip, take, sort });
@@ -36,19 +58,20 @@ export class EventsImportResolver {
 
   @Permissions(CanGetImportedEvents)
   @Query(returns => EventFromSource, {
-    description: `
-      Returns a more detailed version of a single importable event, by id and source.
-    `,
+    description:
+      'One event of importedEvents in full, by its id and its agenda (source).',
   })
-  importedEvent(@Args('filter') filter: SingleEventFilter) {
+  importedEvent(
+    @Args('filter', { description: 'id and agenda of the event.' })
+    filter: SingleEventFilter
+  ) {
     return this.events.importedEvent(filter);
   }
 
   @Permissions(CanGetImportedEvents)
   @Query(returns => [String], {
-    description: `
-      Returns a list of external source ids of already imported events.
-    `,
+    description:
+      'The ids (externalSourceId) of the agenda events that were already taken over with importEvent.',
   })
   importedEventsIds() {
     return this.events.importedEventsIds();
@@ -56,9 +79,8 @@ export class EventsImportResolver {
 
   @Permissions(CanGetImportedEvents)
   @Query(returns => [String], {
-    description: `
-      Returns a list of Importable Event Providers
-    `,
+    description:
+      'The external agendas whose events importedEvents lists: KulturZueri is the culture agenda of Zurich (kulturzueri.ch), AgendaBasel the one of Basel (agendabasel.ch).',
   })
   eventProviders() {
     return this.events.getProviders();
@@ -66,10 +88,8 @@ export class EventsImportResolver {
 
   @Permissions(CanCreateEvent)
   @Mutation(returns => String, {
-    description: `
-      Creates and event based on data from importable events list and an id and provider.
-      Also, uploads an image to WePublish Image library.
-    `,
+    description:
+      'Takes one event of importedEvents over into this site as a new event, its image into the image library. Returns the id of the new event.',
   })
   importEvent(@Args() filter: ImportEventArgs) {
     return this.events.createEventFromSource(filter);

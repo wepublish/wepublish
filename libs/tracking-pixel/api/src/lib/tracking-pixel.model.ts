@@ -28,9 +28,17 @@ export class TrackingPixel {
   @Field({ nullable: true })
   pixelUid?: string;
 
-  @Field({ nullable: true })
+  @Field({
+    nullable: true,
+    description:
+      'Address of the pixel the website shows; empty when it could not be made.',
+  })
   uri?: string;
 
-  @Field({ nullable: true })
+  @Field({
+    nullable: true,
+    description:
+      'Why the pixel could not be made, as the provider answered; empty when it works.',
+  })
   error?: string;
 }

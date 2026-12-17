@@ -7,10 +7,32 @@ import {
   registerEnumType,
 } from '@nestjs/graphql';
 import { AuditLogAction, AuditLogActorType } from '@prisma/client';
-import { PaginatedType, SortOrder } from '@wepublish/utils/api';
+import {
+  CURSOR_ID_DESCRIPTION,
+  PaginatedType,
+  SortOrder,
+  TAKE_DESCRIPTION,
+} from '@wepublish/utils/api';
 
-registerEnumType(AuditLogAction, { name: 'AuditLogAction' });
-registerEnumType(AuditLogActorType, { name: 'AuditLogActorType' });
+registerEnumType(AuditLogAction, {
+  name: 'AuditLogAction',
+  description: 'Derived from the first word of the mutation name.',
+  valuesMap: {
+    create: { description: 'Also add, upload, import, duplicate, register.' },
+    update: {
+      description: 'Also patch, publish, unpublish, approve, reject, cancel.',
+    },
+    delete: { description: 'Also remove, discard, revoke.' },
+    other: { description: 'Any other first word, for example send.' },
+  },
+});
+registerEnumType(AuditLogActorType, {
+  name: 'AuditLogActorType',
+  valuesMap: {
+    user: { description: 'A person, also through an AI assistant.' },
+    token: { description: 'An API token; userId is the person who made it.' },
+  },
+});
 
 @ObjectType()
 export class AuditLog {
@@ -26,7 +48,11 @@ export class AuditLog {
   @Field(() => AuditLogAction)
   action!: AuditLogAction;
 
-  @Field(() => String, { nullable: true })
+  @Field(() => String, {
+    nullable: true,
+    description:
+      'The mutation name without its first word, e.g. Article for updateArticle.',
+  })
   entity!: string | null;
 
   @Field(() => String, { nullable: true })
@@ -41,7 +67,11 @@ export class AuditLog {
   @Field(() => String, { nullable: true })
   userEmail!: string | null;
 
-  @Field(() => String, { nullable: true })
+  @Field(() => String, {
+    nullable: true,
+    description:
+      'If actorType is token: the API token. If it is user: the AI application that did it for the person. Null: the person did it themselves.',
+  })
   tokenName!: string | null;
 
   @Field(() => String, { nullable: true })
@@ -84,22 +114,34 @@ export class AuditLogFilter {
   @Field(() => String, { nullable: true })
   userId?: string;
 
-  @Field(() => String, { nullable: true })
+  @Field(() => String, {
+    nullable: true,
+    description: 'Part of the address, case-insensitive.',
+  })
   userEmail?: string;
 
   @Field(() => String, { nullable: true })
   sessionId?: string;
 
-  @Field(() => String, { nullable: true })
+  @Field(() => String, {
+    nullable: true,
+    description: 'Exact and case-sensitive, e.g. Article, as in the entries.',
+  })
   entity?: string;
 
   @Field(() => String, { nullable: true })
   recordId?: string;
 
-  @Field(() => String, { nullable: true })
+  @Field(() => String, {
+    nullable: true,
+    description: 'Part of the mutation name, case-insensitive.',
+  })
   mutation?: string;
 
-  @Field(() => [AuditLogAction], { nullable: true })
+  @Field(() => [AuditLogAction], {
+    nullable: true,
+    description: 'Any of these.',
+  })
   actions?: AuditLogAction[];
 
   @Field(() => AuditLogActorType, { nullable: true })
@@ -114,10 +156,10 @@ export class AuditLogFilter {
   })
   impersonatedOnly?: boolean;
 
-  @Field(() => Date, { nullable: true })
+  @Field(() => Date, { nullable: true, description: 'At or after this time.' })
   from?: Date;
 
-  @Field(() => Date, { nullable: true })
+  @Field(() => Date, { nullable: true, description: 'At or before this time.' })
   to?: Date;
 }
 
@@ -129,13 +171,10 @@ registerEnumType(AuditLogSort, { name: 'AuditLogSort' });
 
 @ArgsType()
 export class AuditLogListArgs {
-  @Field(() => String, { nullable: true, description: 'Cursor for pagination' })
+  @Field(() => String, { nullable: true, description: CURSOR_ID_DESCRIPTION })
   cursorId?: string;
 
-  @Field(() => Int, {
-    defaultValue: 10,
-    description: 'Number of items to fetch',
-  })
+  @Field(() => Int, { defaultValue: 10, description: TAKE_DESCRIPTION })
   take?: number;
 
   @Field(() => Int, { defaultValue: 0, description: 'Number of items to skip' })

@@ -46,5 +46,6 @@ export * from './lib/teaser-slot/teaser-slots.model';
 export * from './lib/flex/flex-block.model';
 
 export * from './lib/block-content.model';
+export * from './lib/block-patch.model';
 export * from './lib/block-type.model';
 export * from './lib/block-content.module';

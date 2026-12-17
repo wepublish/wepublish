@@ -145,7 +145,7 @@ export class DeliverySuggestionService {
   ) {}
 
   async recomputeAll({ pageSize = CHUNK }: { pageSize?: number } = {}): Promise<
-    DeliverySuggestionRecomputeResult | { skipped: true }
+    Omit<DeliverySuggestionRecomputeResult, 'skipped'> | { skipped: true }
   > {
     if (!(await this.letterSender.isConfigured())) {
       return { skipped: true };
@@ -464,7 +464,7 @@ export class DeliverySuggestionService {
   /** Make the stored set equal the desired one, touching only what differs. */
   private async reconcile(
     desired: Map<string, Desired>
-  ): Promise<DeliverySuggestionRecomputeResult> {
+  ): Promise<Omit<DeliverySuggestionRecomputeResult, 'skipped'>> {
     const existing = new Map(
       (
         await this.prisma.deliverySuggestion.findMany({

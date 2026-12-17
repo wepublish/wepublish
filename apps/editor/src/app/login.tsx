@@ -358,13 +358,17 @@ export function Login() {
     <LoginTemplate
       title={t('login.login')}
       backgroundChildren={<Background />}
-      footer={<WepublishLoginButton />}
+      footer={<WepublishLoginButton next={next} />}
     >
       <Form>
         <Stack
           direction="column"
           spacing={3}
         >
+          {next?.startsWith('/login/mcp/') && (
+            <Alert severity="info">{t('login.mcp')}</Alert>
+          )}
+
           <TextField
             label={<>{t('login.email')}</>}
             inputRef={emailInputRef}

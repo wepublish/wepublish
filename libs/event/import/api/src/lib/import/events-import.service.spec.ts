@@ -91,6 +91,49 @@ describe('EventsImportService', () => {
     expect(result).toEqual(mockEventsDocument);
   });
 
+  test('importedEvents lists the first 10 when filter, skip and take are left out', async () => {
+    const events = Array.from({ length: 12 }, (_, index) => ({
+      ...mockEvent,
+      id: String(index),
+      externalSourceName: 'KulturZueri',
+      startsAt: new Date(Date.UTC(2027, 0, 12 - index)),
+    }));
+    const listing = new EventsImportService(
+      [
+        {
+          name: 'KulturZueri',
+          importedEvents: async () => events,
+          importedEvent: vi.fn(),
+          createEvent: vi.fn(),
+        },
+      ],
+      {} as PrismaClient,
+      { invalidate: vi.fn() } as unknown as PublicContentCacheInvalidator
+    );
+
+    const all = await listing.importedEvents({});
+    const two = await listing.importedEvents({
+      filter: null,
+      skip: null,
+      take: 2,
+    });
+
+    expect(all.totalCount).toBe(12);
+    expect(all.nodes.map(({ id }) => id)).toEqual([
+      '11',
+      '10',
+      '9',
+      '8',
+      '7',
+      '6',
+      '5',
+      '4',
+      '3',
+      '2',
+    ]);
+    expect(two.nodes.map(({ id }) => id)).toEqual(['11', '10']);
+  });
+
   test('importedEvent should return the imported event by ID from AgendaBasel', async () => {
     const source = 'AgendaBasel';
     const id = '1';

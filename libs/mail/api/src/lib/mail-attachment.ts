@@ -31,6 +31,7 @@ export interface MailAttachmentRenderer {
     documentIds: string[],
     data: Record<string, unknown>
   ): Promise<MailAttachment[]>;
+  placeholders(documentIds: string[]): Promise<string[]>;
 }
 
 /** Load a version's documents with it, in their order. */
@@ -98,6 +99,28 @@ export function attachmentIdsOf(version: {
   attachments?: { documentId: string }[];
 }): string[] {
   return version.attachments?.map(({ documentId }) => documentId) ?? [];
+}
+
+export async function loadAttachmentPlaceholders(
+  renderer: Pick<MailAttachmentRenderer, 'placeholders'> | undefined,
+  documentIds: string[] = []
+): Promise<string[]> {
+  if (!renderer || !documentIds.length) {
+    return [];
+  }
+
+  try {
+    return await renderer.placeholders(documentIds);
+  } catch (error) {
+    if (error instanceof MailAttachmentError) {
+      throw error;
+    }
+
+    throw new MailAttachmentError(
+      `The attachments could not be read: ${(error as Error).message}`,
+      error
+    );
+  }
 }
 
 /**

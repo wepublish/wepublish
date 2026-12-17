@@ -232,23 +232,19 @@ export class GoodieService {
 function createGoodieOrder(
   field: GoodieSort,
   sortOrder: SortOrder
-): Prisma.GoodieOrderByWithRelationInput {
+): Prisma.GoodieOrderByWithRelationInput[] {
+  const direction = sortOrder === SortOrder.Ascending ? 'asc' : 'desc';
+
   switch (field) {
     case GoodieSort.Name:
-      return {
-        name: sortOrder === SortOrder.Ascending ? 'asc' : 'desc',
-      };
+      return [{ name: direction }, { id: direction }];
 
     case GoodieSort.ModifiedAt:
-      return {
-        modifiedAt: sortOrder === SortOrder.Ascending ? 'asc' : 'desc',
-      };
+      return [{ modifiedAt: direction }, { id: direction }];
 
     case GoodieSort.CreatedAt:
     default:
-      return {
-        createdAt: sortOrder === SortOrder.Ascending ? 'asc' : 'desc',
-      };
+      return [{ createdAt: direction }, { id: direction }];
   }
 }
 

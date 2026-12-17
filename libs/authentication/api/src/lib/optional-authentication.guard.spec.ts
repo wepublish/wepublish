@@ -2,7 +2,10 @@ import { UnauthorizedException } from '@nestjs/common';
 import { GqlExecutionContext } from '@nestjs/graphql';
 
 import { BLOCKED_API_TOKEN, EXPIRED_API_TOKEN } from './auth-session';
-import { OptionalAuthenticationGuard } from './optional-authentication.guard';
+import {
+  ChecksOwnToken,
+  OptionalAuthenticationGuard,
+} from './optional-authentication.guard';
 
 vi.mock('@nestjs/graphql', async () => ({
   ...(await vi.importActual('@nestjs/graphql')),
@@ -17,6 +20,9 @@ const authenticateWith = (error: unknown) =>
     )
     .mockRejectedValue(error);
 
+const contextOf = (handler: () => void = () => undefined) =>
+  ({ getHandler: () => handler }) as any;
+
 describe('OptionalAuthenticationGuard', () => {
   beforeEach(() => {
     vi.mocked(GqlExecutionContext.create).mockReturnValue({
@@ -29,9 +35,9 @@ describe('OptionalAuthenticationGuard', () => {
   it('lets an unknown token through as an anonymous request', async () => {
     authenticateWith(new UnauthorizedException());
 
-    expect(await new OptionalAuthenticationGuard().canActivate({} as any)).toBe(
-      true
-    );
+    expect(
+      await new OptionalAuthenticationGuard().canActivate(contextOf())
+    ).toBe(true);
   });
 
   it('stops a request made with an expired api key instead of running it anonymously', async () => {
@@ -41,7 +47,7 @@ describe('OptionalAuthenticationGuard', () => {
     authenticateWith(expired);
 
     await expect(
-      new OptionalAuthenticationGuard().canActivate({} as any)
+      new OptionalAuthenticationGuard().canActivate(contextOf())
     ).rejects.toBe(expired);
   });
 
@@ -52,7 +58,22 @@ describe('OptionalAuthenticationGuard', () => {
     authenticateWith(blocked);
 
     await expect(
-      new OptionalAuthenticationGuard().canActivate({} as any)
+      new OptionalAuthenticationGuard().canActivate(contextOf())
     ).rejects.toBe(blocked);
+  });
+
+  it('looks no session up for a handler that checks its own token', async () => {
+    const lookup = authenticateWith(new Error('connection refused'));
+    const handler = () => undefined;
+    ChecksOwnToken()(handler);
+
+    expect(
+      await new OptionalAuthenticationGuard().canActivate(contextOf(handler))
+    ).toBe(true);
+    expect(lookup).not.toHaveBeenCalled();
+
+    await expect(
+      new OptionalAuthenticationGuard().canActivate(contextOf())
+    ).rejects.toThrow('connection refused');
   });
 });

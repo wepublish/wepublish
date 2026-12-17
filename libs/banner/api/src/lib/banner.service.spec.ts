@@ -246,6 +246,56 @@ describe('BannerService', () => {
       vi.spyOn(prisma.banner, 'update').mockResolvedValue(updatedBanner);
       expect(await service.update(updateBannerInput)).toEqual(updatedBanner);
     });
+
+    const updateData = async (input: Record<string, unknown>) => {
+      vi.spyOn(prisma.banner, 'update').mockResolvedValue(banner);
+      await service.update({ id: '1', active: false, ...input } as never);
+
+      return (prisma.banner.update as Mock).mock.calls[0][0].data;
+    };
+
+    it('keeps the actions and pages when they are left out', async () => {
+      const data = await updateData({});
+
+      expect(data).not.toHaveProperty('actions');
+      expect(data).not.toHaveProperty('showOnPages');
+      expect(data.active).toBe(false);
+    });
+
+    it('removes the image when the image id is left out', async () => {
+      expect((await updateData({})).imageId).toBeNull();
+    });
+
+    it('replaces the actions with the sent list', async () => {
+      const actions = [
+        { label: 'Abo', url: 'https://example.com', style: 'outline' },
+      ];
+
+      expect((await updateData({ actions })).actions).toEqual({
+        deleteMany: {},
+        create: actions,
+      });
+    });
+
+    it.each([[[]], [null]])('removes all actions for %j', async actions => {
+      expect((await updateData({ actions })).actions).toEqual({
+        deleteMany: {},
+        create: [],
+      });
+    });
+
+    it('replaces the pages with the sent list', async () => {
+      expect(
+        (await updateData({ showOnPages: [{ id: '2' }] })).showOnPages
+      ).toEqual({ set: [], connect: [{ id: '2' }] });
+    });
+
+    it.each([[[]], [null]])('removes all pages for %j', async showOnPages => {
+      const { set, connect } = (await updateData({ showOnPages })).showOnPages;
+
+      expect(set).toEqual([]);
+      expect(connect ?? []).toEqual([]);
+    });
   });
 
   describe('delete', () => {

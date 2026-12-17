@@ -1,22 +1,26 @@
 import {
+  BadRequestException,
   ForbiddenException,
   Inject,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { PrismaClient } from '@prisma/client';
+import { AuditLogAction, McpAccess, PrismaClient } from '@prisma/client';
+import { AuditLogService, describeActor } from '@wepublish/audit-log/api';
+import { MCP_CLIENT_PAUSED } from '@wepublish/permissions';
 import {
+  assertNotImpersonating,
   AuthSession,
   AuthSessionType,
   UserSession,
 } from '@wepublish/authentication/api';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { Provider } from 'oidc-provider';
+import type { Client, Provider } from 'oidc-provider';
 import { McpAccountService } from '../accounts/mcp-account.service';
-import { MCP_READ_SCOPE, McpConfig, mcpScopes } from '../mcp.config';
+import { accessOf, McpConfig, mcpScopes } from '../mcp.config';
 import { EditorHandoffLoginProvider } from './editor-handoff.login-provider';
 import { sha256 } from './oauth-adapter';
-import { createOAuthProvider } from './oauth-provider';
+import { createOAuthProvider, startedHereCookie } from './oauth-provider';
 
 export const MCP_CONFIG = Symbol('MCP_CONFIG');
 
@@ -25,21 +29,54 @@ type Req = IncomingMessage & { originalUrl?: string };
 export type VerifiedToken = {
   session: UserSession;
   scopes: string[];
+  personalData: boolean;
   clientId: string;
   /** Seconds since the epoch. */
   expiresAt: number;
+  paused: boolean;
 };
 
-export type AuthorizationRequest = {
+type AuthorizationRequest = {
   clientName: string;
-  /** The host of this We.Publish instance, as the consent page shows it. */
-  instance: string;
+  redirectHost: string;
   scopes: string[];
+  enforcePrivacyMode: boolean;
   abortUrl: string;
+  paused: boolean;
 };
 
 const splitScope = (scope: unknown) =>
   typeof scope === 'string' ? scope.split(' ').filter(Boolean) : [];
+
+class InteractionFromElsewhereError extends Error {
+  override name = 'InteractionFromElsewhereError';
+}
+
+export class McpClientPausedError extends Error {
+  override name = 'McpClientPausedError';
+}
+
+export const pausedBy = ({ websiteURL, hostURL }: McpConfig) =>
+  `An administrator of ${new URL(websiteURL ?? hostURL).host} has paused this application.`;
+
+const cookiesOf = (header = '') =>
+  header
+    .split(';')
+    .map(pair => pair.trim())
+    .filter(Boolean)
+    .map(pair => {
+      const [name] = pair.split('=', 1);
+
+      return [name, pair.slice(name.length + 1)];
+    });
+
+const maxAccessOf = (client: Client) =>
+  client.metadata()['max_access'] as McpAccess;
+
+const enforcesPrivacyMode = (client: Client) =>
+  client.metadata()['enforce_privacy_mode'] !== false;
+
+const isPaused = (client: Client) => client.metadata()['paused'] === true;
 
 @Injectable()
 export class McpOAuthService {
@@ -50,7 +87,8 @@ export class McpOAuthService {
     @Inject(MCP_CONFIG) private config: McpConfig,
     private prisma: PrismaClient,
     private accounts: McpAccountService,
-    private login: EditorHandoffLoginProvider
+    private login: EditorHandoffLoginProvider,
+    private audit: AuditLogService
   ) {
     this.provider = createOAuthProvider({ config, prisma, accounts });
     this.callback = this.provider.callback();
@@ -58,16 +96,24 @@ export class McpOAuthService {
 
   /** Hands a request to the provider as if it were mounted at /oauth. */
   handle(req: Req, res: ServerResponse, path: string) {
+    const url = this.withLowerLevels(path);
+
     this.trustHostUrl(req);
-    req.originalUrl = `/oauth${path}`;
-    req.url = path;
+    this.forgetBrowserSession(req);
+    req.originalUrl = `/oauth${url}`;
+    req.url = url;
 
     return this.callback(req, res);
   }
 
   /** The provider asks us to sign the user in: send them to the editor. */
   async startInteraction(req: Req, res: ServerResponse) {
-    const { uid } = await this.details(req, res);
+    const { uid, params } = await this.details(req, res);
+    const client = await this.provider.Client.find(String(params['client_id']));
+
+    if (client && isPaused(client)) {
+      throw this.cannotConnect();
+    }
 
     redirect(res, this.login.start(uid));
   }
@@ -76,14 +122,26 @@ export class McpOAuthService {
   async completeInteraction(
     req: Req,
     res: ServerResponse,
+    uid: string,
     query: Record<string, unknown>
   ) {
+    const result = await this.login.complete(uid, query);
     const details = await this.details(req, res);
-    const result = await this.login.complete(details.uid, query);
+
+    if (details.uid !== uid || !this.startedHere(req, uid)) {
+      throw new InteractionFromElsewhereError();
+    }
+
+    const clientId = String(details.params['client_id']);
     const eligible =
       result && (await this.accounts.eligibleUser(result.userId));
+    const client = await this.provider.Client.find(clientId);
 
-    if (!result || !eligible) {
+    if (client && isPaused(client)) {
+      throw this.cannotConnect();
+    }
+
+    if (!result || !eligible || !client) {
       return this.provider.interactionFinished(
         req,
         res,
@@ -95,14 +153,19 @@ export class McpOAuthService {
       );
     }
 
-    const grant = new this.provider.Grant({
-      accountId: result.userId,
-      clientId: String(details.params['client_id']),
-    });
-    grant.addResourceScope(
-      this.config.resource,
-      this.grantable(result.scopes).join(' ')
+    const owner = { accountId: result.userId, clientId };
+
+    const grant = new this.provider.Grant(owner);
+    const granted = this.grantable(result.scopes);
+    const rejected = this.grantable(splitScope(details.params['scope'])).filter(
+      scope => !granted.includes(scope)
     );
+
+    grant.addResourceScope(this.config.resource, granted.join(' '));
+
+    if (rejected.length) {
+      grant.rejectResourceScope(this.config.resource, rejected.join(' '));
+    }
 
     // no meaning of its own here, but the consent prompt asks for it once requested
     if (splitScope(details.params['scope']).includes('offline_access')) {
@@ -110,10 +173,32 @@ export class McpOAuthService {
     }
 
     const grantId = await grant.save();
+    const idHash = sha256(grantId);
 
     await this.prisma.mcpOAuthArtifact.update({
-      where: { model_idHash: { model: 'Grant', idHash: sha256(grantId) } },
-      data: { stamp: this.accounts.stamp(eligible.user) },
+      where: { model_idHash: { model: 'Grant', idHash } },
+      data: {
+        stamp: eligible.stamp,
+        privacyMode: enforcesPrivacyMode(client) || result.privacyMode,
+      },
+    });
+    await this.prisma.mcpOAuthArtifact.deleteMany({
+      where: { ...owner, idHash: { not: idHash } },
+    });
+
+    void this.audit.record({
+      ...describeActor(
+        this.accounts.session(eligible, {
+          grantId,
+          expiresAt: new Date(),
+          clientName: await this.clientName(owner.clientId),
+        })
+      ),
+      mutation: `mcp:connect:${accessOf(granted)}`,
+      action: AuditLogAction.create,
+      entity: 'McpConnection',
+      recordId: owner.clientId,
+      success: true,
     });
 
     return this.provider.interactionFinished(
@@ -155,19 +240,27 @@ export class McpOAuthService {
 
     return {
       clientName: client.metadata().client_name ?? client.clientId,
-      instance: new URL(this.config.hostURL).host,
-      scopes: this.grantable(splitScope(interaction.params['scope'])),
+      redirectHost: new URL(String(interaction.params['redirect_uri'])).host,
+      scopes: this.grantable(
+        splitScope(interaction.params['scope']),
+        maxAccessOf(client)
+      ),
+      enforcePrivacyMode: enforcesPrivacyMode(client),
       abortUrl: `${this.config.issuer}/interaction/${encodeURIComponent(uid)}/abort`,
+      paused: isPaused(client),
     };
   }
 
   /** The user allowed the connection in the editor; returns where the browser goes next. */
-  async approve(uid: string, session: AuthSession | null | undefined) {
-    if (
-      session?.type !== AuthSessionType.User ||
-      session.impersonatedBy ||
-      session.restricted
-    ) {
+  async approve(
+    uid: string,
+    session: AuthSession | null | undefined,
+    scopes: string[],
+    privacyMode = true
+  ) {
+    assertNotImpersonating(session);
+
+    if (session?.type !== AuthSessionType.User || session.restricted) {
       throw new ForbiddenException(
         'Sign in with your own account to allow a connection.'
       );
@@ -181,13 +274,30 @@ export class McpOAuthService {
       );
     }
 
+    if (request.paused) {
+      throw new ForbiddenException(MCP_CLIENT_PAUSED);
+    }
+
     if (!(await this.accounts.eligibleUser(session.user.id))) {
       throw new ForbiddenException(
         'Only users who may sign in to the editor can connect.'
       );
     }
 
-    return this.login.handoff(uid, session.user.id, request.scopes);
+    const access = accessOf(scopes);
+
+    if (!access) {
+      throw new BadRequestException('Choose what the client may do.');
+    }
+
+    const chosen = mcpScopes(this.config, access);
+
+    return this.login.handoff(
+      uid,
+      session.user.id,
+      request.scopes.filter(scope => chosen.includes(scope)),
+      request.enforcePrivacyMode || privacyMode
+    );
   }
 
   /**
@@ -202,16 +312,13 @@ export class McpOAuthService {
       return null;
     }
 
-    const accessToken = await this.provider.AccessToken.find(token).catch(
-      () => undefined
-    );
+    const accessToken = await this.provider.AccessToken.find(token);
 
     if (!accessToken?.clientId || accessToken.isExpired || !accessToken.exp) {
       return null;
     }
 
     const { aud, grantId, accountId, clientId } = accessToken;
-
     if (aud !== this.config.resource) {
       return null;
     }
@@ -231,18 +338,64 @@ export class McpOAuthService {
         expiresAt: new Date(accessToken.exp * 1000),
         clientName: client.metadata().client_name ?? clientId,
       }),
-      scopes: splitScope(accessToken.scope),
+      scopes: this.grantable(
+        splitScope(accessToken.scope),
+        maxAccessOf(client)
+      ),
+      personalData: !enforcesPrivacyMode(client) && !eligible.privacyMode,
       clientId,
       expiresAt: accessToken.exp,
+      paused: isPaused(client),
     };
   }
 
-  /** The requested scopes this instance grants; mcp:read if none of them. */
-  private grantable(requested: string[]) {
-    const allowed = mcpScopes(this.config);
-    const scopes = requested.filter(scope => allowed.includes(scope));
+  private cannotConnect() {
+    return new McpClientPausedError(
+      `${pausedBy(this.config)} It can connect again once they resume it.`
+    );
+  }
 
-    return scopes.length ? scopes : [MCP_READ_SCOPE];
+  /** The scopes up to the requested level that this instance grants; mcp:read if it names none. */
+  private grantable(requested: string[], maxAccess?: McpAccess) {
+    const allowed = mcpScopes(this.config, maxAccess);
+
+    return mcpScopes(this.config, accessOf(requested) ?? McpAccess.read).filter(
+      scope => allowed.includes(scope)
+    );
+  }
+
+  private withLowerLevels(path: string) {
+    const [route] = path.split('?', 1);
+    const params = new URLSearchParams(path.slice(route.length));
+
+    if (route !== '/auth' || params.getAll('scope').length > 1) {
+      return path;
+    }
+
+    const asked = splitScope(params.get('scope'));
+    const scopes = new Set([...this.grantable(asked), ...asked]);
+    params.set('scope', [...scopes].join(' '));
+
+    return `${route}?${params}`;
+  }
+
+  private async clientName(clientId: string) {
+    const client = await this.provider.Client.find(clientId);
+
+    return client?.metadata().client_name ?? clientId;
+  }
+
+  private startedHere({ headers }: Req, uid: string) {
+    const name = startedHereCookie(this.config.hostURL, uid);
+
+    return cookiesOf(headers.cookie).some(([cookie]) => cookie === name);
+  }
+
+  private forgetBrowserSession({ headers }: Req) {
+    headers.cookie = cookiesOf(headers.cookie)
+      .filter(([name]) => !name.startsWith('_session'))
+      .map(pair => pair.join('='))
+      .join('; ');
   }
 
   private details(req: Req, res: ServerResponse) {

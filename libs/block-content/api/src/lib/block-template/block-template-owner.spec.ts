@@ -32,12 +32,20 @@ describe('block template owners', () => {
 
   describe('createTemplateOrder', () => {
     it.each([
-      [TemplateSort.CreatedAt, SortOrder.Ascending, { createdAt: 'asc' }],
-      [TemplateSort.ModifiedAt, SortOrder.Descending, { modifiedAt: 'desc' }],
+      [
+        TemplateSort.CreatedAt,
+        SortOrder.Ascending,
+        [{ createdAt: 'asc' }, { id: 'asc' }],
+      ],
+      [
+        TemplateSort.ModifiedAt,
+        SortOrder.Descending,
+        [{ modifiedAt: 'desc' }, { id: 'desc' }],
+      ],
       [
         TemplateSort.Name,
         SortOrder.Descending,
-        { blockTemplate: { name: 'desc' } },
+        [{ blockTemplate: { name: 'desc' } }, { id: 'desc' }],
       ],
     ])('should sort by %s %s', (sort, order, expected) => {
       expect(createTemplateOrder(sort, order)).toEqual(expected);

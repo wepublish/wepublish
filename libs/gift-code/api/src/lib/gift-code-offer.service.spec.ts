@@ -2,6 +2,10 @@ import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Currency, PaymentPeriodicity, PrismaClient } from '@prisma/client';
 import { PaymentsService } from '@wepublish/payment/api';
 import { PublicContentCacheInvalidator } from '@wepublish/public-content-cache/api';
+import {
+  CreateGiftCodeOfferInput,
+  UpdateGiftCodeOfferInput,
+} from './gift-code-offer.model';
 import { GiftCodeOfferService } from './gift-code-offer.service';
 
 const yearlyPrice = (
@@ -290,6 +294,22 @@ describe('GiftCodeOfferService', () => {
         prisma.giftCodeOffer.create.mock.calls[0][0].data.allowDiscountCodes
       ).toBeUndefined();
     });
+
+    it.each(['issueBeforePayment', 'redeemBeforePayment'])(
+      'leaves %s to the database default when null is sent',
+      async field => {
+        const { service, prisma } = setup();
+
+        await service.createOffer({
+          ...createInput(),
+          [field]: null,
+        } as unknown as CreateGiftCodeOfferInput);
+
+        expect(prisma.giftCodeOffer.create.mock.calls[0][0].data).toEqual(
+          expect.not.objectContaining({ [field]: null })
+        );
+      }
+    );
 
     it('rejects an unknown member plan', async () => {
       const { service, prisma } = setup();
@@ -617,17 +637,71 @@ describe('GiftCodeOfferService', () => {
       });
     });
 
-    it('keeps the discount code setting when null is sent', async () => {
+    it.each([
+      'name',
+      'active',
+      'memberPlanId',
+      'periodicity',
+      'price',
+      'paymentMethodIds',
+      'allowDiscountCodes',
+      'autoRenew',
+      'issueBeforePayment',
+      'redeemBeforePayment',
+    ])('refuses null for %s and says to leave it out', async field => {
+      const { service, prisma } = setup();
+
+      await expect(
+        service.updateOffer({
+          id: 'offer-1',
+          [field]: null,
+        } as unknown as UpdateGiftCodeOfferInput)
+      ).rejects.toThrow(
+        new BadRequestException(
+          `These fields cannot be null: ${field}. Leave a field out to keep its current value.`
+        )
+      );
+      expect(prisma.giftCodeOffer.findUnique).not.toHaveBeenCalled();
+      expect(prisma.giftCodeOffer.update).not.toHaveBeenCalled();
+    });
+
+    it('names every field sent as null at once', async () => {
+      const { service } = setup();
+
+      await expect(
+        service.updateOffer({
+          id: 'offer-1',
+          name: null,
+          price: null,
+        } as unknown as UpdateGiftCodeOfferInput)
+      ).rejects.toThrow(
+        'These fields cannot be null: name, price. Leave a field out to keep its current value.'
+      );
+    });
+
+    it('clears the fields that can be empty with null', async () => {
       const { service, prisma } = setup();
 
       await service.updateOffer({
         id: 'offer-1',
-        allowDiscountCodes: null as unknown as boolean,
-      });
+        description: null,
+        imageID: null,
+        redemptionWindowMonths: null,
+        purchaseMailTemplateId: null,
+        successPageId: null,
+        failPageId: null,
+      } as unknown as UpdateGiftCodeOfferInput);
 
       expect(prisma.giftCodeOffer.update).toHaveBeenCalledWith({
         where: { id: 'offer-1' },
-        data: { allowDiscountCodes: undefined, paymentMethods: undefined },
+        data: expect.objectContaining({
+          description: null,
+          imageID: null,
+          redemptionWindowMonths: null,
+          purchaseMailTemplateId: null,
+          successPageId: null,
+          failPageId: null,
+        }),
       });
     });
 
@@ -1080,16 +1154,28 @@ describe('GiftCodeOfferService', () => {
   });
 
   describe('deleteOffer', () => {
-    it('is blocked when codes were sold', async () => {
+    it('is blocked by any code, canceled and free ones included, and says to deactivate instead', async () => {
       const { service, prisma } = setup();
       prisma.giftCode.count.mockResolvedValue(2);
 
       await expect(service.deleteOffer('offer-1')).rejects.toThrow(
-        'This offer has gift codes. Deactivate it instead.'
+        new BadRequestException(
+          'This offer has gift codes, canceled and free ones included, so it cannot be deleted. Deactivate it instead (active: false).'
+        )
       );
       expect(prisma.giftCode.count).toHaveBeenCalledWith({
         where: { offerId: 'offer-1' },
       });
+      expect(prisma.giftCodeOffer.delete).not.toHaveBeenCalled();
+    });
+
+    it('refuses an unknown offer before deleting', async () => {
+      const { service, prisma } = setup();
+      prisma.giftCodeOffer.findUnique.mockResolvedValue(null);
+
+      await expect(service.deleteOffer('missing')).rejects.toThrow(
+        new NotFoundException('Gift code offer missing was not found.')
+      );
       expect(prisma.giftCodeOffer.delete).not.toHaveBeenCalled();
     });
 
@@ -1154,7 +1240,7 @@ describe('GiftCodeOfferService', () => {
           },
           take: 2,
           skip: 0,
-          orderBy: { modifiedAt: 'desc' },
+          orderBy: [{ modifiedAt: 'desc' }, { id: 'desc' }],
         })
       );
       expect(result.nodes.map(({ id }) => id)).toEqual(['a']);

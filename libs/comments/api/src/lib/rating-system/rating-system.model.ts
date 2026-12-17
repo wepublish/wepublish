@@ -79,7 +79,7 @@ export class CommentRating {
   @Field()
   commentId!: string;
 
-  @Field(() => Int)
+  @Field(() => Int, { description: 'Stars from 1 to 5.' })
   value!: number;
 
   @Field(() => String, { nullable: true })

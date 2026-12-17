@@ -43,7 +43,11 @@ export class GiftCodeOffer extends HasImage {
   @Field(() => PaymentPeriodicity)
   periodicity!: PaymentPeriodicity;
 
-  @Field(() => Int, { nullable: true })
+  @Field(() => Int, {
+    nullable: true,
+    description:
+      'Months a code can be redeemed after it is issued, at least 1. Null, codes never expire.',
+  })
   redemptionWindowMonths?: number | null;
 
   @Field(() => Int, {
@@ -118,7 +122,11 @@ export class GiftCodeOfferFilter {
   @Field({ nullable: true })
   active?: boolean;
 
-  @Field({ nullable: true })
+  @Field({
+    nullable: true,
+    description:
+      'Lists offers whose name contains this text, case-insensitive.',
+  })
   name?: string;
 }
 
@@ -189,22 +197,45 @@ export class CreateGiftCodeOfferInput extends PickType(
   ] as const,
   ArgsType
 ) {
-  @Field(() => [String])
+  @Field(() => [String], {
+    description:
+      'Payment methods buyers can pay with: at least one, each active and able to take one-off payments. On update, replaces the whole list.',
+  })
   paymentMethodIds!: string[];
 
-  @Field({ nullable: true })
+  @Field({
+    nullable: true,
+    description:
+      'Whether buyers can enter a discount code of the member plan. Left out on create: false.',
+  })
   allowDiscountCodes?: boolean;
 
-  @Field({ nullable: true })
+  @Field({
+    nullable: true,
+    description:
+      'Whether subscriptions started with codes of this offer renew automatically. True needs renewalPaymentMethodId and a member plan that can be extended. Left out on create: false.',
+  })
   autoRenew?: boolean;
 
-  @Field(() => String, { nullable: true })
+  @Field(() => String, {
+    nullable: true,
+    description:
+      'Payment method of the automatic renewal. Required when autoRenew is true, and the member plan must offer it for the periodicity; must be empty when autoRenew is false.',
+  })
   renewalPaymentMethodId?: string | null;
 
-  @Field({ nullable: true })
+  @Field({
+    nullable: true,
+    description:
+      'Whether codes are issued and mailed at the order instead of once paid. Left out on create: false.',
+  })
   issueBeforePayment?: boolean;
 
-  @Field({ nullable: true })
+  @Field({
+    nullable: true,
+    description:
+      'Whether codes can be redeemed before the purchase is paid. Only takes effect with issueBeforePayment. Left out on create: false.',
+  })
   redeemBeforePayment?: boolean;
 }
 

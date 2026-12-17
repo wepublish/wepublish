@@ -11,13 +11,30 @@ export enum DateFilterComparison {
 
 registerEnumType(DateFilterComparison, {
   name: 'DateFilterComparison',
+  valuesMap: {
+    GreaterThan: { description: 'After the date.' },
+    GreaterThanOrEqual: { description: 'At or after the date.' },
+    Equal: {
+      description:
+        'Exactly this moment, not the whole day. With date null: those without a date.',
+    },
+    LowerThan: { description: 'Before the date.' },
+    LowerThanOrEqual: { description: 'At or before the date.' },
+  },
 });
 
 @InputType()
 export class DateFilter {
-  @Field({ nullable: true })
+  @Field({
+    nullable: true,
+    description:
+      'A plain day means midnight UTC. null works only with Equal; left out, the filter does nothing.',
+  })
   date?: Date;
-  @Field(() => DateFilterComparison)
+  @Field(() => DateFilterComparison, {
+    description:
+      'Sets the direction alone, also in filters whose name ends in From or To.',
+  })
   comparison!: DateFilterComparison;
 }
 

@@ -32,7 +32,7 @@ export class WebsiteSettingsResolver {
 
   @Permissions(CanUpdateWebsiteSettings)
   @Mutation(returns => WebsiteSettings, {
-    description: `Updates the website settings.`,
+    description: `Updates the website settings. What is left out stays; theme and fonts are replaced as a whole.`,
   })
   public updateWebsiteSettings(
     @Args() websitesettings: UpdateWebsiteSettingsInput

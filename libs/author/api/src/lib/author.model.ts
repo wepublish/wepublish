@@ -12,7 +12,12 @@ import {
 import { GraphQLRichText } from '@wepublish/richtext/api';
 import { HasImage, Image } from '@wepublish/image/api';
 import { HasOptionalPeerLc, Peer } from '@wepublish/peering/api';
-import { GraphQLSlug, PaginatedType, SortOrder } from '@wepublish/utils/api';
+import {
+  CURSOR_ID_DESCRIPTION,
+  GraphQLSlug,
+  PaginatedType,
+  SortOrder,
+} from '@wepublish/utils/api';
 import type { RichtextJSONDocument } from '@wepublish/richtext';
 
 @ObjectType()
@@ -56,13 +61,13 @@ export class Author implements HasImage, HasOptionalPeerLc {
   @Field(() => GraphQLRichText, { nullable: true })
   bio?: RichtextJSONDocument;
 
-  @Field()
+  @Field({ description: 'Not shown on the page of an article.' })
   hideOnArticle!: boolean;
 
-  @Field()
+  @Field({ description: 'Not shown in article teasers.' })
   hideOnTeaser!: boolean;
 
-  @Field()
+  @Field({ description: 'Not shown in the list of authors on the website.' })
   hideOnTeam!: boolean;
 
   imageID?: string;
@@ -73,10 +78,13 @@ export class Author implements HasImage, HasOptionalPeerLc {
 
 @InputType()
 export class AuthorFilter {
-  @Field({ nullable: true })
+  @Field({ nullable: true, description: 'Part of the name, case-insensitive.' })
   name?: string;
 
-  @Field(() => [String], { nullable: true })
+  @Field(() => [String], {
+    nullable: true,
+    description: 'Matches authors with any of these tags.',
+  })
   tagIds?: string[];
 
   @Field({ nullable: true })
@@ -111,13 +119,17 @@ export class AuthorListArgs {
   })
   order?: SortOrder;
 
-  @Field({ nullable: true })
+  @Field({ nullable: true, description: CURSOR_ID_DESCRIPTION })
   cursorId?: string;
 
   @Field(() => Int, { nullable: true })
   skip?: number;
 
-  @Field(() => Int, { nullable: true })
+  @Field(() => Int, {
+    nullable: true,
+    description:
+      '10 if left out. At most 100: a higher number is cut to 100 without an error.',
+  })
   take?: number;
 }
 
@@ -147,10 +159,15 @@ export class CreateAuthorInput extends PickType(
   ] as const,
   ArgsType
 ) {
-  @Field(() => [String])
+  @Field(() => [String], {
+    description:
+      'Ids of tags of type Author; a tag of another type is refused unless the author already has it. On updateAuthor it replaces all tags; left out, they stay.',
+  })
   tagIds!: string[];
 
-  @Field(() => [AuthorLinkInput])
+  @Field(() => [AuthorLinkInput], {
+    description: 'On updateAuthor it replaces all links; left out, they stay.',
+  })
   links!: AuthorLinkInput[];
 
   @Field({ nullable: true })

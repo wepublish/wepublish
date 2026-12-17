@@ -54,7 +54,10 @@ export class LetterLayoutResolver {
   }
 
   @Permissions(CanUpdateMailTemplates)
-  @Mutation(() => LetterLayoutModel, { description: 'Update a letter layout.' })
+  @Mutation(() => LetterLayoutModel, {
+    description:
+      'Update a letter layout: every field is replaced by the input. isDefault true makes it the only default. An unknown id is refused as not found; letterLayouts lists the ids.',
+  })
   updateLetterLayout(
     @Args('id') id: string,
     @Args('input') input: LetterLayoutInput

@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import { URLAdapter } from '@wepublish/nest-modules';
+import { seoChecklistItemError } from '@wepublish/utils';
 import { promisify } from 'node:util';
 import { gunzip } from 'node:zlib';
 import {
@@ -122,6 +123,12 @@ export class SeoChecklistService {
     }
 
     if (completed) {
+      const error = seoChecklistItemError(itemId);
+
+      if (error) {
+        throw new BadRequestException(error);
+      }
+
       await this.prisma.seoChecklistItem.upsert({
         where: { itemId },
         create: { itemId, completedByUserId: userId },

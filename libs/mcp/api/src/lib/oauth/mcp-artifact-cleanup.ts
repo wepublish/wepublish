@@ -7,7 +7,7 @@ import { PrismaClient } from '@prisma/client';
 export class McpArtifactCleanup {
   constructor(private prisma: PrismaClient) {}
 
-  @Cron(CronExpression.EVERY_DAY_AT_4AM, { name: 'mcpArtifactCleanup' })
+  @Cron(CronExpression.EVERY_HOUR, { name: 'mcpArtifactCleanup' })
   async removeExpired() {
     await this.prisma.mcpOAuthArtifact.deleteMany({
       where: { expiresAt: { lt: new Date() } },

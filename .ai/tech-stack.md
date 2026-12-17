@@ -45,6 +45,11 @@ before you start.
    test: _would the next agent be misled by the current text?_ If yes, fix it in
    the same change. If you burned real time on a subtle failure, add a
    [gotchas.md](.claude/docs/gotchas.md) entry so nobody repeats it.
+9. **New features work over MCP too, not only in the editor.** AI applications
+   steer the CMS through `/mcp` with GraphQL alone: logic in the API,
+   descriptions on the schema, a level for every new mutation. Checklist:
+   [gotchas-api.md](.claude/rules/gotchas-api.md) ("A new feature must work
+   over MCP").
 
 ## Right runner, right command
 

@@ -132,6 +132,20 @@ describe('LetterLayoutService', () => {
     });
   });
 
+  it('refuses to update a layout that does not exist, before writing', async () => {
+    const { service, prisma } = makeService();
+    prisma.letterLayout.findUnique.mockResolvedValue(null as never);
+
+    await expect(service.update('nope', input())).rejects.toThrow(
+      NotFoundException
+    );
+    await expect(
+      service.update('nope', input({ isDefault: true }))
+    ).rejects.toThrow(NotFoundException);
+    expect(prisma.letterLayout.update).not.toHaveBeenCalled();
+    expect(prisma.letterLayout.updateMany).not.toHaveBeenCalled();
+  });
+
   it('refuses to delete stationery templates still print on', async () => {
     const { service, prisma } = makeService();
     prisma.letterLayout.findUnique.mockResolvedValue(

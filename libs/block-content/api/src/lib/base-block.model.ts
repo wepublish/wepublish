@@ -17,10 +17,18 @@ export abstract class BaseBlock<Type extends BlockType> {
   })
   timing?: BlockTiming;
 
-  @Field({ nullable: true })
+  @Field({
+    nullable: true,
+    description:
+      'Id of the block style (BlockStyle.id from the blockStyles query); none means the default look. Use only a style made for this block type (listed in BlockStyle.blocks). This is not checked: the website picks the look by the style name and the block type and ignores BlockStyle.blocks.',
+  })
   blockStyle?: string;
 
-  @Field({ nullable: true })
+  @Field({
+    nullable: true,
+    description:
+      "Name of the style in blockStyle, read from that style. Ignored on input: to set a style, give blockStyle the style's id.",
+  })
   blockStyleName?: string;
 }
 

@@ -497,6 +497,7 @@ describe('MailSendResolver', () => {
       }),
     };
     const emailQualityService = {
+      runAlone: async <T>(run: () => Promise<T>) => run(),
       recomputeAll: vi.fn(async () => {
         order.push('recompute');
 
@@ -528,6 +529,7 @@ describe('MailSendResolver', () => {
 
   it('refreshEmailQuality still re-evaluates when the suppression lists cannot be read', async () => {
     const emailQualityService = {
+      runAlone: async <T>(run: () => Promise<T>) => run(),
       recomputeAll: vi.fn(async () => ({ recomputed: 1 })),
     };
 
@@ -545,6 +547,26 @@ describe('MailSendResolver', () => {
       ).refreshEmailQuality()
     ).resolves.toEqual({ checked: 0, updated: 0, recomputed: 1 });
     expect(emailQualityService.recomputeAll).toHaveBeenCalled();
+  });
+
+  it('refreshEmailQuality starts nothing while another refresh runs', async () => {
+    const syncOpenStates = vi.fn();
+    const emailQualityService = {
+      runAlone: vi.fn().mockRejectedValue(new Error('already being refreshed')),
+      recomputeAll: vi.fn(),
+    };
+
+    await expect(
+      makeResolver(
+        {},
+        {},
+        {},
+        { syncOpenStates },
+        emailQualityService
+      ).refreshEmailQuality()
+    ).rejects.toThrow('already being refreshed');
+    expect(syncOpenStates).not.toHaveBeenCalled();
+    expect(emailQualityService.recomputeAll).not.toHaveBeenCalled();
   });
 
   describe('mailSendJobs', () => {
