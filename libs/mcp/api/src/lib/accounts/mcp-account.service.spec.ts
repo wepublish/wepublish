@@ -32,6 +32,7 @@ const setup = async () => {
       roleIDs: ['can-login'],
       password: '$argon2id$v=19$hash-1',
       totpSecret: 'totp-1',
+      totpEnabled: true,
     },
   });
 
@@ -58,7 +59,22 @@ const grantRow = async (
     },
   });
 
+const stampOf = async (service: McpAccountService) => {
+  const eligible = await service.eligibleUser('ada');
+  assert.ok(eligible);
+
+  return eligible.stamp;
+};
+
 describe('McpAccountService.eligibleUser', () => {
+  it('keeps the password hash and the 2FA secret away from the session', async () => {
+    const { service } = await setup();
+    const eligible = await service.eligibleUser('ada');
+
+    expect(eligible?.user).not.toHaveProperty('password');
+    expect(eligible?.user).not.toHaveProperty('totpSecret');
+  });
+
   it('lets an active user who may use the editor connect', async () => {
     const { service } = await setup();
 
@@ -95,43 +111,100 @@ describe('McpAccountService.eligibleUser', () => {
   });
 });
 
-describe('McpAccountService.stamp', () => {
-  it('stays the same while password and 2FA do', async () => {
+describe('the credential stamp', () => {
+  it('stays the same while the credentials do', async () => {
     const { service } = await setup();
-    const user = { password: 'p', totpSecret: 't' };
 
-    expect(service.stamp(user)).toBe(service.stamp({ ...user }));
+    expect(await stampOf(service)).toBe(await stampOf(service));
   });
 
   it.each([
-    ['the password changes', { password: 'p2', totpSecret: 't' }],
-    ['2FA is reset', { password: 'p', totpSecret: null }],
-  ])('changes when %s', async (_, changed) => {
-    const { service } = await setup();
+    ['the password changes', { password: '$argon2id$v=19$hash-2' }],
+    ['2FA is reset', { totpSecret: null, totpEnabled: false }],
+    ['We.Publish login takes the account over', { wepublishLoginSubject: 's' }],
+    ['the email address changes', { email: 'ada@new.example.com' }],
+  ])('changes when %s', async (_, data) => {
+    const { prisma, service } = await setup();
+    const before = await stampOf(service);
+    await prisma.user.update({ where: { id: 'ada' }, data });
 
-    expect(service.stamp({ password: 'p', totpSecret: 't' })).not.toBe(
-      service.stamp(changed)
-    );
+    expect(await stampOf(service)).not.toBe(before);
+  });
+
+  it('ignores a 2FA setup that was opened but not finished', async () => {
+    const { prisma, service } = await setup();
+    const change = (data: Record<string, unknown>) =>
+      prisma.user.update({ where: { id: 'ada' }, data });
+    await change({ totpSecret: null, totpEnabled: false });
+    const before = await stampOf(service);
+
+    await change({ totpSecret: 'totp-2' });
+    expect(await stampOf(service)).toBe(before);
+
+    await change({ totpEnabled: true });
+    expect(await stampOf(service)).not.toBe(before);
   });
 
   it('does not reveal the password hash', async () => {
     const { service } = await setup();
 
-    const stamp = service.stamp({
-      password: '$argon2id$v=19$m=19456,t=2,p=1$c2FsdA$aGFzaA',
-      totpSecret: null,
-    });
+    expect(await stampOf(service)).not.toMatch(/argon2id|hash-1/);
+  });
+});
 
-    expect(stamp).not.toContain('argon2id');
-    expect(stamp).not.toContain('aGFzaA');
+describe('McpAccountService.running', () => {
+  it('asks once for each person, a few at a time, however many connections there are', async () => {
+    const { prisma, service } = await setup();
+    const people = Array.from({ length: 40 }, (_, i) => `p${i}`);
+
+    for (const id of people) {
+      await prisma.user.create({
+        data: {
+          id,
+          email: `${id}@example.com`,
+          active: true,
+          roleIDs: ['can-login'],
+        },
+      });
+    }
+
+    const stamps = await Promise.all(
+      people.map(async id => (await service.eligibleUser(id))?.stamp)
+    );
+    const grants = people.flatMap((accountId, i) =>
+      [stamps[i], 'agreed with an old password'].map(stamp => ({
+        accountId,
+        stamp,
+        createdAt: new Date(),
+        expiresAt: new Date(Date.now() + 60_000),
+      }))
+    );
+
+    let open = 0;
+    let most = 0;
+    const eligibleUser = service.eligibleUser.bind(service);
+    const asked = vi
+      .spyOn(service, 'eligibleUser')
+      .mockImplementation(async id => {
+        most = Math.max(most, ++open);
+        await new Promise(resolve => setTimeout(resolve, 1));
+        open--;
+
+        return eligibleUser(id);
+      });
+
+    await expect(service.running(grants as never)).resolves.toEqual(
+      people.flatMap(() => [true, false])
+    );
+    expect(asked).toHaveBeenCalledTimes(40);
+    expect(most).toBeLessThanOrEqual(10);
   });
 });
 
 describe('McpAccountService.userForGrant', () => {
   it('accepts a grant the user agreed to with today‘s credentials', async () => {
     const { prisma, service } = await setup();
-    const user = await prisma.user.findUnique({ where: { id: 'ada' } });
-    await grantRow(prisma, service.stamp(user as never));
+    await grantRow(prisma, await stampOf(service));
 
     await expect(service.userForGrant('ada', 'grant-1')).resolves.toMatchObject(
       { user: { id: 'ada' } }
@@ -140,8 +213,7 @@ describe('McpAccountService.userForGrant', () => {
 
   it('refuses the grant once the password changed', async () => {
     const { prisma, service } = await setup();
-    const user = await prisma.user.findUnique({ where: { id: 'ada' } });
-    await grantRow(prisma, service.stamp(user as never));
+    await grantRow(prisma, await stampOf(service));
     await prisma.user.update({
       where: { id: 'ada' },
       data: { password: '$argon2id$v=19$hash-2' },
@@ -152,8 +224,7 @@ describe('McpAccountService.userForGrant', () => {
 
   it('refuses the grant once 2FA was reset', async () => {
     const { prisma, service } = await setup();
-    const user = await prisma.user.findUnique({ where: { id: 'ada' } });
-    await grantRow(prisma, service.stamp(user as never));
+    await grantRow(prisma, await stampOf(service));
     await prisma.user.update({
       where: { id: 'ada' },
       data: { totpSecret: null },
@@ -162,14 +233,58 @@ describe('McpAccountService.userForGrant', () => {
     await expect(service.userForGrant('ada', 'grant-1')).resolves.toBeNull();
   });
 
-  it.each([
-    ['of someone else', { accountId: 'eve' }],
-    ['that expired', { expiresAt: new Date(Date.now() - 1000) }],
-  ])('refuses a grant %s', async (_, overrides) => {
+  it('refuses a grant that expired', async () => {
     const { prisma, service } = await setup();
-    const user = await prisma.user.findUnique({ where: { id: 'ada' } });
-    await grantRow(prisma, service.stamp(user as never), overrides);
+    await grantRow(prisma, await stampOf(service), {
+      expiresAt: new Date(Date.now() - 1000),
+    });
 
+    await expect(service.userForGrant('ada', 'grant-1')).resolves.toBeNull();
+  });
+
+  it('refuses the grant of someone else who may connect', async () => {
+    const { prisma, service } = await setup();
+    await prisma.user.create({
+      data: {
+        id: 'eve',
+        email: 'eve@example.com',
+        active: true,
+        roleIDs: ['can-login'],
+        password: '$argon2id$v=19$hash-eve',
+        totpSecret: null,
+        totpEnabled: false,
+      },
+    });
+    const eve = await service.eligibleUser('eve');
+    assert.ok(eve);
+    await grantRow(prisma, eve.stamp, { accountId: 'eve' });
+
+    await expect(service.userForGrant('eve', 'grant-1')).resolves.toMatchObject(
+      { user: { id: 'eve' } }
+    );
+    await expect(service.userForGrant('ada', 'grant-1')).resolves.toBeNull();
+  });
+
+  it('ends the connection of We.Publish staff when their editor session would end', async () => {
+    const { prisma, service } = await setup();
+    await prisma.user.update({
+      where: { id: 'ada' },
+      data: { wepublishLoginSubject: 'staff-1' },
+    });
+    const hours = (count: number) =>
+      new Date(Date.now() - count * 60 * 60 * 1000);
+    const grant = await grantRow(prisma, await stampOf(service), {
+      createdAt: hours(11.9),
+    });
+
+    await expect(
+      service.userForGrant('ada', 'grant-1')
+    ).resolves.not.toBeNull();
+
+    await prisma.mcpOAuthArtifact.update({
+      where: { idHash: grant['idHash'] },
+      data: { createdAt: hours(12.1) },
+    });
     await expect(service.userForGrant('ada', 'grant-1')).resolves.toBeNull();
   });
 
@@ -200,6 +315,8 @@ describe('McpAccountService.session', () => {
       token: '',
       expiresAt,
       restricted: false,
+      impersonatedBy: null,
+      canImpersonate: false,
       user: { id: 'ada' },
       roles: [{ id: 'can-login' }],
     });

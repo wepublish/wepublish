@@ -429,6 +429,9 @@ catalogs:
     mapped-replacer:
       specifier: ^1.2.2
       version: 1.2.2
+    marked:
+      specifier: 15.0.12
+      version: 15.0.12
     multer:
       specifier: ^2.4.0
       version: 2.4.0
@@ -965,6 +968,9 @@ importers:
       mapped-replacer:
         specifier: 'catalog:'
         version: 1.2.2
+      marked:
+        specifier: 'catalog:'
+        version: 15.0.12
       multer:
         specifier: 'catalog:'
         version: 2.4.0
@@ -1792,6 +1798,9 @@ importers:
       mapped-replacer:
         specifier: 'catalog:'
         version: 1.2.2
+      marked:
+        specifier: 'catalog:'
+        version: 15.0.12
       nanoid:
         specifier: 'catalog:'
         version: 2.1.11

@@ -8,7 +8,8 @@ off. How far a connection goes is decided per client and per person, with
 reading only as the default of both: see [Access levels](#access-levels).
 
 - Code: `libs/mcp/api` (server, OAuth, GraphQL guard), editor pages in
-  `apps/editor/src/app/routes/mcpClients` and `apps/editor/src/app/mcpConsent.tsx`.
+  `apps/editor/src/app/routes/mcpClients`, `…/routes/mcpConnections` and
+  `apps/editor/src/app/mcpConsent.tsx`.
 - Transport: Streamable HTTP, stateless (`@modelcontextprotocol/server`), so any
   replica answers any request; no sticky sessions.
 - Authorization: an OAuth 2.1 server (`oidc-provider`) mounted under `/oauth`
@@ -19,16 +20,20 @@ reading only as the default of both: see [Access levels](#access-levels).
 | Level (`McpAccess`) | Scopes | What it may do |
 | --- | --- | --- |
 | `read` | `mcp:read` | Queries. The denylist applies. |
-| `write` | `+ mcp:write` | Mutations too. The denylist applies. |
-| `dangerous` | `+ mcp:dangerous` | Everything the person may do in GraphQL; the denylist does not apply. |
+| `write` | `+ mcp:write` | Content too: articles, pages, their templates, events, authors, tags, images, comments, polls, crowdfundings, navigation and newsletter drafts (they are sent in Mailchimp). |
+| `dangerous` | `+ mcp:dangerous` | `RISKY_FIELDS` too, which is everything about money, giving paid content away, accounts, deliveries, mass mails, settings and code: subscriptions, invoices, member plans, goodies and payments, paywalls, users, roles and consents, print issues and how somebody gets their mail, settings, the rating system, external apps, HTML blocks, banners and letter layouts, mails and letters to many people with their templates and audiences, subscription flows and periodic jobs. |
 
-**`write` is not a safe mode.** The denylist blocks only the most dangerous
-operations. What is left can still delete content and users, send mails or
-change invoices, and a text the AI reads (a comment, an article) can talk it
-into doing so.
+The denylist applies at every level.
 
-**`dangerous` can outlive the connection**: API keys, users and sessions
-created through it keep working after the client was revoked.
+**`write` is not a safe mode.** It can still delete or publish content, also take
+the paywall off a single article, and a text the AI reads (a comment, an
+article) can talk it into doing so.
+
+**`dangerous` can outlive the connection**: users created and roles changed
+through it stay after the client was revoked.
+
+Each level contains the ones below. A client that asks for `mcp:write` alone,
+or for no scope at all, is shown `mcp:read` as well, and its token names it.
 
 Three limits apply, the lowest wins:
 
@@ -40,34 +45,148 @@ Three limits apply, the lowest wins:
    level before *Allow* works. This is asked on every new connection; to change
    the level, connect again.
 
+A person has **one connection per client**: connecting the same client again
+ends the earlier one with its tokens, so a lower level really is lower. Two
+devices that should stay connected side by side need a client each.
+
+**Ending a connection**: everyone sees their own under *AI connections* in the
+editor (`/mcp-connections`) and can end them there. With
+`CAN_MANAGE_MCP_CLIENTS`, *Settings → MCP clients* lists the connections of
+everyone. Ending takes effect with the next request and is in the audit log.
+
+## Privacy mode
+
+Keeps data about people away from the AI application, at every level. It is on
+by default.
+
+| | |
+| --- | --- |
+| Not readable | Names, addresses, email addresses, birthdays, photos of users and guests (also by image ID or tag, and after the person or comment was deleted), notes and extra properties of users; the recipient of a gift code; guest names and the source of comments; the email address and the descriptions of an invoice; the note of a print issue; recipients, subjects and errors in the mail log; print and Mailchimp rows; who did something in the audit log, and to which record; the subscription CSV. Searching for people by name, text or email is gone too, or the AI could guess and confirm. For the same reason no account can be created and no comment given to another user. |
+| Still readable | IDs, the term, status, plan and amount of subscriptions and invoices, statistics, authors, and the text of articles, pages and comments, **including any name in them**. |
+
+Two settings decide, and the stricter one wins:
+
+1. **The client**: *Enforce privacy mode* is on when an admin creates a client
+   and can be changed in the list later (`updateMcpClient`). While it is on,
+   nobody can switch the privacy mode off. An admin who lifts it has to confirm
+   that private data may then leave the system.
+2. **The person**: the consent page always starts with the privacy mode on. If it
+   is not enforced, the person may switch it off for their own connection and
+   confirms the same.
+
+Enforcing it again applies to existing connections from their next request.
+Lifting it changes nothing for them: they stay private until the person connects
+again and switches it off.
+
+**Limits.** The privacy mode limits what the AI *reads*:
+
+- With `dangerous` it can still change or delete people's records by their ID.
+  It can put HTML code on the website, which then runs in visitors' browsers,
+  and write mail templates: their placeholders (`{{user_name}}`, the login link)
+  are filled in when the mail goes out, also inside the address of an image or a
+  link, which then tells them to that server.
+- A comment is readable with the ID of its author and its link. Whoever opens the
+  link sees the public name, and so whose ID it is. Comments that are not
+  approved are readable too, for moderation.
+- Names in neutral text stay: the file name or title of an image in the media
+  library, the name of an API token or of an invoice item.
+- Photos of people who were deleted before this version are not recognised.
+- What the person types into the chat themselves is not filtered.
+
+The lists are `PERSONAL_TYPES` and `PERSONAL_FIELDS` in
+`libs/mcp/api/src/lib/graphql/denylist.ts`. Two specs keep them complete:
+`privacy-surface.spec.ts` fails on **every** new field, argument, filter and
+mutation that the privacy mode would show, until somebody has looked at it, and
+`schema-filter.spec.ts` fails on names that look personal.
+
 ## Tools
 
-| Tool | Annotations | What it does |
-| --- | --- | --- |
-| `get_schema` | `readOnlyHint: true` | Query fields; with `types`, their details. Mutations only for a connection with `mcp:write`. No subscriptions, and denied fields only with `mcp:dangerous`. |
-| `graphql_query` | `readOnlyHint: true` | Runs exactly one `query`. Mutations, subscriptions and documents with several operations are refused before execution. |
-| `graphql_mutate` | `readOnlyHint: false`, `destructiveHint: true` | Only while writing is not switched off **and** with the `mcp:write` scope. Runs exactly one `mutation`. Each call is written to the audit log (user, operation name, time, success; never the payload). |
+The first four are made for the questions an editorial team asks all day, and
+for small models: few arguments, short answers, no GraphQL.
 
-**Audit log.** A mutation through `/mcp` leaves two entries: the usual one of
-the mutation itself (e.g. `updateArticle`, with its record), and
-`mcp:<operation name>` with entity `mcp`. Both carry the person, the session
-`mcp:<grant>` and the client's name in `tokenName`; the editor shows them as
-«<person> via MCP «<client>»». Reads are not logged, as in the editor.
+| Tool | Level | What it does |
+| --- | --- | --- |
+| `search` | read | Finds articles, pages, events, authors and tags by words, author, tag, date and status. Without words, the newest. Says how many there are. |
+| `fetch` | read | Reads one of them in full as Markdown, by its ID or a pasted link of the website or the editor. Blocks without text are lines such as `[[block 3: image – …]]`; what the teasers of a page show is in `metadata.teasers`. Long texts come in parts. |
+| `statistics` | read | Subscriptions, revenue (per currency) and articles in a time range, by month and plan, at most 36 months. |
+| `save_draft` | write | Creates an article or a page, or changes the title, lead, authors, single passages (`edits`) or the whole text, always as a draft. Never publishes. |
+| `get_schema` | read | `search` finds operations by words, also German and French ones, with the best match in full, `fields` shows their arguments and result types, `types` further types. Mutations only with `mcp:write`, no denied fields; if the better match is one this connection may not use, it is named with the reason. |
+| `graphql_query` | read | Runs exactly one `query`. |
+| `graphql_mutate` | write | Runs exactly one `mutation`. |
+
+Reading tools carry `readOnlyHint`, `graphql_mutate` also `destructiveHint`.
+`search` and `fetch` have the names, arguments and answers ChatGPT expects of a
+source for its company knowledge and deep research. Every tool answers with one JSON text; the first
+four also as `structuredContent`, with an `outputSchema`.
+
+The server's `instructions` are written for each connection: today's date, which
+tool for what, what the person may do, the level, the privacy mode and the links
+to the editor. Open WebUI passes them on to the model.
+
+- **Forgiving input.** Numbers and lists sent as text, empty values and `null` are
+  accepted; an unknown argument is refused with the names of the right ones. GraphQL takes the IDs of
+  `search` with their prefix, too (`article:…`).
+- **Reasons.** Asking for something that exists but is held back says why: the
+  privacy mode, the level, or never available.
+- **Links.** They start with `WEBSITE_URL`, which is optional: without it the
+  links are those of the API, and pasted links of any website are tried.
+- **Formatting.** `save_draft` keeps every block the Markdown cannot show. It
+  refuses a text that would lose one, and one that does not start from the newest
+  version (`revision`).
+
+**Audit log.** A mutation through `/mcp` leaves the entry
+`mcp:<names of the mutations that ran>` with entity `mcp`, and beside it the
+usual one of each mutation (e.g. `patchArticle`, with its record) if it needs a
+permission. What a reader may do too, such as `cancelUserSubscription` or
+`addUserComment`, leaves only the first. `save_draft` counts as the mutation it
+runs. Every entry carries the person, the session `mcp:<grant>`, the client's
+name in `tokenName`, the time and whether it worked; the editor shows them as
+«<person> via MCP «<client>»». A new connection is in the log as
+`mcp:connect:<level>` with the client ID, ending one as `endMcpConnection`. Never
+logged: the payload, reads (as in the editor), and calls refused before they
+ran, which are only in the server log.
 
 The tools never touch Prisma. They run GraphQL in-process against the API's
 own schema with the user's session, so the editor's permission checks apply
-unchanged, and the user's permissions are loaded fresh on every request.
-Limits: depth, complexity, timeout and response size (a cut answer says so).
+unchanged, and the user's permissions are loaded fresh on every request. They
+ask with the `preview` header, so `latest` is the draft for people with
+`CAN_PREVIEW`.
 
-**Denylist** (`libs/mcp/api/src/lib/graphql/denylist.ts`, lifted by
-`mcp:dangerous`): creating and changing users and roles, email changes, sessions and
-tokens, login codes and links, collaboration room keys and tickets, API/peering/app keys, 2FA secrets, password hashes, impersonation,
+Over GraphQL, an AI should edit articles and pages with `patchArticle` and
+`patchPage`: they keep everything that is left out, where `updateArticle` and
+`updatePage` empty it. `blockPatch` keeps single blocks by their position
+(`{ keep: 3 }`) and replaces others, `baseRevisionId` refuses the change if
+somebody saved in the meantime. For figures there are `subscriptionSummary` and
+`revenueSummary`, which count in the database and name no person. Slug, tags and the hidden, shared, paywall and like values are not
+part of a draft and change on the live site at once.
+
+**Limits** per operation: depth, complexity, timeout and response size (see the
+variables below), 20 fields at the top level, 2000 tokens and the same field
+name at most 200 times. At most 4
+operations run at once per person and 10 per process; more wait for up to
+`MCP_TIMEOUT_MS` and are then refused. An answer that is too long stays valid JSON:
+lists and then texts are shortened, and the field `truncated` says what is missing
+and how to go on. These limits on size do not apply to what the first four tools
+ask themselves. A Markdown text gets one second to be converted, an edit half a
+second to be found: a text made to take long is refused instead of stopping the
+API.
+
+**Logs.** One line per tool call, without what was asked or answered:
+`McpServer graphql_query ok client=mcp_… user=… ms=42 bytes=1830` (`ok`,
+`failed` or `refused`). `/oauth` logs server errors with the route and the name
+of the error.
+
+**Denylist** (`libs/mcp/api/src/lib/graphql/denylist.ts`), at every level:
+sessions and tokens, login codes and links, collaboration room keys and
+tickets, API/peering/app keys, passwords and 2FA secrets, impersonation,
 payment and third-party credentials (Mailchimp, Payrexx, Bexio, Stripe, …),
-and the MCP client and consent operations themselves. Denied types and fields
-are removed from the schema that `get_schema`, queries and mutations are
-checked against. A new field whose name looks like a credential, or a new
-operation that answers with a bare `String`, fails `schema-filter.spec.ts`
-until it is listed or explained.
+whose card is charged, mail and letter previews, file uploads, the paid AI
+chat, and the MCP clients, connections and consent themselves. `RISKY_FIELDS`
+are denied too, except with `mcp:dangerous`. Denied types, fields, arguments
+and input fields are removed from the schema that `get_schema`, queries and
+mutations are checked against. A new field whose name looks like a credential,
+or a new operation that answers with a bare `String`, fails
+`schema-filter.spec.ts` until it is listed or explained.
 
 ## Environment variables
 
@@ -76,20 +195,26 @@ until it is listed or explained.
 | `MCP_DISABLED` | `false` | Set to `true`, the MCP module is not loaded: `/mcp`, `/oauth/*` and the metadata do not exist. Any value but `false` or empty counts as `true`. |
 | `MCP_WRITE_ENABLED` | `true` | Whether connections on this instance may get more than `mcp:read`. Any value but `true` or empty switches writing off: `graphql_mutate` is missing, the execution layer refuses mutations, and `mcp:write` and `mcp:dangerous` are never granted and no longer count for existing connections. |
 | `HOST_URL` | — (without it MCP stays off) | Public URL of the API. Issuer is `HOST_URL/oauth`, resource (token audience) is `HOST_URL/mcp`. |
+| `WEBSITE_URL` | — | Public URL of the website, for links in answers. |
 | `EDITOR_URL` | — (without it MCP stays off) | Public URL of the editor; sign-in and consent happen at `EDITOR_URL/login/mcp/<id>`. |
 | `APP_SECRET_KEY` | — (required, ≥ 16 chars) | Derives the OAuth cookie keys and the credential stamp (HKDF). |
 | `MCP_ACCESS_TOKEN_TTL_SECONDS` | `3600` | Access token lifetime. |
 | `MCP_REFRESH_TOKEN_TTL_DAYS` | `30` | Refresh token **and** connection lifetime: after it the user signs in again, however often the token was refreshed. |
 | `MCP_MAX_DEPTH` | `10` | Maximum query depth. |
-| `MCP_MAX_COMPLEXITY` | `1000` | Maximum query complexity. |
-| `MCP_TIMEOUT_MS` | `15000` | Timeout per GraphQL operation. |
-| `MCP_MAX_RESPONSE_BYTES` | `100000` | Longer answers are cut, with a hint to ask for less. |
+| `MCP_MAX_COMPLEXITY` | `5000` | Maximum query complexity: a field costs 1, a list multiplies its fields by `take` (10 if not set). |
+| `MCP_TIMEOUT_MS` | `15000` | Timeout per GraphQL operation, and how long one waits for a free slot. |
+| `MCP_MAX_RESPONSE_BYTES` | `40000` | Longer answers are cut, with a hint to ask for less. |
 | `MCP_RATE_LIMIT_PER_MINUTE` | `120` | Requests to `/mcp` per user and minute. Also how many bad tokens one IP may send per minute before it gets `429`. |
-| `MCP_OAUTH_RATE_LIMIT_PER_MINUTE` | `30` | Requests to `/oauth/*` per IP and minute, without the token endpoints. |
+| `MCP_OAUTH_RATE_LIMIT_PER_MINUTE` | `30` | Requests to `/oauth/*` and `/.well-known/oauth-authorization-server/oauth` per IP and minute, without the token endpoints. |
 | `MCP_OAUTH_TOKEN_RATE_LIMIT_PER_MINUTE` | `600` | Requests to `/oauth/token` and `/oauth/token/revocation` per IP and minute. Higher, because a client such as Open WebUI refreshes the tokens of all its users from one IP. |
 | `MCP_ALLOWED_ORIGINS` | empty | Comma-separated browser origins allowed besides `HOST_URL`'s own. A request with any other `Origin` header gets 403; one without `Origin` (server to server, like Open WebUI) is fine. |
 
-Rate limits count per replica and, with `REDIS_URL`, across replicas.
+Rate limits count per replica and, with `REDIS_URL`, across replicas. A `429`
+says in `Retry-After` when to come back. If the database is away, `/mcp`
+answers `503` and not `401`, so clients keep their tokens.
+
+Expired codes, tokens and grants are deleted every hour, also while MCP is
+switched off.
 
 ## Public paths
 
@@ -112,26 +237,34 @@ to the session JWTs and is not part of this.
 - Authorization code with PKCE, `S256` only. No implicit, password or client
   credentials grant, no dynamic client registration, no CIMD.
 - Clients are created by admins (`CAN_MANAGE_MCP_CLIENTS`) in the editor under
-  *Settings → MCP clients*. The client secret is shown once and stored as an
-  argon2 hash; the redirect URI must match exactly (https, plain http only for
-  localhost, no `#`, no `*`). Token endpoint auth is `client_secret_basic`.
+  *Settings → MCP clients*. The client secret (256 random bits) is shown once and
+  stored as a SHA-256 hash. The redirect URI must match exactly (https, plain http only for
+  localhost, no `#`, no `*`); only the port of an http address on this computer may differ
+  (RFC 8252), since many desktop applications choose a free one each time. The client sends its secret in the header or the
+  body (`client_secret_basic`, `client_secret_post`).
 - Scopes: `mcp:read`, `mcp:write`, `mcp:dangerous`; see [Access levels](#access-levels).
 - Access tokens 1 h, refresh tokens 30 d and rotated on every use; a reused
   refresh token revokes the whole connection. Tokens, codes and handoff codes
   are stored only as SHA-256 hashes (they must be found by value).
 - Tokens are bound to this instance and to `HOST_URL/mcp` as audience.
-- `/oauth/token/revocation` revokes a client's own tokens.
-- A connection stops working when the user is deactivated, loses
-  `CAN_LOGIN_EDITOR`, changes their password or resets 2FA, when the client is
-  revoked, or after `MCP_REFRESH_TOKEN_TTL_DAYS`.
+- `/oauth/token/revocation` revokes a client's own tokens; revoking either one
+  ends the connection.
+- A connection ends for good when the user is deactivated, changes their
+  email address or password or has 2FA switched on or reset, when it is ended in the editor, when
+  the client is revoked, or after `MCP_REFRESH_TOKEN_TTL_DAYS`. For We.Publish
+  staff (accounts that sign in through We.Publish) it ends after 12 hours.
+  Without `CAN_LOGIN_EDITOR` it stops working until the user has it again.
 - Only users who may sign in to the editor (`CAN_LOGIN_EDITOR`) can connect.
 
 ### Sign-in and consent
 
 The authorize request ends at the editor (`/login/mcp/<id>`). The user signs in
-there as usual, and the consent page shows the client's name, the instance, the
-levels to choose from and their risks. *Allow* returns a one-time handoff code (60 s) to the
-API, which finishes the OAuth flow; *Deny* ends it with `access_denied`.
+there as usual, and the consent page shows the client's name, the host the
+browser returns to, the account, the levels to choose from and their risks, and the
+[privacy mode](#privacy-mode).
+*Allow* returns a one-time handoff code (60 s) to the API, which finishes the
+OAuth flow; *Deny* ends it with `access_denied`. Only the browser that started
+the sign-in can finish it.
 
 Signing in goes through a `LoginProvider` (`libs/mcp/api/src/lib/oauth/login-provider.ts`)
 that maps an interaction to a user ID. The one implementation is the editor
@@ -139,14 +272,70 @@ handoff. A future external identity provider must **never map an identity to
 a user by e-mail address**, only through an explicit link of
 (provider + subject) to a user.
 
-## Open WebUI
+## Applications
 
-1. In the editor, *Settings → MCP clients → Add client*. Name it, and enter the
-   redirect URI `<Open WebUI URL>/oauth/clients/mcp:<connection ID>/callback`,
-   e.g. `https://ai.example.com/oauth/clients/mcp:wepublish/callback`, where
-   the connection ID is the ID you will give the connection in Open WebUI.
-   Copy the client ID and secret; the secret is shown only once.
-2. In Open WebUI: *Settings → Integrations → Tools → Connectors → + → MCP*.
+The create form lists these and fills in name and redirect URI; after creating,
+it says where the values go. The list is
+`apps/editor/src/app/routes/mcpClients/applications.ts`, the steps are the
+`mcpClients.applications` texts. Redirect URIs and steps come from the vendors'
+docs and source code (December 2026). **None was tested against the live
+product**: connect once before you promise one to a customer.
+
+| Application | Redirect URI | Good to know |
+| --- | --- | --- |
+| We.Publish We.Assist | `https://chat.wepublish.cloud/oauth/clients/mcp:wepublish-<APP_NAME>/callback` | Our own Open WebUI. See [We.Assist](#weassist-and-open-webui). |
+| ChatGPT | `https://chatgpt.com/connector_platform_oauth_redirect` | Set up on the web only. Fixed because we return `iss`; without it ChatGPT uses one address per connection. OpenAI names Business, Enterprise and Edu; do not promise Plus or Pro. |
+| Claude (web, Desktop, mobile) | `https://claude.ai/api/mcp/auth_callback` | Sign-in settings cannot be edited later: remove the connector and add it again. |
+| Microsoft 365 Copilot | `https://teams.microsoft.com/api/platform/v1.0/oAuthRedirect` | PKCE must stay on in the Teams Developer Portal. |
+| Gemini Enterprise | `https://vertexaisearch.cloud.google.com/oauth-redirect` | *Enable PKCE Support* is off by default. The Business edition shows no such option: unknown. |
+| Perplexity | `https://www.perplexity.ai/rest/connections/oauth_callback` | Organizations on the enterprise subdomain: `https://enterprise.perplexity.ai/rest/connections/oauth_callback`. |
+| Open WebUI | `<Open WebUI URL>/oauth/clients/mcp:<connection ID>/callback` | |
+| n8n | `https://<host>/rest/oauth2-credential/callback` | n8n Cloud: `https://oauth.n8n.cloud/oauth2/callback`. Grant type *PKCE*. |
+| VS Code | `http://127.0.0.1:33418/` | With the slash. Remote windows use `https://vscode.dev/redirect` and need a client of their own. |
+| Cursor | `http://localhost:8787/callback` | Cursor on the web: `https://www.cursor.com/agents/mcp/oauth/callback`, a client of its own. |
+| Codex | `http://127.0.0.1/callback` | From 0.158.0. Add it with `codex mcp add`: an entry written by hand needs `callback_url` in `config.toml` too. |
+| Claude Code | `http://localhost/callback` | |
+
+Choosing an application of a US provider (`usProvider`) shows a notice with the
+provider's name and We.Assist as the European alternative. Open WebUI and n8n
+have none: people host them themselves, n8n comes from Germany, and where the
+data goes depends on the model behind them.
+
+A client has exactly one redirect URI; an application that needs two gets two
+clients. `localhost` and `127.0.0.1` are different addresses.
+
+Others that should work, entered by hand: LibreChat
+(`<URL>/api/mcp/<server name>/oauth/callback`), Devin
+(`https://api.devin.ai/mcp/oauth/callback`), Zed (`http://127.0.0.1/callback`),
+Gemini CLI (`http://localhost:7777/oauth/callback`, the same value as
+`oauth.redirectUri`).
+
+Not possible today: the Copilot Studio wizard (no PKCE with a fixed client),
+the Gemini app for private accounts, Notion and Zapier (no field for a client
+ID), AnythingLLM (no OAuth), Junie CLI (no field for a secret).
+
+Claude, ChatGPT and other hosted assistants call from their own servers, so the
+public paths above must be reachable from there, and all their users share those
+IPs: fetching the metadata counts against `MCP_OAUTH_RATE_LIMIT_PER_MINUTE`,
+refreshing tokens against `MCP_OAUTH_TOKEN_RATE_LIMIT_PER_MINUTE`, and calls
+with an expired token against `MCP_RATE_LIMIT_PER_MINUTE`. Claude and ChatGPT
+ask for the scopes in the `401` challenge, which therefore names all the
+instance offers. Open WebUI takes them from the metadata instead.
+
+## We.Assist and Open WebUI
+
+We.Assist is our Open WebUI at `https://chat.wepublish.cloud`. Each instance is
+one connection there, and its ID is always `wepublish-<APP_NAME>` in lower case
+(`wepublish-local` without `APP_NAME`); the editor shows it to copy. Two
+instances with the same `APP_NAME`, such as staging and production of one
+medium, share that ID, so only one of them can be connected at a time.
+
+1. In the editor, *Settings → MCP clients → Add client*. Choose *We.Publish
+   We.Assist*, or *Open WebUI* and replace the address and the connection ID,
+   e.g. `https://ai.example.com/oauth/clients/mcp:wepublish/callback`. The
+   connection ID is the ID you will give the connection in Open WebUI. Copy the
+   client ID and secret; the secret is shown only once.
+2. As an admin in Open WebUI (in We.Assist only We.Publish has these rights): *Settings → Integrations → Tools → Connectors → + → MCP*.
    - Type: **MCP (Streamable HTTP)**
    - URL: the MCP URL the editor shows (`HOST_URL/mcp`)
    - ID: the connection ID from step 1
@@ -156,22 +345,6 @@ a user by e-mail address**, only through an explicit link of
      Automatic.
 3. *Register Client*, save, then switch the tool on in a chat. Each user signs
    in with their own We.Publish account on first use.
-
-## Claude
-
-Untested against a live Claude, from Claude's connector docs (December 2026).
-
-- **claude.ai, Desktop, mobile:** add a custom connector with the MCP URL and,
-  under *Advanced settings*, the client ID and secret of a client whose
-  redirect URI is `https://claude.ai/api/mcp/auth_callback`. Claude calls from
-  Anthropic's servers, so the public paths above must be reachable from
-  there; all its users share Anthropic's IPs, which count against
-  `MCP_OAUTH_TOKEN_RATE_LIMIT_PER_MINUTE`.
-- **Claude Code:** `claude mcp add --transport http wepublish <MCP URL>
-  --client-id <id> --client-secret --callback-port 8080`, with a client whose
-  redirect URI is `http://localhost:8080/callback`.
-- Claude asks for the scopes in the `401` challenge, which therefore names all
-  the instance offers. Open WebUI takes them from the metadata instead.
 
 ## Not in scope
 

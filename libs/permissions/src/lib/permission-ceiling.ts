@@ -2,6 +2,8 @@ import { AllPermissions } from './permissions';
 
 export const GRANTS_PERMISSIONS_NOT_HELD = 'GRANTS_PERMISSIONS_NOT_HELD';
 export const HOLDS_PERMISSIONS_NOT_HELD = 'HOLDS_PERMISSIONS_NOT_HELD';
+export const SIGNED_IN_AS_SOMEONE_ELSE =
+  'This is not possible while signed in as someone else.';
 
 const KNOWN = new Set(AllPermissions.map(({ id }) => id));
 

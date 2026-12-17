@@ -1,11 +1,15 @@
 import { All, Controller, Get, Inject, Logger, Req, Res } from '@nestjs/common';
 import type { NodeRequest, NodeResponse } from '@nestjs/platform-node';
 import { Public } from '@wepublish/authentication/api';
-import { clientAddress } from '@wepublish/utils/api/client-address';
 import { McpConfig } from '../mcp.config';
-import { McpRateLimiter } from '../rate-limit/mcp-rate-limiter';
+import {
+  McpRateLimiter,
+  rateLimitAddress,
+  RETRY_AFTER_SECONDS,
+} from '../rate-limit/mcp-rate-limiter';
 import { MCP_CONFIG, McpOAuthService } from './mcp-oauth.service';
 
+const MAX_URL_LENGTH = 4096;
 const TOKEN_ENDPOINT = /^\/oauth\/token(?:[/?]|$)/i;
 
 /**
@@ -42,7 +46,12 @@ export class McpOAuthController {
   @Get('oauth/interaction/:uid/complete')
   async complete(@Req() req: NodeRequest, @Res() res: NodeResponse) {
     await this.run(req, res, () =>
-      this.oauth.completeInteraction(req, res, req.query ?? {})
+      this.oauth.completeInteraction(
+        req,
+        res,
+        String(req.params['uid']),
+        req.query ?? {}
+      )
     );
   }
 
@@ -67,7 +76,7 @@ export class McpOAuthController {
     res: NodeResponse,
     work: () => Promise<unknown>
   ) {
-    const address = clientAddress(req);
+    const address = rateLimitAddress(req);
     const allowed =
       TOKEN_ENDPOINT.test(req.originalUrl ?? req.url ?? '') ?
         this.limiter.allow(
@@ -80,7 +89,13 @@ export class McpOAuthController {
         );
 
     if (!(await allowed)) {
+      res.setHeader('retry-after', RETRY_AFTER_SECONDS);
+
       return plain(res, 429, 'Too many requests. Try again in a minute.');
+    }
+
+    if ((req.originalUrl ?? req.url ?? '').length > MAX_URL_LENGTH) {
+      return plain(res, 414, 'This request is too long.');
     }
 
     try {

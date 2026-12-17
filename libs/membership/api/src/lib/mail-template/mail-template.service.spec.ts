@@ -1,5 +1,5 @@
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
-import { MailContext } from '@wepublish/mail/api';
+import { MailContext, SAMPLE_JWT } from '@wepublish/mail/api';
 import {
   DocumentAttachmentRenderer,
   DOCX_MIME_TYPE,
@@ -691,6 +691,103 @@ describe('MailTemplateService', () => {
       expect(result.attachments).toEqual([
         { filename: 'Vertrag.pdf', pdf: Buffer.from('pdf').toString('base64') },
       ]);
+    });
+  });
+
+  describe('the login token', () => {
+    const user = {
+      id: 'reader-1',
+      firstName: 'Max',
+      name: 'Muster',
+      address: {
+        streetAddress: 'Bahnhofstrasse',
+        streetAddressNumber: '1',
+        zipCode: '3000',
+        city: 'Bern',
+        country: 'CH',
+      },
+    };
+    const prisma = {
+      subscription: { findUnique: vi.fn(async () => ({ id: 's1', user })) },
+      invoice: { findFirst: vi.fn(async () => null) },
+    };
+    const html = '<a href="https://example.com/login?jwt={{jwt}}">Login</a>';
+    const sampleLink = `<a href="https://example.com/login?jwt=${SAMPLE_JWT}">Login</a>`;
+
+    describe.each([
+      ['sample data', null],
+      ['a chosen subscription', 's1'],
+    ])('with %s', (_, subscriptionId) => {
+      it('is a sample in the mail preview and its attachments', async () => {
+        const jwtGenerator = vi.fn(async () => 'real-token');
+        const render = vi.fn(async () => []);
+
+        const result = await makeService(
+          prisma,
+          { jwtGenerator },
+          {},
+          undefined,
+          { render }
+        ).preview({
+          contextId: 'subscription',
+          subscriptionId,
+          subject: '{{jwt}}',
+          html,
+          text: '{{jwt}}',
+          attachmentIds: ['contract'],
+        });
+
+        expect(result.subject).toBe(SAMPLE_JWT);
+        expect(result.html).toBe(sampleLink);
+        expect(result.text).toBe(SAMPLE_JWT);
+        expect(render).toHaveBeenCalledWith(
+          ['contract'],
+          expect.objectContaining({ jwt: SAMPLE_JWT })
+        );
+        expect(jwtGenerator).not.toHaveBeenCalled();
+      });
+
+      it('is a sample in the letter preview', async () => {
+        const jwtGenerator = vi.fn(async () => 'real-token');
+        const renderLetter = vi.fn(async () => Buffer.from('%PDF-1.4'));
+
+        await makeService(
+          prisma,
+          { jwtGenerator },
+          { renderLetter, resolveLayout: vi.fn(async () => null) }
+        ).previewLetter({ contextId: 'subscription', subscriptionId, html });
+
+        expect(renderLetter).toHaveBeenCalledWith(
+          expect.objectContaining({
+            data: expect.objectContaining({ jwt: SAMPLE_JWT }),
+          })
+        );
+        expect(jwtGenerator).not.toHaveBeenCalled();
+      });
+
+      it('is the editor’s own in the test mail', async () => {
+        const jwtGenerator = vi.fn(async (id: string) => `jwt-for-${id}`);
+        const sendComposedContent = vi.fn(async () => undefined);
+
+        await makeService(prisma, {
+          jwtGenerator,
+          sendComposedContent,
+        }).sendTest({
+          contextId: 'subscription',
+          subscriptionId,
+          currentUserId: 'editor-1',
+          recipient: 'editor@example.com',
+          subject: 'Hi',
+          html,
+        });
+
+        expect(sendComposedContent).toHaveBeenCalledWith(
+          expect.objectContaining({
+            data: expect.objectContaining({ jwt: 'jwt-for-editor-1' }),
+          })
+        );
+        expect(jwtGenerator).toHaveBeenCalledTimes(1);
+      });
     });
   });
 

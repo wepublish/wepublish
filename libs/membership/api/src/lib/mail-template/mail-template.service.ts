@@ -21,6 +21,7 @@ import {
   flattenMailData,
   MailContext,
   MailTemplateContent,
+  SAMPLE_JWT,
   SAMPLE_PURL_DATA,
 } from '@wepublish/mail/api';
 import {
@@ -40,7 +41,6 @@ import {
   MailTemplateContextId,
   MAIL_TEMPLATE_CONTEXT_IDS,
   SAMPLE_GIFT_CODES,
-  SAMPLE_JWT,
   SAMPLE_LETTER_ADDRESS,
 } from './mail-template-data';
 import {
@@ -579,20 +579,15 @@ export class MailTemplateService {
 
   /**
    * Build the `{ user, optional, jwt, currentDate }` data for a context, from a real
-   * subscription or sample. The JWT is ALWAYS generated for the current editor
-   * (never the subscription's user) — a test mail must only ever contain a
-   * login token for the person triggering it.
+   * subscription or sample. The JWT is a sample unless one is handed in: only a
+   * test mail carries a real login token, and only for the person triggering it
+   * (never the subscription's user).
    */
   private async buildData(
     contextId: MailTemplateContextId,
     subscriptionId: string | null | undefined,
-    currentUserId: string | null | undefined
+    jwt: string = SAMPLE_JWT
   ) {
-    const jwt =
-      currentUserId ?
-        await this.mailContext.jwtGenerator(currentUserId)
-      : SAMPLE_JWT;
-
     if (!subscriptionId) {
       return { ...assembleSampleMailData(contextId), jwt, ...SAMPLE_PURL_DATA };
     }
@@ -648,18 +643,13 @@ export class MailTemplateService {
   async preview(input: {
     contextId: MailTemplateContextId;
     subscriptionId?: string | null;
-    currentUserId?: string | null;
     subject: string;
     html: string;
     text?: string | null;
     /** Attachments chosen in the editor, possibly not saved yet. */
     attachmentIds?: string[] | null;
   }): Promise<PreviewResult> {
-    const data = await this.buildData(
-      input.contextId,
-      input.subscriptionId,
-      input.currentUserId
-    );
+    const data = await this.buildData(input.contextId, input.subscriptionId);
     const composed = composeMail(this.toContent(input), data);
     // Not caught: a document that cannot be rendered fails the send too, so
     // the preview says why before anything goes out.
@@ -695,18 +685,13 @@ export class MailTemplateService {
   async previewLetter(input: {
     contextId: MailTemplateContextId;
     subscriptionId?: string | null;
-    currentUserId?: string | null;
     html: string;
     /** Stationery chosen in the editor, possibly not saved yet. */
     letterLayoutId?: string | null;
     /** Documents chosen in the editor, possibly not saved yet. */
     attachmentIds?: string[] | null;
   }): Promise<{ pdf: string }> {
-    const data = await this.buildData(
-      input.contextId,
-      input.subscriptionId,
-      input.currentUserId
-    );
+    const data = await this.buildData(input.contextId, input.subscriptionId);
 
     const pdf = await this.letterContext.renderLetter({
       template: {
@@ -759,7 +744,7 @@ export class MailTemplateService {
     const data = await this.buildData(
       input.contextId,
       input.subscriptionId,
-      input.currentUserId
+      await this.mailContext.jwtGenerator(input.currentUserId)
     );
 
     await this.mailContext.sendComposedContent({

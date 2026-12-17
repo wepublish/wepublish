@@ -38,7 +38,10 @@ export class NewsletterCampaignResolver {
   ) {}
 
   @Permissions(CanGetNewsletterCampaigns)
-  @Query(() => [NewsletterCampaign])
+  @Query(() => [NewsletterCampaign], {
+    description:
+      'The issues written in the editor, last changed first, at most 200. Archived ones only with includeArchived.',
+  })
   newsletterCampaigns(
     @Args('includeArchived', { defaultValue: false }) includeArchived: boolean
   ) {
@@ -60,7 +63,10 @@ export class NewsletterCampaignResolver {
   }
 
   @Permissions(CanGetNewsletterCampaigns)
-  @Query(() => NewsletterReport)
+  @Query(() => NewsletterReport, {
+    description:
+      'Checks the stored issue before sending: its size and missing parts. Not opens or clicks.',
+  })
   newsletterCampaignReport(@Args('id') id: string) {
     return this.campaigns.report(id);
   }
@@ -112,7 +118,10 @@ export class NewsletterCampaignResolver {
   }
 
   @Permissions(CanPublishNewsletterCampaign)
-  @Mutation(() => NewsletterPublishResult)
+  @Mutation(() => NewsletterPublishResult, {
+    description:
+      'Saves the stored issue as a draft in Mailchimp. Never sends it: that is done in Mailchimp.',
+  })
   publishNewsletterCampaign(@Args('id') id: string) {
     return this.campaigns.publish(id);
   }

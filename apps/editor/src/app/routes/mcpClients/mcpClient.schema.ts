@@ -1,4 +1,5 @@
 import { McpAccess } from '@wepublish/editor/api';
+import type { FormValues } from '@wepublish/form/editor';
 import { z } from 'zod/v4';
 
 const accessLevels = [
@@ -8,7 +9,7 @@ const accessLevels = [
 ] as const;
 
 export const mcpClientSchema = z.object({
-  name: z.string().min(1).meta({ label: 'mcpClients.panels.name' }),
+  name: z.string().trim().min(1).meta({ label: 'mcpClients.panels.name' }),
   redirectUri: z
     .url({
       protocol: /^https?$/,
@@ -23,4 +24,14 @@ export const mcpClientSchema = z.object({
     helperText: 'mcpClients.panels.maxAccessHelp',
     optionLabelPrefix: 'mcpClients.access.',
   }),
+  enforcePrivacyMode: z.boolean().default(true).meta({
+    label: 'mcpClients.privacy.enforce',
+    helperText: 'mcpClients.privacy.help',
+  }),
+  acceptsRisks: z
+    .boolean()
+    .refine(accepted => accepted, { error: 'mcpClients.risks.acceptFirst' })
+    .meta({ label: 'mcpClients.risks.accept' }),
 });
+
+export type McpClientFormValues = FormValues<typeof mcpClientSchema>;

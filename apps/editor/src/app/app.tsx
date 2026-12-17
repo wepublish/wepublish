@@ -56,6 +56,7 @@ import {
   Route,
   RouterProvider,
   Routes,
+  useLocation,
 } from 'react-router-dom';
 
 import { Base } from './base';
@@ -136,6 +137,7 @@ import { ApiTokenGenerateRoute } from './routes/apiTokens/apiTokenGenerateRoute'
 import { ApiTokenList } from './routes/apiTokens/apiTokenList';
 import { McpClientCreateRoute } from './routes/mcpClients/mcpClientCreateRoute';
 import { McpClientList } from './routes/mcpClients/mcpClientList';
+import { MyMcpConnections } from './routes/mcpConnections/myMcpConnections';
 import { TokenList } from './routes/tokens/tokenList';
 import { UserRoleList } from './routes/userRoles/userRoleList';
 import { UserCreateView } from './routes/users/userCreateView';
@@ -193,6 +195,7 @@ const Logout = () => {
   });
   const { session } = useContext(AuthContext);
   const authDispatch = useContext(AuthDispatchContext);
+  const { search } = useLocation();
 
   useEffect(() => {
     if (session) {
@@ -204,7 +207,7 @@ const Logout = () => {
 
   return (
     <Navigate
-      to="/login"
+      to={`/login${search}`}
       replace
     />
   );
@@ -1352,6 +1355,14 @@ function AppRoutes() {
             element={<ApiTokenGenerateRoute />}
           />
         </Route>
+        <Route
+          path="mcp-connections"
+          element={
+            <Base>
+              <MyMcpConnections />
+            </Base>
+          }
+        />
         <Route
           path="mcp-clients"
           element={

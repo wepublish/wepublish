@@ -1218,9 +1218,7 @@ exports[`ArticleService > should query articles on all revisions 2`] = `
       "AND": [
         {
           "id": {
-            "in": [
-              "12345",
-            ],
+            "in": [],
           },
         },
         {
@@ -1340,9 +1338,7 @@ exports[`ArticleService > should query articles on all revisions 3`] = `
       "AND": [
         {
           "id": {
-            "in": [
-              "12345",
-            ],
+            "in": [],
           },
         },
         {

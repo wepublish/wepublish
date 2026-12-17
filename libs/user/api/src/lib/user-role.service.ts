@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { Prisma, PrismaClient } from '@prisma/client';
 import {
   getMaxTake,
@@ -94,11 +94,19 @@ export class UserRoleService {
   }
 
   async deleteUserRole(id: string) {
-    const role = await this.prisma.userRole.delete({
-      where: {
-        id,
-      },
-    });
+    const role = await this.prisma.userRole
+      .delete({ where: { id, systemRole: false } })
+      .catch(async error => {
+        if (
+          await this.prisma.userRole.findFirst({
+            where: { id, systemRole: true },
+          })
+        ) {
+          throw new BadRequestException('A system role cannot be deleted.');
+        }
+
+        throw error;
+      });
     await this.sessionCache.invalidate();
 
     return role;

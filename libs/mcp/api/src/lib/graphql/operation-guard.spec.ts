@@ -11,7 +11,7 @@ const fullSchema = buildSchema(
   )
 );
 
-const limits = { maxDepth: 10, maxComplexity: 1000 };
+const limits = { maxDepth: 10, maxComplexity: 5000 };
 
 const filtered = {
   read: filterSchema(fullSchema, { writeEnabled: false }),
@@ -55,6 +55,39 @@ const refusal = (run: () => unknown) => {
 };
 
 describe('checkOperation', () => {
+  it.each([
+    [
+      'fragments that double',
+      `{ ...F0 } ${Array.from({ length: 60 }, (_, index) => `fragment F${index} on Query { ...F${index + 1} ...F${index + 1} }`).join(' ')} fragment F60 on Query { __typename }`,
+    ],
+    [
+      'fragments that double below a field',
+      `{ articles(take: 1) { nodes { ...F0 } } } ${Array.from({ length: 60 }, (_, index) => `fragment F${index} on Article { ...F${index + 1} ...F${index + 1} }`).join(' ')} fragment F60 on Article { id }`,
+    ],
+    [
+      'the same field again and again',
+      `{ articles(take: 1) { nodes { ${'id '.repeat(1900)} } } }`,
+    ],
+    [
+      'many aliases with fields that could conflict',
+      `{ ${'articles(take: 1) { nodes { id slug } } '.repeat(130)} }`,
+    ],
+  ])(
+    'is done with %s in a moment',
+    (_, source) => {
+      const started = performance.now();
+
+      try {
+        check(source);
+      } catch (error) {
+        expect(error).toBeInstanceOf(OperationRefused);
+      }
+
+      expect(performance.now() - started).toBeLessThan(5_000);
+    },
+    60_000
+  );
+
   it('passes a single query and names it', () => {
     expect(
       check('query Latest { articles(take: 5) { nodes { id } } }')
@@ -160,6 +193,187 @@ describe('checkOperation', () => {
     expect(refusal(() => check(source, { maxComplexity: 150 }))).toMatch(
       /complexity/
     );
+  });
+
+  it('says how the cost comes about', () => {
+    expect(
+      refusal(() =>
+        check('{ articles(take: 100) { nodes { id url } } }', {
+          maxComplexity: 150,
+        })
+      )
+    ).toMatch(/complexity is 202, the limit is 150.*multiplies.*smaller take/s);
+  });
+
+  it('says how much smaller', () => {
+    expect(
+      refusal(() =>
+        check('{ articles(take: 100) { nodes { id url } } }', {
+          maxComplexity: 50,
+        })
+      )
+    ).toMatch(/5 times smaller/);
+  });
+
+  it('weighs a chain of fragments without walking it twice', () => {
+    const levels = 60;
+    const chain = Array.from(
+      { length: levels },
+      (_, i) =>
+        `fragment f${i} on Query { ${i === levels - 1 ? 'me { id }' : `...f${i + 1} ...f${i + 1}`} }`
+    ).join(' ');
+    const started = performance.now();
+
+    expect(refusal(() => check(`{ ...f0 } ${chain}`))).toMatch(
+      /complexity|top level/
+    );
+    expect(performance.now() - started).toBeLessThan(10_000);
+  });
+
+  it('counts a fragment by the page size it is used under', () => {
+    const fragment = 'fragment F on PaginatedArticles { nodes { id } }';
+
+    expect(
+      refusal(() =>
+        check(
+          `{ a: articles(take: 1) { ...F } b: articles(take: 100) { ...F } } ${fragment}`,
+          { maxComplexity: 100 }
+        )
+      )
+    ).toMatch(/complexity is 105/);
+  });
+
+  it('refuses the same field over and over under other names', () => {
+    const repeat = (count: number) =>
+      `{ ${Array.from({ length: count }, (_, i) => `a${i}: me { id }`).join(' ')} }`;
+
+    expect(() => check(repeat(20))).not.toThrow();
+    expect(refusal(() => check(repeat(21)))).toMatch(
+      /21 fields at the top level.*20/
+    );
+    expect(
+      refusal(() =>
+        check(
+          `{ ...F ${repeat(15).slice(1, -1)} } fragment F on Query { b1: me { id } b2: me { id } b3: me { id } b4: me { id } b5: me { id } b6: me { id } }`
+        )
+      )
+    ).toMatch(/21 fields at the top level/);
+  });
+
+  it.each([
+    ['in one place', `{ me { ${'id '.repeat(1900)} } }`],
+    [
+      'spread over fragments',
+      `{ me { ${Array.from({ length: 10 }, (_, i) => `...F${i}`).join(' ')} } } ${Array.from(
+        { length: 10 },
+        (_, i) => `fragment F${i} on SensitiveDataUser { ${'id '.repeat(180)} }`
+      ).join(' ')}`,
+    ],
+  ])(
+    'refuses a field repeated so often that checking it blocks the API: %s',
+    (_, source) => {
+      const started = performance.now();
+
+      expect(refusal(() => check(source))).toMatch(/"id" .*200 times/);
+      expect(performance.now() - started).toBeLessThan(1_000);
+    }
+  );
+
+  it('refuses a document too long to check, and says what to do instead', () => {
+    expect(refusal(() => check(`{ me { ${'id '.repeat(2000)} } }`))).toMatch(
+      /2000 tokens.*variables/s
+    );
+  });
+
+  it.each([
+    [
+      'a value',
+      '{ invoices(sort: DueAt) { totalCount } }',
+      {},
+      'InvoiceSort has: CreatedAt, ModifiedAt, PaidAt.',
+    ],
+    [
+      'a value in the variables',
+      'query ($sort: InvoiceSort) { invoices(sort: $sort) { totalCount } }',
+      { sort: 'DueAt' },
+      'InvoiceSort has: CreatedAt, ModifiedAt, PaidAt.',
+    ],
+    [
+      'a field of a filter',
+      '{ discountCodes(filter: { code: "x" }) { totalCount } }',
+      {},
+      'DiscountCodeFilter has: from, memberPlans, to.',
+    ],
+    [
+      'a field',
+      '{ memberPlans { nodes { availablePaymentMethods { price } } } }',
+      {},
+      'AvailablePaymentMethod has: forceAutoRenewal, ',
+    ],
+  ])(
+    'names what there is instead of %s that does not exist',
+    (_, source, variables, names) => {
+      expect(refusal(() => check(source, { variables }))).toContain(names);
+    }
+  );
+
+  it('names the same type once, and not all of the API', () => {
+    const message = refusal(() =>
+      check('{ nothing invoices { nodes { one two three } } }')
+    );
+
+    expect(message.match(/Invoice has:/g)).toHaveLength(1);
+    expect(message).not.toContain('Query has:');
+    expect(message).toContain('get_schema');
+  });
+
+  it('holds variables to what the connection may send', () => {
+    const source =
+      'mutation ($blocks: [BlockContentInput!]) { patchArticle(id: "1", blocks: $blocks) { id } }';
+    const send = (blocks: unknown[]) =>
+      check(source, {
+        kind: 'mutation',
+        writeEnabled: true,
+        variables: { blocks },
+      });
+
+    expect(() => send([{ title: { title: 'Hello' } }])).not.toThrow();
+    expect(refusal(() => send([{ html: { html: '<script>' } }]))).toContain(
+      '"html" is not defined by type "BlockContentInput"'
+    );
+  });
+
+  it.each(['query', 'mutation'] as const)(
+    'stops at the first wrong values of a long list in a %s and answers briefly',
+    kind => {
+      const started = performance.now();
+      const message = refusal(() =>
+        check(
+          kind === 'query' ?
+            'query($list: [String!]) { articles(filter: { tags: $list }, take: 1) { totalCount } }'
+          : 'mutation($list: [String!]!) { createTag(tag: $list, type: Article) { id } }',
+          {
+            kind: kind as 'query',
+            writeEnabled: true,
+            variables: { list: Array.from({ length: 10_000 }, (_, i) => i) },
+          }
+        )
+      );
+
+      expect(performance.now() - started).toBeLessThan(2_000);
+      expect(message.length).toBeLessThan(10_000);
+    }
+  );
+
+  it('does not repeat a long wrong value in its answer', () => {
+    const message = refusal(() =>
+      check('query($take: Int) { articles(take: $take) { totalCount } }', {
+        variables: { take: 'x'.repeat(100_000) },
+      })
+    );
+
+    expect(message).toContain('$take');
+    expect(message.length).toBeLessThan(2_000);
   });
 
   it('reads take from the variables', () => {

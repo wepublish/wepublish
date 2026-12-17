@@ -1,7 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { McpAccess, McpClient, PrismaClient } from '@prisma/client';
-import { hash, verify } from '@node-rs/argon2';
-import { randomBytes } from 'node:crypto';
+import { verify } from '@node-rs/argon2';
+import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { sha256 } from '../oauth/oauth-adapter';
 
 export class InvalidRedirectUriError extends Error {
   constructor(reason: string) {
@@ -11,11 +12,24 @@ export class InvalidRedirectUriError extends Error {
 
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
 
-/** Hashed like API keys: argon2id with the library's defaults. */
-export const hashClientSecret = (secret: string) => hash(secret);
+export const isLoopbackHttp = (value: string) => {
+  const url = URL.parse(value);
 
-export const verifyClientSecret = (secretHash: string, secret: string) =>
-  verify(secretHash, secret).catch(() => false);
+  return url?.protocol === 'http:' && LOOPBACK.has(url.hostname);
+};
+
+const hashClientSecret = (secret: string) => `sha256:${sha256(secret)}`;
+
+export async function verifyClientSecret(secretHash: string, secret: string) {
+  if (secretHash.startsWith('$argon2')) {
+    return verify(secretHash, secret).catch(() => false);
+  }
+
+  const stored = Buffer.from(secretHash);
+  const given = Buffer.from(hashClientSecret(secret));
+
+  return stored.length === given.length && timingSafeEqual(stored, given);
+}
 
 function assertRedirectUri(value: string) {
   let url: URL;
@@ -34,11 +48,7 @@ function assertRedirectUri(value: string) {
     throw new InvalidRedirectUriError('wildcards are not allowed');
   }
 
-  const secure =
-    url.protocol === 'https:' ||
-    (url.protocol === 'http:' && LOOPBACK.has(url.hostname));
-
-  if (!secure) {
+  if (url.protocol !== 'https:' && !isLoopbackHttp(value)) {
     throw new InvalidRedirectUriError(
       'must use https (plain http only for localhost)'
     );
@@ -55,7 +65,13 @@ export class McpClientService {
       name,
       redirectUri,
       maxAccess,
-    }: { name: string; redirectUri: string; maxAccess: McpAccess },
+      enforcePrivacyMode,
+    }: {
+      name: string;
+      redirectUri: string;
+      maxAccess: McpAccess;
+      enforcePrivacyMode: boolean;
+    },
     createdById: string
   ): Promise<{ client: McpClient; secret: string }> {
     const uri = redirectUri.trim();
@@ -66,9 +82,10 @@ export class McpClientService {
       data: {
         name: name.trim(),
         clientId: `mcp_${randomBytes(16).toString('base64url')}`,
-        secretHash: await hashClientSecret(secret),
+        secretHash: hashClientSecret(secret),
         redirectUri: uri,
         maxAccess,
+        enforcePrivacyMode,
         createdById,
       },
     });
@@ -78,6 +95,28 @@ export class McpClientService {
 
   async list(): Promise<McpClient[]> {
     return this.prisma.mcpClient.findMany({ orderBy: { createdAt: 'desc' } });
+  }
+
+  async update(
+    id: string,
+    data: { enforcePrivacyMode: boolean }
+  ): Promise<McpClient> {
+    const client = await this.prisma.mcpClient
+      .update({ where: { id, revokedAt: null }, data })
+      .catch(error => {
+        throw error?.code === 'P2025' ?
+            new NotFoundException(`MCP client with id ${id} not found`)
+          : error;
+      });
+
+    if (client.enforcePrivacyMode) {
+      await this.prisma.mcpOAuthArtifact.updateMany({
+        where: { clientId: client.clientId, privacyMode: false },
+        data: { privacyMode: true },
+      });
+    }
+
+    return client;
   }
 
   /** Stops the client at once: its grants and tokens are deleted, not just left to expire. */

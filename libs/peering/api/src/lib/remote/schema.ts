@@ -19,6 +19,7 @@ export type Scalars = {
   GraphQLSettingValueType: { input: unknown; output: unknown; }
   /** The `JSONObject` scalar type represents JSON objects as specified by [ECMA-404](http://www.ecma-international.org/publications/files/ECMA-ST/ECMA-404.pdf). */
   JSONObject: { input: unknown; output: unknown; }
+  /** A Tiptap (ProseMirror) JSON document, not HTML or Markdown, e.g. {"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Hello"}]}]} */
   RichText: { input: RichtextJSONDocument; output: RichtextJSONDocument; }
   Slug: { input: string; output: string; }
   /** The `Upload` scalar type represents a file upload. */
@@ -169,26 +170,42 @@ export enum ApiTokenStatus {
 export type Article = HasOptionalPaywall & HasOptionalPeerLc & {
   __typename?: 'Article';
   createdAt: Scalars['DateTime']['output'];
+  /** Hides the comment section on the website, existing comments included. */
   disableComments: Scalars['Boolean']['output'];
+  /** The newest revision that is neither published, scheduled nor archived, so the changes that are not live yet. Null if there are none. Does not depend on preview. */
   draft?: Maybe<ArticleRevision>;
+  /** Left out of article lists and the sitemap; the URL still works. */
   hidden: Scalars['Boolean']['output'];
   id: Scalars['String']['output'];
+  /** The newest revision this request may see. With preview (permission CAN_PREVIEW and the `preview` request header): the draft, else the pending, else the published one. Without preview never the draft: the published one, else the pending one if the setting showPendingWhenNotPublished is on, else it is empty or an error; use draft or pending there. */
   latest: ArticleRevision;
+  /** Counter behind likeArticle and dislikeArticle. */
   likes: Scalars['Int']['output'];
+  /** Last change of any kind, also a saved draft or a like. */
   modifiedAt: Scalars['DateTime']['output'];
   paywall?: Maybe<Paywall>;
+  /** null: free for everyone. */
   paywallId?: Maybe<Scalars['String']['output']>;
   peer?: Maybe<Peer>;
+  /** Id of the original at the peer, for imported articles. */
   peerArticleId?: Maybe<Scalars['String']['output']>;
+  /** The peer it comes from; null for own content. */
   peerId?: Maybe<Scalars['String']['output']>;
+  /** The newest revision that is scheduled to go live in the future. Null if none is scheduled. Does not depend on preview. */
   pending?: Maybe<ArticleRevision>;
+  /** Shows the newest draft on the website, to users with the permission CAN_PREVIEW only. */
   previewUrl: Scalars['String']['output'];
+  /** The revision that is live, the one readers see. Null if the article is not published. */
   published?: Maybe<ArticleRevision>;
+  /** First publication, in the future if scheduled. Stays when a newer revision goes live; null if not published. */
   publishedAt?: Maybe<Scalars['DateTime']['output']>;
+  /** Offered to peers for import. */
   shared: Scalars['Boolean']['output'];
+  /** Last part of the URL, in lower case. Duplicates are not refused. */
   slug?: Maybe<Scalars['String']['output']>;
   tags: Array<Tag>;
   trackingPixels: Array<TrackingPixel>;
+  /** Also filled in when it is not published. */
   url: Scalars['String']['output'];
 };
 
@@ -203,23 +220,40 @@ export type ArticleCreatedAction = BaseAction & HasArticleLc & {
 export type ArticleFilter = {
   /** Only include articles that have every one of these tags */
   allTagsIn?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** Author ids; matches articles by any of them. */
   authors?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** Full-text search in what was published: title, pre-title, lead and text. All words have to be there; or between words finds any of them, quotation marks find the exact words. */
   body?: InputMaybe<Scalars['String']['input']>;
+  /** true: has a draft. false does not mean without one. Combined by OR with published and pending. */
   draft?: InputMaybe<Scalars['Boolean']['input']>;
+  /** true leaves out the articles with hideAuthor. */
   excludeHideAuthor?: InputMaybe<Scalars['Boolean']['input']>;
   excludeIds?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** An empty list finds nothing. */
   ids?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** Hidden articles are left out unless this is true. */
   includeHidden?: InputMaybe<Scalars['Boolean']['input']>;
+  /** Part of the lead. Searches the same revisions as title. */
   lead?: InputMaybe<Scalars['String']['input']>;
+  /** Only articles imported from this peer. */
   peerId?: InputMaybe<Scalars['String']['input']>;
+  /** true: scheduled. false does not mean nothing is scheduled. Combined by OR with draft and published. */
   pending?: InputMaybe<Scalars['Boolean']['input']>;
+  /** Part of the pre-title. Searches the same revisions as title. */
   preTitle?: InputMaybe<Scalars['String']['input']>;
+  /** A condition on publishedAt; only its comparison sets the direction. */
   publicationDateFrom?: InputMaybe<DateFilter>;
+  /** A second condition on publishedAt; both must hold. */
   publicationDateTo?: InputMaybe<DateFilter>;
+  /** true: live now. false: only scheduled ones, not those never published. OR with draft and pending. */
   published?: InputMaybe<Scalars['Boolean']['input']>;
+  /** Whether it is offered to peers for import. */
   shared?: InputMaybe<Scalars['Boolean']['input']>;
+  /** Tag ids; matches articles with any of them. */
   tags?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** Tag ids; leaves out articles with any of them. */
   tagsNotIn?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** Part of the title, case-insensitive. Also matches old revisions unless published, draft or pending is true. */
   title?: InputMaybe<Scalars['String']['input']>;
 };
 
@@ -236,29 +270,43 @@ export type ArticleNavigationLink = BaseNavigationLink & HasArticle & {
 
 export type ArticleRevision = HasBlockContent & HasOptionalUserLc & {
   __typename?: 'ArticleRevision';
+  /** Set when an unpublished draft was replaced or the revision was taken offline. */
   archivedAt?: Maybe<Scalars['DateTime']['output']>;
   authors: Array<ArticleRevisionAuthor>;
   blocks: Array<BlockContent>;
   /** When the set of displayed blocks changes next, so caches can expire in time. Null while no block is timed. */
   blocksChangeAt?: Maybe<Scalars['DateTime']['output']>;
+  /** A mark for breaking news; the standard website does not show it. */
   breaking: Scalars['Boolean']['output'];
+  /** Only for articles that first appeared elsewhere: the address of the original, for search engines. */
   canonicalUrl?: Maybe<Scalars['String']['output']>;
   createdAt: Scalars['DateTime']['output'];
+  /** Hides the authors in teasers; the article page still shows them. */
   hideAuthor: Scalars['Boolean']['output'];
   id: Scalars['String']['output'];
   image?: Maybe<Image>;
+  /** For teasers and sharing. The article page shows only blocks. */
   imageID?: Maybe<Scalars['String']['output']>;
+  /** For teasers, lists and SEO. The article page shows only blocks. */
   lead?: Maybe<Scalars['String']['output']>;
+  /** Shown above the title in teasers. If empty, the main tag is shown there. */
   preTitle?: Maybe<Scalars['String']['output']>;
   properties: Array<Property>;
+  /** When this revision went or goes live; null for a draft. */
   publishedAt?: Maybe<Scalars['DateTime']['output']>;
+  /** Description for search engines. If empty, lead is used. */
   seoDescription?: Maybe<Scalars['String']['output']>;
+  /** Title for search engines. If empty, title is used. */
   seoTitle?: Maybe<Scalars['String']['output']>;
   socialMediaAuthors: Array<Author>;
+  /** Text when shared. If empty, seoDescription and then lead are used. */
   socialMediaDescription?: Maybe<Scalars['String']['output']>;
   socialMediaImage?: Maybe<Image>;
+  /** Image when shared. If empty, the image of the article is used. */
   socialMediaImageID?: Maybe<Scalars['String']['output']>;
+  /** Title when shared. If empty, seoTitle and then title are used. */
   socialMediaTitle?: Maybe<Scalars['String']['output']>;
+  /** For teasers, lists and SEO. The article page shows the title block in blocks instead. */
   title?: Maybe<Scalars['String']['output']>;
   user?: Maybe<User>;
   userId?: Maybe<Scalars['String']['output']>;
@@ -272,21 +320,26 @@ export type ArticleRevisionBlocksArgs = {
 export type ArticleRevisionAuthor = {
   __typename?: 'ArticleRevisionAuthor';
   author: Author;
+  /** What the person did here, for example photos; shown in brackets after the name. */
   role?: Maybe<Scalars['String']['output']>;
 };
 
 export type ArticleRevisionAuthorInput = {
   authorId: Scalars['String']['input'];
+  /** What the person did here, for example photos; shown in brackets after the name. */
   role?: InputMaybe<Scalars['String']['input']>;
 };
 
 export type ArticleRevisionFilter = {
+  /** Who created the revision. */
   userId?: InputMaybe<Scalars['String']['input']>;
 };
 
 export enum ArticleSort {
   CreatedAt = 'CreatedAt',
+  /** Last change of any kind, also a saved draft or a like. */
   ModifiedAt = 'ModifiedAt',
+  /** Those without a date come first when descending, last when ascending. */
   PublishedAt = 'PublishedAt'
 }
 
@@ -328,49 +381,80 @@ export type ArticleTemplateFilter = {
 export type ArticleTemplateMetadata = {
   __typename?: 'ArticleTemplateMetadata';
   authors: Array<ArticleRevisionAuthor>;
+  /** A mark for breaking news; the standard website does not show it. */
   breaking: Scalars['Boolean']['output'];
+  /** Only for articles that first appeared elsewhere: the address of the original, for search engines. */
   canonicalUrl?: Maybe<Scalars['String']['output']>;
+  /** Hides the comment section on the website, existing comments included. */
   disableComments: Scalars['Boolean']['output'];
+  /** Left out of article lists and the sitemap; the URL still works. */
   hidden: Scalars['Boolean']['output'];
+  /** Hides the authors in teasers; the article page still shows them. */
   hideAuthor: Scalars['Boolean']['output'];
   image?: Maybe<Image>;
+  /** For teasers and sharing. The article page shows only blocks. */
   imageID?: Maybe<Scalars['String']['output']>;
+  /** For teasers, lists and SEO. The article page shows only blocks. */
   lead?: Maybe<Scalars['String']['output']>;
   paywallId?: Maybe<Scalars['String']['output']>;
+  /** Shown above the title in teasers. If empty, the main tag is shown there. */
   preTitle?: Maybe<Scalars['String']['output']>;
   properties: Array<Property>;
+  /** Description for search engines. If empty, lead is used. */
   seoDescription?: Maybe<Scalars['String']['output']>;
+  /** Title for search engines. If empty, title is used. */
   seoTitle?: Maybe<Scalars['String']['output']>;
+  /** Offered to peers for import. */
   shared: Scalars['Boolean']['output'];
   socialMediaAuthors: Array<Author>;
+  /** Text when shared. If empty, seoDescription and then lead are used. */
   socialMediaDescription?: Maybe<Scalars['String']['output']>;
   socialMediaImage?: Maybe<Image>;
+  /** Image when shared. If empty, the image of the article is used. */
   socialMediaImageID?: Maybe<Scalars['String']['output']>;
+  /** Title when shared. If empty, seoTitle and then title are used. */
   socialMediaTitle?: Maybe<Scalars['String']['output']>;
   tags: Array<Tag>;
+  /** For teasers, lists and SEO. The article page shows the title block in blocks instead. */
   title?: Maybe<Scalars['String']['output']>;
 };
 
 export type ArticleTemplateMetadataInput = {
   authors: Array<ArticleRevisionAuthorInput>;
+  /** A mark for breaking news; the standard website does not show it. */
   breaking: Scalars['Boolean']['input'];
+  /** Only for articles that first appeared elsewhere: the address of the original, for search engines. */
   canonicalUrl?: InputMaybe<Scalars['String']['input']>;
+  /** Hides the comment section on the website, existing comments included. */
   disableComments: Scalars['Boolean']['input'];
+  /** Left out of article lists and the sitemap; the URL still works. */
   hidden: Scalars['Boolean']['input'];
+  /** Hides the authors in teasers; the article page still shows them. */
   hideAuthor: Scalars['Boolean']['input'];
+  /** For teasers and sharing. The article page shows only blocks. */
   imageID?: InputMaybe<Scalars['String']['input']>;
+  /** For teasers, lists and SEO. The article page shows only blocks. */
   lead?: InputMaybe<Scalars['String']['input']>;
+  /** null: free for everyone. */
   paywallId?: InputMaybe<Scalars['String']['input']>;
+  /** Shown above the title in teasers. If empty, the main tag is shown there. */
   preTitle?: InputMaybe<Scalars['String']['input']>;
   properties: Array<PropertyInput>;
+  /** Description for search engines. If empty, lead is used. */
   seoDescription?: InputMaybe<Scalars['String']['input']>;
+  /** Title for search engines. If empty, title is used. */
   seoTitle?: InputMaybe<Scalars['String']['input']>;
+  /** Offered to peers for import. */
   shared: Scalars['Boolean']['input'];
   socialMediaAuthorIds: Array<Scalars['String']['input']>;
+  /** Text when shared. If empty, seoDescription and then lead are used. */
   socialMediaDescription?: InputMaybe<Scalars['String']['input']>;
+  /** Image when shared. If empty, the image of the article is used. */
   socialMediaImageID?: InputMaybe<Scalars['String']['input']>;
+  /** Title when shared. If empty, seoTitle and then title are used. */
   socialMediaTitle?: InputMaybe<Scalars['String']['input']>;
   tagIds: Array<Scalars['String']['input']>;
+  /** For teasers, lists and SEO. The article page shows the title block in blocks instead. */
   title?: InputMaybe<Scalars['String']['input']>;
 };
 
@@ -422,6 +506,7 @@ export type AuditLog = {
   /** Who edited the record along with the actor in a collaborative form since its last save, as the editor named them. */
   coEditors: Array<Scalars['String']['output']>;
   createdAt: Scalars['DateTime']['output'];
+  /** The mutation name without its first word, e.g. Article for updateArticle. */
   entity?: Maybe<Scalars['String']['output']>;
   errorMessage?: Maybe<Scalars['String']['output']>;
   id: Scalars['String']['output'];
@@ -430,37 +515,51 @@ export type AuditLog = {
   recordId?: Maybe<Scalars['String']['output']>;
   sessionId?: Maybe<Scalars['String']['output']>;
   success: Scalars['Boolean']['output'];
+  /** If actorType is token: the API token. If it is user: the AI application that did it for the person. Null: the person did it themselves. */
   tokenName?: Maybe<Scalars['String']['output']>;
   userEmail?: Maybe<Scalars['String']['output']>;
   userId?: Maybe<Scalars['String']['output']>;
 };
 
+/** Derived from the first word of the mutation name. */
 export enum AuditLogAction {
+  /** Also add, upload, import, duplicate, register. */
   Create = 'create',
+  /** Also remove, discard, revoke. */
   Delete = 'delete',
+  /** Any other first word, for example send. */
   Other = 'other',
+  /** Also patch, publish, unpublish, approve, reject, cancel. */
   Update = 'update'
 }
 
 export enum AuditLogActorType {
+  /** An API token; userId is the person who made it. */
   Token = 'token',
+  /** A person, also through an AI assistant. */
   User = 'user'
 }
 
 export type AuditLogFilter = {
+  /** Any of these. */
   actions?: InputMaybe<Array<AuditLogAction>>;
   actorType?: InputMaybe<AuditLogActorType>;
+  /** Exact and case-sensitive, e.g. Article, as in the entries. */
   entity?: InputMaybe<Scalars['String']['input']>;
+  /** At or after this time. */
   from?: InputMaybe<Scalars['DateTime']['input']>;
   /** Only entries where the actor was impersonating another user. */
   impersonatedOnly?: InputMaybe<Scalars['Boolean']['input']>;
+  /** Part of the mutation name, case-insensitive. */
   mutation?: InputMaybe<Scalars['String']['input']>;
   recordId?: InputMaybe<Scalars['String']['input']>;
   /** Case insensitive search across mutation, entity, record id, user email and token name. */
   search?: InputMaybe<Scalars['String']['input']>;
   sessionId?: InputMaybe<Scalars['String']['input']>;
   success?: InputMaybe<Scalars['Boolean']['input']>;
+  /** At or before this time. */
   to?: InputMaybe<Scalars['DateTime']['input']>;
+  /** Part of the address, case-insensitive. */
   userEmail?: InputMaybe<Scalars['String']['input']>;
   userId?: InputMaybe<Scalars['String']['input']>;
 };
@@ -473,8 +572,11 @@ export type Author = HasImage & HasOptionalPeerLc & {
   __typename?: 'Author';
   bio?: Maybe<Scalars['RichText']['output']>;
   createdAt: Scalars['DateTime']['output'];
+  /** Not shown on the page of an article. */
   hideOnArticle: Scalars['Boolean']['output'];
+  /** Not shown in the list of authors on the website. */
   hideOnTeam: Scalars['Boolean']['output'];
+  /** Not shown in article teasers. */
   hideOnTeaser: Scalars['Boolean']['output'];
   id: Scalars['String']['output'];
   image?: Maybe<Image>;
@@ -484,6 +586,7 @@ export type Author = HasImage & HasOptionalPeerLc & {
   modifiedAt: Scalars['DateTime']['output'];
   name: Scalars['String']['output'];
   peer?: Maybe<Peer>;
+  /** The peer it comes from; null for own content. */
   peerId?: Maybe<Scalars['String']['output']>;
   slug: Scalars['Slug']['output'];
   tags: Array<Tag>;
@@ -500,7 +603,9 @@ export type AuthorCreatedAction = BaseAction & HasAuthor & {
 
 export type AuthorFilter = {
   hideOnTeam?: InputMaybe<Scalars['Boolean']['input']>;
+  /** Part of the name, case-insensitive. */
   name?: InputMaybe<Scalars['String']['input']>;
+  /** Matches authors with any of these tags. */
   tagIds?: InputMaybe<Array<Scalars['String']['input']>>;
 };
 
@@ -524,6 +629,7 @@ export enum AuthorSort {
 
 export type AvailablePaymentMethod = {
   __typename?: 'AvailablePaymentMethod';
+  /** true: only together with autoRenew. */
   forceAutoRenewal: Scalars['Boolean']['output'];
   paymentMethodIDs: Array<Scalars['String']['output']>;
   paymentMethods: Array<PaymentMethod>;
@@ -531,6 +637,7 @@ export type AvailablePaymentMethod = {
 };
 
 export type AvailablePaymentMethodInput = {
+  /** true: only together with autoRenew. */
   forceAutoRenewal: Scalars['Boolean']['input'];
   paymentMethodIDs: Array<Scalars['String']['input']>;
   paymentPeriodicities: Array<PaymentPeriodicity>;
@@ -626,11 +733,14 @@ export type BaseToken = {
 };
 
 export type BaseUser = {
+  /** false: cannot log in. createUser always sets true. */
   active: Scalars['Boolean']['output'];
   firstName?: Maybe<Scalars['String']['output']>;
+  /** Shown with the name in comments, for example a job title. */
   flair?: Maybe<Scalars['String']['output']>;
   id: Scalars['String']['output'];
   image?: Maybe<Image>;
+  /** The last name. */
   name: Scalars['String']['output'];
   properties: Array<Property>;
   roleIDs: Array<Scalars['String']['output']>;
@@ -696,6 +806,14 @@ export type BlockContentInput = {
   twitterTweet?: InputMaybe<TwitterTweetBlockInput>;
   vimeoVideo?: InputMaybe<VimeoVideoBlockInput>;
   youTubeVideo?: InputMaybe<YouTubeVideoBlockInput>;
+};
+
+/** One block of the new content: exactly one of the two. */
+export type BlockPatchInput = {
+  /** A new block with this content. */
+  content?: InputMaybe<BlockContentInput>;
+  /** Takes over a stored block unchanged: its position from 0 in blocks(onlyDisplayed: false) of the base revision. */
+  keep?: InputMaybe<Scalars['Int']['input']>;
 };
 
 export type BlockStyle = {
@@ -935,7 +1053,9 @@ export type Chat = {
 export type Comment = HasOptionalUser & {
   __typename?: 'Comment';
   authorType: CommentAuthorType;
+  /** Computed from the votes, without overriddenRatings. */
   calculatedRatings: Array<CalculatedRating>;
+  /** The answers, oldest first. Only commentsForItem fills this; in the query comments it is always empty. */
   children: Array<Comment>;
   createdAt: Scalars['DateTime']['output'];
   featured?: Maybe<Scalars['Boolean']['output']>;
@@ -943,15 +1063,20 @@ export type Comment = HasOptionalUser & {
   guestUserImageID?: Maybe<Scalars['String']['output']>;
   guestUsername?: Maybe<Scalars['String']['output']>;
   id: Scalars['String']['output'];
+  /** Id of the article or page, see itemType. */
   itemID: Scalars['String']['output'];
   itemType: CommentItemType;
   lead?: Maybe<Scalars['String']['output']>;
   modifiedAt: Scalars['DateTime']['output'];
+  /** Set by staff; the website shows them instead of calculatedRatings. */
   overriddenRatings: Array<OverriddenRating>;
   parentComment?: Maybe<Comment>;
+  /** The comment this one answers. */
   parentID?: Maybe<Scalars['String']['output']>;
+  /** Also set when the comment was sent back for changes. */
   rejectionReason?: Maybe<CommentRejectionReason>;
   revisions: Array<CommentRevision>;
+  /** Shown next to the name if the user has no flair. */
   source?: Maybe<Scalars['String']['output']>;
   state: CommentState;
   tags: Array<Tag>;
@@ -960,13 +1085,18 @@ export type Comment = HasOptionalUser & {
   url: Scalars['String']['output'];
   user?: Maybe<User>;
   userID?: Maybe<Scalars['String']['output']>;
+  /** Ratings by the user who asks. */
   userRatings: Array<CommentRating>;
 };
 
 export enum CommentAuthorType {
+  /** Not used: no comment gets this type. */
   Author = 'author',
+  /** Written without signing in. */
   GuestUser = 'guestUser',
+  /** Written by staff in the editor. */
   Team = 'team',
+  /** Written by a signed-in reader. */
   VerifiedUser = 'verifiedUser'
 }
 
@@ -1015,10 +1145,14 @@ export type CommentCreatedAction = BaseAction & HasComment & {
 };
 
 export type CommentFilter = {
+  /** The same as itemID. */
   item?: InputMaybe<Scalars['String']['input']>;
+  /** Id of the article or page. */
   itemID?: InputMaybe<Scalars['String']['input']>;
   itemType?: InputMaybe<CommentItemType>;
+  /** Any of these. An empty list finds nothing. */
   states?: InputMaybe<Array<CommentState>>;
+  /** Tag ids; matches comments with any of them. */
   tags?: InputMaybe<Array<Scalars['String']['input']>>;
 };
 
@@ -1037,6 +1171,7 @@ export type CommentRating = {
   id: Scalars['String']['output'];
   modifiedAt: Scalars['DateTime']['output'];
   userId?: Maybe<Scalars['String']['output']>;
+  /** Stars from 1 to 5. */
   value: Scalars['Int']['output'];
 };
 
@@ -1075,15 +1210,22 @@ export type CommentRevisionInput = {
 };
 
 export enum CommentSort {
+  /** Only works in the query comments; commentsForItem then has no fixed order. */
   CreatedAt = 'CreatedAt',
+  /** Only works in the query comments; commentsForItem then has no fixed order. */
   ModifiedAt = 'ModifiedAt',
+  /** Only works in commentsForItem; the query comments sorts by ModifiedAt instead. */
   Rating = 'Rating'
 }
 
 export enum CommentState {
+  /** Public. */
   Approved = 'approved',
+  /** Waits for staff; not public. */
   PendingApproval = 'pendingApproval',
+  /** Sent back to the writer for changes; not public. */
   PendingUserChanges = 'pendingUserChanges',
+  /** Refused; not public. */
   Rejected = 'rejected'
 }
 
@@ -1348,15 +1490,22 @@ export type DashboardSubscription = {
 };
 
 export type DateFilter = {
+  /** Sets the direction alone, also in filters whose name ends in From or To. */
   comparison: DateFilterComparison;
+  /** A plain day means midnight UTC. null works only with Equal; left out, the filter does nothing. */
   date?: InputMaybe<Scalars['DateTime']['input']>;
 };
 
 export enum DateFilterComparison {
+  /** Exactly this moment, not the whole day. With date null: those without a date. */
   Equal = 'Equal',
+  /** After the date. */
   GreaterThan = 'GreaterThan',
+  /** At or after the date. */
   GreaterThanOrEqual = 'GreaterThanOrEqual',
+  /** Before the date. */
   LowerThan = 'LowerThan',
+  /** At or before the date. */
   LowerThanOrEqual = 'LowerThanOrEqual'
 }
 
@@ -1642,6 +1791,7 @@ export type Event = {
   createdAt: Scalars['DateTime']['output'];
   description?: Maybe<Scalars['RichText']['output']>;
   endsAt?: Maybe<Scalars['DateTime']['output']>;
+  /** Id at the website the event was imported from. */
   externalSourceId?: Maybe<Scalars['String']['output']>;
   externalSourceName?: Maybe<Scalars['String']['output']>;
   id: Scalars['String']['output'];
@@ -1700,11 +1850,17 @@ export type EventCreatedAction = BaseAction & HasEventLc & {
 };
 
 export type EventFilter = {
+  /** Starts or ends at or after this time. */
   from?: InputMaybe<Scalars['DateTime']['input']>;
+  /** Part of the location, case-insensitive. */
   location?: InputMaybe<Scalars['String']['input']>;
+  /** Part of the name, case-insensitive. */
   name?: InputMaybe<Scalars['String']['input']>;
+  /** Tag ids; matches events with any of them. */
   tags?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** Starts or ends at or before this time. */
   to?: InputMaybe<Scalars['DateTime']['input']>;
+  /** true: still running or in the future. false does nothing. */
   upcomingOnly?: InputMaybe<Scalars['Boolean']['input']>;
 };
 
@@ -1713,6 +1869,7 @@ export type EventFromSource = {
   createdAt: Scalars['DateTime']['output'];
   description?: Maybe<Scalars['RichText']['output']>;
   endsAt?: Maybe<Scalars['DateTime']['output']>;
+  /** Id at the website the event was imported from. */
   externalSourceId?: Maybe<Scalars['String']['output']>;
   externalSourceName?: Maybe<Scalars['String']['output']>;
   id: Scalars['String']['output'];
@@ -1733,9 +1890,13 @@ export enum EventSort {
 }
 
 export enum EventStatus {
+  /** Does not take place; still comes up in lists. */
   Cancelled = 'Cancelled',
+  /** Moved, the new date is not known yet. */
   Postponed = 'Postponed',
+  /** Moved to the new date that is in startsAt. */
   Rescheduled = 'Rescheduled',
+  /** Takes place as planned. */
   Scheduled = 'Scheduled'
 }
 
@@ -1937,10 +2098,12 @@ export enum FontWeight {
 export type FullPoll = {
   __typename?: 'FullPoll';
   answers: Array<PollAnswer>;
+  /** Votes after this time are refused; null: open without end. */
   closedAt?: Maybe<Scalars['DateTime']['output']>;
   externalVoteSources: Array<PollExternalVoteSource>;
   id: Scalars['String']['output'];
   infoText?: Maybe<Scalars['RichText']['output']>;
+  /** Votes before this time are refused. */
   opensAt: Scalars['DateTime']['output'];
   question?: Maybe<Scalars['String']['output']>;
 };
@@ -2120,9 +2283,13 @@ export enum GiftCodeSource {
 
 export enum GiftCodeStatus {
   Canceled = 'canceled',
+  /** Not redeemed in time. */
   Expired = 'expired',
+  /** Can be redeemed. */
   Issued = 'issued',
+  /** Ordered, but the code was not issued yet. */
   Ordered = 'ordered',
+  /** Used. */
   Redeemed = 'redeemed'
 }
 
@@ -2252,11 +2419,13 @@ export type HasOptionalPage = {
 
 export type HasOptionalPaywall = {
   paywall?: Maybe<Paywall>;
+  /** null: free for everyone. */
   paywallId?: Maybe<Scalars['String']['output']>;
 };
 
 export type HasOptionalPeerLc = {
   peer?: Maybe<Peer>;
+  /** The peer it comes from; null for own content. */
   peerId?: Maybe<Scalars['String']['output']>;
 };
 
@@ -2350,11 +2519,15 @@ export type IFrameBlockInput = {
 export type Image = HasOptionalPeerLc & {
   __typename?: 'Image';
   createdAt: Scalars['DateTime']['output'];
+  /** Also the alternative text for screen readers; if empty, title is used. */
   description?: Maybe<Scalars['String']['output']>;
   extension: Scalars['String']['output'];
+  /** In bytes. */
   fileSize: Scalars['Int']['output'];
   filename?: Maybe<Scalars['String']['output']>;
+  /** 0 is the left edge, 1 the right. A cropped image keeps this point in view. */
   focalPointX: Scalars['Float']['output'];
+  /** 0 is the top edge, 1 the bottom. A cropped image keeps this point in view. */
   focalPointY: Scalars['Float']['output'];
   format: Scalars['String']['output'];
   height: Scalars['Int']['output'];
@@ -2364,8 +2537,11 @@ export type Image = HasOptionalPeerLc & {
   mimeType: Scalars['String']['output'];
   modifiedAt: Scalars['DateTime']['output'];
   peer?: Maybe<Peer>;
+  /** The peer it comes from; null for own content. */
   peerId?: Maybe<Scalars['String']['output']>;
+  /** Credit, for example the photographer; shown with the image. */
   source?: Maybe<Scalars['String']['output']>;
+  /** Free words, not the ids of Tag. */
   tags: Array<Scalars['String']['output']>;
   title?: Maybe<Scalars['String']['output']>;
   transformURL?: Maybe<Scalars['String']['output']>;
@@ -2406,7 +2582,9 @@ export type ImageBlockInput = {
 };
 
 export type ImageFilter = {
+  /** Exact words, case-sensitive, not the ids of Tag; matches images with any of them. */
   tags?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** Part of the title or of the file name, case-insensitive. */
   title?: InputMaybe<Scalars['String']['input']>;
 };
 
@@ -2470,6 +2648,7 @@ export type ImageTransformation = {
 export type ImportArticleOptions = {
   importAuthors?: InputMaybe<Scalars['Boolean']['input']>;
   importContentImages?: InputMaybe<Scalars['Boolean']['input']>;
+  /** Has no effect: the tags come along exactly when importAuthors is true. */
   importTags?: InputMaybe<Scalars['Boolean']['input']>;
 };
 
@@ -2512,10 +2691,12 @@ export type InstagramPostBlockInput = {
 
 export type Invoice = HasOptionalSubscription & {
   __typename?: 'Invoice';
+  /** null: not cancelled. A chargeback sets this and empties paidAt. */
   canceledAt?: Maybe<Scalars['DateTime']['output']>;
   createdAt: Scalars['DateTime']['output'];
   currency: Currency;
   description?: Maybe<Scalars['String']['output']>;
+  /** Normally the start of the period it is for. */
   dueAt: Scalars['DateTime']['output'];
   id: Scalars['String']['output'];
   items: Array<InvoiceItem>;
@@ -2525,14 +2706,19 @@ export type Invoice = HasOptionalSubscription & {
   manuallySetAsPaidByUser?: Maybe<User>;
   manuallySetAsPaidByUserId?: Maybe<Scalars['String']['output']>;
   modifiedAt: Scalars['DateTime']['output'];
+  /** null: not paid. */
   paidAt?: Maybe<Scalars['DateTime']['output']>;
   /** The payments made or attempted for this invoice, oldest first. Invoices imported from another system have none. */
   payments: Array<Payment>;
+  /** If it is still unpaid then, the nightly job ends the subscription. */
   scheduledDeactivationAt: Scalars['DateTime']['output'];
+  /** Only set if it is not for a subscription but, for example, for a gift code. */
   sellableKind?: Maybe<SellableKind>;
   subscription?: Maybe<PublicSubscription>;
   subscriptionID?: Maybe<Scalars['String']['output']>;
+  /** In cents. */
   total: Scalars['Int']['output'];
+  /** The buyer of something without a subscription, e.g. a gift code. Otherwise null: see subscription.userID. */
   userID?: Maybe<Scalars['String']['output']>;
 };
 
@@ -2540,20 +2726,26 @@ export type InvoiceConnection = {
   __typename?: 'InvoiceConnection';
   nodes: Array<Invoice>;
   pageInfo: PageInfo;
+  /** All matches, not only the items on this page. */
   totalCount: Scalars['Int']['output'];
 };
 
 export type InvoiceFilter = {
+  /** To leave out cancelled invoices use comparison Equal with date null. */
   canceledAt?: InputMaybe<DateFilter>;
   discountCodeId?: InputMaybe<Scalars['String']['input']>;
+  /** Part of the address, case-insensitive. */
   mail?: InputMaybe<Scalars['String']['input']>;
+  /** For unpaid invoices use comparison Equal with date null. */
   paidAt?: InputMaybe<DateFilter>;
   subscriptionID?: InputMaybe<Scalars['String']['input']>;
+  /** The owner of the subscription or the buyer. */
   userID?: InputMaybe<Scalars['String']['input']>;
 };
 
 export type InvoiceItem = {
   __typename?: 'InvoiceItem';
+  /** Cents for one piece. */
   amount: Scalars['Int']['output'];
   createdAt: Scalars['DateTime']['output'];
   description?: Maybe<Scalars['String']['output']>;
@@ -2563,10 +2755,12 @@ export type InvoiceItem = {
   modifiedAt: Scalars['DateTime']['output'];
   name: Scalars['String']['output'];
   quantity: Scalars['Int']['output'];
+  /** Cents: amount times quantity. */
   total: Scalars['Int']['output'];
 };
 
 export type InvoiceItemInput = {
+  /** Cents for one piece. */
   amount: Scalars['Int']['input'];
   description?: InputMaybe<Scalars['String']['input']>;
   name: Scalars['String']['input'];
@@ -2576,6 +2770,7 @@ export type InvoiceItemInput = {
 export enum InvoiceSort {
   CreatedAt = 'CreatedAt',
   ModifiedAt = 'ModifiedAt',
+  /** Unpaid ones come first when descending, last when ascending. */
   PaidAt = 'PaidAt'
 }
 
@@ -2886,15 +3081,24 @@ export type MailLogRecipient = {
 };
 
 export enum MailLogState {
+  /** The provider took it; delivery is not confirmed yet. */
   Accepted = 'accepted',
+  /** Letters only: the print provider holds it until someone looks at it. */
   ActionRequired = 'actionRequired',
+  /** The address refused it. */
   Bounced = 'bounced',
+  /** Letters only: stopped before it was posted. */
   Canceled = 'canceled',
+  /** Not delivered yet: tried again later, or held back. */
   Deferred = 'deferred',
   Delivered = 'delivered',
+  /** Letters only: posted. */
   Dispatched = 'dispatched',
+  /** Not sent, for example an error or a placeholder address. */
   Rejected = 'rejected',
+  /** Handed to the provider, no answer yet. */
   Submitted = 'submitted',
+  /** Letters only: could not be delivered. */
   Undeliverable = 'undeliverable'
 }
 
@@ -2930,8 +3134,10 @@ export enum MailProviderType {
 /** Base set of users a manual-send audience is drawn from. */
 export enum MailRecipientBase {
   AllUsers = 'allUsers',
+  /** Ended in the last 90 days, if no other time is given, and not subscribed again. */
   EndedSubscription = 'endedSubscription',
   HasSubscription = 'hasSubscription',
+  /** Includes people who never had a subscription. */
   NoActiveSubscription = 'noActiveSubscription'
 }
 
@@ -3100,8 +3306,11 @@ export type MailSendRecipientPreview = {
 };
 
 export enum MailSubscriptionState {
+  /** Confirmed, without a deactivation, and paid or never paid yet. */
   Active = 'active',
+  /** Cancelled, ran out or not paid, even if it still runs until a later date. */
   Deactivated = 'deactivated',
+  /** Not confirmed by the reader yet. */
   Pending = 'pending'
 }
 
@@ -3486,7 +3695,7 @@ export type MailchimpSyncProgressType = {
 
 /** How far a connection over /mcp may go. */
 export enum McpAccess {
-  /** Everything the user may do, with nothing blocked (mcp:dangerous). */
+  /** Also accounts and roles, settings, mass mailings, billing runs and HTML code (mcp:dangerous). Secrets and sign-in stay blocked. */
   Dangerous = 'dangerous',
   /** Reading only (mcp:read). */
   Read = 'read',
@@ -3506,8 +3715,10 @@ export type McpAuthorizationRequest = {
   /** Where "Deny" sends the browser. */
   abortUrl: Scalars['String']['output'];
   clientName: Scalars['String']['output'];
-  /** The host of this instance. */
-  instance: Scalars['String']['output'];
+  /** Whether an admin enforces the privacy mode for this client. If not, the person may switch it off for their own connection. */
+  enforcePrivacyMode: Scalars['Boolean']['output'];
+  /** The host the browser returns to: where the client runs. */
+  redirectHost: Scalars['String']['output'];
   /** mcp:read, and mcp:write and mcp:dangerous if asked for and allowed. */
   scopes: Array<Scalars['String']['output']>;
 };
@@ -3518,6 +3729,8 @@ export type McpClient = {
   /** The OAuth client_id. */
   clientId: Scalars['String']['output'];
   createdAt: Scalars['DateTime']['output'];
+  /** Keeps personal data (names, addresses, emails, birthdays, notes) from this client, for everyone who connects it and at every level. If it is off, each connection still starts with the privacy mode on and the person may switch it off. Plans, dates, amounts and other figures stay readable. */
+  enforcePrivacyMode: Scalars['Boolean']['output'];
   id: Scalars['String']['output'];
   /** The most a user can allow this client; each user chooses up to it when connecting. */
   maxAccess: McpAccess;
@@ -3528,10 +3741,32 @@ export type McpClient = {
   revokedAt?: Maybe<Scalars['DateTime']['output']>;
 };
 
+/** A person's running connection to /mcp. One per person and client. */
+export type McpConnection = {
+  __typename?: 'McpConnection';
+  /** What the person allowed when connecting. */
+  access: McpAccess;
+  /** The OAuth client_id. */
+  clientId: Scalars['String']['output'];
+  clientName: Scalars['String']['output'];
+  createdAt: Scalars['DateTime']['output'];
+  /** When the person has to sign in and allow the client again. */
+  expiresAt: Scalars['DateTime']['output'];
+  id: Scalars['String']['output'];
+  /** When the client last fetched a token; up to an hour before its last call. */
+  lastUsedAt: Scalars['DateTime']['output'];
+  /** Whether personal data is kept back: because the client enforces the privacy mode, or because the person left it on. */
+  privacyMode: Scalars['Boolean']['output'];
+  userEmail: Scalars['String']['output'];
+  userName: Scalars['String']['output'];
+};
+
 /** What a client needs to connect to this instance. */
 export type McpServerInfo = {
   __typename?: 'McpServerInfo';
-  /** Whether /mcp runs on this instance; MCP_DISABLED turns it off. */
+  /** The environment variable that keeps /mcp off: MCP_DISABLED, or HOST_URL or EDITOR_URL when missing or not a URL. */
+  disabledBy?: Maybe<Scalars['String']['output']>;
+  /** Whether /mcp runs on this instance. */
   enabled: Scalars['Boolean']['output'];
   issuer?: Maybe<Scalars['String']['output']>;
   mcpUrl?: Maybe<Scalars['String']['output']>;
@@ -3792,15 +4027,18 @@ export type MediumStatsWindow = {
 
 export type MemberPlan = HasImage & {
   __typename?: 'MemberPlan';
+  /** false: not offered to readers. */
   active: Scalars['Boolean']['output'];
   availablePaymentMethods: Array<AvailablePaymentMethod>;
   confirmationPage?: Maybe<Page>;
   confirmationPageId?: Maybe<Scalars['String']['output']>;
   createdAt: Scalars['DateTime']['output'];
   currency: Currency;
+  /** Preselected; one of the availablePaymentMethods has to offer it. */
   defaultPaymentPeriodicity?: Maybe<PaymentPeriodicity>;
   description?: Maybe<Scalars['RichText']['output']>;
   extendable: Scalars['Boolean']['output'];
+  /** Text or link that subscribers see while their subscription is active. */
   externalReward?: Maybe<Scalars['String']['output']>;
   failPage?: Maybe<Page>;
   failPageId?: Maybe<Scalars['String']['output']>;
@@ -3809,8 +4047,10 @@ export type MemberPlan = HasImage & {
   id: Scalars['String']['output'];
   image?: Maybe<Image>;
   imageID?: Maybe<Scalars['String']['output']>;
+  /** How many subscriptions to it one user can have, past ones included. Empty or 0: no limit. */
   maxCount?: Maybe<Scalars['Int']['output']>;
   migrateToTargetPaymentMethod?: Maybe<PaymentMethod>;
+  /** Renewals and new payments are switched to this payment method. */
   migrateToTargetPaymentMethodID?: Maybe<Scalars['String']['output']>;
   modifiedAt: Scalars['DateTime']['output'];
   name: Scalars['String']['output'];
@@ -3820,13 +4060,16 @@ export type MemberPlan = HasImage & {
   slug: Scalars['String']['output'];
   successPage?: Maybe<Page>;
   successPageId?: Maybe<Scalars['String']['output']>;
+  /** Free words, not the ids of Tag. */
   tags?: Maybe<Array<Scalars['String']['output']>>;
 };
 
 export type MemberPlanFilter = {
   active?: InputMaybe<Scalars['Boolean']['input']>;
+  /** The exact, full name, case-sensitive. */
   name?: InputMaybe<Scalars['String']['input']>;
   productType?: InputMaybe<ProductType>;
+  /** Exact words; matches plans with any of them. */
   tags?: InputMaybe<Array<Scalars['String']['input']>>;
 };
 
@@ -3845,7 +4088,7 @@ export type Mutation = {
   applyMediumFeatures: Array<Scalars['String']['output']>;
   /** Approves a comment */
   approveComment: Comment;
-  /** Allows the client of this connection request to act as the signed-in user, with those of the requested scopes the user chose. */
+  /** Allows the client of this connection request to act as the signed-in user, with those of the requested scopes the user chose. With privacyMode the connection gets no personal data, whether the client enforces it or not. */
   approveMcpAuthorization: McpAuthorizationApproval;
   /** Hides the campaign from the default list. Campaigns are never deleted. */
   archiveNewsletterCampaign: NewsletterCampaign;
@@ -3855,7 +4098,7 @@ export type Mutation = {
   cancelMailSendJob: MailSendJobModel;
   /** Cancels an unpaid gift code the current user bought, together with its order. */
   cancelMyGiftCode: GiftCode;
-  /** Cancels a subscription. */
+  /** Cancels a subscription: it ends when the paid time runs out, or now if nothing is paid. Its open invoices are cancelled, and the reader gets the cancellation mail unless skipMail is true. To undo it use reactivateSubscription. */
   cancelSubscription: PublicSubscription;
   /** Cancels a pending payment method change; the subscription keeps its current payment method. */
   cancelSubscriptionPaymentMethodChange: SubscriptionPaymentMethodChange;
@@ -3910,7 +4153,7 @@ export type Mutation = {
   createConsent: Consent;
   /** Create a new crowdfunding */
   createCrowdfunding: Crowdfunding;
-  /** Creates a new discountCode. */
+  /** Creates a discount code for one member plan. For several plans create it once for each, with the same code. Upper and lower case do not matter; it is stored in lower case. */
   createDiscountCode: DiscountCode;
   /** Creates a new event. */
   createEvent: Event;
@@ -3963,7 +4206,7 @@ export type Mutation = {
   createPdfRendererSetting: SettingPdfRenderer;
   /** Creates a new peer. */
   createPeer: Peer;
-  /** Creates a new poll. */
+  /** Creates a new poll with two empty answers. Then fill them with updatePoll, by their ids, and add further ones with createPollAnswer. */
   createPoll: FullPoll;
   /** Creates a new poll answer. */
   createPollAnswer: PollAnswer;
@@ -4141,6 +4384,8 @@ export type Mutation = {
   duplicatePrintIssue: PrintIssue;
   /** Enables two-factor authentication for the current user after verifying the TOTP token. */
   enableTotp: Scalars['Boolean']['output'];
+  /** Ends a connection at once: one's own, or anyone's with the permission to manage MCP clients. Fails if there is none to end. */
+  endMcpConnection: Scalars['Boolean']['output'];
   /** Write exactly the checked list (computedAt) as a delivery. Refuses a list computed again in between, one older than 24 hours, and one whose mode the state no longer allows. */
   exportPrintIssueRun: PrintIssue;
   /** Allows authenticated users to extend existing subscriptions */
@@ -4166,14 +4411,19 @@ export type Mutation = {
   keepDeliverySuggestion: Scalars['Boolean']['output'];
   /** Likes an article. */
   likeArticle: Article;
-  /** Marks an invoice as paid. */
+  /** Marks an invoice as paid, by hand. The subscription is extended by the period of the invoice. The reader gets a mail unless sendMail is false. */
   markInvoiceAsPaid: Invoice;
   /** Marks a notification as read for the current user. Requires authentication. */
   markNotificationRead: NotificationRead;
+  /** Saves a new draft that changes only the arguments given; everything left out stays as in the newest revision. A list that is given replaces the whole list. Does not publish. slug, tagIds, hidden, shared, paywallId, disableComments and likes are not part of the draft: they change the live article at once. */
+  patchArticle: Article;
+  /** Saves a new draft that changes only the arguments given; everything left out stays as in the newest revision. A list that is given replaces the whole list. Does not publish. slug, tagIds, hidden, hideHeader and hideFooter are not part of the draft: they change the live page at once. */
+  patchPage: Page;
   /** Starts a new payment for an unpaid gift code. */
   payGiftCode: Payment;
   /** Publishes an article at the given time. */
   publishArticle: Article;
+  /** Saves the stored issue as a draft in Mailchimp. Never sends it: that is done in Mailchimp. */
   publishNewsletterCampaign: NewsletterPublishResult;
   /** Publishes an page at the given time. */
   publishPage: Page;
@@ -4201,7 +4451,7 @@ export type Mutation = {
   rejectComment: Comment;
   /** Rebuilds the payment, tracking pixel, mail, challenge, letter and pdf renderer providers from their settings, so integration changes take effect without restarting the API. */
   reloadProviders: Scalars['Boolean']['output'];
-  /** Renews a subscription. */
+  /** Creates the next invoice of a subscription. Nothing is paid by it: paidUntil stays as it is until the invoice is paid. Not possible while another invoice is open. */
   renewSubscription: PublicSubscription;
   /** Reopen a closed issue so that more Nachlieferungen can follow. */
   reopenPrintIssue: PrintIssue;
@@ -4274,7 +4524,7 @@ export type Mutation = {
   updateAISetting: SettingAiProvider;
   /** Updates an existing analytics provider setting. */
   updateAnalyticsProviderSetting: SettingAnalyticsProvider;
-  /** Updates an article. */
+  /** Replaces the whole content with a new draft: a title, lead, image or other text that is left out is emptied. slug, tagIds, hidden, shared, paywallId, disableComments and likes are not part of the draft: they change the live article at once. To change single values use patchArticle. */
   updateArticle: Article;
   /** Updates an existing article template. */
   updateArticleTemplate: ArticleTemplate;
@@ -4325,12 +4575,14 @@ export type Mutation = {
   updateMailProviderSetting: SettingMailProvider;
   /** Update an existing mail template */
   updateMailTemplate: MailTemplateModel;
+  /** Switches whether an MCP client enforces the privacy mode. Switching it on counts at once for running connections; after switching it off they keep the privacy mode until the person connects again and switches it off. */
+  updateMcpClient: McpClient;
   /** Updates an existing memberplan. */
   updateMemberPlan: MemberPlan;
   /** Updates an existing navigation. */
   updateNavigation: Navigation;
   updateNewsletterCampaign: NewsletterCampaign;
-  /** Updates an page. */
+  /** Replaces the whole content with a new draft: a title, description, image or other text that is left out is emptied. slug, tagIds, hidden, hideHeader and hideFooter are not part of the draft: they change the live page at once. To change single values use patchPage. */
   updatePage: Page;
   /** Updates an existing page template. */
   updatePageTemplate: PageTemplate;
@@ -4437,6 +4689,7 @@ export type MutationApproveCommentArgs = {
 
 export type MutationApproveMcpAuthorizationArgs = {
   id: Scalars['String']['input'];
+  privacyMode?: Scalars['Boolean']['input'];
   scopes: Array<Scalars['String']['input']>;
 };
 
@@ -4798,6 +5051,7 @@ export type MutationCreateMailTemplateArgs = {
 
 
 export type MutationCreateMcpClientArgs = {
+  enforcePrivacyMode?: Scalars['Boolean']['input'];
   maxAccess: McpAccess;
   name: Scalars['String']['input'];
   redirectUri: Scalars['String']['input'];
@@ -5485,6 +5739,11 @@ export type MutationEnableTotpArgs = {
 };
 
 
+export type MutationEndMcpConnectionArgs = {
+  id: Scalars['String']['input'];
+};
+
+
 export type MutationExportPrintIssueRunArgs = {
   computedAt: Scalars['DateTime']['input'];
   id: Scalars['String']['input'];
@@ -5557,6 +5816,58 @@ export type MutationMarkInvoiceAsPaidArgs = {
 export type MutationMarkNotificationReadArgs = {
   itemId: Scalars['String']['input'];
   source: NotificationSource;
+};
+
+
+export type MutationPatchArticleArgs = {
+  authors?: InputMaybe<Array<ArticleRevisionAuthorInput>>;
+  baseRevisionId?: InputMaybe<Scalars['String']['input']>;
+  blockPatch?: InputMaybe<Array<BlockPatchInput>>;
+  blocks?: InputMaybe<Array<BlockContentInput>>;
+  breaking?: InputMaybe<Scalars['Boolean']['input']>;
+  canonicalUrl?: InputMaybe<Scalars['String']['input']>;
+  disableComments?: InputMaybe<Scalars['Boolean']['input']>;
+  hidden?: InputMaybe<Scalars['Boolean']['input']>;
+  hideAuthor?: InputMaybe<Scalars['Boolean']['input']>;
+  id: Scalars['String']['input'];
+  imageID?: InputMaybe<Scalars['String']['input']>;
+  lead?: InputMaybe<Scalars['String']['input']>;
+  likes?: InputMaybe<Scalars['Int']['input']>;
+  paywallId?: InputMaybe<Scalars['String']['input']>;
+  preTitle?: InputMaybe<Scalars['String']['input']>;
+  properties?: InputMaybe<Array<PropertyInput>>;
+  seoDescription?: InputMaybe<Scalars['String']['input']>;
+  seoTitle?: InputMaybe<Scalars['String']['input']>;
+  shared?: InputMaybe<Scalars['Boolean']['input']>;
+  slug?: InputMaybe<Scalars['String']['input']>;
+  socialMediaAuthorIds?: InputMaybe<Array<Scalars['String']['input']>>;
+  socialMediaDescription?: InputMaybe<Scalars['String']['input']>;
+  socialMediaImageID?: InputMaybe<Scalars['String']['input']>;
+  socialMediaTitle?: InputMaybe<Scalars['String']['input']>;
+  tagIds?: InputMaybe<Array<Scalars['String']['input']>>;
+  title?: InputMaybe<Scalars['String']['input']>;
+};
+
+
+export type MutationPatchPageArgs = {
+  baseRevisionId?: InputMaybe<Scalars['String']['input']>;
+  blockPatch?: InputMaybe<Array<BlockPatchInput>>;
+  blocks?: InputMaybe<Array<BlockContentInput>>;
+  description?: InputMaybe<Scalars['String']['input']>;
+  hidden?: InputMaybe<Scalars['Boolean']['input']>;
+  hideFooter?: InputMaybe<Scalars['Boolean']['input']>;
+  hideHeader?: InputMaybe<Scalars['Boolean']['input']>;
+  id: Scalars['String']['input'];
+  imageID?: InputMaybe<Scalars['String']['input']>;
+  properties?: InputMaybe<Array<PropertyInput>>;
+  seoDescription?: InputMaybe<Scalars['String']['input']>;
+  seoTitle?: InputMaybe<Scalars['String']['input']>;
+  slug?: InputMaybe<Scalars['String']['input']>;
+  socialMediaDescription?: InputMaybe<Scalars['String']['input']>;
+  socialMediaImageID?: InputMaybe<Scalars['String']['input']>;
+  socialMediaTitle?: InputMaybe<Scalars['String']['input']>;
+  tagIds?: InputMaybe<Array<Scalars['String']['input']>>;
+  title?: InputMaybe<Scalars['String']['input']>;
 };
 
 
@@ -6115,6 +6426,12 @@ export type MutationUpdateMailTemplateArgs = {
 };
 
 
+export type MutationUpdateMcpClientArgs = {
+  enforcePrivacyMode: Scalars['Boolean']['input'];
+  id: Scalars['String']['input'];
+};
+
+
 export type MutationUpdateMemberPlanArgs = {
   active?: InputMaybe<Scalars['Boolean']['input']>;
   availablePaymentMethods?: InputMaybe<Array<AvailablePaymentMethodInput>>;
@@ -6564,6 +6881,7 @@ export type NavigationLinkInput = {
   articleID?: InputMaybe<Scalars['String']['input']>;
   label: Scalars['String']['input'];
   pageID?: InputMaybe<Scalars['String']['input']>;
+  /** page (with pageID), article (with articleID) or external (with url, also for a path on the own website such as "/event"). */
   type: Scalars['String']['input'];
   url?: InputMaybe<Scalars['String']['input']>;
 };
@@ -6581,6 +6899,7 @@ export type NewsletterCampaign = {
   document: Scalars['JSONObject']['output'];
   id: Scalars['String']['output'];
   images: Array<Image>;
+  /** Set once the issue was saved as a draft in Mailchimp. */
   mailchimpCampaignId?: Maybe<Scalars['String']['output']>;
   mailchimpCampaignWebId?: Maybe<Scalars['Int']['output']>;
   mailchimpEditUrl?: Maybe<Scalars['String']['output']>;
@@ -6591,6 +6910,7 @@ export type NewsletterCampaign = {
 
 export enum NewsletterCampaignStatus {
   Active = 'active',
+  /** Hidden from the list unless includeArchived is true; not deleted. */
   Archived = 'archived'
 }
 
@@ -6624,8 +6944,11 @@ export type NewsletterPublishResult = {
 
 export type NewsletterReport = {
   __typename?: 'NewsletterReport';
+  /** Size of the finished HTML. */
   bytes: Scalars['Int']['output'];
+  /** Articles in the issue that could not be loaded. */
   missingArticles: Array<Scalars['String']['output']>;
+  /** What Mailchimp demands in the footer and is not there. */
   missingFooter: Array<Scalars['String']['output']>;
 };
 
@@ -6683,19 +7006,30 @@ export type OverriddenRatingInput = {
 export type Page = {
   __typename?: 'Page';
   createdAt: Scalars['DateTime']['output'];
+  /** The newest revision that is neither published, scheduled nor archived, so the changes that are not live yet. Null if there are none. Does not depend on preview. */
   draft?: Maybe<PageRevision>;
+  /** Left out of page lists and search engines; the URL still works. */
   hidden: Scalars['Boolean']['output'];
+  /** Shows the page without the footer. */
   hideFooter: Scalars['Boolean']['output'];
+  /** Shows the page without the navigation. */
   hideHeader: Scalars['Boolean']['output'];
   id: Scalars['String']['output'];
+  /** The newest revision this request may see. With preview (permission CAN_PREVIEW and the `preview` request header): the draft, else the pending, else the published one. Without preview only the published one, and asking for it on a page that is not published is an error; use draft or pending there. */
   latest: PageRevision;
+  /** Last change of any kind, also a saved draft. */
   modifiedAt: Scalars['DateTime']['output'];
+  /** The newest revision that is scheduled to go live in the future. Null if none is scheduled. Does not depend on preview. */
   pending?: Maybe<PageRevision>;
+  /** Shows the newest draft on the website, to users with the permission CAN_PREVIEW only. */
   previewUrl: Scalars['String']['output'];
+  /** The revision that is live, the one readers see. Null if the page is not published. */
   published?: Maybe<PageRevision>;
+  /** First publication, in the future if scheduled. Stays when a newer revision goes live; null if not published. */
   publishedAt?: Maybe<Scalars['DateTime']['output']>;
   slug?: Maybe<Scalars['String']['output']>;
   tags: Array<Tag>;
+  /** Also filled in when it is not published. */
   url: Scalars['String']['output'];
 };
 
@@ -6708,20 +7042,31 @@ export type PageCreatedAction = BaseAction & HasPageLc & {
 };
 
 export type PageFilter = {
+  /** Part of the description. Searches the same revisions as title. */
   description?: InputMaybe<Scalars['String']['input']>;
+  /** true: has a draft. false does not mean without one. Combined by OR with published and pending. */
   draft?: InputMaybe<Scalars['Boolean']['input']>;
+  /** Hidden pages are left out unless this is true. */
   includeHidden?: InputMaybe<Scalars['Boolean']['input']>;
+  /** true: scheduled. false does not mean nothing is scheduled. Combined by OR with draft and published. */
   pending?: InputMaybe<Scalars['Boolean']['input']>;
+  /** A condition on publishedAt; only its comparison sets the direction. */
   publicationDateFrom?: InputMaybe<DateFilter>;
+  /** A second condition on publishedAt; both must hold. */
   publicationDateTo?: InputMaybe<DateFilter>;
+  /** true: live now. false: only scheduled ones, not those never published. OR with draft and pending. */
   published?: InputMaybe<Scalars['Boolean']['input']>;
+  /** Part of the slug, case-insensitive. */
   slug?: InputMaybe<Scalars['String']['input']>;
+  /** Tag ids; matches pages with any of them. */
   tags?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** Part of the title, case-insensitive. Also matches old revisions unless published, draft or pending is true. */
   title?: InputMaybe<Scalars['String']['input']>;
 };
 
 export type PageInfo = {
   __typename?: 'PageInfo';
+  /** Id of the last item. For the next page pass it as cursorId together with skip: 1. */
   endCursor?: Maybe<Scalars['String']['output']>;
   hasNextPage: Scalars['Boolean']['output'];
   hasPreviousPage: Scalars['Boolean']['output'];
@@ -6750,23 +7095,33 @@ export type PageNavigationLink = BaseNavigationLink & HasPage & {
 
 export type PageRevision = HasBlockContent & HasOptionalUserLc & {
   __typename?: 'PageRevision';
+  /** Set when an unpublished draft was replaced or the revision was taken offline. */
   archivedAt?: Maybe<Scalars['DateTime']['output']>;
   blocks: Array<BlockContent>;
   /** When the set of displayed blocks changes next, so caches can expire in time. Null while no block is timed. */
   blocksChangeAt?: Maybe<Scalars['DateTime']['output']>;
   createdAt: Scalars['DateTime']['output'];
+  /** For lists and search engines. The page itself shows only blocks. */
   description?: Maybe<Scalars['String']['output']>;
   id: Scalars['String']['output'];
   image?: Maybe<Image>;
+  /** For teasers and sharing. The page itself shows only blocks. */
   imageID?: Maybe<Scalars['String']['output']>;
   properties: Array<Property>;
+  /** When this revision went or goes live; null for a draft. */
   publishedAt?: Maybe<Scalars['DateTime']['output']>;
+  /** The standard website does not use it; search engines get socialMediaDescription, then description. */
   seoDescription?: Maybe<Scalars['String']['output']>;
+  /** The standard website does not use it; search engines get title. */
   seoTitle?: Maybe<Scalars['String']['output']>;
+  /** Text when shared and for search engines. If empty, description is used. */
   socialMediaDescription?: Maybe<Scalars['String']['output']>;
   socialMediaImage?: Maybe<Image>;
+  /** Image when shared. If empty, the image of the page is used. */
   socialMediaImageID?: Maybe<Scalars['String']['output']>;
+  /** Title when shared. If empty, title is used. */
   socialMediaTitle?: Maybe<Scalars['String']['output']>;
+  /** For lists and search engines. The page itself shows only blocks. */
   title?: Maybe<Scalars['String']['output']>;
   user?: Maybe<User>;
   userId?: Maybe<Scalars['String']['output']>;
@@ -6778,12 +7133,15 @@ export type PageRevisionBlocksArgs = {
 };
 
 export type PageRevisionFilter = {
+  /** Who created the revision. */
   userId?: InputMaybe<Scalars['String']['input']>;
 };
 
 export enum PageSort {
   CreatedAt = 'CreatedAt',
+  /** Last change of any kind, also a saved draft. */
   ModifiedAt = 'ModifiedAt',
+  /** Those without a date come first when descending, last when ascending. */
   PublishedAt = 'PublishedAt'
 }
 
@@ -6824,36 +7182,58 @@ export type PageTemplateFilter = {
 
 export type PageTemplateMetadata = {
   __typename?: 'PageTemplateMetadata';
+  /** For lists and search engines. The page itself shows only blocks. */
   description?: Maybe<Scalars['String']['output']>;
+  /** Left out of page lists and search engines; the URL still works. */
   hidden: Scalars['Boolean']['output'];
+  /** Shows the page without the footer. */
   hideFooter: Scalars['Boolean']['output'];
+  /** Shows the page without the navigation. */
   hideHeader: Scalars['Boolean']['output'];
   image?: Maybe<Image>;
+  /** For teasers and sharing. The page itself shows only blocks. */
   imageID?: Maybe<Scalars['String']['output']>;
   properties: Array<Property>;
+  /** The standard website does not use it; search engines get socialMediaDescription, then description. */
   seoDescription?: Maybe<Scalars['String']['output']>;
+  /** The standard website does not use it; search engines get title. */
   seoTitle?: Maybe<Scalars['String']['output']>;
+  /** Text when shared and for search engines. If empty, description is used. */
   socialMediaDescription?: Maybe<Scalars['String']['output']>;
   socialMediaImage?: Maybe<Image>;
+  /** Image when shared. If empty, the image of the page is used. */
   socialMediaImageID?: Maybe<Scalars['String']['output']>;
+  /** Title when shared. If empty, title is used. */
   socialMediaTitle?: Maybe<Scalars['String']['output']>;
   tags: Array<Tag>;
+  /** For lists and search engines. The page itself shows only blocks. */
   title?: Maybe<Scalars['String']['output']>;
 };
 
 export type PageTemplateMetadataInput = {
+  /** For lists and search engines. The page itself shows only blocks. */
   description?: InputMaybe<Scalars['String']['input']>;
+  /** Left out of page lists and search engines; the URL still works. */
   hidden: Scalars['Boolean']['input'];
+  /** Shows the page without the footer. */
   hideFooter?: Scalars['Boolean']['input'];
+  /** Shows the page without the navigation. */
   hideHeader?: Scalars['Boolean']['input'];
+  /** For teasers and sharing. The page itself shows only blocks. */
   imageID?: InputMaybe<Scalars['String']['input']>;
   properties: Array<PropertyInput>;
+  /** The standard website does not use it; search engines get socialMediaDescription, then description. */
   seoDescription?: InputMaybe<Scalars['String']['input']>;
+  /** The standard website does not use it; search engines get title. */
   seoTitle?: InputMaybe<Scalars['String']['input']>;
+  /** Text when shared and for search engines. If empty, description is used. */
   socialMediaDescription?: InputMaybe<Scalars['String']['input']>;
+  /** Image when shared. If empty, the image of the page is used. */
   socialMediaImageID?: InputMaybe<Scalars['String']['input']>;
+  /** Title when shared. If empty, title is used. */
   socialMediaTitle?: InputMaybe<Scalars['String']['input']>;
   tagIds: Array<Scalars['String']['input']>;
+  /** For lists and search engines. The page itself shows only blocks. */
   title?: InputMaybe<Scalars['String']['input']>;
 };
 
@@ -6867,6 +7247,7 @@ export type PaginatedApiTokens = {
   __typename?: 'PaginatedApiTokens';
   nodes: Array<ApiToken>;
   pageInfo: PageInfo;
+  /** All matches, not only the items on this page. */
   totalCount: Scalars['Int']['output'];
 };
 
@@ -6874,6 +7255,7 @@ export type PaginatedArticleRevisions = {
   __typename?: 'PaginatedArticleRevisions';
   nodes: Array<ArticleRevision>;
   pageInfo: PageInfo;
+  /** All matches, not only the items on this page. */
   totalCount: Scalars['Int']['output'];
 };
 
@@ -6881,6 +7263,7 @@ export type PaginatedArticleTemplate = {
   __typename?: 'PaginatedArticleTemplate';
   nodes: Array<ArticleTemplate>;
   pageInfo: PageInfo;
+  /** All matches, not only the items on this page. */
   totalCount: Scalars['Int']['output'];
 };
 
@@ -6888,6 +7271,7 @@ export type PaginatedArticles = {
   __typename?: 'PaginatedArticles';
   nodes: Array<Article>;
   pageInfo: PageInfo;
+  /** All matches, not only the items on this page. */
   totalCount: Scalars['Int']['output'];
 };
 
@@ -6895,6 +7279,7 @@ export type PaginatedAudios = {
   __typename?: 'PaginatedAudios';
   nodes: Array<Audio>;
   pageInfo: PageInfo;
+  /** All matches, not only the items on this page. */
   totalCount: Scalars['Int']['output'];
 };
 
@@ -6904,6 +7289,7 @@ export type PaginatedAuditLogs = {
   pageInfo: PageInfo;
   /** False when this installation does not provide an audit log, in which case nodes is empty and totalCount is zero. */
   supported: Scalars['Boolean']['output'];
+  /** All matches, not only the items on this page. */
   totalCount: Scalars['Int']['output'];
 };
 
@@ -6911,6 +7297,7 @@ export type PaginatedAuthors = {
   __typename?: 'PaginatedAuthors';
   nodes: Array<Author>;
   pageInfo: PageInfo;
+  /** All matches, not only the items on this page. */
   totalCount: Scalars['Int']['output'];
 };
 
@@ -6918,6 +7305,7 @@ export type PaginatedBlockTemplate = {
   __typename?: 'PaginatedBlockTemplate';
   nodes: Array<BlockTemplate>;
   pageInfo: PageInfo;
+  /** All matches, not only the items on this page. */
   totalCount: Scalars['Int']['output'];
 };
 
@@ -6925,6 +7313,7 @@ export type PaginatedChangelogEntries = {
   __typename?: 'PaginatedChangelogEntries';
   nodes: Array<ChangelogEntry>;
   pageInfo: PageInfo;
+  /** All matches, not only the items on this page. */
   totalCount: Scalars['Int']['output'];
 };
 
@@ -6932,6 +7321,7 @@ export type PaginatedComments = {
   __typename?: 'PaginatedComments';
   nodes: Array<Comment>;
   pageInfo: PageInfo;
+  /** All matches, not only the items on this page. */
   totalCount: Scalars['Int']['output'];
 };
 
@@ -6957,6 +7347,7 @@ export type PaginatedDiscountCodes = {
   __typename?: 'PaginatedDiscountCodes';
   nodes: Array<DiscountCode>;
   pageInfo: PageInfo;
+  /** All matches, not only the items on this page. */
   totalCount: Scalars['Int']['output'];
 };
 
@@ -6964,6 +7355,7 @@ export type PaginatedDocuments = {
   __typename?: 'PaginatedDocuments';
   nodes: Array<Document>;
   pageInfo: PageInfo;
+  /** All matches, not only the items on this page. */
   totalCount: Scalars['Int']['output'];
 };
 
@@ -6971,6 +7363,7 @@ export type PaginatedEvents = {
   __typename?: 'PaginatedEvents';
   nodes: Array<Event>;
   pageInfo: PageInfo;
+  /** All matches, not only the items on this page. */
   totalCount: Scalars['Int']['output'];
 };
 
@@ -6978,6 +7371,7 @@ export type PaginatedEventsFromSources = {
   __typename?: 'PaginatedEventsFromSources';
   nodes: Array<EventFromSource>;
   pageInfo: PageInfo;
+  /** All matches, not only the items on this page. */
   totalCount: Scalars['Int']['output'];
 };
 
@@ -6985,6 +7379,7 @@ export type PaginatedGiftCodeOffers = {
   __typename?: 'PaginatedGiftCodeOffers';
   nodes: Array<GiftCodeOffer>;
   pageInfo: PageInfo;
+  /** All matches, not only the items on this page. */
   totalCount: Scalars['Int']['output'];
 };
 
@@ -6992,6 +7387,7 @@ export type PaginatedGiftCodes = {
   __typename?: 'PaginatedGiftCodes';
   nodes: Array<GiftCode>;
   pageInfo: PageInfo;
+  /** All matches, not only the items on this page. */
   totalCount: Scalars['Int']['output'];
 };
 
@@ -6999,6 +7395,7 @@ export type PaginatedGoodies = {
   __typename?: 'PaginatedGoodies';
   nodes: Array<Goodie>;
   pageInfo: PageInfo;
+  /** All matches, not only the items on this page. */
   totalCount: Scalars['Int']['output'];
 };
 
@@ -7006,6 +7403,7 @@ export type PaginatedImages = {
   __typename?: 'PaginatedImages';
   nodes: Array<Image>;
   pageInfo: PageInfo;
+  /** All matches, not only the items on this page. */
   totalCount: Scalars['Int']['output'];
 };
 
@@ -7013,6 +7411,7 @@ export type PaginatedMailLog = {
   __typename?: 'PaginatedMailLog';
   nodes: Array<MailLogModel>;
   pageInfo: PageInfo;
+  /** All matches, not only the items on this page. */
   totalCount: Scalars['Int']['output'];
 };
 
@@ -7020,6 +7419,7 @@ export type PaginatedMailSendJob = {
   __typename?: 'PaginatedMailSendJob';
   nodes: Array<MailSendJobModel>;
   pageInfo: PageInfo;
+  /** All matches, not only the items on this page. */
   totalCount: Scalars['Int']['output'];
 };
 
@@ -7027,6 +7427,7 @@ export type PaginatedMailSendJobRecipient = {
   __typename?: 'PaginatedMailSendJobRecipient';
   nodes: Array<MailSendJobRecipientModel>;
   pageInfo: PageInfo;
+  /** All matches, not only the items on this page. */
   totalCount: Scalars['Int']['output'];
 };
 
@@ -7034,6 +7435,7 @@ export type PaginatedMailSendRecipient = {
   __typename?: 'PaginatedMailSendRecipient';
   nodes: Array<MailSendRecipientModel>;
   pageInfo: PageInfo;
+  /** All matches, not only the items on this page. */
   totalCount: Scalars['Int']['output'];
 };
 
@@ -7041,6 +7443,7 @@ export type PaginatedMemberPlans = {
   __typename?: 'PaginatedMemberPlans';
   nodes: Array<MemberPlan>;
   pageInfo: PageInfo;
+  /** All matches, not only the items on this page. */
   totalCount: Scalars['Int']['output'];
 };
 
@@ -7048,6 +7451,7 @@ export type PaginatedPageRevisions = {
   __typename?: 'PaginatedPageRevisions';
   nodes: Array<PageRevision>;
   pageInfo: PageInfo;
+  /** All matches, not only the items on this page. */
   totalCount: Scalars['Int']['output'];
 };
 
@@ -7055,6 +7459,7 @@ export type PaginatedPageTemplate = {
   __typename?: 'PaginatedPageTemplate';
   nodes: Array<PageTemplate>;
   pageInfo: PageInfo;
+  /** All matches, not only the items on this page. */
   totalCount: Scalars['Int']['output'];
 };
 
@@ -7062,6 +7467,7 @@ export type PaginatedPages = {
   __typename?: 'PaginatedPages';
   nodes: Array<Page>;
   pageInfo: PageInfo;
+  /** All matches, not only the items on this page. */
   totalCount: Scalars['Int']['output'];
 };
 
@@ -7069,6 +7475,7 @@ export type PaginatedPeerArticles = {
   __typename?: 'PaginatedPeerArticles';
   nodes: Array<PeerArticle>;
   pageInfo: PageInfo;
+  /** All matches, not only the items on this page. */
   totalCount: Scalars['Int']['output'];
 };
 
@@ -7076,6 +7483,7 @@ export type PaginatedPollVotes = {
   __typename?: 'PaginatedPollVotes';
   nodes: Array<PollVote>;
   pageInfo: PageInfo;
+  /** All matches, not only the items on this page. */
   totalCount: Scalars['Int']['output'];
 };
 
@@ -7083,6 +7491,7 @@ export type PaginatedPolls = {
   __typename?: 'PaginatedPolls';
   nodes: Array<Poll>;
   pageInfo: PageInfo;
+  /** All matches, not only the items on this page. */
   totalCount: Scalars['Int']['output'];
 };
 
@@ -7090,6 +7499,7 @@ export type PaginatedSensitiveDataUsers = {
   __typename?: 'PaginatedSensitiveDataUsers';
   nodes: Array<SensitiveDataUser>;
   pageInfo: PageInfo;
+  /** All matches, not only the items on this page. */
   totalCount: Scalars['Int']['output'];
 };
 
@@ -7097,6 +7507,7 @@ export type PaginatedTags = {
   __typename?: 'PaginatedTags';
   nodes: Array<Tag>;
   pageInfo: PageInfo;
+  /** All matches, not only the items on this page. */
   totalCount: Scalars['Int']['output'];
 };
 
@@ -7104,6 +7515,7 @@ export type PaginatedUserRoles = {
   __typename?: 'PaginatedUserRoles';
   nodes: Array<UserRole>;
   pageInfo: PageInfo;
+  /** All matches, not only the items on this page. */
   totalCount: Scalars['Int']['output'];
 };
 
@@ -7111,6 +7523,7 @@ export type PaginatedVideos = {
   __typename?: 'PaginatedVideos';
   nodes: Array<Video>;
   pageInfo: PageInfo;
+  /** All matches, not only the items on this page. */
   totalCount: Scalars['Int']['output'];
 };
 
@@ -7138,6 +7551,7 @@ export type PaymentMethod = HasImageLc & {
   active: Scalars['Boolean']['output'];
   createdAt: Scalars['DateTime']['output'];
   description: Scalars['String']['output'];
+  /** Days a subscription still counts as active after paidUntil, or after startsAt if never paid. */
   gracePeriod: Scalars['Int']['output'];
   id: Scalars['String']['output'];
   image?: Maybe<Image>;
@@ -7197,11 +7611,17 @@ export enum PaymentMethodMollie {
 }
 
 export enum PaymentPeriodicity {
+  /** Every 6 months. */
   Biannual = 'biannual',
+  /** Every 24 months. */
   Biennial = 'biennial',
+  /** Paid once, counts as 1200 months. */
   Lifetime = 'lifetime',
+  /** Every month. */
   Monthly = 'monthly',
+  /** Every 3 months. */
   Quarterly = 'quarterly',
+  /** Every 12 months. */
   Yearly = 'yearly'
 }
 
@@ -7238,11 +7658,14 @@ export enum PaymentProviderType {
 
 export enum PaymentState {
   Canceled = 'canceled',
+  /** The payer had the money returned; this ends the subscription. */
   Chargeback = 'chargeback',
   Created = 'created',
   Declined = 'declined',
   Paid = 'paid',
+  /** The provider is still working on it. */
   Processing = 'processing',
+  /** The payer has to do something, for example confirm it in the bank app. */
   RequiresUserAction = 'requiresUserAction',
   Submitted = 'submitted'
 }
@@ -7378,28 +7801,43 @@ export type PeerArticle = HasOptionalPeerLc & {
   createdAt: Scalars['DateTime']['output'];
   id: Scalars['String']['output'];
   latest: PeerArticleRevision;
+  /** Last change of any kind, also a saved draft or a like. */
   modifiedAt: Scalars['DateTime']['output'];
   peer?: Maybe<Peer>;
+  /** The peer it comes from; null for own content. */
   peerId?: Maybe<Scalars['String']['output']>;
   publishedAt: Scalars['DateTime']['output'];
+  /** Last part of the URL, in lower case. Duplicates are not refused. */
   slug?: Maybe<Scalars['String']['output']>;
+  /** Also filled in when it is not published. */
   url: Scalars['String']['output'];
 };
 
 export type PeerArticleFilter = {
   /** Only include articles that have every one of these tags */
   allTagsIn?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** Author ids; matches articles by any of them. */
   authors?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** Full-text search in what was published: title, pre-title, lead and text. All words have to be there; or between words finds any of them, quotation marks find the exact words. */
   body?: InputMaybe<Scalars['String']['input']>;
+  /** true leaves out the articles with hideAuthor. */
   excludeHideAuthor?: InputMaybe<Scalars['Boolean']['input']>;
   excludeIds?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** An empty list finds nothing. */
   ids?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** Part of the lead. Searches the same revisions as title. */
   lead?: InputMaybe<Scalars['String']['input']>;
+  /** Asks only this peer instead of all of them. */
   peerId?: InputMaybe<Scalars['String']['input']>;
+  /** Part of the pre-title. Searches the same revisions as title. */
   preTitle?: InputMaybe<Scalars['String']['input']>;
+  /** A condition on publishedAt; only its comparison sets the direction. */
   publicationDateFrom?: InputMaybe<DateFilter>;
+  /** A second condition on publishedAt; both must hold. */
   publicationDateTo?: InputMaybe<DateFilter>;
+  /** Tag ids; matches articles with any of them. */
   tags?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** Part of the title, case-insensitive. Also matches old revisions unless published, draft or pending is true. */
   title?: InputMaybe<Scalars['String']['input']>;
 };
 
@@ -7407,20 +7845,28 @@ export type PeerArticleRevision = {
   __typename?: 'PeerArticleRevision';
   id: Scalars['String']['output'];
   image?: Maybe<PeerImage>;
+  /** For teasers, lists and SEO. The article page shows only blocks. */
   lead?: Maybe<Scalars['String']['output']>;
+  /** Shown above the title in teasers. If empty, the main tag is shown there. */
   preTitle?: Maybe<Scalars['String']['output']>;
+  /** Title for search engines. If empty, title is used. */
   seoTitle?: Maybe<Scalars['String']['output']>;
+  /** For teasers, lists and SEO. The article page shows the title block in blocks instead. */
   title?: Maybe<Scalars['String']['output']>;
 };
 
 export type PeerImage = {
   __typename?: 'PeerImage';
   createdAt: Scalars['DateTime']['output'];
+  /** Also the alternative text for screen readers; if empty, title is used. */
   description?: Maybe<Scalars['String']['output']>;
   extension: Scalars['String']['output'];
+  /** In bytes. */
   fileSize: Scalars['Int']['output'];
   filename?: Maybe<Scalars['String']['output']>;
+  /** 0 is the left edge, 1 the right. A cropped image keeps this point in view. */
   focalPointX: Scalars['Float']['output'];
+  /** 0 is the top edge, 1 the bottom. A cropped image keeps this point in view. */
   focalPointY: Scalars['Float']['output'];
   format: Scalars['String']['output'];
   height: Scalars['Int']['output'];
@@ -7434,10 +7880,13 @@ export type PeerImage = {
   mimeType: Scalars['String']['output'];
   modifiedAt: Scalars['DateTime']['output'];
   peer?: Maybe<Peer>;
+  /** The peer it comes from; null for own content. */
   peerId?: Maybe<Scalars['String']['output']>;
   s?: Maybe<Scalars['String']['output']>;
   sSquare?: Maybe<Scalars['String']['output']>;
+  /** Credit, for example the photographer; shown with the image. */
   source?: Maybe<Scalars['String']['output']>;
+  /** Free words, not the ids of Tag. */
   tags: Array<Scalars['String']['output']>;
   title?: Maybe<Scalars['String']['output']>;
   url: Scalars['String']['output'];
@@ -7473,15 +7922,21 @@ export type PeerProfile = {
 export type PeriodicJob = {
   __typename?: 'PeriodicJob';
   createdAt: Scalars['DateTime']['output'];
+  /** The day the run is for; a run that catches up can take place later. */
   date: Scalars['DateTime']['output'];
+  /** Text of the last failure. Stays set after a later success. */
   error?: Maybe<Scalars['String']['output']>;
+  /** Start of the last attempt. */
   executionTime?: Maybe<Scalars['DateTime']['output']>;
+  /** End of the last failed attempt. Stays set after a later success. */
   finishedWithError?: Maybe<Scalars['DateTime']['output']>;
   id: Scalars['String']['output'];
   modifiedAt: Scalars['DateTime']['output'];
   running: Scalars['Boolean']['output'];
   steps: Array<PeriodicJobStep>;
+  /** null: still running or failed. */
   successfullyFinished?: Maybe<Scalars['DateTime']['output']>;
+  /** Finished attempts, failed ones included. */
   tries: Scalars['Float']['output'];
 };
 
@@ -7504,16 +7959,23 @@ export type PeriodicJobStepCount = {
 };
 
 export enum PeriodicJobStepStatus {
+  /** Failed. */
   Error = 'error',
+  /** Done. */
   Ok = 'ok',
+  /** Nothing to do, or not set up for this medium. */
   Skipped = 'skipped',
+  /** Done, but a part of it failed. */
   Warning = 'warning'
 }
 
 export type PeriodicityPrice = {
   __typename?: 'PeriodicityPrice';
+  /** Highest amount in cents for the whole period, not per month. */
   amountMax?: Maybe<Scalars['Int']['output']>;
+  /** Lowest amount in cents for the whole period, not per month. The price, if amountTarget is not set. */
   amountMin?: Maybe<Scalars['Int']['output']>;
+  /** Suggested amount in cents for the whole period, not per month. */
   amountTarget?: Maybe<Scalars['Int']['output']>;
   label?: Maybe<Scalars['String']['output']>;
   periodicity: PaymentPeriodicity;
@@ -7522,8 +7984,11 @@ export type PeriodicityPrice = {
 };
 
 export type PeriodicityPriceInput = {
+  /** Highest amount in cents for the whole period, not per month. */
   amountMax?: InputMaybe<Scalars['Int']['input']>;
+  /** Lowest amount in cents for the whole period, not per month. The price, if amountTarget is not set. */
   amountMin?: InputMaybe<Scalars['Int']['input']>;
+  /** Suggested amount in cents for the whole period, not per month. */
   amountTarget?: InputMaybe<Scalars['Int']['input']>;
   label?: InputMaybe<Scalars['String']['input']>;
   periodicity: PaymentPeriodicity;
@@ -7568,9 +8033,11 @@ export type PolisConversationBlockInput = {
 
 export type Poll = {
   __typename?: 'Poll';
+  /** Votes after this time are refused; null: open without end. */
   closedAt?: Maybe<Scalars['DateTime']['output']>;
   id: Scalars['String']['output'];
   infoText?: Maybe<Scalars['RichText']['output']>;
+  /** Votes before this time are refused. */
   opensAt: Scalars['DateTime']['output'];
   question?: Maybe<Scalars['String']['output']>;
 };
@@ -7643,6 +8110,7 @@ export type PollExternalVoteSourceInput = {
 };
 
 export type PollFilter = {
+  /** true: open for votes now. false does nothing. */
   openOnly?: InputMaybe<Scalars['Boolean']['input']>;
 };
 
@@ -7673,10 +8141,14 @@ export type PollVote = {
 };
 
 export type PollVoteFilter = {
+  /** Any of these. An empty list finds nothing. */
   answerIds?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** Part of the fingerprint, case-sensitive. */
   fingerprint?: InputMaybe<Scalars['String']['input']>;
+  /** Voted at or after this time. */
   from?: InputMaybe<Scalars['DateTime']['input']>;
   pollId?: InputMaybe<Scalars['String']['input']>;
+  /** Voted at or before this time. */
   to?: InputMaybe<Scalars['DateTime']['input']>;
   userId?: InputMaybe<Scalars['String']['input']>;
 };
@@ -8048,17 +8520,23 @@ export type PublicPrintIssue = {
 
 export type PublicSubscription = HasMemberPlan & HasPaymentMethod & HasUser & {
   __typename?: 'PublicSubscription';
+  /** true: the next invoice is created automatically. false: it ends at paidUntil. */
   autoRenew: Scalars['Boolean']['output'];
+  /** Whether the reader can pay for the next period now. */
   canExtend: Scalars['Boolean']['output'];
   /** Whether the reader can authorize the subscription's payment method anew, e.g. with a new card: only for payment methods renewals are charged with automatically. */
   canRenewPaymentMethod: Scalars['Boolean']['output'];
   /** Whether an upgrade of this subscription can still be undone, meaning it has been replaced by a subscription that has not been paid for yet. */
   canRevertUpgrade: Scalars['Boolean']['output'];
+  /** false: the reader has not confirmed the sign-up yet; the nightly job skips it. */
   confirmed: Scalars['Boolean']['output'];
   createdAt: Scalars['DateTime']['output'];
   currency: Currency;
+  /** Set once it was cancelled, ran out or was not paid, even if it still runs until the date in here. */
   deactivation?: Maybe<SubscriptionDeactivation>;
+  /** Whether it can be renewed at all; false is refused together with autoRenew: true. */
   extendable: Scalars['Boolean']['output'];
+  /** Text or link of the member plan; only filled for staff, or for the owner while it is active. */
   externalReward?: Maybe<Scalars['String']['output']>;
   /** «Abo-Start»: the first printed issue is the first one shipped on or after this day. */
   firstPrintIssueFrom?: Maybe<Scalars['DateTime']['output']>;
@@ -8066,13 +8544,16 @@ export type PublicSubscription = HasMemberPlan & HasPaymentMethod & HasUser & {
   id: Scalars['String']['output'];
   /** When the subscription was imported from another system. Null for a subscription created here. */
   importedAt?: Maybe<Scalars['DateTime']['output']>;
+  /** Paid, or still in the grace period of the payment method. Ignores a cancellation: check deactivation. */
   isActive: Scalars['Boolean']['output'];
   /** Imported from another system and not paid for here yet. The first payment registered here ends it. */
   legacy: Scalars['Boolean']['output'];
   memberPlan: MemberPlan;
   memberPlanID: Scalars['String']['output'];
   modifiedAt: Scalars['DateTime']['output'];
+  /** Cents per month, also if it is paid yearly: one period costs this times its months. */
   monthlyAmount: Scalars['Float']['output'];
+  /** End of the paid time; null: never paid. createSubscription ignores it. */
   paidUntil?: Maybe<Scalars['DateTime']['output']>;
   paymentMethod: PaymentMethod;
   paymentMethodID: Scalars['String']['output'];
@@ -8093,6 +8574,7 @@ export type PublicSubscriptionConnection = {
   __typename?: 'PublicSubscriptionConnection';
   nodes: Array<PublicSubscription>;
   pageInfo: PageInfo;
+  /** All matches, not only the items on this page. */
   totalCount: Scalars['Int']['output'];
 };
 
@@ -8356,6 +8838,8 @@ export type Query = {
   mcpAuthorizationRequest?: Maybe<McpAuthorizationRequest>;
   /** All MCP clients, newest first. */
   mcpClients: Array<McpClient>;
+  /** The running connections of everyone, newest first. */
+  mcpConnections: Array<McpConnection>;
   mcpServerInfo: McpServerInfo;
   /** This query returns the user. */
   me?: Maybe<SensitiveDataUser>;
@@ -8369,6 +8853,8 @@ export type Query = {
   memberPlans: PaginatedMemberPlans;
   /** Returns the gift codes the current user bought. */
   myGiftCodes: Array<GiftCode>;
+  /** The running connections of the signed-in user, newest first. */
+  myMcpConnections: Array<McpConnection>;
   /** Returns a navigation by id. */
   navigation: Navigation;
   /** Returns a list of navigations. */
@@ -8390,7 +8876,9 @@ export type Query = {
   newsletterCampaign: NewsletterCampaign;
   /** The stored issue rendered as the HTML Mailchimp receives. */
   newsletterCampaignPreview: Scalars['String']['output'];
+  /** Checks the stored issue before sending: its size and missing parts. Not opens or clicks. */
   newsletterCampaignReport: NewsletterReport;
+  /** The issues written in the editor, last changed first, at most 200. Archived ones only with includeArchived. */
   newsletterCampaigns: Array<NewsletterCampaign>;
   newsletterMergeFields: NewsletterMergeFields;
   /** Returns the instance-wide notification confirmations. Requires authentication. */
@@ -8436,6 +8924,7 @@ export type Query = {
   peerProfile: PeerProfile;
   /** Returns a list of all peers. */
   peers: Array<Peer>;
+  /** Returns the runs of the nightly job, newest first. */
   periodicJobLog: Array<PeriodicJob>;
   /** Returns a list of all permissions. */
   permissions: Array<Permission>;
@@ -8480,6 +8969,8 @@ export type Query = {
    *
    */
   revenue: Array<DashboardInvoice>;
+  /** Revenue figures from start to end in cents: totals, per member plan and per month, one entry for each currency with invoices in the range, highest amount first. Never add up entries: they are different currencies. The amounts equal the sum of what revenue returns for the same range, so prefer this for figures. Counts from start (included) to end (not included), not rounded to whole days: for November 2026 pass 2026-11-01T00:00:00Z and 2026-12-01T00:00:00Z. At most 36 months. No personal data. */
+  revenueSummary: Array<RevenueSummary>;
   /** The saved recipient filters, by name. Needs the permission to send manual messages or to manage delivery channels. */
   savedAudienceFilters: Array<SavedAudienceFilterModel>;
   /** Returns a checklist of the SEO setup of the website. */
@@ -8517,9 +9008,11 @@ export type Query = {
   subscriptionFlowHandledCount: Scalars['Int']['output'];
   /** Returns all subscription flows */
   subscriptionFlows: Array<SubscriptionFlowModel>;
+  /** Subscription figures from start to end: totals, per member plan, per month and by deactivation reason. Equals dailySubscriptionStats added up over the days, so prefer it for figures. Covers whole days in the time zone of the server (normally UTC), at most 36 months. Days after today count 0 for created, replaced, renewed, deactivated and overdue. Counts subscriptions, not people. No personal data. */
+  subscriptionSummary: SubscriptionSummary;
   /** Returns a paginated list of subscriptions based on the filters given. */
   subscriptions: PublicSubscriptionConnection;
-  /** Returns a paginated list of subscriptions based on the filters given. */
+  /** Returns all subscriptions that match the filters as one CSV text, not in pages. */
   subscriptionsAsCsv: Scalars['String']['output'];
   /** Returns a single sync provider setting by id. */
   syncProviderSetting: SettingSyncProvider;
@@ -9405,6 +9898,12 @@ export type QueryRevenueArgs = {
 };
 
 
+export type QueryRevenueSummaryArgs = {
+  end?: InputMaybe<Scalars['DateTime']['input']>;
+  start: Scalars['DateTime']['input'];
+};
+
+
 export type QuerySettingArgs = {
   name: Scalars['String']['input'];
 };
@@ -9456,6 +9955,13 @@ export type QuerySubscriptionFlowHandledCountArgs = {
 export type QuerySubscriptionFlowsArgs = {
   defaultFlowOnly: Scalars['Boolean']['input'];
   memberPlanId?: InputMaybe<Scalars['String']['input']>;
+};
+
+
+export type QuerySubscriptionSummaryArgs = {
+  end?: InputMaybe<Scalars['DateTime']['input']>;
+  memberPlanIds?: InputMaybe<Array<Scalars['String']['input']>>;
+  start: Scalars['DateTime']['input'];
 };
 
 
@@ -9713,6 +10219,52 @@ export type RemotePeerProfile = {
   websiteURL: Scalars['String']['output'];
 };
 
+export type RevenueSummary = {
+  __typename?: 'RevenueSummary';
+  /** Revenue in cents: total of the invoices paid in the range. Invoices set as paid by hand are not included, see manuallyPaidAmount. */
+  amount: Scalars['Float']['output'];
+  /** The revenue by member plan, highest amount first. The amounts add up to amount. */
+  byMemberPlan: Array<RevenueSummaryMemberPlan>;
+  /** The revenue by calendar month, oldest first, months without revenue included. The amounts add up to amount. */
+  byMonth: Array<RevenueSummaryMonth>;
+  /** All figures of this entry are about invoices in this currency only. */
+  currency: Currency;
+  /** End of the range, not included. */
+  end: Scalars['DateTime']['output'];
+  /** Number of invoices in amount. */
+  invoiceCount: Scalars['Int']['output'];
+  /** Total in cents of the invoices that someone set as paid by hand in the range. Not included in amount. */
+  manuallyPaidAmount: Scalars['Float']['output'];
+  /** Number of invoices in manuallyPaidAmount. */
+  manuallyPaidCount: Scalars['Int']['output'];
+  /** Total in cents of the invoices due in the range that are neither paid nor cancelled as of now. Not included in amount. */
+  openAmount: Scalars['Float']['output'];
+  /** Number of invoices in openAmount. */
+  openCount: Scalars['Int']['output'];
+  /** Start of the range, included. */
+  start: Scalars['DateTime']['output'];
+};
+
+export type RevenueSummaryMemberPlan = {
+  __typename?: 'RevenueSummaryMemberPlan';
+  /** Revenue in cents. Same definition as RevenueSummary.amount. */
+  amount: Scalars['Float']['output'];
+  /** Number of invoices in amount. */
+  invoiceCount: Scalars['Int']['output'];
+  /** Name of the member plan. Plans with the same name are added up. Null: invoices without a subscription. */
+  memberPlan?: Maybe<Scalars['String']['output']>;
+};
+
+export type RevenueSummaryMonth = {
+  __typename?: 'RevenueSummaryMonth';
+  /** Revenue in cents, by the date of payment. Same definition as RevenueSummary.amount. */
+  amount: Scalars['Float']['output'];
+  /** Number of invoices in amount. */
+  invoiceCount: Scalars['Int']['output'];
+  /** Calendar month as YYYY-MM, e.g. 2026-11, in the time zone of the server (normally UTC). The first and the last month cover only their part of the range. */
+  month: Scalars['String']['output'];
+};
+
 export type RichTextBlock = BaseBlock & {
   __typename?: 'RichTextBlock';
   blockStyle?: Maybe<Scalars['String']['output']>;
@@ -9762,6 +10314,7 @@ export type SendTestMailTemplateInput = {
 
 export type SensitiveDataUser = BaseUser & {
   __typename?: 'SensitiveDataUser';
+  /** false: cannot log in. createUser always sets true. */
   active: Scalars['Boolean']['output'];
   address?: Maybe<UserAddress>;
   birthday?: Maybe<Scalars['DateTime']['output']>;
@@ -9771,6 +10324,7 @@ export type SensitiveDataUser = BaseUser & {
   emailQuality?: Maybe<UserEmailQualityModel>;
   emailVerifiedAt?: Maybe<Scalars['DateTime']['output']>;
   firstName?: Maybe<Scalars['String']['output']>;
+  /** Shown with the name in comments, for example a job title. */
   flair?: Maybe<Scalars['String']['output']>;
   id: Scalars['String']['output'];
   image?: Maybe<Image>;
@@ -9778,9 +10332,11 @@ export type SensitiveDataUser = BaseUser & {
   /** Whether the account signs in with the We.Publish login. We.Publish manages it, so it cannot be changed or deleted. */
   managedByWepublishLogin: Scalars['Boolean']['output'];
   modifiedAt: Scalars['DateTime']['output'];
+  /** The last name. */
   name: Scalars['String']['output'];
   note?: Maybe<Scalars['String']['output']>;
   paymentProviderCustomers?: Maybe<Array<PaymentProviderCustomer>>;
+  /** New address that waits for confirmation; email stays in use until then. */
   pendingEmail?: Maybe<Scalars['String']['output']>;
   permissions: Array<Scalars['String']['output']>;
   /** The printed issues each of the user's subscriptions received; null without print issues. */
@@ -10220,23 +10776,31 @@ export type SitemapArticle = {
   id: Scalars['String']['output'];
   latest: SitemapArticleRevision;
   peerId?: Maybe<Scalars['String']['output']>;
+  /** First publication, in the future if scheduled. Stays when a newer revision goes live; null if not published. */
   publishedAt?: Maybe<Scalars['DateTime']['output']>;
+  /** Last part of the URL, in lower case. Duplicates are not refused. */
   slug?: Maybe<Scalars['String']['output']>;
   tags: Array<SitemapTag>;
+  /** Also filled in when it is not published. */
   url: Scalars['String']['output'];
 };
 
 export type SitemapArticleRevision = {
   __typename?: 'SitemapArticleRevision';
+  /** When this revision went or goes live; null for a draft. */
   publishedAt?: Maybe<Scalars['DateTime']['output']>;
+  /** Title for search engines. If empty, title is used. */
   seoTitle?: Maybe<Scalars['String']['output']>;
+  /** Title when shared. If empty, seoTitle and then title are used. */
   socialMediaTitle?: Maybe<Scalars['String']['output']>;
+  /** For teasers, lists and SEO. The article page shows the title block in blocks instead. */
   title?: Maybe<Scalars['String']['output']>;
 };
 
 export type SitemapTag = {
   __typename?: 'SitemapTag';
   id: Scalars['String']['output'];
+  /** The name, unique per type. */
   tag?: Maybe<Scalars['String']['output']>;
 };
 
@@ -10461,50 +11025,77 @@ export type SubscriptionCreatedAction = BaseAction & HasSubscriptionLc & {
 
 export type SubscriptionDeactivation = {
   __typename?: 'SubscriptionDeactivation';
+  /** The day it ends or ended, not the day it was cancelled. */
   date: Scalars['DateTime']['output'];
   reason: SubscriptionDeactivationReason;
 };
 
 export enum SubscriptionDeactivationReason {
+  /** The payer had the money returned. */
   Chargeback = 'chargeback',
+  /** The invoice was still unpaid on its scheduledDeactivationAt. */
   InvoiceNotPaid = 'invoiceNotPaid',
+  /** No reason was given. */
   None = 'none',
+  /** Replaced by another subscription, for example an upgrade. */
   UserReplacedSubscription = 'userReplacedSubscription',
+  /** Cancelled by the reader, or ran out because autoRenew is off. */
   UserSelfDeactivated = 'userSelfDeactivated'
 }
 
 export enum SubscriptionEvent {
+  /** At the sign-up, if the reader has to confirm it first. */
   ConfirmSubscription = 'CONFIRM_SUBSCRIPTION',
+  /** On the day set in daysAwayFromEnding. */
   Custom = 'CUSTOM',
+  /** Cancelled for any reason but an unpaid invoice. */
   DeactivationByUser = 'DEACTIVATION_BY_USER',
+  /** Ended because the invoice stayed unpaid. */
   DeactivationUnpaid = 'DEACTIVATION_UNPAID',
+  /** When the invoice for the next period is created. */
   InvoiceCreation = 'INVOICE_CREATION',
+  /** A renewal could not be charged automatically. */
   RenewalFailed = 'RENEWAL_FAILED',
+  /** A renewal was charged automatically. */
   RenewalSuccess = 'RENEWAL_SUCCESS',
+  /** At the sign-up. */
   Subscribe = 'SUBSCRIBE'
 }
 
 export type SubscriptionFilter = {
+  /** Started, paid and not ended at this time; the grace period does not count. */
   activeAt?: InputMaybe<Scalars['DateTime']['input']>;
   autoRenew?: InputMaybe<Scalars['Boolean']['input']>;
+  /** A condition on the day the cancellation was entered, not the day it takes effect. */
   cancellationDateFrom?: InputMaybe<DateFilter>;
+  /** A second condition on the day the cancellation was entered; both must hold. */
   cancellationDateTo?: InputMaybe<DateFilter>;
+  /** A condition on the day it ends or ended; only its comparison sets the direction. */
   deactivationDateFrom?: InputMaybe<DateFilter>;
+  /** A second condition on the day it ends or ended; both must hold. */
   deactivationDateTo?: InputMaybe<DateFilter>;
+  /** A value of SubscriptionDeactivationReason, e.g. invoiceNotPaid. */
   deactivationReason?: InputMaybe<Scalars['String']['input']>;
   extendable?: InputMaybe<Scalars['Boolean']['input']>;
   /** true keeps only legacy subscriptions: imported from another system and not paid for here yet. false keeps the rest. */
   legacy?: InputMaybe<Scalars['Boolean']['input']>;
   memberPlanID?: InputMaybe<Scalars['String']['input']>;
+  /** A condition on paidUntil; only its comparison sets the direction. */
   paidUntilFrom?: InputMaybe<DateFilter>;
+  /** A second condition on paidUntil; both must hold. */
   paidUntilTo?: InputMaybe<DateFilter>;
   paymentMethodID?: InputMaybe<Scalars['String']['input']>;
   paymentPeriodicity?: InputMaybe<PaymentPeriodicity>;
+  /** A condition on startsAt; only its comparison sets the direction. */
   startsAtFrom?: InputMaybe<DateFilter>;
+  /** A second condition on startsAt; both must hold. */
   startsAtTo?: InputMaybe<DateFilter>;
+  /** Any of these. An empty list finds nothing. */
   subscriptionIDs?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** true: only those of people with a postal address. false does nothing. */
   userHasAddress?: InputMaybe<Scalars['Boolean']['input']>;
   userID?: InputMaybe<Scalars['String']['input']>;
+  /** Any of these. An empty list finds nothing. */
   userIDs?: InputMaybe<Array<Scalars['String']['input']>>;
 };
 
@@ -10559,6 +11150,7 @@ export type SubscriptionFlowModelSubscriptionCountArgs = {
 
 export type SubscriptionInterval = {
   __typename?: 'SubscriptionInterval';
+  /** Days from the end of the subscription; negative: before it. */
   daysAwayFromEnding?: Maybe<Scalars['Int']['output']>;
   event: SubscriptionEvent;
   id: Scalars['String']['output'];
@@ -10591,11 +11183,13 @@ export type SubscriptionPaymentMethodChange = HasPaymentMethod & {
 
 export type SubscriptionPeriod = {
   __typename?: 'SubscriptionPeriod';
+  /** Cents for the whole period. */
   amount: Scalars['Float']['output'];
   createdAt: Scalars['DateTime']['output'];
   endsAt: Scalars['DateTime']['output'];
   id: Scalars['String']['output'];
   invoiceID: Scalars['String']['output'];
+  /** The invoice was cancelled without being paid. */
   isCanceled: Scalars['Boolean']['output'];
   isPaid: Scalars['Boolean']['output'];
   modifiedAt: Scalars['DateTime']['output'];
@@ -10607,6 +11201,72 @@ export enum SubscriptionSort {
   CreatedAt = 'CreatedAt',
   ModifiedAt = 'ModifiedAt'
 }
+
+export type SubscriptionSummary = {
+  __typename?: 'SubscriptionSummary';
+  /** Subscriptions active at the end of the last day: created by then and paid at least until then, cancelled ones included while still paid. Uses the paid-until date as it is now, so for a day in the future it is what is already paid, not a forecast. */
+  activeAtEnd: Scalars['Int']['output'];
+  /** Subscriptions active at the end of the day before start, i.e. when the range begins. Same definition as activeAtEnd. */
+  activeAtStart: Scalars['Int']['output'];
+  /** Figures per member plan, most active subscriptions first. Plans with only zeros are left out. */
+  byMemberPlan: Array<SubscriptionSummaryMemberPlan>;
+  /** Figures per calendar month, oldest first. */
+  byMonth: Array<SubscriptionSummaryMonth>;
+  /** New subscriptions: created in the range and paid (a paid-until date is set). Upgrades are not included, see replaced. */
+  created: Scalars['Int']['output'];
+  /** Subscriptions that ended by deactivation in the range, by the date the deactivation takes effect. Upgrades and subscriptions never paid are not included. */
+  deactivated: Scalars['Int']['output'];
+  /** The deactivated subscriptions by reason, most frequent first. The counts add up to deactivated. */
+  deactivationReasons: Array<SubscriptionSummaryDeactivationReason>;
+  /** Last moment of the last day covered. If the requested end is on a day before start, no day is covered and this is the end of the day before start. */
+  end: Scalars['DateTime']['output'];
+  /** Subscriptions whose paid time ran out on the day before one of the days in the range and that are neither renewed nor deactivated as of now. */
+  overdue: Scalars['Int']['output'];
+  /** Renewals: a new period of an earlier created subscription starts in the range and is paid. Counts renewals, not subscriptions: a monthly one can count once per month. */
+  renewed: Scalars['Int']['output'];
+  /** Upgrades: subscriptions created in the range that replace an earlier one and are paid. Counted neither in created nor in deactivated. */
+  replaced: Scalars['Int']['output'];
+  /** First moment of the first day covered. */
+  start: Scalars['DateTime']['output'];
+};
+
+export type SubscriptionSummaryDeactivationReason = {
+  __typename?: 'SubscriptionSummaryDeactivationReason';
+  /** Deactivated subscriptions with this reason in the range. */
+  count: Scalars['Int']['output'];
+  /** Why the subscriptions were deactivated. */
+  reason: SubscriptionDeactivationReason;
+};
+
+export type SubscriptionSummaryMemberPlan = {
+  __typename?: 'SubscriptionSummaryMemberPlan';
+  /** Subscriptions of this plan active at the end of the last day. Same definition as SubscriptionSummary.activeAtEnd. */
+  activeAtEnd: Scalars['Int']['output'];
+  /** New subscriptions of this plan in the range, without upgrades. Same definition as SubscriptionSummary.created. */
+  created: Scalars['Int']['output'];
+  /** Subscriptions of this plan that ended by deactivation in the range, without upgrades. Same definition as SubscriptionSummary.deactivated. */
+  deactivated: Scalars['Int']['output'];
+  /** Name of the member plan. */
+  memberPlan: Scalars['String']['output'];
+  /** ID of the member plan. */
+  memberPlanId: Scalars['String']['output'];
+};
+
+export type SubscriptionSummaryMonth = {
+  __typename?: 'SubscriptionSummaryMonth';
+  /** Subscriptions active at the end of the month, or at the end of the last day for the last month. Same definition as SubscriptionSummary.activeAtEnd. */
+  activeAtEnd: Scalars['Int']['output'];
+  /** New subscriptions in the month, without upgrades. Same definition as SubscriptionSummary.created. */
+  created: Scalars['Int']['output'];
+  /** Subscriptions that ended by deactivation in the month, without upgrades. Same definition as SubscriptionSummary.deactivated. */
+  deactivated: Scalars['Int']['output'];
+  /** Calendar month as YYYY-MM, e.g. 2026-11. The first and the last month cover only their days within the range. */
+  month: Scalars['String']['output'];
+  /** Renewals in the month. Same definition as SubscriptionSummary.renewed. */
+  renewed: Scalars['Int']['output'];
+  /** Upgrades in the month. Same definition as SubscriptionSummary.replaced. */
+  replaced: Scalars['Int']['output'];
+};
 
 export enum SyncProviderType {
   Mailchimp = 'MAILCHIMP'
@@ -10623,14 +11283,19 @@ export type Tag = {
   color?: Maybe<Scalars['Color']['output']>;
   description?: Maybe<Scalars['RichText']['output']>;
   id: Scalars['String']['output'];
+  /** Shown above the title in teasers of articles without a preTitle. */
   main: Scalars['Boolean']['output'];
+  /** The name, unique per type. */
   tag?: Maybe<Scalars['String']['output']>;
   type: TagType;
+  /** The page with the tagged articles. Usually empty for every type but Article. */
   url: Scalars['String']['output'];
 };
 
 export type TagFilter = {
+  /** Part of the name, case-insensitive. */
   tag?: InputMaybe<Scalars['String']['input']>;
+  /** Exact names, not ids; matches any of them, case-insensitive. */
   tags?: InputMaybe<Array<Scalars['String']['input']>>;
   type?: InputMaybe<TagType>;
 };
@@ -10641,7 +11306,7 @@ export enum TagSort {
   Tag = 'Tag'
 }
 
-/** Type of tag. */
+/** What the tag is for. The same name can exist once per type. */
 export enum TagType {
   Article = 'Article',
   Author = 'Author',
@@ -11024,6 +11689,7 @@ export type UpdateUserSubscriptionInput = {
   autoRenew: Scalars['Boolean']['input'];
   id: Scalars['String']['input'];
   memberPlanID: Scalars['String']['input'];
+  /** Cents per month, also if it is paid yearly: one period costs this times its months. */
   monthlyAmount: Scalars['Float']['input'];
   paymentMethodID: Scalars['String']['input'];
   paymentPeriodicity: PaymentPeriodicity;
@@ -11038,11 +11704,14 @@ export type UpgradeSubscription = {
 
 export type User = BaseUser & {
   __typename?: 'User';
+  /** false: cannot log in. createUser always sets true. */
   active: Scalars['Boolean']['output'];
   firstName?: Maybe<Scalars['String']['output']>;
+  /** Shown with the name in comments, for example a job title. */
   flair?: Maybe<Scalars['String']['output']>;
   id: Scalars['String']['output'];
   image?: Maybe<Image>;
+  /** The last name. */
   name: Scalars['String']['output'];
   note?: Maybe<Scalars['String']['output']>;
   properties: Array<Property>;
@@ -11128,8 +11797,11 @@ export enum UserEvent {
 export type UserFilter = {
   /** Any of these email segments; the same segments as the mail-send audience. */
   emailSegments?: InputMaybe<Array<MailEmailSegment>>;
+  /** Part of the last name only. To search first name, email or address use text. */
   name?: InputMaybe<Scalars['String']['input']>;
+  /** Searches email, first name, name and address. */
   text?: InputMaybe<Scalars['String']['input']>;
+  /** Role ids; matches users with any of them. An empty list finds nobody. */
   userRole?: InputMaybe<Array<Scalars['String']['input']>>;
 };
 
@@ -11178,11 +11850,15 @@ export enum UserRoleSort {
 
 export enum UserSort {
   CreatedAt = 'CreatedAt',
+  /** Ascending is best to worst: active, unknown, unresponsive, dead. */
   EmailQuality = 'EmailQuality',
+  /** When the current email level was first reached; people without one come last. */
   EmailQualitySince = 'EmailQualitySince',
   FirstName = 'FirstName',
   ModifiedAt = 'ModifiedAt',
+  /** By last name. */
   Name = 'Name',
+  /** Printed issues still to be sent. Without the print module: by creation date. */
   PrintIssuesOwed = 'PrintIssuesOwed',
   SubscriptionCount = 'SubscriptionCount'
 }
@@ -11196,10 +11872,15 @@ export type UserSubscriptionOverview = {
 };
 
 export enum UserSubscriptionStatus {
+  /** Started, paid up and without a deactivation. */
   Active = 'Active',
+  /** Cancelled, ran out or not paid, even if it still runs until a later date. */
   Deactivated = 'Deactivated',
+  /** The paid time is over, but there is no deactivation. */
   Expired = 'Expired',
+  /** Starts in the future. */
   Planned = 'Planned',
+  /** Never paid. */
   Unpaid = 'Unpaid'
 }
 

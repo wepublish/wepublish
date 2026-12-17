@@ -241,6 +241,23 @@ describe('AuthenticationService', () => {
         },
       });
     });
+
+    it('ends the MCP connections too when every session ends, and only then', async () => {
+      vi.spyOn(prisma.session, 'deleteMany').mockResolvedValue({ count: 1 });
+      const connections = vi
+        .spyOn(prisma.mcpOAuthArtifact, 'deleteMany')
+        .mockResolvedValue({ count: 2 });
+
+      await service.revokeUserSessions('user-1', { exceptToken: 'token-1' });
+      await service.revokeUserSessions('user-1', { exceptSessionId: 's-1' });
+      await service.revokeUserSessions('user-1', { origin: 'purl' });
+      expect(connections).not.toHaveBeenCalled();
+
+      await service.revokeUserSessions('user-1');
+      expect(connections).toHaveBeenCalledWith({
+        where: { accountId: 'user-1' },
+      });
+    });
   });
 
   describe('session cache', () => {
@@ -257,9 +274,38 @@ describe('AuthenticationService', () => {
         } as any);
       vi.spyOn(prisma.userRole, 'findMany').mockResolvedValue([]);
       vi.spyOn(prisma.session, 'deleteMany').mockResolvedValue({ count: 1 });
+      vi.spyOn(prisma.mcpOAuthArtifact, 'deleteMany').mockResolvedValue({
+        count: 0,
+      });
 
       await service.getUserSession('secret-token');
       await service.revokeUserSessions('user-1');
+      sessionSpy.mockResolvedValue(null);
+
+      expect(await service.getUserSession('secret-token')).toBeNull();
+    });
+
+    it('forgets a revoked session also when ending the MCP connections fails', async () => {
+      const sessionSpy = vi
+        .spyOn(prisma.session, 'findFirst')
+        .mockResolvedValue({
+          id: 'session-1',
+          token: 'secret-token',
+          createdAt: new Date('2026-01-01T00:00:00.000Z'),
+          expiresAt: new Date('2030-01-01T00:00:00.000Z'),
+          impersonatedBy: null,
+          user: { id: 'user-1', roleIDs: [] },
+        } as any);
+      vi.spyOn(prisma.userRole, 'findMany').mockResolvedValue([]);
+      vi.spyOn(prisma.session, 'deleteMany').mockResolvedValue({ count: 1 });
+      vi.spyOn(prisma.mcpOAuthArtifact, 'deleteMany').mockRejectedValue(
+        new Error('connection lost')
+      );
+
+      await service.getUserSession('secret-token');
+      await expect(service.revokeUserSessions('user-1')).rejects.toThrow(
+        'connection lost'
+      );
       sessionSpy.mockResolvedValue(null);
 
       expect(await service.getUserSession('secret-token')).toBeNull();

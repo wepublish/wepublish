@@ -11,6 +11,17 @@ import { HasPaymentMethod } from './payment-method/has-payment-method/has-paymen
 
 registerEnumType(PaymentState, {
   name: 'PaymentState',
+  valuesMap: {
+    requiresUserAction: {
+      description:
+        'The payer has to do something, for example confirm it in the bank app.',
+    },
+    processing: { description: 'The provider is still working on it.' },
+    chargeback: {
+      description:
+        'The payer had the money returned; this ends the subscription.',
+    },
+  },
 });
 
 @ObjectType({ implements: () => [HasPaymentMethod] })

@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { GraphQLSchemaHost } from '@nestjs/graphql';
 import {
@@ -7,20 +7,54 @@ import {
   createMcpHandler,
   fromJsonSchema,
   McpServer,
+  type ToolAnnotations,
 } from '@modelcontextprotocol/server';
 import { AuditLogAction } from '@prisma/client';
 import { AuditLogService, describeActor } from '@wepublish/audit-log/api';
-import { GraphqlExecutor } from '../graphql/graphql-executor';
+import {
+  Answer,
+  GraphqlExecutor,
+  OperationRequest,
+} from '../graphql/graphql-executor';
+import { SchemaQuestion } from '../graphql/describe-schema';
+import { fitAnswer } from '../graphql/fit-answer';
 import { OperationRefused } from '../graphql/operation-guard';
-import { McpConfig } from '../mcp.config';
+import { MCP_DANGEROUS_SCOPE, MCP_WRITE_SCOPE, McpConfig } from '../mcp.config';
 import { MCP_CONFIG, VerifiedToken } from '../oauth/mcp-oauth.service';
+import { ContentTool } from '../tools/content-tool';
+import { fetchContent } from '../tools/fetch';
+import { saveDraft } from '../tools/save-draft';
+import { search } from '../tools/search';
+import { statistics } from '../tools/statistics';
+import { personContext, toolContext } from '../tools/tool-context';
+import { tolerantInput } from '../tools/tolerant-input';
+import {
+  instructions,
+  mutateDescription,
+  queryDescription,
+  SCHEMA_DESCRIPTION,
+} from './instructions';
 
-const text = (value: string, isError = false): CallToolResult => ({
+const text = (
+  value: string,
+  isError = false,
+  structured?: Answer['structured']
+): CallToolResult => ({
   content: [{ type: 'text', text: value }],
   ...(isError && { isError: true }),
+  ...(structured && { structuredContent: structured }),
 });
 
-const operationInput = fromJsonSchema<{
+const READS: ToolAnnotations = { readOnlyHint: true, openWorldHint: false };
+
+const SAVES: ToolAnnotations = {
+  readOnlyHint: false,
+  destructiveHint: false,
+  idempotentHint: false,
+  openWorldHint: false,
+};
+
+const operationInput = tolerantInput<{
   query: string;
   variables?: Record<string, unknown>;
 }>({
@@ -28,25 +62,37 @@ const operationInput = fromJsonSchema<{
   properties: {
     query: {
       type: 'string',
-      description: 'One GraphQL operation (no fragments-only documents).',
+      description:
+        'One GraphQL operation. Put long or user-written values into `variables`.',
       maxLength: 20_000,
     },
-    variables: { type: 'object', description: 'Its variables, if any.' },
+    variables: {
+      type: 'object',
+      description: 'Its variables as a JSON object, not as a string.',
+    },
   },
   required: ['query'],
   additionalProperties: false,
 });
 
-const schemaInput = fromJsonSchema<{ types?: string[] }>({
+const names = (description: string) => ({
+  type: 'array' as const,
+  items: { type: 'string' as const },
+  maxItems: 20,
+  description,
+});
+
+const schemaInput = tolerantInput<SchemaQuestion>({
   type: 'object',
   properties: {
-    types: {
-      type: 'array',
-      items: { type: 'string' },
-      maxItems: 20,
+    search: {
+      type: 'string',
+      maxLength: 200,
       description:
-        'Type names to describe. Leave out for the list of root fields.',
+        'Words to find queries and mutations by, e.g. "unpaid invoices".',
     },
+    fields: names('Exact names of queries or mutations, e.g. ["invoices"].'),
+    types: names('Exact names of types, e.g. ["ArticleRevision"].'),
   },
   additionalProperties: false,
 });
@@ -57,7 +103,7 @@ const schemaInput = fromJsonSchema<{ types?: string[] }>({
  * logged and never reach Sentry: every error is caught here.
  */
 @Injectable()
-export class McpServerService {
+export class McpServerService implements OnModuleDestroy {
   readonly handler = createMcpHandler(({ authInfo }) =>
     this.createServer(authInfo)
   );
@@ -70,6 +116,10 @@ export class McpServerService {
     private audit: AuditLogService
   ) {}
 
+  async onModuleDestroy() {
+    await this.handler.close();
+  }
+
   private graphql() {
     this.executor ??= new GraphqlExecutor(
       this.moduleRef.get(GraphQLSchemaHost, { strict: false }).schema,
@@ -81,112 +131,179 @@ export class McpServerService {
 
   private createServer(authInfo: AuthInfo | undefined) {
     const caller = authInfo?.extra?.['caller'] as VerifiedToken | undefined;
+    const { hostURL, websiteURL, writeEnabled } = this.config;
+    const has = (scope: string) =>
+      writeEnabled && !!caller?.scopes.includes(scope);
+    const mayWrite = has(MCP_WRITE_SCOPE);
+    const website = websiteURL ?? hostURL;
     const server = new McpServer(
-      { name: 'wepublish', version: '1.0.0' },
       {
-        instructions:
-          'GraphQL access to this We.Publish instance, with the rights of the signed-in user. ' +
-          'Call get_schema first, then graphql_query.',
+        name: 'wepublish',
+        title: `We.Publish ${new URL(website).host}`,
+        version: '1.0.0',
+      },
+      caller && {
+        instructions: instructions({
+          ...personContext(this.config, caller),
+          website,
+          mayWrite,
+          dangerous: has(MCP_DANGEROUS_SCOPE),
+          personalData: caller.personalData,
+        }),
       }
     );
+
+    this.offer(server, search, READS, caller);
+    this.offer(server, fetchContent, READS, caller);
+    this.offer(server, statistics, READS, caller);
+
+    if (mayWrite) {
+      this.offer(server, saveDraft, SAVES, caller);
+    }
 
     server.registerTool(
       'get_schema',
       {
         title: 'Describe the GraphQL schema',
-        description:
-          'Without arguments: the query fields of this We.Publish instance' +
-          (this.config.writeEnabled ? ' and its mutations' : '') +
-          '. With `types`: the fields of those types.',
+        description: SCHEMA_DESCRIPTION,
         inputSchema: schemaInput,
         annotations: { readOnlyHint: true, openWorldHint: false },
       },
-      async ({ types }) =>
-        this.guard('get_schema', async () =>
-          text(
-            this.graphql().describe(types ?? [], this.require(caller).scopes)
-          )
-        )
+      async question =>
+        this.run('get_schema', caller, async ({ scopes, personalData }) => ({
+          text: this.graphql().describe(question, scopes, personalData),
+          isError: false,
+        }))
     );
 
     server.registerTool(
       'graphql_query',
       {
         title: 'Run a GraphQL query',
-        description:
-          'Runs exactly one GraphQL query as the signed-in user. Lists take `take` and `skip`.',
+        description: queryDescription(this.config),
         inputSchema: operationInput,
-        annotations: { readOnlyHint: true, openWorldHint: false },
+        annotations: { readOnlyHint: true, openWorldHint: true },
       },
       async ({ query, variables }) =>
-        this.guard('graphql_query', async () =>
-          text(
-            await this.graphql().run({
-              kind: 'query',
-              source: query,
-              variables: variables ?? {},
-              session: this.require(caller).session,
-              scopes: this.require(caller).scopes,
-            })
-          )
+        this.run('graphql_query', caller, ({ session, scopes, personalData }) =>
+          this.graphql().run({
+            kind: 'query',
+            source: query,
+            variables: variables ?? {},
+            session,
+            scopes,
+            personalData,
+          })
         )
     );
 
-    if (this.config.writeEnabled) {
+    if (mayWrite) {
       server.registerTool(
         'graphql_mutate',
         {
           title: 'Run a GraphQL mutation',
-          description:
-            'Runs exactly one GraphQL mutation as the signed-in user. Changes data on the live site.',
+          description: mutateDescription({
+            dangerous: has(MCP_DANGEROUS_SCOPE),
+          }),
           inputSchema: operationInput,
           annotations: {
             readOnlyHint: false,
             destructiveHint: true,
-            openWorldHint: false,
+            idempotentHint: false,
+            openWorldHint: true,
           },
         },
         async ({ query, variables }) =>
-          this.guard('graphql_mutate', async () => {
-            const { session, scopes } = this.require(caller);
-
-            return text(
-              await this.graphql().run({
+          this.run(
+            'graphql_mutate',
+            caller,
+            ({ session, scopes, personalData }) =>
+              this.graphql().run({
                 kind: 'mutation',
                 source: query,
                 variables: variables ?? {},
                 session,
                 scopes,
-                onMutation: ({ operationName, success }) =>
-                  void this.audit.record({
-                    mutation: `mcp:${operationName ?? 'anonymous'}`,
-                    action: AuditLogAction.other,
-                    entity: 'mcp',
-                    ...describeActor(session),
-                    success,
-                  }),
+                personalData,
+                onMutation: this.recorder(session),
               })
-            );
-          })
+          )
       );
     }
 
     return server;
   }
 
-  private require(caller: VerifiedToken | undefined) {
-    if (!caller) {
-      throw new OperationRefused('Not signed in.');
-    }
+  private offer<Input, Output extends object>(
+    server: McpServer,
+    tool: ContentTool<Input, Output>,
+    annotations: ToolAnnotations,
+    caller: VerifiedToken | undefined
+  ) {
+    server.registerTool(
+      tool.name,
+      {
+        title: tool.title,
+        description: tool.description,
+        inputSchema: tolerantInput<Input>(tool.inputSchema),
+        outputSchema: fromJsonSchema<Output>(tool.outputSchema),
+        annotations,
+      },
+      async input =>
+        this.run(tool.name, caller, async caller => {
+          const output = await tool.run(
+            input,
+            toolContext({
+              executor: this.graphql(),
+              config: this.config,
+              caller,
+              onMutation: this.recorder(caller.session),
+            })
+          );
+          const text = fitAnswer(output, this.config.maxResponseBytes);
 
-    return caller;
+          return { text, isError: false, structured: JSON.parse(text) };
+        })
+    );
   }
 
-  private async guard(tool: string, work: () => Promise<CallToolResult>) {
+  private recorder(
+    session: VerifiedToken['session']
+  ): OperationRequest['onMutation'] {
+    return ({ mutations, success }) =>
+      void this.audit.record({
+        mutation: `mcp:${mutations.join(', ')}`,
+        action: AuditLogAction.other,
+        entity: 'mcp',
+        ...describeActor(session),
+        success,
+      });
+  }
+
+  private async run(
+    tool: string,
+    caller: VerifiedToken | undefined,
+    work: (caller: VerifiedToken) => Answer | Promise<Answer>
+  ) {
+    const started = Date.now();
+    const log = (outcome: string, answer: string) =>
+      this.logger.log(
+        `${tool} ${outcome} client=${caller?.clientId} user=${caller?.session.user.id} ms=${Date.now() - started} bytes=${Buffer.byteLength(answer)}`
+      );
+
     try {
-      return await work();
+      if (!caller) {
+        throw new OperationRefused('Not signed in.');
+      }
+
+      const answer = await work(caller);
+      log(answer.isError ? 'failed' : 'ok', answer.text);
+
+      return text(answer.text, answer.isError, answer.structured);
     } catch (error) {
       if (error instanceof OperationRefused) {
+        log('refused', error.message);
+
         return text(error.message, true);
       }
 

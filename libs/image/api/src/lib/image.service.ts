@@ -26,16 +26,19 @@ export class ImageService {
   ) {}
 
   @PrimeDataLoader(ImageDataloaderService)
-  async getImages({
-    filter,
-    cursorId,
-    sort = ImageSort.CreatedAt,
-    order = SortOrder.Descending,
-    take = 10,
-    skip,
-  }: ImageListArgs) {
+  async getImages(
+    {
+      filter,
+      cursorId,
+      sort = ImageSort.CreatedAt,
+      order = SortOrder.Descending,
+      take = 10,
+      skip,
+    }: ImageListArgs,
+    { withoutPortraits = false } = {}
+  ) {
     const orderBy = createImageOrder(sort, order);
-    const where = createImageFilter(filter ?? {});
+    const where = createImageFilter(filter ?? {}, { withoutPortraits });
 
     const [totalCount, images] = await Promise.all([
       this.prisma.image.count({
@@ -95,19 +98,40 @@ export class ImageService {
   }
 
   @PrimeDataLoader(ImageDataloaderService)
-  public async getImagesByTag(tag: string) {
+  public async getImagesByTag(tag: string, { withoutPortraits = false } = {}) {
     return this.prisma.image.findMany({
       where: {
-        tags: {
-          has: tag,
-        },
+        AND: [
+          { tags: { has: tag } },
+          ...(withoutPortraits ? [NO_PORTRAIT] : []),
+        ],
       },
       orderBy: {
         createdAt: 'desc',
       },
     });
   }
+
+  public async isPortrait(id: string) {
+    return !!(await this.prisma.image.findFirst({
+      where: {
+        id,
+        OR: [
+          { users: { some: {} } },
+          { Comment: { some: {} } },
+          { portrait: { isNot: null } },
+        ],
+      },
+      select: { id: true },
+    }));
+  }
 }
+
+const NO_PORTRAIT: Prisma.ImageWhereInput = {
+  users: { none: {} },
+  Comment: { none: {} },
+  portrait: { is: null },
+};
 
 export const createImageOrder = (
   field: ImageSort,
@@ -166,7 +190,12 @@ const createTagsFilter = (
 };
 
 export const createImageFilter = (
-  filter: Partial<ImageFilter>
+  filter: Partial<ImageFilter>,
+  { withoutPortraits = false } = {}
 ): Prisma.ImageWhereInput => ({
-  AND: [createTitleFilter(filter), createTagsFilter(filter)],
+  AND: [
+    createTitleFilter(filter),
+    createTagsFilter(filter),
+    ...(withoutPortraits ? [NO_PORTRAIT] : []),
+  ],
 });

@@ -12,7 +12,12 @@ import { EventStatus } from '@prisma/client';
 import { Image } from '@wepublish/image/api';
 import type { RichtextJSONDocument } from '@wepublish/richtext';
 import { GraphQLRichText } from '@wepublish/richtext/api';
-import { PaginatedType, SortOrder } from '@wepublish/utils/api';
+import {
+  CURSOR_ID_DESCRIPTION,
+  PaginatedType,
+  SortOrder,
+  TAKE_DESCRIPTION,
+} from '@wepublish/utils/api';
 
 export enum EventSort {
   CreatedAt = 'CreatedAt',
@@ -29,8 +34,16 @@ registerEnumType(EventSort, {
   name: 'EventSort',
 });
 
+export const EVENT_STATUS_VALUES = {
+  Cancelled: { description: 'Does not take place; still comes up in lists.' },
+  Rescheduled: { description: 'Moved to the new date that is in startsAt.' },
+  Postponed: { description: 'Moved, the new date is not known yet.' },
+  Scheduled: { description: 'Takes place as planned.' },
+};
+
 registerEnumType(EventStatus, {
   name: 'EventStatus',
+  valuesMap: EVENT_STATUS_VALUES,
 });
 
 @ObjectType()
@@ -71,7 +84,10 @@ export class Event {
   @Field(type => Image, { nullable: true })
   image?: Image;
 
-  @Field({ nullable: true })
+  @Field({
+    nullable: true,
+    description: 'Id at the website the event was imported from.',
+  })
   externalSourceId?: string;
 
   @Field({ nullable: true })
@@ -86,22 +102,37 @@ export class PaginatedEvents extends PaginatedType(Event) {}
 
 @InputType()
 export class EventFilter {
-  @Field({ nullable: true })
+  @Field({
+    nullable: true,
+    description: 'true: still running or in the future. false does nothing.',
+  })
   upcomingOnly?: boolean;
 
-  @Field({ nullable: true })
+  @Field({
+    nullable: true,
+    description: 'Starts or ends at or after this time.',
+  })
   from?: Date;
 
-  @Field({ nullable: true })
+  @Field({
+    nullable: true,
+    description: 'Starts or ends at or before this time.',
+  })
   to?: Date;
 
-  @Field(type => [String], { nullable: true })
+  @Field(type => [String], {
+    nullable: true,
+    description: 'Tag ids; matches events with any of them.',
+  })
   tags?: string[];
 
-  @Field({ nullable: true })
+  @Field({ nullable: true, description: 'Part of the name, case-insensitive.' })
   name?: string;
 
-  @Field({ nullable: true })
+  @Field({
+    nullable: true,
+    description: 'Part of the location, case-insensitive.',
+  })
   location?: string;
 }
 
@@ -119,16 +150,22 @@ export class EventListArgs {
   @Field(type => SortOrder, {
     nullable: true,
     defaultValue: SortOrder.Ascending,
+    description:
+      'Ascending by default: past events come first, unless upcomingOnly or from leaves them out.',
   })
   order?: SortOrder;
 
-  @Field(type => Int, { nullable: true, defaultValue: 10 })
+  @Field(type => Int, {
+    nullable: true,
+    defaultValue: 10,
+    description: TAKE_DESCRIPTION,
+  })
   take?: number;
 
   @Field(type => Int, { nullable: true, defaultValue: 0 })
   skip?: number;
 
-  @Field({ nullable: true })
+  @Field({ nullable: true, description: CURSOR_ID_DESCRIPTION })
   cursorId?: string;
 }
 

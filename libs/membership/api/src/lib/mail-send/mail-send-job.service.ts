@@ -22,11 +22,13 @@ import {
   composeMail,
   findTemplateVariant,
   loadAttachmentIds,
+  loadAttachmentPlaceholders,
   MailAttachmentError,
   MailContext,
   mailLogType,
   templateUsesJwt,
   templateUsesPurl,
+  throwWhenRead,
 } from '@wepublish/mail/api';
 import {
   canReceiveLetters,
@@ -636,25 +638,14 @@ export class MailSendJobService {
       const optionalData = await this.buildOptionalData(template, recipient);
 
       if (isLetter) {
-        // The words printed are the letter variant's (the template's own
-        // content columns are a stale pre-variant copy).
-        const variant = await findTemplateVariant(
-          this.prisma,
-          template.id,
-          MailChannel.letter
-        );
-
         await this.letterContext.sendLetter({
           mailTemplateId: template.id,
           recipient: recipient.user,
-          data: await this.mailContext.buildMailData({
-            recipient: recipient.user,
-            optionalData,
-            mode: 'send',
-            purlOrigin: 'letter',
-            mintJwt: !!variant && templateUsesJwt(variant),
-            mintPurl: !!variant && templateUsesPurl(variant),
-          }),
+          data: await this.buildLetterData(
+            template,
+            recipient,
+            optionalData
+          ).catch(throwWhenRead),
           print: {
             addressPosition: job.addressPosition,
             deliveryProduct: job.deliveryProduct,
@@ -701,6 +692,33 @@ export class MailSendJobService {
 
       return error as Error;
     }
+  }
+
+  private async buildLetterData(
+    template: MailTemplate,
+    recipient: MailRecipient,
+    optionalData: Record<string, unknown>
+  ) {
+    // The words printed are the letter variant's (the template's own
+    // content columns are a stale pre-variant copy).
+    const variant = await findTemplateVariant(
+      this.prisma,
+      template.id,
+      MailChannel.letter
+    );
+    const attachmentPlaceholders = await loadAttachmentPlaceholders(
+      this.attachments,
+      await this.attachmentIds(template, MailChannel.letter)
+    );
+
+    return this.mailContext.buildMailData({
+      recipient: recipient.user,
+      optionalData,
+      mode: 'send',
+      purlOrigin: 'letter',
+      mintJwt: !!variant && templateUsesJwt(variant, attachmentPlaceholders),
+      mintPurl: !!variant && templateUsesPurl(variant, attachmentPlaceholders),
+    });
   }
 
   /**
@@ -817,9 +835,10 @@ export class MailSendJobService {
   }
 
   /**
-   * Render the template for one recipient of an audience, exactly as the send
-   * would compose it — same recipient resolution, same optional data. Without a
-   * `recipientId` the first recipient of the audience is used.
+   * Render the template for one recipient of an audience as the send would
+   * compose it — same recipient resolution, same optional data — but with a
+   * sample login link and code. Without a `recipientId` the first recipient of
+   * the audience is used.
    */
   async previewForAudience(input: {
     mailTemplateId: string;

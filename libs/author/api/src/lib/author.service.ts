@@ -102,28 +102,31 @@ export class AuthorService {
       data: {
         ...input,
         bio: bio as any,
-        links: {
-          deleteMany: {
-            authorId: {
-              equals: id,
-            },
-          },
-          create: links,
-        },
-        tags: {
-          deleteMany: {
-            tagId: {
-              notIn: tagIds,
-            },
-          },
-          createMany: {
-            skipDuplicates: true,
-            data:
-              tagIds?.map(tagId => ({
-                tagId,
-              })) ?? [],
-          },
-        },
+        links:
+          links ?
+            {
+              deleteMany: {
+                authorId: {
+                  equals: id,
+                },
+              },
+              create: links,
+            }
+          : undefined,
+        tags:
+          tagIds ?
+            {
+              deleteMany: {
+                tagId: {
+                  notIn: tagIds,
+                },
+              },
+              createMany: {
+                skipDuplicates: true,
+                data: tagIds.map(tagId => ({ tagId })),
+              },
+            }
+          : undefined,
       },
     });
     await this.publicContentCache.invalidate('authors');

@@ -7,6 +7,17 @@ const sha = (value: string) =>
 export class CookieBrowser {
   private jar = new Map<string, { value: string; path: string }>();
 
+  plant(from: CookieBrowser, name: RegExp, { keepPath = false } = {}) {
+    for (const [cookie, { value, path }] of from.jar) {
+      if (name.test(cookie)) {
+        this.jar.set(cookie, {
+          value,
+          path: (keepPath && this.jar.get(cookie)?.path) || path,
+        });
+      }
+    }
+  }
+
   async go(url: string, init: RequestInit = {}) {
     const path = new URL(url).pathname;
     const cookie = [...this.jar]

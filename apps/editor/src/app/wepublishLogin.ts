@@ -111,16 +111,20 @@ export async function startWepublishLogin({
   return target.toString();
 }
 
+function storedAttempt(): WepublishLoginAttempt | null {
+  try {
+    return JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? 'null');
+  } catch {
+    return null;
+  }
+}
+
+export const nextOfWepublishLogin = () => storedAttempt()?.next ?? null;
+
 export function takeWepublishLoginAttempt(
   state: string | null
 ): WepublishLoginAttempt | null {
-  let attempt: WepublishLoginAttempt | null = null;
-
-  try {
-    attempt = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? 'null');
-  } catch {
-    attempt = null;
-  }
+  const attempt = storedAttempt();
 
   sessionStorage.removeItem(STORAGE_KEY);
 

@@ -147,6 +147,7 @@ export const PAGE_TITLES: Record<string, string> = {
   '/peering/profile/edit': 'pageTitles.peerProfile',
   '/api-tokens': 'pageTitles.apiTokens',
   '/api-tokens/generate': 'pageTitles.apiTokenGenerate',
+  '/mcp-connections': 'pageTitles.mcpConnections',
   '/mcp-clients': 'pageTitles.mcpClients',
   '/mcp-clients/create': 'pageTitles.mcpClientCreate',
   '/tokens': 'pageTitles.tokens',

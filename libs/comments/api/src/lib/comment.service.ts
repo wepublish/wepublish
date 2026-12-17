@@ -27,6 +27,7 @@ import {
   NotAuthorisedError,
 } from '@wepublish/api';
 import { ChallengeService } from '@wepublish/challenge/api';
+import { rememberPortrait } from '@wepublish/image/api';
 import { NamespacedCache } from '@wepublish/kv-ttl-cache/api';
 import {
   CONTENT_CACHE_TTL_SECONDS,
@@ -523,6 +524,8 @@ export class CommentService {
         this.validateCommentRatingValue(answer.type, override.value ?? 0);
       });
     }
+
+    await rememberPortrait(this.prisma, input.guestUserImageID);
 
     const comment = await this.prisma.comment.update({
       where: { id },

@@ -35,7 +35,6 @@ import {
 } from './mail-template.model';
 import { MailChannel, PrismaClient } from '@prisma/client';
 import {
-  actorOf,
   AuthSession,
   CurrentUser,
   requireSessionUser,
@@ -134,13 +133,11 @@ export class MailTemplatesResolver {
     description: `Render a draft mail template with a mail type's sample data`,
   })
   async mailTemplatePreview(
-    @CurrentUser() session: AuthSession,
     @Args('input') input: MailTemplatePreviewInput
   ): Promise<MailTemplatePreviewModel> {
     return this.mailTemplateService.preview({
       contextId: input.contextId as MailTemplateContextId,
       subscriptionId: input.subscriptionId,
-      currentUserId: actorOf(session).userId,
       subject: input.subject,
       html: input.htmlContent,
       text: input.textContent,
@@ -165,13 +162,11 @@ export class MailTemplatesResolver {
     description: `Render a draft mail template as the letter a send would print`,
   })
   async mailTemplateLetterPreview(
-    @CurrentUser() session: AuthSession,
     @Args('input') input: MailTemplatePreviewInput
   ): Promise<MailTemplateLetterPreviewModel> {
     return this.mailTemplateService.previewLetter({
       contextId: input.contextId as MailTemplateContextId,
       subscriptionId: input.subscriptionId,
-      currentUserId: actorOf(session).userId,
       html: input.htmlContent,
       letterLayoutId: input.letterLayoutId,
       attachmentIds: input.attachmentIds,

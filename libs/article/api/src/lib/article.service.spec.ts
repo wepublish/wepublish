@@ -8,7 +8,7 @@ import { ArticleService, createArticleFilter } from './article.service';
 import { Article, PrismaClient, TaggedArticles } from '@prisma/client';
 import { ArticleDataloaderService } from './article-dataloader.service';
 import { DateFilterComparison, SortOrder } from '@wepublish/utils/api';
-import { ArticleSort } from './article.model';
+import { ArticleListArgs, ArticleSort } from './article.model';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { TrackingPixelService } from '@wepublish/tracking-pixel/api';
 import { mapBlockUnionMap } from '@wepublish/block-content/api';
@@ -261,6 +261,32 @@ describe('ArticleService', () => {
     expect(prismaMock.article.findMany?.mock.calls[0]).toMatchSnapshot();
     expect(prismaMock.article.count?.mock.calls[0]).toMatchSnapshot();
   });
+
+  it.each([
+    ['nothing', [], undefined, []],
+    ['nothing that was asked for', [{ id: 'a' }], ['b'], []],
+    [
+      'some of what was asked for',
+      [{ id: 'a' }, { id: 'b' }],
+      ['b', 'c'],
+      ['b'],
+    ],
+    ['something', [{ id: 'a' }], undefined, ['a']],
+  ])(
+    'returns only what the full text search found: %s',
+    async (_name, found, ids, expected) => {
+      prismaMock.article.findMany?.mockResolvedValue([]);
+      prismaMock.$queryRaw.mockResolvedValue(found);
+
+      await service.getArticles({
+        filter: { body: 'nowhere', ids },
+      } as ArticleListArgs);
+
+      expect(
+        JSON.stringify(prismaMock.article.findMany?.mock.calls[0][0].where)
+      ).toContain(JSON.stringify({ id: { in: expected } }));
+    }
+  );
 
   it('should query articles on all revisions', async () => {
     prismaMock.article.findMany?.mockResolvedValue([]);

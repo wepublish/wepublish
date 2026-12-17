@@ -487,6 +487,18 @@ describe('DocumentAttachmentRenderer', () => {
     );
   });
 
+  it('names the document whose placeholders cannot be read', async () => {
+    const { renderer, fetchMock } = setup();
+    fetchMock.mockRejectedValueOnce(new Error('fetch failed'));
+
+    const failure = renderer.placeholders(['contract']);
+
+    await expect(failure).rejects.toBeInstanceOf(MailAttachmentError);
+    await expect(failure).rejects.toThrow(
+      'Attachment "Vertrag" could not be rendered: fetch failed'
+    );
+  });
+
   it('lists the placeholders the documents use', async () => {
     const { renderer } = setup();
 

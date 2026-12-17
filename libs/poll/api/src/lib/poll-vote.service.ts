@@ -250,6 +250,18 @@ const createFingerprintFilter = (
   return {};
 };
 
+const createUserFilter = (
+  filter?: Partial<PollVoteFilter>
+): Prisma.PollVoteWhereInput => {
+  if (filter?.userId) {
+    return {
+      userId: filter.userId,
+    };
+  }
+
+  return {};
+};
+
 const createPollVoteFilter = (
   filter?: Partial<PollVoteFilter>
 ): Prisma.PollVoteWhereInput => ({
@@ -259,5 +271,6 @@ const createPollVoteFilter = (
     createFromFilter(filter),
     createToFilter(filter),
     createFingerprintFilter(filter),
+    createUserFilter(filter),
   ],
 });

@@ -361,6 +361,7 @@
     "lodash": "^4.18.1",
     "mailgun.js": "catalog:",
     "mapped-replacer": "catalog:",
+    "marked": "catalog:",
     "multer": "catalog:",
     "nanoid": "catalog:",
     "nestjs-zod": "catalog:",

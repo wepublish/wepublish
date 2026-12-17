@@ -7,7 +7,7 @@ import {
   registerEnumType,
 } from '@nestjs/graphql';
 import { EventStatus } from '@prisma/client';
-import { Event } from '@wepublish/event/api';
+import { Event, EVENT_STATUS_VALUES } from '@wepublish/event/api';
 import { PaginatedType } from '@wepublish/utils/api';
 
 export enum ImportedEventSort {
@@ -23,6 +23,7 @@ registerEnumType(ImportedEventSort, {
 
 registerEnumType(EventStatus, {
   name: 'EventStatus',
+  valuesMap: EVENT_STATUS_VALUES,
 });
 
 @ObjectType()

@@ -403,6 +403,7 @@ export class SubscriptionService {
       where: {
         subscriptionID: subscription.id,
         paidAt: null,
+        canceledAt: null,
       },
     });
 

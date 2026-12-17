@@ -220,6 +220,7 @@ import {
   MdSettings,
   MdSettingsInputAntenna,
   MdSignpost,
+  MdSmartToy,
   MdStar,
   MdStyle,
   MdTranslate,
@@ -629,6 +630,13 @@ export function Base({ children }: BaseProps) {
                     {t('navbar.apps')}
                   </SidebarNavItem>
                 </PermissionControl>
+
+                <SidebarNavItem
+                  href="/mcp-connections"
+                  icon={<MdSmartToy />}
+                >
+                  {t('navbar.mcpConnections')}
+                </SidebarNavItem>
               </SidebarNavMenu>
 
               <PermissionControl

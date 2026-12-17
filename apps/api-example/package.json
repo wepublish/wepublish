@@ -55,6 +55,7 @@
     "keyv": "catalog:",
     "mailgun.js": "catalog:",
     "mapped-replacer": "catalog:",
+    "marked": "catalog:",
     "nanoid": "catalog:",
     "nestjs-zod": "catalog:",
     "node-cache": "catalog:",

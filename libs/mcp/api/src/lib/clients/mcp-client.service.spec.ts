@@ -1,4 +1,6 @@
+import { NotFoundException } from '@nestjs/common';
 import { McpAccess } from '@prisma/client';
+import { hash } from '@node-rs/argon2';
 import { memoryPrisma } from '../testing/memory-prisma';
 import {
   InvalidRedirectUriError,
@@ -12,7 +14,16 @@ const setup = () => {
 };
 
 describe('McpClientService.create', () => {
-  it('shows the secret once and keeps only its argon2id hash', async () => {
+  it('still accepts a secret that was stored as an argon2id hash', async () => {
+    const secretHash = await hash('old-secret');
+
+    await expect(verifyClientSecret(secretHash, 'old-secret')).resolves.toBe(
+      true
+    );
+    await expect(verifyClientSecret(secretHash, 'other')).resolves.toBe(false);
+  });
+
+  it('shows the secret once and keeps only its hash', async () => {
     const { prisma, service } = setup();
 
     const { client, secret } = await service.create(
@@ -20,6 +31,7 @@ describe('McpClientService.create', () => {
         name: 'We.Assist',
         redirectUri: 'https://ai.example.com/oauth/cb',
         maxAccess: McpAccess.dangerous,
+        enforcePrivacyMode: false,
       },
       'admin-1'
     );
@@ -32,9 +44,10 @@ describe('McpClientService.create', () => {
       name: 'We.Assist',
       redirectUri: 'https://ai.example.com/oauth/cb',
       maxAccess: 'dangerous',
+      enforcePrivacyMode: false,
       createdById: 'admin-1',
     });
-    expect(row['secretHash']).toMatch(/^\$argon2id\$/);
+    expect(row['secretHash']).toMatch(/^sha256:[\w-]{43}$/);
     expect(JSON.stringify(row)).not.toContain(secret);
     await expect(
       verifyClientSecret(row['secretHash'] as string, secret)
@@ -44,12 +57,34 @@ describe('McpClientService.create', () => {
     ).resolves.toBe(false);
   });
 
+  it.each([true, false])(
+    'stores whether the client enforces the privacy mode: %s',
+    async enforcePrivacyMode => {
+      const { prisma, service } = setup();
+
+      await service.create(
+        {
+          name: 'A',
+          redirectUri: 'https://ai.example.com/cb',
+          maxAccess: McpAccess.read,
+          enforcePrivacyMode,
+        },
+        'admin-1'
+      );
+
+      expect(prisma.mcpClient.rows).toEqual([
+        expect.objectContaining({ enforcePrivacyMode }),
+      ]);
+    }
+  );
+
   it('gives every client its own id and secret', async () => {
     const { service } = setup();
     const input = {
       name: 'A',
       redirectUri: 'https://ai.example.com/cb',
       maxAccess: McpAccess.read,
+      enforcePrivacyMode: true,
     };
 
     const [a, b] = await Promise.all([
@@ -72,7 +107,12 @@ describe('McpClientService.create', () => {
 
     await expect(
       service.create(
-        { name: 'X', redirectUri, maxAccess: McpAccess.read },
+        {
+          name: 'X',
+          redirectUri,
+          maxAccess: McpAccess.read,
+          enforcePrivacyMode: true,
+        },
         'admin-1'
       )
     ).rejects.toThrow(InvalidRedirectUriError);
@@ -85,7 +125,12 @@ describe('McpClientService.create', () => {
 
       await expect(
         service.create(
-          { name: 'X', redirectUri, maxAccess: McpAccess.read },
+          {
+            name: 'X',
+            redirectUri,
+            maxAccess: McpAccess.read,
+            enforcePrivacyMode: true,
+          },
           'admin-1'
         )
       ).resolves.toBeDefined();
@@ -101,6 +146,7 @@ describe('McpClientService.revoke', () => {
         name: 'A',
         redirectUri: 'https://ai.example.com/cb',
         maxAccess: McpAccess.read,
+        enforcePrivacyMode: true,
       },
       'admin-1'
     );
@@ -140,5 +186,68 @@ describe('McpClientService.revoke', () => {
 
   it('fails for a client that does not exist', async () => {
     await expect(setup().service.revoke('nope')).rejects.toThrow();
+  });
+
+  it('changes whether the privacy mode is enforced and leaves the connections alone', async () => {
+    const { prisma, service } = setup();
+    const client = await prisma.mcpClient.create({
+      data: { clientId: 'mcp_a', name: 'A' },
+    });
+    const id = client['id'] as string;
+    await prisma.mcpOAuthArtifact.create({
+      data: { model: 'Grant', idHash: 'g1', clientId: 'mcp_a' },
+    });
+
+    await expect(
+      service.update(id, { enforcePrivacyMode: false })
+    ).resolves.toMatchObject({ id, enforcePrivacyMode: false });
+    expect(prisma.mcpOAuthArtifact.rows).toHaveLength(1);
+  });
+
+  it('switches the privacy mode of running connections on when it is enforced, so lifting it later does not open them again', async () => {
+    const { prisma, service } = setup();
+    const client = await prisma.mcpClient.create({
+      data: { clientId: 'mcp_a', name: 'A', enforcePrivacyMode: false },
+    });
+    const id = client['id'] as string;
+
+    for (const [idHash, clientId] of [
+      ['g1', 'mcp_a'],
+      ['g2', 'mcp_b'],
+    ]) {
+      await prisma.mcpOAuthArtifact.create({
+        data: { model: 'Grant', idHash, clientId, privacyMode: false },
+      });
+    }
+
+    await service.update(id, { enforcePrivacyMode: true });
+    await service.update(id, { enforcePrivacyMode: false });
+
+    expect(
+      prisma.mcpOAuthArtifact.rows.map(({ idHash, privacyMode }) => [
+        idHash,
+        privacyMode,
+      ])
+    ).toEqual([
+      ['g1', true],
+      ['g2', false],
+    ]);
+  });
+
+  it('does not change a client that was revoked or does not exist', async () => {
+    const { prisma, service } = setup();
+    const client = await prisma.mcpClient.create({
+      data: { clientId: 'mcp_a', name: 'A', revokedAt: new Date() },
+    });
+
+    for (const id of [client['id'] as string, 'nope']) {
+      await expect(
+        service.update(id, { enforcePrivacyMode: false })
+      ).rejects.toBeInstanceOf(NotFoundException);
+    }
+
+    expect(prisma.mcpClient.rows[0]).toMatchObject({
+      enforcePrivacyMode: true,
+    });
   });
 });

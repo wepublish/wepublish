@@ -1,5 +1,11 @@
 import { McpAccess } from '@prisma/client';
-import { isMcpEnabled, mcpScopes, readMcpConfig } from './mcp.config';
+import {
+  accessOf,
+  isMcpEnabled,
+  mcpDisabledBy,
+  mcpScopes,
+  readMcpConfig,
+} from './mcp.config';
 
 const base = {
   HOST_URL: 'https://api.example.com/',
@@ -38,14 +44,25 @@ describe('readMcpConfig', () => {
       accessTokenTtlSeconds: 3600,
       refreshTokenTtlSeconds: 30 * 24 * 3600,
       maxDepth: 10,
-      maxComplexity: 1000,
+      maxComplexity: 5000,
       timeoutMs: 15_000,
-      maxResponseBytes: 100_000,
+      maxResponseBytes: 40_000,
       rateLimitPerMinute: 120,
       oauthRateLimitPerMinute: 30,
       oauthTokenRateLimitPerMinute: 600,
       allowedOrigins: [],
     });
+  });
+
+  it.each([
+    ['https://example.com/', 'https://example.com'],
+    [undefined, undefined],
+    ['', undefined],
+    ['example.com', undefined],
+  ])('knows the website %s only if it is a URL', (value, expected) => {
+    expect(readMcpConfig({ ...base, WEBSITE_URL: value }).websiteURL).toBe(
+      expected
+    );
   });
 
   it.each([
@@ -111,6 +128,20 @@ describe('readMcpConfig', () => {
   );
 });
 
+describe('mcpDisabledBy', () => {
+  it.each([
+    [{}, undefined],
+    [{ MCP_DISABLED: 'true' }, 'MCP_DISABLED'],
+    [{ HOST_URL: '' }, 'HOST_URL'],
+    [{ EDITOR_URL: undefined }, 'EDITOR_URL'],
+    [{ EDITOR_URL: 'editor.example.com' }, 'EDITOR_URL'],
+    [{ HOST_URL: 'localhost:4000' }, 'HOST_URL'],
+  ])('names the variable that keeps MCP off: %j', (env, name) => {
+    expect(mcpDisabledBy({ ...base, ...env })).toBe(name);
+    expect(isMcpEnabled({ ...base, ...env })).toBe(!name);
+  });
+});
+
 describe('mcpScopes', () => {
   it('offers the writing scopes only while writing is switched on', () => {
     expect(mcpScopes({ writeEnabled: false })).toEqual(['mcp:read']);
@@ -128,5 +159,19 @@ describe('mcpScopes', () => {
   ])('offers a client limited to %s only %j', (maxAccess, scopes) => {
     expect(mcpScopes({ writeEnabled: true }, maxAccess)).toEqual(scopes);
     expect(mcpScopes({ writeEnabled: false }, maxAccess)).toEqual(['mcp:read']);
+  });
+});
+
+describe('accessOf', () => {
+  it.each([
+    [['mcp:read'], McpAccess.read],
+    [['mcp:write'], McpAccess.write],
+    [['mcp:read', 'mcp:write'], McpAccess.write],
+    [['mcp:dangerous'], McpAccess.dangerous],
+    [['mcp:dangerous', 'mcp:read'], McpAccess.dangerous],
+    [['offline_access', 'mcp:admin'], undefined],
+    [[], undefined],
+  ])('takes the highest level named in %j', (scopes, access) => {
+    expect(accessOf(scopes)).toBe(access);
   });
 });

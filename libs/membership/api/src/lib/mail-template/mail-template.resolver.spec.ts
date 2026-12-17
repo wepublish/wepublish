@@ -627,20 +627,16 @@ describe('MailTemplatesResolver', () => {
   });
 
   it('renders a draft as a letter via the service', async () => {
-    const result = await resolver.mailTemplateLetterPreview(
-      { type: AuthSessionType.User, user: { id: 'editor-1' } } as any,
-      {
-        contextId: 'renewal',
-        subscriptionId: 'sub-1',
-        subject: 'ignored',
-        htmlContent: '<p>Hi</p>',
-      }
-    );
+    const result = await resolver.mailTemplateLetterPreview({
+      contextId: 'renewal',
+      subscriptionId: 'sub-1',
+      subject: 'ignored',
+      htmlContent: '<p>Hi</p>',
+    });
 
     expect(mailTemplateServiceMock.previewLetter).toHaveBeenCalledWith({
       contextId: 'renewal',
       subscriptionId: 'sub-1',
-      currentUserId: 'editor-1',
       html: '<p>Hi</p>',
     });
     expect(result).toEqual({ pdf: 'cGRm' });
@@ -655,15 +651,12 @@ describe('MailTemplatesResolver', () => {
       attachments,
     } as any);
 
-    const result = await resolver.mailTemplatePreview(
-      { type: AuthSessionType.User, user: { id: 'editor-1' } } as any,
-      {
-        contextId: 'renewal',
-        subject: 's',
-        htmlContent: '<p>Hi</p>',
-        attachmentIds: ['contract'],
-      }
-    );
+    const result = await resolver.mailTemplatePreview({
+      contextId: 'renewal',
+      subject: 's',
+      htmlContent: '<p>Hi</p>',
+      attachmentIds: ['contract'],
+    });
 
     expect(mailTemplateServiceMock.preview).toHaveBeenCalledWith(
       expect.objectContaining({ attachmentIds: ['contract'] })
@@ -672,15 +665,12 @@ describe('MailTemplatesResolver', () => {
   });
 
   it('prints the attachments chosen on the draft in the letter preview', async () => {
-    await resolver.mailTemplateLetterPreview(
-      { type: AuthSessionType.User, user: { id: 'editor-1' } } as any,
-      {
-        contextId: 'renewal',
-        subject: 'ignored',
-        htmlContent: '<p>Hi</p>',
-        attachmentIds: ['contract'],
-      }
-    );
+    await resolver.mailTemplateLetterPreview({
+      contextId: 'renewal',
+      subject: 'ignored',
+      htmlContent: '<p>Hi</p>',
+      attachmentIds: ['contract'],
+    });
 
     expect(mailTemplateServiceMock.previewLetter).toHaveBeenCalledWith(
       expect.objectContaining({ attachmentIds: ['contract'] })

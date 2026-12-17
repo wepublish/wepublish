@@ -11,10 +11,16 @@ import {
   mockTag,
   mockTitleBlock,
   renderWithProviders,
+  TestHead,
 } from '@wepublish/mocks/website';
-import { BuilderArticleProps } from '@wepublish/website/builder';
+import {
+  BuilderArticleProps,
+  WebsiteBuilderProvider,
+} from '@wepublish/website/builder';
 import { t } from 'i18next';
+import { renderToString } from 'react-dom/server';
 import { Article, ArticleWrapper } from './article';
+import { ArticleSEO, getArticleSEO } from './article-seo';
 
 const articleWith = (
   overrides: Parameters<typeof mockArticle>[0] = {},
@@ -65,6 +71,26 @@ describe('Article', () => {
     );
 
     expect(document.querySelector('title')).toHaveTextContent('SEO title');
+  });
+
+  it('keeps a closing script tag in the title inside the JSON-LD', () => {
+    const article = articleWith(
+      {},
+      { title: '</script><img src=x onerror=alert(1)>' }
+    );
+
+    const html = renderToString(
+      <WebsiteBuilderProvider
+        Head={TestHead}
+        meta={{ siteTitle: 'Site' }}
+      >
+        <ArticleSEO article={article} />
+      </WebsiteBuilderProvider>
+    );
+    const [, jsonLd] =
+      html.match(/<script type="application\/ld\+json">(.*?)<\/script>/) ?? [];
+
+    expect(JSON.parse(jsonLd)).toEqual(getArticleSEO(article).schema);
   });
 
   it('credits the authors and the publication date', () => {

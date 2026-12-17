@@ -1,5 +1,6 @@
 import {
   Args,
+  Context,
   Mutation,
   Parent,
   Query,
@@ -28,6 +29,8 @@ import {
 import { ImageService } from './image.service';
 import { Image as PImage } from '@prisma/client';
 
+type RequestContext = { req?: { withoutPersonalData?: boolean } };
+
 @Resolver(() => Image)
 export class ImageResolver {
   constructor(
@@ -41,16 +44,27 @@ export class ImageResolver {
   @Query(() => PaginatedImages, {
     description: `Returns a paginated list of images based on the filters given.`,
   })
-  public images(@Args() filter: ImageListArgs) {
-    return this.service.getImages(filter);
+  public images(
+    @Args() filter: ImageListArgs,
+    @Context() context: RequestContext
+  ) {
+    return this.service.getImages(filter, {
+      withoutPortraits: !!context.req?.withoutPersonalData,
+    });
   }
 
   @Permissions(CanGetImage)
   @Query(() => Image, { description: `Returns a image by id.` })
-  public async image(@Args('id') id: string) {
+  public async image(
+    @Args('id') id: string,
+    @Context() context: RequestContext
+  ) {
     const image = await this.imageDataloader.load(id);
 
-    if (!image) {
+    if (
+      !image ||
+      (context.req?.withoutPersonalData && (await this.service.isPortrait(id)))
+    ) {
       throw new NotFoundException(`Image with id ${id} was not found.`);
     }
 
@@ -77,8 +91,13 @@ export class ImageResolver {
 
   @Public()
   @Query(() => [Image], { description: `Returns images by tag.` })
-  public getImagesByTag(@Args('tag') tag: string) {
-    return this.imageService.getImagesByTag(tag);
+  public getImagesByTag(
+    @Args('tag') tag: string,
+    @Context() context: RequestContext
+  ) {
+    return this.imageService.getImagesByTag(tag, {
+      withoutPortraits: !!context.req?.withoutPersonalData,
+    });
   }
 
   @ResolveField(() => String)

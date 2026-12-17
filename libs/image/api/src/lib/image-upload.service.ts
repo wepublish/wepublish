@@ -28,7 +28,10 @@ export class ImageUploadService {
   ) {}
 
   @PrimeDataLoader(ImageDataloaderService)
-  async uploadImage({ file, ...input }: UploadImageInput): Promise<Image> {
+  async uploadImage(
+    { file, ...input }: UploadImageInput,
+    { portrait = false }: { portrait?: boolean } = {}
+  ): Promise<Image> {
     const { id, ...image } = await this.mediaAdapter.uploadImage(file);
 
     const created = await this.prisma.image.create({
@@ -37,6 +40,7 @@ export class ImageUploadService {
         ...input,
         ...image,
         filename: input.filename ?? image.filename,
+        ...(portrait && { portrait: { create: {} } }),
       },
     });
     await this.publicContentCache.invalidateDraft('images');

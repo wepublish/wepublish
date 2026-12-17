@@ -12,6 +12,12 @@ import { GraphQLJSONObject } from 'graphql-type-json';
 
 registerEnumType(NewsletterCampaignStatus, {
   name: 'NewsletterCampaignStatus',
+  valuesMap: {
+    archived: {
+      description:
+        'Hidden from the list unless includeArchived is true; not deleted.',
+    },
+  },
 });
 
 @ObjectType()
@@ -37,7 +43,10 @@ export class NewsletterCampaign {
   @Field(() => NewsletterCampaignStatus)
   status!: NewsletterCampaignStatus;
 
-  @Field({ nullable: true })
+  @Field({
+    nullable: true,
+    description: 'Set once the issue was saved as a draft in Mailchimp.',
+  })
   mailchimpCampaignId?: string;
 
   @Field(() => Int, { nullable: true })
@@ -52,13 +61,17 @@ export class NewsletterCampaign {
 
 @ObjectType()
 export class NewsletterReport {
-  @Field(() => Int)
+  @Field(() => Int, { description: 'Size of the finished HTML.' })
   bytes!: number;
 
-  @Field(() => [String])
+  @Field(() => [String], {
+    description: 'What Mailchimp demands in the footer and is not there.',
+  })
   missingFooter!: string[];
 
-  @Field(() => [String])
+  @Field(() => [String], {
+    description: 'Articles in the issue that could not be loaded.',
+  })
   missingArticles!: string[];
 }
 
@@ -142,6 +155,8 @@ export class UpdateNewsletterCampaignArgs {
   @Field({ nullable: true })
   title?: string;
 
-  @Field(() => GraphQLJSONObject)
+  @Field(() => GraphQLJSONObject, {
+    description: 'The whole document; it replaces the stored one.',
+  })
   document!: Record<string, unknown>;
 }

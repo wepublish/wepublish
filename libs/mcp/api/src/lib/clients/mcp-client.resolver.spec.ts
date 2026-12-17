@@ -1,5 +1,11 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  GraphQLSchemaBuilderModule,
+  GraphQLSchemaFactory,
+} from '@nestjs/graphql';
+import { Test } from '@nestjs/testing';
 import { McpAccess } from '@prisma/client';
+import { AUDIT_LOG_METADATA_KEY } from '@wepublish/audit-log/api';
 import { ImpersonatingError } from '@wepublish/authentication/api';
 import { PERMISSIONS_METADATA_KEY } from '@wepublish/permissions/api';
 import { McpClientResolver } from './mcp-client.resolver';
@@ -21,13 +27,16 @@ const config = {
 
 const resolver = ({
   service = {},
+  connections = {},
   oauth,
 }: {
   service?: Record<string, unknown>;
+  connections?: Record<string, unknown>;
   oauth?: Record<string, unknown>;
 } = {}) =>
   new McpClientResolver(
     service as never,
+    connections as never,
     oauth as never,
     oauth ? config : undefined
   );
@@ -46,7 +55,9 @@ describe('McpClientResolver', () => {
       'mcpClients',
       'createMcpClient',
       'revokeMcpClient',
+      'updateMcpClient',
       'mcpServerInfo',
+      'mcpConnections',
     ] as const) {
       expect(permissionsOf(method)).toEqual(['CAN_MANAGE_MCP_CLIENTS']);
     }
@@ -56,9 +67,28 @@ describe('McpClientResolver', () => {
     for (const method of [
       'mcpAuthorizationRequest',
       'approveMcpAuthorization',
+      'myMcpConnections',
+      'endMcpConnection',
     ] as const) {
       expect(permissionsOf(method)).toEqual(['CAN_LOGIN_EDITOR']);
     }
+  });
+
+  it('has the privacy mode on for whoever does not mention it', async () => {
+    const module = await Test.createTestingModule({
+      imports: [GraphQLSchemaBuilderModule],
+    }).compile();
+    const schema = await module
+      .get(GraphQLSchemaFactory)
+      .create([McpClientResolver]);
+    const defaultOf = (mutation: string, argument: string) =>
+      schema
+        .getMutationType()
+        ?.getFields()
+        [mutation].args.find(({ name }) => name === argument)?.defaultValue;
+
+    expect(defaultOf('createMcpClient', 'enforcePrivacyMode')).toBe(true);
+    expect(defaultOf('approveMcpAuthorization', 'privacyMode')).toBe(true);
   });
 
   it('creates a client and hands out its secret once', async () => {
@@ -72,9 +102,11 @@ describe('McpClientResolver', () => {
         'Open WebUI',
         'https://webui.example/cb',
         McpAccess.write,
+        false,
         session
       )
     ).resolves.toEqual({
+      id: 'c1',
       client: { id: 'c1', clientId: 'mcp_x' },
       clientSecret: 'the-secret',
     });
@@ -83,6 +115,7 @@ describe('McpClientResolver', () => {
         name: 'Open WebUI',
         redirectUri: 'https://webui.example/cb',
         maxAccess: 'write',
+        enforcePrivacyMode: false,
       },
       'ada'
     );
@@ -96,6 +129,7 @@ describe('McpClientResolver', () => {
         'x',
         'https://a.example/cb',
         McpAccess.write,
+        true,
         {
           ...(session as object),
           impersonatedBy: 'admin@example.com',
@@ -103,6 +137,23 @@ describe('McpClientResolver', () => {
       )
     ).rejects.toBeInstanceOf(ImpersonatingError);
     expect(create).not.toHaveBeenCalled();
+  });
+
+  it('refuses to change a client while impersonating', async () => {
+    const update = vi.fn(async () => ({ id: 'c1' }));
+    const clients = resolver({ service: { update } });
+
+    await expect(
+      (async () =>
+        clients.updateMcpClient('c1', false, {
+          ...(session as object),
+          impersonatedBy: 'admin@example.com',
+        } as never))()
+    ).rejects.toBeInstanceOf(ImpersonatingError);
+    expect(update).not.toHaveBeenCalled();
+
+    await clients.updateMcpClient('c1', false, session);
+    expect(update).toHaveBeenCalledWith('c1', { enforcePrivacyMode: false });
   });
 
   it('refuses to revoke a client while impersonating', async () => {
@@ -131,17 +182,54 @@ describe('McpClientResolver', () => {
         'x',
         'http://a.example/cb',
         McpAccess.write,
+        false,
         session
       )
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
+  it('creates a client for an API key in the name of its creator', async () => {
+    const create = vi
+      .fn()
+      .mockResolvedValue({ client: { id: 'c1' }, secret: 'the-secret' });
+
+    await resolver({ service: { create } }).createMcpClient(
+      'x',
+      'https://a.example/cb',
+      McpAccess.read,
+      true,
+      { type: 'apiToken', id: 'key-1', createdBy: { id: 'ada' } } as never
+    );
+
+    expect(create).toHaveBeenCalledWith(expect.anything(), 'ada');
+  });
+
+  it('refuses a client without a name, which could never connect', async () => {
+    const create = vi.fn();
+
+    await expect(
+      resolver({ service: { create } }).createMcpClient(
+        '  ',
+        'https://a.example/cb',
+        McpAccess.read,
+        true,
+        session
+      )
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(create).not.toHaveBeenCalled();
+  });
+
   it('says whether /mcp runs on this instance and where', () => {
+    vi.stubEnv('HOST_URL', 'https://api.example');
+    vi.stubEnv('EDITOR_URL', '');
+
     expect(resolver().mcpServerInfo()).toEqual({
       enabled: false,
+      disabledBy: 'EDITOR_URL',
       writeEnabled: false,
       scopes: [],
     });
+    vi.unstubAllEnvs();
     expect(resolver({ oauth: {} }).mcpServerInfo()).toEqual({
       enabled: true,
       writeEnabled: false,
@@ -156,7 +244,7 @@ describe('McpClientResolver', () => {
       resolver().mcpAuthorizationRequest('uid-1')
     ).resolves.toBeNull();
     await expect(
-      resolver().approveMcpAuthorization('uid-1', ['mcp:read'], session)
+      resolver().approveMcpAuthorization('uid-1', ['mcp:read'], true, session)
     ).rejects.toThrow(/not switched on/);
   });
 
@@ -169,12 +257,98 @@ describe('McpClientResolver', () => {
       resolver({ oauth: { approve } }).approveMcpAuthorization(
         'uid-1',
         ['mcp:read'],
+        false,
         session
       )
     ).resolves.toEqual({
       redirectUrl:
         'https://api.example/oauth/interaction/uid-1/complete?code=c',
     });
-    expect(approve).toHaveBeenCalledWith('uid-1', session, ['mcp:read']);
+    expect(approve).toHaveBeenCalledWith('uid-1', session, ['mcp:read'], false);
+  });
+
+  describe('connections', () => {
+    const admin = {
+      ...(session as object),
+      roles: [{ permissionIDs: ['CAN_MANAGE_MCP_CLIENTS'] }],
+    } as never;
+
+    it('shows a person their own connections only', async () => {
+      const list = vi.fn(async () => []);
+
+      await resolver({ connections: { list } }).myMcpConnections(admin);
+      expect(list).toHaveBeenCalledWith('ada');
+
+      await resolver({ connections: { list } }).mcpConnections();
+      expect(list).toHaveBeenLastCalledWith();
+    });
+
+    it('has none to show to an API key', async () => {
+      const list = vi.fn(async () => []);
+
+      await expect(
+        resolver({ connections: { list } }).myMcpConnections({
+          type: 'token',
+          roles: [],
+        } as never)
+      ).resolves.toEqual([]);
+      expect(list).not.toHaveBeenCalled();
+    });
+
+    it('lets a person end their own connection and an administrator any', async () => {
+      const end = vi.fn(async () => true);
+      const instance = resolver({ connections: { end } });
+
+      await expect(instance.endMcpConnection('g1', session)).resolves.toBe(
+        true
+      );
+      expect(end).toHaveBeenLastCalledWith('g1', 'ada');
+
+      await instance.endMcpConnection('g1', admin);
+      expect(end).toHaveBeenLastCalledWith('g1', undefined);
+    });
+
+    it('does not let an API key without the permission end any connection', async () => {
+      const end = vi.fn(async () => true);
+
+      await expect(
+        resolver({ connections: { end } }).endMcpConnection('g1', {
+          type: 'token',
+          roles: [],
+        } as never)
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(end).not.toHaveBeenCalled();
+    });
+
+    it('fails when there is nothing to end, so the audit log does not claim it was', async () => {
+      const instance = resolver({ connections: { end: async () => false } });
+
+      for (const who of [session, admin]) {
+        await expect(
+          instance.endMcpConnection('g1', who)
+        ).rejects.toBeInstanceOf(NotFoundException);
+      }
+    });
+
+    it('names the connection that ended in the audit log', () => {
+      expect(
+        Reflect.getMetadata(
+          AUDIT_LOG_METADATA_KEY,
+          McpClientResolver.prototype.endMcpConnection
+        )
+      ).toEqual({ entity: 'McpConnection', action: 'delete' });
+    });
+
+    it('refuses to end a connection while impersonating', async () => {
+      const end = vi.fn();
+
+      await expect(
+        resolver({ connections: { end } }).endMcpConnection('g1', {
+          ...(session as object),
+          impersonatedBy: 'admin@example.com',
+        } as never)
+      ).rejects.toBeInstanceOf(ImpersonatingError);
+      expect(end).not.toHaveBeenCalled();
+    });
   });
 });

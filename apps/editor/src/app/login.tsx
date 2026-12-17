@@ -365,6 +365,10 @@ export function Login() {
           direction="column"
           spacing={3}
         >
+          {next?.startsWith('/login/mcp/') && (
+            <Alert severity="info">{t('login.mcp')}</Alert>
+          )}
+
           <TextField
             label={<>{t('login.email')}</>}
             inputRef={emailInputRef}

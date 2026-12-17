@@ -5,7 +5,7 @@ import {
   isTitleBlock,
 } from '@wepublish/block-content/website';
 import { firstParagraphToPlaintext } from '@wepublish/richtext';
-import { stripQueryAndHash } from '@wepublish/utils';
+import { serializeJsonLd, stripQueryAndHash } from '@wepublish/utils';
 import {
   FullImageBlockFragment,
   FullImageFragment,
@@ -228,7 +228,7 @@ export const PageSEO = ({ page }: BuilderPageSEOProps) => {
 
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(seo.schema) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(seo.schema) }}
       />
     </Head>
   );

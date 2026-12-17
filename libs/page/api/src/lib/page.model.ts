@@ -6,16 +6,24 @@ import {
   IntersectionType,
   ObjectType,
   OmitType,
+  PartialType,
   PickType,
   registerEnumType,
 } from '@nestjs/graphql';
 import { Image } from '@wepublish/image/api';
 import { Tag } from '@wepublish/tag/api';
-import { DateFilter, PaginatedType, SortOrder } from '@wepublish/utils/api';
+import {
+  CURSOR_ID_DESCRIPTION,
+  DateFilter,
+  PaginatedType,
+  SortOrder,
+  TAKE_DESCRIPTION,
+} from '@wepublish/utils/api';
 import { Property, PropertyInput } from '@wepublish/property/api';
 import {
   BlockContent,
   BlockContentInput,
+  BlockPatchInput,
   HasBlockContent,
 } from '@wepublish/block-content/api';
 import { HasOptionalUserLc, User } from '@wepublish/user/api';
@@ -32,6 +40,13 @@ registerEnumType(SortOrder, {
 
 registerEnumType(PageSort, {
   name: 'PageSort',
+  valuesMap: {
+    ModifiedAt: { description: 'Last change of any kind, also a saved draft.' },
+    PublishedAt: {
+      description:
+        'Those without a date come first when descending, last when ascending.',
+    },
+  },
 });
 
 @ObjectType({
@@ -51,25 +66,51 @@ export class PageRevision implements HasBlockContent, HasOptionalUserLc {
   @Field()
   createdAt!: Date;
 
-  @Field({ nullable: true })
+  @Field({
+    nullable: true,
+    description: 'When this revision went or goes live; null for a draft.',
+  })
   publishedAt?: Date;
 
-  @Field({ nullable: true })
+  @Field({
+    nullable: true,
+    description:
+      'Set when an unpublished draft was replaced or the revision was taken offline.',
+  })
   archivedAt?: Date;
 
-  @Field({ nullable: true })
+  @Field({
+    nullable: true,
+    description:
+      'For lists and search engines. The page itself shows only blocks.',
+  })
   title?: string;
 
-  @Field({ nullable: true })
+  @Field({
+    nullable: true,
+    description:
+      'For lists and search engines. The page itself shows only blocks.',
+  })
   description?: string;
 
-  @Field({ nullable: true })
+  @Field({
+    nullable: true,
+    description:
+      'The standard website does not use it; search engines get title.',
+  })
   seoTitle?: string;
 
-  @Field({ nullable: true })
+  @Field({
+    nullable: true,
+    description:
+      'The standard website does not use it; search engines get socialMediaDescription, then description.',
+  })
   seoDescription?: string;
 
-  @Field({ nullable: true })
+  @Field({
+    nullable: true,
+    description: 'For teasers and sharing. The page itself shows only blocks.',
+  })
   imageID?: string;
 
   @Field(() => Image, { nullable: true })
@@ -78,13 +119,23 @@ export class PageRevision implements HasBlockContent, HasOptionalUserLc {
   @Field(() => [Property])
   properties!: Property[];
 
-  @Field({ nullable: true })
+  @Field({
+    nullable: true,
+    description: 'Title when shared. If empty, title is used.',
+  })
   socialMediaTitle?: string;
 
-  @Field({ nullable: true })
+  @Field({
+    nullable: true,
+    description:
+      'Text when shared and for search engines. If empty, description is used.',
+  })
   socialMediaDescription?: string;
 
-  @Field({ nullable: true })
+  @Field({
+    nullable: true,
+    description: 'Image when shared. If empty, the image of the page is used.',
+  })
   socialMediaImageID?: string;
 
   @Field(() => Image, { nullable: true })
@@ -99,40 +150,65 @@ export class Page {
   @Field()
   createdAt!: Date;
 
-  @Field()
+  @Field({ description: 'Last change of any kind, also a saved draft.' })
   modifiedAt!: Date;
 
   @Field({ nullable: true })
   slug?: string;
 
-  @Field()
+  @Field({
+    description:
+      'Left out of page lists and search engines; the URL still works.',
+  })
   hidden!: boolean;
 
-  @Field()
+  @Field({ description: 'Shows the page without the navigation.' })
   hideHeader!: boolean;
 
-  @Field()
+  @Field({ description: 'Shows the page without the footer.' })
   hideFooter!: boolean;
 
-  @Field({ nullable: true })
+  @Field({
+    nullable: true,
+    description:
+      'First publication, in the future if scheduled. Stays when a newer revision goes live; null if not published.',
+  })
   publishedAt?: Date;
 
-  @Field()
+  @Field({ description: 'Also filled in when it is not published.' })
   url!: string;
 
-  @Field()
+  @Field({
+    description:
+      'Shows the newest draft on the website, to users with the permission CAN_PREVIEW only.',
+  })
   previewUrl!: string;
 
-  @Field(() => PageRevision, { nullable: true })
+  @Field(() => PageRevision, {
+    nullable: true,
+    description:
+      'The newest revision that is neither published, scheduled nor archived, so the changes that are not live yet. Null if there are none. Does not depend on preview.',
+  })
   draft?: PageRevision;
 
-  @Field(() => PageRevision, { nullable: true })
+  @Field(() => PageRevision, {
+    nullable: true,
+    description:
+      'The newest revision that is scheduled to go live in the future. Null if none is scheduled. Does not depend on preview.',
+  })
   pending?: PageRevision;
 
-  @Field(() => PageRevision, { nullable: true })
+  @Field(() => PageRevision, {
+    nullable: true,
+    description:
+      'The revision that is live, the one readers see. Null if the page is not published.',
+  })
   published?: PageRevision;
 
-  @Field(() => PageRevision)
+  @Field(() => PageRevision, {
+    description:
+      'The newest revision this request may see. With preview (permission CAN_PREVIEW and the `preview` request header): the draft, else the pending, else the published one. Without preview only the published one, and asking for it on a page that is not published is an error; use draft or pending there.',
+  })
   latest!: PageRevision;
 
   @Field(() => [Tag])
@@ -147,7 +223,7 @@ export class PaginatedPageRevisions extends PaginatedType(PageRevision) {}
 
 @InputType()
 export class PageRevisionFilter {
-  @Field({ nullable: true })
+  @Field({ nullable: true, description: 'Who created the revision.' })
   userId?: string;
 }
 
@@ -165,13 +241,17 @@ export class PageRevisionListArgs {
   })
   order?: SortOrder;
 
-  @Field(() => Int, { nullable: true, defaultValue: 10 })
+  @Field(() => Int, {
+    nullable: true,
+    defaultValue: 10,
+    description: TAKE_DESCRIPTION,
+  })
   take?: number;
 
   @Field(() => Int, { nullable: true, defaultValue: 0 })
   skip?: number;
 
-  @Field({ nullable: true })
+  @Field({ nullable: true, description: CURSOR_ID_DESCRIPTION })
   cursorId?: string;
 }
 
@@ -195,13 +275,22 @@ export class CreatePageInput extends OmitType(
   @Field({ nullable: true })
   slug?: string;
 
-  @Field()
+  @Field({
+    description:
+      'Left out of page lists and search engines; the URL still works.',
+  })
   hidden!: boolean;
 
-  @Field({ defaultValue: false })
+  @Field({
+    defaultValue: false,
+    description: 'Shows the page without the navigation.',
+  })
   hideHeader?: boolean;
 
-  @Field({ defaultValue: false })
+  @Field({
+    defaultValue: false,
+    description: 'Shows the page without the footer.',
+  })
   hideFooter?: boolean;
 
   @Field(() => [BlockContentInput])
@@ -253,31 +342,87 @@ export class UpdatePageInput extends CreatePageInput {
   id!: string;
 }
 
+@ArgsType()
+export class PatchPageInput extends PartialType(CreatePageInput, {
+  decorator: ArgsType,
+  omitDefaultValues: true,
+}) {
+  @Field()
+  id!: string;
+
+  @Field({
+    nullable: true,
+    description:
+      'The id of the revision the change is based on. Fails if a newer one was saved in the meantime.',
+  })
+  baseRevisionId?: string;
+
+  @Field(() => [BlockPatchInput], {
+    nullable: true,
+    description:
+      'Instead of blocks: the new list of blocks, where `keep` takes over a stored one unchanged. A block that is not in the list is removed. Needs baseRevisionId.',
+  })
+  blockPatch?: BlockPatchInput[];
+}
+
 @InputType()
 export class PageFilter {
-  @Field({ nullable: true })
+  @Field({
+    nullable: true,
+    description:
+      'Part of the title, case-insensitive. Also matches old revisions unless published, draft or pending is true.',
+  })
   title?: string;
-  @Field({ nullable: true })
+  @Field({
+    nullable: true,
+    description:
+      'Part of the description. Searches the same revisions as title.',
+  })
   description?: string;
-  @Field({ nullable: true })
+  @Field({ nullable: true, description: 'Part of the slug, case-insensitive.' })
   slug?: string;
 
-  @Field({ nullable: true })
+  @Field({
+    nullable: true,
+    description:
+      'A condition on publishedAt; only its comparison sets the direction.',
+  })
   publicationDateFrom?: DateFilter;
-  @Field({ nullable: true })
+  @Field({
+    nullable: true,
+    description: 'A second condition on publishedAt; both must hold.',
+  })
   publicationDateTo?: DateFilter;
 
-  @Field({ nullable: true })
+  @Field({
+    nullable: true,
+    description: 'Hidden pages are left out unless this is true.',
+  })
   includeHidden?: boolean;
 
-  @Field({ nullable: true })
+  @Field({
+    nullable: true,
+    description:
+      'true: has a draft. false does not mean without one. Combined by OR with published and pending.',
+  })
   draft?: boolean;
-  @Field({ nullable: true })
+  @Field({
+    nullable: true,
+    description:
+      'true: live now. false: only scheduled ones, not those never published. OR with draft and pending.',
+  })
   published?: boolean;
-  @Field({ nullable: true })
+  @Field({
+    nullable: true,
+    description:
+      'true: scheduled. false does not mean nothing is scheduled. Combined by OR with draft and published.',
+  })
   pending?: boolean;
 
-  @Field(() => [String], { nullable: true })
+  @Field(() => [String], {
+    nullable: true,
+    description: 'Tag ids; matches pages with any of them.',
+  })
   tags?: string[];
 }
 
@@ -295,12 +440,16 @@ export class PageListArgs {
   })
   order?: SortOrder;
 
-  @Field(() => Int, { nullable: true, defaultValue: 10 })
+  @Field(() => Int, {
+    nullable: true,
+    defaultValue: 10,
+    description: TAKE_DESCRIPTION,
+  })
   take?: number;
 
   @Field(() => Int, { nullable: true, defaultValue: 0 })
   skip?: number;
 
-  @Field({ nullable: true })
+  @Field({ nullable: true, description: CURSOR_ID_DESCRIPTION })
   cursorId?: string;
 }

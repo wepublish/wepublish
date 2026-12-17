@@ -2,6 +2,7 @@ import {
   WEPUBLISH_LOGIN_PATH,
   captureWepublishLoginResult,
   codeChallengeFor,
+  nextOfWepublishLogin,
   startWepublishLogin,
   takeCapturedWepublishLoginResult,
   takeWepublishLoginAttempt,
@@ -64,6 +65,14 @@ describe('We.Publish login', () => {
 
     expect(first.get('state')).not.toBe(second.get('state'));
     expect(first.get('code_challenge')).not.toBe(second.get('code_challenge'));
+  });
+
+  it('remembers where the login was to lead until the attempt is taken', async () => {
+    await startWepublishLogin({ client, origin, next: '/login/mcp/uid-1' });
+    expect(nextOfWepublishLogin()).toBe('/login/mcp/uid-1');
+
+    takeWepublishLoginAttempt(null);
+    expect(nextOfWepublishLogin()).toBeNull();
   });
 
   it('hands out an attempt only for its own state, and only once', async () => {

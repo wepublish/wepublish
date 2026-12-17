@@ -166,26 +166,70 @@ enum ApiTokenStatus {
 
 type Article implements HasOptionalPaywall & HasOptionalPeerLc {
   createdAt: DateTime!
+
+  """Hides the comment section on the website, existing comments included."""
   disableComments: Boolean!
+
+  """
+  The newest revision that is neither published, scheduled nor archived, so the changes that are not live yet. Null if there are none. Does not depend on preview.
+  """
   draft: ArticleRevision
+
+  """Left out of article lists and the sitemap; the URL still works."""
   hidden: Boolean!
   id: String!
+
+  """
+  The newest revision this request may see. With preview (permission CAN_PREVIEW and the `preview` request header): the draft, else the pending, else the published one. Without preview never the draft: the published one, else the pending one if the setting showPendingWhenNotPublished is on, else it is empty or an error; use draft or pending there.
+  """
   latest: ArticleRevision!
+
+  """Counter behind likeArticle and dislikeArticle."""
   likes: Int!
+
+  """Last change of any kind, also a saved draft or a like."""
   modifiedAt: DateTime!
   paywall: Paywall
+
+  """null: free for everyone."""
   paywallId: String
   peer: Peer
+
+  """Id of the original at the peer, for imported articles."""
   peerArticleId: String
+
+  """The peer it comes from; null for own content."""
   peerId: String
+
+  """
+  The newest revision that is scheduled to go live in the future. Null if none is scheduled. Does not depend on preview.
+  """
   pending: ArticleRevision
+
+  """
+  Shows the newest draft on the website, to users with the permission CAN_PREVIEW only.
+  """
   previewUrl: String!
+
+  """
+  The revision that is live, the one readers see. Null if the article is not published.
+  """
   published: ArticleRevision
+
+  """
+  First publication, in the future if scheduled. Stays when a newer revision goes live; null if not published.
+  """
   publishedAt: DateTime
+
+  """Offered to peers for import."""
   shared: Boolean!
+
+  """Last part of the URL, in lower case. Duplicates are not refused."""
   slug: String
   tags: [Tag!]!
   trackingPixels: [TrackingPixel!]!
+
+  """Also filled in when it is not published."""
   url: String!
 }
 
@@ -199,23 +243,67 @@ type ArticleCreatedAction implements BaseAction & HasArticleLc {
 input ArticleFilter {
   """Only include articles that have every one of these tags"""
   allTagsIn: [String!]
+
+  """Author ids; matches articles by any of them."""
   authors: [String!]
+
+  """
+  Full-text search in what was published: title, pre-title, lead and text. All words have to be there; or between words finds any of them, quotation marks find the exact words.
+  """
   body: String
+
+  """
+  true: has a draft. false does not mean without one. Combined by OR with published and pending.
+  """
   draft: Boolean
+
+  """true leaves out the articles with hideAuthor."""
   excludeHideAuthor: Boolean
   excludeIds: [String!]
+
+  """An empty list finds nothing."""
   ids: [String!]
+
+  """Hidden articles are left out unless this is true."""
   includeHidden: Boolean
+
+  """Part of the lead. Searches the same revisions as title."""
   lead: String
+
+  """Only articles imported from this peer."""
   peerId: String
+
+  """
+  true: scheduled. false does not mean nothing is scheduled. Combined by OR with draft and published.
+  """
   pending: Boolean
+
+  """Part of the pre-title. Searches the same revisions as title."""
   preTitle: String
+
+  """A condition on publishedAt; only its comparison sets the direction."""
   publicationDateFrom: DateFilter
+
+  """A second condition on publishedAt; both must hold."""
   publicationDateTo: DateFilter
+
+  """
+  true: live now. false: only scheduled ones, not those never published. OR with draft and pending.
+  """
   published: Boolean
+
+  """Whether it is offered to peers for import."""
   shared: Boolean
+
+  """Tag ids; matches articles with any of them."""
   tags: [String!]
+
+  """Tag ids; leaves out articles with any of them."""
   tagsNotIn: [String!]
+
+  """
+  Part of the title, case-insensitive. Also matches old revisions unless published, draft or pending is true.
+  """
   title: String
 }
 
@@ -230,6 +318,9 @@ type ArticleNavigationLink implements BaseNavigationLink & HasArticle {
 }
 
 type ArticleRevision implements HasBlockContent & HasOptionalUserLc {
+  """
+  Set when an unpublished draft was replaced or the revision was taken offline.
+  """
   archivedAt: DateTime
   authors: [ArticleRevisionAuthor!]!
   blocks(
@@ -243,24 +334,56 @@ type ArticleRevision implements HasBlockContent & HasOptionalUserLc {
   When the set of displayed blocks changes next, so caches can expire in time. Null while no block is timed.
   """
   blocksChangeAt: DateTime
+
+  """A mark for breaking news; the standard website does not show it."""
   breaking: Boolean!
+
+  """
+  Only for articles that first appeared elsewhere: the address of the original, for search engines.
+  """
   canonicalUrl: String
   createdAt: DateTime!
+
+  """Hides the authors in teasers; the article page still shows them."""
   hideAuthor: Boolean!
   id: String!
   image: Image
+
+  """For teasers and sharing. The article page shows only blocks."""
   imageID: String
+
+  """For teasers, lists and SEO. The article page shows only blocks."""
   lead: String
+
+  """
+  Shown above the title in teasers. If empty, the main tag is shown there.
+  """
   preTitle: String
   properties: [Property!]!
+
+  """When this revision went or goes live; null for a draft."""
   publishedAt: DateTime
+
+  """Description for search engines. If empty, lead is used."""
   seoDescription: String
+
+  """Title for search engines. If empty, title is used."""
   seoTitle: String
   socialMediaAuthors: [Author!]!
+
+  """Text when shared. If empty, seoDescription and then lead are used."""
   socialMediaDescription: String
   socialMediaImage: Image
+
+  """Image when shared. If empty, the image of the article is used."""
   socialMediaImageID: String
+
+  """Title when shared. If empty, seoTitle and then title are used."""
   socialMediaTitle: String
+
+  """
+  For teasers, lists and SEO. The article page shows the title block in blocks instead.
+  """
   title: String
   user: User
   userId: String
@@ -268,21 +391,34 @@ type ArticleRevision implements HasBlockContent & HasOptionalUserLc {
 
 type ArticleRevisionAuthor {
   author: Author!
+
+  """
+  What the person did here, for example photos; shown in brackets after the name.
+  """
   role: String
 }
 
 input ArticleRevisionAuthorInput {
   authorId: String!
+
+  """
+  What the person did here, for example photos; shown in brackets after the name.
+  """
   role: String
 }
 
 input ArticleRevisionFilter {
+  """Who created the revision."""
   userId: String
 }
 
 enum ArticleSort {
   CreatedAt
+
+  """Last change of any kind, also a saved draft or a like."""
   ModifiedAt
+
+  """Those without a date come first when descending, last when ascending."""
   PublishedAt
 }
 
@@ -321,49 +457,123 @@ input ArticleTemplateFilter {
 
 type ArticleTemplateMetadata {
   authors: [ArticleRevisionAuthor!]!
+
+  """A mark for breaking news; the standard website does not show it."""
   breaking: Boolean!
+
+  """
+  Only for articles that first appeared elsewhere: the address of the original, for search engines.
+  """
   canonicalUrl: String
+
+  """Hides the comment section on the website, existing comments included."""
   disableComments: Boolean!
+
+  """Left out of article lists and the sitemap; the URL still works."""
   hidden: Boolean!
+
+  """Hides the authors in teasers; the article page still shows them."""
   hideAuthor: Boolean!
   image: Image
+
+  """For teasers and sharing. The article page shows only blocks."""
   imageID: String
+
+  """For teasers, lists and SEO. The article page shows only blocks."""
   lead: String
   paywallId: String
+
+  """
+  Shown above the title in teasers. If empty, the main tag is shown there.
+  """
   preTitle: String
   properties: [Property!]!
+
+  """Description for search engines. If empty, lead is used."""
   seoDescription: String
+
+  """Title for search engines. If empty, title is used."""
   seoTitle: String
+
+  """Offered to peers for import."""
   shared: Boolean!
   socialMediaAuthors: [Author!]!
+
+  """Text when shared. If empty, seoDescription and then lead are used."""
   socialMediaDescription: String
   socialMediaImage: Image
+
+  """Image when shared. If empty, the image of the article is used."""
   socialMediaImageID: String
+
+  """Title when shared. If empty, seoTitle and then title are used."""
   socialMediaTitle: String
   tags: [Tag!]!
+
+  """
+  For teasers, lists and SEO. The article page shows the title block in blocks instead.
+  """
   title: String
 }
 
 input ArticleTemplateMetadataInput {
   authors: [ArticleRevisionAuthorInput!]!
+
+  """A mark for breaking news; the standard website does not show it."""
   breaking: Boolean!
+
+  """
+  Only for articles that first appeared elsewhere: the address of the original, for search engines.
+  """
   canonicalUrl: String
+
+  """Hides the comment section on the website, existing comments included."""
   disableComments: Boolean!
+
+  """Left out of article lists and the sitemap; the URL still works."""
   hidden: Boolean!
+
+  """Hides the authors in teasers; the article page still shows them."""
   hideAuthor: Boolean!
+
+  """For teasers and sharing. The article page shows only blocks."""
   imageID: String
+
+  """For teasers, lists and SEO. The article page shows only blocks."""
   lead: String
+
+  """null: free for everyone."""
   paywallId: String
+
+  """
+  Shown above the title in teasers. If empty, the main tag is shown there.
+  """
   preTitle: String
   properties: [PropertyInput!]!
+
+  """Description for search engines. If empty, lead is used."""
   seoDescription: String
+
+  """Title for search engines. If empty, title is used."""
   seoTitle: String
+
+  """Offered to peers for import."""
   shared: Boolean!
   socialMediaAuthorIds: [String!]!
+
+  """Text when shared. If empty, seoDescription and then lead are used."""
   socialMediaDescription: String
+
+  """Image when shared. If empty, the image of the article is used."""
   socialMediaImageID: String
+
+  """Title when shared. If empty, seoTitle and then title are used."""
   socialMediaTitle: String
   tagIds: [String!]!
+
+  """
+  For teasers, lists and SEO. The article page shows the title block in blocks instead.
+  """
   title: String
 }
 
@@ -416,6 +626,10 @@ type AuditLog {
   """
   coEditors: [String!]!
   createdAt: DateTime!
+
+  """
+  The mutation name without its first word, e.g. Article for updateArticle.
+  """
   entity: String
   errorMessage: String
   id: String!
@@ -424,31 +638,53 @@ type AuditLog {
   recordId: String
   sessionId: String
   success: Boolean!
+
+  """
+  If actorType is token: the API token. If it is user: the AI application that did it for the person. Null: the person did it themselves.
+  """
   tokenName: String
   userEmail: String
   userId: String
 }
 
+"""Derived from the first word of the mutation name."""
 enum AuditLogAction {
+  """Also add, upload, import, duplicate, register."""
   create
+
+  """Also remove, discard, revoke."""
   delete
+
+  """Any other first word, for example send."""
   other
+
+  """Also patch, publish, unpublish, approve, reject, cancel."""
   update
 }
 
 enum AuditLogActorType {
+  """An API token; userId is the person who made it."""
   token
+
+  """A person, also through an AI assistant."""
   user
 }
 
 input AuditLogFilter {
+  """Any of these."""
   actions: [AuditLogAction!]
   actorType: AuditLogActorType
+
+  """Exact and case-sensitive, e.g. Article, as in the entries."""
   entity: String
+
+  """At or after this time."""
   from: DateTime
 
   """Only entries where the actor was impersonating another user."""
   impersonatedOnly: Boolean
+
+  """Part of the mutation name, case-insensitive."""
   mutation: String
   recordId: String
 
@@ -458,7 +694,11 @@ input AuditLogFilter {
   search: String
   sessionId: String
   success: Boolean
+
+  """At or before this time."""
   to: DateTime
+
+  """Part of the address, case-insensitive."""
   userEmail: String
   userId: String
 }
@@ -470,8 +710,14 @@ enum AuditLogSort {
 type Author implements HasImage & HasOptionalPeerLc {
   bio: RichText
   createdAt: DateTime!
+
+  """Not shown on the page of an article."""
   hideOnArticle: Boolean!
+
+  """Not shown in the list of authors on the website."""
   hideOnTeam: Boolean!
+
+  """Not shown in article teasers."""
   hideOnTeaser: Boolean!
   id: String!
   image: Image
@@ -481,6 +727,8 @@ type Author implements HasImage & HasOptionalPeerLc {
   modifiedAt: DateTime!
   name: String!
   peer: Peer
+
+  """The peer it comes from; null for own content."""
   peerId: String
   slug: Slug!
   tags: [Tag!]!
@@ -496,7 +744,11 @@ type AuthorCreatedAction implements BaseAction & HasAuthor {
 
 input AuthorFilter {
   hideOnTeam: Boolean
+
+  """Part of the name, case-insensitive."""
   name: String
+
+  """Matches authors with any of these tags."""
   tagIds: [String!]
 }
 
@@ -518,6 +770,7 @@ enum AuthorSort {
 }
 
 type AvailablePaymentMethod {
+  """true: only together with autoRenew."""
   forceAutoRenewal: Boolean!
   paymentMethodIDs: [String!]!
   paymentMethods: [PaymentMethod!]!
@@ -525,6 +778,7 @@ type AvailablePaymentMethod {
 }
 
 input AvailablePaymentMethodInput {
+  """true: only together with autoRenew."""
   forceAutoRenewal: Boolean!
   paymentMethodIDs: [String!]!
   paymentPeriodicities: [PaymentPeriodicity!]!
@@ -622,11 +876,16 @@ interface BaseToken {
 }
 
 interface BaseUser {
+  """false: cannot log in. createUser always sets true."""
   active: Boolean!
   firstName: String
+
+  """Shown with the name in comments, for example a job title."""
   flair: String
   id: String!
   image: Image
+
+  """The last name."""
   name: String!
   properties: [Property!]!
   roleIDs: [String!]!
@@ -698,6 +957,17 @@ input BlockContentInput {
   twitterTweet: TwitterTweetBlockInput
   vimeoVideo: VimeoVideoBlockInput
   youTubeVideo: YouTubeVideoBlockInput
+}
+
+"""One block of the new content: exactly one of the two."""
+input BlockPatchInput {
+  """A new block with this content."""
+  content: BlockContentInput
+
+  """
+  Takes over a stored block unchanged: its position from 0 in blocks(onlyDisplayed: false) of the base revision.
+  """
+  keep: Int
 }
 
 type BlockStyle {
@@ -954,7 +1224,13 @@ scalar Color
 
 type Comment implements HasOptionalUser {
   authorType: CommentAuthorType!
+
+  """Computed from the votes, without overriddenRatings."""
   calculatedRatings: [CalculatedRating!]!
+
+  """
+  The answers, oldest first. Only commentsForItem fills this; in the query comments it is always empty.
+  """
   children: [Comment!]!
   createdAt: DateTime!
   featured: Boolean
@@ -962,15 +1238,25 @@ type Comment implements HasOptionalUser {
   guestUserImageID: String
   guestUsername: String
   id: String!
+
+  """Id of the article or page, see itemType."""
   itemID: String!
   itemType: CommentItemType!
   lead: String
   modifiedAt: DateTime!
+
+  """Set by staff; the website shows them instead of calculatedRatings."""
   overriddenRatings: [OverriddenRating!]!
   parentComment: Comment
+
+  """The comment this one answers."""
   parentID: String
+
+  """Also set when the comment was sent back for changes."""
   rejectionReason: CommentRejectionReason
   revisions: [CommentRevision!]!
+
+  """Shown next to the name if the user has no flair."""
   source: String
   state: CommentState!
   tags: [Tag!]!
@@ -979,13 +1265,22 @@ type Comment implements HasOptionalUser {
   url: String!
   user: User
   userID: String
+
+  """Ratings by the user who asks."""
   userRatings: [CommentRating!]!
 }
 
 enum CommentAuthorType {
+  """Not used: no comment gets this type."""
   author
+
+  """Written without signing in."""
   guestUser
+
+  """Written by staff in the editor."""
   team
+
+  """Written by a signed-in reader."""
   verifiedUser
 }
 
@@ -1038,10 +1333,17 @@ type CommentCreatedAction implements BaseAction & HasComment {
 }
 
 input CommentFilter {
+  """The same as itemID."""
   item: String
+
+  """Id of the article or page."""
   itemID: String
   itemType: CommentItemType
+
+  """Any of these. An empty list finds nothing."""
   states: [CommentState!]
+
+  """Tag ids; matches comments with any of them."""
   tags: [String!]
 }
 
@@ -1059,6 +1361,8 @@ type CommentRating {
   id: String!
   modifiedAt: DateTime!
   userId: String
+
+  """Stars from 1 to 5."""
   value: Int!
 }
 
@@ -1094,15 +1398,33 @@ input CommentRevisionInput {
 }
 
 enum CommentSort {
+  """
+  Only works in the query comments; commentsForItem then has no fixed order.
+  """
   CreatedAt
+
+  """
+  Only works in the query comments; commentsForItem then has no fixed order.
+  """
   ModifiedAt
+
+  """
+  Only works in commentsForItem; the query comments sorts by ModifiedAt instead.
+  """
   Rating
 }
 
 enum CommentState {
+  """Public."""
   approved
+
+  """Waits for staff; not public."""
   pendingApproval
+
+  """Sent back to the writer for changes; not public."""
   pendingUserChanges
+
+  """Refused; not public."""
   rejected
 }
 
@@ -1371,15 +1693,33 @@ A date string, such as 2007-12-03, compliant with the `full-date` format outline
 scalar Date
 
 input DateFilter {
+  """
+  Sets the direction alone, also in filters whose name ends in From or To.
+  """
   comparison: DateFilterComparison!
+
+  """
+  A plain day means midnight UTC. null works only with Equal; left out, the filter does nothing.
+  """
   date: DateTime
 }
 
 enum DateFilterComparison {
+  """
+  Exactly this moment, not the whole day. With date null: those without a date.
+  """
   Equal
+
+  """After the date."""
   GreaterThan
+
+  """At or after the date."""
   GreaterThanOrEqual
+
+  """Before the date."""
   LowerThan
+
+  """At or before the date."""
   LowerThanOrEqual
 }
 
@@ -1702,6 +2042,8 @@ type Event {
   createdAt: DateTime!
   description: RichText
   endsAt: DateTime
+
+  """Id at the website the event was imported from."""
   externalSourceId: String
   externalSourceName: String
   id: String!
@@ -1764,11 +2106,22 @@ type EventCreatedAction implements BaseAction & HasEventLc {
 }
 
 input EventFilter {
+  """Starts or ends at or after this time."""
   from: DateTime
+
+  """Part of the location, case-insensitive."""
   location: String
+
+  """Part of the name, case-insensitive."""
   name: String
+
+  """Tag ids; matches events with any of them."""
   tags: [String!]
+
+  """Starts or ends at or before this time."""
   to: DateTime
+
+  """true: still running or in the future. false does nothing."""
   upcomingOnly: Boolean
 }
 
@@ -1776,6 +2129,8 @@ type EventFromSource {
   createdAt: DateTime!
   description: RichText
   endsAt: DateTime
+
+  """Id at the website the event was imported from."""
   externalSourceId: String
   externalSourceName: String
   id: String!
@@ -1796,9 +2151,16 @@ enum EventSort {
 }
 
 enum EventStatus {
+  """Does not take place; still comes up in lists."""
   Cancelled
+
+  """Moved, the new date is not known yet."""
   Postponed
+
+  """Moved to the new date that is in startsAt."""
   Rescheduled
+
+  """Takes place as planned."""
   Scheduled
 }
 
@@ -2019,10 +2381,14 @@ enum FontWeight {
 
 type FullPoll {
   answers: [PollAnswer!]!
+
+  """Votes after this time are refused; null: open without end."""
   closedAt: DateTime
   externalVoteSources: [PollExternalVoteSource!]!
   id: String!
   infoText: RichText
+
+  """Votes before this time are refused."""
   opensAt: DateTime!
   question: String
 }
@@ -2243,9 +2609,17 @@ enum GiftCodeSource {
 
 enum GiftCodeStatus {
   canceled
+
+  """Not redeemed in time."""
   expired
+
+  """Can be redeemed."""
   issued
+
+  """Ordered, but the code was not issued yet."""
   ordered
+
+  """Used."""
   redeemed
 }
 
@@ -2386,11 +2760,15 @@ interface HasOptionalPage {
 
 interface HasOptionalPaywall {
   paywall: Paywall
+
+  """null: free for everyone."""
   paywallId: String
 }
 
 interface HasOptionalPeerLc {
   peer: Peer
+
+  """The peer it comes from; null for own content."""
   peerId: String
 }
 
@@ -2489,11 +2867,23 @@ input IFrameBlockInput {
 
 type Image implements HasOptionalPeerLc {
   createdAt: DateTime!
+
+  """Also the alternative text for screen readers; if empty, title is used."""
   description: String
   extension: String!
+
+  """In bytes."""
   fileSize: Int!
   filename: String
+
+  """
+  0 is the left edge, 1 the right. A cropped image keeps this point in view.
+  """
   focalPointX: Float!
+
+  """
+  0 is the top edge, 1 the bottom. A cropped image keeps this point in view.
+  """
   focalPointY: Float!
   format: String!
   height: Int!
@@ -2503,8 +2893,14 @@ type Image implements HasOptionalPeerLc {
   mimeType: String!
   modifiedAt: DateTime!
   peer: Peer
+
+  """The peer it comes from; null for own content."""
   peerId: String
+
+  """Credit, for example the photographer; shown with the image."""
   source: String
+
+  """Free words, not the ids of Tag."""
   tags: [String!]!
   title: String
   transformURL(input: ImageTransformation): String
@@ -2546,7 +2942,12 @@ input ImageBlockInput {
 }
 
 input ImageFilter {
+  """
+  Exact words, case-sensitive, not the ids of Tag; matches images with any of them.
+  """
   tags: [String!]
+
+  """Part of the title or of the file name, case-insensitive."""
   title: String
 }
 
@@ -2615,6 +3016,8 @@ input ImageTransformation {
 input ImportArticleOptions {
   importAuthors: Boolean
   importContentImages: Boolean
+
+  """Has no effect: the tags come along exactly when importAuthors is true."""
   importTags: Boolean
 }
 
@@ -2662,10 +3065,13 @@ input InstagramPostBlockInput {
 }
 
 type Invoice implements HasOptionalSubscription {
+  """null: not cancelled. A chargeback sets this and empties paidAt."""
   canceledAt: DateTime
   createdAt: DateTime!
   currency: Currency!
   description: String
+
+  """Normally the start of the period it is for."""
   dueAt: DateTime!
   id: String!
   items: [InvoiceItem!]!
@@ -2678,36 +3084,60 @@ type Invoice implements HasOptionalSubscription {
   manuallySetAsPaidByUser: User
   manuallySetAsPaidByUserId: String
   modifiedAt: DateTime!
+
+  """null: not paid."""
   paidAt: DateTime
 
   """
   The payments made or attempted for this invoice, oldest first. Invoices imported from another system have none.
   """
   payments: [Payment!]!
+
+  """If it is still unpaid then, the nightly job ends the subscription."""
   scheduledDeactivationAt: DateTime!
+
+  """
+  Only set if it is not for a subscription but, for example, for a gift code.
+  """
   sellableKind: SellableKind
   subscription: PublicSubscription
   subscriptionID: String
+
+  """In cents."""
   total: Int!
+
+  """
+  The buyer of something without a subscription, e.g. a gift code. Otherwise null: see subscription.userID.
+  """
   userID: String
 }
 
 type InvoiceConnection {
   nodes: [Invoice!]!
   pageInfo: PageInfo!
+
+  """All matches, not only the items on this page."""
   totalCount: Int!
 }
 
 input InvoiceFilter {
+  """To leave out cancelled invoices use comparison Equal with date null."""
   canceledAt: DateFilter
   discountCodeId: String
+
+  """Part of the address, case-insensitive."""
   mail: String
+
+  """For unpaid invoices use comparison Equal with date null."""
   paidAt: DateFilter
   subscriptionID: String
+
+  """The owner of the subscription or the buyer."""
   userID: String
 }
 
 type InvoiceItem {
+  """Cents for one piece."""
   amount: Int!
   createdAt: DateTime!
   description: String
@@ -2717,10 +3147,13 @@ type InvoiceItem {
   modifiedAt: DateTime!
   name: String!
   quantity: Int!
+
+  """Cents: amount times quantity."""
   total: Int!
 }
 
 input InvoiceItemInput {
+  """Cents for one piece."""
   amount: Int!
   description: String
   name: String!
@@ -2730,6 +3163,8 @@ input InvoiceItemInput {
 enum InvoiceSort {
   CreatedAt
   ModifiedAt
+
+  """Unpaid ones come first when descending, last when ascending."""
   PaidAt
 }
 
@@ -3145,15 +3580,32 @@ type MailLogRecipient {
 }
 
 enum MailLogState {
+  """The provider took it; delivery is not confirmed yet."""
   accepted
+
+  """Letters only: the print provider holds it until someone looks at it."""
   actionRequired
+
+  """The address refused it."""
   bounced
+
+  """Letters only: stopped before it was posted."""
   canceled
+
+  """Not delivered yet: tried again later, or held back."""
   deferred
   delivered
+
+  """Letters only: posted."""
   dispatched
+
+  """Not sent, for example an error or a placeholder address."""
   rejected
+
+  """Handed to the provider, no answer yet."""
   submitted
+
+  """Letters only: could not be delivered."""
   undeliverable
 }
 
@@ -3187,8 +3639,14 @@ enum MailProviderType {
 """Base set of users a manual-send audience is drawn from."""
 enum MailRecipientBase {
   allUsers
+
+  """
+  Ended in the last 90 days, if no other time is given, and not subscribed again.
+  """
   endedSubscription
   hasSubscription
+
+  """Includes people who never had a subscription."""
   noActiveSubscription
 }
 
@@ -3402,8 +3860,15 @@ type MailSendRecipientPreview {
 }
 
 enum MailSubscriptionState {
+  """Confirmed, without a deactivation, and paid or never paid yet."""
   active
+
+  """
+  Cancelled, ran out or not paid, even if it still runs until a later date.
+  """
   deactivated
+
+  """Not confirmed by the reader yet."""
   pending
 }
 
@@ -3807,7 +4272,9 @@ type MailchimpSyncProgressType {
 
 """How far a connection over /mcp may go."""
 enum McpAccess {
-  """Everything the user may do, with nothing blocked (mcp:dangerous)."""
+  """
+  Also accounts and roles, settings, mass mailings, billing runs and HTML code (mcp:dangerous). Secrets and sign-in stay blocked.
+  """
   dangerous
 
   """Reading only (mcp:read)."""
@@ -3832,8 +4299,13 @@ type McpAuthorizationRequest {
   abortUrl: String!
   clientName: String!
 
-  """The host of this instance."""
-  instance: String!
+  """
+  Whether an admin enforces the privacy mode for this client. If not, the person may switch it off for their own connection.
+  """
+  enforcePrivacyMode: Boolean!
+
+  """The host the browser returns to: where the client runs."""
+  redirectHost: String!
 
   """mcp:read, and mcp:write and mcp:dangerous if asked for and allowed."""
   scopes: [String!]!
@@ -3846,6 +4318,11 @@ type McpClient {
   """The OAuth client_id."""
   clientId: String!
   createdAt: DateTime!
+
+  """
+  Keeps personal data (names, addresses, emails, birthdays, notes) from this client, for everyone who connects it and at every level. If it is off, each connection still starts with the privacy mode on and the person may switch it off. Plans, dates, amounts and other figures stay readable.
+  """
+  enforcePrivacyMode: Boolean!
   id: String!
 
   """
@@ -3861,9 +4338,41 @@ type McpClient {
   revokedAt: DateTime
 }
 
+"""A person's running connection to /mcp. One per person and client."""
+type McpConnection {
+  """What the person allowed when connecting."""
+  access: McpAccess!
+
+  """The OAuth client_id."""
+  clientId: String!
+  clientName: String!
+  createdAt: DateTime!
+
+  """When the person has to sign in and allow the client again."""
+  expiresAt: DateTime!
+  id: String!
+
+  """
+  When the client last fetched a token; up to an hour before its last call.
+  """
+  lastUsedAt: DateTime!
+
+  """
+  Whether personal data is kept back: because the client enforces the privacy mode, or because the person left it on.
+  """
+  privacyMode: Boolean!
+  userEmail: String!
+  userName: String!
+}
+
 """What a client needs to connect to this instance."""
 type McpServerInfo {
-  """Whether /mcp runs on this instance; MCP_DISABLED turns it off."""
+  """
+  The environment variable that keeps /mcp off: MCP_DISABLED, or HOST_URL or EDITOR_URL when missing or not a URL.
+  """
+  disabledBy: String
+
+  """Whether /mcp runs on this instance."""
   enabled: Boolean!
   issuer: String
   mcpUrl: String
@@ -4143,15 +4652,20 @@ type MediumStatsWindow {
 }
 
 type MemberPlan implements HasImage {
+  """false: not offered to readers."""
   active: Boolean!
   availablePaymentMethods: [AvailablePaymentMethod!]!
   confirmationPage: Page
   confirmationPageId: String
   createdAt: DateTime!
   currency: Currency!
+
+  """Preselected; one of the availablePaymentMethods has to offer it."""
   defaultPaymentPeriodicity: PaymentPeriodicity
   description: RichText
   extendable: Boolean!
+
+  """Text or link that subscribers see while their subscription is active."""
   externalReward: String
   failPage: Page
   failPageId: String
@@ -4163,8 +4677,14 @@ type MemberPlan implements HasImage {
   id: String!
   image: Image
   imageID: String
+
+  """
+  How many subscriptions to it one user can have, past ones included. Empty or 0: no limit.
+  """
   maxCount: Int
   migrateToTargetPaymentMethod: PaymentMethod
+
+  """Renewals and new payments are switched to this payment method."""
   migrateToTargetPaymentMethodID: String
   modifiedAt: DateTime!
   name: String!
@@ -4174,13 +4694,19 @@ type MemberPlan implements HasImage {
   slug: String!
   successPage: Page
   successPageId: String
+
+  """Free words, not the ids of Tag."""
   tags: [String!]
 }
 
 input MemberPlanFilter {
   active: Boolean
+
+  """The exact, full name, case-sensitive."""
   name: String
   productType: ProductType
+
+  """Exact words; matches plans with any of them."""
   tags: [String!]
 }
 
@@ -4205,9 +4731,9 @@ type Mutation {
   approveComment(id: String!): Comment!
 
   """
-  Allows the client of this connection request to act as the signed-in user, with those of the requested scopes the user chose.
+  Allows the client of this connection request to act as the signed-in user, with those of the requested scopes the user chose. With privacyMode the connection gets no personal data, whether the client enforces it or not.
   """
-  approveMcpAuthorization(id: String!, scopes: [String!]!): McpAuthorizationApproval!
+  approveMcpAuthorization(id: String!, privacyMode: Boolean! = true, scopes: [String!]!): McpAuthorizationApproval!
 
   """Hides the campaign from the default list. Campaigns are never deleted."""
   archiveNewsletterCampaign(id: String!): NewsletterCampaign!
@@ -4225,7 +4751,9 @@ type Mutation {
   """
   cancelMyGiftCode(id: String!): GiftCode!
 
-  """Cancels a subscription."""
+  """
+  Cancels a subscription: it ends when the paid time runs out, or now if nothing is paid. Its open invoices are cancelled, and the reader gets the cancellation mail unless skipMail is true. To undo it use reactivateSubscription.
+  """
   cancelSubscription(
     id: String!
     reason: SubscriptionDeactivationReason!
@@ -4322,13 +4850,98 @@ type Mutation {
   ): CreatedApiToken!
 
   """Creates an article."""
-  createArticle(authors: [ArticleRevisionAuthorInput!]!, blocks: [BlockContentInput!]!, breaking: Boolean!, canonicalUrl: String, disableComments: Boolean!, hidden: Boolean!, hideAuthor: Boolean!, imageID: String, lead: String, likes: Int, paywallId: String, preTitle: String, properties: [PropertyInput!]!, seoDescription: String, seoTitle: String, shared: Boolean!, slug: String, socialMediaAuthorIds: [String!]!, socialMediaDescription: String, socialMediaImageID: String, socialMediaTitle: String, tagIds: [String!]!, title: String): Article!
+  createArticle(
+    authors: [ArticleRevisionAuthorInput!]!
+    blocks: [BlockContentInput!]!
+
+    """A mark for breaking news; the standard website does not show it."""
+    breaking: Boolean!
+
+    """
+    Only for articles that first appeared elsewhere: the address of the original, for search engines.
+    """
+    canonicalUrl: String
+
+    """Hides the comment section on the website, existing comments included."""
+    disableComments: Boolean!
+
+    """Left out of article lists and the sitemap; the URL still works."""
+    hidden: Boolean!
+
+    """Hides the authors in teasers; the article page still shows them."""
+    hideAuthor: Boolean!
+
+    """For teasers and sharing. The article page shows only blocks."""
+    imageID: String
+
+    """For teasers, lists and SEO. The article page shows only blocks."""
+    lead: String
+    likes: Int
+
+    """null: free for everyone."""
+    paywallId: String
+
+    """
+    Shown above the title in teasers. If empty, the main tag is shown there.
+    """
+    preTitle: String
+    properties: [PropertyInput!]!
+
+    """Description for search engines. If empty, lead is used."""
+    seoDescription: String
+
+    """Title for search engines. If empty, title is used."""
+    seoTitle: String
+
+    """Offered to peers for import."""
+    shared: Boolean!
+
+    """Last part of the URL, in lower case. Duplicates are not refused."""
+    slug: String
+    socialMediaAuthorIds: [String!]!
+
+    """Text when shared. If empty, seoDescription and then lead are used."""
+    socialMediaDescription: String
+
+    """Image when shared. If empty, the image of the article is used."""
+    socialMediaImageID: String
+
+    """Title when shared. If empty, seoTitle and then title are used."""
+    socialMediaTitle: String
+    tagIds: [String!]!
+
+    """
+    For teasers, lists and SEO. The article page shows the title block in blocks instead.
+    """
+    title: String
+  ): Article!
 
   """Creates a new article template."""
   createArticleTemplate(blocks: [BlockContentInput!]!, metadata: ArticleTemplateMetadataInput!, name: String!): ArticleTemplate!
 
   """Creates a new author."""
-  createAuthor(bio: RichText, hideOnArticle: Boolean!, hideOnTeam: Boolean!, hideOnTeaser: Boolean!, imageID: String, jobTitle: String, links: [AuthorLinkInput!]!, name: String!, slug: Slug!, tagIds: [String!]!): Author!
+  createAuthor(
+    bio: RichText
+
+    """Not shown on the page of an article."""
+    hideOnArticle: Boolean!
+
+    """Not shown in the list of authors on the website."""
+    hideOnTeam: Boolean!
+
+    """Not shown in article teasers."""
+    hideOnTeaser: Boolean!
+    imageID: String
+    jobTitle: String
+
+    """On updateAuthor it replaces all links; left out, they stay."""
+    links: [AuthorLinkInput!]!
+    name: String!
+    slug: Slug!
+
+    """On updateAuthor it replaces all tags; left out, they stay."""
+    tagIds: [String!]!
+  ): Author!
   createBanner(input: CreateBannerInput!): Banner!
 
   """Creates a new block style."""
@@ -4348,7 +4961,20 @@ type Mutation {
   createCollabTicket(room: String!): String!
 
   """Creates a comment for any user"""
-  createComment(itemID: String!, itemType: CommentItemType!, lead: String, parentID: String, publish: Boolean = false, tagIds: [String!], text: RichText): Comment!
+  createComment(
+    """Id of the article or page, see itemType."""
+    itemID: String!
+    itemType: CommentItemType!
+    lead: String
+
+    """The comment this one answers."""
+    parentID: String
+
+    """true: public at once. Otherwise it waits for approval."""
+    publish: Boolean = false
+    tagIds: [String!]
+    text: RichText
+  ): Comment!
 
   "\n      Create a new consent.\n    "
   createConsent(defaultValue: Boolean!, name: String!, slug: String!): Consent!
@@ -4356,7 +4982,9 @@ type Mutation {
   """Create a new crowdfunding"""
   createCrowdfunding(input: CreateCrowdfundingInput!): Crowdfunding!
 
-  """Creates a new discountCode."""
+  """
+  Creates a discount code for one member plan. For several plans create it once for each, with the same code. Upper and lower case do not matter; it is stored in lower case.
+  """
   createDiscountCode(code: String!, discountPercent: Int!, memberPlanId: String!, validFrom: DateTime!, validTo: DateTime!): DiscountCode!
 
   """Creates a new event."""
@@ -4437,7 +5065,22 @@ type Mutation {
   ): Goodie!
 
   """Creates a new invoice."""
-  createInvoice(currency: Currency!, description: String, dueAt: DateTime!, items: [InvoiceItemInput!]!, mail: String!, manuallySetAsPaidByUserId: String, scheduledDeactivationAt: DateTime!, subscriptionID: String): Invoice!
+  createInvoice(
+    currency: Currency!
+    description: String
+
+    """Normally the start of the period it is for."""
+    dueAt: DateTime!
+
+    """On updateInvoice this replaces all items."""
+    items: [InvoiceItemInput!]!
+    mail: String!
+    manuallySetAsPaidByUserId: String
+
+    """If it is still unpaid then, the nightly job ends the subscription."""
+    scheduledDeactivationAt: DateTime!
+    subscriptionID: String
+  ): Invoice!
 
   """Returns a JWT that is valid for 1min for the current logged in user."""
   createJWTForWebsiteLogin: SessionWithToken!
@@ -4479,17 +5122,96 @@ type Mutation {
   """
   Creates an MCP client. Its secret is returned once and cannot be retrieved again.
   """
-  createMcpClient(maxAccess: McpAccess!, name: String!, redirectUri: String!): CreatedMcpClient!
+  createMcpClient(enforcePrivacyMode: Boolean! = true, maxAccess: McpAccess!, name: String!, redirectUri: String!): CreatedMcpClient!
 
   """Creates a new memberplan."""
-  createMemberPlan(active: Boolean!, availablePaymentMethods: [AvailablePaymentMethodInput!]!, confirmationPageId: String, currency: Currency!, defaultPaymentPeriodicity: PaymentPeriodicity, description: RichText, extendable: Boolean!, externalReward: String, failPageId: String, imageID: String, maxCount: Int, migrateToTargetPaymentMethodID: String, name: String!, periodicityPricing: [PeriodicityPriceInput!], productType: ProductType!, shortDescription: RichText, slug: String!, successPageId: String, tags: [String!]): MemberPlan!
+  createMemberPlan(
+    """false: not offered to readers."""
+    active: Boolean!
+
+    """On updateMemberPlan this replaces the whole list."""
+    availablePaymentMethods: [AvailablePaymentMethodInput!]!
+    confirmationPageId: String
+    currency: Currency!
+
+    """Preselected; one of the availablePaymentMethods has to offer it."""
+    defaultPaymentPeriodicity: PaymentPeriodicity
+    description: RichText
+    extendable: Boolean!
+
+    """Text or link that subscribers see while their subscription is active."""
+    externalReward: String
+    failPageId: String
+    imageID: String
+
+    """
+    How many subscriptions to it one user can have, past ones included. Empty or 0: no limit.
+    """
+    maxCount: Int
+
+    """Renewals and new payments are switched to this payment method."""
+    migrateToTargetPaymentMethodID: String
+    name: String!
+
+    """On updateMemberPlan this replaces the whole list."""
+    periodicityPricing: [PeriodicityPriceInput!]
+    productType: ProductType!
+    shortDescription: RichText
+    slug: String!
+    successPageId: String
+
+    """Free words, not the ids of Tag."""
+    tags: [String!]
+  ): MemberPlan!
 
   """Creates a new navigation."""
   createNavigation(key: String!, links: [NavigationLinkInput!]!, name: String!): Navigation!
   createNewsletterCampaign(document: JSONObject, title: String!): NewsletterCampaign!
 
   """Creates an page."""
-  createPage(blocks: [BlockContentInput!]!, description: String, hidden: Boolean!, hideFooter: Boolean! = false, hideHeader: Boolean! = false, imageID: String, properties: [PropertyInput!]!, seoDescription: String, seoTitle: String, slug: String, socialMediaDescription: String, socialMediaImageID: String, socialMediaTitle: String, tagIds: [String!]!, title: String): Page!
+  createPage(
+    blocks: [BlockContentInput!]!
+
+    """For lists and search engines. The page itself shows only blocks."""
+    description: String
+
+    """Left out of page lists and search engines; the URL still works."""
+    hidden: Boolean!
+
+    """Shows the page without the footer."""
+    hideFooter: Boolean! = false
+
+    """Shows the page without the navigation."""
+    hideHeader: Boolean! = false
+
+    """For teasers and sharing. The page itself shows only blocks."""
+    imageID: String
+    properties: [PropertyInput!]!
+
+    """
+    The standard website does not use it; search engines get socialMediaDescription, then description.
+    """
+    seoDescription: String
+
+    """The standard website does not use it; search engines get title."""
+    seoTitle: String
+    slug: String
+
+    """
+    Text when shared and for search engines. If empty, description is used.
+    """
+    socialMediaDescription: String
+
+    """Image when shared. If empty, the image of the page is used."""
+    socialMediaImageID: String
+
+    """Title when shared. If empty, title is used."""
+    socialMediaTitle: String
+    tagIds: [String!]!
+
+    """For lists and search engines. The page itself shows only blocks."""
+    title: String
+  ): Page!
 
   """Creates a new page template."""
   createPageTemplate(blocks: [BlockContentInput!]!, metadata: PageTemplateMetadataInput!, name: String!): PageTemplate!
@@ -4503,7 +5225,19 @@ type Mutation {
   createPaymentFromSubscription(failureURL: String, subscriptionId: String, successURL: String): Payment
 
   """Creates a new payment method."""
-  createPaymentMethod(active: Boolean!, description: String!, gracePeriod: Int!, imageId: String, name: String!, paymentProviderID: String!, slug: Slug!): PaymentMethod!
+  createPaymentMethod(
+    active: Boolean!
+    description: String!
+
+    """
+    Days a subscription still counts as active after paidUntil, or after startsAt if never paid.
+    """
+    gracePeriod: Int!
+    imageId: String
+    name: String!
+    paymentProviderID: String!
+    slug: Slug!
+  ): PaymentMethod!
 
   """Creates a new payment provider setting."""
   createPaymentProviderSetting(apiKey: String, bexio_accountId: Float, bexio_contactSync: Boolean, bexio_countryId: Float, bexio_invoiceMailBodyNewMembership: String, bexio_invoiceMailBodyRenewalMembership: String, bexio_invoiceMailByWePublish: Boolean, bexio_invoiceMailSubjectNewMembership: String, bexio_invoiceMailSubjectRenewalMembership: String, bexio_invoiceTemplateAbroad: String, bexio_invoiceTemplateNewMembership: String, bexio_invoiceTemplateRenewalMembership: String, bexio_invoiceTitleNewMembership: String, bexio_invoiceTitleRenewalMembership: String, bexio_markInvoiceAsOpen: Boolean, bexio_taxId: Float, bexio_testMailbox: String, bexio_unitId: Float, bexio_userId: Float, id: String!, mollie_apiBaseUrl: String, mollie_methods: [PaymentMethodMollie!], name: String, offSessionPayments: Boolean, payrexx_instancename: String, payrexx_pm: [PayrexxPM!], payrexx_psp: [PayrexxPSP!], payrexx_vatrate: String, simulated_declineRenewals: Boolean, stripe_methods: [StripePaymentMethod!], type: PaymentProviderType!, webhookEndpointSecret: String): SettingPaymentProvider!
@@ -4517,8 +5251,18 @@ type Mutation {
   """Creates a new peer."""
   createPeer(hostURL: String!, information: RichText, isDisabled: Boolean, name: String!, slug: String!, token: String!): Peer!
 
-  """Creates a new poll."""
-  createPoll(closedAt: DateTime, infoText: RichText, opensAt: DateTime!, question: String): FullPoll!
+  """
+  Creates a new poll with two empty answers. Then fill them with updatePoll, by their ids, and add further ones with createPollAnswer.
+  """
+  createPoll(
+    """Votes after this time are refused; null: open without end."""
+    closedAt: DateTime
+    infoText: RichText
+
+    """Votes before this time are refused."""
+    opensAt: DateTime!
+    question: String
+  ): FullPoll!
 
   """Creates a new poll answer."""
   createPollAnswer(answer: String, pollId: String!): PollAnswer!
@@ -4554,15 +5298,30 @@ type Mutation {
 
   """Creates a new subscription."""
   createSubscription(
+    """
+    true: the next invoice is created automatically. false: it ends at paidUntil.
+    """
     autoRenew: Boolean!
+
+    """
+    Whether it can be renewed at all; false is refused together with autoRenew: true.
+    """
     extendable: Boolean!
 
     """
     «Abo-Start»: the first printed issue is the first one shipped on or after this day.
     """
     firstPrintIssueFrom: DateTime
+
+    """updateSubscription fails without it, even if it stays the same."""
     memberPlanID: String!
+
+    """
+    Cents per month, also if it is paid yearly: one period costs this times its months.
+    """
     monthlyAmount: Float!
+
+    """End of the paid time; null: never paid. createSubscription ignores it."""
     paidUntil: DateTime
     paymentMethodID: String!
     paymentPeriodicity: PaymentPeriodicity!
@@ -4618,7 +5377,17 @@ type Mutation {
   createSyncProviderSetting(enabled: Boolean, id: String!, mailchimp_apiKey: String, mailchimp_defaultInterestGroupIds: [String!], mailchimp_extensions: JSONObject, mailchimp_interestGroupMappings: [JSONObject!], mailchimp_listId: String, mailchimp_mergeFieldMappings: [JSONObject!], name: String, type: SyncProviderType!): SettingSyncProvider!
 
   """Creates a new tag."""
-  createTag(color: Color, description: RichText, main: Boolean! = false, tag: String, type: TagType!): Tag!
+  createTag(
+    color: Color
+    description: RichText
+
+    """Shown above the title in teasers of articles without a preTitle."""
+    main: Boolean! = false
+
+    """The name, unique per type."""
+    tag: String
+    type: TagType!
+  ): Tag!
 
   """Creates a token and returns it's secret once."""
   createToken(name: String!): TokenWithSecret!
@@ -4628,13 +5397,18 @@ type Mutation {
 
   """Creates a new user."""
   createUser(
+    """false: cannot log in. createUser always sets true."""
     active: Boolean!
     address: UserAddressInput
     birthday: DateTime
     email: String!
     emailVerifiedAt: DateTime
     firstName: String
+
+    """Shown with the name in comments, for example a job title."""
     flair: String
+
+    """The last name."""
     name: String!
     note: String
     password: String
@@ -4656,12 +5430,48 @@ type Mutation {
   createUserRole(description: String, name: String!, permissionIDs: [String!]!): UserRole!
 
   """Allows authenticated users to create additional subscriptions"""
-  createUserSubscription(autoRenew: Boolean!, deactivateSubscriptionId: String, discountCode: String, failureURL: String, firstPrintIssue: FirstPrintIssueInput, goodieId: String, memberPlanID: String, memberPlanSlug: Slug, monthlyAmount: Float!, paymentMethodID: String, paymentMethodSlug: Slug, paymentPeriodicity: PaymentPeriodicity!, subscriptionProperties: [PropertyInput!], successURL: String): Payment!
+  createUserSubscription(
+    autoRenew: Boolean!
+    deactivateSubscriptionId: String
+    discountCode: String
+    failureURL: String
+    firstPrintIssue: FirstPrintIssueInput
+    goodieId: String
+    memberPlanID: String
+    memberPlanSlug: Slug
+
+    """
+    Cents per month, also if it is paid yearly: one period costs this times its months.
+    """
+    monthlyAmount: Float!
+    paymentMethodID: String
+    paymentMethodSlug: Slug
+    paymentPeriodicity: PaymentPeriodicity!
+    subscriptionProperties: [PropertyInput!]
+    successURL: String
+  ): Payment!
 
   """
   Allows guests and authenticated users to create additional subscriptions
   """
-  createUserSubscriptionWithConfirmation(autoRenew: Boolean!, discountCode: String, firstPrintIssue: FirstPrintIssueInput, goodieId: String, memberPlanID: String, memberPlanSlug: Slug, monthlyAmount: Float!, paymentMethodID: String, paymentMethodSlug: Slug, paymentPeriodicity: PaymentPeriodicity!, subscriptionProperties: [PropertyInput!], userId: String): Boolean!
+  createUserSubscriptionWithConfirmation(
+    autoRenew: Boolean!
+    discountCode: String
+    firstPrintIssue: FirstPrintIssueInput
+    goodieId: String
+    memberPlanID: String
+    memberPlanSlug: Slug
+
+    """
+    Cents per month, also if it is paid yearly: one period costs this times its months.
+    """
+    monthlyAmount: Float!
+    paymentMethodID: String
+    paymentMethodSlug: Slug
+    paymentPeriodicity: PaymentPeriodicity!
+    subscriptionProperties: [PropertyInput!]
+    userId: String
+  ): Boolean!
 
   """
   Lets a We.Publish supporter open the website as the given user for an hour. Needs a We.Publish login with the impersonate-cms role.
@@ -4866,6 +5676,11 @@ type Mutation {
   enableTotp(totpToken: String!): Boolean!
 
   """
+  Ends a connection at once: one's own, or anyone's with the permission to manage MCP clients. Fails if there is none to end.
+  """
+  endMcpConnection(id: String!): Boolean!
+
+  """
   Write exactly the checked list (computedAt) as a delivery. Refuses a list computed again in between, one older than 24 hours, and one whose mode the state no longer allows.
   """
   exportPrintIssueRun(computedAt: DateTime!, id: String!): PrintIssue!
@@ -4899,15 +5714,30 @@ type Mutation {
 
   """Imports a subscription."""
   importSubscription(
+    """
+    true: the next invoice is created automatically. false: it ends at paidUntil.
+    """
     autoRenew: Boolean!
+
+    """
+    Whether it can be renewed at all; false is refused together with autoRenew: true.
+    """
     extendable: Boolean!
 
     """
     «Abo-Start»: the first printed issue is the first one shipped on or after this day.
     """
     firstPrintIssueFrom: DateTime
+
+    """updateSubscription fails without it, even if it stays the same."""
     memberPlanID: String!
+
+    """
+    Cents per month, also if it is paid yearly: one period costs this times its months.
+    """
     monthlyAmount: Float!
+
+    """End of the paid time; null: never paid. createSubscription ignores it."""
     paidUntil: DateTime
     paymentMethodID: String!
     paymentPeriodicity: PaymentPeriodicity!
@@ -4929,7 +5759,9 @@ type Mutation {
   """Likes an article."""
   likeArticle(id: String!): Article!
 
-  """Marks an invoice as paid."""
+  """
+  Marks an invoice as paid, by hand. The subscription is extended by the period of the invoice. The reader gets a mail unless sendMail is false.
+  """
   markInvoiceAsPaid(id: String!, sendMail: Boolean! = true): Invoice!
 
   """
@@ -4937,15 +5769,166 @@ type Mutation {
   """
   markNotificationRead(itemId: String!, source: NotificationSource!): NotificationRead!
 
+  """
+  Saves a new draft that changes only the arguments given; everything left out stays as in the newest revision. A list that is given replaces the whole list. Does not publish. slug, tagIds, hidden, shared, paywallId, disableComments and likes are not part of the draft: they change the live article at once.
+  """
+  patchArticle(
+    authors: [ArticleRevisionAuthorInput!]
+
+    """
+    The id of the revision the change is based on. Fails if a newer one was saved in the meantime.
+    """
+    baseRevisionId: String
+
+    """
+    Instead of blocks: the new list of blocks, where `keep` takes over a stored one unchanged. A block that is not in the list is removed. Needs baseRevisionId.
+    """
+    blockPatch: [BlockPatchInput!]
+    blocks: [BlockContentInput!]
+
+    """A mark for breaking news; the standard website does not show it."""
+    breaking: Boolean
+
+    """
+    Only for articles that first appeared elsewhere: the address of the original, for search engines.
+    """
+    canonicalUrl: String
+
+    """Hides the comment section on the website, existing comments included."""
+    disableComments: Boolean
+
+    """Left out of article lists and the sitemap; the URL still works."""
+    hidden: Boolean
+
+    """Hides the authors in teasers; the article page still shows them."""
+    hideAuthor: Boolean
+    id: String!
+
+    """For teasers and sharing. The article page shows only blocks."""
+    imageID: String
+
+    """For teasers, lists and SEO. The article page shows only blocks."""
+    lead: String
+    likes: Int
+
+    """null: free for everyone."""
+    paywallId: String
+
+    """
+    Shown above the title in teasers. If empty, the main tag is shown there.
+    """
+    preTitle: String
+    properties: [PropertyInput!]
+
+    """Description for search engines. If empty, lead is used."""
+    seoDescription: String
+
+    """Title for search engines. If empty, title is used."""
+    seoTitle: String
+
+    """Offered to peers for import."""
+    shared: Boolean
+
+    """Last part of the URL, in lower case. Duplicates are not refused."""
+    slug: String
+    socialMediaAuthorIds: [String!]
+
+    """Text when shared. If empty, seoDescription and then lead are used."""
+    socialMediaDescription: String
+
+    """Image when shared. If empty, the image of the article is used."""
+    socialMediaImageID: String
+
+    """Title when shared. If empty, seoTitle and then title are used."""
+    socialMediaTitle: String
+    tagIds: [String!]
+
+    """
+    For teasers, lists and SEO. The article page shows the title block in blocks instead.
+    """
+    title: String
+  ): Article!
+
+  """
+  Saves a new draft that changes only the arguments given; everything left out stays as in the newest revision. A list that is given replaces the whole list. Does not publish. slug, tagIds, hidden, hideHeader and hideFooter are not part of the draft: they change the live page at once.
+  """
+  patchPage(
+    """
+    The id of the revision the change is based on. Fails if a newer one was saved in the meantime.
+    """
+    baseRevisionId: String
+
+    """
+    Instead of blocks: the new list of blocks, where `keep` takes over a stored one unchanged. A block that is not in the list is removed. Needs baseRevisionId.
+    """
+    blockPatch: [BlockPatchInput!]
+    blocks: [BlockContentInput!]
+
+    """For lists and search engines. The page itself shows only blocks."""
+    description: String
+
+    """Left out of page lists and search engines; the URL still works."""
+    hidden: Boolean
+
+    """Shows the page without the footer."""
+    hideFooter: Boolean
+
+    """Shows the page without the navigation."""
+    hideHeader: Boolean
+    id: String!
+
+    """For teasers and sharing. The page itself shows only blocks."""
+    imageID: String
+    properties: [PropertyInput!]
+
+    """
+    The standard website does not use it; search engines get socialMediaDescription, then description.
+    """
+    seoDescription: String
+
+    """The standard website does not use it; search engines get title."""
+    seoTitle: String
+    slug: String
+
+    """
+    Text when shared and for search engines. If empty, description is used.
+    """
+    socialMediaDescription: String
+
+    """Image when shared. If empty, the image of the page is used."""
+    socialMediaImageID: String
+
+    """Title when shared. If empty, title is used."""
+    socialMediaTitle: String
+    tagIds: [String!]
+
+    """For lists and search engines. The page itself shows only blocks."""
+    title: String
+  ): Page!
+
   """Starts a new payment for an unpaid gift code."""
   payGiftCode(failureURL: String, id: String!, paymentMethodId: String, paymentMethodSlug: Slug, successURL: String): Payment!
 
   """Publishes an article at the given time."""
-  publishArticle(id: String!, publishedAt: DateTime!): Article!
+  publishArticle(
+    id: String!
+
+    """A time in the future schedules it."""
+    publishedAt: DateTime!
+  ): Article!
+
+  """
+  Saves the stored issue as a draft in Mailchimp. Never sends it: that is done in Mailchimp.
+  """
   publishNewsletterCampaign(id: String!): NewsletterPublishResult!
 
   """Publishes an page at the given time."""
-  publishPage(id: String!, publishedAt: DateTime!): Page!
+  publishPage(
+    id: String!
+
+    """A time in the future schedules it."""
+    publishedAt: DateTime!
+  ): Page!
 
   """Buys a gift code and starts its payment."""
   purchaseGiftCode(discountCode: String, failureURL: String, offerId: String!, paymentMethodId: String, paymentMethodSlug: Slug, recipientName: String, successURL: String): Payment!
@@ -4984,7 +5967,20 @@ type Mutation {
   """
   This mutation registers a new member by providing name, email, and other required information.
   """
-  registerMember(address: UserAddressInput, birthday: DateTime, challengeAnswer: ChallengeInput!, email: String!, firstName: String, flair: String, name: String!, password: String): Registration!
+  registerMember(
+    address: UserAddressInput
+    birthday: DateTime
+    challengeAnswer: ChallengeInput!
+    email: String!
+    firstName: String
+
+    """Shown with the name in comments, for example a job title."""
+    flair: String
+
+    """The last name."""
+    name: String!
+    password: String
+  ): Registration!
 
   """
   Revokes existing personal login links of a user and issues a new one. The code is returned exactly once.
@@ -4999,7 +5995,9 @@ type Mutation {
   """
   reloadProviders: Boolean!
 
-  """Renews a subscription."""
+  """
+  Creates the next invoice of a subscription. Nothing is paid by it: paidUntil stays as it is until the invoice is paid. Not possible while another invoice is open.
+  """
   renewSubscription(id: String!): PublicSubscription!
 
   """Reopen a closed issue so that more Nachlieferungen can follow."""
@@ -5165,8 +6163,75 @@ type Mutation {
     url: String
   ): SettingAnalyticsProvider!
 
-  """Updates an article."""
-  updateArticle(authors: [ArticleRevisionAuthorInput!]!, blocks: [BlockContentInput!]!, breaking: Boolean!, canonicalUrl: String, disableComments: Boolean!, hidden: Boolean!, hideAuthor: Boolean!, id: String!, imageID: String, lead: String, likes: Int, paywallId: String, preTitle: String, properties: [PropertyInput!]!, seoDescription: String, seoTitle: String, shared: Boolean!, slug: String, socialMediaAuthorIds: [String!]!, socialMediaDescription: String, socialMediaImageID: String, socialMediaTitle: String, tagIds: [String!]!, title: String): Article!
+  """
+  Replaces the whole content with a new draft: a title, lead, image or other text that is left out is emptied. slug, tagIds, hidden, shared, paywallId, disableComments and likes are not part of the draft: they change the live article at once. To change single values use patchArticle.
+  """
+  updateArticle(
+    authors: [ArticleRevisionAuthorInput!]!
+    blocks: [BlockContentInput!]!
+
+    """A mark for breaking news; the standard website does not show it."""
+    breaking: Boolean!
+
+    """
+    Only for articles that first appeared elsewhere: the address of the original, for search engines.
+    """
+    canonicalUrl: String
+
+    """Hides the comment section on the website, existing comments included."""
+    disableComments: Boolean!
+
+    """Left out of article lists and the sitemap; the URL still works."""
+    hidden: Boolean!
+
+    """Hides the authors in teasers; the article page still shows them."""
+    hideAuthor: Boolean!
+    id: String!
+
+    """For teasers and sharing. The article page shows only blocks."""
+    imageID: String
+
+    """For teasers, lists and SEO. The article page shows only blocks."""
+    lead: String
+    likes: Int
+
+    """null: free for everyone."""
+    paywallId: String
+
+    """
+    Shown above the title in teasers. If empty, the main tag is shown there.
+    """
+    preTitle: String
+    properties: [PropertyInput!]!
+
+    """Description for search engines. If empty, lead is used."""
+    seoDescription: String
+
+    """Title for search engines. If empty, title is used."""
+    seoTitle: String
+
+    """Offered to peers for import."""
+    shared: Boolean!
+
+    """Last part of the URL, in lower case. Duplicates are not refused."""
+    slug: String
+    socialMediaAuthorIds: [String!]!
+
+    """Text when shared. If empty, seoDescription and then lead are used."""
+    socialMediaDescription: String
+
+    """Image when shared. If empty, the image of the article is used."""
+    socialMediaImageID: String
+
+    """Title when shared. If empty, seoTitle and then title are used."""
+    socialMediaTitle: String
+    tagIds: [String!]!
+
+    """
+    For teasers, lists and SEO. The article page shows the title block in blocks instead.
+    """
+    title: String
+  ): Article!
 
   """Updates an existing article template."""
   updateArticleTemplate(blocks: [BlockContentInput!]!, id: String!, metadata: ArticleTemplateMetadataInput!, name: String!): ArticleTemplate!
@@ -5175,7 +6240,29 @@ type Mutation {
   updateAudio(description: String, id: String!, license: String, link: String, source: String, title: String): Audio!
 
   """Updates an existing author."""
-  updateAuthor(bio: RichText, hideOnArticle: Boolean, hideOnTeam: Boolean, hideOnTeaser: Boolean, id: String!, imageID: String, jobTitle: String, links: [AuthorLinkInput!], name: String, slug: Slug, tagIds: [String!]): Author!
+  updateAuthor(
+    bio: RichText
+
+    """Not shown on the page of an article."""
+    hideOnArticle: Boolean
+
+    """Not shown in the list of authors on the website."""
+    hideOnTeam: Boolean
+
+    """Not shown in article teasers."""
+    hideOnTeaser: Boolean
+    id: String!
+    imageID: String
+    jobTitle: String
+
+    """On updateAuthor it replaces all links; left out, they stay."""
+    links: [AuthorLinkInput!]
+    name: String
+    slug: Slug
+
+    """On updateAuthor it replaces all tags; left out, they stay."""
+    tagIds: [String!]
+  ): Author!
   updateBanner(input: UpdateBannerInput!): Banner!
 
   """Updates an existing block style."""
@@ -5188,7 +6275,19 @@ type Mutation {
   updateChallengeProviderSetting(id: String, name: String, secret: String, siteKey: String, type: ChallengeProviderType): SettingChallengeProvider!
 
   """Update any existing comment"""
-  updateComment(featured: Boolean, guestUserImageID: String, guestUsername: String, id: String!, ratingOverrides: [OverriddenRatingInput!], revision: CommentRevisionInput, source: String, tagIds: [String!], userID: String): Comment!
+  updateComment(
+    featured: Boolean
+    guestUserImageID: String
+    guestUsername: String
+    id: String!
+    ratingOverrides: [OverriddenRatingInput!]
+    revision: CommentRevisionInput
+
+    """Shown next to the name if the user has no flair."""
+    source: String
+    tagIds: [String!]
+    userID: String
+  ): Comment!
 
   "\n      Updates an existing consent.\n    "
   updateConsent(defaultValue: Boolean, id: String!, name: String, slug: String): Consent!
@@ -5197,7 +6296,17 @@ type Mutation {
   updateCrowdfunding(input: UpdateCrowdfundingInput!): Crowdfunding!
 
   """Updates the current logged in user."""
-  updateCurrentUser(address: UserAddressInput, birthday: DateTime, firstName: String, flair: String, name: String): SensitiveDataUser!
+  updateCurrentUser(
+    address: UserAddressInput
+    birthday: DateTime
+    firstName: String
+
+    """Shown with the name in comments, for example a job title."""
+    flair: String
+
+    """The last name."""
+    name: String
+  ): SensitiveDataUser!
 
   """Updates an existing discountCode."""
   updateDiscountCode(code: String, discountPercent: Int, id: String!, memberPlanId: String, validFrom: DateTime, validTo: DateTime): DiscountCode!
@@ -5281,10 +6390,50 @@ type Mutation {
   ): Goodie!
 
   """Updates an existing image."""
-  updateImage(description: String, filename: String, focalPointX: Float = 0.5, focalPointY: Float = 0.5, id: String!, license: String, link: String, source: String, tags: [String!], title: String): Image!
+  updateImage(
+    """Also the alternative text for screen readers; if empty, title is used."""
+    description: String
+    filename: String
+
+    """
+    0 is the left edge, 1 the right. A cropped image keeps this point in view.
+    """
+    focalPointX: Float = 0.5
+
+    """
+    0 is the top edge, 1 the bottom. A cropped image keeps this point in view.
+    """
+    focalPointY: Float = 0.5
+    id: String!
+    license: String
+    link: String
+
+    """Credit, for example the photographer; shown with the image."""
+    source: String
+
+    """Free words, not the ids of Tag."""
+    tags: [String!]
+    title: String
+  ): Image!
 
   """Updates an existing invoice."""
-  updateInvoice(currency: Currency, description: String, dueAt: DateTime, id: String!, items: [InvoiceItemInput!], mail: String, manuallySetAsPaidByUserId: String, scheduledDeactivationAt: DateTime, subscriptionID: String): Invoice!
+  updateInvoice(
+    currency: Currency
+    description: String
+
+    """Normally the start of the period it is for."""
+    dueAt: DateTime
+    id: String!
+
+    """On updateInvoice this replaces all items."""
+    items: [InvoiceItemInput!]
+    mail: String
+    manuallySetAsPaidByUserId: String
+
+    """If it is still unpaid then, the nightly job ends the subscription."""
+    scheduledDeactivationAt: DateTime
+    subscriptionID: String
+  ): Invoice!
 
   """Update a letter layout."""
   updateLetterLayout(id: String!, input: LetterLayoutInput!): LetterLayoutModel!
@@ -5317,15 +6466,108 @@ type Mutation {
   """Update an existing mail template"""
   updateMailTemplate(id: String!, input: MailTemplateInput!): MailTemplateModel!
 
+  """
+  Switches whether an MCP client enforces the privacy mode. Switching it on counts at once for running connections; after switching it off they keep the privacy mode until the person connects again and switches it off.
+  """
+  updateMcpClient(enforcePrivacyMode: Boolean!, id: String!): McpClient!
+
   """Updates an existing memberplan."""
-  updateMemberPlan(active: Boolean, availablePaymentMethods: [AvailablePaymentMethodInput!], confirmationPageId: String, currency: Currency, defaultPaymentPeriodicity: PaymentPeriodicity, description: RichText, extendable: Boolean, externalReward: String, failPageId: String, id: String!, imageID: String, maxCount: Int, migrateToTargetPaymentMethodID: String, name: String, periodicityPricing: [PeriodicityPriceInput!], productType: ProductType, shortDescription: RichText, slug: String, successPageId: String, tags: [String!]): MemberPlan!
+  updateMemberPlan(
+    """false: not offered to readers."""
+    active: Boolean
+
+    """On updateMemberPlan this replaces the whole list."""
+    availablePaymentMethods: [AvailablePaymentMethodInput!]
+    confirmationPageId: String
+    currency: Currency
+
+    """Preselected; one of the availablePaymentMethods has to offer it."""
+    defaultPaymentPeriodicity: PaymentPeriodicity
+    description: RichText
+    extendable: Boolean
+
+    """Text or link that subscribers see while their subscription is active."""
+    externalReward: String
+    failPageId: String
+    id: String!
+    imageID: String
+
+    """
+    How many subscriptions to it one user can have, past ones included. Empty or 0: no limit.
+    """
+    maxCount: Int
+
+    """Renewals and new payments are switched to this payment method."""
+    migrateToTargetPaymentMethodID: String
+    name: String
+
+    """On updateMemberPlan this replaces the whole list."""
+    periodicityPricing: [PeriodicityPriceInput!]
+    productType: ProductType
+    shortDescription: RichText
+    slug: String
+    successPageId: String
+
+    """Free words, not the ids of Tag."""
+    tags: [String!]
+  ): MemberPlan!
 
   """Updates an existing navigation."""
   updateNavigation(id: String!, key: String!, links: [NavigationLinkInput!]!, name: String!): Navigation!
-  updateNewsletterCampaign(document: JSONObject!, id: String!, title: String): NewsletterCampaign!
+  updateNewsletterCampaign(
+    """The whole document; it replaces the stored one."""
+    document: JSONObject!
+    id: String!
+    title: String
+  ): NewsletterCampaign!
 
-  """Updates an page."""
-  updatePage(blocks: [BlockContentInput!]!, description: String, hidden: Boolean!, hideFooter: Boolean! = false, hideHeader: Boolean! = false, id: String!, imageID: String, properties: [PropertyInput!]!, seoDescription: String, seoTitle: String, slug: String, socialMediaDescription: String, socialMediaImageID: String, socialMediaTitle: String, tagIds: [String!]!, title: String): Page!
+  """
+  Replaces the whole content with a new draft: a title, description, image or other text that is left out is emptied. slug, tagIds, hidden, hideHeader and hideFooter are not part of the draft: they change the live page at once. To change single values use patchPage.
+  """
+  updatePage(
+    blocks: [BlockContentInput!]!
+
+    """For lists and search engines. The page itself shows only blocks."""
+    description: String
+
+    """Left out of page lists and search engines; the URL still works."""
+    hidden: Boolean!
+
+    """Shows the page without the footer."""
+    hideFooter: Boolean! = false
+
+    """Shows the page without the navigation."""
+    hideHeader: Boolean! = false
+    id: String!
+
+    """For teasers and sharing. The page itself shows only blocks."""
+    imageID: String
+    properties: [PropertyInput!]!
+
+    """
+    The standard website does not use it; search engines get socialMediaDescription, then description.
+    """
+    seoDescription: String
+
+    """The standard website does not use it; search engines get title."""
+    seoTitle: String
+    slug: String
+
+    """
+    Text when shared and for search engines. If empty, description is used.
+    """
+    socialMediaDescription: String
+
+    """Image when shared. If empty, the image of the page is used."""
+    socialMediaImageID: String
+
+    """Title when shared. If empty, title is used."""
+    socialMediaTitle: String
+    tagIds: [String!]!
+
+    """For lists and search engines. The page itself shows only blocks."""
+    title: String
+  ): Page!
 
   """Updates an existing page template."""
   updatePageTemplate(blocks: [BlockContentInput!]!, id: String!, metadata: PageTemplateMetadataInput!, name: String!): PageTemplate!
@@ -5336,7 +6578,20 @@ type Mutation {
   updatePassword(password: String!, passwordRepeated: String!): SensitiveDataUser!
 
   """Updates an existing payment method."""
-  updatePaymentMethod(active: Boolean, description: String, gracePeriod: Int, id: String!, imageId: String, name: String, paymentProviderID: String, slug: Slug): PaymentMethod!
+  updatePaymentMethod(
+    active: Boolean
+    description: String
+
+    """
+    Days a subscription still counts as active after paidUntil, or after startsAt if never paid.
+    """
+    gracePeriod: Int
+    id: String!
+    imageId: String
+    name: String
+    paymentProviderID: String
+    slug: Slug
+  ): PaymentMethod!
 
   """Updates an existing payment provider setting."""
   updatePaymentProviderSetting(apiKey: String, bexio_accountId: Float, bexio_contactSync: Boolean, bexio_countryId: Float, bexio_invoiceMailBodyNewMembership: String, bexio_invoiceMailBodyRenewalMembership: String, bexio_invoiceMailByWePublish: Boolean, bexio_invoiceMailSubjectNewMembership: String, bexio_invoiceMailSubjectRenewalMembership: String, bexio_invoiceTemplateAbroad: String, bexio_invoiceTemplateNewMembership: String, bexio_invoiceTemplateRenewalMembership: String, bexio_invoiceTitleNewMembership: String, bexio_invoiceTitleRenewalMembership: String, bexio_markInvoiceAsOpen: Boolean, bexio_taxId: Float, bexio_testMailbox: String, bexio_unitId: Float, bexio_userId: Float, id: String, mollie_apiBaseUrl: String, mollie_methods: [PaymentMethodMollie!], name: String, offSessionPayments: Boolean, payrexx_instancename: String, payrexx_pm: [PayrexxPM!], payrexx_psp: [PayrexxPSP!], payrexx_vatrate: String, simulated_declineRenewals: Boolean, stripe_methods: [StripePaymentMethod!], webhookEndpointSecret: String): SettingPaymentProvider!
@@ -5354,7 +6609,19 @@ type Mutation {
   updatePeerProfile(callToActionImageID: String!, callToActionImageURL: String, callToActionText: RichText, callToActionURL: String!, logoID: String!, name: String!, squareLogoId: String!, themeColor: Color!, themeFontColor: Color!): PeerProfile!
 
   """Updates an existing poll."""
-  updatePoll(answers: [PollAnswerInput!]!, closedAt: DateTime, externalVoteSources: [PollExternalVoteSourceInput!]!, id: String!, infoText: RichText, opensAt: DateTime, question: String): FullPoll!
+  updatePoll(
+    answers: [PollAnswerInput!]!
+
+    """Votes after this time are refused; null: open without end."""
+    closedAt: DateTime
+    externalVoteSources: [PollExternalVoteSourceInput!]!
+    id: String!
+    infoText: RichText
+
+    """Votes before this time are refused."""
+    opensAt: DateTime
+    question: String
+  ): FullPoll!
 
   """
   Update a print issue. The status never changes; a stored list is dropped when the ship day or the options change.
@@ -5379,7 +6646,14 @@ type Mutation {
 
   """Updates an existing subscription."""
   updateSubscription(
+    """
+    true: the next invoice is created automatically. false: it ends at paidUntil.
+    """
     autoRenew: Boolean
+
+    """
+    Whether it can be renewed at all; false is refused together with autoRenew: true.
+    """
     extendable: Boolean
 
     """
@@ -5387,8 +6661,16 @@ type Mutation {
     """
     firstPrintIssueFrom: DateTime
     id: String!
+
+    """updateSubscription fails without it, even if it stays the same."""
     memberPlanID: String
+
+    """
+    Cents per month, also if it is paid yearly: one period costs this times its months.
+    """
     monthlyAmount: Float
+
+    """End of the paid time; null: never paid. createSubscription ignores it."""
     paidUntil: DateTime
     paymentMethodID: String
     paymentPeriodicity: PaymentPeriodicity
@@ -5440,13 +6722,44 @@ type Mutation {
   ): [SystemMailModel!]!
 
   """Updates an existing tag."""
-  updateTag(color: Color, description: RichText, id: String!, main: Boolean = false, tag: String, type: TagType): Tag!
+  updateTag(
+    color: Color
+    description: RichText
+    id: String!
+
+    """Shown above the title in teasers of articles without a preTitle."""
+    main: Boolean = false
+
+    """The name, unique per type."""
+    tag: String
+    type: TagType
+  ): Tag!
 
   """Updates an existing tracking pixel setting."""
   updateTrackingPixelSetting(id: String, name: String, prolitteris_memberNr: String, prolitteris_onlyPaidContentAccess: Boolean, prolitteris_password: String, prolitteris_publisherInternalKeyDomain: String, prolitteris_usePublisherInternalKey: Boolean, prolitteris_username: String): SettingTrackingPixelProvider!
 
   """Updates an existing user."""
-  updateUser(active: Boolean, address: UserAddressInput, birthday: DateTime, email: String, emailVerifiedAt: DateTime, firstName: String, flair: String, id: String, name: String, note: String, properties: [PropertyInput!], roleIDs: [String!], totpExempt: Boolean, userImageID: String): SensitiveDataUser!
+  updateUser(
+    """false: cannot log in. createUser always sets true."""
+    active: Boolean
+    address: UserAddressInput
+    birthday: DateTime
+    email: String
+    emailVerifiedAt: DateTime
+    firstName: String
+
+    """Shown with the name in comments, for example a job title."""
+    flair: String
+    id: String
+
+    """The last name."""
+    name: String
+    note: String
+    properties: [PropertyInput!]
+    roleIDs: [String!]
+    totpExempt: Boolean
+    userImageID: String
+  ): SensitiveDataUser!
 
   """Updates a comment you made."""
   updateUserComment(id: String!, lead: String, text: RichText, title: String): Comment!
@@ -5489,10 +6802,58 @@ type Mutation {
   uploadDocument(description: String, file: Upload!, filename: String, title: String): Document!
 
   """Uploads a new image."""
-  uploadImage(description: String, file: Upload!, filename: String, focalPointX: Float! = 0.5, focalPointY: Float! = 0.5, license: String, link: String, source: String, tags: [String!]!, title: String): Image!
+  uploadImage(
+    """Also the alternative text for screen readers; if empty, title is used."""
+    description: String
+    file: Upload!
+    filename: String
+
+    """
+    0 is the left edge, 1 the right. A cropped image keeps this point in view.
+    """
+    focalPointX: Float! = 0.5
+
+    """
+    0 is the top edge, 1 the bottom. A cropped image keeps this point in view.
+    """
+    focalPointY: Float! = 0.5
+    license: String
+    link: String
+
+    """Credit, for example the photographer; shown with the image."""
+    source: String
+
+    """Free words, not the ids of Tag."""
+    tags: [String!]!
+    title: String
+  ): Image!
 
   """This mutation allows to upload and update the user's profile image."""
-  uploadUserProfileImage(description: String, file: Upload!, filename: String, focalPointX: Float! = 0.5, focalPointY: Float! = 0.5, license: String, link: String, source: String, tags: [String!]!, title: String): SensitiveDataUser
+  uploadUserProfileImage(
+    """Also the alternative text for screen readers; if empty, title is used."""
+    description: String
+    file: Upload!
+    filename: String
+
+    """
+    0 is the left edge, 1 the right. A cropped image keeps this point in view.
+    """
+    focalPointX: Float! = 0.5
+
+    """
+    0 is the top edge, 1 the bottom. A cropped image keeps this point in view.
+    """
+    focalPointY: Float! = 0.5
+    license: String
+    link: String
+
+    """Credit, for example the photographer; shown with the image."""
+    source: String
+
+    """Free words, not the ids of Tag."""
+    tags: [String!]!
+    title: String
+  ): SensitiveDataUser
 
   """Uploads a new video."""
   uploadVideo(
@@ -5532,6 +6893,10 @@ input NavigationLinkInput {
   articleID: String
   label: String!
   pageID: String
+
+  """
+  page (with pageID), article (with articleID) or external (with url, also for a path on the own website such as "/event").
+  """
   type: String!
   url: String
 }
@@ -5548,6 +6913,8 @@ type NewsletterCampaign {
   document: JSONObject!
   id: String!
   images: [Image!]!
+
+  """Set once the issue was saved as a draft in Mailchimp."""
   mailchimpCampaignId: String
   mailchimpCampaignWebId: Int
   mailchimpEditUrl: String
@@ -5558,6 +6925,8 @@ type NewsletterCampaign {
 
 enum NewsletterCampaignStatus {
   active
+
+  """Hidden from the list unless includeArchived is true; not deleted."""
   archived
 }
 
@@ -5586,8 +6955,13 @@ type NewsletterPublishResult {
 }
 
 type NewsletterReport {
+  """Size of the finished HTML."""
   bytes: Int!
+
+  """Articles in the issue that could not be loaded."""
   missingArticles: [String!]!
+
+  """What Mailchimp demands in the footer and is not there."""
   missingFooter: [String!]!
 }
 
@@ -5643,19 +7017,53 @@ input OverriddenRatingInput {
 
 type Page {
   createdAt: DateTime!
+
+  """
+  The newest revision that is neither published, scheduled nor archived, so the changes that are not live yet. Null if there are none. Does not depend on preview.
+  """
   draft: PageRevision
+
+  """Left out of page lists and search engines; the URL still works."""
   hidden: Boolean!
+
+  """Shows the page without the footer."""
   hideFooter: Boolean!
+
+  """Shows the page without the navigation."""
   hideHeader: Boolean!
   id: String!
+
+  """
+  The newest revision this request may see. With preview (permission CAN_PREVIEW and the `preview` request header): the draft, else the pending, else the published one. Without preview only the published one, and asking for it on a page that is not published is an error; use draft or pending there.
+  """
   latest: PageRevision!
+
+  """Last change of any kind, also a saved draft."""
   modifiedAt: DateTime!
+
+  """
+  The newest revision that is scheduled to go live in the future. Null if none is scheduled. Does not depend on preview.
+  """
   pending: PageRevision
+
+  """
+  Shows the newest draft on the website, to users with the permission CAN_PREVIEW only.
+  """
   previewUrl: String!
+
+  """
+  The revision that is live, the one readers see. Null if the page is not published.
+  """
   published: PageRevision
+
+  """
+  First publication, in the future if scheduled. Stays when a newer revision goes live; null if not published.
+  """
   publishedAt: DateTime
   slug: String
   tags: [Tag!]!
+
+  """Also filled in when it is not published."""
   url: String!
 }
 
@@ -5667,19 +7075,49 @@ type PageCreatedAction implements BaseAction & HasPageLc {
 }
 
 input PageFilter {
+  """Part of the description. Searches the same revisions as title."""
   description: String
+
+  """
+  true: has a draft. false does not mean without one. Combined by OR with published and pending.
+  """
   draft: Boolean
+
+  """Hidden pages are left out unless this is true."""
   includeHidden: Boolean
+
+  """
+  true: scheduled. false does not mean nothing is scheduled. Combined by OR with draft and published.
+  """
   pending: Boolean
+
+  """A condition on publishedAt; only its comparison sets the direction."""
   publicationDateFrom: DateFilter
+
+  """A second condition on publishedAt; both must hold."""
   publicationDateTo: DateFilter
+
+  """
+  true: live now. false: only scheduled ones, not those never published. OR with draft and pending.
+  """
   published: Boolean
+
+  """Part of the slug, case-insensitive."""
   slug: String
+
+  """Tag ids; matches pages with any of them."""
   tags: [String!]
+
+  """
+  Part of the title, case-insensitive. Also matches old revisions unless published, draft or pending is true.
+  """
   title: String
 }
 
 type PageInfo {
+  """
+  Id of the last item. For the next page pass it as cursorId together with skip: 1.
+  """
   endCursor: String
   hasNextPage: Boolean!
   hasPreviousPage: Boolean!
@@ -5705,6 +7143,9 @@ type PageNavigationLink implements BaseNavigationLink & HasPage {
 }
 
 type PageRevision implements HasBlockContent & HasOptionalUserLc {
+  """
+  Set when an unpublished draft was replaced or the revision was taken offline.
+  """
   archivedAt: DateTime
   blocks(
     """
@@ -5718,30 +7159,57 @@ type PageRevision implements HasBlockContent & HasOptionalUserLc {
   """
   blocksChangeAt: DateTime
   createdAt: DateTime!
+
+  """For lists and search engines. The page itself shows only blocks."""
   description: String
   id: String!
   image: Image
+
+  """For teasers and sharing. The page itself shows only blocks."""
   imageID: String
   properties: [Property!]!
+
+  """When this revision went or goes live; null for a draft."""
   publishedAt: DateTime
+
+  """
+  The standard website does not use it; search engines get socialMediaDescription, then description.
+  """
   seoDescription: String
+
+  """The standard website does not use it; search engines get title."""
   seoTitle: String
+
+  """
+  Text when shared and for search engines. If empty, description is used.
+  """
   socialMediaDescription: String
   socialMediaImage: Image
+
+  """Image when shared. If empty, the image of the page is used."""
   socialMediaImageID: String
+
+  """Title when shared. If empty, title is used."""
   socialMediaTitle: String
+
+  """For lists and search engines. The page itself shows only blocks."""
   title: String
   user: User
   userId: String
 }
 
 input PageRevisionFilter {
+  """Who created the revision."""
   userId: String
 }
 
 enum PageSort {
   CreatedAt
+
+  """Last change of any kind, also a saved draft."""
   ModifiedAt
+
+  """Those without a date come first when descending, last when ascending."""
   PublishedAt
 }
 
@@ -5779,36 +7247,86 @@ input PageTemplateFilter {
 }
 
 type PageTemplateMetadata {
+  """For lists and search engines. The page itself shows only blocks."""
   description: String
+
+  """Left out of page lists and search engines; the URL still works."""
   hidden: Boolean!
+
+  """Shows the page without the footer."""
   hideFooter: Boolean!
+
+  """Shows the page without the navigation."""
   hideHeader: Boolean!
   image: Image
+
+  """For teasers and sharing. The page itself shows only blocks."""
   imageID: String
   properties: [Property!]!
+
+  """
+  The standard website does not use it; search engines get socialMediaDescription, then description.
+  """
   seoDescription: String
+
+  """The standard website does not use it; search engines get title."""
   seoTitle: String
+
+  """
+  Text when shared and for search engines. If empty, description is used.
+  """
   socialMediaDescription: String
   socialMediaImage: Image
+
+  """Image when shared. If empty, the image of the page is used."""
   socialMediaImageID: String
+
+  """Title when shared. If empty, title is used."""
   socialMediaTitle: String
   tags: [Tag!]!
+
+  """For lists and search engines. The page itself shows only blocks."""
   title: String
 }
 
 input PageTemplateMetadataInput {
+  """For lists and search engines. The page itself shows only blocks."""
   description: String
+
+  """Left out of page lists and search engines; the URL still works."""
   hidden: Boolean!
+
+  """Shows the page without the footer."""
   hideFooter: Boolean! = false
+
+  """Shows the page without the navigation."""
   hideHeader: Boolean! = false
+
+  """For teasers and sharing. The page itself shows only blocks."""
   imageID: String
   properties: [PropertyInput!]!
+
+  """
+  The standard website does not use it; search engines get socialMediaDescription, then description.
+  """
   seoDescription: String
+
+  """The standard website does not use it; search engines get title."""
   seoTitle: String
+
+  """
+  Text when shared and for search engines. If empty, description is used.
+  """
   socialMediaDescription: String
+
+  """Image when shared. If empty, the image of the page is used."""
   socialMediaImageID: String
+
+  """Title when shared. If empty, title is used."""
   socialMediaTitle: String
   tagIds: [String!]!
+
+  """For lists and search engines. The page itself shows only blocks."""
   title: String
 }
 
@@ -5821,30 +7339,40 @@ enum PageTemplateSort {
 type PaginatedApiTokens {
   nodes: [ApiToken!]!
   pageInfo: PageInfo!
+
+  """All matches, not only the items on this page."""
   totalCount: Int!
 }
 
 type PaginatedArticleRevisions {
   nodes: [ArticleRevision!]!
   pageInfo: PageInfo!
+
+  """All matches, not only the items on this page."""
   totalCount: Int!
 }
 
 type PaginatedArticleTemplate {
   nodes: [ArticleTemplate!]!
   pageInfo: PageInfo!
+
+  """All matches, not only the items on this page."""
   totalCount: Int!
 }
 
 type PaginatedArticles {
   nodes: [Article!]!
   pageInfo: PageInfo!
+
+  """All matches, not only the items on this page."""
   totalCount: Int!
 }
 
 type PaginatedAudios {
   nodes: [Audio!]!
   pageInfo: PageInfo!
+
+  """All matches, not only the items on this page."""
   totalCount: Int!
 }
 
@@ -5856,30 +7384,40 @@ type PaginatedAuditLogs {
   False when this installation does not provide an audit log, in which case nodes is empty and totalCount is zero.
   """
   supported: Boolean!
+
+  """All matches, not only the items on this page."""
   totalCount: Int!
 }
 
 type PaginatedAuthors {
   nodes: [Author!]!
   pageInfo: PageInfo!
+
+  """All matches, not only the items on this page."""
   totalCount: Int!
 }
 
 type PaginatedBlockTemplate {
   nodes: [BlockTemplate!]!
   pageInfo: PageInfo!
+
+  """All matches, not only the items on this page."""
   totalCount: Int!
 }
 
 type PaginatedChangelogEntries {
   nodes: [ChangelogEntry!]!
   pageInfo: PageInfo!
+
+  """All matches, not only the items on this page."""
   totalCount: Int!
 }
 
 type PaginatedComments {
   nodes: [Comment!]!
   pageInfo: PageInfo!
+
+  """All matches, not only the items on this page."""
   totalCount: Int!
 }
 
@@ -5901,138 +7439,184 @@ type PaginatedDeliverySuggestions {
 type PaginatedDiscountCodes {
   nodes: [DiscountCode!]!
   pageInfo: PageInfo!
+
+  """All matches, not only the items on this page."""
   totalCount: Int!
 }
 
 type PaginatedDocuments {
   nodes: [Document!]!
   pageInfo: PageInfo!
+
+  """All matches, not only the items on this page."""
   totalCount: Int!
 }
 
 type PaginatedEvents {
   nodes: [Event!]!
   pageInfo: PageInfo!
+
+  """All matches, not only the items on this page."""
   totalCount: Int!
 }
 
 type PaginatedEventsFromSources {
   nodes: [EventFromSource!]!
   pageInfo: PageInfo!
+
+  """All matches, not only the items on this page."""
   totalCount: Int!
 }
 
 type PaginatedGiftCodeOffers {
   nodes: [GiftCodeOffer!]!
   pageInfo: PageInfo!
+
+  """All matches, not only the items on this page."""
   totalCount: Int!
 }
 
 type PaginatedGiftCodes {
   nodes: [GiftCode!]!
   pageInfo: PageInfo!
+
+  """All matches, not only the items on this page."""
   totalCount: Int!
 }
 
 type PaginatedGoodies {
   nodes: [Goodie!]!
   pageInfo: PageInfo!
+
+  """All matches, not only the items on this page."""
   totalCount: Int!
 }
 
 type PaginatedImages {
   nodes: [Image!]!
   pageInfo: PageInfo!
+
+  """All matches, not only the items on this page."""
   totalCount: Int!
 }
 
 type PaginatedMailLog {
   nodes: [MailLogModel!]!
   pageInfo: PageInfo!
+
+  """All matches, not only the items on this page."""
   totalCount: Int!
 }
 
 type PaginatedMailSendJob {
   nodes: [MailSendJobModel!]!
   pageInfo: PageInfo!
+
+  """All matches, not only the items on this page."""
   totalCount: Int!
 }
 
 type PaginatedMailSendJobRecipient {
   nodes: [MailSendJobRecipientModel!]!
   pageInfo: PageInfo!
+
+  """All matches, not only the items on this page."""
   totalCount: Int!
 }
 
 type PaginatedMailSendRecipient {
   nodes: [MailSendRecipientModel!]!
   pageInfo: PageInfo!
+
+  """All matches, not only the items on this page."""
   totalCount: Int!
 }
 
 type PaginatedMemberPlans {
   nodes: [MemberPlan!]!
   pageInfo: PageInfo!
+
+  """All matches, not only the items on this page."""
   totalCount: Int!
 }
 
 type PaginatedPageRevisions {
   nodes: [PageRevision!]!
   pageInfo: PageInfo!
+
+  """All matches, not only the items on this page."""
   totalCount: Int!
 }
 
 type PaginatedPageTemplate {
   nodes: [PageTemplate!]!
   pageInfo: PageInfo!
+
+  """All matches, not only the items on this page."""
   totalCount: Int!
 }
 
 type PaginatedPages {
   nodes: [Page!]!
   pageInfo: PageInfo!
+
+  """All matches, not only the items on this page."""
   totalCount: Int!
 }
 
 type PaginatedPeerArticles {
   nodes: [PeerArticle!]!
   pageInfo: PageInfo!
+
+  """All matches, not only the items on this page."""
   totalCount: Int!
 }
 
 type PaginatedPollVotes {
   nodes: [PollVote!]!
   pageInfo: PageInfo!
+
+  """All matches, not only the items on this page."""
   totalCount: Int!
 }
 
 type PaginatedPolls {
   nodes: [Poll!]!
   pageInfo: PageInfo!
+
+  """All matches, not only the items on this page."""
   totalCount: Int!
 }
 
 type PaginatedSensitiveDataUsers {
   nodes: [SensitiveDataUser!]!
   pageInfo: PageInfo!
+
+  """All matches, not only the items on this page."""
   totalCount: Int!
 }
 
 type PaginatedTags {
   nodes: [Tag!]!
   pageInfo: PageInfo!
+
+  """All matches, not only the items on this page."""
   totalCount: Int!
 }
 
 type PaginatedUserRoles {
   nodes: [UserRole!]!
   pageInfo: PageInfo!
+
+  """All matches, not only the items on this page."""
   totalCount: Int!
 }
 
 type PaginatedVideos {
   nodes: [Video!]!
   pageInfo: PageInfo!
+
+  """All matches, not only the items on this page."""
   totalCount: Int!
 }
 
@@ -6058,6 +7642,10 @@ type PaymentMethod implements HasImageLc {
   active: Boolean!
   createdAt: DateTime!
   description: String!
+
+  """
+  Days a subscription still counts as active after paidUntil, or after startsAt if never paid.
+  """
   gracePeriod: Int!
   id: String!
   image: Image
@@ -6119,11 +7707,22 @@ enum PaymentMethodMollie {
 }
 
 enum PaymentPeriodicity {
+  """Every 6 months."""
   biannual
+
+  """Every 24 months."""
   biennial
+
+  """Paid once, counts as 1200 months."""
   lifetime
+
+  """Every month."""
   monthly
+
+  """Every 3 months."""
   quarterly
+
+  """Every 12 months."""
   yearly
 }
 
@@ -6161,11 +7760,17 @@ enum PaymentProviderType {
 
 enum PaymentState {
   canceled
+
+  """The payer had the money returned; this ends the subscription."""
   chargeback
   created
   declined
   paid
+
+  """The provider is still working on it."""
   processing
+
+  """The payer has to do something, for example confirm it in the bank app."""
   requiresUserAction
   submitted
 }
@@ -6297,47 +7902,105 @@ type PeerArticle implements HasOptionalPeerLc {
   createdAt: DateTime!
   id: String!
   latest: PeerArticleRevision!
+
+  """Last change of any kind, also a saved draft or a like."""
   modifiedAt: DateTime!
   peer: Peer
+
+  """The peer it comes from; null for own content."""
   peerId: String
   publishedAt: DateTime!
+
+  """Last part of the URL, in lower case. Duplicates are not refused."""
   slug: String
+
+  """Also filled in when it is not published."""
   url: String!
 }
 
 input PeerArticleFilter {
   """Only include articles that have every one of these tags"""
   allTagsIn: [String!]
+
+  """Author ids; matches articles by any of them."""
   authors: [String!]
+
+  """
+  Full-text search in what was published: title, pre-title, lead and text. All words have to be there; or between words finds any of them, quotation marks find the exact words.
+  """
   body: String
+
+  """true leaves out the articles with hideAuthor."""
   excludeHideAuthor: Boolean
   excludeIds: [String!]
+
+  """An empty list finds nothing."""
   ids: [String!]
+
+  """Part of the lead. Searches the same revisions as title."""
   lead: String
+
+  """Asks only this peer instead of all of them."""
   peerId: String
+
+  """Part of the pre-title. Searches the same revisions as title."""
   preTitle: String
+
+  """A condition on publishedAt; only its comparison sets the direction."""
   publicationDateFrom: DateFilter
+
+  """A second condition on publishedAt; both must hold."""
   publicationDateTo: DateFilter
+
+  """Tag ids; matches articles with any of them."""
   tags: [String!]
+
+  """
+  Part of the title, case-insensitive. Also matches old revisions unless published, draft or pending is true.
+  """
   title: String
 }
 
 type PeerArticleRevision {
   id: String!
   image: PeerImage
+
+  """For teasers, lists and SEO. The article page shows only blocks."""
   lead: String
+
+  """
+  Shown above the title in teasers. If empty, the main tag is shown there.
+  """
   preTitle: String
+
+  """Title for search engines. If empty, title is used."""
   seoTitle: String
+
+  """
+  For teasers, lists and SEO. The article page shows the title block in blocks instead.
+  """
   title: String
 }
 
 type PeerImage {
   createdAt: DateTime!
+
+  """Also the alternative text for screen readers; if empty, title is used."""
   description: String
   extension: String!
+
+  """In bytes."""
   fileSize: Int!
   filename: String
+
+  """
+  0 is the left edge, 1 the right. A cropped image keeps this point in view.
+  """
   focalPointX: Float!
+
+  """
+  0 is the top edge, 1 the bottom. A cropped image keeps this point in view.
+  """
   focalPointY: Float!
   format: String!
   height: Int!
@@ -6351,10 +8014,16 @@ type PeerImage {
   mimeType: String!
   modifiedAt: DateTime!
   peer: Peer
+
+  """The peer it comes from; null for own content."""
   peerId: String
   s: String
   sSquare: String
+
+  """Credit, for example the photographer; shown with the image."""
   source: String
+
+  """Free words, not the ids of Tag."""
   tags: [String!]!
   title: String
   url: String!
@@ -6388,15 +8057,27 @@ type PeerProfile {
 
 type PeriodicJob {
   createdAt: DateTime!
+
+  """The day the run is for; a run that catches up can take place later."""
   date: DateTime!
+
+  """Text of the last failure. Stays set after a later success."""
   error: String
+
+  """Start of the last attempt."""
   executionTime: DateTime
+
+  """End of the last failed attempt. Stays set after a later success."""
   finishedWithError: DateTime
   id: String!
   modifiedAt: DateTime!
   running: Boolean!
   steps: [PeriodicJobStep!]!
+
+  """null: still running or failed."""
   successfullyFinished: DateTime
+
+  """Finished attempts, failed ones included."""
   tries: Float!
 }
 
@@ -6419,15 +8100,29 @@ type PeriodicJobStepCount {
 }
 
 enum PeriodicJobStepStatus {
+  """Failed."""
   error
+
+  """Done."""
   ok
+
+  """Nothing to do, or not set up for this medium."""
   skipped
+
+  """Done, but a part of it failed."""
   warning
 }
 
 type PeriodicityPrice {
+  """Highest amount in cents for the whole period, not per month."""
   amountMax: Int
+
+  """
+  Lowest amount in cents for the whole period, not per month. The price, if amountTarget is not set.
+  """
   amountMin: Int
+
+  """Suggested amount in cents for the whole period, not per month."""
   amountTarget: Int
   label: String
   periodicity: PaymentPeriodicity!
@@ -6439,8 +8134,15 @@ type PeriodicityPrice {
 }
 
 input PeriodicityPriceInput {
+  """Highest amount in cents for the whole period, not per month."""
   amountMax: Int
+
+  """
+  Lowest amount in cents for the whole period, not per month. The price, if amountTarget is not set.
+  """
   amountMin: Int
+
+  """Suggested amount in cents for the whole period, not per month."""
   amountTarget: Int
   label: String
   periodicity: PaymentPeriodicity!
@@ -6491,9 +8193,12 @@ input PolisConversationBlockInput {
 }
 
 type Poll {
+  """Votes after this time are refused; null: open without end."""
   closedAt: DateTime
   id: String!
   infoText: RichText
+
+  """Votes before this time are refused."""
   opensAt: DateTime!
   question: String
 }
@@ -6568,6 +8273,7 @@ input PollExternalVoteSourceInput {
 }
 
 input PollFilter {
+  """true: open for votes now. false does nothing."""
   openOnly: Boolean
 }
 
@@ -6596,10 +8302,17 @@ type PollVote {
 }
 
 input PollVoteFilter {
+  """Any of these. An empty list finds nothing."""
   answerIds: [String!]
+
+  """Part of the fingerprint, case-sensitive."""
   fingerprint: String
+
+  """Voted at or after this time."""
   from: DateTime
   pollId: String
+
+  """Voted at or before this time."""
   to: DateTime
   userId: String
 }
@@ -7053,7 +8766,12 @@ type PublicPrintIssue {
 }
 
 type PublicSubscription implements HasMemberPlan & HasPaymentMethod & HasUser {
+  """
+  true: the next invoice is created automatically. false: it ends at paidUntil.
+  """
   autoRenew: Boolean!
+
+  """Whether the reader can pay for the next period now."""
   canExtend: Boolean!
 
   """
@@ -7065,11 +8783,27 @@ type PublicSubscription implements HasMemberPlan & HasPaymentMethod & HasUser {
   Whether an upgrade of this subscription can still be undone, meaning it has been replaced by a subscription that has not been paid for yet.
   """
   canRevertUpgrade: Boolean!
+
+  """
+  false: the reader has not confirmed the sign-up yet; the nightly job skips it.
+  """
   confirmed: Boolean!
   createdAt: DateTime!
   currency: Currency!
+
+  """
+  Set once it was cancelled, ran out or was not paid, even if it still runs until the date in here.
+  """
   deactivation: SubscriptionDeactivation
+
+  """
+  Whether it can be renewed at all; false is refused together with autoRenew: true.
+  """
   extendable: Boolean!
+
+  """
+  Text or link of the member plan; only filled for staff, or for the owner while it is active.
+  """
   externalReward: String
 
   """
@@ -7083,6 +8817,10 @@ type PublicSubscription implements HasMemberPlan & HasPaymentMethod & HasUser {
   When the subscription was imported from another system. Null for a subscription created here.
   """
   importedAt: DateTime
+
+  """
+  Paid, or still in the grace period of the payment method. Ignores a cancellation: check deactivation.
+  """
   isActive: Boolean!
 
   """
@@ -7092,7 +8830,13 @@ type PublicSubscription implements HasMemberPlan & HasPaymentMethod & HasUser {
   memberPlan: MemberPlan!
   memberPlanID: String!
   modifiedAt: DateTime!
+
+  """
+  Cents per month, also if it is paid yearly: one period costs this times its months.
+  """
   monthlyAmount: Float!
+
+  """End of the paid time; null: never paid. createSubscription ignores it."""
   paidUntil: DateTime
   paymentMethod: PaymentMethod!
   paymentMethodID: String!
@@ -7118,6 +8862,8 @@ type PublicSubscription implements HasMemberPlan & HasPaymentMethod & HasUser {
 type PublicSubscriptionConnection {
   nodes: [PublicSubscription!]!
   pageInfo: PageInfo!
+
+  """All matches, not only the items on this page."""
   totalCount: Int!
 }
 
@@ -7179,7 +8925,20 @@ type Query {
   """
   Returns a paginated list of revisions (version history) for an article.
   """
-  articleRevisions(articleId: String!, cursorId: String, filter: ArticleRevisionFilter, order: SortOrder = Descending, skip: Int = 0, take: Int = 10): PaginatedArticleRevisions!
+  articleRevisions(
+    articleId: String!
+
+    """
+    Starts at the item with this id, itself included: for the next page pass endCursor with skip: 1.
+    """
+    cursorId: String
+    filter: ArticleRevisionFilter
+    order: SortOrder = Descending
+    skip: Int = 0
+
+    """At most 100: a higher number is cut to 100 without an error."""
+    take: Int = 10
+  ): PaginatedArticleRevisions!
 
   """Returns a single article template by ID."""
   articleTemplate(id: String!): ArticleTemplate!
@@ -7200,7 +8959,19 @@ type Query {
   ): PaginatedArticleTemplate!
 
   """Returns a paginated list of articles based on the filters given."""
-  articles(cursorId: String, filter: ArticleFilter, order: SortOrder = Descending, skip: Int = 0, sort: ArticleSort = PublishedAt, take: Int = 10): PaginatedArticles!
+  articles(
+    """
+    Starts at the item with this id, itself included: for the next page pass endCursor with skip: 1.
+    """
+    cursorId: String
+    filter: ArticleFilter
+    order: SortOrder = Descending
+    skip: Int = 0
+    sort: ArticleSort = PublishedAt
+
+    """At most 100: a higher number is cut to 100 without an error."""
+    take: Int = 10
+  ): PaginatedArticles!
 
   """Returns a audio by id."""
   audio(id: String!): Audio!
@@ -7215,7 +8986,9 @@ type Query {
   Returns a paginated list of audit log entries based on the filters given.
   """
   auditLogs(
-    """Cursor for pagination"""
+    """
+    Starts at the item with this id, itself included: for the next page pass endCursor with skip: 1.
+    """
     cursorId: String
 
     """Filter for audit logs"""
@@ -7230,7 +9003,7 @@ type Query {
     """Field to sort by"""
     sort: AuditLogSort! = CreatedAt
 
-    """Number of items to fetch"""
+    """At most 100: a higher number is cut to 100 without an error."""
     take: Int! = 10
   ): PaginatedAuditLogs!
 
@@ -7238,7 +9011,21 @@ type Query {
   author(id: String, slug: String): Author
 
   """Get a paginated list of authors with optional filtering and sorting"""
-  authors(cursorId: String, filter: AuthorFilter, order: SortOrder = Descending, skip: Int, sort: AuthorSort = ModifiedAt, take: Int): PaginatedAuthors!
+  authors(
+    """
+    Starts at the item with this id, itself included: for the next page pass endCursor with skip: 1.
+    """
+    cursorId: String
+    filter: AuthorFilter
+    order: SortOrder = Descending
+    skip: Int
+    sort: AuthorSort = ModifiedAt
+
+    """
+    10 if left out. At most 100: a higher number is cut to 100 without an error.
+    """
+    take: Int
+  ): PaginatedAuthors!
   banner(id: String!): Banner!
   banners(skip: Int!, take: Int!): [Banner!]!
 
@@ -7318,7 +9105,19 @@ type Query {
   comment(id: String!): Comment!
 
   """Returns a paginated list of comments based on the filters given."""
-  comments(cursorId: String, filter: CommentFilter, order: SortOrder = Descending, skip: Int = 0, sort: CommentSort = ModifiedAt, take: Int = 10): PaginatedComments!
+  comments(
+    """
+    Starts at the item with this id, itself included: for the next page pass endCursor with skip: 1.
+    """
+    cursorId: String
+    filter: CommentFilter
+    order: SortOrder = Descending
+    skip: Int = 0
+    sort: CommentSort = ModifiedAt
+
+    """At most 100: a higher number is cut to 100 without an error."""
+    take: Int = 10
+  ): PaginatedComments!
 
   """Returns a sorted and nested list of comments for an item."""
   commentsForItem(itemId: String!, itemType: CommentItemType!, order: SortOrder = Descending, sort: CommentSort = Rating): [Comment!]!
@@ -7407,7 +9206,23 @@ type Query {
   eventProviders: [String!]!
 
   """Returns a paginated list of events based on the filters given."""
-  events(cursorId: String, filter: EventFilter, order: SortOrder = Ascending, skip: Int = 0, sort: EventSort = StartsAt, take: Int = 10): PaginatedEvents!
+  events(
+    """
+    Starts at the item with this id, itself included: for the next page pass endCursor with skip: 1.
+    """
+    cursorId: String
+    filter: EventFilter
+
+    """
+    Ascending by default: past events come first, unless upcomingOnly or from leaves them out.
+    """
+    order: SortOrder = Ascending
+    skip: Int = 0
+    sort: EventSort = StartsAt
+
+    """At most 100: a higher number is cut to 100 without an error."""
+    take: Int = 10
+  ): PaginatedEvents!
 
   "\n      Returns the expected revenue for the time period given.\n      Excludes cancelled or manually set as paid invoices.\n    "
   expectedRevenue(end: DateTime, start: DateTime!): [DashboardInvoice!]!
@@ -7499,13 +9314,29 @@ type Query {
   ): PaginatedGoodies!
 
   "\n      Returns the most viewed articles in descending order.\n    "
-  hotAndTrending(start: DateTime, take: Int = 10): [Article!]!
+  hotAndTrending(
+    """Counts views since this day. 30 days if left out."""
+    start: DateTime
+    take: Int = 10
+  ): [Article!]!
 
   """Returns a image by id."""
   image(id: String!): Image!
 
   """Returns a paginated list of images based on the filters given."""
-  images(cursorId: String, filter: ImageFilter, order: SortOrder = Descending, skip: Int = 0, sort: ImageSort = ModifiedAt, take: Int = 10): PaginatedImages!
+  images(
+    """
+    Starts at the item with this id, itself included: for the next page pass endCursor with skip: 1.
+    """
+    cursorId: String
+    filter: ImageFilter
+    order: SortOrder = Descending
+    skip: Int = 0
+    sort: ImageSort = ModifiedAt
+
+    """At most 100: a higher number is cut to 100 without an error."""
+    take: Int = 10
+  ): PaginatedImages!
 
   "\n      Returns a more detailed version of a single importable event, by id and source.\n    "
   importedEvent(filter: SingleEventFilter!): EventFromSource!
@@ -7525,7 +9356,21 @@ type Query {
   invoicePaymentMail(invoiceId: String!): ActionMail!
 
   """Returns a paginated list of invoices based on the filters given."""
-  invoices(cursorId: String, filter: InvoiceFilter, order: SortOrder = Ascending, skip: Int = 0, sort: InvoiceSort = ModifiedAt, take: Int = 10): InvoiceConnection!
+  invoices(
+    """
+    Starts at the item with this id, itself included: for the next page pass endCursor with skip: 1.
+    """
+    cursorId: String
+    filter: InvoiceFilter
+
+    """Ascending by default: those unchanged for longest come first."""
+    order: SortOrder = Ascending
+    skip: Int = 0
+    sort: InvoiceSort = ModifiedAt
+
+    """At most 100: a higher number is cut to 100 without an error."""
+    take: Int = 10
+  ): InvoiceConnection!
 
   """
   Whether a letter integration is configured, so letters can be previewed and sent
@@ -7623,6 +9468,9 @@ type Query {
 
   """All MCP clients, newest first."""
   mcpClients: [McpClient!]!
+
+  """The running connections of everyone, newest first."""
+  mcpConnections: [McpConnection!]!
   mcpServerInfo: McpServerInfo!
 
   """This query returns the user."""
@@ -7636,10 +9484,27 @@ type Query {
   memberPlan(id: String, slug: Slug): MemberPlan!
 
   """Returns a paginated list of memberplans based on the filters given."""
-  memberPlans(cursorId: String, filter: MemberPlanFilter, order: SortOrder = Ascending, skip: Int = 0, sort: MemberPlanSort = ModifiedAt, take: Int = 10): PaginatedMemberPlans!
+  memberPlans(
+    """
+    Starts at the item with this id, itself included: for the next page pass endCursor with skip: 1.
+    """
+    cursorId: String
+    filter: MemberPlanFilter
+
+    """Ascending by default: those unchanged for longest come first."""
+    order: SortOrder = Ascending
+    skip: Int = 0
+    sort: MemberPlanSort = ModifiedAt
+
+    """At most 100: a higher number is cut to 100 without an error."""
+    take: Int = 10
+  ): PaginatedMemberPlans!
 
   """Returns the gift codes the current user bought."""
   myGiftCodes: [GiftCode!]!
+
+  """The running connections of the signed-in user, newest first."""
+  myMcpConnections: [McpConnection!]!
 
   """Returns a navigation by id."""
   navigation(id: String!): Navigation!
@@ -7656,7 +9521,15 @@ type Query {
 
   """The stored issue rendered as the HTML Mailchimp receives."""
   newsletterCampaignPreview(id: String!): String!
+
+  """
+  Checks the stored issue before sending: its size and missing parts. Not opens or clicks.
+  """
   newsletterCampaignReport(id: String!): NewsletterReport!
+
+  """
+  The issues written in the editor, last changed first, at most 200. Archived ones only with includeArchived.
+  """
   newsletterCampaigns(includeArchived: Boolean! = false): [NewsletterCampaign!]!
   newsletterMergeFields: NewsletterMergeFields!
 
@@ -7678,7 +9551,19 @@ type Query {
   pageRevision(id: String!): PageRevision
 
   """Returns a paginated list of revisions (version history) for a page."""
-  pageRevisions(cursorId: String, filter: PageRevisionFilter, order: SortOrder = Descending, pageId: String!, skip: Int = 0, take: Int = 10): PaginatedPageRevisions!
+  pageRevisions(
+    """
+    Starts at the item with this id, itself included: for the next page pass endCursor with skip: 1.
+    """
+    cursorId: String
+    filter: PageRevisionFilter
+    order: SortOrder = Descending
+    pageId: String!
+    skip: Int = 0
+
+    """At most 100: a higher number is cut to 100 without an error."""
+    take: Int = 10
+  ): PaginatedPageRevisions!
 
   """Returns a single page template by ID."""
   pageTemplate(id: String!): PageTemplate!
@@ -7699,7 +9584,19 @@ type Query {
   ): PaginatedPageTemplate!
 
   """Returns a paginated list of pages based on the filters given."""
-  pages(cursorId: String, filter: PageFilter, order: SortOrder = Descending, skip: Int = 0, sort: PageSort = PublishedAt, take: Int = 10): PaginatedPages!
+  pages(
+    """
+    Starts at the item with this id, itself included: for the next page pass endCursor with skip: 1.
+    """
+    cursorId: String
+    filter: PageFilter
+    order: SortOrder = Descending
+    skip: Int = 0
+    sort: PageSort = PublishedAt
+
+    """At most 100: a higher number is cut to 100 without an error."""
+    take: Int = 10
+  ): PaginatedPages!
 
   """Returns a payment method by id"""
   paymentMethod(id: String!): PaymentMethod!
@@ -7734,14 +9631,31 @@ type Query {
   peer(id: String, slug: String): Peer
 
   """Returns a paginated list of peer articles based on the filters given."""
-  peerArticles(filter: PeerArticleFilter, order: SortOrder = Descending, skip: Int = 0, sort: ArticleSort = PublishedAt, take: Int = 10): PaginatedPeerArticles!
+  peerArticles(
+    filter: PeerArticleFilter
+    order: SortOrder = Descending
+    skip: Int = 0
+    sort: ArticleSort = PublishedAt
+
+    """
+    Split evenly over the peers and rounded up, so a few more can come back.
+    """
+    take: Int = 10
+  ): PaginatedPeerArticles!
 
   """This query returns the peer profile."""
   peerProfile: PeerProfile!
 
   """Returns a list of all peers."""
   peers: [Peer!]!
-  periodicJobLog(skip: Int, take: Int = 10): [PeriodicJob!]!
+
+  """Returns the runs of the nightly job, newest first."""
+  periodicJobLog(
+    skip: Int
+
+    """At most 100: a higher number is cut to 100 without an error."""
+    take: Int = 10
+  ): [PeriodicJob!]!
 
   """Returns a list of all permissions."""
   permissions: [Permission!]!
@@ -7749,14 +9663,53 @@ type Query {
   """
   This query performs a fulltext search on titles and blocks of articles/phrases and returns all matching ones.
   """
-  phrase(articleSort: ArticleSort! = PublishedAt, order: SortOrder! = Descending, pageSort: PageSort! = PublishedAt, query: String!, skip: Int! = 0, take: Int! = 10): Phrase!
+  phrase(
+    articleSort: ArticleSort! = PublishedAt
+    order: SortOrder! = Descending
+    pageSort: PageSort! = PublishedAt
+
+    """
+    Searched in published content with German word forms; hidden articles and pages are found too.
+    """
+    query: String!
+    skip: Int! = 0
+
+    """
+    Counts for articles and for pages each. At most 100: a higher number is cut to 100 without an error.
+    """
+    take: Int! = 10
+  ): Phrase!
   poll(id: String!): FullPoll!
 
   """Returns a paginated list of poll votes"""
-  pollVotes(cursorId: String, filter: PollVoteFilter, order: SortOrder = Ascending, skip: Int = 0, sort: PollVoteSort = CreatedAt, take: Int = 10): PaginatedPollVotes!
+  pollVotes(
+    """
+    Starts at the item with this id, itself included: for the next page pass endCursor with skip: 1.
+    """
+    cursorId: String
+    filter: PollVoteFilter
+    order: SortOrder = Ascending
+    skip: Int = 0
+    sort: PollVoteSort = CreatedAt
+
+    """At most 100: a higher number is cut to 100 without an error."""
+    take: Int = 10
+  ): PaginatedPollVotes!
 
   """Returns a paginated list of polls based on the filters given."""
-  polls(cursorId: String, filter: PollFilter, order: SortOrder = Descending, skip: Int = 0, sort: PollSort = OpensAt, take: Int = 10): PaginatedPolls!
+  polls(
+    """
+    Starts at the item with this id, itself included: for the next page pass endCursor with skip: 1.
+    """
+    cursorId: String
+    filter: PollFilter
+    order: SortOrder = Descending
+    skip: Int = 0
+    sort: PollSort = OpensAt
+
+    """At most 100: a higher number is cut to 100 without an error."""
+    take: Int = 10
+  ): PaginatedPolls!
   primaryBanner(documentId: String!, documentType: BannerDocumentType!, hasPaywallBypass: Boolean!, hasSubscription: Boolean!, loggedIn: Boolean!): Banner
 
   """
@@ -7801,6 +9754,17 @@ type Query {
 
   "\n      Returns the revenue generated for the time period given.\n      Only includes paid invoices that have not been manually paid.\n    "
   revenue(end: DateTime, start: DateTime!): [DashboardInvoice!]!
+
+  """
+  Revenue figures from start to end in cents: totals, per member plan and per month, one entry for each currency with invoices in the range, highest amount first. Never add up entries: they are different currencies. The amounts equal the sum of what revenue returns for the same range, so prefer this for figures. Counts from start (included) to end (not included), not rounded to whole days: for November 2026 pass 2026-11-01T00:00:00Z and 2026-12-01T00:00:00Z. At most 36 months. No personal data.
+  """
+  revenueSummary(
+    """End of the range, not included. Default: now."""
+    end: DateTime
+
+    """Start of the range, included."""
+    start: DateTime!
+  ): [RevenueSummary!]!
 
   """
   The saved recipient filters, by name. Needs the permission to send manual messages or to manage delivery channels.
@@ -7860,17 +9824,68 @@ type Query {
   """Returns all subscription flows"""
   subscriptionFlows(defaultFlowOnly: Boolean!, memberPlanId: String): [SubscriptionFlowModel!]!
 
-  """Returns a paginated list of subscriptions based on the filters given."""
-  subscriptions(cursorId: String, filter: SubscriptionFilter, order: SortOrder = Ascending, skip: Int = 0, sort: SubscriptionSort = ModifiedAt, take: Int = 10): PublicSubscriptionConnection!
+  """
+  Subscription figures from start to end: totals, per member plan, per month and by deactivation reason. Equals dailySubscriptionStats added up over the days, so prefer it for figures. Covers whole days in the time zone of the server (normally UTC), at most 36 months. Days after today count 0 for created, replaced, renewed, deactivated and overdue. Counts subscriptions, not people. No personal data.
+  """
+  subscriptionSummary(
+    """A moment on the last day. The whole day is covered. Default: today."""
+    end: DateTime
+
+    """
+    Count only subscriptions of these member plans. An unknown ID is an error. Default: all member plans.
+    """
+    memberPlanIds: [String!]
+
+    """A moment on the first day. The whole day is covered."""
+    start: DateTime!
+  ): SubscriptionSummary!
 
   """Returns a paginated list of subscriptions based on the filters given."""
+  subscriptions(
+    """
+    Starts at the item with this id, itself included: for the next page pass endCursor with skip: 1.
+    """
+    cursorId: String
+    filter: SubscriptionFilter
+
+    """Ascending by default: those unchanged for longest come first."""
+    order: SortOrder = Ascending
+    skip: Int = 0
+    sort: SubscriptionSort = ModifiedAt
+
+    """At most 100: a higher number is cut to 100 without an error."""
+    take: Int = 10
+  ): PublicSubscriptionConnection!
+
+  """
+  Returns all subscriptions that match the filters as one CSV text, not in pages.
+  """
   subscriptionsAsCsv(
+    """
+    Started, paid and not ended at this time; the grace period does not count.
+    """
     activeAt: DateTime
     autoRenew: Boolean
+
+    """
+    A condition on the day the cancellation was entered, not the day it takes effect.
+    """
     cancellationDateFrom: DateFilter
+
+    """
+    A second condition on the day the cancellation was entered; both must hold.
+    """
     cancellationDateTo: DateFilter
+
+    """
+    A condition on the day it ends or ended; only its comparison sets the direction.
+    """
     deactivationDateFrom: DateFilter
+
+    """A second condition on the day it ends or ended; both must hold."""
     deactivationDateTo: DateFilter
+
+    """A value of SubscriptionDeactivationReason, e.g. invoiceNotPaid."""
     deactivationReason: String
     extendable: Boolean
 
@@ -7879,15 +9894,29 @@ type Query {
     """
     legacy: Boolean
     memberPlanID: String
+
+    """A condition on paidUntil; only its comparison sets the direction."""
     paidUntilFrom: DateFilter
+
+    """A second condition on paidUntil; both must hold."""
     paidUntilTo: DateFilter
     paymentMethodID: String
     paymentPeriodicity: PaymentPeriodicity
+
+    """A condition on startsAt; only its comparison sets the direction."""
     startsAtFrom: DateFilter
+
+    """A second condition on startsAt; both must hold."""
     startsAtTo: DateFilter
+
+    """Any of these. An empty list finds nothing."""
     subscriptionIDs: [String!]
+
+    """true: only those of people with a postal address. false does nothing."""
     userHasAddress: Boolean
     userID: String
+
+    """Any of these. An empty list finds nothing."""
     userIDs: [String!]
   ): String!
 
@@ -7901,11 +9930,19 @@ type Query {
   systemMails: [SystemMailModel!]!
 
   """Returns an tag by id or tag."""
-  tag(id: String, tag: String, type: TagType): Tag!
+  tag(
+    id: String
+
+    """The exact name, case-insensitive. Needs type as well."""
+    tag: String
+    type: TagType
+  ): Tag!
 
   """This query returns a list of tags"""
   tags(
-    """Cursor for pagination"""
+    """
+    Starts at the item with this id, itself included: for the next page pass endCursor with skip: 1.
+    """
     cursorId: String
 
     """Filter for tags"""
@@ -7920,7 +9957,7 @@ type Query {
     """Field to sort by"""
     sort: TagSort! = CreatedAt
 
-    """Number of items to fetch"""
+    """At most 100: a higher number is cut to 100 without an error."""
     take: Int! = 10
   ): PaginatedTags!
 
@@ -7974,7 +10011,9 @@ type Query {
 
   """Returns a paginated list of users based on the filters given."""
   users(
-    """Cursor for pagination"""
+    """
+    Starts at the item with this id, itself included: for the next page pass endCursor with skip: 1.
+    """
     cursorId: String
 
     """Filter for users"""
@@ -7989,7 +10028,7 @@ type Query {
     """Field to sort by"""
     sort: UserSort! = CreatedAt
 
-    """Number of items to fetch"""
+    """At most 100: a higher number is cut to 100 without an error."""
     take: Int! = 10
   ): PaginatedSensitiveDataUsers!
 
@@ -8122,6 +10161,82 @@ type RemotePeerProfile {
   websiteURL: String!
 }
 
+type RevenueSummary {
+  """
+  Revenue in cents: total of the invoices paid in the range. Invoices set as paid by hand are not included, see manuallyPaidAmount.
+  """
+  amount: Float!
+
+  """
+  The revenue by member plan, highest amount first. The amounts add up to amount.
+  """
+  byMemberPlan: [RevenueSummaryMemberPlan!]!
+
+  """
+  The revenue by calendar month, oldest first, months without revenue included. The amounts add up to amount.
+  """
+  byMonth: [RevenueSummaryMonth!]!
+
+  """All figures of this entry are about invoices in this currency only."""
+  currency: Currency!
+
+  """End of the range, not included."""
+  end: DateTime!
+
+  """Number of invoices in amount."""
+  invoiceCount: Int!
+
+  """
+  Total in cents of the invoices that someone set as paid by hand in the range. Not included in amount.
+  """
+  manuallyPaidAmount: Float!
+
+  """Number of invoices in manuallyPaidAmount."""
+  manuallyPaidCount: Int!
+
+  """
+  Total in cents of the invoices due in the range that are neither paid nor cancelled as of now. Not included in amount.
+  """
+  openAmount: Float!
+
+  """Number of invoices in openAmount."""
+  openCount: Int!
+
+  """Start of the range, included."""
+  start: DateTime!
+}
+
+type RevenueSummaryMemberPlan {
+  """Revenue in cents. Same definition as RevenueSummary.amount."""
+  amount: Float!
+
+  """Number of invoices in amount."""
+  invoiceCount: Int!
+
+  """
+  Name of the member plan. Plans with the same name are added up. Null: invoices without a subscription.
+  """
+  memberPlan: String
+}
+
+type RevenueSummaryMonth {
+  """
+  Revenue in cents, by the date of payment. Same definition as RevenueSummary.amount.
+  """
+  amount: Float!
+
+  """Number of invoices in amount."""
+  invoiceCount: Int!
+
+  """
+  Calendar month as YYYY-MM, e.g. 2026-11, in the time zone of the server (normally UTC). The first and the last month cover only their part of the range.
+  """
+  month: String!
+}
+
+"""
+A Tiptap (ProseMirror) JSON document, not HTML or Markdown, e.g. {"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Hello"}]}]}
+"""
 scalar RichText
 
 type RichTextBlock implements BaseBlock {
@@ -8179,6 +10294,7 @@ input SendTestMailTemplateInput {
 }
 
 type SensitiveDataUser implements BaseUser {
+  """false: cannot log in. createUser always sets true."""
   active: Boolean!
   address: UserAddress
   birthday: DateTime
@@ -8191,6 +10307,8 @@ type SensitiveDataUser implements BaseUser {
   emailQuality: UserEmailQualityModel
   emailVerifiedAt: DateTime
   firstName: String
+
+  """Shown with the name in comments, for example a job title."""
   flair: String
   id: String!
   image: Image
@@ -8201,9 +10319,15 @@ type SensitiveDataUser implements BaseUser {
   """
   managedByWepublishLogin: Boolean!
   modifiedAt: DateTime!
+
+  """The last name."""
   name: String!
   note: String
   paymentProviderCustomers: [PaymentProviderCustomer!]
+
+  """
+  New address that waits for confirmation; email stays in use until then.
+  """
   pendingEmail: String
   permissions: [String!]!
 
@@ -8675,21 +10799,40 @@ type SitemapArticle {
   id: String!
   latest: SitemapArticleRevision!
   peerId: String
+
+  """
+  First publication, in the future if scheduled. Stays when a newer revision goes live; null if not published.
+  """
   publishedAt: DateTime
+
+  """Last part of the URL, in lower case. Duplicates are not refused."""
   slug: String
   tags: [SitemapTag!]!
+
+  """Also filled in when it is not published."""
   url: String!
 }
 
 type SitemapArticleRevision {
+  """When this revision went or goes live; null for a draft."""
   publishedAt: DateTime
+
+  """Title for search engines. If empty, title is used."""
   seoTitle: String
+
+  """Title when shared. If empty, seoTitle and then title are used."""
   socialMediaTitle: String
+
+  """
+  For teasers, lists and SEO. The article page shows the title block in blocks instead.
+  """
   title: String
 }
 
 type SitemapTag {
   id: String!
+
+  """The name, unique per type."""
   tag: String
 }
 
@@ -8928,36 +11071,80 @@ type SubscriptionCreatedAction implements BaseAction & HasSubscriptionLc {
 }
 
 type SubscriptionDeactivation {
+  """The day it ends or ended, not the day it was cancelled."""
   date: DateTime!
   reason: SubscriptionDeactivationReason!
 }
 
 enum SubscriptionDeactivationReason {
+  """The payer had the money returned."""
   chargeback
+
+  """The invoice was still unpaid on its scheduledDeactivationAt."""
   invoiceNotPaid
+
+  """No reason was given."""
   none
+
+  """Replaced by another subscription, for example an upgrade."""
   userReplacedSubscription
+
+  """Cancelled by the reader, or ran out because autoRenew is off."""
   userSelfDeactivated
 }
 
 enum SubscriptionEvent {
+  """At the sign-up, if the reader has to confirm it first."""
   CONFIRM_SUBSCRIPTION
+
+  """On the day set in daysAwayFromEnding."""
   CUSTOM
+
+  """Cancelled for any reason but an unpaid invoice."""
   DEACTIVATION_BY_USER
+
+  """Ended because the invoice stayed unpaid."""
   DEACTIVATION_UNPAID
+
+  """When the invoice for the next period is created."""
   INVOICE_CREATION
+
+  """A renewal could not be charged automatically."""
   RENEWAL_FAILED
+
+  """A renewal was charged automatically."""
   RENEWAL_SUCCESS
+
+  """At the sign-up."""
   SUBSCRIBE
 }
 
 input SubscriptionFilter {
+  """
+  Started, paid and not ended at this time; the grace period does not count.
+  """
   activeAt: DateTime
   autoRenew: Boolean
+
+  """
+  A condition on the day the cancellation was entered, not the day it takes effect.
+  """
   cancellationDateFrom: DateFilter
+
+  """
+  A second condition on the day the cancellation was entered; both must hold.
+  """
   cancellationDateTo: DateFilter
+
+  """
+  A condition on the day it ends or ended; only its comparison sets the direction.
+  """
   deactivationDateFrom: DateFilter
+
+  """A second condition on the day it ends or ended; both must hold."""
   deactivationDateTo: DateFilter
+
+  """A value of SubscriptionDeactivationReason, e.g. invoiceNotPaid."""
   deactivationReason: String
   extendable: Boolean
 
@@ -8966,15 +11153,29 @@ input SubscriptionFilter {
   """
   legacy: Boolean
   memberPlanID: String
+
+  """A condition on paidUntil; only its comparison sets the direction."""
   paidUntilFrom: DateFilter
+
+  """A second condition on paidUntil; both must hold."""
   paidUntilTo: DateFilter
   paymentMethodID: String
   paymentPeriodicity: PaymentPeriodicity
+
+  """A condition on startsAt; only its comparison sets the direction."""
   startsAtFrom: DateFilter
+
+  """A second condition on startsAt; both must hold."""
   startsAtTo: DateFilter
+
+  """Any of these. An empty list finds nothing."""
   subscriptionIDs: [String!]
+
+  """true: only those of people with a postal address. false does nothing."""
   userHasAddress: Boolean
   userID: String
+
+  """Any of these. An empty list finds nothing."""
   userIDs: [String!]
 }
 
@@ -9037,6 +11238,7 @@ type SubscriptionFlowModel {
 }
 
 type SubscriptionInterval {
+  """Days from the end of the subscription; negative: before it."""
   daysAwayFromEnding: Int
   event: SubscriptionEvent!
   id: String!
@@ -9078,11 +11280,14 @@ type SubscriptionPaymentMethodChange implements HasPaymentMethod {
 }
 
 type SubscriptionPeriod {
+  """Cents for the whole period."""
   amount: Float!
   createdAt: DateTime!
   endsAt: DateTime!
   id: String!
   invoiceID: String!
+
+  """The invoice was cancelled without being paid."""
   isCanceled: Boolean!
   isPaid: Boolean!
   modifiedAt: DateTime!
@@ -9093,6 +11298,125 @@ type SubscriptionPeriod {
 enum SubscriptionSort {
   CreatedAt
   ModifiedAt
+}
+
+type SubscriptionSummary {
+  """
+  Subscriptions active at the end of the last day: created by then and paid at least until then, cancelled ones included while still paid. Uses the paid-until date as it is now, so for a day in the future it is what is already paid, not a forecast.
+  """
+  activeAtEnd: Int!
+
+  """
+  Subscriptions active at the end of the day before start, i.e. when the range begins. Same definition as activeAtEnd.
+  """
+  activeAtStart: Int!
+
+  """
+  Figures per member plan, most active subscriptions first. Plans with only zeros are left out.
+  """
+  byMemberPlan: [SubscriptionSummaryMemberPlan!]!
+
+  """Figures per calendar month, oldest first."""
+  byMonth: [SubscriptionSummaryMonth!]!
+
+  """
+  New subscriptions: created in the range and paid (a paid-until date is set). Upgrades are not included, see replaced.
+  """
+  created: Int!
+
+  """
+  Subscriptions that ended by deactivation in the range, by the date the deactivation takes effect. Upgrades and subscriptions never paid are not included.
+  """
+  deactivated: Int!
+
+  """
+  The deactivated subscriptions by reason, most frequent first. The counts add up to deactivated.
+  """
+  deactivationReasons: [SubscriptionSummaryDeactivationReason!]!
+
+  """
+  Last moment of the last day covered. If the requested end is on a day before start, no day is covered and this is the end of the day before start.
+  """
+  end: DateTime!
+
+  """
+  Subscriptions whose paid time ran out on the day before one of the days in the range and that are neither renewed nor deactivated as of now.
+  """
+  overdue: Int!
+
+  """
+  Renewals: a new period of an earlier created subscription starts in the range and is paid. Counts renewals, not subscriptions: a monthly one can count once per month.
+  """
+  renewed: Int!
+
+  """
+  Upgrades: subscriptions created in the range that replace an earlier one and are paid. Counted neither in created nor in deactivated.
+  """
+  replaced: Int!
+
+  """First moment of the first day covered."""
+  start: DateTime!
+}
+
+type SubscriptionSummaryDeactivationReason {
+  """Deactivated subscriptions with this reason in the range."""
+  count: Int!
+
+  """Why the subscriptions were deactivated."""
+  reason: SubscriptionDeactivationReason!
+}
+
+type SubscriptionSummaryMemberPlan {
+  """
+  Subscriptions of this plan active at the end of the last day. Same definition as SubscriptionSummary.activeAtEnd.
+  """
+  activeAtEnd: Int!
+
+  """
+  New subscriptions of this plan in the range, without upgrades. Same definition as SubscriptionSummary.created.
+  """
+  created: Int!
+
+  """
+  Subscriptions of this plan that ended by deactivation in the range, without upgrades. Same definition as SubscriptionSummary.deactivated.
+  """
+  deactivated: Int!
+
+  """Name of the member plan."""
+  memberPlan: String!
+
+  """ID of the member plan."""
+  memberPlanId: String!
+}
+
+type SubscriptionSummaryMonth {
+  """
+  Subscriptions active at the end of the month, or at the end of the last day for the last month. Same definition as SubscriptionSummary.activeAtEnd.
+  """
+  activeAtEnd: Int!
+
+  """
+  New subscriptions in the month, without upgrades. Same definition as SubscriptionSummary.created.
+  """
+  created: Int!
+
+  """
+  Subscriptions that ended by deactivation in the month, without upgrades. Same definition as SubscriptionSummary.deactivated.
+  """
+  deactivated: Int!
+
+  """
+  Calendar month as YYYY-MM, e.g. 2026-11. The first and the last month cover only their days within the range.
+  """
+  month: String!
+
+  """Renewals in the month. Same definition as SubscriptionSummary.renewed."""
+  renewed: Int!
+
+  """
+  Upgrades in the month. Same definition as SubscriptionSummary.replaced.
+  """
+  replaced: Int!
 }
 
 enum SyncProviderType {
@@ -9108,14 +11432,25 @@ type Tag {
   color: Color
   description: RichText
   id: String!
+
+  """Shown above the title in teasers of articles without a preTitle."""
   main: Boolean!
+
+  """The name, unique per type."""
   tag: String
   type: TagType!
+
+  """
+  The page with the tagged articles. Usually empty for every type but Article.
+  """
   url: String!
 }
 
 input TagFilter {
+  """Part of the name, case-insensitive."""
   tag: String
+
+  """Exact names, not ids; matches any of them, case-insensitive."""
   tags: [String!]
   type: TagType
 }
@@ -9126,7 +11461,7 @@ enum TagSort {
   Tag
 }
 
-"""Type of tag."""
+"""What the tag is for. The same name can exist once per type."""
 enum TagType {
   Article
   Author
@@ -9554,6 +11889,10 @@ input UpdateUserSubscriptionInput {
   autoRenew: Boolean!
   id: String!
   memberPlanID: String!
+
+  """
+  Cents per month, also if it is paid yearly: one period costs this times its months.
+  """
   monthlyAmount: Float!
   paymentMethodID: String!
   paymentPeriodicity: PaymentPeriodicity!
@@ -9569,11 +11908,16 @@ type UpgradeSubscription {
 scalar Upload
 
 type User implements BaseUser {
+  """false: cannot log in. createUser always sets true."""
   active: Boolean!
   firstName: String
+
+  """Shown with the name in comments, for example a job title."""
   flair: String
   id: String!
   image: Image
+
+  """The last name."""
   name: String!
   note: String
   properties: [Property!]!
@@ -9665,8 +12009,16 @@ input UserFilter {
   Any of these email segments; the same segments as the mail-send audience.
   """
   emailSegments: [MailEmailSegment!]
+
+  """
+  Part of the last name only. To search first name, email or address use text.
+  """
   name: String
+
+  """Searches email, first name, name and address."""
   text: String
+
+  """Role ids; matches users with any of them. An empty list finds nobody."""
   userRole: [String!]
 }
 
@@ -9715,11 +12067,23 @@ enum UserRoleSort {
 
 enum UserSort {
   CreatedAt
+
+  """Ascending is best to worst: active, unknown, unresponsive, dead."""
   EmailQuality
+
+  """
+  When the current email level was first reached; people without one come last.
+  """
   EmailQualitySince
   FirstName
   ModifiedAt
+
+  """By last name."""
   Name
+
+  """
+  Printed issues still to be sent. Without the print module: by creation date.
+  """
   PrintIssuesOwed
   SubscriptionCount
 }
@@ -9735,10 +12099,21 @@ type UserSubscriptionOverview {
 }
 
 enum UserSubscriptionStatus {
+  """Started, paid up and without a deactivation."""
   Active
+
+  """
+  Cancelled, ran out or not paid, even if it still runs until a later date.
+  """
   Deactivated
+
+  """The paid time is over, but there is no deactivation."""
   Expired
+
+  """Starts in the future."""
   Planned
+
+  """Never paid."""
   Unpaid
 }
 

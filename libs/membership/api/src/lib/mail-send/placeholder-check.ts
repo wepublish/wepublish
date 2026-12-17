@@ -1,11 +1,10 @@
-import { SAMPLE_PURL_DATA } from '@wepublish/mail/api';
+import { SAMPLE_JWT, SAMPLE_PURL_DATA } from '@wepublish/mail/api';
 import { MailTemplate, MailTemplateVariant } from '@prisma/client';
 import { extractPlaceholders, resolvableKeys } from '@wepublish/mail/api';
 import {
   assembleMailData,
   MailTemplateContextId,
   SAMPLE_INVOICE,
-  SAMPLE_JWT,
   SAMPLE_SUBSCRIPTION,
 } from '../mail-template/mail-template-data';
 

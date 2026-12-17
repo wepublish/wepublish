@@ -19,6 +19,7 @@ import {
   AuthenticationService,
   SessionCacheInvalidator,
 } from '@wepublish/authentication/api';
+import { rememberPortrait } from '@wepublish/image/api';
 import { PublicContentCacheInvalidator } from '@wepublish/public-content-cache/api';
 import {
   getMaxTake,
@@ -241,6 +242,8 @@ export class UserService {
       throw new BadRequestException('Email already in use');
     }
 
+    await rememberPortrait(this.prisma, input.userImageID);
+
     const recipient = await this.prisma.user.create({
       data: {
         ...input,
@@ -325,6 +328,8 @@ export class UserService {
           },
         })
       : null;
+
+    await rememberPortrait(this.prisma, userImageID);
 
     const user = await this.prisma.user.update({
       where: { id },

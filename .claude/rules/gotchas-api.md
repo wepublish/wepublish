@@ -14,6 +14,41 @@ paths:
 
 Load-bearing constraints that only matter when working on the API. Same house style as [gotchas.md](../docs/gotchas.md); add new entries for these paths here.
 
+### ⚠️ New personal data in GraphQL: add it to the MCP privacy mode
+
+AI applications read this API through `/mcp`. With the privacy mode on (the
+default) they must not get data about a person. Nothing is blocked by itself:
+the mode removes only what `PERSONAL_FIELDS` and `PERSONAL_TYPES` in
+`libs/mcp/api/src/lib/graphql/denylist.ts` list.
+
+**Adding or renaming a GraphQL field, argument or type** that can hold or find
+a name, address, email, phone number, birthday, photo, note, fingerprint, or
+free text that may repeat one (an error message, a mail subject, a CSV, a
+`properties` list) → add it there in the same change. `Type.field`,
+`Input.field`, `Enum.VALUE` and `Type.field(argument:)` all work. **A mutation
+counts too** if it shows somebody's name or photo to others, takes away the link
+that keeps a photo hidden, or tells whether a person exists.
+
+**A new relation from a person to an `Image`** needs `rememberPortrait`
+(`@wepublish/image/api`) where it is set, and a place in `NO_PORTRAIT` and
+`isPortrait` (`image.service.ts`): the photo stays hidden when the person is
+deleted.
+
+**Then run `pnpm nx test mcp-api --skip-nx-cache`**, once `schema-v2.graphql` is
+regenerated. Two specs decide:
+
+- `privacy-surface.spec.ts` lists everything the privacy mode shows or accepts in
+  `privacy-surface.txt` and fails on any new line. Read each one and decide: can
+  it tell who a person is or what they wrote? Then it belongs into the denylist.
+  Only the rest is accepted with `-u`. **Never run `-u` to get it green.**
+- `schema-filter.spec.ts` fails on names that look personal (`NOT_PERSONAL`,
+  `NOT_A_SEARCH_FOR_PEOPLE`, `REVIEWED_TEXT`, `HARMLESS_SORTS` hold the harmless
+  ones with a reason) and on a new mutation without a level (`WRITE_MUTATIONS`).
+
+`PERSONAL_TYPES` takes output types only; for an input, list its fields.
+
+---
+
 ### ⚠️ Every Dragonfly key must start with `REDIS_KEY_PREFIX`
 
 All media share database 0; a medium's user may only touch `<prefix>:*` /
@@ -363,6 +398,19 @@ Pinned by `feature.guard.spec.ts` and `featureContext.spec.tsx`.
 
 ---
 
+### ⚠️ Guards do not run on `@ResolveField`
+
+`GraphQLModule` is set up without `fieldResolverEnhancers`, so `@Permissions`,
+`@Authenticated` and `@Feature` on a field resolver do nothing, silently. A new
+field that needs protection has to check in its body.
+
+**Do not "fix" `draft` and `pending` of articles and pages this way.** Their
+`@Permissions` looks like a forgotten guard, but reading them without an account
+is intended: external reviewers do, and the editor's preview button needs them
+for people who only have `CAN_PREVIEW`.
+
+---
+
 ### ⚠️ cache-manager 7: TTLs are milliseconds, `max` is ignored, tiers don't backfill
 
 `CacheModule.register({ttl, max})` without `stores` builds a plain Keyv `Map`.
@@ -502,3 +550,13 @@ it may not grant (`permissionsNotHeld`, `@wepublish/permissions`). A new
 mutation that hands out roles or changes accounts needs the same check.
 Pinned by `permission-ceiling.spec.ts` and
 `totp.resolver.permission-ceiling.spec.ts`.
+
+---
+
+### ⚠️ A navigation link's `type` is stored in both cases
+
+GraphQL reads the enum as `External`, but `NavigationLinkInput.type` is a
+string, and the editor sends back what it read. So `navigations.links.type`
+holds `External` and `external`. `NavigationLinksDataloaderService` lowercases
+on reading, `NavigationService` on saving; a raw `External` makes every query
+that asks for `type` fail. Read links only through the dataloader.

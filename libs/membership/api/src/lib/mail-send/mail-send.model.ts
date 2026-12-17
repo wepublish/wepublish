@@ -66,14 +66,54 @@ export { MailEmailSegment };
 registerEnumType(MailRecipientBase, {
   name: 'MailRecipientBase',
   description: 'Base set of users a manual-send audience is drawn from.',
+  valuesMap: {
+    noActiveSubscription: {
+      description: 'Includes people who never had a subscription.',
+    },
+    endedSubscription: {
+      description:
+        'Ended in the last 90 days, if no other time is given, and not subscribed again.',
+    },
+  },
 });
 
 registerEnumType(MailSubscriptionState, {
   name: 'MailSubscriptionState',
+  valuesMap: {
+    active: {
+      description:
+        'Confirmed, without a deactivation, and paid or never paid yet.',
+    },
+    pending: { description: 'Not confirmed by the reader yet.' },
+    deactivated: {
+      description:
+        'Cancelled, ran out or not paid, even if it still runs until a later date.',
+    },
+  },
 });
 
 registerEnumType(MailLogState, {
   name: 'MailLogState',
+  valuesMap: {
+    submitted: { description: 'Handed to the provider, no answer yet.' },
+    accepted: {
+      description: 'The provider took it; delivery is not confirmed yet.',
+    },
+    deferred: {
+      description: 'Not delivered yet: tried again later, or held back.',
+    },
+    bounced: { description: 'The address refused it.' },
+    rejected: {
+      description: 'Not sent, for example an error or a placeholder address.',
+    },
+    dispatched: { description: 'Letters only: posted.' },
+    undeliverable: { description: 'Letters only: could not be delivered.' },
+    canceled: { description: 'Letters only: stopped before it was posted.' },
+    actionRequired: {
+      description:
+        'Letters only: the print provider holds it until someone looks at it.',
+    },
+  },
 });
 
 registerEnumType(MailLogType, {

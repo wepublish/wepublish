@@ -1,4 +1,5 @@
 import { capitalize, Link } from '@mui/material';
+import { textStyleOf } from '@wepublish/richtext/website';
 import { BuilderRenderLeafProps } from '@wepublish/website/builder';
 import { useContext } from 'react';
 
@@ -40,11 +41,7 @@ export const ReflektRenderLeaf = ({
   }
 
   if (mark.type === 'textStyle') {
-    const style = Object.fromEntries(
-      Object.entries(mark.attrs ?? {}).filter(
-        ([, value]) => value != null && value !== ''
-      )
-    );
+    const style = textStyleOf(mark.attrs);
 
     if (!Object.keys(style).length) {
       return children;

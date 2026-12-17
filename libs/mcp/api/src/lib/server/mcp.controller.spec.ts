@@ -25,12 +25,15 @@ const response = () =>
     destroy: vi.fn(),
   });
 
-const call = async (body: ReadableStream) => {
+const call = async (
+  body: ReadableStream | null,
+  fetch = vi.fn(async (_: Request) => new Response(body))
+) => {
   const controller = new McpController(
     config as never,
     { verifyAccessToken: async () => caller } as never,
-    { handler: { fetch: async () => new Response(body) } } as never,
-    { allow: async () => true, usedUp: () => false } as never
+    { handler: { fetch } } as never,
+    { allow: async () => true } as never
   );
   const res = response();
 
@@ -38,7 +41,7 @@ const call = async (body: ReadableStream) => {
     {
       method: 'POST',
       url: '/mcp',
-      headers: { authorization: 'Bearer good' },
+      headers: { authorization: 'Bearer good', accept: 'application/json' },
       socket: {},
     } as unknown as NodeRequest,
     res as unknown as NodeResponse
@@ -48,6 +51,14 @@ const call = async (body: ReadableStream) => {
 };
 
 describe('McpController', () => {
+  it('keeps the token to itself', async () => {
+    const fetch = vi.fn(async (_: Request) => new Response(null));
+
+    await call(null, fetch);
+
+    expect([...fetch.mock.calls[0][0].headers.keys()]).toEqual(['accept']);
+  });
+
   it('passes the answer on and ends it', async () => {
     const res = await call(
       new ReadableStream({

@@ -18,11 +18,12 @@ const matches = (row: Row, where: Where = {}): boolean =>
       typeof condition === 'object' &&
       !(condition instanceof Date)
     ) {
-      const { gt, lt, in: within } = condition as Record<string, unknown>;
+      const { gt, lt, not, in: within } = condition as Record<string, unknown>;
 
       return (
         (gt === undefined || (value as Date) > (gt as Date)) &&
         (lt === undefined || (value as Date) < (lt as Date)) &&
+        (not === undefined || (value !== null && value !== not)) &&
         (within === undefined || (within as unknown[]).includes(value))
       );
     }
@@ -34,11 +35,19 @@ const matches = (row: Row, where: Where = {}): boolean =>
 
 /**
  * Enough of Prisma's delegate API for the tables /mcp uses, in memory.
- * Returns copies, as Prisma does, so tests see only what was written.
+ * Returns copies, as Prisma does, so tests see only what was written, and
+ * leaves out the columns PrismaService omits unless a query asks for them.
  */
-function table(defaults: () => Row = () => ({})) {
+function table(defaults: () => Row = () => ({}), omitted: string[] = []) {
   const rows: Row[] = [];
-  const copy = (row: Row | undefined) => (row ? { ...row } : null);
+  const copy = (row: Row | undefined, omit: Record<string, boolean> = {}) =>
+    row ?
+      Object.fromEntries(
+        Object.entries(row).filter(
+          ([column]) => !(omit[column] ?? omitted.includes(column))
+        )
+      )
+    : null;
 
   return {
     rows,
@@ -65,8 +74,17 @@ function table(defaults: () => Row = () => ({})) {
 
       return this.create({ data: create });
     },
-    async findUnique({ where }: { where: Where }) {
-      return copy(rows.find(row => matches(row, where)));
+    async findUnique({
+      where,
+      omit,
+    }: {
+      where: Where;
+      omit?: Record<string, boolean>;
+    }) {
+      return copy(
+        rows.find(row => matches(row, where)),
+        omit
+      );
     },
     async findUniqueOrThrow({ where }: { where: Where }) {
       const row = rows.find(candidate => matches(candidate, where));
@@ -80,14 +98,28 @@ function table(defaults: () => Row = () => ({})) {
     async findFirst({ where }: { where?: Where } = {}) {
       return copy(rows.find(row => matches(row, where)));
     },
-    async findMany({ where }: { where?: Where } = {}) {
-      return rows.filter(row => matches(row, where)).map(row => ({ ...row }));
+    async findMany({
+      where,
+      orderBy,
+    }: { where?: Where; orderBy?: { createdAt: 'asc' | 'desc' } } = {}) {
+      const found = rows.filter(row => matches(row, where));
+
+      if (orderBy) {
+        const sign = orderBy.createdAt === 'desc' ? -1 : 1;
+        found.sort(
+          (a, b) => sign * (Number(a['createdAt']) - Number(b['createdAt']))
+        );
+      }
+
+      return found.map(row => copy(row) as Row);
     },
     async update({ where, data }: { where: Where; data: Row }) {
       const row = rows.find(candidate => matches(candidate, where));
 
       if (!row) {
-        throw new Error('Record to update not found.');
+        throw Object.assign(new Error('Record to update not found.'), {
+          code: 'P2025',
+        });
       }
 
       Object.assign(row, data);
@@ -103,6 +135,23 @@ function table(defaults: () => Row = () => ({})) {
       const count = rows.length - keep.length;
       rows.splice(0, rows.length, ...keep);
       return { count };
+    },
+    async groupBy({ by, where }: { by: string[]; where?: Where }) {
+      const groups = new Map<string, Row[]>();
+
+      for (const row of rows.filter(row => matches(row, where))) {
+        const key = JSON.stringify(by.map(column => row[column]));
+        groups.set(key, [...(groups.get(key) ?? []), row]);
+      }
+
+      return [...groups.values()].map(group => ({
+        ...Object.fromEntries(by.map(column => [column, group[0][column]])),
+        _max: {
+          createdAt: new Date(
+            Math.max(...group.map(row => Number(row['createdAt'])))
+          ),
+        },
+      }));
     },
     async count({ where }: { where?: Where } = {}) {
       return rows.filter(row => matches(row, where)).length;
@@ -120,6 +169,7 @@ export const memoryPrisma = () => ({
     uid: null,
     consumedAt: null,
     stamp: null,
+    privacyMode: null,
     createdAt: new Date(),
   })),
   mcpClient: table(() => ({
@@ -127,10 +177,14 @@ export const memoryPrisma = () => ({
     createdAt: new Date(),
     modifiedAt: new Date(),
     maxAccess: 'read',
+    enforcePrivacyMode: true,
     revokedAt: null,
     createdById: null,
   })),
-  user: table(),
+  user: table(
+    () => ({ wepublishLoginSubject: null }),
+    ['password', 'totpSecret', 'pendingEmailTokenHash']
+  ),
   userRole: table(),
 });
 

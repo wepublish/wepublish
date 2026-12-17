@@ -4,6 +4,7 @@
   "sourceRoot": "libs/mcp/api/src",
   "projectType": "library",
   "tags": [],
+  "implicitDependencies": ["website-api"],
   "targets": {
     "build": {
       "executor": "@nx/js:tsc",

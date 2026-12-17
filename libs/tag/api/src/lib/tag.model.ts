@@ -11,7 +11,12 @@ import {
 import { TagType } from '@prisma/client';
 import type { RichtextJSONDocument } from '@wepublish/richtext';
 import { GraphQLRichText } from '@wepublish/richtext/api';
-import { PaginatedType, SortOrder } from '@wepublish/utils/api';
+import {
+  CURSOR_ID_DESCRIPTION,
+  PaginatedType,
+  SortOrder,
+  TAKE_DESCRIPTION,
+} from '@wepublish/utils/api';
 import { ColorScalar } from '@wepublish/utils/api';
 
 @ObjectType()
@@ -19,19 +24,29 @@ export class Tag {
   @Field()
   id!: string;
 
-  @Field(() => String, { nullable: true })
+  @Field(() => String, {
+    nullable: true,
+    description: 'The name, unique per type.',
+  })
   tag?: string;
 
   @Field(() => TagType)
   type!: TagType;
 
-  @Field({ defaultValue: false })
+  @Field({
+    defaultValue: false,
+    description:
+      'Shown above the title in teasers of articles without a preTitle.',
+  })
   main!: boolean;
 
   @Field(() => GraphQLRichText, { nullable: true })
   description?: RichtextJSONDocument;
 
-  @Field()
+  @Field({
+    description:
+      'The page with the tagged articles. Usually empty for every type but Article.',
+  })
   url!: string;
 
   @Field(() => ColorScalar, { nullable: true })
@@ -40,19 +55,25 @@ export class Tag {
 
 @InputType()
 export class TagFilter {
-  @Field(() => String, { nullable: true })
+  @Field(() => String, {
+    nullable: true,
+    description: 'Part of the name, case-insensitive.',
+  })
   tag?: string;
 
   @Field(() => TagType, { nullable: true })
   type?: TagType;
 
-  @Field(() => [String], { nullable: true })
+  @Field(() => [String], {
+    nullable: true,
+    description: 'Exact names, not ids; matches any of them, case-insensitive.',
+  })
   tags?: string[];
 }
 
 registerEnumType(TagType, {
   name: 'TagType',
-  description: 'Type of tag.',
+  description: 'What the tag is for. The same name can exist once per type.',
 });
 
 export enum TagSort {
@@ -70,13 +91,10 @@ export class PaginatedTags extends PaginatedType(Tag) {}
 
 @ArgsType()
 export class TagListArgs {
-  @Field(() => String, { nullable: true, description: 'Cursor for pagination' })
+  @Field(() => String, { nullable: true, description: CURSOR_ID_DESCRIPTION })
   cursorId?: string;
 
-  @Field(() => Int, {
-    defaultValue: 10,
-    description: 'Number of items to fetch',
-  })
+  @Field(() => Int, { defaultValue: 10, description: TAKE_DESCRIPTION })
   take?: number;
 
   @Field(() => Int, { defaultValue: 0, description: 'Number of items to skip' })

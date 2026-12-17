@@ -3,6 +3,16 @@ import express, { Express } from 'express';
 
 import { handleRequest } from './main.server';
 
+const LOGIN_PATH = /^\/log(in|out)(\/|$)/i;
+
+const decodePath = (path: string) => {
+  try {
+    return decodeURIComponent(path);
+  } catch {
+    return path;
+  }
+};
+
 export function createApp(browserDist: string, indexPath: string): Express {
   const app = express();
 
@@ -24,6 +34,14 @@ export function createApp(browserDist: string, indexPath: string): Express {
       },
     })
   );
+
+  app.use((req, res, next) => {
+    if (LOGIN_PATH.test(decodePath(req.path))) {
+      res.setHeader('Content-Security-Policy', "frame-ancestors 'none'");
+    }
+
+    next();
+  });
 
   // Everything else is a client side route. Express 5 has no wildcard path
   // that matches a bare `*`, and an unmounted `use` already matches every URL.

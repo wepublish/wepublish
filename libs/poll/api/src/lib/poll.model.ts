@@ -11,7 +11,12 @@ import {
 } from '@nestjs/graphql';
 import { GraphQLRichText } from '@wepublish/richtext/api';
 import { VoteValue } from './poll.scalar';
-import { PaginatedType, SortOrder } from '@wepublish/utils/api';
+import {
+  CURSOR_ID_DESCRIPTION,
+  PaginatedType,
+  SortOrder,
+  TAKE_DESCRIPTION,
+} from '@wepublish/utils/api';
 import { PollAnswer, PollAnswerInput } from './poll-answer.model';
 import type { RichtextJSONDocument } from '@wepublish/richtext';
 
@@ -37,10 +42,13 @@ export class Poll {
   @Field(() => String, { nullable: true })
   question?: string;
 
-  @Field(() => Date)
+  @Field(() => Date, { description: 'Votes before this time are refused.' })
   opensAt!: Date;
 
-  @Field(() => Date, { nullable: true })
+  @Field(() => Date, {
+    nullable: true,
+    description: 'Votes after this time are refused; null: open without end.',
+  })
   closedAt?: Date;
 
   @Field(() => GraphQLRichText, { nullable: true })
@@ -119,7 +127,10 @@ export class FullPoll extends Poll {
 
 @InputType()
 export class PollFilter {
-  @Field({ nullable: true })
+  @Field({
+    nullable: true,
+    description: 'true: open for votes now. false does nothing.',
+  })
   openOnly?: boolean;
 }
 
@@ -140,13 +151,17 @@ export class PollListArgs {
   })
   order?: SortOrder;
 
-  @Field(type => Int, { nullable: true, defaultValue: 10 })
+  @Field(type => Int, {
+    nullable: true,
+    defaultValue: 10,
+    description: TAKE_DESCRIPTION,
+  })
   take?: number;
 
   @Field(type => Int, { nullable: true, defaultValue: 0 })
   skip?: number;
 
-  @Field({ nullable: true })
+  @Field({ nullable: true, description: CURSOR_ID_DESCRIPTION })
   cursorId?: string;
 }
 

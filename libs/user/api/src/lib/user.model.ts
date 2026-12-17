@@ -13,7 +13,12 @@ import {
 import { EmailQualityLevel } from '@prisma/client';
 import { Image } from '@wepublish/image/api';
 import { Property, PropertyInput } from '@wepublish/property/api';
-import { PaginatedType, SortOrder } from '@wepublish/utils/api';
+import {
+  CURSOR_ID_DESCRIPTION,
+  PaginatedType,
+  SortOrder,
+  TAKE_DESCRIPTION,
+} from '@wepublish/utils/api';
 import { UserRole } from './user-role.model';
 import { ChallengeInput } from '@wepublish/challenge/api';
 import { MailEmailSegment } from './email-segment';
@@ -59,13 +64,16 @@ export abstract class BaseUser {
   @Field()
   id!: string;
 
-  @Field()
+  @Field({ description: 'The last name.' })
   name!: string;
 
   @Field(() => String, { nullable: true })
   firstName!: string | null;
 
-  @Field(() => String, { nullable: true })
+  @Field(() => String, {
+    nullable: true,
+    description: 'Shown with the name in comments, for example a job title.',
+  })
   flair!: string | null;
 
   @Field(() => String, { nullable: true })
@@ -80,7 +88,7 @@ export abstract class BaseUser {
   @Field(() => [Property])
   properties?: Property[];
 
-  @Field()
+  @Field({ description: 'false: cannot log in. createUser always sets true.' })
   active!: boolean;
 }
 
@@ -106,7 +114,11 @@ export class SensitiveDataUser extends BaseUser {
   @Field(() => Date, { nullable: true })
   emailVerifiedAt?: Date;
 
-  @Field(() => String, { nullable: true })
+  @Field(() => String, {
+    nullable: true,
+    description:
+      'New address that waits for confirmation; email stays in use until then.',
+  })
   pendingEmail?: string | null;
 
   @Field(() => Date, { nullable: true })
@@ -174,6 +186,18 @@ export enum UserSubscriptionStatus {
 
 registerEnumType(UserSubscriptionStatus, {
   name: 'UserSubscriptionStatus',
+  valuesMap: {
+    Active: { description: 'Started, paid up and without a deactivation.' },
+    Deactivated: {
+      description:
+        'Cancelled, ran out or not paid, even if it still runs until a later date.',
+    },
+    Planned: { description: 'Starts in the future.' },
+    Unpaid: { description: 'Never paid.' },
+    Expired: {
+      description: 'The paid time is over, but there is no deactivation.',
+    },
+  },
 });
 
 @ObjectType()
@@ -198,13 +222,24 @@ export class PaginatedSensitiveDataUsers extends PaginatedType(
 
 @InputType()
 export class UserFilter {
-  @Field(() => String, { nullable: true })
+  @Field(() => String, {
+    nullable: true,
+    description:
+      'Part of the last name only. To search first name, email or address use text.',
+  })
   name?: string;
 
-  @Field(() => String, { nullable: true })
+  @Field(() => String, {
+    nullable: true,
+    description: 'Searches email, first name, name and address.',
+  })
   text?: string;
 
-  @Field(() => [String], { nullable: true })
+  @Field(() => [String], {
+    nullable: true,
+    description:
+      'Role ids; matches users with any of them. An empty list finds nobody.',
+  })
   userRole?: string[];
 
   @Field(() => [MailEmailSegment], {
@@ -228,17 +263,29 @@ export enum UserSort {
 
 registerEnumType(UserSort, {
   name: 'UserSort',
+  valuesMap: {
+    Name: { description: 'By last name.' },
+    EmailQuality: {
+      description:
+        'Ascending is best to worst: active, unknown, unresponsive, dead.',
+    },
+    EmailQualitySince: {
+      description:
+        'When the current email level was first reached; people without one come last.',
+    },
+    PrintIssuesOwed: {
+      description:
+        'Printed issues still to be sent. Without the print module: by creation date.',
+    },
+  },
 });
 
 @ArgsType()
 export class UserListArgs {
-  @Field(() => String, { nullable: true, description: 'Cursor for pagination' })
+  @Field(() => String, { nullable: true, description: CURSOR_ID_DESCRIPTION })
   cursorId?: string;
 
-  @Field(() => Int, {
-    defaultValue: 10,
-    description: 'Number of items to fetch',
-  })
+  @Field(() => Int, { defaultValue: 10, description: TAKE_DESCRIPTION })
   take?: number;
 
   @Field(() => Int, { defaultValue: 0, description: 'Number of items to skip' })

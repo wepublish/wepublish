@@ -45,19 +45,25 @@ export const RenderElement = ({ element }: BuilderRenderElementProps) => {
 
   switch (element.type) {
     case 'image': {
-      return <img {...element.attrs} />;
+      return (
+        <img
+          src={element.attrs?.src}
+          alt={element.attrs?.alt}
+          title={element.attrs?.title}
+        />
+      );
     }
 
     case 'heading': {
       const headingProps = {
-        id: element.attrs.id ?? undefined,
+        id: element.attrs?.id ?? undefined,
         style:
           element.attrs?.textAlign ?
             { textAlign: element.attrs?.textAlign }
           : undefined,
       };
 
-      if (element.attrs.level === 1) {
+      if (element.attrs?.level === 1) {
         return (
           <H1
             {...headingProps}
@@ -69,7 +75,7 @@ export const RenderElement = ({ element }: BuilderRenderElementProps) => {
         );
       }
 
-      if (element.attrs.level === 2) {
+      if (element.attrs?.level === 2) {
         return (
           <H2
             {...headingProps}
@@ -81,7 +87,7 @@ export const RenderElement = ({ element }: BuilderRenderElementProps) => {
         );
       }
 
-      if (element.attrs.level === 3) {
+      if (element.attrs?.level === 3) {
         return (
           <H3
             {...headingProps}
@@ -94,7 +100,7 @@ export const RenderElement = ({ element }: BuilderRenderElementProps) => {
         );
       }
 
-      if (element.attrs.level === 4) {
+      if (element.attrs?.level === 4) {
         return (
           <H4
             {...headingProps}
@@ -107,7 +113,7 @@ export const RenderElement = ({ element }: BuilderRenderElementProps) => {
         );
       }
 
-      if (element.attrs.level === 5) {
+      if (element.attrs?.level === 5) {
         return (
           <H5
             {...headingProps}
@@ -120,7 +126,7 @@ export const RenderElement = ({ element }: BuilderRenderElementProps) => {
         );
       }
 
-      if (element.attrs.level === 6) {
+      if (element.attrs?.level === 6) {
         return (
           <H6
             {...headingProps}
@@ -183,7 +189,7 @@ export const RenderElement = ({ element }: BuilderRenderElementProps) => {
           <colgroup>
             {element.content
               ?.at(0)
-              ?.content?.flatMap(item => [...(item.attrs.colwidth ?? [0])])
+              ?.content?.flatMap(item => [...(item.attrs?.colwidth ?? [0])])
               .map((colwidth, index) => (
                 <col
                   key={index}
@@ -204,9 +210,9 @@ export const RenderElement = ({ element }: BuilderRenderElementProps) => {
     case 'tableHeader': {
       return (
         <th
-          colSpan={element.attrs.colspan}
-          rowSpan={element.attrs.rowspan}
-          style={{ borderColor: element.attrs.borderColor ?? undefined }}
+          colSpan={element.attrs?.colspan}
+          rowSpan={element.attrs?.rowspan}
+          style={{ borderColor: element.attrs?.borderColor ?? undefined }}
         >
           {children}
         </th>
@@ -215,9 +221,9 @@ export const RenderElement = ({ element }: BuilderRenderElementProps) => {
     case 'tableCell': {
       return (
         <td
-          colSpan={element.attrs.colspan}
-          rowSpan={element.attrs.rowspan}
-          style={{ borderColor: element.attrs.borderColor ?? undefined }}
+          colSpan={element.attrs?.colspan}
+          rowSpan={element.attrs?.rowspan}
+          style={{ borderColor: element.attrs?.borderColor ?? undefined }}
         >
           {children}
         </td>

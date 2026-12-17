@@ -3,11 +3,13 @@ import {
   MailAttachmentError,
   MailContext,
   mailLogType,
+  SAMPLE_JWT,
 } from '@wepublish/mail/api';
 import { FeaturesService } from '@wepublish/features/api';
 import {
   DocumentAttachmentRenderer,
   LetterContext,
+  LetterState,
 } from '@wepublish/letter/api';
 import {
   LetterAddressPosition,
@@ -376,6 +378,78 @@ const withVersions = (
       }))
     ),
   },
+});
+
+describe('previewForAudience of a template with a login link', () => {
+  const html = '<a href="https://example.com/login?jwt={{jwt}}">Login</a>';
+  const jwtGenerator = vi.fn(async (userId: string) => `jwt-for-${userId}`);
+  const mailContext = new MailContext({
+    prisma: {} as PrismaClient,
+    mailProvider: {} as any,
+    kv: {} as any,
+    jwtGenerator,
+  });
+  const recipientService = {
+    resolvePage: vi.fn(async () => [{ user: postalUser }]),
+  };
+  const prisma = () =>
+    withVersions(
+      {
+        ...template('custom'),
+        subject: '{{jwt}}',
+        htmlContent: html,
+        textContent: '{{jwt}}',
+      },
+      { mail: [{ documentId: 'contract' }] }
+    );
+
+  beforeEach(() => jwtGenerator.mockClear());
+
+  it('shows a sample token in the mail, never the recipient’s', async () => {
+    const render = vi.fn(async () => []);
+
+    const preview = await makeService(
+      prisma(),
+      { buildMailData: mailContext.buildMailData.bind(mailContext) },
+      recipientService,
+      undefined,
+      undefined,
+      { placeholders: vi.fn(), render }
+    ).previewForAudience({ mailTemplateId: 'tpl-1', audience });
+
+    expect(preview.subject).toBe(SAMPLE_JWT);
+    expect(preview.html).toBe(
+      `<a href="https://example.com/login?jwt=${SAMPLE_JWT}">Login</a>`
+    );
+    expect(preview.text).toBe(SAMPLE_JWT);
+    expect(render).toHaveBeenCalledWith(
+      ['contract'],
+      expect.objectContaining({ jwt: SAMPLE_JWT })
+    );
+    expect(jwtGenerator).not.toHaveBeenCalled();
+  });
+
+  it('shows a sample token in the letter, never the recipient’s', async () => {
+    const renderLetter = vi.fn(async () => Buffer.from('%PDF-1.4 preview'));
+
+    await makeService(
+      prisma(),
+      { buildMailData: mailContext.buildMailData.bind(mailContext) },
+      recipientService,
+      { renderLetter, resolveLayout: vi.fn(async () => null) }
+    ).previewForAudience({
+      mailTemplateId: 'tpl-1',
+      audience,
+      channel: MailChannel.letter,
+    });
+
+    expect(renderLetter).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ jwt: SAMPLE_JWT }),
+      })
+    );
+    expect(jwtGenerator).not.toHaveBeenCalled();
+  });
 });
 
 describe('previewForAudience as a letter', () => {
@@ -1045,6 +1119,175 @@ describe('MailSendJobService', () => {
       expect(
         await letterMintsFor({ htmlContent: '<p>Hallo {{user_firstName}}</p>' })
       ).toMatchObject({ mintPurl: false, mintJwt: false });
+    });
+
+    function letterWithDocuments(
+      documents: { mail?: Documents; letter?: Documents },
+      attachments: { placeholders: Mock }
+    ) {
+      const prisma = fakePrisma({
+        ...template('custom'),
+        subject: 'Ihr Vertrag',
+        htmlContent: '<p>Hallo {{user_firstName}}</p>',
+      });
+      prisma.mailTemplateVariant.findMany = withVersions({}, documents)
+        .mailTemplateVariant.findMany as any;
+      const jwtGenerator = vi.fn(async (userId: string) => `jwt-for-${userId}`);
+      const purlFor = vi.fn(async (userId: string) => ({
+        purl: `https://example.com/code/${userId}`,
+        purlCode: userId,
+        purlQr: '<svg/>',
+      }));
+      const mailContext = new MailContext({
+        prisma: {} as PrismaClient,
+        mailProvider: {} as any,
+        kv: {} as any,
+        jwtGenerator,
+        purlProvider: { purlFor },
+      });
+      const mailLog = { upsert: vi.fn() };
+      const post = vi.fn(async () => ({ state: LetterState.submitted }));
+      const letterContext = new LetterContext({
+        prisma: {
+          ...prisma,
+          mailLog,
+          letterLayout: { findFirst: vi.fn(async () => null) },
+        } as unknown as PrismaClient,
+        letterProvider: { id: 'pingen', sendLetter: post } as any,
+        pdfRenderer: { render: vi.fn(async () => Buffer.from('pdf')) } as any,
+        attachmentRenderer: { ...attachments, render: vi.fn(async () => []) },
+      });
+      const sendLetter = vi.spyOn(letterContext, 'sendLetter');
+      const recipientService = {
+        ...recipientServiceFor(['u1', 'u2', 'u3', 'u4']),
+        loadQueued: vi.fn(
+          async (refs: any[]) =>
+            new Map(
+              refs.map(({ userId }) => [
+                `${userId}:`,
+                { user: { ...postalUser, id: userId } },
+              ])
+            )
+        ),
+      };
+      const service = makeService(
+        prisma,
+        { buildMailData: mailContext.buildMailData.bind(mailContext) },
+        recipientService,
+        letterContext,
+        undefined,
+        attachments
+      );
+      const send = async () => {
+        await service.createJob(
+          { mailTemplateId: 'tpl-1', audience, channel: MailChannel.letter },
+          'editor-1'
+        );
+        await settle(prisma);
+      };
+
+      return {
+        send,
+        prisma,
+        jwtGenerator,
+        mailLog,
+        post,
+        purlFor,
+        sendLetter,
+      };
+    }
+
+    it.each([
+      ['jwt', { jwt: 'jwt-for-u1', purl: '' }],
+      ['JWT', { jwt: 'jwt-for-u1', purl: '' }],
+      ['purl', { jwt: '', purl: 'https://example.com/code/u1' }],
+      ['PurlCODE', { jwt: '', purlCode: 'u1' }],
+      ['purlqr', { jwt: '', purlQr: '<svg/>' }],
+    ])(
+      'fills in what only a document printed with the letter shows ({{%s}})',
+      async (key, data) => {
+        const placeholders = vi.fn(async () => ['user_name', key]);
+        const { send, sendLetter } = letterWithDocuments(
+          {
+            mail: [{ documentId: 'contract' }],
+            letter: [{ documentId: 'slip' }],
+          },
+          { placeholders }
+        );
+
+        await send();
+
+        expect(placeholders).toHaveBeenCalledWith(['slip']);
+        expect(sendLetter.mock.calls[0][0].data).toMatchObject(data);
+      }
+    );
+
+    it('issues nothing for a document that shows neither link nor code', async () => {
+      const { send, jwtGenerator, purlFor, sendLetter } = letterWithDocuments(
+        { letter: [{ documentId: 'slip' }] },
+        { placeholders: vi.fn(async () => ['user_name', 'purlx']) }
+      );
+
+      await send();
+
+      expect(sendLetter).toHaveBeenCalledTimes(4);
+      expect(jwtGenerator).not.toHaveBeenCalled();
+      expect(purlFor).not.toHaveBeenCalled();
+    });
+
+    it('reads no document for a letter without any', async () => {
+      const placeholders = vi.fn(async () => ['purl']);
+      const { send, purlFor, sendLetter } = letterWithDocuments(
+        { mail: [{ documentId: 'contract' }] },
+        { placeholders }
+      );
+
+      await send();
+
+      expect(sendLetter).toHaveBeenCalledTimes(4);
+      expect(placeholders).not.toHaveBeenCalled();
+      expect(purlFor).not.toHaveBeenCalled();
+    });
+
+    it('posts no letter whose documents cannot be read, logs why and stops after several', async () => {
+      const error = 'Attachment "Vertrag" could not be rendered: fetch failed';
+      const { send, prisma, jwtGenerator, mailLog, post, purlFor } =
+        letterWithDocuments(
+          { letter: [{ documentId: 'slip' }] },
+          {
+            placeholders: vi.fn(async () => {
+              throw new MailAttachmentError(error);
+            }),
+          }
+        );
+
+      await send();
+
+      expect(post).not.toHaveBeenCalled();
+      expect(jwtGenerator).not.toHaveBeenCalled();
+      expect(purlFor).not.toHaveBeenCalled();
+      expect(prisma.entries).toMatchObject([
+        { state: 'failed', error },
+        { state: 'failed', error },
+        { state: 'failed', error },
+        { state: 'pending' },
+      ]);
+      expect(prisma.jobs[0].error).toContain(`rendered: ${error} Continue`);
+      expect(mailLog.upsert).toHaveBeenCalledTimes(3);
+      expect(mailLog.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: prisma.entries[0].mailLogId },
+          create: expect.objectContaining({
+            channel: MailChannel.letter,
+            state: 'rejected',
+            error,
+            subject: 'Ihr Vertrag',
+            mailProviderID: 'pingen',
+            mailSendJob: { connect: { id: prisma.jobs[0].id } },
+            addressSnapshot: expect.objectContaining({ city: 'Zürich' }),
+          }),
+        })
+      );
     });
 
     it('plans and queues a letter send once per person', async () => {

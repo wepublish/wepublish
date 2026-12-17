@@ -1,4 +1,5 @@
 import { CombinedGraphQLErrors, ServerError } from '@apollo/client';
+import { SIGNED_IN_AS_SOMEONE_ELSE } from '@wepublish/permissions';
 
 import { humanizeError } from './humanizeError';
 
@@ -73,6 +74,7 @@ describe('humanizeError', () => {
   it.each([
     ['GRANTS_PERMISSIONS_NOT_HELD', 'errors.grantsPermissionsNotHeld'],
     ['HOLDS_PERMISSIONS_NOT_HELD', 'errors.holdsPermissionsNotHeld'],
+    [SIGNED_IN_AS_SOMEONE_ELSE, 'errors.signedInAsSomeoneElse'],
   ])('says why %s was refused', (code, key) => {
     expect(humanizeError(graphQLError(code, 'FORBIDDEN'), t)).toBe(key);
   });
@@ -80,6 +82,12 @@ describe('humanizeError', () => {
   it('reports a missing connection to the server', () => {
     expect(humanizeError(new TypeError('Failed to fetch'), t)).toBe(
       'errors.network'
+    );
+  });
+
+  it('does not show the bare message of a broken server', () => {
+    expect(humanizeError(graphQLError('Internal server error'), t)).toBe(
+      'errors.unexpected'
     );
   });
 

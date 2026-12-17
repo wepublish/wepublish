@@ -19,6 +19,8 @@ export const IFrameBlockIframe = styled(IframeResizer)`
   border: 0;
 `;
 
+const LESS_THAN_OUTSIDE_RANGE_QUERY = /<(?![\w\s.(<=-]{0,99}[\d)])/g;
+
 export function IFrameBlock({
   url,
   title,
@@ -30,7 +32,7 @@ export function IFrameBlock({
 }: BuilderIFrameBlockProps) {
   const styleCustomCss = useMemo(
     () => css`
-      ${styleCustom}
+      ${styleCustom?.replace(LESS_THAN_OUTSIDE_RANGE_QUERY, '')}
     `,
     [styleCustom]
   );

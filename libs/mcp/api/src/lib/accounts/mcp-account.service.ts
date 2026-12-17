@@ -1,5 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { PrismaClient, SessionOrigin, User, UserRole } from '@prisma/client';
+import {
+  McpOAuthArtifact,
+  PrismaClient,
+  SessionOrigin,
+  User,
+  UserRole,
+} from '@prisma/client';
 import {
   AuthenticationService,
   AuthSessionType,
@@ -7,15 +13,32 @@ import {
 } from '@wepublish/authentication/api';
 import { CanLoginEditor } from '@wepublish/permissions';
 import { hasPermission } from '@wepublish/permissions/api';
+import { WEPUBLISH_LOGIN_SESSION_MS } from '@wepublish/session/api';
 import { createHmac } from 'node:crypto';
 import { sha256 } from '../oauth/oauth-adapter';
 import { deriveKey } from '../oauth/derive-key';
 
-export type EligibleUser = {
+type EligibleUser = {
   user: User;
   roles: UserRole[];
   placeholderEmail: boolean;
+  stamp: string;
 };
+
+const PEOPLE_AT_ONCE = 10;
+
+export const grantEnd = (
+  { createdAt, expiresAt }: Pick<McpOAuthArtifact, 'createdAt' | 'expiresAt'>,
+  { wepublishLoginSubject }: Pick<User, 'wepublishLoginSubject'>
+) =>
+  new Date(
+    Math.min(
+      expiresAt.getTime(),
+      wepublishLoginSubject ?
+        createdAt.getTime() + WEPUBLISH_LOGIN_SESSION_MS
+      : Infinity
+    )
+  );
 
 /**
  * Who may use /mcp, decided from the database on every call (never from the
@@ -32,14 +55,18 @@ export class McpAccountService {
   ) {}
 
   async eligibleUser(userId: string): Promise<EligibleUser | null> {
-    const user = await this.prisma.user.findUnique({
+    const found = await this.prisma.user.findUnique({
       where: { id: userId },
       include: { address: true, paymentProviderCustomers: true },
+      omit: { password: false, totpSecret: false },
     });
 
-    if (!user?.active) {
+    if (!found?.active) {
       return null;
     }
+
+    const { password, totpSecret, ...rest } = found;
+    const user = rest as unknown as User;
 
     const { roles, placeholderEmail, restricted } =
       await this.auth.sessionRestriction({
@@ -52,17 +79,28 @@ export class McpAccountService {
       return null;
     }
 
-    return { user, roles, placeholderEmail };
+    return {
+      user,
+      roles,
+      placeholderEmail,
+      stamp: this.stamp(
+        user.email,
+        password,
+        user.totpEnabled ? totpSecret : null,
+        user.wepublishLoginSubject
+      ),
+    };
   }
 
   /**
-   * Bound to the credentials the user agreed with. A password change (on any
-   * code path) or a 2FA reset changes it, which ends every /mcp connection of
-   * the user without each of those places having to remember /mcp.
+   * Bound to the credentials the user agreed with. A new email address or
+   * password (on any code path), a 2FA reset or a takeover by We.Publish login
+   * changes it, which ends every /mcp connection of the user without each of
+   * those places having to remember /mcp.
    */
-  stamp({ password, totpSecret }: Pick<User, 'password' | 'totpSecret'>) {
+  private stamp(...credentials: (string | null)[]) {
     return createHmac('sha256', this.stampKey)
-      .update(`${password}\0${totpSecret ?? ''}`)
+      .update(credentials.map(credential => credential ?? '').join('\0'))
       .digest('base64url');
   }
 
@@ -70,25 +108,53 @@ export class McpAccountService {
   async userForGrant(
     userId: string,
     grantId: string
-  ): Promise<EligibleUser | null> {
+  ): Promise<(EligibleUser & { privacyMode: boolean }) | null> {
     const grant = await this.prisma.mcpOAuthArtifact.findUnique({
       where: { model_idHash: { model: 'Grant', idHash: sha256(grantId) } },
     });
 
-    if (
-      !grant ||
-      grant.accountId !== userId ||
-      grant.expiresAt <= new Date() ||
-      !grant.stamp
-    ) {
-      return null;
+    const eligible =
+      grant?.accountId === userId ? await this.userOfRunning(grant) : null;
+
+    return (
+      eligible && { ...eligible, privacyMode: grant?.privacyMode !== false }
+    );
+  }
+
+  async running(grants: McpOAuthArtifact[]): Promise<boolean[]> {
+    const ids = [...new Set(grants.map(({ accountId }) => accountId ?? ''))];
+    const people = new Map<string, EligibleUser | null>();
+
+    for (let start = 0; start < ids.length; start += PEOPLE_AT_ONCE) {
+      await Promise.all(
+        ids
+          .slice(start, start + PEOPLE_AT_ONCE)
+          .map(async id => people.set(id, await this.eligibleUser(id)))
+      );
     }
 
-    const eligible = await this.eligibleUser(userId);
+    return grants.map(grant =>
+      this.stillRuns(grant, people.get(grant.accountId ?? '') ?? null)
+    );
+  }
 
-    return eligible && this.stamp(eligible.user) === grant.stamp ?
-        eligible
+  private async userOfRunning(
+    grant: McpOAuthArtifact
+  ): Promise<EligibleUser | null> {
+    const eligible =
+      grant.accountId && grant.stamp ?
+        await this.eligibleUser(grant.accountId)
       : null;
+
+    return this.stillRuns(grant, eligible) ? eligible : null;
+  }
+
+  private stillRuns(grant: McpOAuthArtifact, eligible: EligibleUser | null) {
+    return (
+      !!eligible &&
+      eligible.stamp === grant.stamp &&
+      grantEnd(grant, eligible.user) > new Date()
+    );
   }
 
   /** The session resolvers see; `mcp:<grant>` in the audit log tells it from an editor session. */

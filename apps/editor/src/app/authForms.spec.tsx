@@ -93,6 +93,18 @@ describe('Login', () => {
     );
   });
 
+  it('says why it appears on the way to an AI connection, and only then', () => {
+    const { unmount } = renderPage(
+      <Login />,
+      '/login?next=%2Flogin%2Fmcp%2Fuid-1'
+    );
+    expect(screen.getByText('login.mcp')).toBeInTheDocument();
+    unmount();
+
+    renderPage(<Login />, '/login?next=%2Farticles');
+    expect(screen.queryByText('login.mcp')).not.toBeInTheDocument();
+  });
+
   it('keeps a failed login on the page until the reader changes something', async () => {
     authenticate.mockRejectedValue(
       new Error('The provided credentials are invalid.')

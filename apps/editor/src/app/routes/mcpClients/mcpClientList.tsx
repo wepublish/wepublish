@@ -7,12 +7,15 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  Switch,
+  Typography,
 } from '@mui/material';
 import {
   type FullMcpClientFragment,
-  type McpAccess,
   McpClientsDocument,
+  McpConnectionsDocument,
   RevokeMcpClientDocument,
+  UpdateMcpClientDocument,
 } from '@wepublish/editor/api';
 import { CanManageMcpClients } from '@wepublish/permissions';
 import {
@@ -29,39 +32,79 @@ import {
   PageTitle,
   TableWrapper,
 } from '@wepublish/ui/editor';
-import { useEffect, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MdAdd, MdBlock } from 'react-icons/md';
 import { Link as RouterLink, Outlet } from 'react-router-dom';
 
+import { McpConnectionTable } from '../mcpConnections/mcpConnectionTable';
+import { AccessLabel } from './accessLevels';
 import { mcpClientRoutes } from './mcpClient.view';
+import { PrivacyModeDialog } from './privacyMode';
 
-const ACCESS_LABELS: Record<McpAccess, string> = {
-  read: 'mcpClients.access.read',
-  write: 'mcpClients.access.write',
-  dangerous: 'mcpClients.access.dangerous',
-};
+const showError = (error: Error) =>
+  enqueueSnackbar(humanizeError(error), {
+    variant: 'error',
+    autoHideDuration: 8000,
+  });
 
 function McpClientList() {
   const { t } = useTranslation();
   const [toRevoke, setToRevoke] = useState<FullMcpClientFragment | null>(null);
+  const [isRevokeOpen, setIsRevokeOpen] = useState(false);
+  const createRef = useRef<HTMLAnchorElement>(null);
+  const hasRevoked = useRef(false);
   const { data, loading, error } = useQuery(McpClientsDocument);
-  const [revokeMcpClient, { loading: isRevoking, error: revokeError }] =
-    useMutation(RevokeMcpClientDocument, {
-      refetchQueries: [McpClientsDocument],
-    });
-  const info = data?.mcpServerInfo;
-
-  useEffect(() => {
-    const failed = error ?? revokeError;
-
-    if (failed) {
-      enqueueSnackbar(humanizeError(failed), {
-        variant: 'error',
-        autoHideDuration: 8000,
-      });
+  const {
+    data: connected,
+    loading: connectionsLoading,
+    error: connectionsError,
+  } = useQuery(McpConnectionsDocument, { fetchPolicy: 'cache-and-network' });
+  const connections = connected?.mcpConnections ?? [];
+  const [revokeMcpClient, { loading: isRevoking }] = useMutation(
+    RevokeMcpClientDocument,
+    {
+      refetchQueries: ['McpClients', 'McpConnections'],
+      onCompleted: () => {
+        hasRevoked.current = true;
+        setIsRevokeOpen(false);
+      },
+      onError: showError,
     }
-  }, [error, revokeError]);
+  );
+  const [toOpen, setToOpen] = useState<FullMcpClientFragment | null>(null);
+  const [updateMcpClient, { loading: isUpdating }] = useMutation(
+    UpdateMcpClientDocument,
+    { refetchQueries: ['McpConnections'] }
+  );
+
+  const enforcePrivacy = async (
+    { id, name }: FullMcpClientFragment,
+    enforcePrivacyMode: boolean
+  ) => {
+    if (isUpdating) {
+      return;
+    }
+
+    try {
+      await updateMcpClient({ variables: { id, enforcePrivacyMode } });
+      enqueueSnackbar(
+        t(
+          enforcePrivacyMode ?
+            'mcpClients.privacy.enforced'
+          : 'mcpClients.privacy.lifted',
+          { name }
+        ),
+        { variant: 'success' }
+      );
+    } catch (failure) {
+      showError(failure as Error);
+    } finally {
+      setToOpen(null);
+    }
+  };
+
+  const info = data?.mcpServerInfo;
 
   return (
     <>
@@ -76,6 +119,7 @@ function McpClientList() {
         <ListViewActions>
           <Button
             component={RouterLink}
+            ref={createRef}
             to={mcpClientRoutes.create}
             variant="contained"
             startIcon={<MdAdd />}
@@ -87,15 +131,15 @@ function McpClientList() {
 
       {info &&
         (info.enabled ?
-          <Alert severity="info">
+          <Alert
+            severity="info"
+            sx={{ overflowWrap: 'anywhere' }}
+          >
             {t('mcpClients.overview.mcpUrl')}: <code>{info.mcpUrl}</code>
-            {' · '}
-            {info.writeEnabled ?
-              t('mcpClients.overview.writeEnabled')
-            : t('mcpClients.overview.readOnly')}
+            {!info.writeEnabled && <> {t('mcpClients.overview.readOnly')}</>}
           </Alert>
         : <Alert severity="warning">
-            {t('mcpClients.overview.disabled')}
+            {t('mcpClients.overview.disabled', { variable: info.disabledBy })}
           </Alert>)}
 
       <TableWrapper>
@@ -103,6 +147,9 @@ function McpClientList() {
           storageKey="mcpClients"
           data={data?.mcpClients ?? []}
           loading={loading}
+          emptyMessage={
+            error && !data ? t('mcpClients.overview.loadFailed') : undefined
+          }
           columns={[
             {
               id: 'status',
@@ -114,7 +161,6 @@ function McpClientList() {
                 row.revokedAt ?
                   <Chip
                     size="small"
-                    color="error"
                     label={t('mcpClients.overview.revoked')}
                   />
                 : <Chip
@@ -132,6 +178,48 @@ function McpClientList() {
               render: row => row.name,
             },
             {
+              id: 'maxAccess',
+              label: t('mcpClients.overview.maxAccess'),
+              width: 240,
+              align: 'left',
+              render: row => <AccessLabel access={row.maxAccess} />,
+            },
+            {
+              id: 'enforcePrivacyMode',
+              label: t('mcpClients.privacy.enforce'),
+              width: 270,
+              align: 'left',
+              render: row => (
+                <Switch
+                  size="small"
+                  checked={row.enforcePrivacyMode}
+                  disabled={Boolean(row.revokedAt)}
+                  slotProps={{
+                    input: {
+                      'aria-label': t('mcpClients.privacy.enforceFor', {
+                        name: row.name,
+                      }),
+                    },
+                  }}
+                  onChange={(_event, checked) =>
+                    checked ? enforcePrivacy(row, true) : setToOpen(row)
+                  }
+                />
+              ),
+            },
+            {
+              id: 'connections',
+              label: t('mcpClients.overview.connections'),
+              width: 110,
+              align: 'left',
+              render: row =>
+                connected ?
+                  connections.filter(
+                    ({ clientId }) => clientId === row.clientId
+                  ).length
+                : '–',
+            },
+            {
               id: 'clientId',
               label: t('mcpClients.overview.clientId'),
               width: 220,
@@ -144,13 +232,6 @@ function McpClientList() {
               width: 360,
               align: 'left',
               render: row => row.redirectUri,
-            },
-            {
-              id: 'maxAccess',
-              label: t('mcpClients.overview.maxAccess'),
-              width: 200,
-              align: 'left',
-              render: row => t(ACCESS_LABELS[row.maxAccess]),
             },
             {
               id: 'createdAt',
@@ -174,8 +255,13 @@ function McpClientList() {
                     size="small"
                     color="error"
                     disabled={Boolean(row.revokedAt)}
-                    aria-label={t('mcpClients.overview.revoke')}
-                    onClick={() => setToRevoke(row)}
+                    aria-label={t('mcpClients.overview.revokeFor', {
+                      name: row.name,
+                    })}
+                    onClick={() => {
+                      setToRevoke(row);
+                      setIsRevokeOpen(true);
+                    }}
                   >
                     <MdBlock />
                   </IconButton>
@@ -186,22 +272,58 @@ function McpClientList() {
         />
       </TableWrapper>
 
+      <Typography
+        variant="h6"
+        component="h2"
+        sx={{ mt: 4, mb: 1 }}
+      >
+        {t('mcpConnections.titleAll')}
+      </Typography>
+
+      <McpConnectionTable
+        connections={connections}
+        loading={connectionsLoading && !connected}
+        failed={!!connectionsError && !connected}
+        refetchQuery="McpConnections"
+        showPerson
+      />
+
       <Outlet />
 
+      <PrivacyModeDialog
+        open={toOpen !== null}
+        texts="mcpClients.privacy"
+        note="mcpClients.privacy.offExisting"
+        busy={isUpdating}
+        onKeep={() => setToOpen(null)}
+        onSwitchOff={() => toOpen && enforcePrivacy(toOpen, false)}
+      />
+
       <Dialog
-        open={toRevoke !== null}
-        onClose={() => setToRevoke(null)}
+        open={isRevokeOpen}
+        onClose={isRevoking ? undefined : () => setIsRevokeOpen(false)}
+        slotProps={{
+          transition: {
+            onExited: () => {
+              if (hasRevoked.current) {
+                hasRevoked.current = false;
+                createRef.current?.focus();
+              }
+            },
+          },
+        }}
       >
         <DialogTitle>{t('mcpClients.panels.revokeTitle')}</DialogTitle>
 
-        <DialogContent>
+        <DialogContent sx={{ overflowWrap: 'anywhere' }}>
           {t('mcpClients.panels.revokeText', { name: toRevoke?.name })}
         </DialogContent>
 
         <DialogActions>
           <Button
             variant="text"
-            onClick={() => setToRevoke(null)}
+            disabled={isRevoking}
+            onClick={() => setIsRevokeOpen(false)}
           >
             {t('mcpClients.panels.cancel')}
           </Button>
@@ -209,15 +331,12 @@ function McpClientList() {
           <Button
             variant="contained"
             color="error"
-            disabled={isRevoking}
-            onClick={async () => {
-              if (!toRevoke) {
-                return;
-              }
-
-              await revokeMcpClient({ variables: { id: toRevoke.id } });
-              setToRevoke(null);
-            }}
+            loading={isRevoking}
+            onClick={() =>
+              isRevokeOpen &&
+              toRevoke &&
+              revokeMcpClient({ variables: { id: toRevoke.id } })
+            }
           >
             {t('mcpClients.panels.confirmRevoke')}
           </Button>

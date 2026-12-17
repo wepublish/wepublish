@@ -1,24 +1,36 @@
+import { Logger } from '@nestjs/common';
 import { McpClient, PrismaClient } from '@prisma/client';
 import { generateKeyPairSync } from 'node:crypto';
 import { errors, Provider, type ClientMetadata } from 'oidc-provider';
 import { McpAccountService } from '../accounts/mcp-account.service';
-import { verifyClientSecret } from '../clients/mcp-client.service';
+import {
+  isLoopbackHttp,
+  verifyClientSecret,
+} from '../clients/mcp-client.service';
 import { McpConfig, mcpScopes } from '../mcp.config';
 import { deriveKey } from './derive-key';
 import { createOAuthAdapter } from './oauth-adapter';
 
+const INTERACTION_TTL_SECONDS = 600;
+
 const clientMetadata = (row: McpClient): ClientMetadata => ({
   client_id: row.clientId,
-  // argon2 hash; compared by the `compareClientSecret` override below
+  // a hash; compared by the `compareClientSecret` override below
   client_secret: row.secretHash,
   client_name: row.name,
   redirect_uris: [row.redirectUri],
   grant_types: ['authorization_code', 'refresh_token'],
   response_types: ['code'],
   token_endpoint_auth_method: 'client_secret_basic',
+  application_type: isLoopbackHttp(row.redirectUri) ? 'native' : 'web',
   // keeps `openid` out: this server issues tokens for /mcp and nothing else
   scope: 'offline_access',
+  max_access: row.maxAccess,
+  enforce_privacy_mode: row.enforcePrivacyMode,
 });
+
+export const startedHereCookie = (hostURL: string, uid: string) =>
+  `${hostURL.startsWith('https:') ? '__Host-' : ''}mcp_${uid}`;
 
 /**
  * The OAuth 2.1 authorization server of /mcp, with only what that needs:
@@ -53,9 +65,11 @@ export function createOAuthProvider({
     cookies: { keys: [deriveKey('oauth-cookies').toString('base64url')] },
     responseTypes: ['code'],
     scopes: ['offline_access'],
-    clientAuthMethods: ['client_secret_basic'],
+    clientAuthMethods: ['client_secret_basic', 'client_secret_post'],
+    extraClientMetadata: { properties: ['max_access', 'enforce_privacy_mode'] },
     pkce: { required: () => true },
     rotateRefreshToken: true,
+    revokeGrantPolicy: () => true,
     issueRefreshToken: async (_ctx, client) =>
       client.grantTypeAllowed('refresh_token'),
     expiresWithSession: async () => false,
@@ -77,11 +91,26 @@ export function createOAuthProvider({
       // absolute: after it the user signs in again, refreshing or not
       Grant: config.refreshTokenTtlSeconds,
       RefreshToken: config.refreshTokenTtlSeconds,
-      Interaction: 600,
+      Interaction: INTERACTION_TTL_SECONDS,
       Session: 600,
     },
     interactions: {
-      url: async (_ctx, interaction) => `/oauth/interaction/${interaction.uid}`,
+      url: async (ctx, interaction) => {
+        ctx.cookies.set(
+          startedHereCookie(config.hostURL, interaction.uid),
+          '1',
+          {
+            httpOnly: true,
+            maxAge: INTERACTION_TTL_SECONDS * 1000,
+            path: '/',
+            sameSite: 'lax',
+            secure: config.hostURL.startsWith('https:'),
+            signed: false,
+          }
+        );
+
+        return `/oauth/interaction/${interaction.uid}`;
+      },
     },
     // Called for every code and refresh token: the user must still be
     // allowed in, with the credentials the grant was given with.
@@ -97,6 +126,7 @@ export function createOAuthProvider({
     },
     features: {
       devInteractions: { enabled: false },
+      dPoP: { enabled: false },
       userinfo: { enabled: false },
       rpInitiatedLogout: { enabled: false },
       pushedAuthorizationRequests: { enabled: false },
@@ -136,6 +166,12 @@ export function createOAuthProvider({
       },
     },
   });
+
+  provider.on('server_error', (ctx, error) =>
+    new Logger('McpOAuth').error(
+      `${ctx.oidc?.route ?? 'request'} failed: ${error.name}`
+    )
+  );
 
   // The controller sets X-Forwarded-* from HOST_URL, never from the client.
   provider.proxy = true;

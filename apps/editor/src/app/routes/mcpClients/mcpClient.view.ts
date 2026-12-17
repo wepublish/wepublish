@@ -1,6 +1,10 @@
-import { formView } from '@wepublish/form/editor';
+import { bindComponent, formView } from '@wepublish/form/editor';
 
+import { AccessField } from './accessField';
+import { ApplicationPicker } from './applicationPicker';
 import { mcpClientSchema } from './mcpClient.schema';
+import { PrivacyField } from './privacyField';
+import { RiskField } from './riskField';
 
 export const mcpClientRoutes = {
   list: '/mcp-clients',
@@ -8,7 +12,23 @@ export const mcpClientRoutes = {
 } as const;
 
 export const mcpClientView = formView(mcpClientSchema, {
-  sections: [{ fields: ['name', 'redirectUri', 'maxAccess'] }],
+  sections: [
+    { component: ApplicationPicker },
+    { fields: ['name', 'redirectUri'] },
+    { fields: ['maxAccess', 'enforcePrivacyMode', 'acceptsRisks'] },
+  ],
+  fields: {
+    maxAccess: {
+      component: bindComponent(AccessField),
+      onValueChange: (_access, { setValue }) => setValue('acceptsRisks', false),
+    },
+    enforcePrivacyMode: {
+      component: bindComponent(PrivacyField),
+      onValueChange: (_enforced, { setValue }) =>
+        setValue('acceptsRisks', false),
+    },
+    acceptsRisks: { component: bindComponent(RiskField) },
+  },
   serverErrors: [
     {
       // The API checks https, fragments and wildcards; see McpClientService.

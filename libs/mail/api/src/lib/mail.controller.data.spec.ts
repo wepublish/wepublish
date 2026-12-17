@@ -1,5 +1,9 @@
+import { MailChannel, PrismaClient } from '@prisma/client';
+import { LetterDeliveryError } from './letter-sender';
+import { MailAttachmentError } from './mail-attachment';
 import { MailContext } from './mail-context';
 import { EMPTY_PURL_DATA } from './mail-data';
+import { enrichTemplateData } from './mail-renderer';
 import { MailController, mailLogType } from './mail.controller';
 
 // The password hash and the TOTP secret never reach the mail layer: Prisma
@@ -233,5 +237,252 @@ describe('MailController reads the placeholders from the variant it sends', () =
     });
 
     expect(purlRequests).toBe(0);
+  });
+});
+
+describe('MailController reads the placeholders of the documents it sends', () => {
+  const purl = {
+    purl: 'https://example.com/code/CODE1',
+    purlCode: 'CODE1',
+    purlQr: '<svg/>',
+  };
+
+  function setup(
+    channel: MailChannel,
+    {
+      documents,
+      words = '<p>Hallo {{user_firstName}}</p>',
+      mailType = mailLogType.Manual,
+    }: {
+      documents: Partial<Record<MailChannel, Record<string, string[]>>>;
+      words?: string;
+      mailType?: mailLogType;
+    }
+  ) {
+    const keysOf: Record<string, string[]> = {
+      ...documents.mail,
+      ...documents.letter,
+    };
+    const jwtGenerator = vi.fn(async () => 'jwt-1');
+    const purlFor = vi.fn(async () => purl);
+    const placeholders = vi.fn(async (ids: string[]) =>
+      ids.flatMap(id => keysOf[id])
+    );
+    const render = vi.fn(
+      async (_ids: string[], _data: Record<string, unknown>) => []
+    );
+    const sendMail = vi.fn(async () => ({ providerMessageID: 'msg-1' }));
+    const sendLetter = vi.fn(
+      async ({ data }: { data: Record<string, unknown> }) => {
+        enrichTemplateData(data);
+
+        return 'log-1';
+      }
+    );
+    const prisma = {
+      mailLog: { create: vi.fn() },
+      mailTemplateVariant: {
+        findUnique: vi.fn(async () => ({
+          sameAsMail: false,
+          subject: 'Ihr Abo',
+          htmlContent: words,
+          textContent: null,
+        })),
+        findMany: vi.fn(async () =>
+          [MailChannel.mail, MailChannel.letter].map(version => ({
+            channel: version,
+            sameAsMail: false,
+            ownAttachments: false,
+            attachments: Object.keys(documents[version] ?? {}).map(
+              documentId => ({ documentId })
+            ),
+          }))
+        ),
+      },
+    };
+    const mailContext = new MailContext({
+      prisma: prisma as unknown as PrismaClient,
+      mailProvider: { id: 'mailgun', sendMail } as any,
+      kv: {
+        getOrLoadNs: vi.fn(async (namespace: string) =>
+          namespace === 'placeholder-email' ? [] : null
+        ),
+      } as any,
+      jwtGenerator,
+      purlProvider: { purlFor },
+      letterSender: { sendLetter } as any,
+      attachmentRenderer: { render, placeholders },
+    });
+
+    const send = () =>
+      mailContext.sendMail({
+        mailTemplateId: 'template-1',
+        recipient,
+        optionalData: {},
+        mailType,
+        letterRecipient: channel === MailChannel.letter ? recipient : null,
+      });
+
+    return {
+      send,
+      dataOfDocuments: () =>
+        channel === MailChannel.letter ?
+          sendLetter.mock.calls[0][0].data
+        : render.mock.calls[0][1],
+      jwtGenerator,
+      placeholders,
+      prisma,
+      purlFor,
+      sendLetter,
+      sendMail,
+    };
+  }
+
+  describe.each([MailChannel.mail, MailChannel.letter])('as a %s', channel => {
+    const other =
+      channel === MailChannel.mail ? MailChannel.letter : MailChannel.mail;
+
+    it.each(['jwt', 'JWT'])(
+      'fills in a login link only a document shows ({{%s}})',
+      async key => {
+        const { send, dataOfDocuments, purlFor } = setup(channel, {
+          documents: { [channel]: { terms: [], contract: [key] } },
+        });
+
+        await send();
+
+        expect(dataOfDocuments()).toMatchObject({ jwt: 'jwt-1', purl: '' });
+        expect(purlFor).not.toHaveBeenCalled();
+      }
+    );
+
+    it.each(['purl', 'purlCode', 'purlQr', 'PURL', 'PurlCODE', 'purlqr'])(
+      'fills in a login code only a document shows ({{%s}})',
+      async key => {
+        const { send, dataOfDocuments, jwtGenerator, purlFor } = setup(
+          channel,
+          { documents: { [channel]: { contract: ['user_name', key] } } }
+        );
+
+        await send();
+
+        expect(dataOfDocuments()).toMatchObject({ jwt: '', ...purl });
+        expect(purlFor).toHaveBeenCalledExactlyOnceWith('user-1', channel);
+        expect(jwtGenerator).not.toHaveBeenCalled();
+      }
+    );
+
+    it('issues nothing for documents that show neither', async () => {
+      const { send, dataOfDocuments, jwtGenerator, purlFor } = setup(channel, {
+        documents: {
+          [channel]: { contract: ['user_name', 'purlx', 'optional_jwt'] },
+          [other]: { slip: ['jwt', 'purl'] },
+        },
+      });
+
+      await send();
+
+      expect(dataOfDocuments()).toMatchObject({ jwt: '', ...EMPTY_PURL_DATA });
+      expect(jwtGenerator).not.toHaveBeenCalled();
+      expect(purlFor).not.toHaveBeenCalled();
+    });
+
+    it('still issues what the words show', async () => {
+      const { send, dataOfDocuments } = setup(channel, {
+        documents: { [channel]: { contract: ['user_name'] } },
+        words: '{{jwt}} {{purl}}',
+      });
+
+      await send();
+
+      expect(dataOfDocuments()).toMatchObject({ jwt: 'jwt-1', ...purl });
+    });
+  });
+
+  const named = new MailAttachmentError(
+    'Attachment "Vertrag" could not be rendered: fetch failed'
+  );
+
+  it.each([
+    [
+      new Error('media is down'),
+      'The attachments could not be read: media is down',
+    ],
+    [named, named.message],
+  ])(
+    'sends no mail whose documents cannot be read, and logs why (%s)',
+    async (failure, message) => {
+      const { send, jwtGenerator, placeholders, prisma, purlFor, sendMail } =
+        setup(MailChannel.mail, {
+          documents: { mail: { contract: ['purl'] } },
+        });
+      placeholders.mockRejectedValue(failure);
+
+      const error = await send().catch(e => e);
+
+      expect(error).toBeInstanceOf(MailAttachmentError);
+      expect(error.message).toBe(message);
+      expect(jwtGenerator).not.toHaveBeenCalled();
+      expect(purlFor).not.toHaveBeenCalled();
+      expect(sendMail).not.toHaveBeenCalled();
+      expect(prisma.mailLog.create).toHaveBeenCalledExactlyOnceWith({
+        data: expect.objectContaining({ state: 'rejected', error: message }),
+      });
+    }
+  );
+
+  it('leaves it to the letter side to fail and log a letter whose documents cannot be read', async () => {
+    const { send, jwtGenerator, placeholders, prisma, purlFor, sendLetter } =
+      setup(MailChannel.letter, {
+        documents: { letter: { contract: ['purl'] } },
+      });
+    placeholders.mockRejectedValue(named);
+
+    const error = await send().catch(e => e);
+
+    expect(sendLetter).toHaveBeenCalledTimes(1);
+    await expect(sendLetter.mock.results[0].value).rejects.toBe(named);
+    expect(error).toBeInstanceOf(LetterDeliveryError);
+    expect(error.cause).toBe(named);
+    expect(jwtGenerator).not.toHaveBeenCalled();
+    expect(purlFor).not.toHaveBeenCalled();
+    expect(prisma.mailLog.create).not.toHaveBeenCalled();
+  });
+
+  it('asks for the documents of a mail once', async () => {
+    const { send, prisma } = setup(MailChannel.mail, {
+      documents: { mail: { contract: ['jwt'] } },
+    });
+
+    await send();
+
+    expect(prisma.mailTemplateVariant.findMany).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads no document for a template without attachments', async () => {
+    const { send, jwtGenerator, placeholders, prisma, purlFor } = setup(
+      MailChannel.mail,
+      { documents: { letter: { slip: ['jwt', 'purl'] } } }
+    );
+
+    await send();
+
+    expect(placeholders).not.toHaveBeenCalled();
+    expect(prisma.mailTemplateVariant.findMany).toHaveBeenCalledTimes(1);
+    expect(jwtGenerator).not.toHaveBeenCalled();
+    expect(purlFor).not.toHaveBeenCalled();
+  });
+
+  it('reads no document for an account mail, which goes without them', async () => {
+    const { send, placeholders, prisma, purlFor } = setup(MailChannel.mail, {
+      documents: { mail: { contract: ['purl'] } },
+      mailType: mailLogType.UserFlow,
+    });
+
+    await send();
+
+    expect(prisma.mailTemplateVariant.findMany).not.toHaveBeenCalled();
+    expect(placeholders).not.toHaveBeenCalled();
+    expect(purlFor).not.toHaveBeenCalled();
   });
 });

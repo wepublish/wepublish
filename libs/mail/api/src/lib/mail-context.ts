@@ -15,7 +15,12 @@ import { Injectable, Logger } from '@nestjs/common';
 import { MailController, MailControllerConfig } from './mail.controller';
 import { NamespacedCache } from '@wepublish/kv-ttl-cache/api';
 import { SecretCrypto } from '@wepublish/settings/api';
-import { composeMail, MailTemplateContent } from './mail-renderer';
+import {
+  composeMail,
+  enrichTemplateData,
+  MailTemplateContent,
+  renderTemplate,
+} from './mail-renderer';
 import {
   matchesPlaceholderEmail,
   parsePlaceholderEmailPatterns,
@@ -26,6 +31,7 @@ import {
   EMPTY_PURL_DATA,
   MailData,
   PurlProvider,
+  SAMPLE_JWT,
   SAMPLE_PURL_DATA,
   sanitizeRecipient,
 } from './mail-data';
@@ -49,6 +55,7 @@ export interface SendComposedMailProps {
    * out; account mails send without them.
    */
   readonly withAttachments?: boolean;
+  readonly attachmentIds?: string[];
   /**
    * Ready-made files the caller sends along, after the template's own
    * documents — e.g. the payment provider's invoice pdf. Sent even when
@@ -214,12 +221,13 @@ export class MailContext implements MailContextInterface {
     const user = sanitizeRecipient(recipient) as Record<string, unknown> & {
       id: string;
     };
-    const jwt =
-      jwtOverride ?? (mintJwt ? await this.jwtGenerator(user.id) : '');
 
+    let jwt = SAMPLE_JWT;
     let purl = SAMPLE_PURL_DATA;
 
     if (mode === 'send') {
+      jwt = jwtOverride ?? (mintJwt ? await this.jwtGenerator(user.id) : '');
+
       if (!mintPurl) {
         purl = EMPTY_PURL_DATA;
       } else if (this.purlProvider) {
@@ -292,6 +300,7 @@ export class MailContext implements MailContextInterface {
     data,
     mailLogID,
     withAttachments = true,
+    attachmentIds,
     attachments: extraAttachments = [],
     retryTransient = false,
   }: SendComposedMailProps): Promise<{
@@ -320,11 +329,12 @@ export class MailContext implements MailContextInterface {
     const attachments = [
       ...(await this.renderAttachments(
         withAttachments ?
-          await loadAttachmentIds(
-            this.prisma as PrismaClient,
-            mailTemplateId,
-            MailChannel.mail
-          )
+          (attachmentIds ??
+            (await loadAttachmentIds(
+              this.prisma as PrismaClient,
+              mailTemplateId,
+              MailChannel.mail
+            )))
         : [],
         data
       )),
@@ -345,7 +355,14 @@ export class MailContext implements MailContextInterface {
     );
 
     return {
-      subject: composed.subject,
+      subject: renderTemplate(
+        template.subject,
+        enrichTemplateData({
+          ...data,
+          jwt: SAMPLE_JWT,
+          ...(data['purlCode'] ? SAMPLE_PURL_DATA : {}),
+        })
+      ),
       providerMessageID: result?.providerMessageID,
     };
   }
