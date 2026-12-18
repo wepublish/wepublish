@@ -8306,6 +8306,8 @@ export type Query = {
   letterProviderSetting: SettingLetterProvider;
   /** Returns all letter provider settings. */
   letterProviderSettings: Array<SettingLetterProvider>;
+  /** Whether personal login codes are on for this medium: it has the feature and switched them on in its settings. */
+  loginCodeEnabled: Scalars['Boolean']['output'];
   /** Paginated list of sent mails */
   mailLogs: PaginatedMailLog;
   /** Returns a single mail provider setting by id. */
@@ -11130,7 +11132,6 @@ export type UserFilter = {
 export type UserLoginCodeIssue = {
   __typename: 'UserLoginCodeIssue';
   code: Scalars['String']['output'];
-  purl: Scalars['String']['output'];
   status: UserLoginCodeStatus;
 };
 

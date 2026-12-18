@@ -7549,6 +7549,11 @@ type Query {
   """Returns all letter provider settings."""
   letterProviderSettings(filter: SettingLetterProviderFilter): [SettingLetterProvider!]!
 
+  """
+  Whether personal login codes are on for this medium: it has the feature and switched them on in its settings.
+  """
+  loginCodeEnabled: Boolean!
+
   """Paginated list of sent mails"""
   mailLogs(filter: MailLogFilter, skip: Int, take: Int): PaginatedMailLog!
 
@@ -9674,7 +9679,6 @@ input UserFilter {
 
 type UserLoginCodeIssue {
   code: String!
-  purl: String!
   status: UserLoginCodeStatus!
 }
 

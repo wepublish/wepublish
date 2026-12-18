@@ -9,6 +9,7 @@ import {
   mockRichTextParagraph,
   mockSensitiveDataUser,
   mockSetting,
+  mockLoginCodeEnabledQuery,
   mockSettingListQuery,
   mockUser,
   renderWithProviders,
@@ -343,6 +344,7 @@ describe('CommentListContainer', () => {
       mocks: [
         commentListQuery(),
         settings({ guestCommenting: false }),
+        mockLoginCodeEnabledQuery(),
         challengeQuery('first'),
       ],
     });

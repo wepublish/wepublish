@@ -21,6 +21,20 @@ describe('findMissingPlaceholders', () => {
     expect(findMissingPlaceholders(tpl, true)).toEqual([]);
   });
 
+  // The ready-made login link is gone; a template still carrying it is told so
+  // before it is sent with a hole.
+  it.each([false, true])(
+    'offers the login code and its QR code, and flags the former {{purl}} (with subscription data: %s)',
+    withSubscriptionData => {
+      expect(
+        findMissingPlaceholders(
+          template('<a href="{{purl}}">{{purlCode}}</a>{{purlQr}}'),
+          withSubscriptionData
+        )
+      ).toEqual(['purl']);
+    }
+  );
+
   it('flags a subscription placeholder without subscription data, not with it', () => {
     const tpl = template('<p>{{optional_subscription_memberPlan_name}}</p>');
 
