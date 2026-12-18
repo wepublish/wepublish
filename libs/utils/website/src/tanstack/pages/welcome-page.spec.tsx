@@ -9,7 +9,8 @@ const navigate = vi.fn();
 const query = vi.hoisted(() => ({ current: {} as Record<string, unknown> }));
 const welcome = vi.hoisted(() => ({
   props: undefined as
-    { emailConfirmed?: boolean; onDone: () => void } | undefined,
+    | { emailConfirmed?: boolean; onDone: () => void }
+    | undefined,
 }));
 
 vi.mock('@tanstack/react-router', async importOriginal => ({

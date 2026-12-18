@@ -15,7 +15,11 @@ const thrownFor = (href: string) => {
 describe('redirectOnNavigation', () => {
   it.each([
     ['/tag/Kultur', '/a/tag/Kultur', 307],
-    ['/tag/Bullwinkels%20Blickwinkel', '/a/tag/Bullwinkels%20Blickwinkel', 307],
+    [
+      '/tag/Bullwinkels%20Blickwinkel',
+      '/a/tag/Bullwinkels%20Blickwinkel',
+      307,
+    ],
     ['/home?x=1', '/?x=1', 307],
     ['/spende', '/mitmachen', 307],
     ['/a/123/foo', '/a/foo', 307],

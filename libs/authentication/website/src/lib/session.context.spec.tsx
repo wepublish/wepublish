@@ -50,4 +50,5 @@ describe('useUser', () => {
 
     await expect(result.current.logout()).resolves.toBeUndefined();
   });
+
 });

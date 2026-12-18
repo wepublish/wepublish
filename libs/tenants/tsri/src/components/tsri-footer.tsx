@@ -121,7 +121,7 @@ export const FooterSupport = styled('div')`
   color: ${({ theme }) => theme.palette.common.white};
   border-top-left-radius: 1em;
   border-top-right-radius: 1em;
-  background-image: url('${staticImageSrc(heart)}');
+  background-image: url("${staticImageSrc(heart)}");
   background-repeat: no-repeat;
   background-position: top 1rem center;
   background-size: 20px auto;

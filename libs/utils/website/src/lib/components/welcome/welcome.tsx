@@ -81,7 +81,9 @@ export function Welcome({
   );
   const [updatePassword, passwordUpdate] = useMutation(UpdatePasswordDocument);
 
-  const [step, setStep] = useState<Step>(emailConfirmed ? 'password' : 'intro');
+  const [step, setStep] = useState<Step>(
+    emailConfirmed ? 'password' : 'intro'
+  );
   const [changeEmail, setChangeEmail] = useState(false);
   const [newEmail, setNewEmail] = useState('');
   const [secondFactorAnswer, setSecondFactorAnswer] = useState('');

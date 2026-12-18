@@ -12,7 +12,8 @@ vi.mock('@tanstack/react-router', () => ({
     select,
   }: {
     select: (state: { matches: { fullPath: string }[] }) => unknown;
-  }) => select({ matches: [{ fullPath: '/' }, { fullPath: route.fullPath }] }),
+  }) =>
+    select({ matches: [{ fullPath: '/' }, { fullPath: route.fullPath }] }),
 }));
 
 vi.mock('../lib/restricted-session', () => ({

@@ -52,10 +52,7 @@ describe('search params', () => {
     ['page', '?page=abc'],
     ['page', '?page=0'],
     ['search', '?page=abc'],
-  ])(
-    'drops from %s what it cannot read in %s instead of failing',
-    (schema, search) => {
-      expect(canonical(schema, search)).toBe('');
-    }
-  );
+  ])('drops from %s what it cannot read in %s instead of failing', (schema, search) => {
+    expect(canonical(schema, search)).toBe('');
+  });
 });
