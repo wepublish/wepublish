@@ -3158,8 +3158,7 @@
         },
         "warnings": {
           "noMemberPlan": "Le plan d’abonnement de ce flux a été supprimé. Tant que ce flux existe, aucun message automatique n’est envoyé – supprimez-le.",
-          "matchesNothing": "Ne s’applique à aucun abonnement : il manque un moyen de paiement, une durée ou un renouvellement.",
-          "notOffered": "N’est plus proposé par le plan d’abonnement : {{values}}. Ce flux ne s’applique plus qu’aux abonnements déjà existants."
+          "matchesNothing": "Ne s’applique à aucun abonnement : il manque un moyen de paiement, une durée ou un renouvellement."
         }
       },
       "earliestDay": {
@@ -3195,7 +3194,7 @@
       "periodicity": "Durée",
       "autoRenewal": "Renouvellement automatique ?",
       "legacy": "Anciens abonnements",
-      "legacyHint": "Ancien abonnement : importé et pas encore payé ici. Un flux réservé aux anciens abonnements doit définir chaque message lui-même ; le flux par défaut ne complète pas ceux qui manquent.",
+      "legacyHint": "Abonnement importé : un abonnement importé depuis un logiciel tiers est considéré comme « importé » jusqu’à son premier renouvellement réussi sur We.Publish, plus ensuite.",
       "legacyFilter": {
         "all": "Tous les abonnements",
         "only": "Anciens abonnements uniquement",

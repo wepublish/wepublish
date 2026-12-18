@@ -90,6 +90,21 @@ describe('FlowFilters legacy subscriptions', () => {
       enabledFeatures.add('legacy-subscriptions');
     });
 
+    it('puts the legacy hint behind an (i) inside the select', () => {
+      renderFilters({ subscriptionFlow: existingFlow([true]) });
+
+      const hint = screen.getByRole('button', {
+        name: 'subscriptionFlow.legacyHint',
+      });
+
+      expect(hint.closest('.MuiInputBase-root')).toBe(
+        legacySelect()?.closest('.MuiInputBase-root')
+      );
+      expect(
+        screen.queryByText('subscriptionFlow.legacyHint')
+      ).not.toBeInTheDocument();
+    });
+
     it('shows whom an existing flow is for', () => {
       renderFilters({ subscriptionFlow: existingFlow([true]) });
 

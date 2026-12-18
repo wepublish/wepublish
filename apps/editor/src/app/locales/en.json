@@ -3159,8 +3159,7 @@
         },
         "warnings": {
           "noMemberPlan": "The member plan of this flow was deleted. As long as this flow exists, no automated message is sent – delete it.",
-          "matchesNothing": "Applies to no subscription: a payment method, term or renewal is missing.",
-          "notOffered": "No longer offered by the member plan: {{values}}. This flow only applies to already existing subscriptions."
+          "matchesNothing": "Applies to no subscription: a payment method, term or renewal is missing."
         }
       },
       "earliestDay": {
@@ -3196,7 +3195,7 @@
       "periodicity": "Term",
       "autoRenewal": "Auto renewal?",
       "legacy": "Legacy subscriptions",
-      "legacyHint": "Legacy: imported and not paid for here yet. A flow for legacy subscriptions only needs every mail set up itself; the default flow does not fill in missing ones.",
+      "legacyHint": "Imported subscription: a subscription imported from third-party software counts as “imported” until its first successful renewal on We.Publish, and no longer after that.",
       "legacyFilter": {
         "all": "All subscriptions",
         "only": "Legacy subscriptions only",
