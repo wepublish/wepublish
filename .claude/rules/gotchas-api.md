@@ -466,8 +466,6 @@ flow would still message it with that flow off. So switching a flow can move
 the sum (29 → 30 on review02, 2026-11-23); that is correct. Don't count
 elsewhere.
 
----
-
 ### Login codes are on only with the feature *and* the setting
 
 `LoginCodeService.isEnabled()` is the one answer: the `login-code` feature
@@ -477,8 +475,6 @@ never read the setting themselves: the login page, the editor's user panel and
 the placeholder list ask the public `loginCodeEnabled` query. Templates show a
 code with `{{purlCode}}` and `{{purlQr}}`; there is no `{{purl}}` (a link is
 written as `…/code/{{purlCode}}`).
-
----
 
 ### ⚠️ A restricted session is refused everywhere unless the handler says otherwise
 
