@@ -6,7 +6,11 @@ import {
   SubscriptionFlowFragment,
   UpdateSubscriptionFlowMutationVariables,
 } from '@wepublish/editor/api';
-import { useAuthorisation, useFeature } from '@wepublish/ui/editor';
+import {
+  InfoTooltip,
+  useAuthorisation,
+  useFeature,
+} from '@wepublish/ui/editor';
 import { useContext, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MdAdd } from 'react-icons/md';
@@ -14,7 +18,7 @@ import { SubscriptionClientContext } from '../graphql-client-context';
 import {
   Autocomplete,
   Button,
-  FormHelperText,
+  InputAdornment,
   MenuItem,
   TextField,
 } from '@mui/material';
@@ -234,7 +238,20 @@ export function FlowFilters({
                 legacy: [...LEGACY_CHOICES[event.target.value as LegacyChoice]],
               })
             }
-            slotProps={{ select: { labelId: legacyLabelId } }}
+            slotProps={{
+              select: { labelId: legacyLabelId },
+              input: {
+                // left of the select's arrow, which sits on top at the right
+                endAdornment: (
+                  <InputAdornment
+                    position="end"
+                    sx={{ mr: 3 }}
+                  >
+                    <InfoTooltip text={t('subscriptionFlow.legacyHint')} />
+                  </InputAdornment>
+                ),
+              },
+            }}
           >
             {(Object.keys(LEGACY_CHOICES) as LegacyChoice[]).map(choice => (
               <MenuItem
@@ -245,7 +262,6 @@ export function FlowFilters({
               </MenuItem>
             ))}
           </TextField>
-          <FormHelperText>{t('subscriptionFlow.legacyHint')}</FormHelperText>
         </Field>
       )}
 
