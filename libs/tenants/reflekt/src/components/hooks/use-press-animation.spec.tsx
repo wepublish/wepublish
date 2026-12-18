@@ -60,4 +60,19 @@ describe('usePressAnimation', () => {
     expect(event.preventDefault).not.toHaveBeenCalled();
     expect(navigate).not.toHaveBeenCalled();
   });
+
+  it.each([
+    'mailto:redaktion@reflekt.ch',
+    'tel:+41310000000',
+    '//wiki.reflekt.ch/',
+  ])('lets the browser follow %s', href => {
+    const { result } = renderHook(() => usePressAnimation(href), { wrapper });
+    const event = click();
+
+    act(() => result.current.onClick(event));
+    act(() => vi.advanceTimersByTime(PRESS_DURATION_MS));
+
+    expect(event.preventDefault).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+  });
 });

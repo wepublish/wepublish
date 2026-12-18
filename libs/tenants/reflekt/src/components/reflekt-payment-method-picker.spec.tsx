@@ -136,6 +136,29 @@ describe('ReflektPaymentMethodPicker', () => {
     expect(onChange).toHaveBeenCalledWith('payrexx');
   });
 
+  it('picks the first payment method on offer when a hidden one comes first', () => {
+    const { onChange } = renderPicker({
+      paymentMethods: [noCharge, cards, invoice],
+    });
+
+    expect(onChange).toHaveBeenCalledWith('payrexx');
+  });
+
+  it('moves on from a hidden payment method to the first one on offer', () => {
+    const { onChange } = renderPicker({
+      paymentMethods: [noCharge, cards, invoice],
+      value: 'no-charge',
+    });
+
+    expect(onChange).toHaveBeenCalledWith('payrexx');
+  });
+
+  it('keeps the no-charge payment method when nothing else is offered', () => {
+    const { onChange } = renderPicker({ paymentMethods: [noCharge] });
+
+    expect(onChange).toHaveBeenCalledWith('no-charge');
+  });
+
   it('hides the no-charge payment method', () => {
     renderPicker({
       paymentMethods: [cards, invoice, noCharge],

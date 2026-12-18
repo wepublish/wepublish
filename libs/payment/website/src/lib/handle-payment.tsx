@@ -18,6 +18,7 @@ import {
   UpgradeMutation,
   UpgradeMutationVariables,
 } from '@wepublish/website/api';
+import { useWebsiteBuilder } from '@wepublish/website/builder';
 import { useCallback, useState } from 'react';
 import { RedirectPages } from './payment-form';
 
@@ -30,8 +31,19 @@ export const relativeToAbsolute = (url: string) => {
   return `${window.location.origin}${url}`;
 };
 
-const withConversion = (url: string, conversion: string) =>
-  `${url}${url.includes('?') ? '&' : '?'}wepConversion=${conversion}`;
+const usePaymentSuccessUrl = () => {
+  const {
+    meta: { paymentSuccessConversionParam },
+  } = useWebsiteBuilder();
+
+  return useCallback(
+    (url: string, conversion: string) =>
+      paymentSuccessConversionParam ?
+        `${url}${url.includes('?') ? '&' : '?'}wepConversion=${conversion}`
+      : url,
+    [paymentSuccessConversionParam]
+  );
+};
 
 export const isForbiddenError = (error: unknown) =>
   CombinedGraphQLErrors.is(error) &&
@@ -51,13 +63,14 @@ export const useSubscribe = (
   const [result] = useMutation(SubscribeDocument, {
     ...params[0],
   });
+  const paymentSuccessUrl = usePaymentSuccessUrl();
 
   const callback = useCallback(
     async (
       memberPlan: FullMemberPlanFragment | undefined | null,
       ...callbackParams: Parameters<typeof result>
     ) => {
-      const successUrl = withConversion(
+      const successUrl = paymentSuccessUrl(
         relativeToAbsolute(memberPlan?.successPage?.url ?? '/profile'),
         'subscription'
       );
@@ -105,7 +118,7 @@ export const useSubscribe = (
         throw error;
       });
     },
-    [result]
+    [result, paymentSuccessUrl]
   );
 
   return [callback, redirectPages, stripeClientSecret] as const;
@@ -122,13 +135,14 @@ export const useUpgrade = (
   const [result] = useMutation(UpgradeDocument, {
     ...params[0],
   });
+  const paymentSuccessUrl = usePaymentSuccessUrl();
 
   const callback = useCallback(
     async (
       memberPlan: FullMemberPlanFragment | undefined | null,
       ...callbackParams: Parameters<typeof result>
     ) => {
-      const successUrl = withConversion(
+      const successUrl = paymentSuccessUrl(
         relativeToAbsolute(memberPlan?.successPage?.url ?? '/profile'),
         'upgrade'
       );
@@ -165,7 +179,7 @@ export const useUpgrade = (
           (window.location.href = `${failUrl}?error=${encodeURIComponent(error.message)}`),
       });
     },
-    [result]
+    [result, paymentSuccessUrl]
   );
 
   return [callback, redirectPages, stripeClientSecret] as const;
@@ -185,13 +199,14 @@ export const usePayInvoice = (
   const [result] = useMutation(PayInvoiceDocument, {
     ...params[0],
   });
+  const paymentSuccessUrl = usePaymentSuccessUrl();
 
   const callback = useCallback(
     async (
       memberPlan: FullMemberPlanFragment | undefined | null,
       ...callbackParams: Parameters<typeof result>
     ) => {
-      const successUrl = withConversion(
+      const successUrl = paymentSuccessUrl(
         memberPlan?.successPage?.url ?? window.location.origin + '/profile',
         'invoice'
       );
@@ -227,7 +242,7 @@ export const usePayInvoice = (
           (window.location.href = `${failUrl}?error=${encodeURIComponent(error.message)}`),
       });
     },
-    [result]
+    [result, paymentSuccessUrl]
   );
 
   return [callback, redirectPages, stripeClientSecret] as const;

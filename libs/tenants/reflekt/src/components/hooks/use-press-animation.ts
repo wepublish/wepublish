@@ -15,7 +15,7 @@ export function usePressAnimation(href?: string) {
         return;
       }
 
-      const isInternal = !!href && !/^https?:\/\//.test(href);
+      const isInternal = !!href && /^(\/(?!\/)|#)/.test(href);
       const isModified =
         event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
 

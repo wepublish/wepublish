@@ -58,7 +58,7 @@ const CACHE_RULES: Array<[RegExp, string]> = [
   // would store one visitor's subscription data and serve it to the next.
   [/^\/mitmachen(\/|$)/, NO_STORE],
   // Login / signup write cookies and read `?jwt=`; never cache them.
-  [/^\/(login|signup)(\/|$)/, NO_STORE],
+  [/^\/(login|signup|confirm-email)(\/|$)/, NO_STORE],
   // Search is rendered per query, i.e. uncached.
   [/^\/search(\/|$)/, NO_STORE],
   // Server functions default to `no-store`: most carry a session. The content

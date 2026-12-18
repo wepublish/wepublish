@@ -89,7 +89,7 @@ export const reflektTenant: WebsiteTenantConfig = {
       Modal: ReflektModal,
     },
     date: { format: dateFormatter },
-    meta: { siteTitle: 'Reflekt' },
+    meta: { siteTitle: 'Reflekt', paymentSuccessConversionParam: true },
     richtext: {
       RenderElement: ReflektRenderElement,
       RenderRichtext: ReflektRenderRichtext,

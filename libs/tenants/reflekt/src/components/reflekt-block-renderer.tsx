@@ -1,4 +1,4 @@
-import { css } from '@emotion/react';
+import { css, SerializedStyles } from '@emotion/react';
 import {
   BlockRenderer,
   isCrowdfundingBlock,
@@ -76,6 +76,64 @@ const ClientOnly = ({ children }: PropsWithChildren) => {
   return mounted ? <>{children}</> : null;
 };
 
+const fullWidthOnMobile = css`
+  ${theme.breakpoints.down('md')} {
+    grid-template-columns: auto !important;
+    padding: 0 !important;
+  }
+`;
+
+const twelveColumnsOnDesktop = css`
+  ${theme.breakpoints.up('md')} {
+    grid-template-columns:
+      max(calc(100vw - var(--breakpoint-width)) / 2, 0px)
+      repeat(12, 1fr)
+      max(calc(100vw - var(--breakpoint-width)) / 2, 0px) !important;
+    & > * {
+      grid-column: 3/13;
+      margin-left: 0;
+      margin-right: 0;
+    }
+  }
+`;
+
+export const pageBlockLayout = cond([
+  [
+    anyPass([isFlexBlockHero, isFlexBlockHeroCrowdfunding]),
+    () => css`
+      grid-template-columns: auto !important;
+      padding: 0 !important;
+    `,
+  ],
+  [
+    isImageSliderSlimBlockStyle,
+    () => css`
+      ${fullWidthOnMobile}
+      ${twelveColumnsOnDesktop}
+    `,
+  ],
+  [
+    (block: FullBlockFragment) =>
+      anyPass([
+        (topicBlock: FullBlockFragment) =>
+          isTeaserSlotsTopic(topicBlock as BuilderTeaserSlotsBlockProps),
+        isImageSliderBlockStyle,
+      ])(block),
+    () => fullWidthOnMobile,
+  ],
+  [
+    (block: FullBlockFragment) =>
+      anyPass([
+        isImageBlock,
+        isRichTextBlock,
+        isTitleBlock,
+        isSubscribeBlock,
+        isCrowdfundingBlock,
+      ])(block),
+    () => twelveColumnsOnDesktop,
+  ],
+]) as (block: FullBlockFragment) => SerializedStyles | undefined;
+
 export const ReflektBlockRenderer = (
   props: BuilderBlockRendererProps & { siblings?: BlockSibling[] }
 ) => {
@@ -138,59 +196,6 @@ export const ReflektBlockRenderer = (
     [props.type, props.level]
   );
 
-  const styles = useMemo(
-    () =>
-      cond([
-        [
-          anyPass([isFlexBlockHero, isFlexBlockHeroCrowdfunding]),
-          () => css`
-            grid-template-columns: auto !important;
-            padding: 0 !important;
-          `,
-        ],
-        [
-          (block: FullBlockFragment) =>
-            anyPass([
-              (topicBlock: FullBlockFragment) =>
-                isTeaserSlotsTopic(topicBlock as BuilderTeaserSlotsBlockProps),
-              isImageSliderBlockStyle,
-              isImageSliderSlimBlockStyle,
-            ])(block),
-          () => css`
-            ${theme.breakpoints.down('md')} {
-              grid-template-columns: auto !important;
-              padding: 0 !important;
-            }
-          `,
-        ],
-        [
-          (block: FullBlockFragment) =>
-            anyPass([
-              isImageBlock,
-              isImageSliderSlimBlockStyle,
-              isRichTextBlock,
-              isTitleBlock,
-              isSubscribeBlock,
-              isCrowdfundingBlock,
-            ])(block),
-          () => css`
-            ${theme.breakpoints.up('md')} {
-              grid-template-columns:
-                max(calc(100vw - var(--breakpoint-width)) / 2, 0px)
-                repeat(12, 1fr)
-                max(calc(100vw - var(--breakpoint-width)) / 2, 0px) !important;
-              & > * {
-                grid-column: 3/13;
-                margin-left: 0;
-                margin-right: 0;
-              }
-            }
-          `,
-        ],
-      ]),
-    []
-  );
-
   const isEmbed =
     props.block.__typename === 'YouTubeVideoBlock' ||
     props.block.__typename === 'VimeoVideoBlock' ||
@@ -216,7 +221,7 @@ export const ReflektBlockRenderer = (
     return (
       <MainSpacer
         maxWidth="lg"
-        css={styles(props.block)}
+        css={pageBlockLayout(props.block)}
       >
         {defaultBlock}
       </MainSpacer>

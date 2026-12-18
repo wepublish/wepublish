@@ -11,7 +11,7 @@ import {
   BuilderPaymentMethodPickerProps,
   useWebsiteBuilder,
 } from '@wepublish/website/builder';
-import { forwardRef, useEffect } from 'react';
+import { forwardRef, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { euclidCircularB } from '../theme';
@@ -110,17 +110,23 @@ export const ReflektPaymentMethodPicker = forwardRef<
     elements: { Image },
   } = useWebsiteBuilder();
 
-  useEffect(() => {
-    if (
-      paymentMethods?.length &&
-      !paymentMethods.some(({ id }) => id === value)
-    ) {
-      onChange(paymentMethods[0].id);
-    }
-  }, [paymentMethods, onChange, value]);
+  const offeredMethods = useMemo(
+    () =>
+      paymentMethods?.filter(pm => pm.paymentProviderID !== 'no-charge') ?? [],
+    [paymentMethods]
+  );
 
-  const offeredMethods =
-    paymentMethods?.filter(pm => pm.paymentProviderID !== 'no-charge') ?? [];
+  useEffect(() => {
+    const selectableMethods =
+      offeredMethods.length ? offeredMethods : (paymentMethods ?? []);
+
+    if (
+      selectableMethods.length &&
+      !selectableMethods.some(({ id }) => id === value)
+    ) {
+      onChange(selectableMethods[0].id);
+    }
+  }, [offeredMethods, paymentMethods, onChange, value]);
 
   if (offeredMethods.length === 1) {
     const [onlyMethod] = offeredMethods;
