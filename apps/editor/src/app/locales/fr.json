@@ -3342,6 +3342,7 @@
         "email": "E-mail",
         "firstPrintIssue": "Premier numéro imprimé",
         "firstPrintIssueAfter": "après {{label}}",
+        "firstPrintIssueFromDay": "dès le {{day}}",
         "memberPlan": "Plan d’abonnement",
         "modifiedAtDate": "{{modifiedAtDate, ccc PP p}}",
         "name": "Nom",
@@ -3629,6 +3630,7 @@
       "uniqueSubscriptionHelpText": "Un utilisateur ne peut souscrire qu’un seul abonnement par plan d’abonnement unique. Le renouvellement manuel par l’utilisateur n’est pas possible. Le renouvellement automatique est possible.",
       "paidUntilInfo": "Défini automatiquement dès qu’une facture est payée. L’abonnement est payé jusqu’à cette date.",
       "firstPrintIssue": "Premier numéro imprimé",
+      "firstPrintIssueFromDay": "Dès le {{day}} – aucun numéro saisi qui paraît à cette date",
       "firstPrintIssueInfo": "«Abo-Start» : le numéro imprimé avec lequel l’abonnement commence. Choisi lors de l’abonnement sur le site (numéro actuel ou prochain). «Prochain numéro» désigne celui qui suit le dernier numéro saisi. Aucun choix : chaque numéro dès le début de l’abonnement.",
       "firstPrintIssueNext": "Prochain numéro (après {{label}})",
       "firstPrintIssueNone": "Aucun choix – chaque numéro dès le début de l’abonnement"

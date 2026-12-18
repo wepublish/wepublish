@@ -119,6 +119,13 @@ describe('SubscriptionList', () => {
         firstPrintIssue: { issue: null, after: issue('#118') },
       },
       { ...subscription, id: 'subscription-4', firstPrintIssue: null },
+      {
+        ...subscription,
+        id: 'subscription-5',
+        // a start day set ahead of every issue there is
+        firstPrintIssue: null,
+        firstPrintIssueFrom: '2027-06-01T00:00:00.000Z',
+      },
     ];
 
     it('names the issue each subscription starts with, with the print export on', async () => {
@@ -133,6 +140,9 @@ describe('SubscriptionList', () => {
       expect(
         screen.getByText('subscriptionList.overview.firstPrintIssueAfter')
       ).toBeTruthy();
+      expect(
+        screen.getAllByText('subscriptionList.overview.firstPrintIssueFromDay')
+      ).toHaveLength(1);
     });
 
     it('has no such column without the print export', async () => {
@@ -140,7 +150,7 @@ describe('SubscriptionList', () => {
       renderList();
 
       expect(await screen.findAllByTestId('deleteSubscription')).toHaveLength(
-        3
+        4
       );
       expect(
         screen.queryByText('subscriptionList.overview.firstPrintIssue')

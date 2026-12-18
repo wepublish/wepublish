@@ -171,6 +171,7 @@ const subscriptionFixture = (overrides: Partial<Loaded> = {}): Loaded => ({
   firstPrintIssueId: null,
   firstPrintIssueAfter: false,
   firstPrintIssue: null,
+  firstPrintIssueFrom: null,
   importedAt: null,
   legacy: false,
   ...overrides,
@@ -849,6 +850,35 @@ describe('SubscriptionEditView', () => {
 
       await user.clear(firstPrintIssue()!);
       await saved(user, null, false);
+    });
+
+    // a day later than every issue there is: no issue to name yet
+    it('says from which day the copies count while no issue ships on or after it, and saves no choice', async () => {
+      const { user } = renderWith({
+        firstPrintIssueFrom: '2027-06-01T00:00:00.000Z',
+      });
+
+      await loaded();
+      await waitFor(() =>
+        expect(firstPrintIssue()).toHaveAttribute(
+          'placeholder',
+          'userSubscriptionEdit.firstPrintIssueFromDay'
+        )
+      );
+
+      await saved(user, null, false);
+    });
+
+    it('says «no choice» where neither an issue nor a day is stored', async () => {
+      renderWith({});
+
+      await loaded();
+      await waitFor(() =>
+        expect(firstPrintIssue()).toHaveAttribute(
+          'placeholder',
+          'userSubscriptionEdit.firstPrintIssueNone'
+        )
+      );
     });
 
     it('names the issue it follows while the first one does not exist yet', async () => {

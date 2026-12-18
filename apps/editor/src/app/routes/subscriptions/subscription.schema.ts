@@ -69,6 +69,10 @@ export type FirstPrintIssueOption = {
   pending: boolean;
 };
 
+/** A calendar day as the API sends it, «2027-06-01T00:00:00.000Z» → «01.06.2027». */
+export const dayText = (day: string) =>
+  day.slice(0, 10).split('-').reverse().join('.');
+
 export const firstPrintIssueOption = (
   issue: { id: string; label: string; title?: string | null },
   after = false
