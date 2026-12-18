@@ -163,6 +163,7 @@ const makePrisma = () => {
       findMany: vi.fn(async (): Promise<any[]> => []),
       updateMany: vi.fn(async () => ({ count: 0 })),
     },
+    $executeRaw: vi.fn(async () => 0),
     $transaction: vi.fn(async (run: (tx: unknown) => unknown) => run(prisma)),
   };
 
@@ -1099,8 +1100,13 @@ describe('PrintIssueService', () => {
       prisma: ReturnType<typeof makePrisma>,
       run: Record<string, unknown>,
       extra: Record<string, unknown> = {}
-    ) =>
-      prisma.printIssue.findUnique.mockResolvedValue(
+    ) => {
+      // the database copies as many rows as the stored run holds
+      prisma.$executeRaw.mockResolvedValue(
+        (run['recipients'] as unknown[]).length
+      );
+
+      return prisma.printIssue.findUnique.mockResolvedValue(
         issue({
           pendingRun: run,
           pendingRunAt: computedAt,
@@ -1109,6 +1115,107 @@ describe('PrintIssueService', () => {
           ...extra,
         }) as never
       );
+    };
+
+    /** The statement that copied the rows: its SQL and its parameters. */
+    const copied = (prisma: ReturnType<typeof makePrisma>) => {
+      expect(prisma.$executeRaw).toHaveBeenCalledTimes(1);
+      const [statement] = prisma.$executeRaw.mock.calls[0] as unknown as [
+        Prisma.Sql,
+      ];
+
+      return { sql: statement.sql, values: statement.values };
+    };
+
+    it("copies the rows inside the database in one statement, within prisma's default transaction time", async () => {
+      const { service, prisma } = makeService();
+      withRun(
+        prisma,
+        storedRun(exportResult(Array.from({ length: 4200 }, (_, i) => `R${i}`)))
+      );
+
+      await service.exportRun('issue-1', by('editor-2'), computedAt);
+
+      expect(prisma.$transaction).toHaveBeenCalledWith(expect.any(Function));
+      expect(prisma.printIssueRecipient.createMany).not.toHaveBeenCalled();
+      const { sql, values } = copied(prisma);
+      expect(sql).toMatch(/INSERT INTO "print\.issue_recipients"/);
+      expect(sql).toMatch(
+        /jsonb_array_elements\(\w+\."pendingRun"->'recipients'\) WITH ORDINALITY/
+      );
+      // only the ids travel, never the rows
+      expect(values).toEqual(['del-new', 0, 'issue-1', computedAt]);
+    });
+
+    it('stores the bexio period of a row as calendar days and keeps every column', async () => {
+      const { service, prisma } = makeService();
+      withRun(prisma, storedRun(exportResult(['Bib'])));
+
+      await service.exportRun('issue-1', by('editor-1'), computedAt);
+
+      const { sql } = copied(prisma);
+      for (const column of [
+        'issueId',
+        'deliveryId',
+        'batch',
+        'position',
+        'source',
+        'reason',
+        'copies',
+        'userId',
+        'subscriptionId',
+        'periodId',
+        'bexioInvoiceId',
+        'bexioContactId',
+        'bexioPeriodFrom',
+        'bexioPeriodTo',
+        'snapshot',
+      ]) {
+        expect(sql).toContain(`"${column}"`);
+      }
+      expect(sql).toMatch(/->>'bexioPeriodFrom'\)::date/);
+      expect(sql).toMatch(/->>'bexioPeriodTo'\)::date/);
+    });
+
+    // `->>` answers NULL for a key the run does not have: a misspelt key would
+    // be stored as an empty column without any error.
+    it('fills each column from the field of the same name of a stored row', async () => {
+      const { service, prisma } = makeService();
+      const result = exportResult(['Bib']);
+      withRun(prisma, storedRun(result));
+
+      await service.exportRun('issue-1', by('editor-1'), computedAt);
+
+      const { sql } = copied(prisma);
+      const columns = [
+        ...sql.match(/INSERT INTO [^(]+\(([^)]+)\)/)![1].matchAll(/"(\w+)"/g),
+      ].map(([, column]) => column);
+      const selected = sql
+        .match(/SELECT([\s\S]+?)FROM/)![1]
+        .split(/,(?![^()]*\))/)
+        .map(expression => expression.trim());
+
+      expect(selected).toHaveLength(columns.length);
+      const fromRow = columns.filter((_, i) => selected[i].includes('item.r'));
+      expect(fromRow).toEqual(Object.keys(result.recipients[0]));
+      for (const [i, column] of columns.entries()) {
+        if (fromRow.includes(column)) {
+          expect(selected[i]).toMatch(new RegExp(`item\\.r->>?'${column}'`));
+        }
+      }
+    });
+
+    it('refuses when the database holds another run than the one checked, writing nothing', async () => {
+      const { service, prisma } = makeService();
+      withRun(prisma, storedRun(exportResult(['A', 'B'])));
+      // computed again between the check and the copy
+      prisma.$executeRaw.mockResolvedValue(0);
+
+      await expect(
+        service.exportRun('issue-1', by('editor-2'), computedAt)
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(prisma.printIssue.updateMany).not.toHaveBeenCalled();
+    });
 
     it('creates the export delivery as batch 0 and clears the run', async () => {
       const { service, prisma, exporter } = makeService();
@@ -1133,26 +1240,12 @@ describe('PrintIssueService', () => {
           filename: 'druckliste-1.27-2027-01-15.csv',
         },
       });
-      const chunks = prisma.printIssueRecipient.createMany.mock
-        .calls as unknown as [{ data: Record<string, unknown>[] }][];
-      expect(chunks).toHaveLength(3);
-      expect(chunks[0]![0].data[0]).toEqual({
-        issueId: 'issue-1',
-        deliveryId: 'del-new',
-        batch: 0,
-        position: 0,
-        source: 'wepublish',
-        reason: 'paid',
-        copies: 1,
-        userId: 'u0',
-        subscriptionId: 's0',
-        periodId: 'p0',
-        bexioInvoiceId: null,
-        bexioContactId: null,
-        bexioPeriodFrom: null,
-        bexioPeriodTo: null,
-        snapshot: row('R0'),
-      });
+      expect(copied(prisma).values).toEqual([
+        'del-new',
+        0,
+        'issue-1',
+        computedAt,
+      ]);
       expect(prisma.printIssue.updateMany).toHaveBeenCalledWith({
         where: { id: 'issue-1', pendingRunAt: computedAt },
         data: {
@@ -1161,42 +1254,6 @@ describe('PrintIssueService', () => {
           pendingRunByUserId: null,
           pendingRunByApiTokenId: null,
         },
-      });
-    });
-
-    it('stores the bexio period of a row as calendar days', async () => {
-      const { service, prisma } = makeService();
-      const result = exportResult(['Bib']);
-      withRun(
-        prisma,
-        storedRun({
-          ...result,
-          recipients: [
-            {
-              ...result.recipients[0]!,
-              source: 'bexio',
-              reason: 'external',
-              userId: null,
-              subscriptionId: null,
-              periodId: null,
-              bexioInvoiceId: 1,
-              bexioContactId: 11,
-              bexioPeriodFrom: '2026-03-15',
-              bexioPeriodTo: '2027-03-14',
-            },
-          ],
-        })
-      );
-
-      await service.exportRun('issue-1', by('editor-1'), computedAt);
-
-      const chunks = prisma.printIssueRecipient.createMany.mock
-        .calls as unknown as [{ data: Record<string, unknown>[] }][];
-      expect(chunks[0]![0].data[0]).toMatchObject({
-        bexioInvoiceId: 1,
-        bexioContactId: 11,
-        bexioPeriodFrom: new Date('2026-03-15T00:00:00.000Z'),
-        bexioPeriodTo: new Date('2027-03-14T00:00:00.000Z'),
       });
     });
 
@@ -1231,15 +1288,12 @@ describe('PrintIssueService', () => {
         }),
       });
       expect(prisma.printIssueDelivery.create).not.toHaveBeenCalled();
-      expect(prisma.printIssueRecipient.createMany).toHaveBeenCalledWith({
-        data: [
-          expect.objectContaining({
-            deliveryId: 'del-0',
-            batch: 0,
-            snapshot: row('Neu'),
-          }),
-        ],
-      });
+      expect(copied(prisma).values).toEqual([
+        'del-0',
+        0,
+        'issue-1',
+        computedAt,
+      ]);
     });
 
     it('refuses to replace a delivery that was handed over in the meantime, writing nothing', async () => {
@@ -1256,7 +1310,7 @@ describe('PrintIssueService', () => {
         service.exportRun('issue-1', by('editor-2'), computedAt)
       ).rejects.toBeInstanceOf(ConflictException);
       expect(prisma.printIssueRecipient.deleteMany).not.toHaveBeenCalled();
-      expect(prisma.printIssueRecipient.createMany).not.toHaveBeenCalled();
+      expect(prisma.$executeRaw).not.toHaveBeenCalled();
     });
 
     it('appends a Nachlieferung as the next batch', async () => {
@@ -1320,7 +1374,7 @@ describe('PrintIssueService', () => {
       await expect(
         service.exportRun('issue-1', by('editor-1'), old)
       ).rejects.toThrow(/24/);
-      expect(prisma.printIssueRecipient.createMany).not.toHaveBeenCalled();
+      expect(prisma.$executeRaw).not.toHaveBeenCalled();
     });
 
     it('refuses to export into a closed issue, writing nothing', async () => {
@@ -1338,7 +1392,7 @@ describe('PrintIssueService', () => {
         service.exportRun('issue-1', by('editor-1'), computedAt)
       ).rejects.toBeInstanceOf(BadRequestException);
       expect(prisma.printIssueDelivery.create).not.toHaveBeenCalled();
-      expect(prisma.printIssueRecipient.createMany).not.toHaveBeenCalled();
+      expect(prisma.$executeRaw).not.toHaveBeenCalled();
     });
 
     it('stores an empty Nachlieferung as nothing and just drops the run', async () => {

@@ -9,11 +9,19 @@ import { useFormStatus } from '@wepublish/form/core';
 import { useState } from 'react';
 import { z } from 'zod/v4';
 
+import { withCoEditors } from '@wepublish/editor/api';
+
 import { createCollabHub, renderEditorForm } from '../../testing';
 import { formFields } from '../form-fields';
 import { formView } from '../view/form-view';
 import { FormPage } from '../view/form-page';
 import { useEditForm } from '../view/use-form-controller';
+
+vi.mock('@wepublish/editor/api', async importActual => {
+  const actual = await importActual<typeof import('@wepublish/editor/api')>();
+
+  return { ...actual, withCoEditors: vi.fn(actual.withCoEditors) };
+});
 
 const schema = z.object({
   name: z.string().meta({ label: 'demo.name' }),
@@ -470,6 +478,46 @@ describe('collaborative forms', () => {
       expect(b.getAllByText('form.collab.editing')).not.toHaveLength(0)
     );
     expect(a.queryByText('form.collab.editing')).not.toBeInTheDocument();
+  });
+
+  it('shows the others who changed which field until someone saves', async () => {
+    const { a, b, user } = renderPair();
+
+    await loaded(a);
+    await loaded(b);
+    await user.type(field(a, 'demo.slug'), '-live');
+
+    await waitFor(() =>
+      expect(b.getAllByText('form.collab.changedBy')).not.toHaveLength(0)
+    );
+    expect(b.getByText('form.collab.unsaved')).toBeInTheDocument();
+    expect(a.queryByText('form.collab.changedBy')).not.toBeInTheDocument();
+    expect(a.queryByText('form.collab.unsaved')).not.toBeInTheDocument();
+
+    await user.click(b.getByTestId('saveButton'));
+
+    await waitFor(() =>
+      expect(b.queryByText('form.collab.changedBy')).not.toBeInTheDocument()
+    );
+    expect(b.queryByText('form.collab.unsaved')).not.toBeInTheDocument();
+  });
+
+  it('names the others who changed something when saving', async () => {
+    const { a, b, user } = renderPair();
+
+    await loaded(a);
+    await loaded(b);
+    await user.type(field(b, 'demo.name'), '!');
+    await waitFor(() => expect(field(a, 'demo.name')).toHaveValue('Konzert!'));
+    vi.mocked(withCoEditors).mockClear();
+
+    await user.click(a.getByTestId('saveButton'));
+
+    await waitFor(() => expect(stored.name).toBe('Konzert!'));
+    expect(withCoEditors).toHaveBeenCalledWith(
+      [grace.id],
+      expect.any(Function)
+    );
   });
 
   it('keeps showing a field as active while its popup is open', async () => {

@@ -1,19 +1,18 @@
 import { Breakpoint, createTheme, ThemeOptions } from '@mui/material';
 import { createBreakpoints } from '@mui/system';
 import { theme as WepTheme } from '@wepublish/ui';
-import { Roboto } from 'next/font/google';
+
+import { roboto as robotoFaces } from '../bajour-font-faces';
 
 const {
   palette: { augmentColor },
 } = createTheme();
 
-const roboto = Roboto({
-  weight: ['100', '300', '400', '500', '700', '900'],
-  style: ['italic', 'normal'],
-  subsets: ['latin'],
-  display: 'swap',
-  preload: true,
-});
+const roboto = {
+  style: {
+    fontFamily: `'${robotoFaces.family}','${robotoFaces.fallback}'`,
+  },
+};
 
 const theme = createTheme({}, WepTheme, {
   typography: {
@@ -77,16 +76,21 @@ const theme = createTheme({}, WepTheme, {
   },
   components: {
     MuiButton: {
-      styleOverrides: {
-        outlinedPrimary: {
-          borderWidth: '3px',
-          borderColor: '#FF0D63',
-          fontWeight: 'bold',
-          ':hover': {
-            backgroundColor: 'transparent',
+      variants: [
+        {
+          props: { variant: 'outlined', color: 'primary' },
+          style: {
             borderWidth: '3px',
+            borderColor: '#FF0D63',
+            fontWeight: 'bold',
+            ':hover': {
+              backgroundColor: 'transparent',
+              borderWidth: '3px',
+            },
           },
         },
+      ],
+      styleOverrides: {
         contained: {
           '@media (hover: none)': {
             ':hover': {

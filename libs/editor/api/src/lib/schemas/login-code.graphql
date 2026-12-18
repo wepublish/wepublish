@@ -11,6 +11,10 @@ fragment FullUserLoginCode on UserLoginCodeStatus {
   secondFactorAvailable
 }
 
+query LoginCodeEnabled {
+  loginCodeEnabled
+}
+
 query UserLoginCode($userId: String!) {
   userLoginCode(userId: $userId) {
     ...FullUserLoginCode
@@ -27,6 +31,5 @@ mutation ReissueUserLoginCode($userId: String!) {
       ...FullUserLoginCode
     }
     code
-    purl
   }
 }

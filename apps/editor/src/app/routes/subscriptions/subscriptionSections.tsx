@@ -195,7 +195,6 @@ export function SubscriptionInvoices() {
 
   return (
     <InvoiceListPanel
-      subscriptionId={id}
       invoices={data?.invoices.nodes}
       disabled={subscription !== null && subscription.deactivation !== null}
       onInvoicePaid={() => {

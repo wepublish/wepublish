@@ -38,7 +38,14 @@ interface PlaceholderPickerProps {
   onInsert: (token: string) => void;
   /** The selected purpose; scopes which placeholders are shown/searched. */
   context: MailTemplateContext | null;
+  /**
+   * The medium has login codes switched off: the login code and its QR code
+   * would stay empty in what is sent, so they are not offered.
+   */
+  loginCodesOff?: boolean;
 }
+
+const LOGIN_CODE_PLACEHOLDERS = new Set(['purlCode', 'purlQr']);
 
 const DATE_FORMATS = [
   {
@@ -101,9 +108,11 @@ const AMOUNT_FORMATS = [
 const describePlaceholder = (t: TFunction, placeholder: MailPlaceholder) =>
   t(`mailTemplates.placeholderDescriptions.${placeholder.key}`, {
     defaultValue: placeholder.description,
-    // The description of the login token contains a literal `{{jwt}}`; passing
-    // it as a value keeps i18next from treating it as an interpolation.
+    // The descriptions of the login token and the login code contain their own
+    // `{{…}}`; passing it as a value keeps i18next from treating it as an
+    // interpolation.
     jwt: '{{jwt}}',
+    purlCode: '{{purlCode}}',
   });
 
 /**
@@ -141,6 +150,7 @@ function GroupHeading({ title, hint }: { title: string; hint?: string }) {
 export function PlaceholderPicker({
   onInsert,
   context,
+  loginCodesOff = false,
 }: PlaceholderPickerProps) {
   const { t } = useTranslation();
   const [search, setSearch] = useState('');
@@ -150,9 +160,19 @@ export function PlaceholderPicker({
 
   // Search is scoped to the placeholders that actually resolve for the chosen
   // purpose (the always-available recipient fields + that purpose's fields).
+  const alwaysPlaceholders = useMemo(
+    () =>
+      loginCodesOff ?
+        ALWAYS_PLACEHOLDERS.filter(
+          placeholder => !LOGIN_CODE_PLACEHOLDERS.has(placeholder.key)
+        )
+      : ALWAYS_PLACEHOLDERS,
+    [loginCodesOff]
+  );
+
   const scopedPlaceholders = useMemo(
-    () => [...ALWAYS_PLACEHOLDERS, ...(selectedContext?.placeholders ?? [])],
-    [selectedContext]
+    () => [...alwaysPlaceholders, ...(selectedContext?.placeholders ?? [])],
+    [alwaysPlaceholders, selectedContext]
   );
 
   const searchResults = useMemo(() => {
@@ -376,7 +396,7 @@ export function PlaceholderPicker({
             )}
           />
           <PlaceholderGroup>
-            {renderPlaceholders(ALWAYS_PLACEHOLDERS, 'person')}
+            {renderPlaceholders(alwaysPlaceholders, 'person')}
           </PlaceholderGroup>
 
           <Box sx={{ marginTop: 2.5 }}>

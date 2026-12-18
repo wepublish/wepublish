@@ -353,6 +353,55 @@ model ApiToken {
   @@map("api-tokens.tokens")
 }
 
+// An OAuth client an admin registered for /mcp. The secret is shown once and
+// only its argon2id hash is kept.
+model McpClient {
+  id         String   @id @default(dbgenerated("uuidv7()"))
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  modifiedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  name        String
+  clientId    String    @unique
+  secretHash  String
+  // Compared exactly, without wildcards.
+  redirectUri String
+  revokedAt   DateTime? @db.Timestamptz(3)
+
+  createdById String?
+  createdBy   User?   @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@map("mcp.clients")
+}
+
+// What oidc-provider keeps for /mcp (grants, codes, tokens, interactions) plus
+// the editor's one-time handoff codes. Rows are keyed by the SHA-256 of the
+// provider's id, which for tokens is the token itself: the raw value is never
+// stored. The payload is opaque to us; the columns are what we look rows up by.
+model McpOAuthArtifact {
+  model      String
+  idHash     String
+  payload    Json
+  grantId    String?
+  accountId  String?
+  clientId   String?
+  uid        String?
+  // On a grant: HMAC over the user's password hash and 2FA secret when they
+  // agreed. A password change or 2FA reset no longer matches it.
+  stamp      String?
+  expiresAt  DateTime  @db.Timestamptz(3)
+  consumedAt DateTime? @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@id([model, idHash])
+  @@index([grantId])
+  @@index([accountId])
+  @@index([clientId])
+  @@index([uid])
+  @@index([expiresAt])
+  @@map("mcp.oauth_artifacts")
+}
+
 model Video {
   id          String   @id
   createdAt   DateTime @default(now()) @db.Timestamptz(3)
@@ -1056,6 +1105,8 @@ model Page {
   tags                    TaggedPages[]
   memberPlansSuccess      MemberPlan[]            @relation("successPage")
   memberPlansFail         MemberPlan[]            @relation("failPage")
+  giftCodeOffersSuccess   GiftCodeOffer[]         @relation("GiftCodeOfferSuccessPage")
+  giftCodeOffersFail      GiftCodeOffer[]         @relation("GiftCodeOfferFailPage")
   memberPlansConfirmation MemberPlan[]            @relation("confirmationPage")
   banners                 Banner[]
   PagesRevisionPublished  PagesRevisionPublished?
@@ -1554,6 +1605,7 @@ model User {
   savedAudienceFilters      SavedAudienceFilter[]    @relation("SavedAudienceFilterCreatedBy")
   seoChecklistItems         SeoChecklistItem[]
   apiTokens                 ApiToken[]
+  mcpClients                McpClient[]
   invoices                  Invoice[]                  @relation("InvoiceBuyer")
   boughtGiftCodes           GiftCode[]                 @relation("GiftCodeBuyer")
   redeemedGiftCodes         GiftCode[]                 @relation("GiftCodeRedeemer")
@@ -1921,6 +1973,7 @@ model MailTemplate {
 
   giftCodeOfferPurchaseMails   GiftCodeOffer[] @relation("GiftCodeOfferPurchaseMail")
   giftCodeOfferRedemptionMails GiftCodeOffer[] @relation("GiftCodeOfferRedemptionMail")
+  giftCodeOfferOrderMails      GiftCodeOffer[] @relation("GiftCodeOfferOrderMail")
 
   // Stationery a letter printed from this template is set on. Null means the
   // default layout; the medium is still the send job's choice.
@@ -3014,6 +3067,7 @@ model AuditLog {
   tokenName      String?
   sessionId      String?
   impersonatedBy String?
+  coEditors      String[] @default([])
 
   success      Boolean @default(true)
   errorMessage String?
@@ -3110,6 +3164,9 @@ enum DeliveryPreferenceOrigin {
   manual
   /// Set by confirming a suggestion; may be suggested back.
   suggestion
+  /// The person asked for this channel; final like `manual`, and a bulk
+  /// switch leaves it alone.
+  userChoice
 }
 
 /// How automated subscription mails reach this user. No row means mail.
@@ -3150,6 +3207,8 @@ model DeliveryModeBulkChange {
   userCount             Int
   changed               Int
   skippedWithoutAddress Int
+  /// People left on the channel they asked for themselves.
+  skippedUserChoice     Int @default(0)
 
   changedByUserId String?
   changedBy       User?   @relation("DeliveryModeBulkChangedBy", fields: [changedByUserId], references: [id], onDelete: SetNull)
@@ -3401,6 +3460,17 @@ model GiftCodeOffer {
   purchaseMailTemplate     MailTemplate? @relation("GiftCodeOfferPurchaseMail", fields: [purchaseMailTemplateId], references: [id], onDelete: Restrict)
   redemptionMailTemplateId String?
   redemptionMailTemplate   MailTemplate? @relation("GiftCodeOfferRedemptionMail", fields: [redemptionMailTemplateId], references: [id], onDelete: Restrict)
+  orderMailTemplateId      String?
+  orderMailTemplate        MailTemplate? @relation("GiftCodeOfferOrderMail", fields: [orderMailTemplateId], references: [id], onDelete: Restrict)
+
+  issueBeforePayment  Boolean @default(false)
+  redeemBeforePayment Boolean @default(false)
+
+  // Where the buyer lands after paying. None, the profile.
+  successPageId String?
+  successPage   Page?   @relation("GiftCodeOfferSuccessPage", fields: [successPageId], references: [id], onDelete: SetNull)
+  failPageId    String?
+  failPage      Page?   @relation("GiftCodeOfferFailPage", fields: [failPageId], references: [id], onDelete: SetNull)
 
   @@map("gift-codes.offers")
 }
@@ -3437,6 +3507,7 @@ model GiftCode {
   recipientName String?
 
   issuedAt  DateTime? @db.Timestamptz(3)
+  purchaseMailSentAt DateTime? @db.Timestamptz(3)
   expiresAt DateTime? @db.Timestamptz(3)
 
   canceledAt         DateTime?                   @db.Timestamptz(3)

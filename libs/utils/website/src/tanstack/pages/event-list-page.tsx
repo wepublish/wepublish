@@ -46,16 +46,14 @@ export const DEFAULT_EVENT_LIST_TAKE = 25;
  * on a cold load but as real booleans after a client-side navigation.
  */
 export const eventListSearchSchema = z.object({
-  page: z.coerce.number().gte(1).optional(),
+  page: z.coerce.number().gte(1).optional().catch(undefined),
   upcomingOnly: z
-    .union([z.boolean(), z.string()])
-    .transform(value =>
-      typeof value === 'boolean' ? value : JSON.parse(value.toLowerCase())
-    )
-    .pipe(z.boolean())
-    .optional(),
-  from: z.coerce.date().optional(),
-  to: z.coerce.date().optional(),
+    .union([z.boolean(), z.enum(['true', 'false'])])
+    .transform(value => value === true || value === 'true')
+    .optional()
+    .catch(undefined),
+  from: z.coerce.date().optional().catch(undefined),
+  to: z.coerce.date().optional().catch(undefined),
 });
 
 export type EventListSearch = z.infer<typeof eventListSearchSchema>;

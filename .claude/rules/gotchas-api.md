@@ -296,8 +296,18 @@ The same spacers are the page margin of every page: they are never lower than
 At 0 a letter running onto a second page started at the very edge of the sheet
 there, which Pingen holds back («Validation failed»).
 
+A body wider than the 170mm column makes Chromium shrink the **whole page** to
+fit the paper, address window included: a letter reusing a 780px mail body
+printed its address at 20.4/55.9mm instead of 22/60mm and Pingen flagged the
+placement (reflekt, 2026-12-14). `.sheet` clips (`overflow: clip`), so nothing
+can widen the page, and `.content` fits authored tables and images into the
+column. `max-width` alone does not shrink a table with a fixed width, hence
+`width: auto` on tables without a percentage width. A blanket `width: auto`
+would collapse full-width (`100%`) tables to their content.
+
 **Load-bearing:** `margin: 0` in the `@page` rule, the thead/tfoot spacer rows
-and their floor, and `CONTENT_TOP_MM - headerSpace` for the body padding.
+and their floor, `CONTENT_TOP_MM - headerSpace` for the body padding, and the
+`.sheet` clip plus the `.content` width rules.
 
 Pinned by `libs/letter/api/src/lib/letter-renderer.spec.ts`.
 
@@ -456,6 +466,16 @@ flow would still message it with that flow off. So switching a flow can move
 the sum (29 → 30 on review02, 2026-11-23); that is correct. Don't count
 elsewhere.
 
+### Login codes are on only with the feature *and* the setting
+
+`LoginCodeService.isEnabled()` is the one answer: the `login-code` feature
+(One gives it to a medium whose website has the `/code/<code>` page — only
+`apps/zwoelf` so far) and the medium's own `loginCodeEnabled` setting. Clients
+never read the setting themselves: the login page, the editor's user panel and
+the placeholder list ask the public `loginCodeEnabled` query. Templates show a
+code with `{{purlCode}}` and `{{purlQr}}`; there is no `{{purl}}` (a link is
+written as `…/code/{{purlCode}}`).
+
 ### ⚠️ A restricted session is refused everywhere unless the handler says otherwise
 
 A session from a login code (`/code/<code>`) is `restricted` until it confirmed an
@@ -476,3 +496,19 @@ email address **itself** (`Session.emailConfirmedAt`; the account's
 - The website never redeems a code or confirms an address on a plain GET: mail
   scanners open every link. Both happen from the browser, on a click or in an
   effect.
+
+---
+
+### ⚠️ Nobody grants or touches more than they hold
+
+`PermissionCeiling` (`libs/user/api`) refuses `createUser`/`updateUser` with a
+role whose permissions the caller lacks (`GRANTS_PERMISSIONS_NOT_HELD`), and
+`updateUser`, `resetPassword`, `deleteUser`, `resetUserTotp`,
+`updateUserRole`, `deleteUserRole` on an account or role holding more
+(`HOLDS_PERMISSIONS_NOT_HELD`); `createUserRole`/`updateUserRole` only with
+held permissions. Without it `CanCreateUser` makes itself admin. Only ids in
+`AllPermissions` count, so stale ids block nobody. The editor greys out roles
+it may not grant (`permissionsNotHeld`, `@wepublish/permissions`). A new
+mutation that hands out roles or changes accounts needs the same check.
+Pinned by `permission-ceiling.spec.ts` and
+`totp.resolver.permission-ceiling.spec.ts`.

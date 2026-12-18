@@ -136,17 +136,47 @@ export class InvoiceService {
     });
   }
 
-  async deleteInvoice(id: string) {
+  async deleteInvoice(id: string, cascade = false) {
     if (await this.sellsProducts(id)) {
       throw new BadRequestException(
         'Invoices that sell products cannot be deleted. Cancel them instead.'
       );
     }
 
-    return this.prisma.invoice.delete({
-      where: {
-        id,
-      },
+    const existing = await this.prisma.invoice.findUnique({
+      where: { id },
+      select: { paidAt: true, subscriptionID: true },
+    });
+
+    if (!cascade && existing?.paidAt) {
+      throw new BadRequestException(
+        'A paid invoice is billing history. Pass cascade: true to delete it together with its billing period.'
+      );
+    }
+
+    return this.prisma.$transaction(async tx => {
+      await tx.payment.deleteMany({ where: { invoiceID: id } });
+      await tx.subscriptionPeriod.deleteMany({ where: { invoiceID: id } });
+      await tx.invoiceItem.deleteMany({ where: { invoiceId: id } });
+      const invoice = await tx.invoice.delete({ where: { id } });
+
+      if (existing?.paidAt && existing.subscriptionID) {
+        const lastPaid = await tx.subscriptionPeriod.findFirst({
+          where: {
+            subscriptionId: existing.subscriptionID,
+            invoice: { paidAt: { not: null } },
+          },
+          orderBy: { endsAt: 'desc' },
+          select: { endsAt: true },
+        });
+
+        await tx.subscription.update({
+          where: { id: existing.subscriptionID },
+          data: { paidUntil: lastPaid?.endsAt ?? null },
+        });
+      }
+
+      return invoice;
     });
   }
 
@@ -247,11 +277,7 @@ export class InvoiceService {
   @PrimeDataLoader(InvoiceDataloader)
   async getUserInvoices(userId: string) {
     return this.prisma.invoice.findMany({
-      where: {
-        subscription: {
-          userID: userId,
-        },
-      },
+      where: createUserFilter({ userID: userId }),
       include: {
         items: true,
       },

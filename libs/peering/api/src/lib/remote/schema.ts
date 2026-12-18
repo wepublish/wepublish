@@ -419,6 +419,8 @@ export type AuditLog = {
   __typename?: 'AuditLog';
   action: AuditLogAction;
   actorType: AuditLogActorType;
+  /** Who edited the record along with the actor in a collaborative form since its last save, as the editor named them. */
+  coEditors: Array<Scalars['String']['output']>;
   createdAt: Scalars['DateTime']['output'];
   entity?: Maybe<Scalars['String']['output']>;
   errorMessage?: Maybe<Scalars['String']['output']>;
@@ -1175,6 +1177,13 @@ export type CreatedApiToken = {
   token: Scalars['String']['output'];
 };
 
+export type CreatedMcpClient = {
+  __typename?: 'CreatedMcpClient';
+  client: McpClient;
+  /** Shown once: only its hash is stored. */
+  clientSecret: Scalars['String']['output'];
+};
+
 export type Crowdfunding = {
   __typename?: 'Crowdfunding';
   activeGoal?: Maybe<CrowdfundingGoalWithProgress>;
@@ -1385,6 +1394,8 @@ export type DeliveryModeAudiencePreview = {
   __typename?: 'DeliveryModeAudiencePreview';
   /** How the people split by email segment. */
   segments: Array<MailSegmentCount>;
+  /** People who asked for another channel themselves; a bulk switch leaves them alone. */
+  userChoiceCount: Scalars['Int']['output'];
   /** People in the audience. */
   userCount: Scalars['Int']['output'];
   /** People without a usable postal address; they are skipped when moving to letters. */
@@ -1403,6 +1414,8 @@ export type DeliveryModeBulkChangeModel = {
   channel: MailChannel;
   createdAt: Scalars['DateTime']['output'];
   id: Scalars['String']['output'];
+  /** People left on the channel they asked for themselves. */
+  skippedUserChoice: Scalars['Int']['output'];
   skippedWithoutAddress: Scalars['Int']['output'];
   /** People the filter matched. */
   userCount: Scalars['Int']['output'];
@@ -1411,13 +1424,16 @@ export type DeliveryModeBulkChangeModel = {
 export type DeliveryModeBulkResult = {
   __typename?: 'DeliveryModeBulkResult';
   changed: Scalars['Int']['output'];
+  /** People left on the channel they asked for themselves. */
+  skippedUserChoice: Scalars['Int']['output'];
   skippedWithoutAddress: Scalars['Int']['output'];
 };
 
-/** manual: set by an admin, final until an admin changes it. suggestion: set by confirming a suggestion, may be suggested back. */
+/** manual: set by an admin, final until an admin changes it. suggestion: set by confirming a suggestion, may be suggested back. userChoice: the person asked for this channel themselves; never suggested away and left alone by a switch of a whole audience. */
 export enum DeliveryPreferenceOrigin {
   Manual = 'manual',
-  Suggestion = 'suggestion'
+  Suggestion = 'suggestion',
+  UserChoice = 'userChoice'
 }
 
 export type DeliverySuggestionConfirmAllResult = {
@@ -1946,7 +1962,7 @@ export type GiftCode = HasMemberPlanLc & {
   buyerId?: Maybe<Scalars['String']['output']>;
   canceledAt?: Maybe<Scalars['DateTime']['output']>;
   cancellationReason?: Maybe<GiftCodeCancellationReason>;
-  /** Only visible to admins and to the buyer of an issued, uncanceled code whose purchase is paid. */
+  /** Only visible to admins and to the buyer of an issued, uncanceled code whose purchase is paid, or whose offer issues codes before payment. */
   code?: Maybe<Scalars['String']['output']>;
   createdAt: Scalars['DateTime']['output'];
   /** The admin who created the code. Only visible to admins. */
@@ -1962,6 +1978,8 @@ export type GiftCode = HasMemberPlanLc & {
   offerId: Scalars['String']['output'];
   /** Whether the invoice of the purchase is paid. Null for codes created by an admin. */
   paid?: Maybe<Scalars['Boolean']['output']>;
+  /** The payment method the purchase was last paid with. Null for codes created by an admin. */
+  paymentMethod?: Maybe<PaymentMethod>;
   periodicity: PaymentPeriodicity;
   recipientName?: Maybe<Scalars['String']['output']>;
   redeemedAt?: Maybe<Scalars['DateTime']['output']>;
@@ -2002,13 +2020,20 @@ export type GiftCodeOffer = HasImage & HasMemberPlanLc & {
   autoRenew: Scalars['Boolean']['output'];
   createdAt: Scalars['DateTime']['output'];
   description?: Maybe<Scalars['RichText']['output']>;
+  failPage?: Maybe<Page>;
+  /** Page the buyer lands on when the payment failed. None, the profile. */
+  failPageId?: Maybe<Scalars['String']['output']>;
   id: Scalars['String']['output'];
   image?: Maybe<Image>;
   imageID?: Maybe<Scalars['String']['output']>;
+  /** Whether codes are issued and mailed at the order instead of once paid. */
+  issueBeforePayment: Scalars['Boolean']['output'];
   memberPlan: MemberPlan;
   memberPlanId: Scalars['String']['output'];
   modifiedAt: Scalars['DateTime']['output'];
   name: Scalars['String']['output'];
+  /** Mail template sent to the buyer at the order, before any payment. None, no mail. */
+  orderMailTemplateId?: Maybe<Scalars['String']['output']>;
   /** The payment methods configured on this offer. */
   paymentMethodIds: Array<Scalars['String']['output']>;
   /** The payment methods a buyer can use for this offer. */
@@ -2018,12 +2043,17 @@ export type GiftCodeOffer = HasImage & HasMemberPlanLc & {
   price: Scalars['Int']['output'];
   /** Mail template sent to the buyer once the code is issued. None, no mail. */
   purchaseMailTemplateId?: Maybe<Scalars['String']['output']>;
+  /** Whether codes can be redeemed before the purchase is paid. */
+  redeemBeforePayment: Scalars['Boolean']['output'];
   /** Mail template sent to the reader who redeemed a code. None, no mail. */
   redemptionMailTemplateId?: Maybe<Scalars['String']['output']>;
   redemptionWindowMonths?: Maybe<Scalars['Int']['output']>;
   /** The payment method of subscriptions that renew automatically. */
   renewalPaymentMethod?: Maybe<PaymentMethod>;
   renewalPaymentMethodId?: Maybe<Scalars['String']['output']>;
+  successPage?: Maybe<Page>;
+  /** Page the buyer lands on after paying. None, the profile. */
+  successPageId?: Maybe<Scalars['String']['output']>;
 };
 
 export type GiftCodeOfferFilter = {
@@ -2448,6 +2478,18 @@ export type ImportArticleOptions = {
   importAuthors?: InputMaybe<Scalars['Boolean']['input']>;
   importContentImages?: InputMaybe<Scalars['Boolean']['input']>;
   importTags?: InputMaybe<Scalars['Boolean']['input']>;
+};
+
+export type ImportSubscriptionPeriodInput = {
+  /** What the period cost, in cents. */
+  amount: Scalars['Int']['input'];
+  endsAt: Scalars['DateTime']['input'];
+  invoiceDescription?: InputMaybe<Scalars['String']['input']>;
+  /** Whether the invoice of the period was paid. */
+  paid: Scalars['Boolean']['input'];
+  /** When a paid period was paid; its start when left out. */
+  paidAt?: InputMaybe<Scalars['DateTime']['input']>;
+  startsAt: Scalars['DateTime']['input'];
 };
 
 export type ImportedEventFilter = {
@@ -3461,6 +3503,50 @@ export type MailchimpSyncProgressType = {
   updated: Scalars['Int']['output'];
 };
 
+export type McpAuthorizationApproval = {
+  __typename?: 'McpAuthorizationApproval';
+  /** Send the browser here; it finishes the connection at the API. */
+  redirectUrl: Scalars['String']['output'];
+};
+
+/** A client asking to connect for the signed-in user, as the consent page shows it. */
+export type McpAuthorizationRequest = {
+  __typename?: 'McpAuthorizationRequest';
+  /** Where "Deny" sends the browser. */
+  abortUrl: Scalars['String']['output'];
+  clientName: Scalars['String']['output'];
+  /** The host of this instance. */
+  instance: Scalars['String']['output'];
+  /** mcp:read, and mcp:write if asked for and allowed. */
+  scopes: Array<Scalars['String']['output']>;
+};
+
+/** An OAuth client allowed to connect to /mcp, e.g. one Open WebUI instance. */
+export type McpClient = {
+  __typename?: 'McpClient';
+  /** The OAuth client_id. */
+  clientId: Scalars['String']['output'];
+  createdAt: Scalars['DateTime']['output'];
+  id: Scalars['String']['output'];
+  name: Scalars['String']['output'];
+  /** The one redirect URI the client may use, compared exactly. */
+  redirectUri: Scalars['String']['output'];
+  /** Set once the client was revoked; its tokens stopped working then. */
+  revokedAt?: Maybe<Scalars['DateTime']['output']>;
+};
+
+/** What a client needs to connect to this instance. */
+export type McpServerInfo = {
+  __typename?: 'McpServerInfo';
+  /** Whether /mcp runs on this instance; MCP_DISABLED turns it off. */
+  enabled: Scalars['Boolean']['output'];
+  issuer?: Maybe<Scalars['String']['output']>;
+  mcpUrl?: Maybe<Scalars['String']['output']>;
+  scopes: Array<Scalars['String']['output']>;
+  /** MCP_WRITE_ENABLED is on. */
+  writeEnabled: Scalars['Boolean']['output'];
+};
+
 export type MediumAccountStats = {
   __typename?: 'MediumAccountStats';
   activeSessions: Scalars['Int']['output'];
@@ -3766,12 +3852,16 @@ export type Mutation = {
   applyMediumFeatures: Array<Scalars['String']['output']>;
   /** Approves a comment */
   approveComment: Comment;
+  /** Allows the client of this connection request to act as the signed-in user. */
+  approveMcpAuthorization: McpAuthorizationApproval;
   /** Hides the campaign from the default list. Campaigns are never deleted. */
   archiveNewsletterCampaign: NewsletterCampaign;
   /** Cancels a gift code. Refunds of paid codes happen outside We.Publish. */
   cancelGiftCode: GiftCode;
   /** Stop a running send job. Unsent recipients stay open and can be continued. */
   cancelMailSendJob: MailSendJobModel;
+  /** Cancels an unpaid gift code the current user bought, together with its order. */
+  cancelMyGiftCode: GiftCode;
   /** Cancels a subscription. */
   cancelSubscription: PublicSubscription;
   /** Cancels a pending payment method change; the subscription keeps its current payment method. */
@@ -3815,6 +3905,8 @@ export type Mutation = {
   createBlockTemplate: BlockTemplate;
   /** Sets up the challenge provider. Only possible while none is configured. */
   createChallengeProviderSetting: SettingChallengeProvider;
+  /** Signs a ticket that lets the editor join one room of the collaboration server for two minutes. */
+  createCollabTicket: Scalars['String']['output'];
   /** Creates a comment for any user */
   createComment: Comment;
   /**
@@ -3853,6 +3945,8 @@ export type Mutation = {
   createMailSendJob: MailSendJobModel;
   /** Create a new mail template */
   createMailTemplate: MailTemplateModel;
+  /** Creates an MCP client. Its secret is returned once and cannot be retrieved again. */
+  createMcpClient: CreatedMcpClient;
   /** Creates a new memberplan. */
   createMemberPlan: MemberPlan;
   /** Creates a new navigation. */
@@ -3963,7 +4057,7 @@ export type Mutation = {
   deleteGoodie: Goodie;
   /** Deletes an existing image. */
   deleteImage: Scalars['String']['output'];
-  /** Deletes an existing invoice. */
+  /** Deletes an existing invoice with its payments, billing period and items. A paid invoice is billing history and is only deleted with cascade: true, as the reset of a bulk import needs it; its subscription is then paid until the end of the last paid period left. */
   deleteInvoice: Invoice;
   /** Delete a letter layout. Refused while a mail template still prints on it. */
   deleteLetterLayout: LetterLayoutModel;
@@ -4146,6 +4240,8 @@ export type Mutation = {
   revokeActiveSession: Scalars['Boolean']['output'];
   /** Revokes one of your api tokens, or anyone's with CAN_REVOKE_ALL_API_TOKENS. The token stops working immediately. */
   revokeApiToken: ApiToken;
+  /** Revokes an MCP client; all its connections end at once. */
+  revokeMcpClient: McpClient;
   /** Revokes all personal login links of a user. */
   revokeUserLoginCode: Scalars['Boolean']['output'];
   /** Runs today's periodic job again now, also when it already ran tonight. For load tests: only on review, development and local instances. Answers once the run has started; it goes on in the background. Refused while a run is going on. */
@@ -4160,7 +4256,7 @@ export type Mutation = {
   sendTestMailTemplate?: Maybe<Scalars['Boolean']['output']>;
   /** This mutation sends a login link to the email if the user exists. Method will always return email address */
   sendWebsiteLogin: Scalars['String']['output'];
-  /** Switch everyone in an audience; letters skip people without a usable address */
+  /** Switch everyone in an audience; people who asked for another channel themselves are skipped, and letters skip people without a usable address */
   setDeliveryModeForAudience: DeliveryModeBulkResult;
   /** Stores which customer of a payment provider each user is (for bexio the contact id), replacing the user's previous one of that provider; up to 500 users per call. Users that do not exist are skipped. Returns how many users were updated. */
   setPaymentProviderCustomers: Scalars['Int']['output'];
@@ -4346,6 +4442,11 @@ export type MutationApproveCommentArgs = {
 };
 
 
+export type MutationApproveMcpAuthorizationArgs = {
+  id: Scalars['String']['input'];
+};
+
+
 export type MutationArchiveNewsletterCampaignArgs = {
   id: Scalars['String']['input'];
 };
@@ -4357,6 +4458,11 @@ export type MutationCancelGiftCodeArgs = {
 
 
 export type MutationCancelMailSendJobArgs = {
+  id: Scalars['String']['input'];
+};
+
+
+export type MutationCancelMyGiftCodeArgs = {
   id: Scalars['String']['input'];
 };
 
@@ -4532,6 +4638,11 @@ export type MutationCreateChallengeProviderSettingArgs = {
 };
 
 
+export type MutationCreateCollabTicketArgs = {
+  room: Scalars['String']['input'];
+};
+
+
 export type MutationCreateCommentArgs = {
   itemID: Scalars['String']['input'];
   itemType: CommentItemType;
@@ -4592,16 +4703,21 @@ export type MutationCreateGiftCodeOfferArgs = {
   allowDiscountCodes?: InputMaybe<Scalars['Boolean']['input']>;
   autoRenew?: InputMaybe<Scalars['Boolean']['input']>;
   description?: InputMaybe<Scalars['RichText']['input']>;
+  failPageId?: InputMaybe<Scalars['String']['input']>;
   imageID?: InputMaybe<Scalars['String']['input']>;
+  issueBeforePayment?: InputMaybe<Scalars['Boolean']['input']>;
   memberPlanId: Scalars['String']['input'];
   name: Scalars['String']['input'];
+  orderMailTemplateId?: InputMaybe<Scalars['String']['input']>;
   paymentMethodIds: Array<Scalars['String']['input']>;
   periodicity: PaymentPeriodicity;
   price: Scalars['Int']['input'];
   purchaseMailTemplateId?: InputMaybe<Scalars['String']['input']>;
+  redeemBeforePayment?: InputMaybe<Scalars['Boolean']['input']>;
   redemptionMailTemplateId?: InputMaybe<Scalars['String']['input']>;
   redemptionWindowMonths?: InputMaybe<Scalars['Int']['input']>;
   renewalPaymentMethodId?: InputMaybe<Scalars['String']['input']>;
+  successPageId?: InputMaybe<Scalars['String']['input']>;
 };
 
 
@@ -4684,6 +4800,12 @@ export type MutationCreateMailSendJobArgs = {
 
 export type MutationCreateMailTemplateArgs = {
   input: MailTemplateInput;
+};
+
+
+export type MutationCreateMcpClientArgs = {
+  name: Scalars['String']['input'];
+  redirectUri: Scalars['String']['input'];
 };
 
 
@@ -5153,6 +5275,7 @@ export type MutationDeleteImageArgs = {
 
 
 export type MutationDeleteInvoiceArgs = {
+  cascade?: InputMaybe<Scalars['Boolean']['input']>;
   id: Scalars['String']['input'];
 };
 
@@ -5408,6 +5531,7 @@ export type MutationImportPeerArticleArgs = {
 
 export type MutationImportSubscriptionArgs = {
   autoRenew: Scalars['Boolean']['input'];
+  deactivationReason?: InputMaybe<SubscriptionDeactivationReason>;
   extendable: Scalars['Boolean']['input'];
   firstPrintIssueAfter?: InputMaybe<Scalars['Boolean']['input']>;
   firstPrintIssueId?: InputMaybe<Scalars['String']['input']>;
@@ -5416,6 +5540,7 @@ export type MutationImportSubscriptionArgs = {
   paidUntil?: InputMaybe<Scalars['DateTime']['input']>;
   paymentMethodID: Scalars['String']['input'];
   paymentPeriodicity: PaymentPeriodicity;
+  periods?: InputMaybe<Array<ImportSubscriptionPeriodInput>>;
   properties: Array<PropertyInput>;
   skipMail?: InputMaybe<Scalars['Boolean']['input']>;
   startsAt: Scalars['DateTime']['input'];
@@ -5604,6 +5729,11 @@ export type MutationRevokeApiTokenArgs = {
 };
 
 
+export type MutationRevokeMcpClientArgs = {
+  id: Scalars['String']['input'];
+};
+
+
 export type MutationRevokeUserLoginCodeArgs = {
   userId: Scalars['String']['input'];
 };
@@ -5657,6 +5787,7 @@ export type MutationSetSubscriptionFlowActiveArgs = {
 export type MutationSetUserDeliveryModeArgs = {
   channel: MailChannel;
   reason?: InputMaybe<Scalars['String']['input']>;
+  userChoice?: InputMaybe<Scalars['Boolean']['input']>;
   userId: Scalars['String']['input'];
 };
 
@@ -5888,17 +6019,22 @@ export type MutationUpdateGiftCodeOfferArgs = {
   allowDiscountCodes?: InputMaybe<Scalars['Boolean']['input']>;
   autoRenew?: InputMaybe<Scalars['Boolean']['input']>;
   description?: InputMaybe<Scalars['RichText']['input']>;
+  failPageId?: InputMaybe<Scalars['String']['input']>;
   id: Scalars['String']['input'];
   imageID?: InputMaybe<Scalars['String']['input']>;
+  issueBeforePayment?: InputMaybe<Scalars['Boolean']['input']>;
   memberPlanId?: InputMaybe<Scalars['String']['input']>;
   name?: InputMaybe<Scalars['String']['input']>;
+  orderMailTemplateId?: InputMaybe<Scalars['String']['input']>;
   paymentMethodIds?: InputMaybe<Array<Scalars['String']['input']>>;
   periodicity?: InputMaybe<PaymentPeriodicity>;
   price?: InputMaybe<Scalars['Int']['input']>;
   purchaseMailTemplateId?: InputMaybe<Scalars['String']['input']>;
+  redeemBeforePayment?: InputMaybe<Scalars['Boolean']['input']>;
   redemptionMailTemplateId?: InputMaybe<Scalars['String']['input']>;
   redemptionWindowMonths?: InputMaybe<Scalars['Int']['input']>;
   renewalPaymentMethodId?: InputMaybe<Scalars['String']['input']>;
+  successPageId?: InputMaybe<Scalars['String']['input']>;
 };
 
 
@@ -8055,6 +8191,8 @@ export type Query = {
   checkInvoiceStatus: Invoice;
   /** Checks whether a given email requires a TOTP code for login. Always returns true to prevent user enumeration. */
   checkLoginOtp: Scalars['Boolean']['output'];
+  /** The key that encrypts what the editors in one room of the collaboration server send each other, so the server cannot read or change it. */
+  collabRoomKey: Scalars['String']['output'];
   /** Returns a comment by id. */
   comment: Comment;
   /** Returns a paginated list of comments based on the filters given. */
@@ -8193,6 +8331,8 @@ export type Query = {
   letterProviderSetting: SettingLetterProvider;
   /** Returns all letter provider settings. */
   letterProviderSettings: Array<SettingLetterProvider>;
+  /** Whether personal login codes are on for this medium: it has the feature and switched them on in its settings. */
+  loginCodeEnabled: Scalars['Boolean']['output'];
   /** Paginated list of sent mails */
   mailLogs: PaginatedMailLog;
   /** Returns a single mail provider setting by id. */
@@ -8233,6 +8373,11 @@ export type Query = {
   mailchimpSyncErrors: MailchimpSyncErrorList;
   /** Returns the current sync progress for a config. */
   mailchimpSyncProgress?: Maybe<MailchimpSyncProgressType>;
+  /** The connection request the consent page shows; null once it expired. */
+  mcpAuthorizationRequest?: Maybe<McpAuthorizationRequest>;
+  /** All MCP clients, newest first. */
+  mcpClients: Array<McpClient>;
+  mcpServerInfo: McpServerInfo;
   /** This query returns the user. */
   me?: Maybe<SensitiveDataUser>;
   mediumAuditLogs: MediumAuditLogPage;
@@ -8640,6 +8785,11 @@ export type QueryCheckLoginOtpArgs = {
 };
 
 
+export type QueryCollabRoomKeyArgs = {
+  room: Scalars['String']['input'];
+};
+
+
 export type QueryCommentArgs = {
   id: Scalars['String']['input'];
 };
@@ -9011,6 +9161,11 @@ export type QueryMailchimpSyncErrorsArgs = {
 
 export type QueryMailchimpSyncProgressArgs = {
   configId: Scalars['String']['input'];
+};
+
+
+export type QueryMcpAuthorizationRequestArgs = {
+  id: Scalars['String']['input'];
 };
 
 
@@ -11011,7 +11166,6 @@ export type UserFilter = {
 export type UserLoginCodeIssue = {
   __typename?: 'UserLoginCodeIssue';
   code: Scalars['String']['output'];
-  purl: Scalars['String']['output'];
   status: UserLoginCodeStatus;
 };
 
@@ -11179,12 +11333,17 @@ export type WebsiteImpersonation = {
 
 export type WebsiteRemoteFont = {
   __typename?: 'WebsiteRemoteFont';
+  document?: Maybe<Document>;
+  /** The uploaded font file; without one it is a Google font. */
+  documentId?: Maybe<Scalars['String']['output']>;
   name: Scalars['String']['output'];
   style: Array<FontStyle>;
   weight: Array<FontWeight>;
 };
 
 export type WebsiteRemoteFontInput = {
+  /** The uploaded font file; without one it is a Google font. */
+  documentId?: InputMaybe<Scalars['String']['input']>;
   name: Scalars['String']['input'];
   style: Array<FontStyle>;
   weight: Array<FontWeight>;

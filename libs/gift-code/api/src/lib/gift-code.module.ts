@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { MemberPlanModule } from '@wepublish/member-plan/api';
 import { MemberContextModule } from '@wepublish/membership/api';
 import { PrismaModule } from '@wepublish/nest-modules';
+import { PageModule } from '@wepublish/page/api';
 import {
   PaymentMethodModule,
   PaymentsModule,
@@ -29,6 +30,7 @@ import { GiftCodeService } from './gift-code.service';
     PaymentMethodModule,
     SellableModule,
     MemberPlanModule,
+    PageModule,
     MemberContextModule,
     UserModule,
     PublicContentInvalidatorModule,

@@ -1320,6 +1320,7 @@ export const Subscribe = <T extends Exclude<BuilderUserFormFields, 'flair'>>({
                 loading ||
                 selectedPlanUnavailable
               }
+              loading={loading}
               type="submit"
               onClick={e => {
                 if (hasOpenInvoices || alreadyHasSubscription) {

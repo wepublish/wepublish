@@ -64,6 +64,20 @@ describe('MailSendRecipientService', () => {
       ).toBe(14);
     });
 
+    it('narrows the people further when asked to', async () => {
+      const prisma = { user: { count: vi.fn(async () => 2) } };
+      const also = { deliveryPreference: { is: { channel: 'letter' } } };
+
+      await makeService(prisma).countUsers(
+        { base: MailRecipientBase.allUsers },
+        also as any
+      );
+
+      expect(
+        (prisma.user.count as Mock).mock.calls[0][0].where.AND
+      ).toContainEqual(also);
+    });
+
     it('counts distinct owners for a subscription audience', async () => {
       // Someone with two matching subscriptions is two mails but one person.
       const prisma = { user: { count: vi.fn(async () => 6) } };
@@ -432,6 +446,51 @@ describe('MailSendRecipientService', () => {
         )
       ).toBe(2);
       expect(prisma.subscription.count).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('countWithoutAddress, narrowed further', () => {
+    it.each([
+      [MailRecipientBase.allUsers, MailChannel.letter],
+      [MailRecipientBase.allUsers, MailChannel.mail],
+      [MailRecipientBase.noActiveSubscription, MailChannel.mail],
+    ])(
+      'narrows the people of %s over %s when asked to',
+      async (base, channel) => {
+        const prisma = { user: { count: vi.fn(async () => 1) } };
+        const also = {
+          NOT: { deliveryPreference: { is: { channel: 'mail' } } },
+        };
+
+        await makeService(prisma).countWithoutAddress(
+          { base },
+          channel,
+          also as any
+        );
+
+        expect(
+          (prisma.user.count as Mock).mock.calls[0][0].where.AND
+        ).toContainEqual(also);
+      }
+    );
+
+    it.each([
+      MailRecipientBase.hasSubscription,
+      MailRecipientBase.endedSubscription,
+    ])('narrows the owners of %s when asked to', async base => {
+      const prisma = { subscription: { count: vi.fn(async () => 1) } };
+      const also = { NOT: { deliveryPreference: { is: { channel: 'mail' } } } };
+
+      await makeService(prisma).countWithoutAddress(
+        { base },
+        MailChannel.mail,
+        also as any
+      );
+
+      expect(
+        (prisma.subscription.count as Mock).mock.calls[0][0].where.AND[1].user
+          .AND
+      ).toContainEqual(also);
     });
   });
 

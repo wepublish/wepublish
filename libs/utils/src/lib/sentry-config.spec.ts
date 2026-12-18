@@ -48,6 +48,13 @@ describe('server tracing', () => {
   });
 });
 
+describe('server errors', () => {
+  it('is left alone, so a website keeps the errors of its own /mcp page', () => {
+    expect(getServerConfig()).not.toHaveProperty('beforeSend');
+    expect(sample({ name: 'GET /mcp' })).toBe(1);
+  });
+});
+
 describe('browser deny urls', () => {
   const isDenied = (url: string) =>
     getBrowserDenyUrls().some(pattern => pattern.test(url));

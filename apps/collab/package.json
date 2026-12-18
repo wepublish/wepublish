@@ -8,11 +8,11 @@
     "@nestjs/platform-ws": "catalog:",
     "@nestjs/websockets": "catalog:",
     "@sentry/nestjs": "catalog:",
+    "@sentry/node-native": "catalog:",
     "@sentry/profiling-node": "catalog:",
+    "jose": "catalog:",
     "lib0": "catalog:",
     "rxjs": "catalog:",
-    "tslib": "catalog:",
-    "y-protocols": "catalog:",
-    "yjs": "catalog:"
+    "tslib": "catalog:"
   }
 }

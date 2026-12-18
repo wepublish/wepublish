@@ -28,6 +28,7 @@ import { CommentModule } from '@wepublish/comments/api';
 import { ConsentModule } from '@wepublish/consent/api';
 import { CrowdfundingModule } from '@wepublish/crowdfunding/api';
 import { ApiTokenModule } from '@wepublish/api-token/api';
+import { isMcpEnabled, McpClientModule, McpModule } from '@wepublish/mcp/api';
 import { NewsletterModule } from '@wepublish/newsletter/api';
 import { DocumentModule } from '@wepublish/document/api';
 import { DragonflyModule } from '@wepublish/dragonfly/api';
@@ -322,6 +323,7 @@ import { API_SHARED_NAMESPACES } from './shared-namespaces';
     ChangelogModule,
     ConsentModule,
     ApiTokenModule,
+    McpClientModule,
     NewsletterModule,
     DocumentModule,
     VideoModule,
@@ -371,6 +373,8 @@ import { API_SHARED_NAMESPACES } from './shared-namespaces';
     ScheduleModule.forRoot(),
     ResilienceModule.forRoot(),
     ConfigModule.forRoot(),
+    // read after ConfigModule.forRoot has loaded .env
+    ...(isMcpEnabled(process.env) ? [McpModule] : []),
     HealthModule,
     SystemInfoModule,
     HotAndTrendingModule.registerAsync({

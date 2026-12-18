@@ -3,4 +3,4 @@ User-agent: *
 Allow: /
 
 
-Sitemap: https://mediamakerscamp.ch/api/sitemap
+Sitemap: https://mediamakerscamp.ch/sitemap.xml

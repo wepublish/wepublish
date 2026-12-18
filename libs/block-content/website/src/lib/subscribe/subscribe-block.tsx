@@ -228,6 +228,10 @@ export const SubscribeBlock = ({
           hideRepeatGoodieOnUpgrade={hideRepeatGoodieOnUpgrade}
           subscriptionToUpgrade={subscriptionToUpgrade}
           upgradeInfo={upgradeInfo}
+          giftCodeRedemptionUrl={
+            showGiftCodeRedemption ? giftCodeRedemptionPage?.url : null
+          }
+          giftCodeRedemptionText={giftCodeRedemptionLinkText}
           onSelect={handleOnSelect}
           onUpgrade={async formData => {
             const selectedMemberplan = memberPlans.find(

@@ -9,11 +9,12 @@ import {
 export type GiftCodeRedeemContainerProps = Pick<
   BuilderGiftCodeRedeemProps,
   'fields' | 'schema' | 'className'
->;
+> & { onRedeemed?: () => void };
 
-export const GiftCodeRedeemContainer = (
-  props: GiftCodeRedeemContainerProps
-) => {
+export const GiftCodeRedeemContainer = ({
+  onRedeemed,
+  ...props
+}: GiftCodeRedeemContainerProps) => {
   const { GiftCodeRedeem } = useWebsiteBuilder();
   const {
     register: [register],
@@ -27,6 +28,8 @@ export const GiftCodeRedeemContainer = (
     if (error) {
       throw error;
     }
+
+    onRedeemed?.();
   };
 
   return (

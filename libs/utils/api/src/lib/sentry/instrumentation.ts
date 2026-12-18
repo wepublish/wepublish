@@ -2,14 +2,11 @@ import * as Sentry from '@sentry/nestjs';
 import { eventLoopBlockIntegration } from '@sentry/node-native';
 import { nodeProfilingIntegration } from '@sentry/profiling-node';
 
-import {
-  getServerConfig,
-  setCommonTags,
-  withoutKeySpans,
-} from '@wepublish/utils';
+import { setCommonTags, withoutKeySpans } from '@wepublish/utils';
+import { getApiConfig } from './api-config';
 
 Sentry.init({
-  ...getServerConfig(),
+  ...getApiConfig(),
   integrations: defaults => [
     ...withoutKeySpans(defaults),
     nodeProfilingIntegration(),

@@ -1,9 +1,10 @@
-import { NextWepublishLink } from '@wepublish/utils/website/link';
+import { WepublishLink } from '@wepublish/utils/website/tanstack';
 import { WebsiteTenantConfig } from '@wepublish/website/builder';
 import { format } from 'date-fns';
 import { de } from 'date-fns/locale';
 
 import { BajourArticleDateWithShare } from './bajour-article-date-with-share';
+import { BajourFontFaces } from './bajour-font-faces';
 import { BajourTitleBlock } from './components/bajour-title-block';
 import { BriefingType } from './components/briefing/is-briefing';
 import { BajourBanner } from './components/website-builder-overwrites/banner/bajour-banner';
@@ -30,7 +31,7 @@ export const bajourTenant: WebsiteTenantConfig = {
   createTheme: () => theme,
   builder: {
     meta: { siteTitle: 'Bajour' },
-    elements: { Link: NextWepublishLink },
+    elements: { Link: WepublishLink },
     date: { format: dateFormatter },
     blocks: {
       Renderer: BajourBlockRenderer,
@@ -63,4 +64,5 @@ export const bajourTenant: WebsiteTenantConfig = {
   ],
   translations: { lng: 'de' },
   dateLocale: de,
+  GlobalStyles: BajourFontFaces,
 };
