@@ -805,16 +805,77 @@ describe('SubscriptionService', () => {
       expect(prisma.subscription.updateMany).not.toHaveBeenCalled();
     });
 
-    it.each([-1, 1.5])('refuses the monthly amount %s', async monthlyAmount => {
+    // a yearly price is no whole number of cents a month (59.00 is 491.67)
+    it('takes a monthly amount with a fraction', async () => {
       const prisma = makePrisma();
 
       await expect(
         makeService(prisma).updateDeactivatedSubscriptionTerms({
           subscriptionId: 'sub-1',
-          monthlyAmount,
+          monthlyAmount: 5900 / 12,
         })
-      ).rejects.toThrow(BadRequestException);
-      expect(prisma.subscription.updateMany).not.toHaveBeenCalled();
+      ).resolves.toBe(true);
+      expect(prisma.subscription.updateMany).toHaveBeenCalledWith({
+        where: { id: 'sub-1', deactivation: { isNot: null } },
+        data: { monthlyAmount: 5900 / 12 },
+      });
+    });
+
+    it.each([-1, NaN, Infinity])(
+      'refuses the monthly amount %s',
+      async monthlyAmount => {
+        const prisma = makePrisma();
+
+        await expect(
+          makeService(prisma).updateDeactivatedSubscriptionTerms({
+            subscriptionId: 'sub-1',
+            monthlyAmount,
+          })
+        ).rejects.toThrow(BadRequestException);
+        expect(prisma.subscription.updateMany).not.toHaveBeenCalled();
+      }
+    );
+  });
+
+  describe('exporting subscriptions as CSV', () => {
+    const subscriptions = [
+      { id: 'sub-1', user: { id: 'user-1' }, invoices: [], deactivation: null },
+      { id: 'sub-2', user: { id: 'user-2' }, invoices: [], deactivation: null },
+    ];
+    const prisma = {
+      subscription: { findMany: vi.fn(async () => subscriptions) },
+    };
+    const exportWith = (csvColumns?: SubscriptionCsvColumn[]) =>
+      makeService(
+        prisma,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        csvColumns
+      ).getSubscriptionsAsCSV({});
+
+    it('adds the columns of another library, one value per subscription', async () => {
+      const values = vi.fn(async () => ['6.26', '']);
+      const [header, first, second] = (
+        await exportWith([{ header: 'firstPrintIssue', values }])
+      )
+        .trim()
+        .split(/\r?\n/);
+
+      expect(values).toHaveBeenCalledWith(subscriptions);
+      expect(header.endsWith(',legacy,firstPrintIssue')).toBe(true);
+      expect(first.endsWith(',"6.26"')).toBe(true);
+      expect(second.endsWith(',""')).toBe(true);
+    });
+
+    it('leaves out a column that declines', async () => {
+      const csv = await exportWith([
+        { header: 'firstPrintIssue', values: async () => null },
+      ]);
+
+      expect(csv).not.toContain('firstPrintIssue');
+      expect(csv).toBe(await exportWith());
     });
   });
 });
