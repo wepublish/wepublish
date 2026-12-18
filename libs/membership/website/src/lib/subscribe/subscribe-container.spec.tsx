@@ -273,7 +273,7 @@ describe('SubscribeContainer', () => {
       mockOperation(SubscribeDocument, {
         variables: {
           ...subscribeVariables,
-          successURL: redirectUrl('/abo/danke?wepConversion=subscription'),
+          successURL: redirectUrl('/abo/danke'),
           failureURL: redirectUrl('/abo/fehler'),
         },
         data: {
@@ -288,9 +288,7 @@ describe('SubscribeContainer', () => {
     expect(await screen.findByText('logged in')).toBeInTheDocument();
     expect(setToken).toHaveBeenCalledTimes(1);
     await waitFor(() =>
-      expect(window.location.href).toBe(
-        redirectUrl('/abo/danke?wepConversion=subscription')
-      )
+      expect(window.location.href).toBe(redirectUrl('/abo/danke'))
     );
   });
 
@@ -326,7 +324,7 @@ describe('SubscribeContainer', () => {
           variables: {
             ...subscribeVariables,
             deactivateSubscriptionId: subscription.id,
-            successURL: redirectUrl('/abo/danke?wepConversion=subscription'),
+            successURL: redirectUrl('/abo/danke'),
             failureURL: redirectUrl('/abo/fehler'),
           },
           errors: [{ message: 'Card declined' }],
@@ -357,7 +355,7 @@ describe('SubscribeContainer', () => {
           variables: {
             ...subscribeVariables,
             deactivateSubscriptionId: subscription.id,
-            successURL: redirectUrl('/abo/danke?wepConversion=subscription'),
+            successURL: redirectUrl('/abo/danke'),
             failureURL: redirectUrl('/abo/fehler'),
           },
           errors: [
@@ -401,7 +399,7 @@ describe('SubscribeContainer', () => {
           variables: {
             ...subscribeVariables,
             deactivateSubscriptionId: subscription.id,
-            successURL: redirectUrl('/abo/danke?wepConversion=subscription'),
+            successURL: redirectUrl('/abo/danke'),
             failureURL: redirectUrl('/abo/fehler'),
           },
           errors: [

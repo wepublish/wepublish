@@ -5,6 +5,7 @@ import { useForm, type FieldValues } from 'react-hook-form';
 import * as Y from 'yjs';
 import { z } from 'zod/v4';
 
+import { CHANGED_BY, CONTRIBUTORS } from './attribution';
 import type { LeafRegistry } from './collab-context';
 import { bindDraft } from './draft-binding';
 import { decodeDraft } from './draft-codec';
@@ -166,6 +167,22 @@ describe('bindDraft', () => {
     act(() => a.binding.saved(submitted));
 
     expect(decodeDraft(a.draft.get('title') ?? '')).toBe('Newer');
+  });
+
+  it('forgets who changed what once saved, for every peer', () => {
+    const a = setup();
+    const b = setup();
+
+    link(a.doc, b.doc);
+    act(() => {
+      a.doc.getMap(CHANGED_BY).set('title', 'u2');
+      a.doc.getMap(CONTRIBUTORS).set('u2', 'Grace Hopper');
+    });
+
+    act(() => a.binding.saved(a.form.getValues()));
+
+    expect(b.doc.getMap(CHANGED_BY).size).toBe(0);
+    expect(b.doc.getMap(CONTRIBUTORS).size).toBe(0);
   });
 
   it('keeps what is typed while a peer save is being refetched', async () => {

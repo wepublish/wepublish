@@ -238,6 +238,7 @@
         "libs/image/website/**/*",
         "libs/kv-ttl-cache/api/**/*",
         "libs/mail/api/**/*",
+        "libs/mcp/api/**/*",
         "libs/media/api/**/*",
         "libs/media-transform-guard/api/**/*",
         "libs/member-plan/api/**/*",

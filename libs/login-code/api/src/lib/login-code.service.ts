@@ -6,6 +6,7 @@ import {
   PurlOrigin,
   PurlProvider,
 } from '@wepublish/mail/api';
+import { FeaturesService } from '@wepublish/features/api';
 import { grantsOnlyReaderAccess } from '@wepublish/permissions';
 import { addPredefinedPermissions } from '@wepublish/permissions/api';
 import { SecretCrypto, SettingName } from '@wepublish/settings/api';
@@ -33,6 +34,8 @@ const DEFAULT_MAX_USES = 5;
 const DEFAULT_VALID_DAYS = 90;
 const MIN_REMAINING_DAYS_FOR_REUSE = 14;
 const REVOKED_FOR_STAFF = 'system:staff-role';
+/** Shown as `ABCDE-FGHJK`, like the sample of `@wepublish/mail/api`. */
+const SAMPLE_LOGIN_CODE = 'ABCDEFGHJK';
 
 type RoleWithPermissions = { id: string; permissionIDs: string[] };
 
@@ -53,7 +56,8 @@ export class LoginCodeService implements PurlProvider {
 
   constructor(
     private prisma: PrismaClient,
-    @Inject(LOGIN_CODE_MODULE_OPTIONS) private options: LoginCodeModuleOptions
+    @Inject(LOGIN_CODE_MODULE_OPTIONS) private options: LoginCodeModuleOptions,
+    private features: FeaturesService
   ) {
     this.hmacKey = deriveLoginCodeKey(process.env['APP_SECRET_KEY'] ?? '');
   }
@@ -65,8 +69,16 @@ export class LoginCodeService implements PurlProvider {
     return Number.isFinite(value) && value > 0 ? value : fallback;
   }
 
-  /** Login codes are opt-in: each medium switches them on in the settings. */
+  /**
+   * Login codes are opt-in twice over: One gives a medium the feature, once
+   * its website can answer a code; the medium then switches them on in its
+   * settings.
+   */
   async isEnabled() {
+    if (!(await this.features.isEnabled('login-code'))) {
+      return false;
+    }
+
     const setting = await this.prisma.setting.findUnique({
       where: { name: SettingName.LOGIN_CODE_ENABLED },
     });
@@ -184,13 +196,22 @@ export class LoginCodeService implements PurlProvider {
       throw error;
     }
 
-    const purl = buildPurl(this.options.websiteURL, canonical);
+    return this.purlData(canonical);
+  }
 
+  private purlData(canonical: string): PurlData {
     return {
-      purl,
       purlCode: formatLoginCode(canonical),
-      purlQr: renderQrSvg(purl),
+      purlQr: renderQrSvg(buildPurl(this.options.websiteURL, canonical)),
     };
+  }
+
+  async samplePurl(): Promise<PurlData> {
+    if (!(await this.isEnabled())) {
+      return EMPTY_PURL_DATA;
+    }
+
+    return this.purlData(SAMPLE_LOGIN_CODE);
   }
 
   async verify(rawCode: string) {
@@ -264,7 +285,6 @@ export class LoginCodeService implements PurlProvider {
     return {
       status: record,
       code: formatLoginCode(canonical),
-      purl: buildPurl(this.options.websiteURL, canonical),
     };
   }
 }

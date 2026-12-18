@@ -3,4 +3,4 @@ User-agent: *
 Allow: /
 
 
-Sitemap: https://babanews.ch/api/sitemap
+Sitemap: https://babanews.ch/sitemap.xml

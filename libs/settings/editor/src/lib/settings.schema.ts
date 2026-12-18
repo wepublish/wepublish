@@ -96,6 +96,7 @@ const settingsFields = z.object({
   [SettingName.ResetPasswordJwtExpiresMin]: z.int().min(10).max(10080).meta({
     label: 'settingList.passwordToken',
     description: 'settingList.info.passwordToken',
+    secret: false,
   }),
   [SettingName.LoginCodeEnabled]: z.boolean().meta({
     label: 'settingList.loginCodeEnabled',

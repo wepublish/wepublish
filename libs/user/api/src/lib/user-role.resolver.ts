@@ -27,12 +27,15 @@ import { UserRoleDataloader } from './user-role.dataloader';
 import { Permission, Permissions } from '@wepublish/permissions/api';
 import { NotFoundException } from '@nestjs/common';
 import { UserRole as PUserRole } from '@prisma/client';
+import { AuthSession, CurrentUser } from '@wepublish/authentication/api';
+import { PermissionCeiling } from './permission-ceiling';
 
 @Resolver(() => UserRole)
 export class UserRoleResolver {
   constructor(
     private service: UserRoleService,
-    private dataloader: UserRoleDataloader
+    private dataloader: UserRoleDataloader,
+    private ceiling: PermissionCeiling
   ) {}
 
   @Permissions(CanGetUserRoles, CanGetUserRole)
@@ -57,7 +60,12 @@ export class UserRoleResolver {
 
   @Permissions(CanCreateUserRole)
   @Mutation(returns => UserRole, { description: `Creates a new userrole.` })
-  public createUserRole(@Args() userrole: CreateUserRoleInput) {
+  public async createUserRole(
+    @Args() userrole: CreateUserRoleInput,
+    @CurrentUser() session: AuthSession
+  ) {
+    this.ceiling.assertMayGrantPermissions(session, userrole.permissionIDs);
+
     return this.service.createUserRole(userrole);
   }
 
@@ -65,7 +73,13 @@ export class UserRoleResolver {
   @Mutation(returns => UserRole, {
     description: `Updates an existing userrole.`,
   })
-  public updateUserRole(@Args() userrole: UpdateUserRoleInput) {
+  public async updateUserRole(
+    @Args() userrole: UpdateUserRoleInput,
+    @CurrentUser() session: AuthSession
+  ) {
+    await this.ceiling.assertOutranksRole(session, userrole.id);
+    this.ceiling.assertMayGrantPermissions(session, userrole.permissionIDs);
+
     return this.service.updateUserRole(userrole);
   }
 
@@ -73,7 +87,12 @@ export class UserRoleResolver {
   @Mutation(returns => UserRole, {
     description: `Deletes an existing userrole.`,
   })
-  public deleteUserRole(@Args('id') id: string) {
+  public async deleteUserRole(
+    @Args('id') id: string,
+    @CurrentUser() session: AuthSession
+  ) {
+    await this.ceiling.assertOutranksRole(session, id);
+
     return this.service.deleteUserRole(id);
   }
 

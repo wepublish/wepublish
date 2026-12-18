@@ -27,9 +27,9 @@ import {
   InfoTooltip,
   ListViewContainer,
   ListViewHeader,
+  PageTitle,
   Pagination,
   TableWrapper,
-  PageTitle,
   useListViewState,
   useTableExportQuery,
 } from '@wepublish/ui/editor';
@@ -201,10 +201,25 @@ function AuditLogList() {
 
     const actor = entry.userEmail ?? t('auditLogList.overview.unknownActor');
 
+    // a person acting through an MCP client (sessions `mcp:<grant>`)
+    if (entry.sessionId?.startsWith('mcp:')) {
+      return t('auditLogList.overview.mcpActor', {
+        actor,
+        client: entry.tokenName ?? t('auditLogList.overview.unknownActor'),
+      });
+    }
+
     if (entry.impersonatedBy) {
       return t('auditLogList.overview.impersonatedActor', {
         actor,
         impersonator: entry.impersonatedBy,
+      });
+    }
+
+    if (entry.coEditors.length > 0) {
+      return t('auditLogList.overview.coEditedActor', {
+        actor,
+        coEditors: entry.coEditors.join(', '),
       });
     }
 

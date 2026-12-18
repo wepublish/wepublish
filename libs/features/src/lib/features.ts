@@ -73,6 +73,12 @@ export const FEATURES = [
     description: 'Sell gift codes for member plans',
     stage: 'alpha',
   },
+  {
+    key: 'login-code',
+    description:
+      'Personal login codes in letters and mails: the website needs the /code page the QR code leads to. The medium then switches them on in its settings',
+    stage: 'beta',
+  },
 ] as const satisfies readonly Feature[];
 
 export type FeatureKey = (typeof FEATURES)[number]['key'];

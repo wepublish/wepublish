@@ -161,7 +161,7 @@ describe('useSingletonForm', () => {
   it('names the changed keys of enum-keyed schemas', () => {
     useSingletonForm(settingsView, {
       title: 'demo.title',
-      collab: { resource: 'settings' },
+      collab: { resource: 'websiteTheme' },
       load: async () => ({}),
       save: async (values, { changedKeys, form }) => {
         expectTypeOf(changedKeys).toEqualTypeOf<

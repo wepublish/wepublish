@@ -5,4 +5,5 @@ export const sitemapConfig: SitemapSiteConfig = {
   description:
     'Demo-Website von We.Publish, einer Open-Source-Plattform für unabhängige Medien.',
   pageUrls: ['/author', '/event', '/login', '/signup', '/mitmachen'],
+  sitemapPath: '/sitemap',
 };

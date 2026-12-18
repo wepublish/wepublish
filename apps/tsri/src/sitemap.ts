@@ -5,5 +5,6 @@ export const sitemapConfig: SitemapSiteConfig = {
   description:
     'Tsüri.ch ist ein Stadtmagazin für Zürich mit einem täglichen Briefing zu Nachrichten, Geschichten und Tipps aus der Stadt.',
   mode: 'index',
-  pageUrls: ['/author', '/event', '/login', '/signup', '/mitmachen'],
+  pageUrls: ['/author', '/event', '/login', '/mitmachen'],
+  sitemapPath: '/sitemap',
 };

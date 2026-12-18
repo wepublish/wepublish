@@ -410,6 +410,11 @@ type AudioStorageUsage {
 type AuditLog {
   action: AuditLogAction!
   actorType: AuditLogActorType!
+
+  """
+  Who edited the record along with the actor in a collaborative form since its last save, as the editor named them.
+  """
+  coEditors: [String!]!
   createdAt: DateTime!
   entity: String
   errorMessage: String
@@ -1191,6 +1196,13 @@ type CreatedApiToken {
   token: String!
 }
 
+type CreatedMcpClient {
+  client: McpClient!
+
+  """Shown once: only its hash is stored."""
+  clientSecret: String!
+}
+
 type Crowdfunding {
   activeGoal: CrowdfundingGoalWithProgress
   additionalRevenue: Float
@@ -1461,7 +1473,7 @@ type DeliveryModeBulkResult {
 }
 
 """
-manual: set by an admin, final until an admin changes it. suggestion: set by confirming a suggestion, may be suggested back.
+manual: set by an admin, final until an admin changes it. suggestion: set by confirming a suggestion, may be suggested back. userChoice: the person asked for this channel themselves; never suggested away and left alone by a switch of a whole audience.
 """
 enum DeliveryPreferenceOrigin {
   manual
@@ -2616,6 +2628,20 @@ input ImportArticleOptions {
   importAuthors: Boolean
   importContentImages: Boolean
   importTags: Boolean
+}
+
+input ImportSubscriptionPeriodInput {
+  """What the period cost, in cents."""
+  amount: Int!
+  endsAt: DateTime!
+  invoiceDescription: String
+
+  """Whether the invoice of the period was paid."""
+  paid: Boolean!
+
+  """When a paid period was paid; its start when left out."""
+  paidAt: DateTime
+  startsAt: DateTime!
 }
 
 input ImportedEventFilter {
@@ -3805,6 +3831,55 @@ type MailchimpSyncProgressType {
   updated: Int!
 }
 
+type McpAuthorizationApproval {
+  """Send the browser here; it finishes the connection at the API."""
+  redirectUrl: String!
+}
+
+"""
+A client asking to connect for the signed-in user, as the consent page shows it.
+"""
+type McpAuthorizationRequest {
+  """Where "Deny" sends the browser."""
+  abortUrl: String!
+  clientName: String!
+
+  """The host of this instance."""
+  instance: String!
+
+  """mcp:read, and mcp:write if asked for and allowed."""
+  scopes: [String!]!
+}
+
+"""
+An OAuth client allowed to connect to /mcp, e.g. one Open WebUI instance.
+"""
+type McpClient {
+  """The OAuth client_id."""
+  clientId: String!
+  createdAt: DateTime!
+  id: String!
+  name: String!
+
+  """The one redirect URI the client may use, compared exactly."""
+  redirectUri: String!
+
+  """Set once the client was revoked; its tokens stopped working then."""
+  revokedAt: DateTime
+}
+
+"""What a client needs to connect to this instance."""
+type McpServerInfo {
+  """Whether /mcp runs on this instance; MCP_DISABLED turns it off."""
+  enabled: Boolean!
+  issuer: String
+  mcpUrl: String
+  scopes: [String!]!
+
+  """MCP_WRITE_ENABLED is on."""
+  writeEnabled: Boolean!
+}
+
 type MediumAccountStats {
   activeSessions: Int!
   adminCount: Int!
@@ -4136,6 +4211,11 @@ type Mutation {
   """Approves a comment"""
   approveComment(id: String!): Comment!
 
+  """
+  Allows the client of this connection request to act as the signed-in user.
+  """
+  approveMcpAuthorization(id: String!): McpAuthorizationApproval!
+
   """Hides the campaign from the default list. Campaigns are never deleted."""
   archiveNewsletterCampaign(id: String!): NewsletterCampaign!
 
@@ -4269,6 +4349,11 @@ type Mutation {
   """
   createChallengeProviderSetting(id: String!, name: String, secret: String, siteKey: String, type: ChallengeProviderType!): SettingChallengeProvider!
 
+  """
+  Signs a ticket that lets the editor join one room of the collaboration server for two minutes.
+  """
+  createCollabTicket(room: String!): String!
+
   """Creates a comment for any user"""
   createComment(itemID: String!, itemType: CommentItemType!, lead: String, parentID: String, publish: Boolean = false, tagIds: [String!], text: RichText): Comment!
 
@@ -4397,6 +4482,11 @@ type Mutation {
 
   """Create a new mail template"""
   createMailTemplate(input: MailTemplateInput!): MailTemplateModel!
+
+  """
+  Creates an MCP client. Its secret is returned once and cannot be retrieved again.
+  """
+  createMcpClient(name: String!, redirectUri: String!): CreatedMcpClient!
 
   """Creates a new memberplan."""
   createMemberPlan(active: Boolean!, availablePaymentMethods: [AvailablePaymentMethodInput!]!, confirmationPageId: String, currency: Currency!, defaultPaymentPeriodicity: PaymentPeriodicity, description: RichText, extendable: Boolean!, externalReward: String, failPageId: String, imageID: String, maxCount: Int, migrateToTargetPaymentMethodID: String, name: String!, periodicityPricing: [PeriodicityPriceInput!], productType: ProductType!, shortDescription: RichText, slug: String!, successPageId: String, tags: [String!]): MemberPlan!
@@ -4635,8 +4725,10 @@ type Mutation {
   """Deletes an existing image."""
   deleteImage(id: String!): String!
 
-  """Deletes an existing invoice."""
-  deleteInvoice(id: String!): Invoice!
+  """
+  Deletes an existing invoice with its payments, billing period and items. A paid invoice is billing history and is only deleted with cascade: true, as the reset of a bulk import needs it; its subscription is then paid until the end of the last paid period left.
+  """
+  deleteInvoice(cascade: Boolean, id: String!): Invoice!
 
   """
   Delete a letter layout. Refused while a mail template still prints on it.
@@ -4817,6 +4909,11 @@ type Mutation {
   """Imports a subscription."""
   importSubscription(
     autoRenew: Boolean!
+
+    """
+    Imports the subscription as ended, without a mail and without asking the payment provider: at paidUntil when that is still ahead, else now.
+    """
+    deactivationReason: SubscriptionDeactivationReason
     extendable: Boolean!
 
     """
@@ -4828,6 +4925,11 @@ type Mutation {
     paidUntil: DateTime
     paymentMethodID: String!
     paymentPeriodicity: PaymentPeriodicity!
+
+    """
+    The billing history of the other system: one invoice and one period per entry, in place of the single one made up from startsAt and paidUntil. Without a paidUntil the subscription is paid until the end of the last paid entry. An unpaid entry that is over is imported as a cancelled invoice; only a running or coming one stays open.
+    """
+    periods: [ImportSubscriptionPeriodInput!]
     properties: [PropertyInput!]!
 
     """
@@ -4979,6 +5081,9 @@ type Mutation {
   Revokes one of your api tokens, or anyone's with CAN_REVOKE_ALL_API_TOKENS. The token stops working immediately.
   """
   revokeApiToken(id: String!): ApiToken!
+
+  """Revokes an MCP client; all its connections end at once."""
+  revokeMcpClient(id: String!): McpClient!
 
   """Revokes all personal login links of a user."""
   revokeUserLoginCode(userId: String!): Boolean!
@@ -7232,6 +7337,11 @@ type Query {
   """
   checkLoginOtp(email: String!): Boolean!
 
+  """
+  The key that encrypts what the editors in one room of the collaboration server send each other, so the server cannot read or change it.
+  """
+  collabRoomKey(room: String!): String!
+
   """Returns a comment by id."""
   comment(id: String!): Comment!
 
@@ -7465,6 +7575,11 @@ type Query {
   """Returns all letter provider settings."""
   letterProviderSettings(filter: SettingLetterProviderFilter): [SettingLetterProvider!]!
 
+  """
+  Whether personal login codes are on for this medium: it has the feature and switched them on in its settings.
+  """
+  loginCodeEnabled: Boolean!
+
   """Paginated list of sent mails"""
   mailLogs(filter: MailLogFilter, skip: Int, take: Int): PaginatedMailLog!
 
@@ -7535,6 +7650,13 @@ type Query {
 
   """Returns the current sync progress for a config."""
   mailchimpSyncProgress(configId: String!): MailchimpSyncProgressType
+
+  """The connection request the consent page shows; null once it expired."""
+  mcpAuthorizationRequest(id: String!): McpAuthorizationRequest
+
+  """All MCP clients, newest first."""
+  mcpClients: [McpClient!]!
+  mcpServerInfo: McpServerInfo!
 
   """This query returns the user."""
   me: SensitiveDataUser
@@ -9583,7 +9705,6 @@ input UserFilter {
 
 type UserLoginCodeIssue {
   code: String!
-  purl: String!
   status: UserLoginCodeStatus!
 }
 
@@ -9759,12 +9880,18 @@ type WebsiteImpersonation {
 }
 
 type WebsiteRemoteFont {
+  document: Document
+
+  """The uploaded font file; without one it is a Google font."""
+  documentId: String
   name: String!
   style: [FontStyle!]!
   weight: [FontWeight!]!
 }
 
 input WebsiteRemoteFontInput {
+  """The uploaded font file; without one it is a Google font."""
+  documentId: String
   name: String!
   style: [FontStyle!]!
   weight: [FontWeight!]!

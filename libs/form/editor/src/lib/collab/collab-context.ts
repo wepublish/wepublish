@@ -1,12 +1,14 @@
 import { createContext, useContext, useSyncExternalStore } from 'react';
 import type { Awareness } from 'y-protocols/awareness';
 import * as Y from 'yjs';
+import type { ChangeSnapshot, ChangeStore, CollabUser } from './attribution';
 import type { Peer, PresenceStore } from './presence-store';
 import type { SharedKind } from './shared-leaves';
 
 export type CollabConnection = {
   readonly awareness: Awareness;
   readonly synced: Promise<void>;
+  readonly self: () => CollabUser | undefined;
   readonly destroy: () => void;
 };
 
@@ -32,6 +34,8 @@ export type CollabState = {
   readonly registry: LeafRegistry;
   readonly awareness: Awareness;
   readonly presence: PresenceStore;
+  readonly changes: ChangeStore;
+  readonly self: () => CollabUser | undefined;
   readonly unavailable: boolean;
   readonly kinds: ReadonlyMap<string, SharedKind>;
 };
@@ -49,6 +53,22 @@ const noLeaf = () => null;
 const noSubscription = () => () => undefined;
 
 const noPeers = () => NO_PEERS;
+
+const NO_CHANGES: ChangeSnapshot = { changedBy: new Map(), names: new Map() };
+
+const noChanges = () => NO_CHANGES;
+
+export function useChanges(): ChangeSnapshot & { readonly self?: string } {
+  const collab = useContext(CollabContext);
+  const changes = collab === null ? null : collab.changes;
+  const snapshot = useSyncExternalStore(
+    changes === null ? noSubscription : changes.subscribe,
+    changes === null ? noChanges : changes.snapshot,
+    noChanges
+  );
+
+  return { ...snapshot, self: collab?.self()?.id };
+}
 
 export function usePeers(): readonly Peer[] {
   const collab = useContext(CollabContext);

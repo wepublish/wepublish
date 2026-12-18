@@ -399,13 +399,29 @@ describe('InvoiceService.markInvoiceAsPaid for a sellable invoice', () => {
   });
 });
 
-async function setupWrite(sellableKind: SellableKind | null) {
+async function setupWrite(
+  sellableKind: SellableKind | null,
+  paidAt: Date | null = null,
+  subscriptionID: string | null = null
+) {
   const prisma = {
     invoice: {
-      findUnique: vi.fn().mockResolvedValue({ sellableKind }),
+      findUnique: vi
+        .fn()
+        .mockResolvedValue({ sellableKind, paidAt, subscriptionID }),
       delete: vi.fn().mockResolvedValue({ id: 'inv-1' }),
       update: vi.fn().mockResolvedValue({ id: 'inv-1', items: [] }),
     },
+    payment: { deleteMany: vi.fn().mockResolvedValue({ count: 1 }) },
+    subscriptionPeriod: {
+      deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
+      findFirst: vi.fn().mockResolvedValue(null),
+    },
+    invoiceItem: { deleteMany: vi.fn().mockResolvedValue({ count: 1 }) },
+    subscription: { update: vi.fn().mockResolvedValue({ id: 'sub-1' }) },
+    $transaction: vi.fn((run: (tx: unknown) => Promise<unknown>) =>
+      run(prisma)
+    ),
   };
 
   const module: TestingModule = await Test.createTestingModule({
@@ -443,6 +459,117 @@ describe('InvoiceService.deleteInvoice', () => {
     expect(prisma.invoice.delete).toHaveBeenCalledWith({
       where: { id: 'inv-1' },
     });
+  });
+
+  // A billing period points to its invoice and blocks the delete, so an
+  // invoice that has one could never be deleted.
+  it('deletes the billing period and the items of the invoice with it', async () => {
+    const { service, prisma } = await setupWrite(null);
+
+    await expect(service.deleteInvoice('inv-1')).resolves.toEqual({
+      id: 'inv-1',
+    });
+
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(prisma.subscriptionPeriod.deleteMany).toHaveBeenCalledWith({
+      where: { invoiceID: 'inv-1' },
+    });
+    expect(prisma.invoiceItem.deleteMany).toHaveBeenCalledWith({
+      where: { invoiceId: 'inv-1' },
+    });
+  });
+
+  // A paid invoice is billing history: without its period the subscription
+  // would still claim to be paid for a time nothing accounts for.
+  it('refuses to delete a paid invoice', async () => {
+    const { service, prisma } = await setupWrite(null, new Date('2026-01-01'));
+
+    await expect(service.deleteInvoice('inv-1')).rejects.toBeInstanceOf(
+      BadRequestException
+    );
+    expect(prisma.invoice.delete).not.toHaveBeenCalled();
+    expect(prisma.subscriptionPeriod.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it('deletes a paid invoice when the caller asks for it with cascade, as an import reset does', async () => {
+    const { service, prisma } = await setupWrite(null, new Date('2026-01-01'));
+
+    await service.deleteInvoice('inv-1', true);
+
+    expect(prisma.subscriptionPeriod.deleteMany).toHaveBeenCalledWith({
+      where: { invoiceID: 'inv-1' },
+    });
+    expect(prisma.invoice.delete).toHaveBeenCalledWith({
+      where: { id: 'inv-1' },
+    });
+  });
+
+  // Nothing in the database ties a payment to its invoice: it would stay
+  // behind, still naming the provider's intent, for an invoice that is gone.
+  it('deletes the payments of the invoice before the invoice', async () => {
+    const { service, prisma } = await setupWrite(null);
+
+    await service.deleteInvoice('inv-1');
+
+    expect(prisma.payment.deleteMany).toHaveBeenCalledWith({
+      where: { invoiceID: 'inv-1' },
+    });
+    expect(prisma.payment.deleteMany.mock.invocationCallOrder[0]).toBeLessThan(
+      prisma.invoice.delete.mock.invocationCallOrder[0]
+    );
+  });
+
+  describe('of a paid invoice of a subscription', () => {
+    const paidAt = new Date('2026-01-01');
+
+    it('leaves the subscription paid until the end of the last paid period left', async () => {
+      const { service, prisma } = await setupWrite(null, paidAt, 'sub-1');
+      const endsAt = new Date('2025-02-28');
+      prisma.subscriptionPeriod.findFirst.mockResolvedValue({ endsAt });
+
+      await service.deleteInvoice('inv-1', true);
+
+      expect(prisma.subscriptionPeriod.findFirst).toHaveBeenCalledWith({
+        where: { subscriptionId: 'sub-1', invoice: { paidAt: { not: null } } },
+        orderBy: { endsAt: 'desc' },
+        select: { endsAt: true },
+      });
+      expect(prisma.subscription.update).toHaveBeenCalledWith({
+        where: { id: 'sub-1' },
+        data: { paidUntil: endsAt },
+      });
+      expect(prisma.invoice.delete.mock.invocationCallOrder[0]).toBeLessThan(
+        prisma.subscriptionPeriod.findFirst.mock.invocationCallOrder[0]
+      );
+    });
+
+    it('leaves the subscription unpaid when no paid period is left', async () => {
+      const { service, prisma } = await setupWrite(null, paidAt, 'sub-1');
+
+      await service.deleteInvoice('inv-1', true);
+
+      expect(prisma.subscription.update).toHaveBeenCalledWith({
+        where: { id: 'sub-1' },
+        data: { paidUntil: null },
+      });
+    });
+  });
+
+  it('leaves the subscription of an unpaid invoice as it is', async () => {
+    const { service, prisma } = await setupWrite(null, null, 'sub-1');
+
+    await service.deleteInvoice('inv-1');
+
+    expect(prisma.subscription.update).not.toHaveBeenCalled();
+  });
+
+  it('refuses an invoice that sells products with cascade too', async () => {
+    const { service, prisma } = await setupWrite(SellableKind.giftCode);
+
+    await expect(service.deleteInvoice('inv-1', true)).rejects.toBeInstanceOf(
+      BadRequestException
+    );
+    expect(prisma.invoice.delete).not.toHaveBeenCalled();
   });
 });
 

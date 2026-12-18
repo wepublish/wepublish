@@ -10,8 +10,7 @@ import {
   CheckLoginOtpDocument,
   LoginWithCredentialsDocument,
   LoginWithEmailDocument,
-  SettingListDocument,
-  SettingName,
+  LoginCodeEnabledDocument,
 } from '@wepublish/website/api';
 import { t } from 'i18next';
 import { LoginFormContainer } from './login-form-container';
@@ -32,18 +31,8 @@ const loginWithCredentials = mockOperation(LoginWithCredentialsDocument, {
 });
 
 const loginCodeSetting = (enabled: boolean) =>
-  mockOperation(SettingListDocument, {
-    data: {
-      __typename: 'Query',
-      settings: [
-        {
-          __typename: 'Setting',
-          id: 'login-code-enabled',
-          name: SettingName.LoginCodeEnabled,
-          value: enabled,
-        },
-      ],
-    },
+  mockOperation(LoginCodeEnabledDocument, {
+    data: { __typename: 'Query', loginCodeEnabled: enabled },
   });
 
 const button = (key: string, options?: Record<string, unknown>) =>

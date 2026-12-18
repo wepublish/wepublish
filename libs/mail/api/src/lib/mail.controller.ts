@@ -175,6 +175,26 @@ export class MailController {
   }
 
   /**
+   * Most senders hand over the user as they have it, often without the
+   * address (login link, nightly flow mails, renewals). The address
+   * placeholders must not depend on who sends, so a missing one is looked up.
+   */
+  private async recipientWithAddress(): Promise<User> {
+    const recipient = this.config.recipient;
+
+    if ('address' in recipient) {
+      return recipient;
+    }
+
+    return {
+      ...recipient,
+      address: await this.prismaService.userAddress.findUnique({
+        where: { userId: recipient.id },
+      }),
+    } as User;
+  }
+
+  /**
    * Build the data for passing it to the mail templates
    * @returns a HashMap of configuration data
    */
@@ -192,7 +212,7 @@ export class MailController {
     // user's authorization fields, nested ones included.
     return this.mailContext.buildMailData({
       recipient: withoutSecrets(
-        JSON.parse(JSON.stringify(this.config.recipient))
+        JSON.parse(JSON.stringify(await this.recipientWithAddress()))
       ),
       optionalData: withoutSecrets(this.config.optionalData),
       jwtOverride: this.config.jwtOverride,

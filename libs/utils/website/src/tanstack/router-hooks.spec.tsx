@@ -2,16 +2,17 @@ import { renderHook } from '@testing-library/react';
 import { BuilderRouterContext } from '@wepublish/website/builder';
 import { PropsWithChildren, useContext } from 'react';
 
-import { BuilderRouterProvider } from './router-hooks';
+import { BuilderRouterProvider, useAsPath } from './router-hooks';
 
 const navigate = vi.fn();
+const state = vi.fn();
 
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => navigate,
   useParams: () => ({ slug: 'foo' }),
   useSearch: () => ({ page: '2' }),
-  useRouterState: ({ select }: { select: (state: unknown) => unknown }) =>
-    select({ location: { href: '/a/foo?page=2' } }),
+  useRouterState: ({ select }: { select: (s: unknown) => unknown }) =>
+    select(state()),
 }));
 
 const wrapper = ({ children }: PropsWithChildren) => (
@@ -22,8 +23,33 @@ const renderRouter = () =>
   renderHook(() => useContext(BuilderRouterContext), { wrapper }).result
     .current;
 
+describe('useAsPath', () => {
+  it('is the shown page while the next one loads, like next/router', () => {
+    state.mockReturnValue({
+      location: { href: '/login' },
+      resolvedLocation: { href: '/profile?tab=1' },
+    });
+
+    expect(renderHook(() => useAsPath()).result.current).toBe('/profile?tab=1');
+  });
+
+  it('falls back to the location before the first load resolved', () => {
+    state.mockReturnValue({
+      location: { href: '/a/tag/wohnen?page=2' },
+      resolvedLocation: undefined,
+    });
+
+    expect(renderHook(() => useAsPath()).result.current).toBe(
+      '/a/tag/wohnen?page=2'
+    );
+  });
+});
+
 describe('BuilderRouterProvider', () => {
-  beforeEach(() => navigate.mockClear());
+  beforeEach(() => {
+    navigate.mockClear();
+    state.mockReturnValue({ location: { href: '/a/foo?page=2' } });
+  });
 
   it('merges params and search into the query and exposes the path', () => {
     expect(renderRouter()).toMatchObject({

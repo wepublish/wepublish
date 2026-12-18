@@ -148,7 +148,7 @@ describe('InvoiceListContainer', () => {
             variables: {
               invoiceId: 'open-invoice',
               paymentMethodId: 'payrexx',
-              successURL: 'https://example.com/success?wepConversion=invoice',
+              successURL: 'https://example.com/success',
               failureURL: 'https://example.com/fail',
             },
             data,
@@ -190,8 +190,7 @@ describe('InvoiceListContainer', () => {
               autoRenew: true,
               monthlyAmount: 2500,
               paymentPeriodicity: PaymentPeriodicity.Quarterly,
-              successURL:
-                'https://example.com/success?wepConversion=subscription',
+              successURL: 'https://example.com/success',
               failureURL: 'https://example.com/fail',
             },
             data,

@@ -15,6 +15,7 @@ import {
 } from 'react';
 import { flushSync } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
+import { withCoEditors } from '@wepublish/editor/api';
 
 import { CollabContext } from '../collab/collab-context';
 import { useCollaboration } from '../collab/use-collaboration';
@@ -75,7 +76,10 @@ export function FormRoot<S extends AnyFormSchema>({
   const drawer = useContext(FormDrawerContext);
   const [leaving, setLeaving] = useState(false);
   const erased = controller as unknown as FormController<AnyFormSchema>;
-  const { collab, onSaved, onFocus, onBlur } = useCollaboration(erased, formId);
+  const { collab, onSaved, onFocus, onBlur, coEditors } = useCollaboration(
+    erased,
+    formId
+  );
   const fields = {
     fields: erased.fields,
   } as FieldsProp<AnyFormSchema, EditorComponents>;
@@ -99,7 +103,9 @@ export function FormRoot<S extends AnyFormSchema>({
         >
           <editorForm.Form
             form={erased.handle}
-            onSubmit={erased.onSubmit}
+            onSubmit={(values, context) =>
+              withCoEditors(coEditors(), () => erased.onSubmit(values, context))
+            }
             onInvalid={erased.onInvalid}
             onSaved={onSaved}
             disabled={erased.readOnly}
