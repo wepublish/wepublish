@@ -125,8 +125,8 @@ export async function loadMembers(prisma: PrismaClient): Promise<Members> {
     })),
     // «Abo-Start»: the ship day of the first issue as it is now, so a
     // corrected ship day moves the subscription along with its issue. Without
-    // an issue the day itself, as an instance on the old code stored it while
-    // a release rolled out.
+    // an issue the stored day itself: one no issue ships on or after yet, or
+    // one an instance on the old code stored while a release rolled out.
     firstIssueFrom:
       row.firstPrintIssue ?
         firstIssueDay(

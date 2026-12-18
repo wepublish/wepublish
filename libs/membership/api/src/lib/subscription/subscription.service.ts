@@ -178,8 +178,10 @@ export class SubscriptionService {
       data: {
         ...input,
         ...firstPrintIssue,
-        // the print lists fall back to a day stored by the old code
-        ...('firstPrintIssueId' in firstPrintIssue && {
+        // a chosen issue replaces a stored day. Without one the day stays:
+        // the editor sends «none» with every save, and the print lists hold
+        // the reader back until that day
+        ...(firstPrintIssue.firstPrintIssueId && {
           firstPrintIssueFrom: null,
         }),
         currency: memberPlan.currency,

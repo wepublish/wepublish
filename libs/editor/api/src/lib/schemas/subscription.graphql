@@ -21,6 +21,7 @@ fragment FullSubscription on PublicSubscription {
   firstPrintIssue {
     ...FirstPrintIssue
   }
+  firstPrintIssueFrom
   paidUntil
   properties {
     key
@@ -72,6 +73,7 @@ fragment TinySubscription on PublicSubscription {
   firstPrintIssue {
     ...FirstPrintIssue
   }
+  firstPrintIssueFrom
 
   user {
     id

@@ -6950,9 +6950,9 @@ type PublicSubscription implements HasMemberPlan & HasPaymentMethod & HasUser {
   firstPrintIssueAfter: Boolean
 
   """
-  The day the printed issues of the subscription count from: the ship day of its first issue.
+  The day the printed issues of the subscription count from: the ship day of its first issue (see firstPrintIssue). While no issue ships on or after a start day that was set ahead, firstPrintIssue is empty and this is that day.
   """
-  firstPrintIssueFrom: DateTime @deprecated(reason: "Use firstPrintIssue: the subscription stores the issue, this is the day read from it.")
+  firstPrintIssueFrom: DateTime
 
   """
   «Abo-Start»: the printed issue the subscription starts with, or with firstPrintIssueAfter the one it follows.

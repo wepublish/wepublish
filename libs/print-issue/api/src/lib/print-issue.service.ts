@@ -248,6 +248,7 @@ export class PrintIssueService {
         });
 
         await this.startWaitingSubscriptions(tx, created);
+        await this.startSubscriptionsStoredByDay(tx, created);
 
         return created;
       });
@@ -298,6 +299,7 @@ export class PrintIssueService {
 
         if (moved) {
           await this.startWaitingSubscriptions(tx, updated);
+          await this.startSubscriptionsStoredByDay(tx, updated);
         }
 
         return updated;
@@ -382,6 +384,51 @@ export class PrintIssueService {
       where: { firstPrintIssueId: previous.id, firstPrintIssueAfter: true },
       data: { firstPrintIssueId: issue.id, firstPrintIssueAfter: false },
     });
+  }
+
+  /**
+   * «Abo-Start» stored as a day: one later than every issue there was (staff
+   * set it ahead), or written by an instance on the old code. Once an issue
+   * ships on or after that day, the subscription names the first such issue.
+   * Until then the day itself holds the reader back.
+   */
+  private async startSubscriptionsStoredByDay(
+    tx: Prisma.TransactionClient,
+    issue: { issueDate: Date }
+  ) {
+    const waiting = await tx.subscription.findMany({
+      where: {
+        firstPrintIssueId: null,
+        firstPrintIssueFrom: { not: null, lte: issue.issueDate },
+      },
+      select: { id: true, firstPrintIssueFrom: true },
+    });
+    const byDay = new Map<number, { day: Date; ids: string[] }>();
+
+    for (const { id, firstPrintIssueFrom: day } of waiting) {
+      if (!day) {
+        continue;
+      }
+
+      const group = byDay.get(day.getTime()) ?? { day, ids: [] };
+      group.ids.push(id);
+      byDay.set(day.getTime(), group);
+    }
+
+    for (const { day, ids } of byDay.values()) {
+      const first = await tx.printIssue.findFirst({
+        where: { issueDate: { gte: day } },
+        orderBy: [{ issueDate: 'asc' }, { number: 'asc' }],
+        select: { id: true },
+      });
+
+      if (first) {
+        await tx.subscription.updateMany({
+          where: { id: { in: ids } },
+          data: { firstPrintIssueId: first.id, firstPrintIssueAfter: false },
+        });
+      }
+    }
   }
 
   /**

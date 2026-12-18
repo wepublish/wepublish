@@ -396,8 +396,9 @@ describe('SubscriptionService', () => {
       ).not.toHaveProperty('firstPrintIssueFrom');
     });
 
-    // Else the print lists would fall back to a day nobody sees any more.
-    it('drops a stored day once the editor says where the subscription starts', async () => {
+    // A day no issue exists for yet has no choice in the editor: a save of
+    // anything else must not drop it. A chosen issue replaces it.
+    it('keeps a stored day through a save without an issue, and drops it for a chosen issue', async () => {
       const { prisma, service } = setup();
 
       await service.updateSubscription({
@@ -405,11 +406,11 @@ describe('SubscriptionService', () => {
         memberPlanID: 'plan-1',
         properties: [],
         firstPrintIssueId: null,
+        firstPrintIssueAfter: false,
       });
-      expect(prisma.subscription.update.mock.calls[0][0].data).toMatchObject({
-        firstPrintIssueId: null,
-        firstPrintIssueFrom: null,
-      });
+      expect(
+        prisma.subscription.update.mock.calls[0][0].data
+      ).not.toHaveProperty('firstPrintIssueFrom');
 
       await service.updateSubscription({
         id: 's1',

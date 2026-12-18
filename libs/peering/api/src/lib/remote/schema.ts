@@ -7941,10 +7941,7 @@ export type PublicSubscription = HasMemberPlan & HasPaymentMethod & HasUser & {
   firstPrintIssue?: Maybe<SubscriptionFirstPrintIssue>;
   /** The subscription starts with the issue shipped after firstPrintIssueId: the reader chose the upcoming issue before it was created. */
   firstPrintIssueAfter?: Maybe<Scalars['Boolean']['output']>;
-  /**
-   * The day the printed issues of the subscription count from: the ship day of its first issue.
-   * @deprecated Use firstPrintIssue: the subscription stores the issue, this is the day read from it.
-   */
+  /** The day the printed issues of the subscription count from: the ship day of its first issue (see firstPrintIssue). While no issue ships on or after a start day that was set ahead, firstPrintIssue is empty and this is that day. */
   firstPrintIssueFrom?: Maybe<Scalars['DateTime']['output']>;
   /** «Abo-Start»: the printed issue the subscription starts with, or with firstPrintIssueAfter the one it follows. */
   firstPrintIssueId?: Maybe<Scalars['String']['output']>;
