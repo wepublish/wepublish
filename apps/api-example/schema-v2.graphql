@@ -5108,8 +5108,10 @@ type Mutation {
     autoRenew: Boolean
     extendable: Boolean
 
-    """What a month costs from the next renewal on, in cents."""
-    monthlyAmount: Int
+    """
+    What a month costs from the next renewal on, in cents. As on the subscription itself this is the period's price by its months, so it may have a fraction.
+    """
+    monthlyAmount: Float
     subscriptionId: String!
   ): Boolean!
 

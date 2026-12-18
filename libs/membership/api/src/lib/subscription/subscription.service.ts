@@ -398,10 +398,10 @@ export class SubscriptionService {
 
     if (
       terms.monthlyAmount != null &&
-      (!Number.isInteger(terms.monthlyAmount) || terms.monthlyAmount < 0)
+      (!Number.isFinite(terms.monthlyAmount) || terms.monthlyAmount < 0)
     ) {
       throw new BadRequestException(
-        'The monthly amount has to be a whole number of cents, zero or more'
+        'The monthly amount has to be a number of cents, zero or more'
       );
     }
 

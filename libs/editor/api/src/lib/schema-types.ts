@@ -5872,7 +5872,7 @@ export type MutationUpdateCurrentUserArgs = {
 export type MutationUpdateDeactivatedSubscriptionTermsArgs = {
   autoRenew?: InputMaybe<Scalars['Boolean']['input']>;
   extendable?: InputMaybe<Scalars['Boolean']['input']>;
-  monthlyAmount?: InputMaybe<Scalars['Int']['input']>;
+  monthlyAmount?: InputMaybe<Scalars['Float']['input']>;
   subscriptionId: Scalars['String']['input'];
 };
 

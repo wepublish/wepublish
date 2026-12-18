@@ -648,16 +648,35 @@ describe('SubscriptionService', () => {
       expect(prisma.subscription.updateMany).not.toHaveBeenCalled();
     });
 
-    it.each([-1, 1.5])('refuses the monthly amount %s', async monthlyAmount => {
+    // a yearly price is no whole number of cents a month (59.00 is 491.67)
+    it('takes a monthly amount with a fraction', async () => {
       const prisma = makePrisma();
 
       await expect(
         makeService(prisma).updateDeactivatedSubscriptionTerms({
           subscriptionId: 'sub-1',
-          monthlyAmount,
+          monthlyAmount: 5900 / 12,
         })
-      ).rejects.toThrow(BadRequestException);
-      expect(prisma.subscription.updateMany).not.toHaveBeenCalled();
+      ).resolves.toBe(true);
+      expect(prisma.subscription.updateMany).toHaveBeenCalledWith({
+        where: { id: 'sub-1', deactivation: { isNot: null } },
+        data: { monthlyAmount: 5900 / 12 },
+      });
     });
+
+    it.each([-1, NaN, Infinity])(
+      'refuses the monthly amount %s',
+      async monthlyAmount => {
+        const prisma = makePrisma();
+
+        await expect(
+          makeService(prisma).updateDeactivatedSubscriptionTerms({
+            subscriptionId: 'sub-1',
+            monthlyAmount,
+          })
+        ).rejects.toThrow(BadRequestException);
+        expect(prisma.subscription.updateMany).not.toHaveBeenCalled();
+      }
+    );
   });
 });

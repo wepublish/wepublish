@@ -249,9 +249,9 @@ export class UpdateDeactivatedSubscriptionTermsArgs {
   @Field({ nullable: true })
   extendable?: boolean;
 
-  @Field(type => Int, {
+  @Field(type => Float, {
     nullable: true,
-    description: `What a month costs from the next renewal on, in cents.`,
+    description: `What a month costs from the next renewal on, in cents. As on the subscription itself this is the period's price by its months, so it may have a fraction.`,
   })
   monthlyAmount?: number;
 }
