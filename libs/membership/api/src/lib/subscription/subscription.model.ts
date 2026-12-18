@@ -109,12 +109,19 @@ export class PublicSubscription
   @Field()
   startsAt!: Date;
 
-  @Field(() => Date, {
+  @Field(() => String, {
     nullable: true,
     description:
-      '«Abo-Start»: the first printed issue is the first one shipped on or after this day.',
+      '«Abo-Start»: the printed issue the subscription starts with, or with firstPrintIssueAfter the one it follows.',
   })
-  firstPrintIssueFrom?: Date | null;
+  firstPrintIssueId?: string | null;
+
+  @Field(() => Boolean, {
+    nullable: true,
+    description:
+      'The subscription starts with the issue shipped after firstPrintIssueId: the reader chose the upcoming issue before it was created.',
+  })
+  firstPrintIssueAfter?: boolean | null;
 
   @Field(() => Date, { nullable: true })
   paidUntil?: Date;
@@ -180,7 +187,8 @@ export class CreatePublicSubscriptionInput extends PickType(
     'monthlyAmount',
     'autoRenew',
     'startsAt',
-    'firstPrintIssueFrom',
+    'firstPrintIssueId',
+    'firstPrintIssueAfter',
     'paidUntil',
     'extendable',
     // Bugged, seems like PickType ignores `implements` meta
@@ -262,6 +270,15 @@ export class UpdatePublicSubscriptionInput extends PartialType(
 ) {
   @Field()
   id!: string;
+
+  @Field(() => Date, {
+    nullable: true,
+    deprecationReason:
+      'Ignored. Use firstPrintIssueId: the subscription stores the issue, no longer a day.',
+    description:
+      '«Abo-Start» as a day. Still accepted, so an editor opened before a release can save, and no longer stored.',
+  })
+  firstPrintIssueFrom?: Date | null;
 }
 
 @ArgsType()

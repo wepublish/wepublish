@@ -12,7 +12,10 @@ import { bajourArticleLoader } from '../../integration/load-article';
 export const Route = createFileRoute('/a/$slug')({
   loader: bajourArticleLoader('slug'),
   head: withFallbackHead(
-    ({ match, params: { slug } }: JsonLdHeadContext & { params: { slug: string } }) =>
+    ({
+      match,
+      params: { slug },
+    }: JsonLdHeadContext & { params: { slug: string } }) =>
       articleJsonLd(match.context, { slug })
   ),
   component: BajourArticlePage,

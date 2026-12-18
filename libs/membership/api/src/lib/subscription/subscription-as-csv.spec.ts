@@ -61,4 +61,17 @@ describe('mapSubscriptionsAsCsv', () => {
 
     expect(exported).toMatchObject({ importedAt: '', legacy: 'false' });
   });
+
+  // another library's column, e.g. «Abo-Start» from the print issues
+  it('appends the columns another library adds', () => {
+    const csv = mapSubscriptionsAsCsv(
+      [row({ legacyEndedAt: null }), row({ legacyEndedAt: null })],
+      [{ header: 'firstPrintIssue', values: ['6.26', 'say "hi", #117'] }]
+    );
+    const [header, first, second] = csv.trim().split(/\r?\n/);
+
+    expect(header.split(',').at(-1)).toBe('firstPrintIssue');
+    expect(first.endsWith(',false,"6.26"')).toBe(true);
+    expect(second.endsWith(',false,"say ""hi"", #117"')).toBe(true);
+  });
 });
