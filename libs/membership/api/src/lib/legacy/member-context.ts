@@ -934,6 +934,8 @@ export class MemberContext implements MemberContextInterface {
     startsAt = new Date(),
     paidUntil,
     skipMail,
+    periods,
+    deactivationReason,
   }: {
     userID: string;
     paymentMethodID: string;
@@ -952,6 +954,27 @@ export class MemberContext implements MemberContextInterface {
      * symmetry and to defend against future hooks.
      */
     skipMail?: boolean;
+    /**
+     * The billing history of the other system: one invoice and one period per
+     * entry, in place of the single one made up from startsAt and paidUntil.
+     * Without a paidUntil the subscription is paid until the end of the last
+     * paid entry. An unpaid entry that is over is imported as cancelled; only
+     * a running or coming one stays open.
+     */
+    periods?: {
+      startsAt: Date | string;
+      endsAt: Date | string;
+      amount: number;
+      paid: boolean;
+      paidAt?: Date | string | null;
+      invoiceDescription?: string | null;
+    }[];
+    /**
+     * Imports the subscription as ended: no mail goes out and no payment
+     * provider is asked, as neither ever knew it. Ends at paidUntil when that
+     * is still ahead, else now; invoices still open are cancelled.
+     */
+    deactivationReason?: SubscriptionDeactivationReason | null;
   }): Promise<{
     subscription: SubscriptionWithRelations;
     invoice: InvoiceWithItems;
@@ -964,6 +987,38 @@ export class MemberContext implements MemberContextInterface {
 
     startsAt = new Date(startsAt);
     paidUntil = paidUntil ? new Date(paidUntil) : undefined;
+
+    const importPeriods = (periods ?? [])
+      .map(period => ({
+        startsAt: new Date(period.startsAt),
+        endsAt: new Date(period.endsAt),
+        amount: period.amount,
+        paidAt:
+          period.paid ? new Date(period.paidAt ?? period.startsAt) : undefined,
+        description: period.invoiceDescription ?? undefined,
+      }))
+      .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
+
+    for (const period of importPeriods) {
+      if (period.endsAt <= period.startsAt) {
+        throw new BadRequestException(
+          `The period from ${period.startsAt.toISOString()} ends before it starts.`
+        );
+      }
+
+      if (period.amount < 0) {
+        throw new BadRequestException(
+          `The period from ${period.startsAt.toISOString()} has a negative amount.`
+        );
+      }
+    }
+
+    if (importPeriods.length && !paidUntil) {
+      const paidEnds = importPeriods
+        .filter(period => period.paidAt)
+        .map(period => period.endsAt.getTime());
+      paidUntil = paidEnds.length ? new Date(Math.max(...paidEnds)) : undefined;
+    }
 
     const memberPlan = await this.prisma.memberPlan.findUnique({
       where: { id: memberPlanID },
@@ -1023,6 +1078,104 @@ export class MemberContext implements MemberContextInterface {
       throw new InternalServerErrorException();
     }
 
+    const endImported = async () => {
+      if (!deactivationReason) {
+        return;
+      }
+
+      await this.prisma.invoice.updateMany({
+        where: {
+          subscriptionID: subscription.id,
+          paidAt: null,
+          canceledAt: null,
+        },
+        data: { canceledAt: now },
+      });
+
+      await this.prisma.subscription.update({
+        where: { id: subscription.id },
+        data: {
+          deactivation: {
+            create: {
+              date: paidUntil && paidUntil > now ? paidUntil : now,
+              reason: deactivationReason,
+            },
+          },
+        },
+      });
+    };
+
+    if (importPeriods.length) {
+      const user = await this.prisma.user.findUnique({
+        where: {
+          id: subscription.userID,
+        },
+        select: { name: true, email: true },
+      });
+
+      if (!user) {
+        throw new InternalServerErrorException();
+      }
+
+      let invoice: InvoiceWithItems | undefined;
+
+      for (const period of importPeriods) {
+        invoice = await this.prisma.invoice.create({
+          data: {
+            currency: memberPlan.currency,
+            subscriptionID: subscription.id,
+            description:
+              period.description ??
+              `Membership from ${period.startsAt.toISOString()} for ${user.name || user.email}`,
+            mail: user.email,
+            dueAt: period.startsAt,
+            scheduledDeactivationAt: period.endsAt,
+            items: {
+              create: {
+                name: 'Membership',
+                description: `From ${period.startsAt.toISOString()} to ${period.endsAt.toISOString()}`,
+                amount: period.amount,
+                quantity: 1,
+              },
+            },
+            ...(period.paidAt && { paidAt: period.paidAt }),
+            // An unpaid period that is over stays on record, but not open:
+            // the nightly run charges what is due and ends what is overdue.
+            ...(!period.paidAt && period.endsAt <= now && { canceledAt: now }),
+          },
+          include: {
+            items: true,
+          },
+        });
+
+        await this.prisma.subscription.update({
+          where: { id: subscription.id },
+          data: {
+            periods: {
+              create: {
+                startsAt: period.startsAt,
+                endsAt: period.endsAt,
+                amount: period.amount,
+                paymentPeriodicity,
+                invoiceID: invoice.id,
+              },
+            },
+          },
+        });
+      }
+
+      if (!invoice) {
+        throw new InternalServerErrorException();
+      }
+
+      await endImported();
+
+      return {
+        subscription,
+        invoice,
+      };
+    }
+
     if (startsAt < now || paidUntil) {
       const endsAt =
         paidUntil ?? getNextDateForPeriodicity(startsAt, paymentPeriodicity);
@@ -1080,6 +1233,9 @@ export class MemberContext implements MemberContextInterface {
           },
         },
       });
+
+      await endImported();
+
       return {
         subscription,
         invoice,
@@ -1091,7 +1247,9 @@ export class MemberContext implements MemberContextInterface {
         throw new InternalServerErrorException();
       }
 
-      if (!skipMail) {
+      await endImported();
+
+      if (!skipMail && !deactivationReason) {
         await this.sendMailForSubscriptionEvent(
           SubscriptionEvent.SUBSCRIBE,
           subscription,
