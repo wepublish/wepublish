@@ -35,6 +35,9 @@ const setup = () => {
         .fn()
         .mockResolvedValue({ id: 'user-1', email: 'reader@example.com' }),
     },
+    $transaction: vi.fn((run: (tx: unknown) => Promise<unknown>) =>
+      run(prisma)
+    ),
   };
 
   const mailContext = { sendMail: vi.fn().mockResolvedValue(undefined) };
@@ -166,14 +169,12 @@ describe('MemberContext.importSubscription', () => {
     const setupPeriods = () => {
       const base = setup();
       const invoices = {
-        create: vi
-          .fn()
-          .mockImplementation(({ data }) =>
-            Promise.resolve({
-              id: `invoice-${data.dueAt.toISOString()}`,
-              items: [],
-            })
-          ),
+        create: vi.fn().mockImplementation(({ data }) =>
+          Promise.resolve({
+            id: `invoice-${data.dueAt.toISOString()}`,
+            items: [],
+          })
+        ),
         updateMany: vi.fn().mockResolvedValue({ count: 0 }),
       };
       Object.assign(base.prisma, { invoice: invoices });
@@ -506,6 +507,166 @@ describe('MemberContext.importSubscription', () => {
         })
       );
     });
+  });
+});
+
+// The importer takes a subscription that exists for imported and skips it on
+// the next run: one left half-written would stay that way, an ended one even
+// as a running subscription.
+describe('MemberContext.importSubscription, all or nothing', () => {
+  const NOW = new Date('2026-11-19T10:00:00Z');
+  const paid = {
+    startsAt: new Date('2024-03-01T00:00:00Z'),
+    endsAt: new Date('2025-02-28T00:00:00Z'),
+    amount: 5900,
+    paid: true,
+  };
+  const later = {
+    startsAt: new Date('2025-03-01T00:00:00Z'),
+    endsAt: new Date('2026-02-28T00:00:00Z'),
+    amount: 6100,
+    paid: true,
+  };
+  const ended = {
+    ...createInput,
+    autoRenew: false,
+    extendable: false,
+    deactivationReason: SubscriptionDeactivationReason.userSelfDeactivated,
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** Which writes ran outside a transaction, by name. */
+  const setupTracked = () => {
+    const base = setup();
+    const outside: string[] = [];
+    let open = 0;
+    const prisma = Object.assign(base.prisma, {
+      invoice: {
+        create: vi.fn().mockResolvedValue({ id: 'invoice-1', items: [] }),
+        updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+      },
+    });
+
+    prisma.$transaction.mockImplementation(async run => {
+      open++;
+
+      try {
+        return await run(prisma);
+      } finally {
+        open--;
+      }
+    });
+
+    const track = (name: string, write: ReturnType<typeof vi.fn>) => {
+      const original = write.getMockImplementation();
+
+      write.mockImplementation((...args: unknown[]) => {
+        if (!open) {
+          outside.push(name);
+        }
+
+        return original?.(...args);
+      });
+    };
+
+    track('subscription.create', prisma.subscription.create);
+    track('subscription.update', prisma.subscription.update);
+    track('invoice.create', prisma.invoice.create);
+    track('invoice.updateMany', prisma.invoice.updateMany);
+
+    return { ...base, prisma, outside };
+  };
+
+  it('writes the subscription, its periods and its ending in one transaction', async () => {
+    const { context, prisma, outside } = setupTracked();
+
+    await context.importSubscription({
+      ...ended,
+      startsAt: paid.startsAt,
+      periods: [paid, later],
+    });
+
+    expect(prisma.invoice.create).toHaveBeenCalledTimes(2);
+    expect(prisma.invoice.updateMany).toHaveBeenCalledTimes(1);
+    expect(outside).toEqual([]);
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+  });
+
+  it('fails as a whole when a period cannot be written', async () => {
+    const { context, prisma, outside } = setupTracked();
+    prisma.invoice.create.mockImplementationOnce(async () => ({
+      id: 'invoice-1',
+      items: [],
+    }));
+    prisma.invoice.create.mockImplementationOnce(async () => {
+      throw new Error('connection lost');
+    });
+
+    await expect(
+      context.importSubscription({
+        ...ended,
+        startsAt: paid.startsAt,
+        periods: [paid, later],
+      })
+    ).rejects.toThrow('connection lost');
+
+    // nothing written beside the transaction that is rolled back
+    expect(outside).toEqual([]);
+    expect(prisma.subscription.create).toHaveBeenCalledTimes(1);
+    expect(prisma.invoice.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('does the same for a subscription imported with one period', async () => {
+    const { context, prisma, outside } = setupTracked();
+
+    await context.importSubscription({
+      ...ended,
+      startsAt: paid.startsAt,
+      paidUntil: paid.endsAt,
+    });
+
+    expect(prisma.invoice.create).toHaveBeenCalledTimes(1);
+    expect(prisma.invoice.updateMany).toHaveBeenCalledTimes(1);
+    expect(outside).toEqual([]);
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+  });
+
+  // The renewal writes with the client of the context, so the subscription
+  // has to be there first.
+  it('ends a subscription that would only have started in one transaction', async () => {
+    const { context, prisma, outside } = setupTracked();
+
+    await context.importSubscription({
+      ...ended,
+      startsAt: new Date('2027-01-01T00:00:00Z'),
+    });
+
+    expect(prisma.invoice.updateMany).toHaveBeenCalledTimes(1);
+    expect(prisma.subscription.update).toHaveBeenCalledTimes(1);
+    expect(outside).toEqual(['subscription.create']);
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+  });
+
+  it('looks the reader up before it writes anything', async () => {
+    const { context, prisma } = setupTracked();
+    prisma.user.findUnique.mockResolvedValue(null);
+
+    await expect(
+      context.importSubscription({
+        ...createInput,
+        startsAt: paid.startsAt,
+        periods: [paid],
+      })
+    ).rejects.toThrow();
+    expect(prisma.subscription.create).not.toHaveBeenCalled();
   });
 });
 
