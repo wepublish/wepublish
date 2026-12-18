@@ -105,7 +105,8 @@ export const Route = createRootRouteWithContext<ApolloRouterContext>()({
         href: '/favicon-16x16.png',
       },
       { rel: 'manifest', href: '/site.webmanifest' },
-      { rel: 'mask-icon', href: '/safari-pinned-tab.svg', color: '#000000' },
+      // not the `mask-icon` the Next app linked: its file was never in `public/`
+      { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
       // These lived in `pages/_document.tsx`.
       { rel: 'alternate', type: 'application/rss+xml', href: '/rss.xml' },
       { rel: 'alternate', type: 'application/atom+xml', href: '/atom.xml' },
