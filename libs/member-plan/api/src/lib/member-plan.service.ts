@@ -1,4 +1,8 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PaymentPeriodicity, Prisma, PrismaClient } from '@prisma/client';
 import {
   getMaxTake,
@@ -273,9 +277,15 @@ export class MemberPlanService {
         this.prisma.subscriptionFlow.deleteMany({
           where: { memberPlanId: id, default: false },
         }),
+        // The mutation returns the full plan: its prices and payment methods
+        // are non-null in GraphQL and have to come along.
         this.prisma.memberPlan.delete({
           where: {
             id,
+          },
+          include: {
+            availablePaymentMethods: true,
+            periodicityPricing: true,
           },
         }),
       ])
@@ -287,6 +297,13 @@ export class MemberPlanService {
           throw new BadRequestException(
             'This member plan is still used by subscriptions or gift codes and cannot be deleted.'
           );
+        }
+
+        if (
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          error.code === 'P2025'
+        ) {
+          throw new NotFoundException('This member plan no longer exists.');
         }
 
         throw error;
