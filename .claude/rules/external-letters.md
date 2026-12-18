@@ -25,7 +25,12 @@ Renders letters to pdf. One `settings.pdfrenderer` row; editors switch by its
 Automated subscription mails can reach a user as a printed letter. The pieces:
 
 - `UserDeliveryPreference` (`user_delivery_preferences`): per user `channel`
-  mail|letter, `origin` manual|suggestion, reason, who/when. No row = mail.
+  mail|letter, `origin` manual|suggestion|userChoice, reason, who/when. No row
+  = mail. `userChoice` is the person's own wish (`setUserDeliveryMode(userChoice:
+  true)`, the user page dialog asks whose decision it is): final like `manual`,
+  and a switch of a whole audience leaves it alone. `set()` checks the postal
+  address only on a real switch to letters, so the wish of someone already on
+  letters can still be noted or taken back.
   Service `libs/membership/api/src/lib/delivery-mode/`, permission
   `CanManageUserDeliveryMode`, resolver gated by both letter features.
 - A template is written per channel: `MailTemplate` is the group,
@@ -110,7 +115,8 @@ Automated subscription mails can reach a user as a printed letter. The pieces:
   (after email quality) rebuilds `user_delivery_suggestions` — dead or
   placeholder address with a usable postal address → `toLetter`;
   suggestion-made letter users that became `active` → `toMail`; manual
-  decisions are never suggested again, in either direction. A suggestion is
+  decisions and a person's own wish (`userChoice`) are never suggested again,
+  in either direction. A suggestion is
   answered with `confirmDeliverySuggestion` (re-validated; a stale one is
   dropped and refused) or `keepDeliverySuggestion`, which stores the user's
   current channel as a manual decision with reason `kept` — that is what makes
@@ -137,7 +143,11 @@ Automated subscription mails can reach a user as a printed letter. The pieces:
 - Every audience switch is recorded in `DeliveryModeBulkChange`
   (`user_delivery_bulk_changes`: channel, the `MailAudienceInput` as JSON,
   counts, who, when; query `deliveryModeBulkChanges(channel?)`), because the
-  preference rows only keep their last change. The history view lists them
+  preference rows only keep their last change. `setForAudience` never touches
+  a `userChoice` row: a wish for another channel is skipped and counted in
+  `skippedUserChoice`, a wish for the target channel is left as it is. The
+  preview's `userChoiceCount` and `withoutAddressCount` are disjoint (a wish
+  counts first, as in the switch), because the wizard adds them up. The history view lists them
   with the filter read back as phrases (`describeAudience`, names through
   `useAudienceLookups`, shared with the wizard's review step).
 - `MailAudienceInput.mailHistory` filters any base by the mail log:
