@@ -1851,6 +1851,7 @@
         "giftCodeRedemption": "Code cadeau utilisé"
       },
       "placeholderGroups": {
+        "address": "Adresse",
         "user": "Utilisateur",
         "person": "Personne",
         "general": "Général"
@@ -1862,6 +1863,19 @@
         "user_email": "E-mail",
         "user_flair": "Flair",
         "user_birthday": "Date de naissance",
+        "user_address_block": "Bloc d’adresse",
+        "user_address_company": "Entreprise",
+        "user_address_addition": "Complément d’adresse",
+        "user_address_street": "Rue et numéro",
+        "user_address_pobox": "Case postale",
+        "user_address_zipCity": "NPA et localité",
+        "user_address_zipCode": "NPA",
+        "user_address_city": "Localité",
+        "user_address_country": "Pays",
+        "user_address_streetAddress": "Ligne d’adresse 1",
+        "user_address_streetAddressNumber": "Ligne d’adresse 1 : numéro",
+        "user_address_streetAddress2": "Ligne d’adresse 2",
+        "user_address_streetAddress2Number": "Ligne d’adresse 2 : numéro",
         "user_id": "ID utilisateur",
         "user_active": "Actif",
         "user_lastLogin": "Dernière connexion",

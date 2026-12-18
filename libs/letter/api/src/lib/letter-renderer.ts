@@ -1,4 +1,8 @@
-import { enrichTemplateData, renderTemplate } from '@wepublish/template/api';
+import {
+  enrichTemplateData,
+  renderTemplate,
+  withHtmlLineBreaks,
+} from '@wepublish/template/api';
 import { StandardFontEmbedder, StandardFonts } from 'pdf-lib';
 import { countryName } from './letter-recipient';
 import {
@@ -261,7 +265,7 @@ export function composeLetter({
   addressPosition,
   layout,
 }: ComposeLetterProps): string {
-  const enriched = enrichTemplateData(data);
+  const enriched = withHtmlLineBreaks(enrichTemplateData(data));
   const render = (html: string) =>
     extractLetterBody(renderTemplate(html, enriched));
   const body = render(template.htmlContent);

@@ -20,8 +20,33 @@ const recipient = {
   ...secrets,
 } as any;
 
+const storedAddress = {
+  userId: 'user-1',
+  company: null,
+  streetAddress: 'Musterstrasse',
+  streetAddressNumber: '1',
+  streetAddress2: null,
+  streetAddress2Number: null,
+  zipCode: '8000',
+  city: 'Zürich',
+  country: 'CH',
+  createdAt: new Date('2026-01-01T00:00:00.000Z'),
+  modifiedAt: new Date('2026-01-01T00:00:00.000Z'),
+};
+
 /** The data the composed mail is rendered with. */
-async function templateData(optionalData: Record<string, any>) {
+async function templateData(
+  optionalData: Record<string, any>,
+  {
+    to = recipient,
+    address = null,
+    findAddress = vi.fn(async () => address),
+  }: {
+    to?: any;
+    address?: typeof storedAddress | null;
+    findAddress?: ReturnType<typeof vi.fn>;
+  } = {}
+) {
   const sendComposedMail = vi.fn(async () => ({
     subject: 'S',
     providerMessageID: 'msg-1',
@@ -37,11 +62,12 @@ async function templateData(optionalData: Record<string, any>) {
   const prisma = {
     mailLog: { count: vi.fn(async () => 0), create: vi.fn() },
     mailTemplateVariant: { findUnique: vi.fn(async () => null) },
+    userAddress: { findUnique: findAddress },
   } as any;
 
   await new MailController(prisma, mailContext, {
     mailTemplateId: 'template-1',
-    recipient,
+    recipient: to,
     optionalData,
     mailType: mailLogType.SubscriptionFlow,
   }).sendMail();
@@ -58,6 +84,7 @@ describe('MailController template data', () => {
       email: 'jane@example.com',
       firstName: 'Jane',
       name: 'Doe',
+      address: null,
     });
   });
 
@@ -99,6 +126,46 @@ describe('MailController template data', () => {
   });
 });
 
+// The login link, the nightly flow mails, renewals and others hand over the
+// user without the address; what a template shows must not depend on the sender.
+describe("MailController: the recipient's address", () => {
+  it('is looked up when the sender did not bring it along', async () => {
+    const findAddress = vi.fn(async () => storedAddress);
+
+    const data = await templateData({}, { findAddress });
+
+    expect(findAddress).toHaveBeenCalledWith({ where: { userId: 'user-1' } });
+    expect(data.user.address).toMatchObject({
+      streetAddress: 'Musterstrasse',
+      zipCode: '8000',
+      city: 'Zürich',
+    });
+  });
+
+  it('stays empty for a user who has none', async () => {
+    const data = await templateData({}, { address: null });
+
+    expect(data.user.address).toBeNull();
+  });
+
+  it('is not looked up again when the sender brought it along', async () => {
+    const findAddress = vi.fn(async () => storedAddress);
+
+    const known = await templateData(
+      {},
+      { findAddress, to: { ...recipient, address: { city: 'Bern' } } }
+    );
+    const none = await templateData(
+      {},
+      { findAddress, to: { ...recipient, address: null } }
+    );
+
+    expect(findAddress).not.toHaveBeenCalled();
+    expect(known.user.address).toEqual({ city: 'Bern' });
+    expect(none.user.address).toBeNull();
+  });
+});
+
 describe('MailController login codes', () => {
   // `template` is what the mail variant says; null: no variant to read.
   async function purlRequestsFor(template: Record<string, unknown> | null) {
@@ -116,6 +183,7 @@ describe('MailController login codes', () => {
     } as unknown as MailContext;
     const prisma = {
       mailLog: { count: vi.fn(async () => 0), create: vi.fn() },
+      userAddress: { findUnique: vi.fn(async () => null) },
       mailTemplateVariant: {
         findUnique: vi.fn(async ({ where }: any) =>
           template && where.templateId_channel.channel === 'mail' ?
@@ -181,6 +249,7 @@ describe('MailController reads the placeholders from the variant it sends', () =
     } as unknown as MailContext;
     const prisma = {
       mailLog: { count: vi.fn(async () => 0), create: vi.fn() },
+      userAddress: { findUnique: vi.fn(async () => null) },
       mailTemplate: {
         // The stale pre-variant copy: it must not decide anything.
         findUnique: vi.fn(async () => ({
