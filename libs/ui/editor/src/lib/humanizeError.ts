@@ -1,4 +1,8 @@
 import { CombinedGraphQLErrors, ServerError } from '@apollo/client';
+import {
+  GRANTS_PERMISSIONS_NOT_HELD,
+  HOLDS_PERMISSIONS_NOT_HELD,
+} from '@wepublish/permissions';
 import i18next from 'i18next';
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
@@ -9,6 +13,10 @@ const DATABASE_INTERNALS = /Invalid `[^`]+` invocation|prisma/i;
 const NETWORK_FAILURE = /Failed to fetch|NetworkError|Load failed/i;
 const ACCESS_DENIED_CODES = ['FORBIDDEN', 'UNAUTHENTICATED'];
 const ACCESS_DENIED_STATUS = [401, 403];
+const REFUSAL_REASONS: Record<string, string> = {
+  [GRANTS_PERMISSIONS_NOT_HELD]: 'errors.grantsPermissionsNotHeld',
+  [HOLDS_PERMISSIONS_NOT_HELD]: 'errors.holdsPermissionsNotHeld',
+};
 
 const defaultTranslate: Translate = (key, options) => i18next.t(key, options);
 
@@ -47,6 +55,11 @@ export function humanizeError(
 ): string {
   if (CombinedGraphQLErrors.is(error)) {
     const [first] = error.errors;
+    const reason = first && REFUSAL_REASONS[first.message];
+
+    if (reason) {
+      return t(reason);
+    }
 
     if (first && ACCESS_DENIED_CODES.includes(String(first.extensions?.code))) {
       return t('errors.forbidden');

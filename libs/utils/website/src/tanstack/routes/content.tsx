@@ -13,11 +13,13 @@ export const homePageRoute = () => ({
   }: {
     context: ApolloRouterContext;
   }) => {
-    const { apollo, shell } = await loadPage({ data: { slug: '' } });
+    const { apollo, notFound, missing, shell } = await loadPage({
+      data: { slug: '' },
+    });
 
     mergeApolloCache(apolloClient, apollo);
 
-    return { shell };
+    return { shell, notFound, missing };
   },
   head: pageJsonLdHead({ slug: '' }),
   component: () => <PageContainer slug={''} />,
@@ -32,7 +34,7 @@ export const pageBySlugRoute = () => ({
     context: ApolloRouterContext;
     params: { slug: string };
   }) => {
-    const { apollo, notFound, shell } = await loadPage({
+    const { apollo, notFound, missing, shell } = await loadPage({
       data: { slug },
     });
 
@@ -42,7 +44,7 @@ export const pageBySlugRoute = () => ({
       await bailOutNotFound(context);
     }
 
-    return { shell };
+    return { shell, missing };
   },
   head: ({ match, params }: JsonLdHeadContext & { params: { slug: string } }) =>
     pageJsonLd(match.context, { slug: params.slug }),
@@ -59,7 +61,7 @@ export const pageByIdRoute = () => ({
     context: ApolloRouterContext;
     params: { id: string };
   }) => {
-    const { apollo, notFound, shell } = await loadPage({
+    const { apollo, notFound, missing, shell } = await loadPage({
       data: { id },
     });
 
@@ -69,7 +71,7 @@ export const pageByIdRoute = () => ({
       await bailOutNotFound(context);
     }
 
-    return { shell };
+    return { shell, missing };
   },
   head: ({ match, params }: JsonLdHeadContext & { params: { id: string } }) =>
     pageJsonLd(match.context, { id: params.id }),

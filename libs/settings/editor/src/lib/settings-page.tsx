@@ -29,7 +29,7 @@ import {
   PrintExportDefaultsField,
 } from './print-setting-fields';
 import { fromSettings } from './settings.schema';
-import { settingsView, settingsViewWithPrintExport } from './settings.view';
+import { settingsViewFor } from './settings.view';
 
 const fields = {
   [SettingName.PrintBexioKinds]: {
@@ -65,11 +65,12 @@ export function SettingsForm() {
   };
 
   const printExport = useFeature('print-export');
+  const loginCode = useFeature('login-code');
   const settings = useSingletonForm(
-    printExport ? settingsViewWithPrintExport : settingsView,
+    settingsViewFor({ printExport, loginCode }),
     {
       title: 'settingList.settings',
-      collab: { resource: 'settings' },
+      collab: false,
       writePermissions: updatePermissions,
       fields,
       confirm: {

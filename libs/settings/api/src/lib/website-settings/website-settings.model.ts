@@ -115,6 +115,12 @@ export class WebsiteRemoteFont {
 
   @Field(() => [FontStyle])
   style!: FontStyle[];
+
+  @Field(() => String, {
+    nullable: true,
+    description: 'The uploaded font file; without one it is a Google font.',
+  })
+  documentId?: string | null;
 }
 
 @InputType()

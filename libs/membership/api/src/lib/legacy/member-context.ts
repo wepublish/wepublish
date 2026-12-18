@@ -6,6 +6,7 @@ import {
   PaymentPeriodicity,
   PaymentProviderCustomer,
   PaymentState,
+  Prisma,
   PrismaClient,
   Subscription,
   SubscriptionDeactivation,
@@ -777,7 +778,8 @@ export class MemberContext implements MemberContextInterface {
     discountCodeId,
     goodieId,
     skipMail,
-    firstPrintIssueFrom,
+    firstPrintIssueId,
+    firstPrintIssueAfter,
   }: {
     userID: string;
     paymentMethodID: string;
@@ -795,8 +797,10 @@ export class MemberContext implements MemberContextInterface {
     goodieId?: string;
     /** Set when an editor creates the subscription and chose not to mail the reader. */
     skipMail?: boolean;
-    /** «Abo-Start»: the first printed issue is the first shipped on or after this day. */
-    firstPrintIssueFrom?: Date | null;
+    /** «Abo-Start»: the printed issue the subscription starts with. */
+    firstPrintIssueId?: string | null;
+    /** It starts with the issue after that one, which does not exist yet. */
+    firstPrintIssueAfter?: boolean | null;
   }): Promise<{
     subscription: SubscriptionWithRelations;
     invoice: InvoiceWithItems;
@@ -848,7 +852,8 @@ export class MemberContext implements MemberContextInterface {
         extendable,
         currency: memberPlan.currency,
         confirmed: !needsConfirmation,
-        firstPrintIssueFrom: firstPrintIssueFrom ?? null,
+        firstPrintIssueId: firstPrintIssueId ?? null,
+        firstPrintIssueAfter: !!firstPrintIssueId && !!firstPrintIssueAfter,
       },
       include: {
         deactivation: true,
@@ -934,6 +939,8 @@ export class MemberContext implements MemberContextInterface {
     startsAt = new Date(),
     paidUntil,
     skipMail,
+    periods,
+    deactivationReason,
   }: {
     userID: string;
     paymentMethodID: string;
@@ -952,6 +959,29 @@ export class MemberContext implements MemberContextInterface {
      * symmetry and to defend against future hooks.
      */
     skipMail?: boolean;
+    /**
+     * The billing history of the other system: one invoice and one period per
+     * entry, in place of the single one made up from startsAt and paidUntil.
+     * All or nothing: the subscription, its invoices and its ending are
+     * written in one transaction.
+     * Without a paidUntil the subscription is paid until the end of the last
+     * paid entry. An unpaid entry that is over is imported as cancelled; only
+     * a running or coming one stays open.
+     */
+    periods?: {
+      startsAt: Date | string;
+      endsAt: Date | string;
+      amount: number;
+      paid: boolean;
+      paidAt?: Date | string | null;
+      invoiceDescription?: string | null;
+    }[];
+    /**
+     * Imports the subscription as ended: no mail goes out and no payment
+     * provider is asked, as neither ever knew it. Ends at paidUntil when that
+     * is still ahead, else now; invoices still open are cancelled.
+     */
+    deactivationReason?: SubscriptionDeactivationReason | null;
   }): Promise<{
     subscription: SubscriptionWithRelations;
     invoice: InvoiceWithItems;
@@ -964,6 +994,38 @@ export class MemberContext implements MemberContextInterface {
 
     startsAt = new Date(startsAt);
     paidUntil = paidUntil ? new Date(paidUntil) : undefined;
+
+    const importPeriods = (periods ?? [])
+      .map(period => ({
+        startsAt: new Date(period.startsAt),
+        endsAt: new Date(period.endsAt),
+        amount: period.amount,
+        paidAt:
+          period.paid ? new Date(period.paidAt ?? period.startsAt) : undefined,
+        description: period.invoiceDescription ?? undefined,
+      }))
+      .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
+
+    for (const period of importPeriods) {
+      if (period.endsAt <= period.startsAt) {
+        throw new BadRequestException(
+          `The period from ${period.startsAt.toISOString()} ends before it starts.`
+        );
+      }
+
+      if (period.amount < 0) {
+        throw new BadRequestException(
+          `The period from ${period.startsAt.toISOString()} has a negative amount.`
+        );
+      }
+    }
+
+    if (importPeriods.length && !paidUntil) {
+      const paidEnds = importPeriods
+        .filter(period => period.paidAt)
+        .map(period => period.endsAt.getTime());
+      paidUntil = paidEnds.length ? new Date(Math.max(...paidEnds)) : undefined;
+    }
 
     const memberPlan = await this.prisma.memberPlan.findUnique({
       where: { id: memberPlanID },
@@ -993,34 +1055,144 @@ export class MemberContext implements MemberContextInterface {
 
     const now = new Date();
 
-    const subscription = await this.prisma.subscription.create({
-      data: {
-        userID,
-        startsAt,
-        modifiedAt: new Date(),
-        paymentMethodID,
-        paymentPeriodicity,
-        paidUntil,
-        monthlyAmount,
-        memberPlanID,
-        properties,
-        autoRenew,
-        extendable,
-        currency: memberPlan.currency,
-        importedAt: now,
-      },
-      include: {
-        deactivation: true,
-        periods: true,
-      },
-    });
+    const storeSubscription = async (db: Prisma.TransactionClient) => {
+      const subscription = await db.subscription.create({
+        data: {
+          userID,
+          startsAt,
+          modifiedAt: new Date(),
+          paymentMethodID,
+          paymentPeriodicity,
+          paidUntil,
+          monthlyAmount,
+          memberPlanID,
+          properties,
+          autoRenew,
+          extendable,
+          currency: memberPlan.currency,
+          importedAt: now,
+        },
+        include: {
+          deactivation: true,
+          periods: true,
+        },
+      });
 
-    if (!subscription) {
-      logger('mutation.public').error(
-        'Could not create new subscription for userID "%s"',
-        userID
-      );
-      throw new InternalServerErrorException();
+      if (!subscription) {
+        logger('mutation.public').error(
+          'Could not create new subscription for userID "%s"',
+          userID
+        );
+        throw new InternalServerErrorException();
+      }
+
+      return subscription;
+    };
+
+    const endImported = async (
+      db: Prisma.TransactionClient,
+      subscriptionId: string
+    ) => {
+      if (!deactivationReason) {
+        return;
+      }
+
+      await db.invoice.updateMany({
+        where: {
+          subscriptionID: subscriptionId,
+          paidAt: null,
+          canceledAt: null,
+        },
+        data: { canceledAt: now },
+      });
+
+      await db.subscription.update({
+        where: { id: subscriptionId },
+        data: {
+          deactivation: {
+            create: {
+              date: paidUntil && paidUntil > now ? paidUntil : now,
+              reason: deactivationReason,
+            },
+          },
+        },
+      });
+    };
+
+    if (importPeriods.length) {
+      const user = await this.prisma.user.findUnique({
+        where: {
+          id: userID,
+        },
+        select: { name: true, email: true },
+      });
+
+      if (!user) {
+        throw new InternalServerErrorException();
+      }
+
+      return this.prisma.$transaction(async tx => {
+        const subscription = await storeSubscription(tx);
+
+        let invoice: InvoiceWithItems | undefined;
+
+        for (const period of importPeriods) {
+          invoice = await tx.invoice.create({
+            data: {
+              currency: memberPlan.currency,
+              subscriptionID: subscription.id,
+              description:
+                period.description ??
+                `Membership from ${period.startsAt.toISOString()} for ${user.name || user.email}`,
+              mail: user.email,
+              dueAt: period.startsAt,
+              scheduledDeactivationAt: period.endsAt,
+              items: {
+                create: {
+                  name: 'Membership',
+                  description: `From ${period.startsAt.toISOString()} to ${period.endsAt.toISOString()}`,
+                  amount: period.amount,
+                  quantity: 1,
+                },
+              },
+              ...(period.paidAt && { paidAt: period.paidAt }),
+              // An unpaid period that is over stays on record, but not open:
+              // the nightly run charges what is due and ends what is overdue.
+              ...(!period.paidAt &&
+                period.endsAt <= now && { canceledAt: now }),
+            },
+            include: {
+              items: true,
+            },
+          });
+
+          await tx.subscription.update({
+            where: { id: subscription.id },
+            data: {
+              periods: {
+                create: {
+                  startsAt: period.startsAt,
+                  endsAt: period.endsAt,
+                  amount: period.amount,
+                  paymentPeriodicity,
+                  invoiceID: invoice.id,
+                },
+              },
+            },
+          });
+        }
+
+        if (!invoice) {
+          throw new InternalServerErrorException();
+        }
+
+        await endImported(tx, subscription.id);
+
+        return {
+          subscription,
+          invoice,
+        };
+      });
     }
 
     if (startsAt < now || paidUntil) {
@@ -1029,7 +1201,7 @@ export class MemberContext implements MemberContextInterface {
 
       const user = await this.prisma.user.findUnique({
         where: {
-          id: subscription.userID,
+          id: userID,
         },
         include: { address: true, paymentProviderCustomers: true },
       });
@@ -1043,55 +1215,67 @@ export class MemberContext implements MemberContextInterface {
         paymentPeriodicity
       );
 
-      const invoice = await this.prisma.invoice.create({
-        data: {
-          currency: memberPlan.currency,
-          subscriptionID: subscription.id,
-          description: `Membership from ${startsAt.toISOString()} for ${user.name || user.email}`,
-          mail: user.email,
-          dueAt: startsAt,
-          scheduledDeactivationAt: endsAt,
-          items: {
-            create: {
-              name: 'Membership',
-              description: `From ${startsAt.toISOString()} to ${endsAt.toISOString()}`,
-              amount: periodAmount,
-              quantity: 1,
-            },
-          },
-          ...(paidUntil && { paidAt: startsAt }),
-        },
-        include: {
-          items: true,
-        },
-      });
+      return this.prisma.$transaction(async tx => {
+        const subscription = await storeSubscription(tx);
 
-      await this.prisma.subscription.update({
-        where: { id: subscription.id },
-        data: {
-          periods: {
-            create: {
-              startsAt,
-              amount: periodAmount,
-              endsAt,
-              paymentPeriodicity,
-              invoiceID: invoice.id,
+        const invoice = await tx.invoice.create({
+          data: {
+            currency: memberPlan.currency,
+            subscriptionID: subscription.id,
+            description: `Membership from ${startsAt.toISOString()} for ${user.name || user.email}`,
+            mail: user.email,
+            dueAt: startsAt,
+            scheduledDeactivationAt: endsAt,
+            items: {
+              create: {
+                name: 'Membership',
+                description: `From ${startsAt.toISOString()} to ${endsAt.toISOString()}`,
+                amount: periodAmount,
+                quantity: 1,
+              },
+            },
+            ...(paidUntil && { paidAt: startsAt }),
+          },
+          include: {
+            items: true,
+          },
+        });
+
+        await tx.subscription.update({
+          where: { id: subscription.id },
+          data: {
+            periods: {
+              create: {
+                startsAt,
+                amount: periodAmount,
+                endsAt,
+                paymentPeriodicity,
+                invoiceID: invoice.id,
+              },
             },
           },
-        },
+        });
+
+        await endImported(tx, subscription.id);
+
+        return {
+          subscription,
+          invoice,
+        };
       });
-      return {
-        subscription,
-        invoice,
-      };
     } else {
+      // The renewal writes with the client of the context, so the
+      // subscription has to be stored first.
+      const subscription = await storeSubscription(this.prisma);
       const invoice = await this.renewSubscriptionForUser({ subscription });
 
       if (!invoice) {
         throw new InternalServerErrorException();
       }
 
-      if (!skipMail) {
+      await this.prisma.$transaction(tx => endImported(tx, subscription.id));
+
+      if (!skipMail && !deactivationReason) {
         await this.sendMailForSubscriptionEvent(
           SubscriptionEvent.SUBSCRIBE,
           subscription,

@@ -410,6 +410,11 @@ type AudioStorageUsage {
 type AuditLog {
   action: AuditLogAction!
   actorType: AuditLogActorType!
+
+  """
+  Who edited the record along with the actor in a collaborative form since its last save, as the editor named them.
+  """
+  coEditors: [String!]!
   createdAt: DateTime!
   entity: String
   errorMessage: String
@@ -1191,6 +1196,13 @@ type CreatedApiToken {
   token: String!
 }
 
+type CreatedMcpClient {
+  client: McpClient!
+
+  """Shown once: only its hash is stored."""
+  clientSecret: String!
+}
+
 type Crowdfunding {
   activeGoal: CrowdfundingGoalWithProgress
   additionalRevenue: Float
@@ -1415,6 +1427,11 @@ type DeliveryModeAudiencePreview {
   """How the people split by email segment."""
   segments: [MailSegmentCount!]!
 
+  """
+  People who asked for another channel themselves; a bulk switch leaves them alone.
+  """
+  userChoiceCount: Int!
+
   """People in the audience."""
   userCount: Int!
 
@@ -1438,6 +1455,9 @@ type DeliveryModeBulkChangeModel {
   channel: MailChannel!
   createdAt: DateTime!
   id: String!
+
+  """People left on the channel they asked for themselves."""
+  skippedUserChoice: Int!
   skippedWithoutAddress: Int!
 
   """People the filter matched."""
@@ -1446,15 +1466,19 @@ type DeliveryModeBulkChangeModel {
 
 type DeliveryModeBulkResult {
   changed: Int!
+
+  """People left on the channel they asked for themselves."""
+  skippedUserChoice: Int!
   skippedWithoutAddress: Int!
 }
 
 """
-manual: set by an admin, final until an admin changes it. suggestion: set by confirming a suggestion, may be suggested back.
+manual: set by an admin, final until an admin changes it. suggestion: set by confirming a suggestion, may be suggested back. userChoice: the person asked for this channel themselves; never suggested away and left alone by a switch of a whole audience.
 """
 enum DeliveryPreferenceOrigin {
   manual
   suggestion
+  userChoice
 }
 
 type DeliverySuggestionConfirmAllResult {
@@ -2604,6 +2628,20 @@ input ImportArticleOptions {
   importAuthors: Boolean
   importContentImages: Boolean
   importTags: Boolean
+}
+
+input ImportSubscriptionPeriodInput {
+  """What the period cost, in cents."""
+  amount: Int!
+  endsAt: DateTime!
+  invoiceDescription: String
+
+  """Whether the invoice of the period was paid."""
+  paid: Boolean!
+
+  """When a paid period was paid; its start when left out."""
+  paidAt: DateTime
+  startsAt: DateTime!
 }
 
 input ImportedEventFilter {
@@ -3793,6 +3831,55 @@ type MailchimpSyncProgressType {
   updated: Int!
 }
 
+type McpAuthorizationApproval {
+  """Send the browser here; it finishes the connection at the API."""
+  redirectUrl: String!
+}
+
+"""
+A client asking to connect for the signed-in user, as the consent page shows it.
+"""
+type McpAuthorizationRequest {
+  """Where "Deny" sends the browser."""
+  abortUrl: String!
+  clientName: String!
+
+  """The host of this instance."""
+  instance: String!
+
+  """mcp:read, and mcp:write if asked for and allowed."""
+  scopes: [String!]!
+}
+
+"""
+An OAuth client allowed to connect to /mcp, e.g. one Open WebUI instance.
+"""
+type McpClient {
+  """The OAuth client_id."""
+  clientId: String!
+  createdAt: DateTime!
+  id: String!
+  name: String!
+
+  """The one redirect URI the client may use, compared exactly."""
+  redirectUri: String!
+
+  """Set once the client was revoked; its tokens stopped working then."""
+  revokedAt: DateTime
+}
+
+"""What a client needs to connect to this instance."""
+type McpServerInfo {
+  """Whether /mcp runs on this instance; MCP_DISABLED turns it off."""
+  enabled: Boolean!
+  issuer: String
+  mcpUrl: String
+  scopes: [String!]!
+
+  """MCP_WRITE_ENABLED is on."""
+  writeEnabled: Boolean!
+}
+
 type MediumAccountStats {
   activeSessions: Int!
   adminCount: Int!
@@ -4124,6 +4211,11 @@ type Mutation {
   """Approves a comment"""
   approveComment(id: String!): Comment!
 
+  """
+  Allows the client of this connection request to act as the signed-in user.
+  """
+  approveMcpAuthorization(id: String!): McpAuthorizationApproval!
+
   """Hides the campaign from the default list. Campaigns are never deleted."""
   archiveNewsletterCampaign(id: String!): NewsletterCampaign!
 
@@ -4257,6 +4349,11 @@ type Mutation {
   """
   createChallengeProviderSetting(id: String!, name: String, secret: String, siteKey: String, type: ChallengeProviderType!): SettingChallengeProvider!
 
+  """
+  Signs a ticket that lets the editor join one room of the collaboration server for two minutes.
+  """
+  createCollabTicket(room: String!): String!
+
   """Creates a comment for any user"""
   createComment(itemID: String!, itemType: CommentItemType!, lead: String, parentID: String, publish: Boolean = false, tagIds: [String!], text: RichText): Comment!
 
@@ -4386,6 +4483,11 @@ type Mutation {
   """Create a new mail template"""
   createMailTemplate(input: MailTemplateInput!): MailTemplateModel!
 
+  """
+  Creates an MCP client. Its secret is returned once and cannot be retrieved again.
+  """
+  createMcpClient(name: String!, redirectUri: String!): CreatedMcpClient!
+
   """Creates a new memberplan."""
   createMemberPlan(active: Boolean!, availablePaymentMethods: [AvailablePaymentMethodInput!]!, confirmationPageId: String, currency: Currency!, defaultPaymentPeriodicity: PaymentPeriodicity, description: RichText, extendable: Boolean!, externalReward: String, failPageId: String, imageID: String, maxCount: Int, migrateToTargetPaymentMethodID: String, name: String!, periodicityPricing: [PeriodicityPriceInput!], productType: ProductType!, shortDescription: RichText, slug: String!, successPageId: String, tags: [String!]): MemberPlan!
 
@@ -4463,9 +4565,14 @@ type Mutation {
     extendable: Boolean!
 
     """
-    «Abo-Start»: the first printed issue is the first one shipped on or after this day.
+    The subscription starts with the issue shipped after firstPrintIssueId: the reader chose the upcoming issue before it was created.
     """
-    firstPrintIssueFrom: DateTime
+    firstPrintIssueAfter: Boolean
+
+    """
+    «Abo-Start»: the printed issue the subscription starts with, or with firstPrintIssueAfter the one it follows.
+    """
+    firstPrintIssueId: String
     memberPlanID: String!
     monthlyAmount: Float!
     paidUntil: DateTime
@@ -4623,8 +4730,10 @@ type Mutation {
   """Deletes an existing image."""
   deleteImage(id: String!): String!
 
-  """Deletes an existing invoice."""
-  deleteInvoice(id: String!): Invoice!
+  """
+  Deletes an existing invoice with its payments, billing period and items. A paid invoice is billing history and is only deleted with cascade: true, as the reset of a bulk import needs it; its subscription is then paid until the end of the last paid period left.
+  """
+  deleteInvoice(cascade: Boolean, id: String!): Invoice!
 
   """
   Delete a letter layout. Refused while a mail template still prints on it.
@@ -4805,17 +4914,32 @@ type Mutation {
   """Imports a subscription."""
   importSubscription(
     autoRenew: Boolean!
+
+    """
+    Imports the subscription as ended, without a mail and without asking the payment provider: at paidUntil when that is still ahead, else now.
+    """
+    deactivationReason: SubscriptionDeactivationReason
     extendable: Boolean!
 
     """
-    «Abo-Start»: the first printed issue is the first one shipped on or after this day.
+    The subscription starts with the issue shipped after firstPrintIssueId: the reader chose the upcoming issue before it was created.
     """
-    firstPrintIssueFrom: DateTime
+    firstPrintIssueAfter: Boolean
+
+    """
+    «Abo-Start»: the printed issue the subscription starts with, or with firstPrintIssueAfter the one it follows.
+    """
+    firstPrintIssueId: String
     memberPlanID: String!
     monthlyAmount: Float!
     paidUntil: DateTime
     paymentMethodID: String!
     paymentPeriodicity: PaymentPeriodicity!
+
+    """
+    The billing history of the other system: one invoice and one period per entry, in place of the single one made up from startsAt and paidUntil. Without a paidUntil the subscription is paid until the end of the last paid entry. An unpaid entry that is over is imported as a cancelled invoice; only a running or coming one stays open.
+    """
+    periods: [ImportSubscriptionPeriodInput!]
     properties: [PropertyInput!]!
 
     """
@@ -4968,6 +5092,9 @@ type Mutation {
   """
   revokeApiToken(id: String!): ApiToken!
 
+  """Revokes an MCP client; all its connections end at once."""
+  revokeMcpClient(id: String!): McpClient!
+
   """Revokes all personal login links of a user."""
   revokeUserLoginCode(userId: String!): Boolean!
 
@@ -5005,7 +5132,7 @@ type Mutation {
   sendWebsiteLogin(email: String!): String!
 
   """
-  Switch everyone in an audience; letters skip people without a usable address
+  Switch everyone in an audience; people who asked for another channel themselves are skipped, and letters skip people without a usable address
   """
   setDeliveryModeForAudience(audience: MailAudienceInput!, channel: MailChannel!): DeliveryModeBulkResult!
 
@@ -5020,7 +5147,16 @@ type Mutation {
   setSubscriptionFlowActive(active: Boolean!, id: String!): [SubscriptionFlowModel!]!
 
   """Switch a user between mailed and printed subscription mails"""
-  setUserDeliveryMode(channel: MailChannel!, reason: String, userId: String!): UserDeliveryPreferenceModel!
+  setUserDeliveryMode(
+    channel: MailChannel!
+    reason: String
+
+    """
+    Whether the person asked for this channel themselves; such a channel is never suggested away and a bulk switch leaves it alone
+    """
+    userChoice: Boolean
+    userId: String!
+  ): UserDeliveryPreferenceModel!
 
   """
   Ask the mail provider and the letter provider for the current delivery state of mails and letters that are still open. Complements the provider webhooks, which are not reachable in local development.
@@ -5299,9 +5435,19 @@ type Mutation {
     extendable: Boolean
 
     """
-    «Abo-Start»: the first printed issue is the first one shipped on or after this day.
+    The subscription starts with the issue shipped after firstPrintIssueId: the reader chose the upcoming issue before it was created.
     """
-    firstPrintIssueFrom: DateTime
+    firstPrintIssueAfter: Boolean
+
+    """
+    «Abo-Start» as a day. Still accepted, so an editor opened before a release can save, and no longer stored.
+    """
+    firstPrintIssueFrom: DateTime @deprecated(reason: "Ignored. Use firstPrintIssueId: the subscription stores the issue, no longer a day.")
+
+    """
+    «Abo-Start»: the printed issue the subscription starts with, or with firstPrintIssueAfter the one it follows.
+    """
+    firstPrintIssueId: String
     id: String!
     memberPlanID: String
     monthlyAmount: Float
@@ -7001,9 +7147,24 @@ type PublicSubscription implements HasMemberPlan & HasPaymentMethod & HasUser {
   externalReward: String
 
   """
-  «Abo-Start»: the first printed issue is the first one shipped on or after this day.
+  The printed issue the subscription starts with; null without a chosen «Abo-Start» or without print issues.
+  """
+  firstPrintIssue: SubscriptionFirstPrintIssue
+
+  """
+  The subscription starts with the issue shipped after firstPrintIssueId: the reader chose the upcoming issue before it was created.
+  """
+  firstPrintIssueAfter: Boolean
+
+  """
+  The day the printed issues of the subscription count from: the ship day of its first issue (see firstPrintIssue). While no issue ships on or after a start day that was set ahead, firstPrintIssue is empty and this is that day.
   """
   firstPrintIssueFrom: DateTime
+
+  """
+  «Abo-Start»: the printed issue the subscription starts with, or with firstPrintIssueAfter the one it follows.
+  """
+  firstPrintIssueId: String
   goodie: Goodie
   id: String!
 
@@ -7236,6 +7397,11 @@ type Query {
   Checks whether a given email requires a TOTP code for login. Always returns true to prevent user enumeration.
   """
   checkLoginOtp(email: String!): Boolean!
+
+  """
+  The key that encrypts what the editors in one room of the collaboration server send each other, so the server cannot read or change it.
+  """
+  collabRoomKey(room: String!): String!
 
   """Returns a comment by id."""
   comment(id: String!): Comment!
@@ -7470,6 +7636,11 @@ type Query {
   """Returns all letter provider settings."""
   letterProviderSettings(filter: SettingLetterProviderFilter): [SettingLetterProvider!]!
 
+  """
+  Whether personal login codes are on for this medium: it has the feature and switched them on in its settings.
+  """
+  loginCodeEnabled: Boolean!
+
   """Paginated list of sent mails"""
   mailLogs(filter: MailLogFilter, skip: Int, take: Int): PaginatedMailLog!
 
@@ -7540,6 +7711,13 @@ type Query {
 
   """Returns the current sync progress for a config."""
   mailchimpSyncProgress(configId: String!): MailchimpSyncProgressType
+
+  """The connection request the consent page shows; null once it expired."""
+  mcpAuthorizationRequest(id: String!): McpAuthorizationRequest
+
+  """All MCP clients, newest first."""
+  mcpClients: [McpClient!]!
+  mcpServerInfo: McpServerInfo!
 
   """This query returns the user."""
   me: SensitiveDataUser
@@ -8894,6 +9072,19 @@ input SubscriptionFilter {
   userIDs: [String!]
 }
 
+"""The printed issue a subscription starts with («Abo-Start»)."""
+type SubscriptionFirstPrintIssue {
+  """
+  While that issue does not exist yet: the issue the subscription starts after.
+  """
+  after: PublicPrintIssue
+
+  """
+  The first issue; null while the reader chose the upcoming issue and staff have not created it.
+  """
+  issue: PublicPrintIssue
+}
+
 """
 What a list of flows is narrowed by. Each given field narrows the count of every flow to the subscriptions with one of its values.
 """
@@ -9588,7 +9779,6 @@ input UserFilter {
 
 type UserLoginCodeIssue {
   code: String!
-  purl: String!
   status: UserLoginCodeStatus!
 }
 
@@ -9764,12 +9954,18 @@ type WebsiteImpersonation {
 }
 
 type WebsiteRemoteFont {
+  document: Document
+
+  """The uploaded font file; without one it is a Google font."""
+  documentId: String
   name: String!
   style: [FontStyle!]!
   weight: [FontWeight!]!
 }
 
 input WebsiteRemoteFontInput {
+  """The uploaded font file; without one it is a Google font."""
+  documentId: String
   name: String!
   style: [FontStyle!]!
   weight: [FontWeight!]!

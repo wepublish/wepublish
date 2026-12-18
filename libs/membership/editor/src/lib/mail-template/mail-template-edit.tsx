@@ -74,6 +74,7 @@ import { MailAttachmentPicker } from './mail-attachment-picker';
 import { LetterPreview } from './letter-preview';
 import { PreviewDialogTitle } from './preview-dialog-title';
 import { useLetterChannel } from './use-letter-channel';
+import { useLoginCodesOff } from './use-login-codes-off';
 import { MailPreview, MailPreviewAttachment } from './mail-preview';
 import { MAIL_PLACEHOLDER_CONTEXTS } from './mail-placeholders';
 import { PlaceholderPicker } from './placeholder-picker';
@@ -222,6 +223,7 @@ function MailTemplateEdit() {
   const [letterLoading, setLetterLoading] = useState(false);
   // Without a letter integration there is nothing to render a letter with.
   const { paperLetters, letterAvailable } = useLetterChannel();
+  const loginCodesOff = useLoginCodesOff();
   const { data: letterLayoutData } = useQuery(LetterLayoutsDocument, {
     skip: !letterAvailable,
   });
@@ -1336,6 +1338,7 @@ function MailTemplateEdit() {
             <PlaceholderPicker
               onInsert={insertToken}
               context={contextId}
+              loginCodesOff={loginCodesOff}
             />
           </Box>
         </Box>

@@ -9,6 +9,7 @@ import { toCsv } from './csv/writer';
 import type { ExportResult } from './export/run';
 import type { PrintIssueExportService } from './print-issue-export.service';
 import { DEFAULT_OPTIONS, PrintIssueService } from './print-issue.service';
+import { dbDateToYmd } from './rules/dates';
 
 const NOW = new Date('2026-12-20T10:00:00.000Z');
 const computedAt = new Date('2026-12-20T09:00:00.000Z');
@@ -155,6 +156,14 @@ const makePrisma = () => {
       deleteMany: vi.fn(async () => ({ count: 0 })),
     },
     setting: { findUnique: vi.fn(async () => null) },
+    // the subscriptions that start with an issue («Abo-Start»)
+    subscription: {
+      count: vi.fn(async () => 0),
+      // the ones still stored with a day, waiting for an issue on or after it
+      findMany: vi.fn(async (): Promise<any[]> => []),
+      updateMany: vi.fn(async () => ({ count: 0 })),
+    },
+    $executeRaw: vi.fn(async () => 0),
     $transaction: vi.fn(async (run: (tx: unknown) => unknown) => run(prisma)),
   };
 
@@ -507,6 +516,226 @@ describe('PrintIssueService', () => {
       expect(
         prisma.printIssue.update.mock.calls.at(-1)![0].data
       ).not.toHaveProperty('pendingRun');
+    });
+
+    it('keeps an issue running subscriptions start with', async () => {
+      const { service, prisma } = makeService();
+      prisma.subscription.count.mockResolvedValue(2 as never);
+
+      await expect(service.delete('issue-1')).rejects.toThrow(
+        '2 subscriptions start with this issue'
+      );
+      // an ended subscription cannot be given another first issue
+      expect(prisma.subscription.count).toHaveBeenCalledWith({
+        where: { firstPrintIssueId: 'issue-1', deactivation: null },
+      });
+      expect(prisma.printIssue.delete).not.toHaveBeenCalled();
+      expect(prisma.subscription.updateMany).not.toHaveBeenCalled();
+    });
+
+    describe('«Abo-Start» of the subscriptions around an issue', () => {
+      const previous = { id: 'issue-0' };
+      // the issue before another in ship order; the overlap check asks too
+      const withPrevious = (
+        prisma: ReturnType<typeof makePrisma>,
+        found: { id: string } | null = previous
+      ) =>
+        prisma.printIssue.findFirst.mockImplementation((async (args: any) =>
+          args?.orderBy ? found : null) as never);
+      const previousOf = (prisma: ReturnType<typeof makePrisma>) =>
+        (prisma.printIssue.findFirst.mock.calls as any[])
+          .map(([args]) => args)
+          .find(args => args?.orderBy);
+
+      it('lets ended subscriptions that start with a deleted issue start after the one before it', async () => {
+        const { service, prisma } = makeService();
+        withPrevious(prisma);
+
+        await service.delete('issue-1');
+
+        expect(previousOf(prisma)).toEqual({
+          where: {
+            OR: [
+              { issueDate: { lt: issue().issueDate } },
+              { issueDate: issue().issueDate, number: { lt: issue().number } },
+            ],
+          },
+          orderBy: [{ issueDate: 'desc' }, { number: 'desc' }],
+          select: { id: true },
+        });
+        expect(prisma.subscription.updateMany).toHaveBeenCalledWith({
+          where: { firstPrintIssueId: 'issue-1' },
+          data: { firstPrintIssueId: 'issue-0', firstPrintIssueAfter: true },
+        });
+        expect(
+          prisma.subscription.updateMany.mock.invocationCallOrder[0]
+        ).toBeLessThan(prisma.printIssue.delete.mock.invocationCallOrder[0]);
+      });
+
+      it('leaves them without a first issue when the deleted one was the first', async () => {
+        const { service, prisma } = makeService();
+        withPrevious(prisma, null);
+
+        await service.delete('issue-1');
+
+        expect(prisma.subscription.updateMany).toHaveBeenCalledWith({
+          where: { firstPrintIssueId: 'issue-1' },
+          data: { firstPrintIssueId: null, firstPrintIssueAfter: false },
+        });
+      });
+
+      // The reader chose the upcoming issue before staff created it.
+      it('starts the subscriptions waiting for the next issue with a new issue', async () => {
+        const { service, prisma } = makeService();
+        withPrevious(prisma);
+
+        const created = await service.create(input() as never);
+
+        expect(prisma.subscription.updateMany).toHaveBeenCalledWith({
+          where: { firstPrintIssueId: 'issue-0', firstPrintIssueAfter: true },
+          data: { firstPrintIssueId: created.id, firstPrintIssueAfter: false },
+        });
+      });
+
+      it('has nobody waiting for the very first issue', async () => {
+        const { service, prisma } = makeService();
+        withPrevious(prisma, null);
+
+        await service.create(input() as never);
+
+        expect(prisma.subscription.updateMany).not.toHaveBeenCalled();
+      });
+
+      it('does the same for an issue moved to another ship day, and not for any other edit', async () => {
+        const { service, prisma } = makeService();
+        withPrevious(prisma);
+
+        await service.update(
+          'issue-1',
+          input({
+            number: issue().number,
+            year: issue().year,
+            issueDate: dbDateToYmd(issue().issueDate),
+            note: 'only a note',
+          }) as never
+        );
+        expect(prisma.subscription.updateMany).not.toHaveBeenCalled();
+
+        await service.update(
+          'issue-1',
+          input({
+            number: issue().number,
+            year: issue().year,
+            issueDate: '2027-02-20',
+          }) as never
+        );
+        expect(prisma.subscription.updateMany).toHaveBeenCalledWith({
+          where: { firstPrintIssueId: 'issue-0', firstPrintIssueAfter: true },
+          data: { firstPrintIssueId: 'issue-1', firstPrintIssueAfter: false },
+        });
+      });
+
+      describe('a start stored as a day, with no issue on or after it yet', () => {
+        const day = (ymd: string) => new Date(`${ymd}T00:00:00.000Z`);
+        // the first issue on or after a day, by the days the issues ship on
+        const withIssues = (
+          prisma: ReturnType<typeof makePrisma>,
+          issues: { id: string; ymd: string }[]
+        ) =>
+          prisma.printIssue.findFirst.mockImplementation((async (args: any) => {
+            const from = args?.where?.issueDate?.gte as Date | undefined;
+
+            if (!from) {
+              return null;
+            }
+
+            return (
+              issues
+                .filter(({ ymd }) => day(ymd) >= from)
+                .sort((a, b) => a.ymd.localeCompare(b.ymd))
+                .map(({ id }) => ({ id }))[0] ?? null
+            );
+          }) as never);
+
+        it('asks for the days a new issue covers, and for no later one', async () => {
+          const { service, prisma } = makeService();
+
+          await service.create(input({ issueDate: '2027-02-20' }) as never);
+
+          expect(prisma.subscription.findMany).toHaveBeenCalledWith({
+            where: {
+              firstPrintIssueId: null,
+              firstPrintIssueFrom: { not: null, lte: day('2027-02-20') },
+            },
+            select: { id: true, firstPrintIssueFrom: true },
+          });
+          expect(prisma.subscription.updateMany).not.toHaveBeenCalled();
+        });
+
+        it('starts them with the first issue on or after their day, which need not be the new one', async () => {
+          const { service, prisma } = makeService();
+          prisma.subscription.findMany.mockResolvedValue([
+            { id: 's1', firstPrintIssueFrom: day('2027-02-01') },
+            { id: 's2', firstPrintIssueFrom: day('2027-02-01') },
+            // stored by the old code while a release rolled out
+            { id: 's3', firstPrintIssueFrom: day('2026-10-14') },
+          ]);
+          withIssues(prisma, [
+            { id: 'issue-old', ymd: '2026-10-14' },
+            { id: 'issue-new', ymd: '2027-02-20' },
+          ]);
+
+          await service.create(input({ issueDate: '2027-02-20' }) as never);
+
+          expect(prisma.subscription.updateMany).toHaveBeenCalledWith({
+            where: { id: { in: ['s1', 's2'] } },
+            data: {
+              firstPrintIssueId: 'issue-new',
+              firstPrintIssueAfter: false,
+            },
+          });
+          expect(prisma.subscription.updateMany).toHaveBeenCalledWith({
+            where: { id: { in: ['s3'] } },
+            data: {
+              firstPrintIssueId: 'issue-old',
+              firstPrintIssueAfter: false,
+            },
+          });
+          expect(prisma.subscription.updateMany).toHaveBeenCalledTimes(2);
+        });
+
+        it('does the same for an issue moved to another ship day, and not for any other edit', async () => {
+          const { service, prisma } = makeService();
+          prisma.subscription.findMany.mockResolvedValue([
+            { id: 's1', firstPrintIssueFrom: day('2027-02-01') },
+          ]);
+          withIssues(prisma, [{ id: 'issue-1', ymd: '2027-02-20' }]);
+
+          await service.update(
+            'issue-1',
+            input({
+              number: issue().number,
+              year: issue().year,
+              issueDate: dbDateToYmd(issue().issueDate),
+              note: 'only a note',
+            }) as never
+          );
+          expect(prisma.subscription.findMany).not.toHaveBeenCalled();
+
+          await service.update(
+            'issue-1',
+            input({
+              number: issue().number,
+              year: issue().year,
+              issueDate: '2027-02-20',
+            }) as never
+          );
+          expect(prisma.subscription.updateMany).toHaveBeenCalledWith({
+            where: { id: { in: ['s1'] } },
+            data: { firstPrintIssueId: 'issue-1', firstPrintIssueAfter: false },
+          });
+        });
+      });
     });
 
     it('deletes an issue only while no list was handed over', async () => {
@@ -871,8 +1100,13 @@ describe('PrintIssueService', () => {
       prisma: ReturnType<typeof makePrisma>,
       run: Record<string, unknown>,
       extra: Record<string, unknown> = {}
-    ) =>
-      prisma.printIssue.findUnique.mockResolvedValue(
+    ) => {
+      // the database copies as many rows as the stored run holds
+      prisma.$executeRaw.mockResolvedValue(
+        (run['recipients'] as unknown[]).length
+      );
+
+      return prisma.printIssue.findUnique.mockResolvedValue(
         issue({
           pendingRun: run,
           pendingRunAt: computedAt,
@@ -881,6 +1115,107 @@ describe('PrintIssueService', () => {
           ...extra,
         }) as never
       );
+    };
+
+    /** The statement that copied the rows: its SQL and its parameters. */
+    const copied = (prisma: ReturnType<typeof makePrisma>) => {
+      expect(prisma.$executeRaw).toHaveBeenCalledTimes(1);
+      const [statement] = prisma.$executeRaw.mock.calls[0] as unknown as [
+        Prisma.Sql,
+      ];
+
+      return { sql: statement.sql, values: statement.values };
+    };
+
+    it("copies the rows inside the database in one statement, within prisma's default transaction time", async () => {
+      const { service, prisma } = makeService();
+      withRun(
+        prisma,
+        storedRun(exportResult(Array.from({ length: 4200 }, (_, i) => `R${i}`)))
+      );
+
+      await service.exportRun('issue-1', by('editor-2'), computedAt);
+
+      expect(prisma.$transaction).toHaveBeenCalledWith(expect.any(Function));
+      expect(prisma.printIssueRecipient.createMany).not.toHaveBeenCalled();
+      const { sql, values } = copied(prisma);
+      expect(sql).toMatch(/INSERT INTO "print\.issue_recipients"/);
+      expect(sql).toMatch(
+        /jsonb_array_elements\(\w+\."pendingRun"->'recipients'\) WITH ORDINALITY/
+      );
+      // only the ids travel, never the rows
+      expect(values).toEqual(['del-new', 0, 'issue-1', computedAt]);
+    });
+
+    it('stores the bexio period of a row as calendar days and keeps every column', async () => {
+      const { service, prisma } = makeService();
+      withRun(prisma, storedRun(exportResult(['Bib'])));
+
+      await service.exportRun('issue-1', by('editor-1'), computedAt);
+
+      const { sql } = copied(prisma);
+      for (const column of [
+        'issueId',
+        'deliveryId',
+        'batch',
+        'position',
+        'source',
+        'reason',
+        'copies',
+        'userId',
+        'subscriptionId',
+        'periodId',
+        'bexioInvoiceId',
+        'bexioContactId',
+        'bexioPeriodFrom',
+        'bexioPeriodTo',
+        'snapshot',
+      ]) {
+        expect(sql).toContain(`"${column}"`);
+      }
+      expect(sql).toMatch(/->>'bexioPeriodFrom'\)::date/);
+      expect(sql).toMatch(/->>'bexioPeriodTo'\)::date/);
+    });
+
+    // `->>` answers NULL for a key the run does not have: a misspelt key would
+    // be stored as an empty column without any error.
+    it('fills each column from the field of the same name of a stored row', async () => {
+      const { service, prisma } = makeService();
+      const result = exportResult(['Bib']);
+      withRun(prisma, storedRun(result));
+
+      await service.exportRun('issue-1', by('editor-1'), computedAt);
+
+      const { sql } = copied(prisma);
+      const columns = [
+        ...sql.match(/INSERT INTO [^(]+\(([^)]+)\)/)![1].matchAll(/"(\w+)"/g),
+      ].map(([, column]) => column);
+      const selected = sql
+        .match(/SELECT([\s\S]+?)FROM/)![1]
+        .split(/,(?![^()]*\))/)
+        .map(expression => expression.trim());
+
+      expect(selected).toHaveLength(columns.length);
+      const fromRow = columns.filter((_, i) => selected[i].includes('item.r'));
+      expect(fromRow).toEqual(Object.keys(result.recipients[0]));
+      for (const [i, column] of columns.entries()) {
+        if (fromRow.includes(column)) {
+          expect(selected[i]).toMatch(new RegExp(`item\\.r->>?'${column}'`));
+        }
+      }
+    });
+
+    it('refuses when the database holds another run than the one checked, writing nothing', async () => {
+      const { service, prisma } = makeService();
+      withRun(prisma, storedRun(exportResult(['A', 'B'])));
+      // computed again between the check and the copy
+      prisma.$executeRaw.mockResolvedValue(0);
+
+      await expect(
+        service.exportRun('issue-1', by('editor-2'), computedAt)
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(prisma.printIssue.updateMany).not.toHaveBeenCalled();
+    });
 
     it('creates the export delivery as batch 0 and clears the run', async () => {
       const { service, prisma, exporter } = makeService();
@@ -905,26 +1240,12 @@ describe('PrintIssueService', () => {
           filename: 'druckliste-1.27-2027-01-15.csv',
         },
       });
-      const chunks = prisma.printIssueRecipient.createMany.mock
-        .calls as unknown as [{ data: Record<string, unknown>[] }][];
-      expect(chunks).toHaveLength(3);
-      expect(chunks[0]![0].data[0]).toEqual({
-        issueId: 'issue-1',
-        deliveryId: 'del-new',
-        batch: 0,
-        position: 0,
-        source: 'wepublish',
-        reason: 'paid',
-        copies: 1,
-        userId: 'u0',
-        subscriptionId: 's0',
-        periodId: 'p0',
-        bexioInvoiceId: null,
-        bexioContactId: null,
-        bexioPeriodFrom: null,
-        bexioPeriodTo: null,
-        snapshot: row('R0'),
-      });
+      expect(copied(prisma).values).toEqual([
+        'del-new',
+        0,
+        'issue-1',
+        computedAt,
+      ]);
       expect(prisma.printIssue.updateMany).toHaveBeenCalledWith({
         where: { id: 'issue-1', pendingRunAt: computedAt },
         data: {
@@ -933,42 +1254,6 @@ describe('PrintIssueService', () => {
           pendingRunByUserId: null,
           pendingRunByApiTokenId: null,
         },
-      });
-    });
-
-    it('stores the bexio period of a row as calendar days', async () => {
-      const { service, prisma } = makeService();
-      const result = exportResult(['Bib']);
-      withRun(
-        prisma,
-        storedRun({
-          ...result,
-          recipients: [
-            {
-              ...result.recipients[0]!,
-              source: 'bexio',
-              reason: 'external',
-              userId: null,
-              subscriptionId: null,
-              periodId: null,
-              bexioInvoiceId: 1,
-              bexioContactId: 11,
-              bexioPeriodFrom: '2026-03-15',
-              bexioPeriodTo: '2027-03-14',
-            },
-          ],
-        })
-      );
-
-      await service.exportRun('issue-1', by('editor-1'), computedAt);
-
-      const chunks = prisma.printIssueRecipient.createMany.mock
-        .calls as unknown as [{ data: Record<string, unknown>[] }][];
-      expect(chunks[0]![0].data[0]).toMatchObject({
-        bexioInvoiceId: 1,
-        bexioContactId: 11,
-        bexioPeriodFrom: new Date('2026-03-15T00:00:00.000Z'),
-        bexioPeriodTo: new Date('2027-03-14T00:00:00.000Z'),
       });
     });
 
@@ -1003,15 +1288,12 @@ describe('PrintIssueService', () => {
         }),
       });
       expect(prisma.printIssueDelivery.create).not.toHaveBeenCalled();
-      expect(prisma.printIssueRecipient.createMany).toHaveBeenCalledWith({
-        data: [
-          expect.objectContaining({
-            deliveryId: 'del-0',
-            batch: 0,
-            snapshot: row('Neu'),
-          }),
-        ],
-      });
+      expect(copied(prisma).values).toEqual([
+        'del-0',
+        0,
+        'issue-1',
+        computedAt,
+      ]);
     });
 
     it('refuses to replace a delivery that was handed over in the meantime, writing nothing', async () => {
@@ -1028,7 +1310,7 @@ describe('PrintIssueService', () => {
         service.exportRun('issue-1', by('editor-2'), computedAt)
       ).rejects.toBeInstanceOf(ConflictException);
       expect(prisma.printIssueRecipient.deleteMany).not.toHaveBeenCalled();
-      expect(prisma.printIssueRecipient.createMany).not.toHaveBeenCalled();
+      expect(prisma.$executeRaw).not.toHaveBeenCalled();
     });
 
     it('appends a Nachlieferung as the next batch', async () => {
@@ -1092,7 +1374,7 @@ describe('PrintIssueService', () => {
       await expect(
         service.exportRun('issue-1', by('editor-1'), old)
       ).rejects.toThrow(/24/);
-      expect(prisma.printIssueRecipient.createMany).not.toHaveBeenCalled();
+      expect(prisma.$executeRaw).not.toHaveBeenCalled();
     });
 
     it('refuses to export into a closed issue, writing nothing', async () => {
@@ -1110,7 +1392,7 @@ describe('PrintIssueService', () => {
         service.exportRun('issue-1', by('editor-1'), computedAt)
       ).rejects.toBeInstanceOf(BadRequestException);
       expect(prisma.printIssueDelivery.create).not.toHaveBeenCalled();
-      expect(prisma.printIssueRecipient.createMany).not.toHaveBeenCalled();
+      expect(prisma.$executeRaw).not.toHaveBeenCalled();
     });
 
     it('stores an empty Nachlieferung as nothing and just drops the run', async () => {

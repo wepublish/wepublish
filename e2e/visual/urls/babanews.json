@@ -1,0 +1,127 @@
+{
+  "app": "babanews",
+  "source": "http://localhost:4317",
+  "discoveredAt": "2026-12-13T15:15:23.472Z",
+  "pages": [
+    {
+      "path": "/",
+      "kind": "home"
+    },
+    {
+      "path": "/mitmachen",
+      "kind": "nav"
+    },
+    {
+      "path": "/event",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/tag/habit",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/tag/legislature",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/tag/granny",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/tag/yin",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/tag/simple",
+      "kind": "nav"
+    },
+    {
+      "path": "/author",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/cursus-spectaculum-absque",
+      "kind": "article"
+    },
+    {
+      "path": "/a/sulum-vix-voro",
+      "kind": "article"
+    },
+    {
+      "path": "/a/substantia-aegrotatio-talis",
+      "kind": "article"
+    },
+    {
+      "path": "/a/statim-stabilis-autus",
+      "kind": "article"
+    },
+    {
+      "path": "/a/spargo-virtus-delibero",
+      "kind": "article"
+    },
+    {
+      "path": "/a/sursum-dolore-demonstro",
+      "kind": "article"
+    },
+    {
+      "path": "/a/adficio-venio-super",
+      "kind": "article"
+    },
+    {
+      "path": "/a/aveho-sodalitas-deleo",
+      "kind": "article"
+    },
+    {
+      "path": "/a/unus-vitae-desino",
+      "kind": "article"
+    },
+    {
+      "path": "/a/tabgo-eveniet-ipsam",
+      "kind": "article"
+    },
+    {
+      "path": "/a",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/id/01a262a5-0451-7b53-b9bc-5bdb96dbbfc4",
+      "kind": "nav"
+    },
+    {
+      "path": "/id/01a26918-ff57-7e81-a742-d0fe7a8591f3",
+      "kind": "nav"
+    },
+    {
+      "path": "/author/waylon-heathcote",
+      "kind": "nav"
+    },
+    {
+      "path": "/event/01a262a5-0440-7c1c-b3d1-4f26b2ede391",
+      "kind": "nav"
+    },
+    {
+      "path": "/search?q=voluptas",
+      "kind": "nav"
+    },
+    {
+      "path": "/login",
+      "kind": "nav"
+    },
+    {
+      "path": "/profile",
+      "kind": "nav"
+    },
+    {
+      "path": "/signup",
+      "kind": "nav"
+    },
+    {
+      "path": "/confirm-email?token=invalid",
+      "kind": "nav"
+    },
+    {
+      "path": "/this-page-does-not-exist",
+      "kind": "nav"
+    }
+  ]
+}

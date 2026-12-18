@@ -34,7 +34,11 @@ export const getTagSEO = (tag: FullTagFragment) => {
   };
 };
 
-export const TagSEO = ({ tag, title: customTitle }: BuilderTagSEOProps) => {
+export const TagSEO = ({
+  tag,
+  title: customTitle,
+  canonicalUrl,
+}: BuilderTagSEOProps) => {
   const { meta, Head } = useWebsiteBuilder();
   const seo = useMemo(() => getTagSEO(tag), [tag]);
 
@@ -73,7 +77,7 @@ export const TagSEO = ({ tag, title: customTitle }: BuilderTagSEOProps) => {
       <link
         key={'canonical'}
         rel="canonical"
-        href={seo.url}
+        href={canonicalUrl ?? seo.url}
       />
       <meta
         key={'twitter:card'}

@@ -1,3 +1,4 @@
+import { COLLAB_TENANT_PATTERN } from '@wepublish/permissions';
 import type { Request, Response } from 'express';
 import * as fs from 'fs';
 
@@ -5,11 +6,22 @@ import { ElementID } from './shared/elementID';
 
 let indexHtml: null | string = null;
 
+const collabURLFor = (base = '', appName = '') => {
+  const tenant = appName.toLowerCase();
+  const url = base.replace(/\/+$/, '');
+
+  if (!url || !COLLAB_TENANT_PATTERN.test(tenant)) {
+    return undefined;
+  }
+
+  return url.endsWith(`/${tenant}`) ? url : `${url}/${tenant}`;
+};
+
 export function handleRequest(indexPath: string) {
   return function render(req: Request, res: Response) {
     const clientSettings = {
       apiURL: process.env.API_URL,
-      collabURL: process.env.COLLAB_URL,
+      collabURL: collabURLFor(process.env.COLLAB_URL, process.env.APP_NAME),
       wepOneURL: process.env.WEP_ONE_URL || 'https://one-admin.wepublish.cloud',
       medium: (process.env.APP_NAME || '').toLowerCase(),
       imgMinSizeToCompress:

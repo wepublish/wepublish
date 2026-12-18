@@ -1,5 +1,5 @@
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
-import { MailContext } from '@wepublish/mail/api';
+import { MailContext, SAMPLE_PURL_DATA } from '@wepublish/mail/api';
 import {
   DocumentAttachmentRenderer,
   DOCX_MIME_TYPE,
@@ -25,7 +25,11 @@ const makeService = (
 ) =>
   new MailTemplateService(
     prisma as PrismaClient,
-    mailContext as unknown as MailContext,
+    {
+      // What a mail context without a login code provider shows in a preview.
+      samplePurlData: async () => SAMPLE_PURL_DATA,
+      ...mailContext,
+    } as unknown as MailContext,
     letterContext as unknown as LetterContext,
     features as unknown as FeaturesService,
     attachments as DocumentAttachmentRenderer
@@ -740,13 +744,22 @@ describe('MailTemplateService', () => {
       file('bigger', 'Preisliste', PDF_MIME_TYPE, MAX_ATTACHMENT_BYTES / 2 + 1),
     ];
 
-    const prismaMock = ({ systemMail = null as string | null } = {}) => ({
+    const prismaMock = ({
+      systemMail = null as string | null,
+      channel = MailChannel.mail as MailChannel,
+      stored = [] as string[],
+    } = {}) => ({
       mailTemplate: {
         create: vi.fn(async () => ({ id: 't1' })),
         update: vi.fn(async () => ({ id: 't1' })),
       },
       mailTemplateVariant: {
-        findMany: vi.fn(async () => [{ channel: MailChannel.mail }]),
+        findMany: vi.fn(async () => [
+          {
+            channel,
+            attachments: stored.map(documentId => ({ documentId })),
+          },
+        ]),
       },
       document: {
         findMany: vi.fn(async ({ where }: any) =>
@@ -1008,6 +1021,57 @@ describe('MailTemplateService', () => {
       expect(prisma.mailTemplate.create).not.toHaveBeenCalled();
     });
 
+    describe('a version that already carries too many documents', () => {
+      const ids = Array.from(
+        { length: MAX_TEMPLATE_ATTACHMENTS + 1 },
+        (_, index) => `d${index}`
+      );
+
+      it('can still be saved, in another order too', async () => {
+        const prisma = prismaMock({ stored: ids });
+
+        await makeService(prisma).updateMailTemplate(
+          't1',
+          withDocuments(...[...ids].reverse())
+        );
+
+        expect(prisma.mailTemplate.update).toHaveBeenCalled();
+      });
+
+      it('is still refused when they are too large for any send', async () => {
+        const prisma = prismaMock({ stored: ['big', 'bigger'] });
+
+        await expect(
+          makeService(prisma).updateMailTemplate(
+            't1',
+            withDocuments('big', 'bigger')
+          )
+        ).rejects.toThrow(/too large/);
+        expect(prisma.mailTemplate.update).not.toHaveBeenCalled();
+      });
+
+      it('takes no further document', async () => {
+        const prisma = prismaMock({ stored: ids });
+
+        await expect(
+          makeService(prisma).updateMailTemplate(
+            't1',
+            withDocuments(...ids.slice(1), 'slip')
+          )
+        ).rejects.toThrow(/at most/);
+        expect(prisma.mailTemplate.update).not.toHaveBeenCalled();
+      });
+
+      it('does not lift the limit for the other version', async () => {
+        const prisma = prismaMock({ channel: MailChannel.letter, stored: ids });
+
+        await expect(
+          makeService(prisma).updateMailTemplate('t1', withDocuments(...ids))
+        ).rejects.toThrow(/at most/);
+        expect(prisma.mailTemplate.update).not.toHaveBeenCalled();
+      });
+    });
+
     it('counts the documents of each version on their own', async () => {
       const prisma = prismaMock();
       const some = (from: number) =>
@@ -1060,6 +1124,69 @@ describe('MailTemplateService', () => {
           withDocuments('contract', 'contract')
         )
       ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('the personal login code in a preview and a test mail', () => {
+    const tenantSample = {
+      purlCode: 'ABCDE-FGHJK',
+      purlQr: '<svg/>',
+    };
+    const draft = {
+      contextId: 'renewal' as const,
+      subject: '{{purlCode}}',
+      html: '<a href="https://zwoelf.example/code/{{purlCode}}">Login</a>{{purlQr}}',
+      text: null,
+    };
+    const prismaWithSubscription = () => ({
+      subscription: {
+        findUnique: vi.fn(async () => ({
+          id: 's1',
+          user: { id: 'u1', firstName: 'Max' },
+          memberPlan: { name: 'Monats-Abo' },
+        })),
+      },
+      invoice: { findFirst: vi.fn(async () => null) },
+    });
+    const mailContext = () => ({
+      samplePurlData: vi.fn(async () => tenantSample),
+      jwtGenerator: vi.fn(async () => 'jwt'),
+      sendComposedContent: vi.fn(async () => undefined),
+    });
+
+    it.each([
+      ['sample data', null, {}],
+      ['a chosen subscription', 's1', prismaWithSubscription()],
+    ])(
+      "is the login code provider's sample with %s",
+      async (_label, subscriptionId, prisma) => {
+        const result = await makeService(prisma, mailContext()).preview({
+          ...draft,
+          subscriptionId,
+        });
+
+        expect(result.subject).toBe('ABCDE-FGHJK');
+        expect(result.html).toBe(
+          '<a href="https://zwoelf.example/code/ABCDE-FGHJK">Login</a><svg/>'
+        );
+      }
+    );
+
+    it('is that sample in a test mail too', async () => {
+      const context = mailContext();
+
+      await makeService({}, context).sendTest({
+        ...draft,
+        subscriptionId: null,
+        currentUserId: 'editor-1',
+        recipient: 'editor@example.com',
+      });
+
+      expect(context.sendComposedContent).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining(tenantSample),
+        })
+      );
     });
   });
 

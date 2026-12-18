@@ -27,8 +27,6 @@ import {
   FirstPrintIssueInput,
 } from './subscription.model';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
 /**
  * Today in Zurich as a database date (midnight UTC of that calendar day), the
  * way a print issue's ship day is stored. date-fns-tz, not Intl: the API
@@ -74,16 +72,22 @@ export class UserSubscriptionService {
   ) {}
 
   /**
-   * «Abo-Start»: the day the first printed issue ships on at the earliest.
-   * The reader chose the current issue (its ship day) or the next one (the
-   * day after). Resolved here from the issue itself, never from a date the
-   * browser sends; an unknown issue or one not shipped yet means no choice.
+   * «Abo-Start»: the printed issue the subscription starts with. The reader
+   * chose the current issue or the next one; the next one is stored itself
+   * once staff created it, else as «after the current one». Resolved here
+   * from the issue, never from what the browser sends beyond its id; an
+   * unknown issue or one not shipped yet means no choice.
    */
-  private async firstPrintIssueFrom(
+  private async firstPrintIssueRef(
     choice: FirstPrintIssueInput | undefined
-  ): Promise<Date | null> {
+  ): Promise<{
+    firstPrintIssueId: string | null;
+    firstPrintIssueAfter: boolean;
+  }> {
+    const nothing = { firstPrintIssueId: null, firstPrintIssueAfter: false };
+
     if (!choice) {
-      return null;
+      return nothing;
     }
 
     // The current issue is the latest shipped by today, as the choice offered
@@ -93,18 +97,34 @@ export class UserSubscriptionService {
     const latestShipped = await this.prisma.printIssue.findMany({
       where: { issueDate: { lte: new Date(startOfTodayAsDbDate()) } },
       orderBy: [{ issueDate: 'desc' }, { number: 'desc' }],
-      select: { id: true, issueDate: true },
+      select: { id: true, number: true, issueDate: true },
       take: 2,
     });
     const issue = latestShipped.find(({ id }) => id === choice.currentIssueId);
 
     if (!issue) {
-      return null;
+      return nothing;
     }
 
-    return choice.choice === FirstPrintIssueChoice.upcoming ?
-        new Date(issue.issueDate.getTime() + DAY_MS)
-      : issue.issueDate;
+    if (choice.choice !== FirstPrintIssueChoice.upcoming) {
+      return { firstPrintIssueId: issue.id, firstPrintIssueAfter: false };
+    }
+
+    // the next one in ship order
+    const next = await this.prisma.printIssue.findFirst({
+      where: {
+        OR: [
+          { issueDate: { gt: issue.issueDate } },
+          { issueDate: issue.issueDate, number: { gt: issue.number } },
+        ],
+      },
+      orderBy: [{ issueDate: 'asc' }, { number: 'asc' }],
+      select: { id: true },
+    });
+
+    return next ?
+        { firstPrintIssueId: next.id, firstPrintIssueAfter: false }
+      : { firstPrintIssueId: issue.id, firstPrintIssueAfter: true };
   }
 
   public async getUserSubscriptions(userId: string) {
@@ -202,7 +222,7 @@ export class UserSubscriptionService {
         discount,
         discountCodeId,
         goodieId,
-        firstPrintIssueFrom: await this.firstPrintIssueFrom(firstPrintIssue),
+        ...(await this.firstPrintIssueRef(firstPrintIssue)),
       });
 
     if (!invoice) {
@@ -274,7 +294,7 @@ export class UserSubscriptionService {
           startsAt: undefined,
           needsConfirmation: true,
           goodieId,
-          firstPrintIssueFrom: await this.firstPrintIssueFrom(firstPrintIssue),
+          ...(await this.firstPrintIssueRef(firstPrintIssue)),
         });
 
       if (!invoice) {
