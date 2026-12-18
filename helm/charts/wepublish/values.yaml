@@ -190,6 +190,8 @@ website:
 
 
 media:
+  # false once the tenant uses the shared wepublish-media chart
+  enabled: true
   image: ghcr.io/wepublish/media
   env: {}
   dynamicEnv: {}

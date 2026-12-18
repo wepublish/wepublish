@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { Test, type TestingModule } from '@nestjs/testing';
 import type { NodeRequest, NodeResponse } from '@nestjs/platform-node';
 import {
@@ -12,6 +11,7 @@ import {
   LinkCache,
   MediaLinkCacheModule,
   MediaService,
+  MediaTenants,
 } from '@wepublish/media/api';
 import { getTransformationKey } from '@wepublish/media-transform-guard';
 import { AppController } from './app.controller';
@@ -56,15 +56,27 @@ const valueWrites = (dragonfly: FakeDragonfly) =>
     ([command, key]) => command === 'SET' && key.startsWith('val:')
   );
 
+const tenantsWith = (
+  media: Partial<Record<keyof MediaService, unknown>>,
+  links: LinkCache,
+  fallbackUrl?: string
+) =>
+  ({
+    get: (tenant: string) => ({
+      media,
+      links: links.forTenant(tenant),
+      publicHost: 'https://media.example',
+      fallbackUrl,
+    }),
+  }) as unknown as MediaTenants;
+
 const createController = async (
   media: Partial<Record<keyof MediaService, unknown>>,
   fallbackUrl?: string,
   dragonfly = new FakeDragonfly()
 ) =>
   new AppController(
-    media as unknown as MediaService,
-    await createLinkCache(dragonfly),
-    { get: () => fallbackUrl } as unknown as ConfigService
+    tenantsWith(media, await createLinkCache(dragonfly), fallbackUrl)
   );
 
 const request = (url: string) => ({ url }) as unknown as NodeRequest;
@@ -85,7 +97,8 @@ describe('AppController images', () => {
 
     await controller.transformImage(
       createResponse() as unknown as NodeResponse,
-      request('/v1/image-1'),
+      'bajour',
+      request('/bajour/image-1'),
       'image-1',
       {}
     );
@@ -106,7 +119,8 @@ describe('AppController images', () => {
     const transform = async (media: typeof rejecting) =>
       (await createController(media, undefined, dragonfly)).transformImage(
         createResponse() as unknown as NodeResponse,
-        request('/v1/image-2?quality=90'),
+        'bajour',
+        request('/bajour/image-2?quality=90'),
         'image-2',
         { quality: 90, sig: 'signed' }
       );
@@ -130,21 +144,20 @@ describe('AppController images', () => {
     const media = {
       getImageUri: vi.fn(async (imageId: string) => {
         const link = { uri: `images/${imageId}/{}`, exists: true };
-        await linkCache.set(imageId, getTransformationKey({}), link);
+        await linkCache
+          .forTenant('bajour')
+          .set(imageId, getTransformationKey({}), link);
 
         return link;
       }),
       deleteImage: vi.fn(),
     };
-    const controller = new AppController(
-      media as unknown as MediaService,
-      linkCache,
-      { get: () => undefined } as unknown as ConfigService
-    );
+    const controller = new AppController(tenantsWith(media, linkCache));
     const transform = () =>
       controller.transformImage(
         createResponse() as unknown as NodeResponse,
-        request('/v1/image-3'),
+        'bajour',
+        request('/bajour/image-3'),
         'image-3',
         {}
       );
@@ -153,6 +166,7 @@ describe('AppController images', () => {
 
     await controller.deleteImage(
       createResponse() as unknown as NodeResponse,
+      'bajour',
       'image-3'
     );
     await transform();
@@ -182,7 +196,8 @@ describe('AppController documents', () => {
     const get = () =>
       controller.getDocument(
         createResponse() as unknown as NodeResponse,
-        request('/v1/document/doc-9'),
+        'bajour',
+        request('/bajour/document/doc-9'),
         'doc-9'
       );
     await get();
@@ -190,6 +205,7 @@ describe('AppController documents', () => {
 
     await controller.deleteDocument(
       createResponse() as unknown as NodeResponse,
+      'bajour',
       'doc-9'
     );
     await get();
@@ -209,14 +225,15 @@ describe('AppController documents', () => {
       await createController(media, FALLBACK_URL)
     ).getDocument(
       res as unknown as NodeResponse,
-      request('/v1/document/doc-1'),
+      'bajour',
+      request('/bajour/document/doc-1'),
       'doc-1'
     );
 
     expect(media.getDocumentUri).toHaveBeenCalledTimes(1);
     expect(res.redirect).toHaveBeenCalledWith(
       301,
-      `${FALLBACK_URL}/v1/document/doc-1`
+      `${FALLBACK_URL}/document/doc-1`
     );
   });
 
@@ -233,14 +250,15 @@ describe('AppController documents', () => {
       await createController(media, FALLBACK_URL)
     ).getDocumentThumbnail(
       res as unknown as NodeResponse,
-      request('/v1/document/doc-1/thumbnail'),
+      'bajour',
+      request('/bajour/document/doc-1/thumbnail'),
       'doc-1'
     );
 
     expect(media.getDocumentThumbnailUri).toHaveBeenCalledTimes(1);
     expect(res.redirect).toHaveBeenCalledWith(
       301,
-      `${FALLBACK_URL}/v1/document/doc-1/thumbnail`
+      `${FALLBACK_URL}/document/doc-1/thumbnail`
     );
   });
 
@@ -260,7 +278,8 @@ describe('AppController documents', () => {
       await createController(media)
     ).getDocument(
       res as unknown as NodeResponse,
-      request('/v1/document/doc-2'),
+      'bajour',
+      request('/bajour/document/doc-2'),
       'doc-2'
     );
 
@@ -288,7 +307,8 @@ describe('AppController documents', () => {
       ['doc-3', 'doc-4', 'doc-5'].map(id =>
         controller.getDocument(
           createResponse() as unknown as NodeResponse,
-          request(`/v1/document/${id}`),
+          'bajour',
+          request(`/bajour/document/${id}`),
           id
         )
       )

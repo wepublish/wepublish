@@ -74,6 +74,7 @@ spec:
     insecureEdgeTerminationPolicy: {{ .Values.routing.route.tls.insecureEdgeTerminationPolicy }}
   {{- end }}
   wildcardPolicy: None
+{{- if .Values.media.enabled }}
 ---
 # Media Route
 {{- $mediaUrl := urlParse .Values.deployment.env.MEDIA_SERVER_URL }}
@@ -111,6 +112,7 @@ spec:
     insecureEdgeTerminationPolicy: {{ .Values.routing.route.tls.insecureEdgeTerminationPolicy }}
   {{- end }}
   wildcardPolicy: None
+{{- end }}
 {{- if .Values.website.enabled }}
 ---
 # Website Route

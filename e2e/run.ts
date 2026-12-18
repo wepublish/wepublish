@@ -157,7 +157,7 @@ const prepareDatabase = () => {
   const seeded = run(
     'pnpm',
     ['exec', 'prisma', 'db', 'seed'],
-    { ...dbEnv, PORT: '4110', MEDIA_SERVER_URL: 'http://localhost:4110' },
+    { ...dbEnv, PORT: '4110', MEDIA_SERVER_URL: 'http://localhost:4110/wepublish' },
     repoRoot
   );
 

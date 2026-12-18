@@ -43,10 +43,10 @@ Key variables for local development (set via `.env` or docker-compose):
 | `DATABASE_URL` | `postgresql://postgres@localhost:5432/wepublish?schema=public` | PostgreSQL connection |
 | `JWT_SECRET_KEY` | `ThisIsSuperSecret` | JWT signing key |
 | `API_URL` | `http://localhost:4000` | Backend API URL |
-| `MEDIA_SERVER_URL` | `http://localhost:4100` | Public media URL |
+| `MEDIA_SERVER_URL` | `http://localhost:4100/wepublish` | Public media URL, ending in the tenant (`MEDIA_SERVER_INTERNAL_URL` too) |
+| `MEDIA_TENANTS` (media) | one tenant `wepublish` on MinIO | JSON map of tenant to `{accessKey, secretKey, uploadBucket, transformationBucket, publicHost, fallbackUrl?}`; `S3_ENDPOINT`/`S3_PORT`/`S3_SSL`/`S3_REGION` are shared. Media reads `API_URL` as a `{tenant}` template like collab |
 | `COLLAB_URL` | unset; the editor dev server falls back to `ws://localhost:4300/local` | Public collab websocket base URL (`wss://<collab host>`). The editor server appends the lowercased `APP_NAME` as tenant; a URL already ending in it is kept. Without it, or without a slug `APP_NAME`, a deployed editor does not collaborate |
 | `PORT` (collab) | `4300` | Collab listen port. Collab reads `API_URL` as a template: `{tenant}` is replaced by the path's tenant (`http://{tenant}-app-wepublish-api`); without it every tenant uses that URL. Missing or non-http(s) fails boot |
-| `MEDIA_SERVER_TOKEN` | `secret` | Media server auth token |
 | `S3_ACCESS_KEY` / `S3_SECRET_KEY` | from `.env` | MinIO credentials |
 | `GOTENBERG_URL` | `http://localhost:3030` (compose: `http://gotenberg:3000`) | Fallback url of a `gotenberg` pdf renderer without one set in the editor; `GOTENBERG_USERNAME` / `GOTENBERG_PASSWORD` add basic auth |
 | `CLOUDFLARE_ACCOUNT_ID` / `CLOUDFLARE_API_TOKEN` | — | Same fallback for a `cloudflare` pdf renderer |

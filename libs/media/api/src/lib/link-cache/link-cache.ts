@@ -32,6 +32,11 @@ const FIRST_GENERATION = '0';
 
 const hashKey = (key: string) => createHash('sha256').update(key).digest('hex');
 
+export type TenantLinkCache = Pick<
+  LinkCache,
+  'get' | 'set' | 'rejection' | 'reject' | 'forget'
+>;
+
 @Injectable()
 export class LinkCache {
   constructor(
@@ -98,6 +103,20 @@ export class LinkCache {
       generation,
       GENERATION_CHECK_MS
     );
+  }
+
+  forTenant(tenant: string): TenantLinkCache {
+    const scoped = (id: string) => `${tenant}/${id}`;
+
+    return {
+      get: (id, variant) => this.get(scoped(id), variant),
+      set: (id, variant, value, ttl) =>
+        this.set(scoped(id), variant, value, ttl),
+      rejection: (id, variant) => this.rejection(scoped(id), variant),
+      reject: (id, variant, message) =>
+        this.reject(scoped(id), variant, message),
+      forget: id => this.forget(scoped(id)),
+    };
   }
 
   private async key(id: string, variant: string) {
