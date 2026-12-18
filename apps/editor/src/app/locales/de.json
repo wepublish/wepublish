@@ -3224,8 +3224,7 @@
         },
         "warnings": {
           "noMemberPlan": "Der Abo-Plan dieses Ablaufs wurde gelöscht. Solange es diesen Ablauf gibt, wird keine automatische Mitteilung verschickt – lösche ihn.",
-          "matchesNothing": "Gilt für kein Abo: Es fehlt eine Zahlungsmethode, Laufzeit oder Verlängerung.",
-          "notOffered": "Bietet der Abo-Plan nicht mehr an: {{values}}. Dieser Ablauf gilt nur noch für bereits bestehende Abos."
+          "matchesNothing": "Gilt für kein Abo: Es fehlt eine Zahlungsmethode, Laufzeit oder Verlängerung."
         }
       },
       "earliestDay": {
@@ -3261,7 +3260,7 @@
       "periodicity": "Laufzeit",
       "autoRenewal": "Automatische Verlängerung?",
       "legacy": "Importierte Abos",
-      "legacyHint": "Importiertes Abo: aus dem bisherigen System übernommen und hier noch nicht bezahlt. Ein Ablauf nur für importierte Abos braucht jede Nachricht selbst; der Standardablauf ergänzt fehlende nicht.",
+      "legacyHint": "Importiertes Abo: Ein aus einer Dritt-Software importiertes Abo gilt bis zu seiner ersten erfolgreichen Erneuerung auf We.Publish als «importiert», danach nicht mehr.",
       "legacyFilter": {
         "all": "Alle Abos",
         "only": "Nur importierte Abos",
