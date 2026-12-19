@@ -16,6 +16,11 @@ fragment FullSubscription on PublicSubscription {
   monthlyAmount
   autoRenew
   startsAt
+  firstPrintIssueId
+  firstPrintIssueAfter
+  firstPrintIssue {
+    ...FirstPrintIssue
+  }
   firstPrintIssueFrom
   paidUntil
   properties {
@@ -65,6 +70,10 @@ fragment TinySubscription on PublicSubscription {
   paymentPeriodicity
   currency
   paidUntil
+  firstPrintIssue {
+    ...FirstPrintIssue
+  }
+  firstPrintIssueFrom
 
   user {
     id
@@ -77,6 +86,19 @@ fragment TinySubscription on PublicSubscription {
   }
   deactivation {
     ...Deactivation
+  }
+}
+
+fragment FirstPrintIssue on SubscriptionFirstPrintIssue {
+  issue {
+    id
+    label
+    issueDate
+  }
+  after {
+    id
+    label
+    issueDate
   }
 }
 
@@ -212,7 +234,8 @@ mutation UpdateSubscription(
   $monthlyAmount: Float
   $paidUntil: DateTime
   $startsAt: DateTime
-  $firstPrintIssueFrom: DateTime
+  $firstPrintIssueId: String
+  $firstPrintIssueAfter: Boolean
   $paymentPeriodicity: PaymentPeriodicity
   $properties: [PropertyInput!]
   $userID: String
@@ -226,7 +249,8 @@ mutation UpdateSubscription(
     monthlyAmount: $monthlyAmount
     paidUntil: $paidUntil
     startsAt: $startsAt
-    firstPrintIssueFrom: $firstPrintIssueFrom
+    firstPrintIssueId: $firstPrintIssueId
+    firstPrintIssueAfter: $firstPrintIssueAfter
     paymentPeriodicity: $paymentPeriodicity
     properties: $properties
     userID: $userID

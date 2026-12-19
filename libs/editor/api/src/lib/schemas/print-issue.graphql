@@ -201,6 +201,16 @@ query PrintIssues {
   }
 }
 
+# what it takes to choose an issue, e.g. a subscription's first one
+query PrintIssueChoices {
+  printIssues {
+    id
+    label
+    title
+    issueDate
+  }
+}
+
 query PrintIssueById($id: String!) {
   printIssue(id: $id) {
     ...FullPrintIssue

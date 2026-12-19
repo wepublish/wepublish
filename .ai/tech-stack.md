@@ -5,7 +5,7 @@ websites, sharing code through `libs/`. Tenant sites are Next.js 16 (Pages Route
 or TanStack Start — an app with a `vite.config.mts` is a TanStack one (babanews, bajour,
 cultur, demo, eenews, factuel, fazetten, flimmer, ganzgraz, glocal, gruppetto,
 hauptstadt, mannschaft, mediamakerscamp, munotgloeggli, onlinereports, ponto, reflekt, tsri,
-website-example, wepublish-site, wnti). Read [tanstack-start-migration.md](.claude/docs/tanstack-start-migration.md)
+website-example, wepublish-site, wnti, zwoelf). Read [tanstack-start-migration.md](.claude/docs/tanstack-start-migration.md)
 before working on one or migrating another tenant (it is not `@`-included). **Different parts of this repo use
 different test runners and different verification commands** — read
 [repo-map.md](.claude/docs/repo-map.md) to work out which stack you are in
