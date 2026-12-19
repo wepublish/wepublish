@@ -5,7 +5,11 @@ import {
   DEFAULT_AUTHOR_LIST_TAKE,
   loadAuthorList,
 } from '../pages/author-list-page';
-import { AuthorPage, loadAuthor } from '../pages/author-page';
+import {
+  AuthorPage,
+  DEFAULT_AUTHOR_TAKE,
+  loadAuthor,
+} from '../pages/author-page';
 import {
   ApolloRouterContext,
   bailOutNotFound,
@@ -41,7 +45,9 @@ export const authorListRoute = ({
 });
 
 /** `pages/author/[slug].tsx` */
-export const authorRoute = () => ({
+export const authorRoute = ({
+  take = DEFAULT_AUTHOR_TAKE,
+}: { take?: number } = {}) => ({
   validateSearch: pageSearchSchema,
   loaderDeps: ({ search: { page } }: { search: { page?: number } }) => ({
     page,
@@ -55,7 +61,9 @@ export const authorRoute = () => ({
     params: { slug: string };
     deps: { page?: number };
   }) => {
-    const { apollo, notFound } = await loadAuthor({ data: { slug, page } });
+    const { apollo, notFound } = await loadAuthor({
+      data: { slug, page, take },
+    });
 
     mergeApolloCache(context.apolloClient, apollo);
 
@@ -63,6 +71,6 @@ export const authorRoute = () => ({
       await bailOutNotFound(context);
     }
   },
-  component: AuthorPage,
+  component: () => <AuthorPage take={take} />,
   notFoundComponent: FourOhFourPage,
 });
