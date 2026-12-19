@@ -8,8 +8,8 @@ import { z } from 'zod/v4';
 export const analyticsCredentialsSchema = z.object({
   type: z.string(),
   project_id: z.string(),
-  private_key_id: z.string(),
-  private_key: z.string(),
+  private_key_id: z.string().meta({ secret: true }),
+  private_key: z.string().meta({ secret: true }),
   client_email: z.string(),
   client_id: z.string(),
 });
@@ -34,6 +34,7 @@ export const analyticsSettingSchema = z.object({
     .meta({
       label: 'integrations.analyticsSettings.credentials',
       description: 'integrations.analyticsSettings.credentialsInfo',
+      secret: true,
     }),
   apiKey: formFields.secret().meta({
     label: 'integrations.analyticsSettings.apiKey',

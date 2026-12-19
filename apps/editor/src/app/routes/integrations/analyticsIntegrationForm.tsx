@@ -104,6 +104,7 @@ export function AnalyticsSettingForm({
   const [updateSetting] = useMutation(UpdateAnalyticsProviderSettingDocument);
   const controller = useEditForm(analyticsSettingView, {
     title: 'integrations.editSetting',
+    collab: false,
     titleParams: () => ({ name: settingName(setting) }),
     writePermissions,
     fields: providerFields(setting),

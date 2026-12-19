@@ -61,6 +61,18 @@ const visibleFieldLabels = () =>
   allFieldLabels.filter(key => screen.queryAllByLabelText(t(key)).length);
 
 describe('RegistrationForm', () => {
+  it('asks for the address before the password', () => {
+    renderRegistrationForm({
+      fields: ['firstName', 'password', 'passwordRepeated', 'address'],
+    });
+
+    expect(
+      field('user.form.city').compareDocumentPosition(
+        field('user.form.password')
+      )
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
   it('marks the required fields when submitted empty', async () => {
     const { user, onRegister } = renderRegistrationForm();
 

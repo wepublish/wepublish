@@ -190,6 +190,13 @@ export const CanRevokeAllApiTokens: Permission = {
   deprecated: false,
 };
 
+export const CanManageMcpClients: Permission = {
+  id: 'CAN_MANAGE_MCP_CLIENTS',
+  description:
+    'Allows to create, list and revoke the OAuth clients that connect to /mcp',
+  deprecated: false,
+};
+
 export const CanCreateVideo: Permission = {
   id: 'CAN_CREATE_VIDEO',
   description: 'Allows to create videos',
@@ -571,6 +578,13 @@ export const CanGetPaymentProviders: Permission = {
 export const CanSendJWTLogin: Permission = {
   id: 'CAN_SEND_JWT_LOGIN',
   description: 'Allows to send a JWT Login',
+  deprecated: false,
+};
+
+export const CanManageUserLoginCodes: Permission = {
+  id: 'CAN_MANAGE_USER_LOGIN_CODES',
+  description:
+    'Allows to inspect, revoke and reissue personal login links of users',
   deprecated: false,
 };
 
@@ -1491,6 +1505,7 @@ export const AllPermissions = [
   CanGetAllApiTokens,
   CanRevokeApiToken,
   CanRevokeAllApiTokens,
+  CanManageMcpClients,
   CanCreateVideo,
   CanGetVideo,
   CanGetVideos,
@@ -1552,6 +1567,7 @@ export const AllPermissions = [
   CanGetPayments,
   CanGetPaymentProviders,
   CanSendJWTLogin,
+  CanManageUserLoginCodes,
   CanLoginEditor,
   CanCreateSubscription,
   CanGetSubscription,

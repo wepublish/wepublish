@@ -26,7 +26,8 @@ const setup = ({
   outOfSync = [],
   payments = {},
   cancelCount = 1,
-}: SetupOptions = {}) => {
+  keepOpen,
+}: SetupOptions & { keepOpen?: boolean } = {}) => {
   const provider = {
     checkIntentStatus: vi
       .fn()
@@ -44,6 +45,11 @@ const setup = ({
         .mockResolvedValueOnce(overdue)
         .mockResolvedValueOnce(outOfSync),
       updateMany: vi.fn().mockResolvedValue({ count: cancelCount }),
+      findUnique: vi.fn().mockImplementation(async ({ where }: any) => ({
+        id: where.id,
+        sellableKind: 'giftCode',
+        items: [{ id: 'item-1' }],
+      })),
     },
     payment: {
       findMany: vi
@@ -57,13 +63,19 @@ const setup = ({
     findPaymentProviderByPaymentMethodeId: vi.fn().mockResolvedValue(provider),
   };
   const notifier = { notify: vi.fn().mockResolvedValue(undefined) };
+  const handler = {
+    keepOpen:
+      keepOpen === undefined ? undefined : vi.fn().mockResolvedValue(keepOpen),
+  };
+  const registry = { get: vi.fn().mockReturnValue(handler) };
   const service = new SellableReconciliationService(
     prisma as any,
     paymentsService as any,
-    notifier as any
+    notifier as any,
+    registry as any
   );
 
-  return { service, prisma, provider, paymentsService, notifier };
+  return { service, prisma, provider, paymentsService, notifier, handler };
 };
 
 describe('SellableReconciliationService', () => {
@@ -170,6 +182,23 @@ describe('SellableReconciliationService', () => {
     });
     expect(notifier.notify).toHaveBeenCalledWith('inv-2');
     expect(result).toEqual({ polled: 0, canceled: 1, resynced: 0, failed: 0 });
+  });
+
+  it('keeps an overdue invoice open when its sellable asks to', async () => {
+    const { service, prisma, notifier, handler } = setup({
+      overdue: [{ id: 'inv-2' }],
+      keepOpen: true,
+    });
+
+    const result = await service.reconcile(NOW);
+
+    expect(handler.keepOpen).toHaveBeenCalledWith(
+      { id: 'item-1' },
+      expect.objectContaining({ id: 'inv-2' })
+    );
+    expect(prisma.invoice.updateMany).not.toHaveBeenCalled();
+    expect(notifier.notify).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ canceled: 0, failed: 0 });
   });
 
   it('does not count an invoice that was settled in the meantime', async () => {

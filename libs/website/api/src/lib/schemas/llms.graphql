@@ -1,10 +1,22 @@
-# What /llms.txt lists: the sitemap fields plus the title and summary that
-# make up each markdown link.
+# What /llms.txt lists: the fields the sitemap hooks read plus the title and
+# summary that make up each markdown link. Spelled out rather than spreading
+# SitemapArticle, which is on the api's lean SitemapArticle type.
 
 fragment LlmsArticle on Article {
-  ...SitemapArticle
-
+  id
+  slug
+  url
+  peerId
+  publishedAt
+  tags {
+    id
+    tag
+  }
   latest {
+    publishedAt
+    title
+    seoTitle
+    socialMediaTitle
     lead
     seoDescription
   }

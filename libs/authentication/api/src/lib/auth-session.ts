@@ -1,4 +1,4 @@
-import { User, UserRole } from '@prisma/client';
+import { SessionOrigin, User, UserRole } from '@prisma/client';
 
 export enum AuthSessionType {
   User = 'user',
@@ -22,8 +22,13 @@ export type UserSession = {
   createdAt: Date;
   expiresAt: Date;
   token: string;
+  origin: SessionOrigin;
+  restricted: boolean;
+  placeholderEmail: boolean;
   impersonatedBy?: string | null;
   canImpersonate?: boolean;
+  /** The MCP client a /mcp session acts through; the audit log names it. */
+  mcpClient?: string | null;
 };
 
 export type ApiTokenSession = {

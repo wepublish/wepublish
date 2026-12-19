@@ -112,47 +112,17 @@ export const flowWarnings = (
   ].filter(values => values.length).length;
 
   // A member plan's flow needs every condition; a flow for all plans takes
-  // any value of one it leaves open, but needs at least one.
-  if (flow.allMemberPlans ? given === 0 : given < 3) {
+  // any value of one it leaves open, but needs at least one. Being for legacy
+  // subscriptions only, or for the others only, is one too.
+  const narrowsByLegacy = legacyChoiceOf(flow.legacy) !== 'all';
+
+  if (flow.allMemberPlans ? given === 0 && !narrowsByLegacy : given < 3) {
     return [t('subscriptionFlow.overview.warnings.matchesNothing')];
   }
 
-  // No single plan has to offer what a flow for all plans is for.
-  if (!flow.memberPlan) {
-    return [];
-  }
-
-  const offers = flow.memberPlan.availablePaymentMethods;
-  const offeredMethods = new Set(
-    offers.flatMap(offer => offer.paymentMethods.map(method => method.id))
-  );
-  const offeredPeriodicities = new Set(
-    offers.flatMap(offer => offer.paymentPeriodicities)
-  );
-  const offersWithoutRenewal = offers.some(offer => !offer.forceAutoRenewal);
-
-  // Still matched by subscriptions taken out before the plan changed.
-  const notOffered = [
-    ...flow.paymentMethods
-      .filter(method => !offeredMethods.has(method.id))
-      .map(method => method.name),
-    ...flow.periodicities
-      .filter(periodicity => !offeredPeriodicities.has(periodicity))
-      .map(periodicity =>
-        t(`memberPlanList.paymentPeriodicity.${periodicity}`)
-      ),
-    ...(flow.autoRenewal.includes(false) && !offersWithoutRenewal ?
-      [t('subscriptionFlow.overview.renewal.false')]
-    : []),
-  ];
-
-  return notOffered.length ?
-      [
-        t('subscriptionFlow.overview.warnings.notOffered', {
-          values: notOffered.join(', '),
-        }),
-      ]
-    : [];
+  // A condition the plan no longer offers is not worth a warning: the flow
+  // still serves the subscriptions taken out before the plan changed.
+  return [];
 };
 
 /** A flow as the overview lists it. */

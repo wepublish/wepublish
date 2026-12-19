@@ -1,3 +1,4 @@
+import { redirect } from '@tanstack/react-router';
 import { z } from 'zod';
 
 import { mergeApolloCache } from '../apollo';
@@ -5,15 +6,34 @@ import {
   DeactivatedSubscriptionsPage,
   loadDeactivatedSubscriptions,
 } from '../pages/deactivated-subscriptions-page';
+import {
+  ConfirmEmailPageOptions,
+  createConfirmEmailPage,
+} from '../pages/confirm-email-page';
 import { FourOhFourPage } from '../pages/404-page';
+import {
+  createLoginCodePage,
+  LoginCodePageOptions,
+} from '../pages/login-code-page';
 import { loadLogin } from '../pages/login-page';
+import {
+  loadPastGiftCodes,
+  PastGiftCodesPage,
+} from '../pages/past-gift-codes-page';
 import { loadProfile, ProfilePage } from '../pages/profile-page';
 import { loadSubscribe } from '../pages/subscribe-page';
 import { loadSubscription, SubscriptionPage } from '../pages/subscription-page';
 import {
+  createWelcomePage,
+  loadWelcome,
+  WelcomePageOptions,
+} from '../pages/welcome-page';
+import {
   ApolloRouterContext,
   bailOutNotFound,
   jwtSearchSchema,
+  searchText,
+  searchValueSchema,
 } from './shared';
 
 /**
@@ -32,8 +52,24 @@ import {
 /** `pages/profile/index.tsx` */
 export const profileRoute = () => ({
   validateSearch: jwtSearchSchema.extend({
-    confirmEmailChange: z.string().optional(),
+    // Set by the confirm-email page once the new address is in place.
+    emailConfirmed: searchValueSchema.optional(),
+    // Only in confirmation mails sent before /confirm-email existed.
+    confirmEmailChange: searchValueSchema.optional(),
   }),
+  // Such a mail links here with the address to confirm. Its token confirms
+  // that address and logs nobody in, so the page made for it takes over.
+  beforeLoad: ({
+    search: { jwt, confirmEmailChange },
+  }: {
+    search: { jwt?: string; confirmEmailChange?: string | number | boolean };
+  }) => {
+    if (jwt && searchText(confirmEmailChange)) {
+      throw redirect({
+        href: `/confirm-email?token=${encodeURIComponent(jwt)}`,
+      });
+    }
+  },
   loaderDeps: ({ search: { jwt } }: { search: { jwt?: string } }) => ({ jwt }),
   loader: async ({
     context: { apolloClient },
@@ -50,6 +86,32 @@ export const profileRoute = () => ({
   },
   component: ProfilePage,
 });
+
+/**
+ * `pages/confirm-email.tsx`: the link in the email-change confirmation mail.
+ * Confirmed from the browser, so it renders nothing user-specific on the
+ * server — but its address carries the token: keep it `no-store`.
+ */
+export const confirmEmailRoute = (options: ConfirmEmailPageOptions = {}) => {
+  const loginPath = options.loginPath ?? '/login';
+
+  return {
+    validateSearch: z.object({ token: searchValueSchema.optional() }),
+    beforeLoad: ({
+      search,
+      cause,
+    }: {
+      search: { token?: string | number | boolean };
+      cause?: 'preload' | 'enter' | 'stay';
+    }) => {
+      // 'stay': the page dropped the token from the address itself, which Next's shallow replace never re-checked.
+      if (cause !== 'stay' && (search.token == null || search.token === '')) {
+        throw redirect({ href: loginPath, statusCode: 302 });
+      }
+    },
+    component: createConfirmEmailPage({ ...options, loginPath }),
+  };
+};
 
 /** `pages/profile/subscription/[id].tsx` */
 export const subscriptionRoute = () => ({
@@ -101,6 +163,28 @@ export const deactivatedSubscriptionsRoute = () => ({
   component: DeactivatedSubscriptionsPage,
 });
 
+/** `pages/profile/gift-codes.tsx` */
+export const pastGiftCodesRoute = () => ({
+  validateSearch: jwtSearchSchema,
+  loaderDeps: ({ search: { jwt } }: { search: { jwt?: string } }) => ({ jwt }),
+  loader: async ({
+    context: { apolloClient },
+    deps: { jwt },
+  }: {
+    context: ApolloRouterContext;
+    deps: { jwt?: string };
+  }) => {
+    const { sessionToken, apollo } = await loadPastGiftCodes({
+      data: { jwt },
+    });
+
+    mergeApolloCache(apolloClient, apollo);
+
+    return { sessionToken };
+  },
+  component: PastGiftCodesPage,
+});
+
 /**
  * `pages/mitmachen.tsx` — the subscribe flow. Tenants differ in which member
  * plans they offer, so only the loader is shared; the component stays in the
@@ -139,10 +223,39 @@ export const loginRouteLoader = async ({
   return { sessionToken };
 };
 
+// The address carries the code: keep `/code/` `no-store` and `no-referrer`.
+export const loginCodeRoute = (options: LoginCodePageOptions = {}) => ({
+  component: createLoginCodePage(options),
+});
+
+// The reader's own page: keep `/welcome` `no-store`.
+export const welcomeRoute = (options: WelcomePageOptions = {}) => ({
+  validateSearch: z.object({
+    emailConfirmed: searchValueSchema.optional(),
+    src: z.string().optional(),
+  }),
+  loader: async ({
+    context: { apolloClient },
+  }: {
+    context: ApolloRouterContext;
+  }) => {
+    const { sessionToken, apollo } = await loadWelcome();
+
+    mergeApolloCache(apolloClient, apollo);
+
+    return { sessionToken };
+  },
+  component: createWelcomePage(options),
+});
+
 /** Search params a login page must accept. */
 export const loginSearchSchema = jwtSearchSchema.extend({
   intended: z.string().optional(),
   mail: z.string().optional(),
   requirePassword: z.coerce.boolean().optional(),
   error: z.string().optional(),
+  // Set by `loginCodeRoute` when the code needs a second step.
+  loginCode: searchValueSchema.optional(),
+  totpRequired: searchValueSchema.optional(),
+  challenge: searchValueSchema.optional(),
 });

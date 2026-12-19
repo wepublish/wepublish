@@ -33,3 +33,15 @@ jobs:
           CHARTMUSEUM_URL: 'https://gitlab.com/api/v4/projects/38941346/packages/helm/stable'
           CHARTMUSEUM_USER: ${{ secrets.GITLAB_HELM_USER }}
           CHARTMUSEUM_PASSWORD: ${{ secrets.GITLAB_HELM_TOKEN }}
+  push-wepublish-collab-chart-to-gitlab:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: goodsmileduck/helm-push-action@v3
+        env:
+          SOURCE_DIR: 'helm/charts'
+          CHART_FOLDER: 'wepublish-collab'
+          FORCE: 'True'
+          CHARTMUSEUM_URL: 'https://gitlab.com/api/v4/projects/38941346/packages/helm/stable'
+          CHARTMUSEUM_USER: ${{ secrets.GITLAB_HELM_USER }}
+          CHARTMUSEUM_PASSWORD: ${{ secrets.GITLAB_HELM_TOKEN }}

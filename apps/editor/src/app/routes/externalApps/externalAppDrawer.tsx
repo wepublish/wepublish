@@ -119,6 +119,7 @@ export function ExternalAppEditForm({
   const [updateExternalApp] = useMutation(UpdateExternalAppDocument);
   const externalApp = useEditForm(externalAppView, {
     title: 'externalAppForm.editTitle',
+    collab: false,
     writePermissions: updatePermissions,
     fields: { apiTokenId: apiKey.field },
     load: async () => {

@@ -50,7 +50,7 @@ const stripe = {
   __typename: 'PaymentProvider' as const,
   id: 'stripe',
   name: 'Stripe',
-  offSessionPayments: true,
+  offSessionPayments: false,
 };
 
 const invoice: FullPaymentMethodFragment = {

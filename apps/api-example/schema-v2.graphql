@@ -410,6 +410,11 @@ type AudioStorageUsage {
 type AuditLog {
   action: AuditLogAction!
   actorType: AuditLogActorType!
+
+  """
+  Who edited the record along with the actor in a collaborative form since its last save, as the editor named them.
+  """
+  coEditors: [String!]!
   createdAt: DateTime!
   entity: String
   errorMessage: String
@@ -1194,6 +1199,13 @@ type CreatedApiToken {
   token: String!
 }
 
+type CreatedMcpClient {
+  client: McpClient!
+
+  """Shown once: only its hash is stored."""
+  clientSecret: String!
+}
+
 type Crowdfunding {
   activeGoal: CrowdfundingGoalWithProgress
   additionalRevenue: Float
@@ -1464,7 +1476,7 @@ type DeliveryModeBulkResult {
 }
 
 """
-manual: set by an admin, final until an admin changes it. suggestion: set by confirming a suggestion, may be suggested back.
+manual: set by an admin, final until an admin changes it. suggestion: set by confirming a suggestion, may be suggested back. userChoice: the person asked for this channel themselves; never suggested away and left alone by a switch of a whole audience.
 """
 enum DeliveryPreferenceOrigin {
   manual
@@ -2042,7 +2054,7 @@ type GiftCode implements HasMemberPlanLc {
   cancellationReason: GiftCodeCancellationReason
 
   """
-  Only visible to admins and to the buyer of an issued, uncanceled code whose purchase is paid.
+  Only visible to admins and to the buyer of an issued, uncanceled code whose purchase is paid, or whose offer issues codes before payment.
   """
   code: String
   createdAt: DateTime!
@@ -2063,6 +2075,11 @@ type GiftCode implements HasMemberPlanLc {
   Whether the invoice of the purchase is paid. Null for codes created by an admin.
   """
   paid: Boolean
+
+  """
+  The payment method the purchase was last paid with. Null for codes created by an admin.
+  """
+  paymentMethod: PaymentMethod
   periodicity: PaymentPeriodicity!
   recipientName: String
   redeemedAt: DateTime
@@ -2110,13 +2127,25 @@ type GiftCodeOffer implements HasImage & HasMemberPlanLc {
   autoRenew: Boolean!
   createdAt: DateTime!
   description: RichText
+  failPage: Page
+
+  """Page the buyer lands on when the payment failed. None, the profile."""
+  failPageId: String
   id: String!
   image: Image
   imageID: String
+
+  """Whether codes are issued and mailed at the order instead of once paid."""
+  issueBeforePayment: Boolean!
   memberPlan: MemberPlan!
   memberPlanId: String!
   modifiedAt: DateTime!
   name: String!
+
+  """
+  Mail template sent to the buyer at the order, before any payment. None, no mail.
+  """
+  orderMailTemplateId: String
 
   """The payment methods configured on this offer."""
   paymentMethodIds: [String!]!
@@ -2135,6 +2164,9 @@ type GiftCodeOffer implements HasImage & HasMemberPlanLc {
   """
   purchaseMailTemplateId: String
 
+  """Whether codes can be redeemed before the purchase is paid."""
+  redeemBeforePayment: Boolean!
+
   """Mail template sent to the reader who redeemed a code. None, no mail."""
   redemptionMailTemplateId: String
   redemptionWindowMonths: Int
@@ -2142,6 +2174,10 @@ type GiftCodeOffer implements HasImage & HasMemberPlanLc {
   """The payment method of subscriptions that renew automatically."""
   renewalPaymentMethod: PaymentMethod
   renewalPaymentMethodId: String
+  successPage: Page
+
+  """Page the buyer lands on after paying. None, the profile."""
+  successPageId: String
 }
 
 input GiftCodeOfferFilter {
@@ -2598,15 +2634,15 @@ input ImportArticleOptions {
 }
 
 input ImportSubscriptionPeriodInput {
-  """Period amount in cents."""
+  """What the period cost, in cents."""
   amount: Int!
   endsAt: DateTime!
   invoiceDescription: String
 
-  """Whether the invoice for this period was paid."""
+  """Whether the invoice of the period was paid."""
   paid: Boolean!
 
-  """Payment date for a paid period; defaults to the period start."""
+  """When a paid period was paid; its start when left out."""
   paidAt: DateTime
   startsAt: DateTime!
 }
@@ -2862,6 +2898,17 @@ input ListicleItemInput {
   imageID: String
   richText: RichText
   title: String
+}
+
+"""
+Attribute printed on the letter that a restricted session must confirm before it can claim the account with a real email address.
+"""
+enum LoginCodeSecondFactor {
+  city
+  firstName
+  lastName
+  none
+  postalCode
 }
 
 enum LoginStatus {
@@ -3787,6 +3834,55 @@ type MailchimpSyncProgressType {
   updated: Int!
 }
 
+type McpAuthorizationApproval {
+  """Send the browser here; it finishes the connection at the API."""
+  redirectUrl: String!
+}
+
+"""
+A client asking to connect for the signed-in user, as the consent page shows it.
+"""
+type McpAuthorizationRequest {
+  """Where "Deny" sends the browser."""
+  abortUrl: String!
+  clientName: String!
+
+  """The host of this instance."""
+  instance: String!
+
+  """mcp:read, and mcp:write if asked for and allowed."""
+  scopes: [String!]!
+}
+
+"""
+An OAuth client allowed to connect to /mcp, e.g. one Open WebUI instance.
+"""
+type McpClient {
+  """The OAuth client_id."""
+  clientId: String!
+  createdAt: DateTime!
+  id: String!
+  name: String!
+
+  """The one redirect URI the client may use, compared exactly."""
+  redirectUri: String!
+
+  """Set once the client was revoked; its tokens stopped working then."""
+  revokedAt: DateTime
+}
+
+"""What a client needs to connect to this instance."""
+type McpServerInfo {
+  """Whether /mcp runs on this instance; MCP_DISABLED turns it off."""
+  enabled: Boolean!
+  issuer: String
+  mcpUrl: String
+  scopes: [String!]!
+
+  """MCP_WRITE_ENABLED is on."""
+  writeEnabled: Boolean!
+}
+
 type MediumAccountStats {
   activeSessions: Int!
   adminCount: Int!
@@ -4118,6 +4214,11 @@ type Mutation {
   """Approves a comment"""
   approveComment(id: String!): Comment!
 
+  """
+  Allows the client of this connection request to act as the signed-in user.
+  """
+  approveMcpAuthorization(id: String!): McpAuthorizationApproval!
+
   """Hides the campaign from the default list. Campaigns are never deleted."""
   archiveNewsletterCampaign(id: String!): NewsletterCampaign!
 
@@ -4128,6 +4229,11 @@ type Mutation {
   Stop a running send job. Unsent recipients stay open and can be continued.
   """
   cancelMailSendJob(id: String!): MailSendJobModel!
+
+  """
+  Cancels an unpaid gift code the current user bought, together with its order.
+  """
+  cancelMyGiftCode(id: String!): GiftCode!
 
   """Cancels a subscription."""
   cancelSubscription(
@@ -4183,8 +4289,10 @@ type Mutation {
   """Apply one suggestion; refused when it no longer holds"""
   confirmDeliverySuggestion(id: String!): Boolean!
 
-  """Confirms a pending email change for the logged-in user."""
-  confirmEmailChange(newEmail: String!): SensitiveDataUser!
+  """
+  Confirms a pending email change with the token from the confirmation email. A session from a login code only becomes a full session when it asked for the confirmation and opens the link itself; the other login-code sessions of the account end.
+  """
+  confirmEmailChange(token: String!): SensitiveDataUser!
 
   """
   Confirms a notification for the whole instance, recording who confirmed it. Requires authentication.
@@ -4268,6 +4376,11 @@ type Mutation {
   """
   createChallengeProviderSetting(id: String!, name: String, secret: String, siteKey: String, type: ChallengeProviderType!): SettingChallengeProvider!
 
+  """
+  Signs a ticket that lets the editor join one room of the collaboration server for two minutes.
+  """
+  createCollabTicket(room: String!): String!
+
   """Creates a comment for any user"""
   createComment(itemID: String!, itemType: CommentItemType!, lead: String, parentID: String, publish: Boolean = false, tagIds: [String!], text: RichText): Comment!
 
@@ -4297,9 +4410,18 @@ type Mutation {
     allowDiscountCodes: Boolean
     autoRenew: Boolean
     description: RichText
+
+    """Page the buyer lands on when the payment failed. None, the profile."""
+    failPageId: String
     imageID: String
+    issueBeforePayment: Boolean
     memberPlanId: String!
     name: String!
+
+    """
+    Mail template sent to the buyer at the order, before any payment. None, no mail.
+    """
+    orderMailTemplateId: String
     paymentMethodIds: [String!]!
     periodicity: PaymentPeriodicity!
 
@@ -4312,11 +4434,15 @@ type Mutation {
     Mail template sent to the buyer once the code is issued. None, no mail.
     """
     purchaseMailTemplateId: String
+    redeemBeforePayment: Boolean
 
     """Mail template sent to the reader who redeemed a code. None, no mail."""
     redemptionMailTemplateId: String
     redemptionWindowMonths: Int
     renewalPaymentMethodId: String
+
+    """Page the buyer lands on after paying. None, the profile."""
+    successPageId: String
   ): GiftCodeOffer!
 
   """
@@ -4384,6 +4510,11 @@ type Mutation {
   """Create a new mail template"""
   createMailTemplate(input: MailTemplateInput!): MailTemplateModel!
 
+  """
+  Creates an MCP client. Its secret is returned once and cannot be retrieved again.
+  """
+  createMcpClient(name: String!, redirectUri: String!): CreatedMcpClient!
+
   """Creates a new memberplan."""
   createMemberPlan(active: Boolean!, availablePaymentMethods: [AvailablePaymentMethodInput!]!, confirmationPageId: String, currency: Currency!, defaultPaymentPeriodicity: PaymentPeriodicity, description: RichText, extendable: Boolean!, externalReward: String, failPageId: String, imageID: String, maxCount: Int, migrateToTargetPaymentMethodID: String, name: String!, periodicityPricing: [PeriodicityPriceInput!], productType: ProductType!, shortDescription: RichText, slug: String!, successPageId: String, tags: [String!]): MemberPlan!
 
@@ -4439,6 +4570,11 @@ type Mutation {
   createSavedAudienceFilter(input: CreateSavedAudienceFilterInput!): SavedAudienceFilterModel!
   createSession(email: String!, password: String!, totpToken: String): SessionWithToken!
   createSessionWithJWT(jwt: String!, totpToken: String): SessionWithToken!
+
+  """
+  Logs in with a personal login code (PURL). Limited uses, expiring and revocable; rate limited per client.
+  """
+  createSessionWithLoginCode(challengeAnswer: ChallengeInput, code: String!, totpToken: String): SessionWithToken!
 
   """
   Signs a We.Publish admin in with the code auth.wepublish.cloud returned: as the account connected to that We.Publish identity, else the one with its email, else a new one. The account becomes an admin with the names from We.Publish and can only sign in this way from then on.
@@ -4627,7 +4763,7 @@ type Mutation {
   deleteImage(id: String!): String!
 
   """
-  Deletes an existing invoice. A PAID invoice is billing history and is only deleted with cascade: true (removes its billing period and items along).
+  Deletes an existing invoice with its payments, billing period and items. A paid invoice is billing history and is only deleted with cascade: true, as the reset of a bulk import needs it; its subscription is then paid until the end of the last paid period left.
   """
   deleteInvoice(cascade: Boolean, id: String!): Invoice!
 
@@ -4812,7 +4948,7 @@ type Mutation {
     autoRenew: Boolean!
 
     """
-    Import the subscription as already cancelled: a deactivation with this reason is created directly (date = paidUntil when in the future, else now) — no mail, no payment-provider call.
+    Imports the subscription as ended, without a mail and without asking the payment provider: at paidUntil when that is still ahead, else now.
     """
     deactivationReason: SubscriptionDeactivationReason
     extendable: Boolean!
@@ -4833,7 +4969,7 @@ type Mutation {
     paymentPeriodicity: PaymentPeriodicity!
 
     """
-    Historical periods to import: one invoice + one subscription period is created per entry (paid entries with a back-dated paidAt). When given, replaces the single synthesized invoice/period.
+    The billing history of the other system: one invoice and one period per entry, in place of the single one made up from startsAt and paidUntil. Without a paidUntil the subscription is paid until the end of the last paid entry. An unpaid entry that is over is imported as a cancelled invoice; only a running or coming one stays open.
     """
     periods: [ImportSubscriptionPeriodInput!]
     properties: [PropertyInput!]!
@@ -4911,6 +5047,11 @@ type Mutation {
   """
   registerMember(address: UserAddressInput, birthday: DateTime, challengeAnswer: ChallengeInput!, email: String!, firstName: String, flair: String, name: String!, password: String): Registration!
 
+  """
+  Revokes existing personal login links of a user and issues a new one. The code is returned exactly once.
+  """
+  reissueUserLoginCode(userId: String!): UserLoginCodeIssue!
+
   """Rejects a comment"""
   rejectComment(id: String!, rejectionReason: CommentRejectionReason!): Comment!
 
@@ -4929,9 +5070,12 @@ type Mutation {
   requestChangesOnComment(id: String!, rejectionReason: CommentRejectionReason!): Comment!
 
   """
-  Requests an email change. A confirmation link is sent to the current email address.
+  Requests an email change. A confirmation link is sent to the new email address. A restricted session must also confirm the configured second factor from the letter; without one it may only replace a placeholder address.
   """
-  requestEmailChange(newEmail: String!): Boolean!
+  requestEmailChange(newEmail: String!, secondFactor: String): Boolean!
+
+  """Sends a confirmation link to the current email address to verify it."""
+  requestEmailVerification: Boolean!
 
   """Resets the password of a user."""
   resetPassword(id: String!, password: String): SensitiveDataUser!
@@ -4979,6 +5123,12 @@ type Mutation {
   Revokes one of your api tokens, or anyone's with CAN_REVOKE_ALL_API_TOKENS. The token stops working immediately.
   """
   revokeApiToken(id: String!): ApiToken!
+
+  """Revokes an MCP client; all its connections end at once."""
+  revokeMcpClient(id: String!): McpClient!
+
+  """Revokes all personal login links of a user."""
+  revokeUserLoginCode(userId: String!): Boolean!
 
   """
   Runs today's periodic job again now, also when it already ran tonight. For load tests: only on review, development and local instances. Answers once the run has started; it goes on in the background. Refused while a run is going on.
@@ -5153,10 +5303,19 @@ type Mutation {
     allowDiscountCodes: Boolean
     autoRenew: Boolean
     description: RichText
+
+    """Page the buyer lands on when the payment failed. None, the profile."""
+    failPageId: String
     id: String!
     imageID: String
+    issueBeforePayment: Boolean
     memberPlanId: String
     name: String
+
+    """
+    Mail template sent to the buyer at the order, before any payment. None, no mail.
+    """
+    orderMailTemplateId: String
     paymentMethodIds: [String!]
     periodicity: PaymentPeriodicity
 
@@ -5169,11 +5328,15 @@ type Mutation {
     Mail template sent to the buyer once the code is issued. None, no mail.
     """
     purchaseMailTemplateId: String
+    redeemBeforePayment: Boolean
 
     """Mail template sent to the reader who redeemed a code. None, no mail."""
     redemptionMailTemplateId: String
     redemptionWindowMonths: Int
     renewalPaymentMethodId: String
+
+    """Page the buyer lands on after paying. None, the profile."""
+    successPageId: String
   ): GiftCodeOffer!
 
   """Updates an existing goodie."""
@@ -5298,6 +5461,11 @@ type Mutation {
     The subscription starts with the issue shipped after firstPrintIssueId: the reader chose the upcoming issue before it was created.
     """
     firstPrintIssueAfter: Boolean
+
+    """
+    «Abo-Start» as a day. Still accepted, so an editor opened before a release can save, and no longer stored.
+    """
+    firstPrintIssueFrom: DateTime @deprecated(reason: "Ignored. Use firstPrintIssueId: the subscription stores the issue, no longer a day.")
 
     """
     «Abo-Start»: the printed issue the subscription starts with, or with firstPrintIssueAfter the one it follows.
@@ -7023,9 +7191,9 @@ type PublicSubscription implements HasMemberPlan & HasPaymentMethod & HasUser {
   firstPrintIssueAfter: Boolean
 
   """
-  The day the printed issues of the subscription count from: the ship day of its first issue.
+  The day the printed issues of the subscription count from: the ship day of its first issue (see firstPrintIssue). While no issue ships on or after a start day that was set ahead, firstPrintIssue is empty and this is that day.
   """
-  firstPrintIssueFrom: DateTime @deprecated(reason: "Use firstPrintIssue: the subscription stores the issue, this is the day read from it.")
+  firstPrintIssueFrom: DateTime
 
   """
   «Abo-Start»: the printed issue the subscription starts with, or with firstPrintIssueAfter the one it follows.
@@ -7264,6 +7432,11 @@ type Query {
   """
   checkLoginOtp(email: String!): Boolean!
 
+  """
+  The key that encrypts what the editors in one room of the collaboration server send each other, so the server cannot read or change it.
+  """
+  collabRoomKey(room: String!): String!
+
   """Returns a comment by id."""
   comment(id: String!): Comment!
 
@@ -7497,6 +7670,11 @@ type Query {
   """Returns all letter provider settings."""
   letterProviderSettings(filter: SettingLetterProviderFilter): [SettingLetterProvider!]!
 
+  """
+  Whether personal login codes are on for this medium: it has the feature and switched them on in its settings.
+  """
+  loginCodeEnabled: Boolean!
+
   """Paginated list of sent mails"""
   mailLogs(filter: MailLogFilter, skip: Int, take: Int): PaginatedMailLog!
 
@@ -7567,6 +7745,13 @@ type Query {
 
   """Returns the current sync progress for a config."""
   mailchimpSyncProgress(configId: String!): MailchimpSyncProgressType
+
+  """The connection request the consent page shows; null once it expired."""
+  mcpAuthorizationRequest(id: String!): McpAuthorizationRequest
+
+  """All MCP clients, newest first."""
+  mcpClients: [McpClient!]!
+  mcpServerInfo: McpServerInfo!
 
   """This query returns the user."""
   me: SensitiveDataUser
@@ -7753,6 +7938,11 @@ type Query {
   """Returns a checklist of the SEO setup of the website."""
   seoChecklist: SeoChecklist!
 
+  """
+  Origin and restriction state of the current session. Restricted sessions may only complete onboarding.
+  """
+  sessionInfo: SessionInfo!
+
   "\n      Returns a single setting by name.\n    "
   setting(name: String!): Setting!
 
@@ -7761,6 +7951,20 @@ type Query {
 
   "\n      Returns all settings.\n    "
   settings(filter: SettingFilter): [Setting!]!
+
+  """
+  Returns the published articles of a time range with only what a sitemap entry needs.
+  """
+  sitemapArticles(
+    order: SortOrder = Descending
+
+    """Published at or after this date."""
+    publishedFrom: DateTime
+
+    """Published before this date."""
+    publishedTo: DateTime
+    take: Int = 50000
+  ): [SitemapArticle!]!
   stats: Stats
 
   """Returns a subscription by id."""
@@ -7882,6 +8086,9 @@ type Query {
 
   """Get all invoices for the authenticated user"""
   userInvoices: [Invoice!]!
+
+  """The current personal login link of a user, without the code itself."""
+  userLoginCode(userId: String!): UserLoginCodeStatus
   userPollVote(pollId: String!): String
 
   """Returns a userrole by id."""
@@ -8191,6 +8398,32 @@ type SeoChecklistItem {
   itemId: String!
 }
 
+type SessionInfo {
+  """
+  Whether a restricted session may replace the address on file, instead of having to confirm it first.
+  """
+  canReplaceEmail: Boolean!
+  createdAt: DateTime!
+  expiresAt: DateTime!
+  origin: SessionOrigin!
+  placeholderEmail: Boolean!
+  restricted: Boolean!
+
+  """
+  Attribute from the letter a restricted session must confirm when it claims the account with a real email address.
+  """
+  secondFactor: LoginCodeSecondFactor!
+}
+
+enum SessionOrigin {
+  impersonation
+  jwt
+  password
+  preview
+  purl
+  register
+}
+
 type SessionWithToken {
   createdAt: DateTime!
   expiresAt: DateTime!
@@ -8199,6 +8432,14 @@ type SessionWithToken {
   Whether this session was created by redeeming an impersonation grant from the One dashboard. Clients must never treat an ordinary JWT login as impersonation.
   """
   impersonated: Boolean!
+
+  """How this session was created."""
+  origin: SessionOrigin!
+
+  """
+  Whether this session is limited to onboarding until a real email address has been confirmed.
+  """
+  restricted: Boolean!
   token: String!
 
   """
@@ -8378,7 +8619,10 @@ enum SettingName {
   EMAIL_QUALITY_EVIDENCE_WARN_AFTER_DAYS
   EMAIL_QUALITY_MIN_MAILS_FOR_UNRESPONSIVE
   EMAIL_QUALITY_UNRESPONSIVE_AFTER_DAYS
-  FEED_PAYWALLED_CONTENT
+  LOGIN_CODE_ENABLED
+  LOGIN_CODE_MAX_USES
+  LOGIN_CODE_SECOND_FACTOR
+  LOGIN_CODE_VALID_DAYS
   MAIL_PROVIDER_NAME
   MAKE_ACTIVE_SUBSCRIBERS_API_PUBLIC
   MAKE_EXPECTED_REVENUE_API_PUBLIC
@@ -8390,6 +8634,7 @@ enum SettingName {
   NEW_ARTICLE_PEERING
   PAYMENT_METHOD_CHANGE_EXPIRY_DAYS
   PEERING_TIMEOUT_MS
+  PLACEHOLDER_EMAIL_PATTERNS
   PRINT_BEXIO_KINDS
   PRINT_EXPORT_DEFAULTS
   PRINT_ISSUES_PER_YEAR
@@ -8552,6 +8797,28 @@ type SettingTrackingPixelProvider implements SettingProvider {
 input SingleEventFilter {
   id: String!
   source: String!
+}
+
+type SitemapArticle {
+  id: String!
+  latest: SitemapArticleRevision!
+  peerId: String
+  publishedAt: DateTime
+  slug: String
+  tags: [SitemapTag!]!
+  url: String!
+}
+
+type SitemapArticleRevision {
+  publishedAt: DateTime
+  seoTitle: String
+  socialMediaTitle: String
+  title: String
+}
+
+type SitemapTag {
+  id: String!
+  tag: String
 }
 
 scalar Slug
@@ -9534,6 +9801,7 @@ type UserEmailQualityModel {
 enum UserEvent {
   ACCOUNT_CREATION
   EMAIL_CHANGE
+  EMAIL_VERIFICATION
   LOGIN_LINK
   PASSWORD_RESET
   TEST_MAIL
@@ -9547,6 +9815,28 @@ input UserFilter {
   name: String
   text: String
   userRole: [String!]
+}
+
+type UserLoginCodeIssue {
+  code: String!
+  status: UserLoginCodeStatus!
+}
+
+type UserLoginCodeStatus {
+  createdAt: DateTime!
+  expiresAt: DateTime!
+  id: String!
+  issuedBy: String
+  lastUsedAt: DateTime
+  maxUses: Float!
+  revokedAt: DateTime
+  secondFactor: LoginCodeSecondFactor!
+
+  """
+  Whether the user record holds the attribute the configured second factor asks for.
+  """
+  secondFactorAvailable: Boolean!
+  usesRemaining: Float!
 }
 
 type UserRole {
@@ -9704,12 +9994,18 @@ type WebsiteImpersonation {
 }
 
 type WebsiteRemoteFont {
+  document: Document
+
+  """The uploaded font file; without one it is a Google font."""
+  documentId: String
   name: String!
   style: [FontStyle!]!
   weight: [FontWeight!]!
 }
 
 input WebsiteRemoteFontInput {
+  """The uploaded font file; without one it is a Google font."""
+  documentId: String
   name: String!
   style: [FontStyle!]!
   weight: [FontWeight!]!

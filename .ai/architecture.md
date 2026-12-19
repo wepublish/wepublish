@@ -12,9 +12,33 @@ small Express host ([apps/editor/server.ts](apps/editor/server.ts), whose app is
 built in [src/server-app.ts](apps/editor/src/server-app.ts)) that serves the
 static browser bundle and, in `src/main.server.ts`, splices a
 `<script type="application/json">` settings blob into `index.html` before
-`</head>` — that is how runtime env (`API_URL`, `SENTRY_DSN`, `APP_NAME`) reaches
+`</head>` — that is how runtime env (`API_URL`, `COLLAB_URL`, `SENTRY_DSN`, `APP_NAME`) reaches
 the client. It does not render React. Do not mistake `server.ts` for SSR, and do
 not add `renderToString` there expecting the app to hydrate.
+
+**Collaborative forms.** Edit and singleton forms built with the form builder
+open a websocket to `collab` at
+`<collabURL>/v1/collab?room=<resource>[:<id>]`; `main.server.ts` builds
+`collabURL` as `<COLLAB_URL>/<APP_NAME lowercased>`, i.e.
+`wss://<collab host>/<tenant>` (one collab server serves every tenant). Without
+`COLLAB_URL` or a slug `APP_NAME`, or when the form is read-only, the form does
+not connect. `collab` admits a connection only with a two-minute ticket from
+`createCollabTicket` (needs the resource's write permission in
+`CollabResources`, `@wepublish/permissions`), checked against that tenant's
+JWKS. It never touches the database. Forms that hold secrets, money, access or
+other people's data pass `collab: false`. The editors of a room sync the Y doc
+among themselves, sealed with the room key from `collabRoomKey`; collab relays
+frames it cannot read and keeps nothing, so an unsaved draft dies with the
+room's last client. In the Y doc,
+plain string and textarea leaves live in the `shared` map as `Y.Text` and
+richText leaves as `Y.XmlFragment` (a present key means the leaf is seeded),
+with a SHA-256 fingerprint of the value each was seeded or last saved from in
+the `base` map; every other leaf is a whole JSON value in `draft`, last writer
+wins. Awareness carries `user` (stamped by each receiver with the identity
+the server names), `focus` (a leaf path)
+and `cursor` (`{anchor, head}` relative positions), which tiptap's caret
+extension and the text-input overlay in `libs/form/editor/src/lib/collab` both
+read.
 
 ## Website endpoints
 
@@ -27,7 +51,9 @@ of the current year in `index` mode) through
 (`mode: 'single' | 'index'`, `pageUrls`, `homepageSlug`, `filterArticle`,
 `filterPage`, url hooks) live in `apps/<app>/src/sitemap.ts`. Fetch with the lean `Sitemap*`
 documents (`libs/website/api/src/lib/schemas/sitemap.graphql`), never
-`ArticleList`, and leave peered articles out. `<loc>` urls are percent-encoded
+`ArticleList`, and leave peered articles out. Articles come from the api's
+`sitemapArticles` query, one call per sitemap file that reads titles and dates
+only; `articles` loads every revision in full and stalls the api at that size. `<loc>` urls are percent-encoded
 in `xml.ts`, because the API returns page and article urls with raw slugs. `generateSitemap` is deprecated.
 
 **llms.txt:** every website serves `/llms.txt` from the same `src/sitemap.ts`
@@ -49,15 +75,9 @@ oversized bodies) so they do not reach Sentry.
 `api: { bodyParser: false }` in `config`); TanStack tenants use `feedHandler`
 from `@wepublish/utils/website/tanstack/server`. Both answer a failed feed query with
 an uncached 502 and report the error to Sentry instead of throwing.
-Every `apps/<app>/src/feed.ts` loads its items with `queryFeed`
-(`FeedArticleList`, `libs/website/api/src/lib/schemas/feed.graphql`), never
-`ArticleList`: the feed items carry the article body — rich text, subtitles,
-quotes and images with captions, flex blocks inlined — as `content:encoded` /
-Atom `content` / `content_html`. Free articles go out in full, peered articles
-with their lead only; for an active paywall the medium's `feedPaywalledContent`
-setting (editor Settings → Feeds: `lead` (default), `visible` =
-`paywall.hideContentAfter` blocks, `full`) decides. The Schweizer
-Mediendatenbank ingests online sources from these feeds.
+Feed items carry the article's lead only (`content:encoded` / Atom `content` /
+`content_html`), never its body, whatever the query loaded. That is deliberate:
+the full text shipped in #3365 and was taken back, so don't "fix" it.
 
 ## Sellable products
 

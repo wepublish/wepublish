@@ -6,8 +6,8 @@ import { allPass } from 'ramda';
 import { ComponentProps } from 'react';
 
 import { StyledTeaserMoreAbout } from '../teasers/teaser-more-about';
-import { TsriTeaserType } from '../teasers/tsri-base-teaser';
 import { TeaserContentWrapper, TeaserLead } from '../teasers/tsri-teaser';
+import { TsriTeaserType } from '../teasers/tsri-teaser-type';
 import { TsriLayoutType } from './tsri-layout';
 import { TeaserSlots } from './tsri-layout';
 
@@ -19,6 +19,10 @@ export const teaserBlockStyleByIndex = (index: number): TsriTeaserType => {
       return TsriTeaserType.TwoCol;
   }
 };
+
+// the text teaser followed by pictures without any text
+export const teaserBlockStyleByIndexImages = (index: number): TsriTeaserType =>
+  index === 0 ? TsriTeaserType.MoreAbout : TsriTeaserType.ImageOnly;
 
 export const alignmentForTeaserBlock = (
   index: number,
@@ -53,7 +57,11 @@ export const isTeaserSlotsDossier = allPass([
   },
 ]);
 
-const DossierSlots = styled(TeaserSlots)`
+export const isTeaserSlotsDossierImages = ({
+  blockStyle,
+}: BuilderTeaserSlotsBlockProps) => blockStyle === TsriLayoutType.DossierImages;
+
+export const DossierSlots = styled(TeaserSlots)`
   background: linear-gradient(
     to bottom,
     ${({ theme }: { theme: Theme }) => theme.palette.primary.dark} 0%,

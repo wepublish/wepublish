@@ -2,6 +2,7 @@ import { css } from '@emotion/react';
 import styled from '@emotion/styled';
 import { lighten, Radio, Theme } from '@mui/material';
 import {
+  calculatePeriodAmount,
   formatPaymentTimeline,
   formatPeriodUnit,
 } from '@wepublish/membership/website';
@@ -13,9 +14,10 @@ import {
   BuilderMemberPlanItemProps,
   useWebsiteBuilder,
 } from '@wepublish/website/builder';
-import { useId } from 'react';
+import { useContext, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { TsriMembershipCustomAmountContext } from './tsri-membership-custom-amount';
 import {
   formatMembershipPrice,
   getMembershipPeriodicity,
@@ -252,6 +254,8 @@ type PlanContentProps = {
   periodicity: PaymentPeriodicity;
   checked: boolean;
   detailsId?: string;
+  /** the reader's own amount per month, shown instead of the plan's price */
+  ownMonthlyAmount?: number;
 };
 
 export const TsriMembershipPlanContent = ({
@@ -259,6 +263,7 @@ export const TsriMembershipPlanContent = ({
   periodicity,
   checked,
   detailsId,
+  ownMonthlyAmount,
 }: PlanContentProps) => {
   const { t } = useTranslation();
   const {
@@ -266,10 +271,13 @@ export const TsriMembershipPlanContent = ({
     blocks: { RichText },
     meta: { locale },
   } = useWebsiteBuilder();
-  const { periodAmount, monthlyAmount } = getMembershipPrice(
-    memberPlan,
-    periodicity
-  );
+  const { periodAmount, monthlyAmount } =
+    ownMonthlyAmount != null ?
+      {
+        periodAmount: calculatePeriodAmount(ownMonthlyAmount, periodicity),
+        monthlyAmount: ownMonthlyAmount,
+      }
+    : getMembershipPrice(memberPlan, periodicity);
   const price = (cents: number) =>
     formatMembershipPrice(cents, memberPlan.currency, locale);
 
@@ -355,6 +363,7 @@ export const TsriMembershipPlanItem = ({
   ...radioProps
 }: BuilderMemberPlanItemProps) => {
   const detailsId = useId();
+  const customAmount = useContext(TsriMembershipCustomAmountContext);
   const plan = { name: name ?? '', currency, periodicityPricing };
 
   return (
@@ -386,6 +395,7 @@ export const TsriMembershipPlanItem = ({
         )}
         checked={checked}
         detailsId={detailsId}
+        ownMonthlyAmount={checked && customAmount.open ? amount : undefined}
       />
     </TsriMembershipPlanOption>
   );

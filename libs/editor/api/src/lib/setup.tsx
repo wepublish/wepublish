@@ -11,6 +11,7 @@ import {
 import { ApolloProvider } from '@apollo/client/react';
 import { RemoveTypenameFromVariablesLink } from '@apollo/client/link/remove-typename';
 import UploadHttpLink from 'apollo-upload-client/UploadHttpLink.mjs';
+import { COLLAB_CO_EDITORS_HEADER } from '@wepublish/permissions';
 
 import { ComponentType, createElement, memo } from 'react';
 import possibleTypes from './possible-types';
@@ -26,6 +27,7 @@ export enum ElementID {
 
 export interface ClientSettings {
   apiURL: string;
+  collabURL?: string;
   wepOneURL: string;
   medium?: string;
   peerByDefault: boolean;
@@ -41,6 +43,21 @@ export enum LocalStorageKey {
   AudienceDashboardFilter = 'audienceDashboardFilter',
 }
 
+let coEditors: readonly string[] = [];
+
+export async function withCoEditors<T>(
+  ids: readonly string[],
+  save: () => Promise<T>
+) {
+  coEditors = ids;
+
+  try {
+    return await save();
+  } finally {
+    coEditors = [];
+  }
+}
+
 const authLink = new ApolloLink((operation, forward) => {
   const token = localStorage.getItem(LocalStorageKey.SessionToken);
   const context = operation.getContext();
@@ -49,6 +66,9 @@ const authLink = new ApolloLink((operation, forward) => {
     headers: {
       authorization: token ? `Bearer ${token}` : '',
       preview: 'preview',
+      ...(operation.operationType === 'mutation' && coEditors.length > 0 ?
+        { [COLLAB_CO_EDITORS_HEADER]: coEditors.join(',') }
+      : {}),
       ...context.headers,
     },
     credentials: 'include',
@@ -64,6 +84,9 @@ export function getSettings(): ClientSettings {
   if (!settings) {
     const defaultSettings = {
       apiURL: process.env.API_URL || 'http://localhost:4000',
+      collabURL:
+        process.env.COLLAB_URL ||
+        `ws://localhost:4300/${(process.env.APP_NAME || 'local').toLowerCase()}`,
       wepOneURL: 'https://one-admin.wepublish.cloud',
       medium: '',
       imgMinSizeToCompress: 10,

@@ -23,6 +23,7 @@ import {
 } from 'react-router-dom';
 
 export * from './autocomplete';
+export * from './collab-hub';
 export * from './picker-mocks';
 export * from './sortable';
 

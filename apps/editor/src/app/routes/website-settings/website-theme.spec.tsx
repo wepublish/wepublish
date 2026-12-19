@@ -73,7 +73,21 @@ const websiteSettings = (
     },
   },
   ads: { __typename: 'WebsiteAds', sparkLoop: off },
-  fonts: fonts.map(font => ({ __typename: 'WebsiteRemoteFont', ...font })),
+  fonts: fonts.map(font => ({
+    __typename: 'WebsiteRemoteFont',
+    documentId: null,
+    document:
+      font.documentId ?
+        {
+          __typename: 'Document',
+          id: font.documentId,
+          filename: 'HouseSans',
+          extension: '.woff2',
+          url: `http://localhost:4100/document/${font.documentId}/HouseSans.woff2`,
+        }
+      : null,
+    ...font,
+  })),
 });
 
 const settingsQuery = (
@@ -387,6 +401,29 @@ describe('WebsiteTheme', () => {
 
     await waitFor(() => expect(saved).toHaveLength(1));
     expect(saved[0].fonts).toEqual([roboto, unused, lato]);
+  });
+
+  it('keeps the uploaded file of a font when it saves the fonts of an import', async () => {
+    const houseSans: WebsiteRemoteFontInput = {
+      name: 'House Sans',
+      weight: [FontWeight.Regular],
+      style: [FontStyle.Normal],
+      documentId: 'doc-1',
+    };
+    const { user } = renderTheme([
+      settingsQuery(storedTheme, [roboto, houseSans]),
+      updateMutation(),
+    ]);
+    await loaded(user);
+
+    await importFile(user, { version: 1, theme: storedTheme, fonts: [lato] });
+
+    await screen.findByText('Theme imported. Click «Save» to persist.');
+    await waitFor(() => expect(save()).toBeEnabled());
+    await user.click(save());
+
+    await waitFor(() => expect(saved).toHaveLength(1));
+    expect(saved[0].fonts).toStrictEqual([roboto, houseSans, lato]);
   });
 
   it('forgets the imported fonts when the import is discarded', async () => {

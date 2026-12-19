@@ -26,6 +26,7 @@ vi.mock('react-i18next', () => ({
 vi.mock('@wepublish/ui/editor', async importOriginal => ({
   ...((await importOriginal()) as object),
   Version: () => null,
+  CollabStatus: () => null,
 }));
 
 const theme = createEditorTheme();

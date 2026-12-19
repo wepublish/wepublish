@@ -2,18 +2,25 @@ import { Args, Mutation, Resolver } from '@nestjs/graphql';
 import { TotpService } from './totp.service';
 import { TotpSetup } from './totp.model';
 import {
+  AuthenticationService,
   Authenticated,
   CurrentUser,
   assertNotImpersonating,
   requireSessionUser,
+  requireUserSession,
   AuthSession,
 } from '@wepublish/authentication/api';
 import { Permissions } from '@wepublish/permissions/api';
 import { CanResetUserTotp } from '@wepublish/permissions';
+import { PermissionCeiling } from '@wepublish/user/api';
 
 @Resolver()
 export class TotpResolver {
-  constructor(private totpService: TotpService) {}
+  constructor(
+    private totpService: TotpService,
+    private authenticationService: AuthenticationService,
+    private ceiling: PermissionCeiling
+  ) {}
 
   @Authenticated()
   @Mutation(() => TotpSetup, {
@@ -48,10 +55,17 @@ export class TotpResolver {
   ) {
     assertNotImpersonating(session);
 
-    return this.totpService.enableTotp(
-      requireSessionUser(session).id,
+    const userSession = requireUserSession(session);
+    const enabled = await this.totpService.enableTotp(
+      userSession.user.id,
       totpToken
     );
+
+    await this.authenticationService.revokeUserSessions(userSession.user.id, {
+      exceptToken: userSession.token,
+    });
+
+    return enabled;
   }
 
   @Permissions(CanResetUserTotp)
@@ -59,7 +73,16 @@ export class TotpResolver {
     description:
       'Resets the two-factor authentication configuration for a user. The user will need to set up 2FA again on next login.',
   })
-  async resetUserTotp(@Args('userId') userId: string) {
-    return this.totpService.resetTotp(userId);
+  async resetUserTotp(
+    @Args('userId') userId: string,
+    @CurrentUser() session: AuthSession
+  ) {
+    await this.ceiling.assertOutranksUser(session, userId);
+
+    const reset = await this.totpService.resetTotp(userId);
+
+    await this.authenticationService.revokeUserSessions(userId);
+
+    return reset;
   }
 }

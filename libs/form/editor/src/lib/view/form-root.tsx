@@ -1,3 +1,4 @@
+import styled from '@emotion/styled';
 import { Alert } from '@mui/material';
 import {
   LoadState,
@@ -14,7 +15,10 @@ import {
 } from 'react';
 import { flushSync } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
+import { withCoEditors } from '@wepublish/editor/api';
 
+import { CollabContext } from '../collab/collab-context';
+import { useCollaboration } from '../collab/use-collaboration';
 import type { EditorComponents } from '../components';
 import { editorForm } from '../editor-form';
 import { FormErrorSummary } from '../form-error-summary';
@@ -49,6 +53,10 @@ function ImplicitSubmitBlocker() {
   );
 }
 
+const FocusTracker = styled.div`
+  display: contents;
+`;
+
 function FormServerError() {
   const { serverError } = useFormStatus();
 
@@ -68,6 +76,10 @@ export function FormRoot<S extends AnyFormSchema>({
   const drawer = useContext(FormDrawerContext);
   const [leaving, setLeaving] = useState(false);
   const erased = controller as unknown as FormController<AnyFormSchema>;
+  const { collab, onSaved, onFocus, onBlur, coEditors } = useCollaboration(
+    erased,
+    formId
+  );
   const fields = {
     fields: erased.fields,
   } as FieldsProp<AnyFormSchema, EditorComponents>;
@@ -84,19 +96,33 @@ export function FormRoot<S extends AnyFormSchema>({
 
   return (
     <FormViewContext.Provider value={context}>
-      <editorForm.Form
-        form={erased.handle}
-        onSubmit={erased.onSubmit}
-        onInvalid={erased.onInvalid}
-        disabled={erased.readOnly}
-        warnOnUnsavedChanges={!leaving && (drawer === null || !drawer.leaving)}
-        id={formId}
-        as={as}
-        {...fields}
-      >
-        {erased.confirmation === undefined ? null : <ImplicitSubmitBlocker />}
-        {children}
-      </editorForm.Form>
+      <CollabContext.Provider value={collab}>
+        <FocusTracker
+          onFocus={onFocus}
+          onBlur={onBlur}
+        >
+          <editorForm.Form
+            form={erased.handle}
+            onSubmit={(values, context) =>
+              withCoEditors(coEditors(), () => erased.onSubmit(values, context))
+            }
+            onInvalid={erased.onInvalid}
+            onSaved={onSaved}
+            disabled={erased.readOnly}
+            warnOnUnsavedChanges={
+              !leaving && (drawer === null || !drawer.leaving)
+            }
+            id={formId}
+            as={as}
+            {...fields}
+          >
+            {erased.confirmation === undefined ? null : (
+              <ImplicitSubmitBlocker />
+            )}
+            {children}
+          </editorForm.Form>
+        </FocusTracker>
+      </CollabContext.Provider>
     </FormViewContext.Provider>
   );
 }

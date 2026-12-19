@@ -49,6 +49,7 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import {
   type FirstPrintIssueOption,
   type LoadedSubscription,
+  dayText,
   firstPrintIssueOption,
   fromSubscription,
   planMonthlyAmountOf,
@@ -393,8 +394,13 @@ export function SubscriptionEditForm({
         { date: new Date(importedAt) }
       )
     : null;
+  const waitsFromDay =
+    loaded?.subscription.firstPrintIssueId ?
+      null
+    : loaded?.subscription.firstPrintIssueFrom;
   const subscription = useEditForm(subscriptionView, {
     title: 'userSubscriptionEdit.editTitle',
+    collab: false,
     subtitle:
       deactivation === null && imported === null ?
         undefined
@@ -410,7 +416,20 @@ export function SubscriptionEditForm({
     paths: pathsBackTo(closePath),
     readOnly: deactivated,
     writePermissions,
-    fields,
+    fields: {
+      ...fields,
+      firstPrintIssue: {
+        ...fields.firstPrintIssue,
+        // a start day no issue ships on or after yet: nothing to name, and
+        // «no choice» would be wrong
+        placeholder:
+          waitsFromDay ?
+            t('userSubscriptionEdit.firstPrintIssueFromDay', {
+              day: dayText(waitsFromDay),
+            })
+          : undefined,
+      },
+    },
     headerActions: <SubscriptionActions />,
     load: async () => {
       const record = await loadSubscription();

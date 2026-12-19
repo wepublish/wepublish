@@ -26,8 +26,10 @@ const make = (enabled = true) => {
 
 const subscription = (
   firstPrintIssueId: string | null,
-  firstPrintIssueAfter = false
-) => ({ firstPrintIssueId, firstPrintIssueAfter }) as never;
+  firstPrintIssueAfter = false,
+  firstPrintIssueFrom: Date | null = null
+) =>
+  ({ firstPrintIssueId, firstPrintIssueAfter, firstPrintIssueFrom }) as never;
 
 describe('subscription firstPrintIssue', () => {
   it('names the issue the subscription starts with', async () => {
@@ -84,5 +86,27 @@ describe('subscription firstPrintIssue', () => {
       await resolver.firstPrintIssueFrom(subscription('i117', true))
     ).toEqual(new Date('2026-11-02T00:00:00.000Z'));
     expect(await resolver.firstPrintIssueFrom(subscription(null))).toBeNull();
+  });
+
+  it('answers a day stored by the old code while the subscription names no issue', async () => {
+    const { resolver, start } = make();
+    const day = new Date('2026-10-14T00:00:00.000Z');
+
+    expect(
+      await resolver.firstPrintIssueFrom(subscription(null, false, day))
+    ).toEqual(day);
+    expect(start.issues).not.toHaveBeenCalled();
+  });
+
+  it('answers no day without the print export', async () => {
+    const { resolver, start } = make(false);
+
+    expect(await resolver.firstPrintIssueFrom(subscription('i117'))).toBeNull();
+    expect(
+      await resolver.firstPrintIssueFrom(
+        subscription(null, false, new Date('2026-10-14T00:00:00.000Z'))
+      )
+    ).toBeNull();
+    expect(start.issues).not.toHaveBeenCalled();
   });
 });

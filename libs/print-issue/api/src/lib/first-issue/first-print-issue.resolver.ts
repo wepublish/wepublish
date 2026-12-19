@@ -72,17 +72,25 @@ export class SubscriptionFirstPrintIssueResolver {
 
   @ResolveField(() => Date, {
     nullable: true,
-    deprecationReason:
-      'Use firstPrintIssue: the subscription stores the issue, this is the day read from it.',
     description:
-      'The day the printed issues of the subscription count from: the ship day of its first issue.',
+      'The day the printed issues of the subscription count from: the ship day of its first issue (see firstPrintIssue). While no issue ships on or after a start day that was set ahead, firstPrintIssue is empty and this is that day.',
   })
   async firstPrintIssueFrom(
     @Parent()
-    { firstPrintIssueId, firstPrintIssueAfter }: PublicSubscription
+    {
+      firstPrintIssueId,
+      firstPrintIssueAfter,
+      firstPrintIssueFrom,
+    }: PublicSubscription & { firstPrintIssueFrom?: Date | null }
   ) {
-    if (!firstPrintIssueId) {
+    if (!(await this.features.isEnabled('print-export'))) {
       return null;
+    }
+
+    // a day no issue ships on or after yet, or one stored by an instance
+    // still on the old code while a release rolled out
+    if (!firstPrintIssueId) {
+      return firstPrintIssueFrom ?? null;
     }
 
     const view = await this.firstIssues.load(

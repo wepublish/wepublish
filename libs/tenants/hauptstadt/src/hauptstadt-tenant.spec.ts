@@ -1,13 +1,12 @@
-import { NextWepublishLink } from '@wepublish/utils/website/link';
+import { WepublishLink } from '@wepublish/utils/website/tanstack';
 import { de } from 'date-fns/locale';
 
 import { FontSizeProvider } from './components/font-size-picker';
 import { HauptstadtBlockRenderer } from './components/hauptstadt-block-renderer';
 import { HauptstadtNavbar } from './components/hauptstadt-navbar';
 import { HauptstadtFocusTeaser } from './components/hauptstadt-teaser';
-import { hauptstadtTenant } from './hauptstadt-tenant';
+import { HauptstadtGlobalStyles, hauptstadtTenant } from './hauptstadt-tenant';
 import deOverriden from './locales/deOverriden.json';
-import { HauptstadtPrintStyles } from './print-styles';
 import theme from './theme';
 
 describe('hauptstadtTenant', () => {
@@ -31,7 +30,7 @@ describe('hauptstadtTenant', () => {
 
   it('overrides the navbar, the link and the block renderer', () => {
     expect(hauptstadtTenant.builder.Navbar).toBe(HauptstadtNavbar);
-    expect(hauptstadtTenant.builder.elements?.Link).toBe(NextWepublishLink);
+    expect(hauptstadtTenant.builder.elements?.Link).toBe(WepublishLink);
     expect(hauptstadtTenant.builder.blocks?.Renderer).toBe(
       HauptstadtBlockRenderer
     );
@@ -44,9 +43,9 @@ describe('hauptstadtTenant', () => {
     expect(hauptstadtTenant.blockStyles).toEqual(['Center Text']);
   });
 
-  it('wraps the page in the font size provider and adds the print styles', () => {
+  it('wraps the page in the font size provider and adds the fonts and print styles', () => {
     expect(hauptstadtTenant.Wrapper).toBe(FontSizeProvider);
-    expect(hauptstadtTenant.GlobalStyles).toBe(HauptstadtPrintStyles);
+    expect(hauptstadtTenant.GlobalStyles).toBe(HauptstadtGlobalStyles);
   });
 
   it('does not inject next specific builder props', () => {
@@ -64,5 +63,13 @@ describe('hauptstadtTenant', () => {
     expect(hauptstadtTenant.builder.date?.format?.(date, false)).toBe(
       '05. Januar 2024'
     );
+  });
+
+  it('styles buttons only through overrides MUI still applies', () => {
+    const keys = Object.keys(theme.components?.MuiButton?.styleOverrides ?? {});
+
+    expect(
+      keys.filter(key => /^(text|outlined|contained)[A-Z]/.test(key))
+    ).toEqual([]);
   });
 });

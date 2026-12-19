@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
   MOCK_REFERENCE_DATE,
@@ -478,6 +478,55 @@ describe('Subscribe', () => {
   });
 
   describe('logged out', () => {
+    describe('contact defaults that arrive after the first render', () => {
+      // A statically generated page only knows its query string after
+      // hydration, so `defaults` from the URL reach an already mounted form.
+      const renderWithLateDefaults = () => {
+        const { props } = subscribeProps(false);
+        const user = userEvent.setup();
+        const { rerender } = renderWithProviders(<Subscribe {...props} />, {
+          user: null,
+        });
+        const applyDefaults = () =>
+          rerender(
+            <Subscribe
+              {...props}
+              defaults={{
+                email: 'new@wepublish.ch',
+                firstName: 'Fredu',
+                name: 'Wunderland',
+              }}
+            />
+          );
+
+        return { user, applyDefaults };
+      };
+
+      it('fills email, first and last name', async () => {
+        const { applyDefaults } = renderWithLateDefaults();
+
+        applyDefaults();
+
+        await waitFor(() =>
+          expect(field('user.form.email')).toHaveValue('new@wepublish.ch')
+        );
+        expect(field('user.form.firstName')).toHaveValue('Fredu');
+        expect(field('user.form.lastName')).toHaveValue('Wunderland');
+      });
+
+      it('keeps what the reader already typed', async () => {
+        const { user, applyDefaults } = renderWithLateDefaults();
+
+        await user.type(field('user.form.firstName'), 'Vreni');
+        applyDefaults();
+
+        await waitFor(() =>
+          expect(field('user.form.email')).toHaveValue('new@wepublish.ch')
+        );
+        expect(field('user.form.firstName')).toHaveValue('Vreni');
+      });
+    });
+
     it('marks the required fields when submitted empty', async () => {
       const { user, onSubscribeWithRegister } = renderSubscribe();
 
@@ -800,6 +849,18 @@ describe('Subscribe', () => {
       await waitFor(() =>
         expect(onSubscribe).toHaveBeenCalledWith(expectedSubscribe)
       );
+    });
+
+    it('shows a spinner on the button while subscribing', async () => {
+      const { user, onSubscribe } = renderLoggedIn();
+
+      onSubscribe.mockReturnValue(new Promise(() => undefined));
+      await confirm(user);
+
+      expect(
+        await within(subscribeButton()).findByRole('progressbar')
+      ).toBeVisible();
+      expect(subscribeButton()).toBeDisabled();
     });
 
     it('does not subscribe when the reader cancels the warning', async () => {

@@ -1,4 +1,10 @@
-import { type DateShortcut, formView } from '@wepublish/form/editor';
+import {
+  bindComponent,
+  type DateShortcut,
+  formView,
+} from '@wepublish/form/editor';
+
+import { PermissionField } from '../permissions/permissionField';
 
 import {
   apiTokenSchema,
@@ -29,7 +35,7 @@ export const apiTokenView = formView(apiTokenSchema, {
     { title: 'apiTokenList.panels.scopes', fields: ['scopes'] },
   ],
   fields: {
-    scopes: { hideLabel: true },
+    scopes: { hideLabel: true, component: bindComponent(PermissionField) },
     expiresAt: { normalize: endOfDay, props: { shortcuts: expiryShortcuts } },
   },
 });

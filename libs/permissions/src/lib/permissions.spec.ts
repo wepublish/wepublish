@@ -74,3 +74,17 @@ describe('gift code permissions', () => {
     }
   );
 });
+
+describe('CanManageMcpClients', () => {
+  it('is offered to admins under a stable id', () => {
+    expect(AllPermissions.map(({ id }) => id)).toContain(
+      'CAN_MANAGE_MCP_CLIENTS'
+    );
+  });
+
+  it('is kept away from editors', () => {
+    expect(
+      EditorPermissions.some(({ id }) => id === 'CAN_MANAGE_MCP_CLIENTS')
+    ).toBe(false);
+  });
+});

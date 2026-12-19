@@ -58,7 +58,7 @@ const CACHE_RULES: Array<[RegExp, string]> = [
   // would store one visitor's subscription data and serve it to the next.
   [/^\/mitmachen(\/|$)/, NO_STORE],
   // Login / signup write cookies and read `?jwt=`; never cache them.
-  [/^\/(login|signup)(\/|$)/, NO_STORE],
+  [/^\/(login|signup|confirm-email)(\/|$)/, NO_STORE],
   // The renewal-mail redirect carries `?jwt=` login tokens in its URL.
   [/^\/p(\/|$)/, NO_STORE],
   // Search was `getServerSideProps`, i.e. uncached.

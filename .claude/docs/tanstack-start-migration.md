@@ -91,6 +91,7 @@ split and encodes that exception.
 | `router.replace({query}, …, {shallow})` | `useReplaceSearch()` |
 | `router.events.on('routeChangeComplete')` | watch `useRouterState({select: s => s.location})` |
 | `_app.tsx` + `_document.tsx` | `src/routes/__root.tsx` + `src/app.tsx` |
+| `_document`'s website-settings fonts | root `head()`: `links: googleFontLinks(fonts)`, `styles: customFontStyles(fonts)` from `@wepublish/utils/website/google-fonts` (uploaded fonts are `@font-face` rules, never Google) |
 | `next.config.js#redirects()` | a route that throws `redirect()` |
 | `next.config.js#headers()` | a path-based request middleware in `src/start.ts` |
 | per-page `revalidate` | `contentCacheControl` on the content loader's response |
@@ -217,6 +218,13 @@ Run `node tools/tanstack-shell-parity.mjs <tenant>` — it diffs
 `src/routes/index.tsx` and names what went missing. It would have caught five
 of the six below.
 
+Then run both builds locally against the same API and
+`node tools/tanstack-route-diff.mjs <tenant> --next http://localhost:4301 --tanstack http://localhost:4401`
+(`--self-test` checks the tool itself). It replays every URL in
+`e2e/visual/urls/<tenant>.json` plus the system routes against both servers
+and reports every difference in status, redirect target, headers (cache-control
+byte for byte), head metadata, visible text, images and internal links.
+
 | What was lost | Symptom | Caught by |
 | --- | --- | --- |
 | `settingsTheme` on `TenantProviders` | the CMS palette does not apply; MUI's default pink shows up | shell parity |
@@ -231,10 +239,11 @@ Two rules follow:
 1. **Read the prop, not the identifier.** Checking that `ContentWidthProvider`
    appears in the Next page says nothing: `fullWidth` and `fullWidth={false}`
    are opposite instructions and both match a grep for the component name.
-2. **Only `ganzgraz`, `munotgloeggli` and `glocal` take `settingsTheme`.**
+2. **Only `ganzgraz`, `munotgloeggli`, `glocal` and `demo` take `settingsTheme`.**
    Their `createTheme` merges it; every other tenant's is
-   `createTheme: () => theme` and ignores the argument on purpose. `glocal` has
-   no tenant lib — its config is `apps/glocal/src/tenant-config.ts`, the
+   `createTheme: () => theme` and ignores the argument on purpose. `glocal` and
+   `demo` have no tenant lib — the config is `apps/<app>/src/tenant-config.ts`
+   (the Next `_app.tsx` read `settings?.theme`, which shell parity does not see), the
    pattern for a fresh `website-example` clone. Do not wire the prop into a tenant
    whose config does not read it — that is a behaviour change dressed as a fix.
 
@@ -278,6 +287,131 @@ change a Next page, diff its `tanstack/pages/` twin — including the prefetch:
 a flag read with `useWebsiteFeature` needs `FeaturesDocument` fetched on the
 server, or SSR renders the "off" state.
 
+
+### 6.19 A content 404 leaves with `public, max-age=59`
+
+`tanstack-route-diff.mjs` shows every unknown slug (`/a/nope`, `/author/nope`,
+`/signup` on a tenant without one) as
+`next="private, no-store, max-age=0" tanstack="public, max-age=59, …"`, while
+the splat route (`/deep/unknown/path`) and plain 404s come out right.
+
+The request middleware in `start.ts` does set `no-store` for `status >= 400`
+— but a content loader's headers (`runContentQueries` → `setResponseHeader`)
+are applied to the response *after* that middleware ran, so the loader's
+59 s window wins over the middleware's error rule. Every TanStack tenant
+shipped this; Cloudflare keeps a 404 for a minute, and the page cache stores
+it, which Next never did (`error-no-store.ts`).
+
+`contentCacheHeaders` therefore answers a `status: 404` error with
+`ERROR_CACHE_CONTROL` + `revalidate` 1 itself (zwoelf, 2026-12). Do not fix it
+in the middleware — it cannot see the header that is set later.
+
+### 6.20 The paywall hides one block too many
+
+A paywalled article is one block shorter than on the Next build, at every
+width; `tanstack-route-diff.mjs` sees nothing because the block *is* in the
+HTML. The `ArticleWrapper` hides content with
+`> :nth-child(n + hideContentAfter + 1)`, and on a TanStack tenant the
+article element's first child is the SEO's `<script type="application/ld+json">`:
+`next/head` moved it into `<head>`, React 19 hoists `<title>`, `<meta>` and
+`<link>` but leaves an inline `<script>` where it is rendered. Every block
+index shifts by one.
+
+`Article` now renders `ArticleSEO` before the wrapper. Any other `nth-child`
+rule on a wrapper that also contains a `<Head>` has the same problem — check
+the DOM (`[...document.querySelector('article').children]`), not the JSX.
+
+### 6.21 Redirects and caching that `next.config.js` did for free
+
+Found porting tsri (2026-12), all invisible to `nx build` and the specs, all
+shown by `tanstack-route-diff.mjs` or the redirect feature:
+
+- **Trailing slashes.** Next answers `/a/` and `//x` with a 308 before any
+  rule; TanStack canonicalises with a 307. tsri's `src/redirects.ts` does it
+  in the request middleware, ahead of the `next.config.js` table.
+- **The query string.** Next passes it on to every redirect destination.
+  `redirectRoute` now throws with `search: true`; a middleware table appends
+  `url.search` itself.
+- **`?jwt=` that the API refuses.** Next's `handleJwtLogin` answered 302 to
+  `/login?error=…`; the TanStack one returned 200 and left it to the client.
+  It now throws that redirect too (TOTP still falls through to the client).
+- **`public/` files.** nitro sends no `cache-control` for them; Next's
+  `/:path*` header gave them the 59 s window. `routeRules` per file in
+  `vite.config.mts`, built from `readdirSync('public')`.
+- **A CMS page Next sent `no-store`** (`/mitmachen` once its Next route was
+  deleted): served by `$slug` the content loader's header wins over the
+  middleware (§6.19), so it needs its own route whose loader queries the
+  router client directly.
+- **Two `<link rel="canonical">`** on a paginated tag page: `next/head`
+  kept the last per `key`, React 19 hoists both (like §6.9). `TagSEO` takes
+  the paginated `canonicalUrl` now.
+
+### 6.22 A rule that never applied on Next applies now
+
+Every tsri article came out 24 px shorter. `TsriArticle` had
+`& :is(${SidebarContentWrapper}) + * { margin-top: -24px }`; Next's SWC
+emotion transform minifies `& :is(` to `&:is(` (the space is the descendant
+combinator), so production compiled it to a selector that never matches.
+`@emotion/babel-plugin` keeps the space, so on TanStack the rule finally
+worked. The baseline is what readers see: the rule was deleted, not "fixed".
+Before porting a tenant, `git grep -nE '(&|\}) +:' libs/tenants/<tenant>`
+and look each hit up in the Next build's CSS: where the space is gone, the
+rule never applied in production. (`& :` is confirmed, and so is `${X} :is(`:
+bajour's chunk had `"> ",CommentHeader,":is("`, so its moderation rule went;
+hauptstadt's are still to check.)
+
+### 6.23 A small SVG background disappears
+
+Vite inlines assets under 4 KB as data URIs, and an SVG one is
+`data:image/svg+xml,%3csvg … xmlns='http://…'` — with single quotes. Next
+served the same import as a file URL, so `url(${staticImageSrc(icon)})`
+worked unquoted there; with the quotes inside it is invalid CSS and the
+browser drops the declaration (tsri's footer heart). Quote it:
+`url("${…}")`. `git grep -n 'url(\${' libs/tenants/<tenant>` finds them.
+
+### 6.24 What a tenant's own `next.config.js` and `pages/api` did
+
+Found porting hauptstadt (2026-12):
+
+- **Build-time `env` constants** (hauptstadt's `HTTP_ONLY_COOKIE: 'true'`)
+  are not runtime env: `RUNTIME_ENV` only maps keys `getPublicEnv` serves, so
+  the server functions read `undefined`. Give them a vite `define` for the
+  SSR build *and* the client environment.
+- **An API route that writes a cookie** (`pages/api/cookie.ts`) becomes a
+  server route that returns its own `Set-Cookie`; keep it a plain
+  `Request -> Response` function so a spec can drive it.
+- **`next/font/local` families**: copy the family names and the fallback
+  metrics from the Next build's CSS (`@font-face{font-family:X Fallback;…}`),
+  and preload every face as `next/font` did.
+- **Non-ASCII redirect sources** never matched on Next (it compares the
+  percent-encoded path). Matching the raw `url.pathname` keeps them dead;
+  check production before "fixing" them.
+
+### 6.25 `proxy.ts` and `next/script` callbacks
+
+- A tenant `proxy.ts` goes into the redirect request middleware in
+  `src/start.ts`, ahead of `cacheHeaders`. Keep its headers: Next sent the
+  `/:path*` page window on a proxy redirect but none on a `next.config.js`
+  one (onlinereports' legacy `*.html` map, 2026-12).
+- The `Script` shim drops `onReady`/`onLoad`/`onError` without a word. A
+  component that needs them injects the script in an effect
+  (`libs/tenants/onlinereports/src/components/revive-script.tsx`).
+
+### 6.26 A tenant with Next i18n (`locales` in `next.config.js`)
+
+TanStack has no locale routing. wepublish-site keeps every URL with the
+router's `rewrite` (`src/locale-rewrite.ts`): the input puts `/default` in
+front of a page path without `de`/`fr`, the output takes it off again, and
+every page route lives below a `src/routes/$locale/` layout whose
+`beforeLoad` 404s an unknown locale and hands `locale` to the loaders.
+Server routes (`/api/*`, feeds, sitemap) are left out of the rewrite, or
+they stop matching. Links must carry the locale the way `next/link` added
+it (`localizeHref` in the tenant lib), and the shown page's locale is read
+off `resolvedLocation` — `location` already points at the next page while
+it loads. Next's redirects matched below every locale prefix, and its
+`proxy.ts` (page views without a language → `/de`) is part of
+`src/redirects.ts`. Never prerender `/` for such a tenant: nitro serves the
+static file and the redirect never runs.
 
 ### 6.1 "it worked last time" — master drifted
 
@@ -376,6 +510,13 @@ React 19 hoists metadata but does not deduplicate, and the **first** wins
 (`next/head` merged by `key` and the last won). The shell must never render a
 default title: either a route's `head()` sets it, or an SEO component does —
 never both.
+
+JSON-LD is the exception: React does not hoist an inline `<script>`, so the
+`Head` shim drops the SEO components' `ld+json` script and the route's `head()`
+emits it instead, read back from the Apollo cache (`tanstack/routes/json-ld.ts`).
+The factories do this already; a route with its own loader that renders a page,
+article, event or tag needs `head: pageJsonLdHead({ slug })` (or the matching
+`*JsonLd` helper) with exactly the loader's variables, or it ships no JSON-LD.
 
 ### 6.10 Spurious 307 on first load
 

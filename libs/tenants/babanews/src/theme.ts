@@ -1,26 +1,27 @@
 import { createTheme } from '@mui/material';
 import { theme as WePTheme } from '@wepublish/ui';
-import { Hanken_Grotesk, Merriweather } from 'next/font/google';
+
+import {
+  hankenGrotesk as hankenGroteskFaces,
+  merriweather as merriweatherFaces,
+} from './babanews-font-faces';
 
 const {
   palette: { augmentColor },
 } = createTheme();
 
-const hankenGrotesk = Hanken_Grotesk({
-  weight: ['100', '300', '400', '500', '600', '700'],
-  style: ['italic', 'normal'],
-  subsets: ['latin'],
-  display: 'swap',
-  preload: true,
-});
+// The faces are declared by `BabanewsFontFaces`, with the fallback metrics next/font computed.
+const hankenGrotesk = {
+  style: {
+    fontFamily: `'${hankenGroteskFaces.family}','${hankenGroteskFaces.fallback}'`,
+  },
+};
 
-const merriweather = Merriweather({
-  weight: ['300', '400', '700', '900'],
-  style: ['italic', 'normal'],
-  subsets: ['latin'],
-  display: 'swap',
-  preload: true,
-});
+const merriweather = {
+  style: {
+    fontFamily: `'${merriweatherFaces.family}','${merriweatherFaces.fallback}'`,
+  },
+};
 
 const theme = createTheme(WePTheme, {
   typography: {

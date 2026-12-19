@@ -38,6 +38,8 @@ export function CommentEditForm({ id }: CommentEditFormProps) {
   const [updateComment] = useMutation(UpdateCommentDocument);
   const comment = useEditForm(commentView, {
     title: 'comments.edit.title',
+    collab: false,
+    writePermissions: [CanUpdateComments.id],
     load: async () => {
       const [record, answers] = await Promise.all([
         loadComment(),

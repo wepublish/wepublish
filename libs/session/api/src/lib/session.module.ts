@@ -19,6 +19,7 @@ import { RegisterService } from './register.service';
 import { ChallengeModule } from '@wepublish/challenge/api';
 import { SettingModule } from '@wepublish/settings/api';
 import { JwksController } from './jwks.controller';
+import { CollabTicketResolver } from './collab-ticket.resolver';
 import { TotpService } from './totp.service';
 import { TotpResolver } from './totp.resolver';
 import { WebsiteTokenController } from './website-token.controller';
@@ -33,6 +34,7 @@ import { WepublishLoginService } from './wepublish-login.service';
 import { ImpersonationResolver } from './impersonation.resolver';
 import { ImpersonationService } from './impersonation.service';
 import {
+  AuthenticationModule,
   SessionCacheModule,
   SCOPED_JWT_VERIFIER,
   ScopedJwtGuard,
@@ -63,6 +65,7 @@ export interface SessionModuleAsyncOptions extends Pick<
     UserModule,
     ChallengeModule,
     SettingModule,
+    AuthenticationModule,
     SessionCacheModule,
   ],
   exports: [SessionService, JwtService, SCOPED_JWT_VERIFIER, ScopedJwtGuard],
@@ -92,6 +95,7 @@ export class SessionModule {
     return [
       SessionService,
       SessionResolver,
+      CollabTicketResolver,
       JwtService,
       UserAuthenticationService,
       JwtAuthenticationService,

@@ -1,4 +1,5 @@
 import { SitemapSiteConfig } from '@wepublish/feed/website';
+
 import { isArchived, isNachtleben } from './archiviert';
 
 export const sitemapConfig: SitemapSiteConfig = {
@@ -18,4 +19,5 @@ export const sitemapConfig: SitemapSiteConfig = {
     '/mitmachen',
     '/ausgang-in-bern',
   ],
+  sitemapPath: '/sitemap',
 };

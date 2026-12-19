@@ -5,6 +5,7 @@ import {
   UserDocument,
 } from '@wepublish/editor/api';
 import { FormPage, useEditForm, useQueryLoader } from '@wepublish/form/editor';
+import { CanCreateUser } from '@wepublish/permissions';
 import { PermissionControl, useFeature } from '@wepublish/ui/editor';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -42,6 +43,8 @@ export function UserEditForm({ userId }: UserEditFormProps) {
     ];
   const user = useEditForm(view, {
     title: 'userCreateOrEditView.editTitle',
+    collab: false,
+    writePermissions: [CanCreateUser.id],
     titleParams: userTitleParams,
     subtitle:
       managed ? t('userCreateOrEditView.managedByWepublishLogin') : undefined,

@@ -7,7 +7,7 @@ it**. Read this before "simplifying" config, barrel files, or lint rules.
 This file holds only the cross-cutting entries. Constraints that matter for one
 area live in path-scoped rules that load when you touch matching files:
 [api](../rules/gotchas-api.md), [websites](../rules/gotchas-website.md),
-[editor](../rules/gotchas-editor.md), [media](../rules/gotchas-media.md).
+[editor](../rules/gotchas-editor.md), [media](../rules/gotchas-media.md), [collab](../rules/gotchas-collab.md).
 
 If you hit a subtle failure that cost you real debugging time, add an entry using
 the template at the bottom — to the rule file for its area, or here if it is

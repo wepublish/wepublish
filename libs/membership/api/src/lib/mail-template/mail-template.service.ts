@@ -156,7 +156,10 @@ export class MailTemplateService {
   ): Promise<MailTemplate> {
     const existing = await this.prisma.mailTemplateVariant.findMany({
       where: { templateId: id },
-      select: { channel: true },
+      select: {
+        channel: true,
+        attachments: { select: { documentId: true } },
+      },
     });
 
     await this.assertVariantsAllowed(
@@ -164,7 +167,7 @@ export class MailTemplateService {
       input.context,
       existing.map(({ channel }) => channel)
     );
-    await this.assertAttachable(input.variants, id);
+    await this.assertAttachable(input.variants, { id, versions: existing });
 
     return this.prisma.mailTemplate.update({
       where: { id },
@@ -335,7 +338,13 @@ export class MailTemplateService {
    */
   private async assertAttachable(
     variants: MailTemplateVariantInput[],
-    templateId?: string
+    template?: {
+      id: string;
+      versions: {
+        channel: MailChannel;
+        attachments: { documentId: string }[];
+      }[];
+    }
   ) {
     for (const variant of variants) {
       const attachmentIds = ownAttachmentIds(variant);
@@ -344,7 +353,10 @@ export class MailTemplateService {
         await this.assertVersionAttachable(
           variant.channel,
           attachmentIds,
-          templateId
+          template?.versions
+            .find(({ channel }) => channel === variant.channel)
+            ?.attachments.map(({ documentId }) => documentId) ?? [],
+          template?.id
         );
       }
     }
@@ -353,6 +365,7 @@ export class MailTemplateService {
   private async assertVersionAttachable(
     channel: MailChannel,
     attachmentIds: string[],
+    storedIds: string[],
     templateId?: string
   ) {
     if (!(await this.attachments.isAvailable())) {
@@ -374,7 +387,10 @@ export class MailTemplateService {
       }
     }
 
-    if (attachmentIds.length > MAX_TEMPLATE_ATTACHMENTS) {
+    if (
+      attachmentIds.length > MAX_TEMPLATE_ATTACHMENTS &&
+      attachmentIds.some(id => !storedIds.includes(id))
+    ) {
       throw new BadRequestException(
         `A version of a template can carry at most ${MAX_TEMPLATE_ATTACHMENTS} documents.`
       );
@@ -450,6 +466,7 @@ export class MailTemplateService {
             userFlowMails: true,
             giftCodeOfferPurchaseMails: true,
             giftCodeOfferRedemptionMails: true,
+            giftCodeOfferOrderMails: true,
             mailLog: true,
           },
         },
@@ -474,7 +491,8 @@ export class MailTemplateService {
 
     if (
       template._count.giftCodeOfferPurchaseMails > 0 ||
-      template._count.giftCodeOfferRedemptionMails > 0
+      template._count.giftCodeOfferRedemptionMails > 0 ||
+      template._count.giftCodeOfferOrderMails > 0
     ) {
       throw new BadRequestException(
         'This template is still assigned to a gift code offer. Please unassign it before deleting.'
@@ -574,8 +592,10 @@ export class MailTemplateService {
         await this.mailContext.jwtGenerator(currentUserId)
       : SAMPLE_JWT;
 
+    const purl = await this.mailContext.samplePurlData();
+
     if (!subscriptionId) {
-      return { ...assembleSampleMailData(contextId), jwt };
+      return { ...assembleSampleMailData(contextId), jwt, ...purl };
     }
 
     const subscription = await this.prisma.subscription.findUnique({
@@ -609,7 +629,8 @@ export class MailTemplateService {
         invoice,
         giftCode: SAMPLE_GIFT_CODES[contextId]?.giftCode,
       },
-      jwt
+      jwt,
+      purl
     );
   }
 

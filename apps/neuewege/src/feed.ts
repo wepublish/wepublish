@@ -1,6 +1,10 @@
-import { generateFeed, queryFeed } from '@wepublish/feed/website';
+import { generateFeed } from '@wepublish/feed/website';
 import { createSsrClient } from '@wepublish/utils/website/tanstack/server';
-import { ArticleSort, SortOrder } from '@wepublish/website/api';
+import {
+  ArticleListDocument,
+  ArticleSort,
+  SortOrder,
+} from '@wepublish/website/api';
 
 /**
  * Port of the Next app's `src/feed.ts`. Took a `NextApiRequest`; now takes the
@@ -12,7 +16,7 @@ export const getFeed = async (requestUrl: string, siteUrl: string) => {
 
   const generate = await generateFeed({
     id: self,
-    link: self,
+    link: siteUrl,
     title: 'Neue Wege',
     ttl: 10, // in minutes
     copyright: 'Neue Wege',
@@ -27,11 +31,14 @@ export const getFeed = async (requestUrl: string, siteUrl: string) => {
 
   const client = createSsrClient();
 
-  const { articles, options } = await queryFeed(client, {
-    take: 50,
-    sort: ArticleSort.PublishedAt,
-    order: SortOrder.Descending,
+  const { data } = await client.query({
+    query: ArticleListDocument,
+    variables: {
+      take: 50,
+      sort: ArticleSort.PublishedAt,
+      order: SortOrder.Descending,
+    },
   });
 
-  return generate(articles, options);
+  return generate(data?.articles.nodes ?? []);
 };

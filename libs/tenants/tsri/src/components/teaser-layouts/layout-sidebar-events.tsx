@@ -3,8 +3,8 @@ import { BuilderTeaserSlotsBlockProps } from '@wepublish/website/builder';
 import { allPass } from 'ramda';
 
 import { StyledTeaserTopicMeta } from '../teasers/teaser-topic-meta';
-import { TsriTeaserType } from '../teasers/tsri-base-teaser';
 import { TeaserPreTitle } from '../teasers/tsri-teaser';
+import { TsriTeaserType } from '../teasers/tsri-teaser-type';
 import { TsriLayoutType } from './tsri-layout';
 import { TeaserSlots } from './tsri-layout';
 

@@ -31,7 +31,7 @@ import {
   Permissions,
   permissionsOf,
 } from '@wepublish/permissions/api';
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import {
   Authenticated,
   CurrentUser,
@@ -39,6 +39,7 @@ import {
   requireSessionUser,
 } from '@wepublish/authentication/api';
 import { User as PUser } from '@prisma/client';
+import { PermissionCeiling } from './permission-ceiling';
 
 @Resolver(() => User)
 export class UserResolver {
@@ -46,7 +47,8 @@ export class UserResolver {
     private service: UserService,
     private dataloader: UserDataloaderService,
 
-    private imageDataloader: ImageDataloaderService
+    private imageDataloader: ImageDataloaderService,
+    private ceiling: PermissionCeiling
   ) {}
 
   @Permissions(CanGetUsers)
@@ -83,16 +85,23 @@ export class UserResolver {
   })
   public async resetPassword(
     @Args('id') id: string,
+    @CurrentUser() session: AuthSession,
     @Args('password', { nullable: true }) password?: string
   ) {
     assertNotManagedByWepublishLogin(await this.dataloader.load(id));
+    await this.ceiling.assertOutranksUser(session, id);
 
     return this.service.resetPassword(id, password);
   }
 
   @Permissions(CanCreateUser)
   @Mutation(() => SensitiveDataUser, { description: `Creates a new user.` })
-  public createUser(@Args() user: CreateUserInput) {
+  public async createUser(
+    @Args() user: CreateUserInput,
+    @CurrentUser() session: AuthSession
+  ) {
+    await this.ceiling.assertMayGrantRoles(session, user.roleIDs);
+
     return this.service.createUser(user);
   }
 
@@ -100,8 +109,17 @@ export class UserResolver {
   @Mutation(() => SensitiveDataUser, {
     description: `Updates an existing user.`,
   })
-  public async updateUser(@Args() input: UpdateUserInput) {
+  public async updateUser(
+    @Args() input: UpdateUserInput,
+    @CurrentUser() session: AuthSession
+  ) {
+    if (!input.id) {
+      throw new BadRequestException('updateUser needs the id of a user');
+    }
+
     assertNotManagedByWepublishLogin(await this.dataloader.load(input.id));
+    await this.ceiling.assertOutranksUser(session, input.id);
+    await this.ceiling.assertMayGrantRoles(session, input.roleIDs);
 
     return this.service.updateUser({
       ...input,
@@ -120,9 +138,15 @@ export class UserResolver {
 
     assertNotManagedByWepublishLogin(user);
 
+    const { name, firstName, birthday, flair, address } = input;
+
     return this.service.updateUser({
-      ...input,
       id: user.id,
+      name,
+      firstName,
+      birthday,
+      flair,
+      address,
     });
   }
 
@@ -130,8 +154,12 @@ export class UserResolver {
   @Mutation(() => SensitiveDataUser, {
     description: `Deletes an existing user.`,
   })
-  public async deleteUser(@Args('id') id: string) {
+  public async deleteUser(
+    @Args('id') id: string,
+    @CurrentUser() session: AuthSession
+  ) {
     assertNotManagedByWepublishLogin(await this.dataloader.load(id));
+    await this.ceiling.assertOutranksUser(session, id);
 
     return this.service.deleteUser(id);
   }

@@ -5,6 +5,10 @@ import { CssBaseline, ThemeProvider } from '@mui/material';
 import * as Sentry from '@sentry/react';
 import { getApiClientV2, getSettings } from '@wepublish/editor/api';
 import {
+  CollabTransportContext,
+  websocketTransport,
+} from '@wepublish/form/editor';
+import {
   AuthProvider,
   FacebookProvider,
   FeaturesProvider,
@@ -103,17 +107,19 @@ const onDOMContentLoaded = async () => {
     <ApolloProvider client={client}>
       <AuthProvider>
         <FeaturesProvider>
-          <EditorCommandPaletteProvider>
-            <IconContext.Provider value={{ className: 'rs-icon' }}>
-              <FacebookProvider sdkLanguage={'en_US'}>
-                <InstagramProvider>
-                  <TwitterProvider>
-                    <ThemedApp />
-                  </TwitterProvider>
-                </InstagramProvider>
-              </FacebookProvider>
-            </IconContext.Provider>
-          </EditorCommandPaletteProvider>
+          <CollabTransportContext.Provider value={websocketTransport}>
+            <EditorCommandPaletteProvider>
+              <IconContext.Provider value={{ className: 'rs-icon' }}>
+                <FacebookProvider sdkLanguage={'en_US'}>
+                  <InstagramProvider>
+                    <TwitterProvider>
+                      <ThemedApp />
+                    </TwitterProvider>
+                  </InstagramProvider>
+                </FacebookProvider>
+              </IconContext.Provider>
+            </EditorCommandPaletteProvider>
+          </CollabTransportContext.Provider>
         </FeaturesProvider>
       </AuthProvider>
     </ApolloProvider>

@@ -59,6 +59,7 @@ export function PeerEditForm({ peerId }: PeerEditFormProps) {
   const [updatePeer] = useMutation(UpdatePeerDocument);
   const peer = useEditForm(peerEditView, {
     title: 'peerList.panels.editPeer',
+    collab: false,
     writePermissions,
     load: async () => {
       const loaded = await loadPeer();

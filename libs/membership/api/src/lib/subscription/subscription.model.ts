@@ -224,18 +224,17 @@ export class ImportSubscriptionPeriodInput {
   @Field()
   endsAt!: Date;
 
-  @Field(() => Int, { description: 'Period amount in cents.' })
+  @Field(() => Int, { description: 'What the period cost, in cents.' })
   amount!: number;
 
   @Field(() => Boolean, {
-    description: 'Whether the invoice for this period was paid.',
+    description: 'Whether the invoice of the period was paid.',
   })
   paid!: boolean;
 
   @Field({
     nullable: true,
-    description:
-      'Payment date for a paid period; defaults to the period start.',
+    description: 'When a paid period was paid; its start when left out.',
   })
   paidAt?: Date;
 
@@ -249,24 +248,17 @@ export class ImportPublicSubscriptionInput extends OmitType(
   [] as const,
   ArgsType
 ) {
-  @Field(() => Boolean, {
-    nullable: true,
-    description:
-      'When true, suppress any subscription / invoice mail dispatched as part of this import. Useful for bulk migrations.',
-  })
-  override skipMail?: boolean;
-
   @Field(() => [ImportSubscriptionPeriodInput], {
     nullable: true,
     description:
-      'Historical periods to import: one invoice + one subscription period is created per entry (paid entries with a back-dated paidAt). When given, replaces the single synthesized invoice/period.',
+      'The billing history of the other system: one invoice and one period per entry, in place of the single one made up from startsAt and paidUntil. Without a paidUntil the subscription is paid until the end of the last paid entry. An unpaid entry that is over is imported as a cancelled invoice; only a running or coming one stays open.',
   })
   periods?: ImportSubscriptionPeriodInput[];
 
   @Field(() => SubscriptionDeactivationReason, {
     nullable: true,
     description:
-      'Import the subscription as already cancelled: a deactivation with this reason is created directly (date = paidUntil when in the future, else now) — no mail, no payment-provider call.',
+      'Imports the subscription as ended, without a mail and without asking the payment provider: at paidUntil when that is still ahead, else now.',
   })
   deactivationReason?: SubscriptionDeactivationReason;
 }
@@ -278,6 +270,15 @@ export class UpdatePublicSubscriptionInput extends PartialType(
 ) {
   @Field()
   id!: string;
+
+  @Field(() => Date, {
+    nullable: true,
+    deprecationReason:
+      'Ignored. Use firstPrintIssueId: the subscription stores the issue, no longer a day.',
+    description:
+      '«Abo-Start» as a day. Still accepted, so an editor opened before a release can save, and no longer stored.',
+  })
+  firstPrintIssueFrom?: Date | null;
 }
 
 @ArgsType()

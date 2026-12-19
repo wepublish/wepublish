@@ -1,0 +1,228 @@
+{
+  "app": "wepublish-site",
+  "source": "https://wepublish.ch",
+  "discoveredAt": "2026-12-13T10:10:57.107Z",
+  "pages": [
+    {
+      "path": "/",
+      "kind": "home"
+    },
+    {
+      "path": "/de",
+      "kind": "nav"
+    },
+    {
+      "path": "/de/start",
+      "kind": "nav"
+    },
+    {
+      "path": "/de/develop",
+      "kind": "nav"
+    },
+    {
+      "path": "/de/share",
+      "kind": "nav"
+    },
+    {
+      "path": "/de/ueber-uns",
+      "kind": "nav"
+    },
+    {
+      "path": "/de/ki",
+      "kind": "nav"
+    },
+    {
+      "path": "/de/fundraising",
+      "kind": "nav"
+    },
+    {
+      "path": "/de/expertinnen",
+      "kind": "nav"
+    },
+    {
+      "path": "/de/netzwerk",
+      "kind": "nav"
+    },
+    {
+      "path": "/de/events",
+      "kind": "nav"
+    },
+    {
+      "path": "/de/aktuelles",
+      "kind": "nav"
+    },
+    {
+      "path": "/de/newsletter",
+      "kind": "nav"
+    },
+    {
+      "path": "/de/author",
+      "kind": "nav"
+    },
+    {
+      "path": "/fr/author",
+      "kind": "nav"
+    },
+    {
+      "path": "/de/kontakt",
+      "kind": "nav"
+    },
+    {
+      "path": "/de/impressum",
+      "kind": "nav"
+    },
+    {
+      "path": "/fr/start",
+      "kind": "nav"
+    },
+    {
+      "path": "/fr/develop",
+      "kind": "nav"
+    },
+    {
+      "path": "/fr/share",
+      "kind": "nav"
+    },
+    {
+      "path": "/fr/de-nous",
+      "kind": "nav"
+    },
+    {
+      "path": "/fr/mentions-legales",
+      "kind": "nav"
+    },
+    {
+      "path": "/fr/medias-participants",
+      "kind": "nav"
+    },
+    {
+      "path": "/fr/actualites",
+      "kind": "nav"
+    },
+    {
+      "path": "/fr/newsletter",
+      "kind": "nav"
+    },
+    {
+      "path": "/de/jobs",
+      "kind": "nav"
+    },
+    {
+      "path": "/de/medien",
+      "kind": "nav"
+    },
+    {
+      "path": "/fr",
+      "kind": "nav"
+    },
+    {
+      "path": "/de/a",
+      "kind": "nav"
+    },
+    {
+      "path": "/fr/a",
+      "kind": "nav"
+    },
+    {
+      "path": "/de/a?page=2",
+      "kind": "nav"
+    },
+    {
+      "path": "/de/a/tag/news",
+      "kind": "nav"
+    },
+    {
+      "path": "/fr/a/tag/news",
+      "kind": "nav"
+    },
+    {
+      "path": "/de/a/id/01a2079a-574b-7450-b3b6-3c7e1862187b",
+      "kind": "nav"
+    },
+    {
+      "path": "/de/id/cmrow16ni002c01p254s8wohv",
+      "kind": "nav"
+    },
+    {
+      "path": "/de/author/karl-merkli",
+      "kind": "nav"
+    },
+    {
+      "path": "/fr/author/karl-merkli",
+      "kind": "nav"
+    },
+    {
+      "path": "/de/event",
+      "kind": "nav"
+    },
+    {
+      "path": "/fr/event",
+      "kind": "nav"
+    },
+    {
+      "path": "/de/event/4481ee9b-281b-4e36-873e-1233768fd96a",
+      "kind": "nav"
+    },
+    {
+      "path": "/de/nope",
+      "kind": "nav"
+    },
+    {
+      "path": "/fr/a/nope",
+      "kind": "nav"
+    },
+    {
+      "path": "/de/a/tag/nope",
+      "kind": "nav"
+    },
+    {
+      "path": "/de/author/nope",
+      "kind": "nav"
+    },
+    {
+      "path": "/de/a/magdeburg-berlin-budapest-ueberall-die-gleichen-fragen",
+      "kind": "article"
+    },
+    {
+      "path": "/fr/a/en-ligne-en-0-6-seconde-au-lieu-de-deux-minutes",
+      "kind": "article"
+    },
+    {
+      "path": "/de/a/online-in-0-6-sekunden-statt-in-zwei-minuten",
+      "kind": "article"
+    },
+    {
+      "path": "/fr/a/bienvenue-courant-wepublish-a-definitivement-franchi-le-roestigraben",
+      "kind": "article"
+    },
+    {
+      "path": "/de/a/bienvenue-courant-wepublish-in-der-romandie",
+      "kind": "article"
+    },
+    {
+      "path": "/fr/a/il-ne-suffit-pas-davoir-de-laudience",
+      "kind": "article"
+    },
+    {
+      "path": "/de/a/reichweite-allein-reicht-nicht",
+      "kind": "article"
+    },
+    {
+      "path": "/fr/a/hackathon-chez-hauptstadt",
+      "kind": "article"
+    },
+    {
+      "path": "/de/a/hackathon-bei-der-hauptstadt",
+      "kind": "article"
+    },
+    {
+      "path": "/fr/a/tsueri-merch-d-un-deficit-a-une-success-story",
+      "kind": "article"
+    }
+  ],
+  "mask": [
+    "div:has(> div > ul + ul[aria-hidden=\"true\"])",
+    ".nl-wrap label",
+    ".nl-wrap .nl-btn"
+  ]
+}

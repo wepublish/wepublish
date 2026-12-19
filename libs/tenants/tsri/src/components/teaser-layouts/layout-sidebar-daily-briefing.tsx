@@ -2,8 +2,8 @@ import styled from '@emotion/styled';
 import { BuilderTeaserSlotsBlockProps } from '@wepublish/website/builder';
 import { allPass } from 'ramda';
 
-import { TsriTeaserType } from '../teasers/tsri-base-teaser';
 import { TeaserPreTitle } from '../teasers/tsri-teaser';
+import { TsriTeaserType } from '../teasers/tsri-teaser-type';
 import { TeaserSlots, TsriLayoutType } from './tsri-layout';
 
 export const isTeaserSlotsDailyBriefingSidebar = allPass([

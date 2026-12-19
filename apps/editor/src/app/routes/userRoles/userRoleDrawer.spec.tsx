@@ -13,7 +13,6 @@ import {
   UserRoleListDocument,
 } from '@wepublish/editor/api';
 import {
-  autocompleteOf,
   drawerClosed,
   getFieldByLabel,
   queryFieldByLabel,
@@ -239,10 +238,11 @@ const nameInput = () => getFieldByLabel(nameLabel);
 const descriptionInput = () => getFieldByLabel(descriptionLabel);
 const permissionsInput = () => getFieldByLabel(permissionsLabel);
 
+// the permissions picked one by one in a custom group
 const chips = () =>
-  [
-    ...autocompleteOf(permissionsInput()).querySelectorAll('.MuiChip-label'),
-  ].map(chip => chip.textContent);
+  within(drawer())
+    .queryAllByRole('checkbox', { checked: true })
+    .map(box => box.closest('label')?.textContent);
 
 const loaded = (name = 'Redaktion') =>
   waitFor(() => expect(nameInput()).toHaveValue(name));
@@ -301,7 +301,9 @@ describe('UserRoleDrawer', () => {
     const options = await screen.findAllByRole('option');
 
     expect(options).toHaveLength(AllPermissions.length);
-    expect(options[0]).toHaveTextContent(AllPermissions[0].description);
+    expect(options.map(option => option.textContent)).toContain(
+      AllPermissions[0].description
+    );
   });
 
   it('creates with exact variables, refetches the list and stays on the new user role', async () => {
@@ -385,8 +387,8 @@ describe('UserRoleDrawer', () => {
     expect(drawerHeading('userRoles.panels.editUserRole')).toBeInTheDocument();
     expect(descriptionInput()).toHaveValue('Schreibt und publiziert Artikel');
     expect(chips()).toEqual([
-      'Allows to get all articles',
       'Allows to create articles',
+      'Allows to get all articles',
     ]);
     expect(
       screen.queryByText('userRoles.panels.systemRole')
@@ -430,13 +432,15 @@ describe('UserRoleDrawer', () => {
     expect(nameInput()).toHaveValue('Redaktion neu');
   });
 
-  it('removes a permission with Backspace', async () => {
+  it('removes a single permission of a custom group', async () => {
     const { user } = renderUserRoles('/userroles/edit/role-1');
 
     await loaded();
-    await user.click(permissionsInput());
-    await user.keyboard('{Backspace}');
-    await user.keyboard('{Escape}');
+    await user.click(
+      within(drawer()).getByRole('checkbox', {
+        name: 'Allows to create articles',
+      })
+    );
 
     expect(chips()).toEqual(['Allows to get all articles']);
   });
@@ -472,6 +476,11 @@ describe('UserRoleDrawer', () => {
     expect(nameInput()).toBeDisabled();
     expect(descriptionInput()).toBeDisabled();
     expect(permissionsInput()).toBeDisabled();
+    expect(
+      within(drawer()).queryByRole('button', {
+        name: 'permissionPicker.remove',
+      })
+    ).not.toBeInTheDocument();
     expect(screen.queryByTestId('saveButton')).not.toBeInTheDocument();
     expect(screen.queryByTestId('saveAndCloseButton')).not.toBeInTheDocument();
   });

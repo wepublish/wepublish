@@ -34,6 +34,12 @@ import {
 } from '@wepublish/mail/api';
 
 const createMockPrisma = () => ({
+  mailTemplate: {
+    findUnique: vi.fn().mockResolvedValue(null),
+  },
+  mailTemplateVariant: {
+    findUnique: vi.fn().mockResolvedValue(null),
+  },
   subscriptionFlow: {
     findMany: vi.fn().mockResolvedValue([
       {
@@ -146,6 +152,8 @@ const createMockPrisma = () => ({
     findMany: vi.fn().mockResolvedValue([]),
     create: vi.fn(),
   },
+  // A mail looks up the address its sender did not bring along.
+  userAddress: { findUnique: vi.fn(async () => null) },
   mailLog: {
     findMany: vi.fn().mockResolvedValue([]),
     findFirst: vi.fn().mockResolvedValue(null),
@@ -193,6 +201,25 @@ const createMockMailContext = () => ({
   prisma: null,
   kv: null,
   jwtGenerator: vi.fn().mockResolvedValue('test-jwt-token'),
+  isPlaceholderEmail: vi.fn().mockResolvedValue(false),
+  buildMailData: vi.fn(
+    async ({
+      recipient,
+      optionalData,
+      jwtOverride,
+    }: {
+      recipient: Record<string, unknown>;
+      optionalData: Record<string, unknown>;
+      jwtOverride?: string;
+    }) => ({
+      user: recipient,
+      optional: optionalData,
+      jwt: jwtOverride ?? 'test-jwt-token',
+      currentDate: new Date(),
+      purlCode: '',
+      purlQr: '',
+    })
+  ),
   sendComposedMail: vi.fn().mockResolvedValue({ subject: 'Test subject' }),
 });
 

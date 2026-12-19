@@ -108,7 +108,10 @@ export class UserDeliveryPreferenceService {
     };
   }
 
-  /** Letters need a usable postal address; the way back to mail is always open. */
+  /**
+   * A switch to letters needs a usable postal address; the way back to mail is
+   * always open, and so is saying whose wish the current channel is.
+   */
   async set(
     userId: string,
     channel: MailChannel,
@@ -116,14 +119,18 @@ export class UserDeliveryPreferenceService {
   ): Promise<void> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      include: { address: true },
+      include: { address: true, deliveryPreference: true },
     });
 
     if (!user) {
       throw new BadRequestException('User not found.');
     }
 
-    if (channel === MailChannel.letter && !canReceiveLetters(user)) {
+    if (
+      channel === MailChannel.letter &&
+      user.deliveryPreference?.channel !== MailChannel.letter &&
+      !canReceiveLetters(user)
+    ) {
       throw new BadRequestException(
         'The user has no usable postal address, so letters cannot be chosen.'
       );
@@ -167,22 +174,30 @@ export class UserDeliveryPreferenceService {
 
       // What a person asked for themselves is not for a filter to undo; it
       // takes a deliberate change on their own page.
-      const ownChoice = new Set(
+      const ownChoice = new Map(
         (
           await this.prisma.userDeliveryPreference.findMany({
             where: {
               userId: { in: page.map(({ user }) => user.id) },
-              ...ownChoiceElsewhere(channel),
+              origin: DeliveryPreferenceOrigin.userChoice,
             },
-            select: { userId: true },
+            select: { userId: true, channel: true },
           })
-        ).map(({ userId }) => userId)
+        ).map(({ userId, channel }) => [userId, channel])
       );
 
       for (const { user } of page) {
         userCount++;
 
-        if (ownChoice.has(user.id)) {
+        const asked = ownChoice.get(user.id);
+
+        // Already where they asked to be: storing the switch over it would
+        // turn their wish into an admin's decision.
+        if (asked === channel) {
+          continue;
+        }
+
+        if (asked) {
           skippedUserChoice++;
           continue;
         }
@@ -327,7 +342,11 @@ export class UserDeliveryPreferenceService {
       await Promise.all([
         this.recipients.countUsers(audience),
         channel === MailChannel.letter ?
-          this.recipients.countWithoutAddress(audience, MailChannel.letter)
+          // Not those skipped for their own wish already: the two numbers
+          // are added up.
+          this.recipients.countWithoutAddress(audience, MailChannel.letter, {
+            NOT: { deliveryPreference: { is: ownChoiceElsewhere(channel) } },
+          })
         : Promise.resolve(0),
         this.recipients.countUsers(audience, {
           deliveryPreference: { is: ownChoiceElsewhere(channel) },

@@ -51,6 +51,7 @@ import { MdAdd, MdDelete, MdRestartAlt } from 'react-icons/md';
 import { Link as RouterLink } from 'react-router-dom';
 
 import { ReactivateSubscriptionModal } from './reactivateSubscriptionModal';
+import { dayText } from './subscription.schema';
 
 const Actions = styled(ListViewActions)`
   grid-column: 3;
@@ -276,11 +277,19 @@ function SubscriptionList() {
                   label: t('subscriptionList.overview.firstPrintIssue'),
                   width: 160,
                   align: 'left' as const,
-                  render: ({ firstPrintIssue }: TinySubscriptionFragment) =>
+                  render: ({
+                    firstPrintIssue,
+                    firstPrintIssueFrom,
+                  }: TinySubscriptionFragment) =>
                     firstPrintIssue?.issue ? firstPrintIssue.issue.label
                     : firstPrintIssue?.after ?
                       t('subscriptionList.overview.firstPrintIssueAfter', {
                         label: firstPrintIssue.after.label,
+                      })
+                      // a start day no issue ships on or after yet
+                    : firstPrintIssueFrom ?
+                      t('subscriptionList.overview.firstPrintIssueFromDay', {
+                        day: dayText(firstPrintIssueFrom),
                       })
                     : '',
                 },

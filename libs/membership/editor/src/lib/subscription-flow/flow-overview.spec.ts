@@ -323,6 +323,32 @@ describe('flowWarnings', () => {
     ).toEqual([]);
   });
 
+  // «Legacy only» or «without legacy» is condition enough for a flow for all
+  // plans: the api takes it, so it applies to subscriptions.
+  it.each([[[true]], [[false]]])(
+    'has nothing to say about a flow for all plans that only tells legacy subscriptions apart: %j',
+    legacy => {
+      expect(
+        flowWarnings(flow({ allMemberPlans: true, legacy }), translate)
+      ).toEqual([]);
+    }
+  );
+
+  it('warns about a flow for all plans that narrows nothing', () => {
+    expect(
+      flowWarnings(
+        flow({ allMemberPlans: true, legacy: [true, false] }),
+        translate
+      )
+    ).toEqual(['subscriptionFlow.overview.warnings.matchesNothing']);
+  });
+
+  it("still warns about a plan's flow without a payment method, whatever it says about legacy", () => {
+    expect(
+      flowWarnings(planFlow({ paymentMethods: [], legacy: [true] }), translate)
+    ).toEqual(['subscriptionFlow.overview.warnings.matchesNothing']);
+  });
+
   it('warns that a flow without a member plan stops every automatic message', () => {
     expect(flowWarnings(planFlow({ memberPlan: null }), translate)).toEqual([
       'subscriptionFlow.overview.warnings.noMemberPlan',
@@ -335,7 +361,9 @@ describe('flowWarnings', () => {
     ]);
   });
 
-  it('names payment methods and periodicities the plan no longer offers', () => {
+  // Such a flow still serves the subscriptions taken out before the plan
+  // changed; saying so on every row was noise.
+  it('says nothing about payment methods and periodicities the plan no longer offers', () => {
     expect(
       flowWarnings(
         planFlow({
@@ -350,12 +378,10 @@ describe('flowWarnings', () => {
         }),
         translate
       )
-    ).toEqual([
-      'subscriptionFlow.overview.warnings.notOffered(Twint, memberPlanList.paymentPeriodicity.monthly)',
-    ]);
+    ).toEqual([]);
   });
 
-  it('names "without renewal" when the plan always renews automatically', () => {
+  it('says nothing about "without renewal" when the plan always renews automatically', () => {
     expect(
       flowWarnings(
         planFlow({
@@ -369,9 +395,7 @@ describe('flowWarnings', () => {
         }),
         translate
       )
-    ).toEqual([
-      'subscriptionFlow.overview.warnings.notOffered(subscriptionFlow.overview.renewal.false)',
-    ]);
+    ).toEqual([]);
   });
 });
 

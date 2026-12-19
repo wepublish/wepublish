@@ -1,4 +1,6 @@
 import { TextStyleKit } from '@tiptap/extension-text-style';
+import { getSchema } from '@tiptap/core';
+import type { Schema } from '@tiptap/pm/model';
 import { UseEditorOptions } from '@tiptap/react';
 import { ListKit } from '@tiptap/extension-list';
 import StarterKit from '@tiptap/starter-kit';
@@ -20,13 +22,14 @@ import { SmilieReplacer } from './editor/extensions/emoji';
 import { PasteNeutralColor } from './editor/extensions/paste-neutral-color';
 import { LinkShortcut } from './editor/extensions/link-shortcut';
 
-const extensions = [
+export const richtextExtensions = (undoRedo = true) => [
   TextStyleKit.configure({
     fontSize: false,
     fontFamily: false,
     lineHeight: false,
   }),
   StarterKit.configure({
+    ...(undoRedo ? {} : { undoRedo: false }),
     trailingNode: {
       node: 'paragraph',
     },
@@ -105,8 +108,13 @@ const extensions = [
   }),
 ];
 
+let schema: Schema | undefined;
+
+export const richtextSchema = () =>
+  (schema ??= getSchema(richtextExtensions()));
+
 export const editorConfig: UseEditorOptions = {
-  extensions,
+  extensions: richtextExtensions(),
   // Performance
   immediatelyRender: true,
   shouldRerenderOnTransaction: false,

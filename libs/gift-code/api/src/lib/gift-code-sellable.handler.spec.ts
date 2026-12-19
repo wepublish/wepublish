@@ -27,6 +27,8 @@ const setup = ({ giftCodesEnabled = true } = {}) => {
     issueForInvoiceItem: vi.fn().mockResolvedValue('gc-1'),
     cancelForInvoiceItem: vi.fn().mockResolvedValue(undefined),
     paymentMethodIdsForInvoiceItem: vi.fn().mockResolvedValue(['pm-1', 'pm-2']),
+    isRedeemedForInvoiceItem: vi.fn().mockResolvedValue(false),
+    codeIdForInvoiceItem: vi.fn().mockResolvedValue('gc-1'),
   };
   const mails = { sendPurchaseMail: vi.fn().mockResolvedValue(undefined) };
   const handler = new GiftCodeSellableHandler(
@@ -68,9 +70,20 @@ describe('GiftCodeSellableHandler', () => {
     expect(mails.sendPurchaseMail).toHaveBeenCalledWith('gc-1');
   });
 
-  it('sends no mail when the code was already issued or canceled', async () => {
+  it('sends the purchase mail on payment for a code shown before payment', async () => {
     const { handler, service, mails } = setup();
     service.issueForInvoiceItem.mockResolvedValue(null);
+
+    await handler.fulfil(item, invoice);
+
+    expect(service.codeIdForInvoiceItem).toHaveBeenCalledWith('item-1');
+    expect(mails.sendPurchaseMail).toHaveBeenCalledWith('gc-1');
+  });
+
+  it('sends no mail when the code was canceled', async () => {
+    const { handler, service, mails } = setup();
+    service.issueForInvoiceItem.mockResolvedValue(null);
+    service.codeIdForInvoiceItem.mockResolvedValue(null);
 
     await handler.fulfil(item, invoice);
 
@@ -114,4 +127,22 @@ describe('GiftCodeSellableHandler', () => {
       expect(features.isEnabled).toHaveBeenCalledWith('gift-codes');
     }
   );
+
+  it('keeps an unpaid order open once its code was redeemed', async () => {
+    const { handler, service } = setup();
+    service.isRedeemedForInvoiceItem.mockResolvedValue(true);
+
+    await expect(
+      handler.keepOpen({ id: 'item-1' } as never, {} as never)
+    ).resolves.toBe(true);
+    expect(service.isRedeemedForInvoiceItem).toHaveBeenCalledWith('item-1');
+  });
+
+  it('lets an unpaid order expire while its code is unused', async () => {
+    const { handler } = setup();
+
+    await expect(
+      handler.keepOpen({ id: 'item-1' } as never, {} as never)
+    ).resolves.toBe(false);
+  });
 });

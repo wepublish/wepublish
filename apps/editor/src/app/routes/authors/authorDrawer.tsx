@@ -61,6 +61,7 @@ export function AuthorEditForm({ authorId }: AuthorEditFormProps) {
   const [updateAuthor] = useMutation(UpdateAuthorDocument);
   const author = useEditForm(authorView, {
     title: 'authors.panels.editAuthor',
+    collab: { resource: 'author', id: authorId },
     writePermissions,
     load,
     save: values =>

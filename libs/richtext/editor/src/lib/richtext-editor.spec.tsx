@@ -1,7 +1,8 @@
 import '@testing-library/jest-dom/vitest';
 import { MockedProvider } from '@apollo/client/testing/react';
 import { createTheme, ThemeProvider } from '@mui/material';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { prosemirrorJSONToYXmlFragment } from '@tiptap/y-tiptap';
 import userEvent from '@testing-library/user-event';
 import { WebsiteSettingsDocument } from '@wepublish/editor/api';
 import {
@@ -12,7 +13,14 @@ import {
 import i18next, { t } from 'i18next';
 import { ComponentProps } from 'react';
 import { initReactI18next } from 'react-i18next';
+import {
+  applyAwarenessUpdate,
+  Awareness,
+  encodeAwarenessUpdate,
+} from 'y-protocols/awareness';
+import * as Y from 'yjs';
 import type {} from '../theme-vars';
+import { richtextSchema } from './richtext-editor.config';
 import { RichtextEditor } from './richtext-editor';
 
 const editorTheme = createTheme({ cssVariables: true });
@@ -305,5 +313,196 @@ describe('RichtextEditor', () => {
     expect(handle).not.toBeNull();
     expect(handle).toHaveAttribute('type', 'button');
     expect(handle).toHaveAttribute('tabindex', '-1');
+  });
+
+  describe('collaboration', () => {
+    const REMOTE = 'remote';
+
+    function setupCollab(text: string) {
+      const local = new Y.Doc();
+      const remote = new Y.Doc();
+
+      local.on('update', (update: Uint8Array, origin: unknown) => {
+        if (origin !== REMOTE) {
+          Y.applyUpdate(remote, update, REMOTE);
+        }
+      });
+      remote.on('update', (update: Uint8Array, origin: unknown) => {
+        if (origin !== REMOTE) {
+          Y.applyUpdate(local, update, REMOTE);
+        }
+      });
+
+      const fragment = local.getXmlFragment('body');
+
+      prosemirrorJSONToYXmlFragment(
+        richtextSchema(),
+        mockRichTextParagraph(text),
+        fragment
+      );
+
+      const awareness = new Awareness(local);
+      const peer = new Awareness(remote);
+
+      awareness.setLocalStateField('user', { id: 'me', name: 'Ich' });
+
+      return {
+        fragment,
+        remoteFragment: remote.getXmlFragment('body'),
+        awareness,
+        peer,
+        collaboration: { fragment, awareness, colorOf: () => '#0d47a1' },
+      };
+    }
+
+    it('shows the shared document and ignores value', async () => {
+      const { collaboration } = setupCollab('Geteilt');
+
+      renderEditor({
+        collaboration,
+        value: mockRichTextParagraph('Lokal'),
+      });
+
+      const content = await findContent();
+
+      await waitFor(() => expect(content).toHaveTextContent('Geteilt'));
+      expect(content).not.toHaveTextContent('Lokal');
+    });
+
+    it('shows a remote change without reporting it as a change', async () => {
+      const { collaboration, remoteFragment } = setupCollab('Alt');
+      const { onChange } = renderEditor({ collaboration });
+      const content = await findContent();
+
+      await waitFor(() => expect(content).toHaveTextContent('Alt'));
+
+      act(() => {
+        const paragraph = remoteFragment.get(0) as Y.XmlElement;
+
+        (paragraph.get(0) as Y.XmlText).insert(3, ' und neu');
+      });
+
+      await waitFor(() => expect(content).toHaveTextContent('Alt und neu'));
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it('reports local typing as a change', async () => {
+      const user = userEvent.setup();
+      const { collaboration } = setupCollab('Alt');
+      const { onChange } = renderEditor({ collaboration });
+      const content = await findContent();
+
+      await waitFor(() => expect(content).toHaveTextContent('Alt'));
+      await user.type(content.querySelector('p') ?? content, '!');
+
+      await waitFor(() =>
+        expect(onChange).toHaveBeenLastCalledWith(
+          expect.objectContaining({ html: '<p>Alt!</p>' })
+        )
+      );
+    });
+
+    it('does not mount its own undo history next to the collaborative one', async () => {
+      const warn = vi
+        .spyOn(console, 'warn')
+        .mockImplementation(() => undefined);
+      const { collaboration } = setupCollab('Alt');
+
+      renderEditor({ collaboration });
+      await findContent();
+
+      expect(warn).not.toHaveBeenCalledWith(expect.stringContaining('undo'));
+      warn.mockRestore();
+    });
+
+    it('leaves a cursor in another shared type alone when it unmounts', async () => {
+      const { collaboration, awareness, fragment } = setupCollab('Alt');
+      const title = fragment.doc?.getText('title') ?? new Y.Text();
+
+      title.insert(0, 'Titel');
+
+      const elsewhere = {
+        anchor: Y.relativePositionToJSON(
+          Y.createRelativePositionFromTypeIndex(title, 2)
+        ),
+        head: Y.relativePositionToJSON(
+          Y.createRelativePositionFromTypeIndex(title, 2)
+        ),
+      };
+      const { unmount } = renderEditor({ collaboration });
+
+      await findContent();
+      act(() => awareness.setLocalStateField('cursor', elsewhere));
+      unmount();
+
+      expect(awareness.getLocalState()?.['cursor']).toEqual(elsewhere);
+    });
+
+    it('clears its own cursor when it unmounts', async () => {
+      const { collaboration, awareness, fragment } = setupCollab('Alt');
+      const { unmount } = renderEditor({ collaboration });
+
+      await findContent();
+
+      const inside = Y.relativePositionToJSON(
+        Y.createRelativePositionFromTypeIndex(
+          (fragment.get(0) as Y.XmlElement).get(0) as Y.XmlText,
+          1
+        )
+      );
+
+      act(() =>
+        awareness.setLocalStateField('cursor', { anchor: inside, head: inside })
+      );
+      unmount();
+
+      expect(awareness.getLocalState()?.['cursor']).toBeNull();
+    });
+
+    it('shows a peer caret with their name in their colour, hidden from assistive technology', async () => {
+      const { collaboration, peer, awareness, remoteFragment } =
+        setupCollab('Alt');
+
+      renderEditor({ collaboration });
+      await findContent();
+
+      act(() => {
+        const position = Y.relativePositionToJSON(
+          Y.createRelativePositionFromTypeIndex(
+            (remoteFragment.get(0) as Y.XmlElement).get(0) as Y.XmlText,
+            1
+          )
+        );
+
+        peer.setLocalState({
+          user: { id: 'u1', name: 'Ada Lovelace' },
+          cursor: { anchor: position, head: position },
+        });
+        applyAwarenessUpdate(
+          awareness,
+          encodeAwarenessUpdate(peer, [peer.clientID]),
+          REMOTE
+        );
+      });
+
+      const label = await waitFor(() => {
+        const found = document.querySelector<HTMLElement>(
+          '.collaboration-carets__label'
+        );
+
+        if (!found) {
+          throw new Error('No peer caret yet');
+        }
+
+        return found;
+      });
+
+      expect(label).toHaveTextContent('Ada Lovelace');
+      expect(label.style.backgroundColor).toBe('#0d47a1');
+      expect(label.closest('.collaboration-carets__caret')).toHaveAttribute(
+        'aria-hidden',
+        'true'
+      );
+    });
   });
 });

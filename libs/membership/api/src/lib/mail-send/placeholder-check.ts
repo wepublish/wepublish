@@ -1,3 +1,4 @@
+import { SAMPLE_PURL_DATA } from '@wepublish/mail/api';
 import { MailTemplate, MailTemplateVariant } from '@prisma/client';
 import { extractPlaceholders, resolvableKeys } from '@wepublish/mail/api';
 import {
@@ -6,6 +7,7 @@ import {
   SAMPLE_INVOICE,
   SAMPLE_JWT,
   SAMPLE_SUBSCRIPTION,
+  SAMPLE_USER_ADDRESS,
 } from '../mail-template/mail-template-data';
 
 /**
@@ -23,6 +25,8 @@ const SAMPLE_RECIPIENT = {
   emailVerifiedAt: new Date('2025-02-01T12:00:00.000Z'),
   pendingEmail: 'new.jane@example.com',
   pendingEmailAt: new Date('2026-06-01T12:00:00.000Z'),
+  pendingEmailTokenHash: null,
+  pendingEmailSessionId: null,
   name: 'Doe',
   firstName: 'Jane',
   flair: 'Vorstandsmitglied',
@@ -30,6 +34,7 @@ const SAMPLE_RECIPIENT = {
   lastLogin: new Date('2026-06-30T08:22:10.000Z'),
   userImageID: 'ckimg000001',
   note: 'A note',
+  address: SAMPLE_USER_ADDRESS,
 };
 
 /** One version's words, with the mail type of the template it belongs to. */
@@ -84,6 +89,7 @@ export function findMissingPlaceholders(
         optional: {},
         jwt: SAMPLE_JWT,
         currentDate: new Date(),
+        ...SAMPLE_PURL_DATA,
       };
 
   const available = new Set(resolvableKeys(data).map(key => key.toLowerCase()));

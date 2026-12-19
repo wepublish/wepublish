@@ -3,9 +3,25 @@ import { formView, type FormViewConfig } from '@wepublish/form/editor';
 
 import { settingsSchema } from './settings.schema';
 
-const settingsOptions = (
-  printExport: boolean
-): FormViewConfig<typeof settingsSchema, 'cards'> & { layout: 'cards' } => ({
+const LOGIN_CODE_SETTINGS = [
+  SettingName.LoginCodeEnabled,
+  SettingName.LoginCodeMaxUses,
+  SettingName.LoginCodeValidDays,
+  SettingName.LoginCodeSecondFactor,
+] as const;
+
+type SettingsFeatures = {
+  printExport: boolean;
+  /** Without it the medium has no login codes to switch on or tune. */
+  loginCode: boolean;
+};
+
+const settingsOptions = ({
+  printExport,
+  loginCode,
+}: SettingsFeatures): FormViewConfig<typeof settingsSchema, 'cards'> & {
+  layout: 'cards';
+} => ({
   layout: 'cards',
   sections: [
     {
@@ -41,7 +57,17 @@ const settingsOptions = (
         SettingName.SessionTtlDays,
         SettingName.SendLoginJwtExpiresMin,
         SettingName.ResetPasswordJwtExpiresMin,
+        ...(loginCode ?
+          ([
+            SettingName.LoginCodeEnabled,
+            [SettingName.LoginCodeMaxUses, SettingName.LoginCodeValidDays],
+            SettingName.LoginCodeSecondFactor,
+          ] as const)
+        : []),
+        SettingName.PlaceholderEmailPatterns,
       ],
+      // Still part of the form, so every setting has its place; not shown.
+      covers: loginCode ? [] : LOGIN_CODE_SETTINGS,
     },
     {
       title: 'settingList.subscriptionPlans',
@@ -65,10 +91,6 @@ const settingsOptions = (
         SettingName.EmailQualityMinMailsForUnresponsive,
         SettingName.EmailQualityEvidenceWarnAfterDays,
       ],
-    },
-    {
-      title: 'settingList.feeds',
-      fields: [SettingName.FeedPaywalledContent],
     },
     {
       title: 'settingList.printIssues',
@@ -113,6 +135,10 @@ const settingsOptions = (
     [SettingName.ResetPasswordJwtExpiresMin]: {
       props: { unit: 'form.units.minutes' },
     },
+    [SettingName.LoginCodeMaxUses]: {
+      props: { unit: 'settingList.loginCodeUses' },
+    },
+    [SettingName.LoginCodeValidDays]: { props: { unit: 'form.units.days' } },
     [SettingName.PeeringTimeoutMs]: {
       props: { unit: 'form.units.milliseconds' },
     },
@@ -125,9 +151,13 @@ const settingsOptions = (
   },
 });
 
-export const settingsView = formView(settingsSchema, settingsOptions(false));
+const viewFor = (features: SettingsFeatures) =>
+  formView(settingsSchema, settingsOptions(features));
 
-export const settingsViewWithPrintExport = formView(
-  settingsSchema,
-  settingsOptions(true)
+// One view per combination, built once: a form keeps the view it started with.
+const settingsViews = [false, true].map(printExport =>
+  [false, true].map(loginCode => viewFor({ printExport, loginCode }))
 );
+
+export const settingsViewFor = ({ printExport, loginCode }: SettingsFeatures) =>
+  settingsViews[Number(printExport)][Number(loginCode)];

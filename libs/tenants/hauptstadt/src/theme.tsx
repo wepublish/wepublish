@@ -3,137 +3,11 @@ import { createTheme, Theme, ThemeOptions } from '@mui/material';
 import { createBreakpoints } from '@mui/system';
 import { deepmerge } from '@mui/utils';
 import { responsiveProperty, theme as WePTheme } from '@wepublish/ui';
-import localFont from 'next/font/local';
 import { PartialDeep } from 'type-fest';
 
-export const Tiempos = localFont({
-  src: [
-    {
-      path: './assets/fonts/tiempos/tiempos-text-web-regular.woff2',
-      weight: '400',
-      style: 'normal',
-    },
-    {
-      path: './assets/fonts/tiempos/tiempos-text-web-regular-italic.woff2',
-      weight: '400',
-      style: 'italic',
-    },
-    //
-    {
-      path: './assets/fonts/tiempos/tiempos-text-web-medium.woff2',
-      weight: '500',
-      style: 'normal',
-    },
-    {
-      path: './assets/fonts/tiempos/tiempos-text-web-medium-italic.woff2',
-      weight: '500',
-      style: 'italic',
-    },
-    //
-    {
-      path: './assets/fonts/tiempos/tiempos-text-web-semibold.woff2',
-      weight: '600',
-      style: 'normal',
-    },
-    {
-      path: './assets/fonts/tiempos/tiempos-text-web-semibold-italic.woff2',
-      weight: '600',
-      style: 'italic',
-    },
-    //
-    {
-      path: './assets/fonts/tiempos/tiempos-text-web-bold.woff2',
-      weight: '800',
-      style: 'normal',
-    },
-    {
-      path: './assets/fonts/tiempos/tiempos-text-web-bold-italic.woff2',
-      weight: '800',
-      style: 'italic',
-    },
-  ],
-});
+import { ABCWhyte, Tiempos } from './hauptstadt-font-faces';
 
-export const ABCWhyte = localFont({
-  src: [
-    {
-      path: './assets/fonts/abc-white/ABCWhyte-Thin.woff2',
-      weight: '100',
-      style: 'normal',
-    },
-    {
-      path: './assets/fonts/abc-white/ABCWhyte-ThinItalic.woff2',
-      weight: '100',
-      style: 'italic',
-    },
-    //
-    {
-      path: './assets/fonts/abc-white/ABCWhyte-Light.woff2',
-      weight: '200',
-      style: 'normal',
-    },
-    {
-      path: './assets/fonts/abc-white/ABCWhyte-LightItalic.woff2',
-      weight: '200',
-      style: 'italic',
-    },
-    //
-    {
-      path: './assets/fonts/abc-white/ABCWhyte-Book.woff2',
-      weight: '300',
-      style: 'normal',
-    },
-    {
-      path: './assets/fonts/abc-white/ABCWhyte-BookItalic.woff2',
-      weight: '300',
-      style: 'italic',
-    },
-    //
-    {
-      path: './assets/fonts/abc-white/ABCWhyte-Regular.woff2',
-      weight: '400',
-      style: 'normal',
-    },
-    {
-      path: './assets/fonts/abc-white/ABCWhyte-RegularItalic.woff2',
-      weight: '400',
-      style: 'italic',
-    },
-    //
-    {
-      path: './assets/fonts/abc-white/ABCWhyte-Medium.woff2',
-      weight: '500',
-      style: 'normal',
-    },
-    {
-      path: './assets/fonts/abc-white/ABCWhyte-MediumItalic.woff2',
-      weight: '500',
-      style: 'italic',
-    },
-    //
-    {
-      path: './assets/fonts/abc-white/ABCWhyte-Bold.woff2',
-      weight: '800',
-      style: 'normal',
-    },
-    {
-      path: './assets/fonts/abc-white/ABCWhyte-BoldItalic.woff2',
-      weight: '800',
-      style: 'italic',
-    },
-    //
-    {
-      path: './assets/fonts/abc-white/ABCWhyte-Super.woff2',
-      weight: '900',
-      style: 'normal',
-    },
-    {
-      path: './assets/fonts/abc-white/ABCWhyte-SuperItalic.woff2',
-      weight: '900',
-      style: 'italic',
-    },
-  ],
-});
+export { ABCWhyte, Tiempos };
 
 declare module '@mui/material/styles' {
   interface BreakpointOverrides {
@@ -298,6 +172,38 @@ const theme = createTheme(variablesTheme, {
       defaultProps: {
         size: 'large',
       },
+      variants: [
+        {
+          props: { variant: 'contained', size: 'large' },
+          style: {
+            border: '1px solid transparent',
+          },
+        },
+        {
+          props: { variant: 'text', color: 'primary' },
+          style: {
+            color: '#587072',
+          },
+        },
+        {
+          props: { variant: 'outlined', color: 'primary' },
+          style: ({ theme }: { theme: Theme }) => ({
+            ['&, &&:hover']: {
+              color: theme.palette.primary.dark,
+              borderColor: theme.palette.primary.dark,
+            },
+          }),
+        },
+        {
+          props: { variant: 'outlined', color: 'secondary' },
+          style: ({ theme }: { theme: Theme }) => ({
+            ['&, &&:hover']: {
+              color: theme.palette.secondary.main,
+              borderColor: theme.palette.secondary.main,
+            },
+          }),
+        },
+      ],
       styleOverrides: {
         sizeLarge: ({ theme }) => ({
           fontSize: '14px',
@@ -306,12 +212,6 @@ const theme = createTheme(variablesTheme, {
             padding: `${theme.spacing(1.5)} ${theme.spacing(2.5)}`,
           },
         }),
-        containedSizeLarge: {
-          border: '1px solid transparent',
-        },
-        textPrimary: {
-          color: '#587072',
-        },
         contained: {
           borderRadius: '4px',
           fontWeight: 300,
@@ -327,15 +227,6 @@ const theme = createTheme(variablesTheme, {
             borderWidth: '1px',
           },
         },
-        outlinedPrimary: ({ theme }: { theme: Theme }) => ({
-          ['&, &&:hover']: {
-            color: theme.palette.primary.dark,
-            borderColor: theme.palette.primary.dark,
-          },
-        }),
-        outlinedSecondary: ({ theme }: { theme: Theme }) => ({
-          color: theme.palette.secondary.main,
-        }),
         text: {
           borderRadius: '4px',
         },

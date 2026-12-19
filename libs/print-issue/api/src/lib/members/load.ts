@@ -56,6 +56,7 @@ export async function loadMembers(prisma: PrismaClient): Promise<Members> {
       autoRenew: true,
       firstPrintIssue: { select: { issueDate: true } },
       firstPrintIssueAfter: true,
+      firstPrintIssueFrom: true,
       properties: true,
       userID: true,
       deactivation: { select: { date: true, reason: true } },
@@ -123,13 +124,16 @@ export async function loadMembers(prisma: PrismaClient): Promise<Members> {
       countsAs: delivery.issue.countsAs,
     })),
     // «Abo-Start»: the ship day of the first issue as it is now, so a
-    // corrected ship day moves the subscription along with its issue
+    // corrected ship day moves the subscription along with its issue. Without
+    // an issue the stored day itself: one no issue ships on or after yet, or
+    // one an instance on the old code stored while a release rolled out.
     firstIssueFrom:
       row.firstPrintIssue ?
         firstIssueDay(
           dbDateToYmd(row.firstPrintIssue.issueDate),
           row.firstPrintIssueAfter
         )
+      : row.firstPrintIssueFrom ? dbDateToYmd(row.firstPrintIssueFrom)
       : null,
   }));
 

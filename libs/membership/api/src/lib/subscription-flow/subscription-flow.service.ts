@@ -452,6 +452,7 @@ export class SubscriptionFlowService {
         originalFlow.paymentMethods.map(paymentMethod => paymentMethod.id),
       periodicities: flow.periodicities ?? originalFlow.periodicities,
       autoRenewal: flow.autoRenewal ?? originalFlow.autoRenewal,
+      legacy: flow.legacy ?? originalFlow.legacy,
     };
 
     if (originalFlow.allMemberPlans) {
@@ -789,8 +790,10 @@ export class SubscriptionFlowService {
    */
   /**
    * A member plan's flow needs every condition. A flow for all plans may
-   * leave conditions open, which then take any value, but not all three: it
-   * would take every subscription, like a second default flow.
+   * leave conditions open, which then take any value, but not all of them: it
+   * would take every subscription, like a second default flow. Being for
+   * legacy subscriptions only, or for the others only, is a condition too;
+   * being for both leaves it open.
    */
   private assertConditions(
     allMemberPlans: boolean,
@@ -798,8 +801,16 @@ export class SubscriptionFlowService {
       paymentMethodIds: string[];
       periodicities: PaymentPeriodicity[];
       autoRenewal: boolean[];
+      legacy?: boolean[];
     }
   ) {
+    if (
+      allMemberPlans &&
+      !isForLegacyAndOthers(flow.legacy ?? LEGACY_AND_OTHERS)
+    ) {
+      return;
+    }
+
     const given = [
       flow.paymentMethodIds,
       flow.periodicities,
@@ -809,7 +820,7 @@ export class SubscriptionFlowService {
     if (allMemberPlans ? given === 0 : given < 3) {
       throw new BadRequestException(
         allMemberPlans ?
-          'A subscription flow for all member plans needs at least one of periodicities, autoRenewal or paymentMethods.'
+          'A subscription flow for all member plans needs at least one of periodicities, autoRenewal or paymentMethods, or has to be for legacy subscriptions only or for the others only.'
         : 'Its not allowed to create subscription flow with no periodicities OR autoRenewal OR paymentMethods'
       );
     }

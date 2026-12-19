@@ -29,7 +29,9 @@ import {
 import {
   alignmentForTeaserBlock as alignmentForTeaserBlockDossier,
   isTeaserSlotsDossier,
+  isTeaserSlotsDossierImages,
   teaserBlockStyleByIndex as teaserBlockStyleByIndexDossier,
+  teaserBlockStyleByIndexImages as teaserBlockStyleByIndexDossierImages,
   TeaserSlotsDossier,
 } from './layout-dossier';
 import {
@@ -172,6 +174,16 @@ export const TsriBaseTeaserSlots = cond([
       <TeaserSlotsDossier
         {...props}
         teaserBlockStyleByIndex={teaserBlockStyleByIndexDossier}
+        alignmentForTeaserBlock={alignmentForTeaserBlockDossier}
+      />
+    ),
+  ],
+  [
+    isTeaserSlotsDossierImages,
+    (props: BuilderTeaserSlotsBlockProps) => (
+      <TeaserSlotsDossier
+        {...props}
+        teaserBlockStyleByIndex={teaserBlockStyleByIndexDossierImages}
         alignmentForTeaserBlock={alignmentForTeaserBlockDossier}
       />
     ),

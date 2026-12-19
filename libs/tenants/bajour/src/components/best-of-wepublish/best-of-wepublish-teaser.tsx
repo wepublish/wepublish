@@ -6,7 +6,7 @@ import {
   selectTeaserUrl,
   TeaserWrapper,
 } from '@wepublish/block-content/website';
-import { NextWepublishLink } from '@wepublish/utils/website/link';
+import { WepublishLink } from '@wepublish/utils/website/tanstack';
 import { FullArticleTeaserFragment } from '@wepublish/website/api';
 import {
   BuilderTeaserProps,
@@ -32,7 +32,7 @@ const PeerLogoWrapper = styled('div')`
   }
 `;
 
-const LinkWrapper = styled(NextWepublishLink)`
+const LinkWrapper = styled(WepublishLink)`
   display: grid;
   grid-template-rows: auto;
   align-items: center;

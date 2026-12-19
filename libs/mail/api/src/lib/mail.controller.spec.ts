@@ -23,6 +23,8 @@ describe('MailController', () => {
       [method in keyof PrismaClient['mailTemplateVariant']]?: Mock;
     };
     user: { [method in keyof PrismaClient['user']]?: Mock };
+    userAddress: { [method in keyof PrismaClient['userAddress']]?: Mock };
+    setting: { [method in keyof PrismaClient['setting']]?: Mock };
   };
 
   const mockMailTemplate1: MailTemplate = {
@@ -34,6 +36,8 @@ describe('MailController', () => {
     textContent: null,
     externalMailTemplateId: null,
     context: null,
+    letterAppendixId: null,
+    letterLayoutId: null,
     createdAt: new Date(),
     modifiedAt: new Date(),
   };
@@ -47,6 +51,8 @@ describe('MailController', () => {
     textContent: null,
     externalMailTemplateId: null,
     context: null,
+    letterAppendixId: null,
+    letterLayoutId: null,
     createdAt: new Date(),
     modifiedAt: new Date(),
   };
@@ -70,6 +76,8 @@ describe('MailController', () => {
     note: null,
     pendingEmail: null,
     pendingEmailAt: null,
+    pendingEmailTokenHash: null,
+    pendingEmailSessionId: null,
     totpSecret: null,
     totpEnabled: false,
     totpExempt: false,
@@ -89,8 +97,12 @@ describe('MailController', () => {
         findUnique: vi.fn(),
         findMany: vi.fn(async () => []),
       },
+      userAddress: { findUnique: vi.fn(async () => null) },
       user: {
         findUnique: vi.fn(),
+      },
+      setting: {
+        findUnique: vi.fn(async () => null),
       },
     };
 

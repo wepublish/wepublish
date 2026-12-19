@@ -2,6 +2,7 @@
 set -uo pipefail
 
 DOCS_ONLY='^(docs|agent|\.agents|\.ai|\.claude)/|\.md$|^(\.clinerules|\.cursorrules|\.windsurfrules|skills-lock\.json|LICENSE|CODEOWNERS)$'
+READ_BY_SPECS='^REVIEW\.md$'
 output="${GITHUB_OUTPUT:-/dev/stdout}"
 
 result() {
@@ -24,7 +25,7 @@ if [[ "$listed" -lt "${CHANGED_FILES:-0}" ]]; then
   result true "the API listed $listed of ${CHANGED_FILES} files"
 fi
 
-code_files="$(grep -vE "$DOCS_ONLY" <<<"$files" | grep -c . || true)"
+code_files="$({ grep -vE "$DOCS_ONLY" <<<"$files"; grep -E "$READ_BY_SPECS" <<<"$files"; } | grep -c . || true)"
 if [[ "$code_files" -eq 0 ]]; then
   result false "all $listed files are docs or AI tooling"
 fi

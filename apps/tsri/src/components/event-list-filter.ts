@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { EventSort, SortOrder } from '@wepublish/website/api';
 
 export const DATE_RANGES = ['today', 'tomorrow', 'next7', 'next30'] as const;
 export type DateRange = (typeof DATE_RANGES)[number];
@@ -10,19 +10,6 @@ const DAY_OFFSETS: Record<DateRange, { from: number; to: number }> = {
   next7: { from: 0, to: 6 },
   next30: { from: 0, to: 29 },
 };
-
-export const eventListPageSchema = z.object({
-  page: z.coerce.number().gte(1).optional(),
-  upcomingOnly: z
-    .string()
-    .toLowerCase()
-    .transform(string => JSON.parse(string))
-    .pipe(z.boolean())
-    .optional()
-    .default('true'),
-  from: z.coerce.date().optional(),
-  to: z.coerce.date().optional(),
-});
 
 export function getDateBounds(range: DateRange): { from: string; to: string } {
   const { from, to } = DAY_OFFSETS[range];
@@ -78,3 +65,23 @@ export function getEventListFilter(params: {
 
   return { upcomingOnly: true };
 }
+
+export const EVENT_LIST_TAKE = 25;
+
+export const eventListVariables = ({
+  page,
+  from,
+  to,
+  upcomingOnly,
+}: {
+  page?: number;
+  from?: Date;
+  to?: Date;
+  upcomingOnly?: boolean;
+}) => ({
+  take: EVENT_LIST_TAKE,
+  skip: ((page ?? 1) - 1) * EVENT_LIST_TAKE,
+  filter: getEventListFilter({ from, to, upcomingOnly }),
+  sort: EventSort.StartsAt,
+  order: SortOrder.Ascending,
+});

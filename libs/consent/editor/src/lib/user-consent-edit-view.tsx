@@ -4,6 +4,7 @@ import {
   UserConsentDocument,
 } from '@wepublish/editor/api';
 import { FormPage, useEditForm, useQueryLoader } from '@wepublish/form/editor';
+import { CanUpdateConsent } from '@wepublish/permissions';
 import { useParams } from 'react-router-dom';
 
 import { useConsentOptions } from './use-consent-options';
@@ -26,6 +27,8 @@ export const UserConsentEditForm = ({
   const [updateUserConsent] = useMutation(UpdateUserConsentDocument);
   const userConsent = useEditForm(userConsentView, {
     title: 'userConsents.titleEdit',
+    collab: false,
+    writePermissions: [CanUpdateConsent.id],
     load,
     fields: {
       user: { readOnly: true },
