@@ -4,7 +4,7 @@ Nx monorepo: NestJS/GraphQL API, a React admin editor, and ~20 tenant
 websites, sharing code through `libs/`. Tenant sites are Next.js 16 (Pages Router)
 or TanStack Start — an app with a `vite.config.mts` is a TanStack one (babanews, bajour,
 cultur, demo, eenews, factuel, fazetten, flimmer, ganzgraz, glocal, gruppetto,
-hauptstadt, mannschaft, mediamakerscamp, munotgloeggli, onlinereports, ponto, tsri,
+hauptstadt, mannschaft, mediamakerscamp, munotgloeggli, onlinereports, ponto, reflekt, tsri,
 website-example, wepublish-site, wnti, zwoelf). Read [tanstack-start-migration.md](.claude/docs/tanstack-start-migration.md)
 before working on one or migrating another tenant (it is not `@`-included). **Different parts of this repo use
 different test runners and different verification commands** — read

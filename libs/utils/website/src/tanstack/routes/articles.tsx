@@ -10,7 +10,7 @@ import {
   ArticlePageProps,
   loadArticle,
 } from '../pages/article-page';
-import { loadTag, TagPage } from '../pages/tag-page';
+import { DEFAULT_TAG_TAKE, loadTag, TagPage } from '../pages/tag-page';
 import { articleJsonLd, JsonLdHeadContext, tagJsonLd } from './json-ld';
 import {
   ApolloRouterContext,
@@ -84,7 +84,9 @@ export const articleBySlugRoute = articleRouteFor('slug');
 export const articleByIdRoute = articleRouteFor('id');
 
 /** `pages/a/tag/[tag].tsx` */
-export const tagRoute = () => ({
+export const tagRoute = ({
+  take = DEFAULT_TAG_TAKE,
+}: { take?: number } = {}) => ({
   validateSearch: pageSearchSchema,
   loaderDeps: ({ search: { page } }: { search: { page?: number } }) => ({
     page,
@@ -98,7 +100,7 @@ export const tagRoute = () => ({
     params: { tag: string };
     deps: { page?: number };
   }) => {
-    const { apollo, found } = await loadTag({ data: { tag, page } });
+    const { apollo, found } = await loadTag({ data: { tag, page, take } });
 
     mergeApolloCache(context.apolloClient, apollo);
 
@@ -108,6 +110,6 @@ export const tagRoute = () => ({
   },
   head: ({ match, params }: JsonLdHeadContext & { params: { tag: string } }) =>
     tagJsonLd(match.context, params),
-  component: TagPage,
+  component: () => <TagPage take={take} />,
   notFoundComponent: FourOhFourPage,
 });
