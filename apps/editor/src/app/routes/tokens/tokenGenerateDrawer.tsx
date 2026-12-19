@@ -10,6 +10,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMatch, useNavigate } from 'react-router-dom';
 
+import { useUserRoleField } from '../users/userRoleOptions';
 import { GeneratedToken } from './generatedToken';
 import { toCreateTokenVariables } from './token.schema';
 import { tokenRoutes, tokenView } from './token.view';
@@ -22,8 +23,10 @@ export function TokenGenerateForm() {
   const [createToken] = useMutation(CreateTokenDocument, {
     refetchQueries: [TokenListDocument],
   });
+  const roleIds = useUserRoleField();
   const generate = useCreateForm(tokenView, {
     title: 'tokenList.panels.generateToken',
+    fields: { roleIds },
     submitLabel: 'tokenList.panels.generate',
     writePermissions,
     result:
