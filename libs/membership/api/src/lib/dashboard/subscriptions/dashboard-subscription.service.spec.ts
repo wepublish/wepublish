@@ -272,6 +272,105 @@ describe('DashboardSubscriptionService', () => {
     });
   });
 
+  describe('total of active and paid subscriptions on a day', () => {
+    const day = new Date('2023-01-01');
+
+    const subscriptions = [
+      {
+        // An import writes the subscription today; it runs since 2022.
+        id: 'sub-imported',
+        createdAt: new Date('2026-03-01T10:00:00.000Z'),
+        startsAt: new Date('2022-06-01T00:00:00.000Z'),
+        paidUntil: new Date('2023-06-01T00:00:00.000Z'),
+        memberPlanID: 'plan-a',
+      },
+      {
+        // Entered weeks ahead, so the day of entry lies before the reporting
+        // day in every time zone.
+        id: 'sub-starts-next-month',
+        createdAt: new Date('2022-12-10T08:00:00.000Z'),
+        startsAt: new Date('2023-02-01T00:00:00.000Z'),
+        paidUntil: new Date('2024-02-01T00:00:00.000Z'),
+        memberPlanID: 'plan-c',
+      },
+      {
+        id: 'sub-ran-out',
+        createdAt: new Date('2021-12-01T00:00:00.000Z'),
+        startsAt: new Date('2021-12-01T00:00:00.000Z'),
+        paidUntil: new Date('2022-12-01T00:00:00.000Z'),
+        memberPlanID: 'plan-a',
+      },
+      {
+        id: 'sub-other-plan',
+        createdAt: new Date('2022-03-01T00:00:00.000Z'),
+        startsAt: new Date('2022-03-01T00:00:00.000Z'),
+        paidUntil: new Date('2023-03-01T00:00:00.000Z'),
+        memberPlanID: 'plan-b',
+      },
+    ];
+
+    // Counts the way the database would, so the filter decides the number.
+    const countLikeTheDatabase = async (args: any) => {
+      const where = args?.where ?? {};
+      const dateFields = ['createdAt', 'startsAt', 'paidUntil'] as const;
+
+      return subscriptions.filter(
+        row =>
+          dateFields.every(field => {
+            const filter = where[field];
+
+            return (
+              !filter ||
+              ((filter.gte === undefined || row[field] >= filter.gte) &&
+                (filter.lte === undefined || row[field] <= filter.lte))
+            );
+          }) &&
+          (!where.memberPlanID ||
+            where.memberPlanID.in.includes(row.memberPlanID))
+      ).length;
+    };
+
+    beforeEach(() => {
+      vi.spyOn(prisma.subscription, 'findMany').mockResolvedValue([]);
+      vi.spyOn(prisma.subscription, 'count').mockImplementation(
+        countLikeTheDatabase as any
+      );
+    });
+
+    test('counts an imported subscription from its start, not from the day it was entered', async () => {
+      const dayBeforeTheImport = new Date('2022-09-01');
+
+      const stats = await service.generateDailyData(
+        dayBeforeTheImport,
+        ['plan-a'],
+        dayBeforeTheImport
+      );
+
+      // sub-imported and sub-ran-out, which was still paid then
+      expect(stats.totalActiveSubscriptionCount).toBe(2);
+    });
+
+    test('leaves out a subscription that is entered but starts after the day', async () => {
+      const stats = await service.generateDailyData(day, ['plan-c'], day);
+
+      expect(stats.totalActiveSubscriptionCount).toBe(0);
+    });
+
+    test('leaves out a subscription that is paid only until before the day', async () => {
+      const stats = await service.generateDailyData(day, ['plan-a'], day);
+
+      // sub-imported; sub-ran-out ended in December
+      expect(stats.totalActiveSubscriptionCount).toBe(1);
+    });
+
+    test('counts all plans without a plan filter', async () => {
+      const stats = await service.generateDailyData(day, [], day);
+
+      // sub-imported and sub-other-plan
+      expect(stats.totalActiveSubscriptionCount).toBe(2);
+    });
+  });
+
   describe('daily stats and upgrades', () => {
     const day = new Date('2023-01-01');
 
