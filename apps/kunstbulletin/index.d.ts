@@ -1,9 +1,6 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
+/// <reference types="vite/client" />
 
 declare module '*.svg' {
-  const content: any;
-  export const ReactComponent: any;
-  export default content;
+  const url: string;
+  export default url;
 }
-
-declare module '*.css';
