@@ -52,7 +52,7 @@ the schema and generated types flow downstream from it.
 | `collab` | Websocket relay for collaborative editor forms (end-to-end encrypted rooms, presence); logic in `libs/collaboration/api` |
 | `website-example` | Reference tenant site |
 | ~20 tenant sites | `bajour`, `onlinereports`, `zwoelf`, … — Next.js 16 (Pages Router) sites. Pages, `_app`, feeds and `public/` live here; the tenant's look lives in `libs/tenants/<tenant>` |
-| TanStack Start tenants | `cultur`, `factuel`, `fazetten`, `flimmer`, `ganzgraz`, `glocal`, `gruppetto`, `hauptstadt`, `mannschaft`, `munotgloeggli`, `neuewege`, `tsri`, `website-example`, `wnti` — Vite + nitro, `src/routes/`; recognisable by `vite.config.mts`. Both frameworks coexist; see [tanstack-start-migration.md](tanstack-start-migration.md). |
+| TanStack Start tenants | `cultur`, `factuel`, `fazetten`, `flimmer`, `ganzgraz`, `glocal`, `gruppetto`, `hauptstadt`, `mannschaft`, `munotgloeggli`, `neuewege`, `reflekt`, `tsri`, `website-example`, `wnti` — Vite + nitro, `src/routes/`; recognisable by `vite.config.mts`. Both frameworks coexist; see [tanstack-start-migration.md](tanstack-start-migration.md). |
 
 **Adding a feature for one tenant?** Build it in the relevant `libs/<domain>/website`
 and let the tenant override it through the Website Builder. Copying components
