@@ -1,5 +1,4 @@
-import { css, Theme } from '@emotion/react';
-import useMediaQuery from '@mui/material/useMediaQuery';
+import { css, SerializedStyles } from '@emotion/react';
 import {
   BlockRenderer,
   isCrowdfundingBlock,
@@ -21,7 +20,7 @@ import {
   BuilderTitleBlockProps,
   useWebsiteBuilder,
 } from '@wepublish/website/builder';
-import { allPass, anyPass, cond } from 'ramda';
+import { anyPass, cond } from 'ramda';
 import {
   type PropsWithChildren,
   memo,
@@ -30,6 +29,7 @@ import {
   useState,
 } from 'react';
 
+import theme from '../theme';
 import {
   FlexBlockFullsizeImage,
   isFlexBlockFullsizeImage,
@@ -76,13 +76,67 @@ const ClientOnly = ({ children }: PropsWithChildren) => {
   return mounted ? <>{children}</> : null;
 };
 
+const fullWidthOnMobile = css`
+  ${theme.breakpoints.down('md')} {
+    grid-template-columns: auto !important;
+    padding: 0 !important;
+  }
+`;
+
+const twelveColumnsOnDesktop = css`
+  ${theme.breakpoints.up('md')} {
+    grid-template-columns:
+      max(calc(100vw - var(--breakpoint-width)) / 2, 0px)
+      repeat(12, 1fr)
+      max(calc(100vw - var(--breakpoint-width)) / 2, 0px) !important;
+    & > * {
+      grid-column: 3/13;
+      margin-left: 0;
+      margin-right: 0;
+    }
+  }
+`;
+
+export const pageBlockLayout = cond([
+  [
+    anyPass([isFlexBlockHero, isFlexBlockHeroCrowdfunding]),
+    () => css`
+      grid-template-columns: auto !important;
+      padding: 0 !important;
+    `,
+  ],
+  [
+    isImageSliderSlimBlockStyle,
+    () => css`
+      ${fullWidthOnMobile}
+      ${twelveColumnsOnDesktop}
+    `,
+  ],
+  [
+    (block: FullBlockFragment) =>
+      anyPass([
+        (topicBlock: FullBlockFragment) =>
+          isTeaserSlotsTopic(topicBlock as BuilderTeaserSlotsBlockProps),
+        isImageSliderBlockStyle,
+      ])(block),
+    () => fullWidthOnMobile,
+  ],
+  [
+    (block: FullBlockFragment) =>
+      anyPass([
+        isImageBlock,
+        isRichTextBlock,
+        isTitleBlock,
+        isSubscribeBlock,
+        isCrowdfundingBlock,
+      ])(block),
+    () => twelveColumnsOnDesktop,
+  ],
+]) as (block: FullBlockFragment) => SerializedStyles | undefined;
+
 export const ReflektBlockRenderer = (
   props: BuilderBlockRendererProps & { siblings?: BlockSibling[] }
 ) => {
-  const isMobile = useMediaQuery((theme: Theme) =>
-    theme.breakpoints.down('md')
-  );
-
   const extraBlockMap = useMemo(
     () =>
       cond([
@@ -142,63 +196,6 @@ export const ReflektBlockRenderer = (
     [props.type, props.level]
   );
 
-  const styles = useMemo(
-    () =>
-      cond([
-        [
-          anyPass([isFlexBlockHero, isFlexBlockHeroCrowdfunding]),
-          () => css`
-            grid-template-columns: auto !important;
-            padding: 0 !important;
-          `,
-        ],
-        [
-          allPass([
-            (block: FullBlockFragment) =>
-              anyPass([
-                (topicBlock: FullBlockFragment) =>
-                  isTeaserSlotsTopic(
-                    topicBlock as BuilderTeaserSlotsBlockProps
-                  ),
-                isImageSliderBlockStyle,
-                isImageSliderSlimBlockStyle,
-              ])(block),
-            () => isMobile,
-          ]),
-          () => css`
-            grid-template-columns: auto !important;
-            padding: 0 !important;
-          `,
-        ],
-        [
-          allPass([
-            (block: FullBlockFragment) =>
-              anyPass([
-                isImageBlock,
-                isImageSliderSlimBlockStyle,
-                isRichTextBlock,
-                isTitleBlock,
-                isSubscribeBlock,
-                isCrowdfundingBlock,
-              ])(block),
-            () => !isMobile,
-          ]),
-          () => css`
-            grid-template-columns:
-              max(calc(100vw - var(--breakpoint-width)) / 2, 0px)
-              repeat(12, 1fr)
-              max(calc(100vw - var(--breakpoint-width)) / 2, 0px) !important;
-            & > * {
-              grid-column: 3/13;
-              margin-left: 0;
-              margin-right: 0;
-            }
-          `,
-        ],
-      ]),
-    [isMobile]
-  );
-
   const isEmbed =
     props.block.__typename === 'YouTubeVideoBlock' ||
     props.block.__typename === 'VimeoVideoBlock' ||
@@ -224,7 +221,7 @@ export const ReflektBlockRenderer = (
     return (
       <MainSpacer
         maxWidth="lg"
-        css={styles(props.block)}
+        css={pageBlockLayout(props.block)}
       >
         {defaultBlock}
       </MainSpacer>
@@ -248,13 +245,15 @@ export const ReflektBlocks = memo(({ blocks, type }: BuilderBlocksProps) => {
         <ImageContext.Provider
           key={index}
           value={
-            // Above the fold images should be loaded with a high priority
-            3 > index ?
+            index === 0 ?
               {
                 fetchPriority: 'high',
                 loading: 'eager',
               }
-            : {}
+            : {
+                fetchPriority: 'low',
+                loading: 'lazy',
+              }
           }
         >
           <TypedRenderer
