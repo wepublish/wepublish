@@ -285,8 +285,10 @@ describe('DashboardSubscriptionService', () => {
         memberPlanID: 'plan-a',
       },
       {
+        // Entered weeks ahead, so the day of entry lies before the reporting
+        // day in every time zone.
         id: 'sub-starts-next-month',
-        createdAt: new Date('2023-01-01T08:00:00.000Z'),
+        createdAt: new Date('2022-12-10T08:00:00.000Z'),
         startsAt: new Date('2023-02-01T00:00:00.000Z'),
         paidUntil: new Date('2024-02-01T00:00:00.000Z'),
         memberPlanID: 'plan-c',
