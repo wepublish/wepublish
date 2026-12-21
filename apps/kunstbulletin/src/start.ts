@@ -80,6 +80,12 @@ const sentryMiddleware = createIsomorphicFn()
 const sentry = sentryMiddleware();
 
 export const startInstance = createStart(() => ({
-  requestMiddleware: [...sentry.request, trailingSlash, cacheHeaders, referrerPolicy, csrf],
+  requestMiddleware: [
+    ...sentry.request,
+    trailingSlash,
+    cacheHeaders,
+    referrerPolicy,
+    csrf,
+  ],
   functionMiddleware: [...sentry.fn],
 }));
