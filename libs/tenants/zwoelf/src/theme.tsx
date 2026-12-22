@@ -1,15 +1,16 @@
 import { createTheme, Theme, ThemeOptions } from '@mui/material';
 import { theme as WePTheme } from '@wepublish/ui';
-import { Hanken_Grotesk } from 'next/font/google';
 import { PartialDeep } from 'type-fest';
 
-const hankenGrotesk = Hanken_Grotesk({
-  weight: ['100', '300', '400', '500', '600', '700'],
-  style: ['italic', 'normal'],
-  subsets: ['latin'],
-  display: 'swap',
-  preload: true,
-});
+import { hankenGrotesk as hankenGroteskFaces } from './zwoelf-font-faces';
+
+const { family, fallback } = hankenGroteskFaces;
+
+// The faces are declared by `ZwoelfFontFaces`; the fallback's metrics match,
+// so the text does not jump when the face arrives.
+const hankenGrotesk = {
+  style: { fontFamily: `'${family}','${fallback}'` },
+};
 
 const {
   palette: { augmentColor },

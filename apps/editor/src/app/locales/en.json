@@ -1854,6 +1854,7 @@
       "importWarning": "This imports every template from the mail provider. Unknown ones are created, already imported ones have their HTML and subject overwritten. Local changes to them will be lost.",
       "importDone": "Imported {{count}} template(s) from the provider.",
       "placeholderGroups": {
+        "address": "Address",
         "user": "User",
         "person": "Person",
         "general": "General"
@@ -1865,12 +1866,24 @@
         "user_email": "Email",
         "user_flair": "Flair",
         "user_birthday": "Birthday",
+        "user_address_block": "Address block",
+        "user_address_company": "Company",
+        "user_address_addition": "Address addition",
+        "user_address_street": "Street and number",
+        "user_address_pobox": "P.O. box",
+        "user_address_zipCity": "Zip code and city",
+        "user_address_zipCode": "Zip code",
+        "user_address_city": "City",
+        "user_address_country": "Country",
+        "user_address_streetAddress": "Address line 1",
+        "user_address_streetAddressNumber": "Address line 1: number",
+        "user_address_streetAddress2": "Address line 2",
+        "user_address_streetAddress2Number": "Address line 2: number",
         "user_id": "User ID",
         "user_active": "Active",
         "user_lastLogin": "Last login",
         "user_createdAt": "Account created",
         "jwt": "Login token (JWT)",
-        "purl": "Personal login link",
         "purlCode": "Personal login code",
         "purlQr": "Personal login QR code",
         "currentDate": "Current date",
@@ -2113,7 +2126,8 @@
       },
       "origin": {
         "manual": "By hand",
-        "suggestion": "From a suggestion"
+        "suggestion": "From a suggestion",
+        "userChoice": "User wants"
       },
       "reason": {
         "emailQuality_dead": "Email address unreachable",
@@ -2174,7 +2188,8 @@
           "changed": "Switched",
           "skipped": "Skipped",
           "filter": "User group",
-          "unknownUser": "Unknown"
+          "unknownUser": "Unknown",
+          "skippedUserChoice": "{{count}} of them at their own request"
         }
       }
     },
@@ -2264,7 +2279,9 @@
         "showHistory": "Show in history",
         "again": "New switch",
         "unreachableEmail": "{{count}} people with an unreachable email address (placeholder or dead) are switched anyway – email will not reach them.",
-        "filterTitle": "Filter the user group"
+        "filterTitle": "Filter the user group",
+        "userChoice": "{{count}} people who asked for another delivery channel themselves will not be switched.",
+        "userChoiceSkipped": "{{count}} people who asked for another delivery channel themselves were not switched."
       },
       "history": {
         "allChannels": "All"
@@ -2273,11 +2290,30 @@
         "switched": "Delivery channel switched to {{channel}}.",
         "suggestion": "Suggestion: {{move}}",
         "channelLabel": "Delivery channel for automated messages:",
-        "emailUnreachable": "Email address unreachable ({{segment}}) – email will not reach this person."
+        "emailUnreachable": "Email address unreachable ({{segment}}) – email will not reach this person.",
+        "basis": {
+          "userChoice": "User wants: {{channel}}",
+          "record": "Set a preference",
+          "active": "Preference set: {{details}}"
+        },
+        "basisSaved": "Basis of the delivery channel saved."
       },
       "flows": {
         "letterHint": "Messages with «Letter» ticked reach people on the letter channel in print; everyone else gets email.",
         "manage": "Manage delivery channels"
+      },
+      "change": {
+        "title": "Switch the delivery channel to {{channel}}?",
+        "basisTitle": "Delivery channel {{channel}}: change the basis",
+        "basis": {
+          "userChoice": "User wants: {{channel}}",
+          "manual": "No preference known"
+        },
+        "userChoiceHint": "A user’s wish stays: the user is not suggested for a switch automatically and is skipped when a user group is switched.",
+        "overridesUserChoice": "User wants: {{channel}}. Only switch if the user wants it.",
+        "note": "Note (optional)",
+        "confirm": "Switch",
+        "save": "Save"
       }
     },
     "navbar": {
@@ -3094,8 +3130,8 @@
         "guestCommenting": "Allow guest visitors (not logged in) to write and publish comments on articles.",
         "guestCommentRating": "Allow guest visitors (not logged in) to rate other people's comments.",
         "guestPollVote": "Allow guest visitors (not logged in) to take a vote in polls.",
-        "loginCodeEnabled": "Allows logging in with personal login codes from emails and letters ({{purl}}, {{purlCode}}, {{purlQr}}). While off, these placeholders stay empty, no codes are issued and the login page does not offer logging in with a code. Login links sent by email ({{jwt}}) are not affected and always work.",
-        "loginCodeMaxUses": "How often a personal login code (e.g. from a letter, {{purl}}) may be used before it expires. Default: 5.",
+        "loginCodeEnabled": "Allows logging in with personal login codes from emails and letters ({{purlCode}}, {{purlQr}}). While off, these placeholders stay empty, no codes are issued and the login page does not offer logging in with a code. Login links sent by email ({{jwt}}) are not affected and always work.",
+        "loginCodeMaxUses": "How often a personal login code (e.g. from a letter, {{purlCode}}) may be used before it expires. Default: 5.",
         "loginCodeValidDays": "How many days a personal login code stays valid. Default: 90.",
         "loginCodeSecondFactor": "Detail from the letter that is asked for in addition when someone who logged in with a personal login code stores a real email address (only for accounts with a placeholder email). Protects against guessed codes – postal code recommended. After 5 failed attempts the session is ended.",
         "placeholderEmailPatterns": "Comma-separated text patterns, e.g. @placeholder.example.org. Accounts whose email contains one of the patterns count as placeholders: no email is sent to them and their sessions stay restricted until a real address is confirmed.",
@@ -3193,8 +3229,7 @@
         },
         "warnings": {
           "noMemberPlan": "The member plan of this flow was deleted. As long as this flow exists, no automated message is sent – delete it.",
-          "matchesNothing": "Applies to no subscription: a payment method, term or renewal is missing.",
-          "notOffered": "No longer offered by the member plan: {{values}}. This flow only applies to already existing subscriptions."
+          "matchesNothing": "Applies to no subscription: a payment method, term or renewal is missing."
         }
       },
       "earliestDay": {
@@ -3230,7 +3265,7 @@
       "periodicity": "Term",
       "autoRenewal": "Auto renewal?",
       "legacy": "Legacy subscriptions",
-      "legacyHint": "Legacy: imported and not paid for here yet. A flow for legacy subscriptions only needs every mail set up itself; the default flow does not fill in missing ones.",
+      "legacyHint": "Imported subscription: a subscription imported from third-party software counts as “imported” until its first successful renewal on We.Publish, and no longer after that.",
       "legacyFilter": {
         "all": "All subscriptions",
         "only": "Legacy subscriptions only",
@@ -3310,6 +3345,9 @@
         "createdAtDate": "{{createdAtDate, ccc PP p}}",
         "deleted": "Deleted user",
         "email": "Email",
+        "firstPrintIssue": "First printed issue",
+        "firstPrintIssueAfter": "after {{label}}",
+        "firstPrintIssueFromDay": "from {{day}}",
         "memberPlan": "Subscription Plan",
         "modifiedAtDate": "{{modifiedAtDate, ccc PP p}}",
         "name": "Name",
@@ -3475,13 +3513,13 @@
         "header": "Personal login code",
         "status": "Valid until {{expiresAt}} · {{usesRemaining}} of {{maxUses}} uses left · last used: {{lastUsedAt}}",
         "never": "never",
-        "none": "No personal login code has been issued for this user yet. One is created automatically the first time a mail or letter containing {{purl}} is sent.",
+        "none": "No personal login code has been issued for this user yet. One is created automatically the first time a mail or letter containing {{purlCode}} is sent.",
         "revoke": "Revoke",
         "reissue": "Reissue",
         "issued": "New code (shown once):",
         "secondFactorAvailable": "Second factor “{{factor}}” is on file for this user.",
         "secondFactorMissing": "Second factor “{{factor}}” is missing for this user – without it they cannot store an email address.",
-        "notForStaff": "People whose roles allow more than reading past the paywall never get a personal login code. {{purl}} stays empty in their emails and letters.",
+        "notForStaff": "People whose roles allow more than reading past the paywall never get a personal login code. {{purlCode}} stays empty in their emails and letters.",
         "staffConflict": "This person holds a personal login code but has a role that allows more than reading past the paywall. The code no longer logs them in and is revoked when it is used. Revoke it now, or remove the role."
       },
       "totpEnabled": "Two-factor authentication is enabled for this user.",
@@ -3654,8 +3692,11 @@
       "uniqueSubscription": "Unique Subscription",
       "uniqueSubscriptionHelpText": "A user can only purchase one subscription per unique subscription plan. Manual renewal by the user is not possible. Automatic renewal is possible.",
       "paidUntilInfo": "Set automatically as soon as an invoice is paid. The subscription is paid up to this date.",
-      "firstPrintIssueFrom": "First printed issue from",
-      "firstPrintIssueFromInfo": "«Abo-Start»: the first printed issue is the first one shipped on or after this day. Set when subscribing on the website (current issue: its ship day; upcoming: the day after). Empty: every issue from the subscription start."
+      "firstPrintIssue": "First printed issue",
+      "firstPrintIssueFromDay": "From {{day}} – no issue recorded yet that ships then",
+      "firstPrintIssueInfo": "«Abo-Start»: the printed issue the subscription starts with. Chosen when subscribing on the website (current or upcoming issue). «Next issue» stands for the one after the last issue you created. No choice: every issue from the subscription start.",
+      "firstPrintIssueNext": "Next issue (after {{label}})",
+      "firstPrintIssueNone": "No choice – every issue from the subscription start"
     },
     "userSubscriptionList": {
       "printIssuesReceived": "{{received}} / {{entitled}} issues",
@@ -3884,8 +3925,10 @@
     "subscriptionListFilter": {
       "extendable": "Extendable",
       "legacy": "Legacy subscription",
-      "legacyHint": "Imported and not paid for here yet",
-      "legacyAll": "All"
+      "legacyHint": "A subscription no longer counts as “imported” once it has been renewed successfully at least once after the import.",
+      "all": "All",
+      "legacyOnly": "Legacy only",
+      "legacyNone": "No legacy"
     },
     "resources": {
       "teaserType": {

@@ -1853,6 +1853,7 @@
         "giftCodeRedemption": "Code cadeau utilisé"
       },
       "placeholderGroups": {
+        "address": "Adresse",
         "user": "Utilisateur",
         "person": "Personne",
         "general": "Général"
@@ -1864,12 +1865,24 @@
         "user_email": "E-mail",
         "user_flair": "Flair",
         "user_birthday": "Date de naissance",
+        "user_address_block": "Bloc d’adresse",
+        "user_address_company": "Entreprise",
+        "user_address_addition": "Complément d’adresse",
+        "user_address_street": "Rue et numéro",
+        "user_address_pobox": "Case postale",
+        "user_address_zipCity": "NPA et localité",
+        "user_address_zipCode": "NPA",
+        "user_address_city": "Localité",
+        "user_address_country": "Pays",
+        "user_address_streetAddress": "Ligne d’adresse 1",
+        "user_address_streetAddressNumber": "Ligne d’adresse 1 : numéro",
+        "user_address_streetAddress2": "Ligne d’adresse 2",
+        "user_address_streetAddress2Number": "Ligne d’adresse 2 : numéro",
         "user_id": "ID utilisateur",
         "user_active": "Actif",
         "user_lastLogin": "Dernière connexion",
         "user_createdAt": "Compte créé le",
         "jwt": "Jeton de connexion (JWT)",
-        "purl": "Lien de connexion personnel",
         "purlCode": "Code de connexion personnel",
         "purlQr": "Code QR de connexion personnel",
         "currentDate": "Date actuelle",
@@ -2112,7 +2125,8 @@
       },
       "origin": {
         "manual": "À la main",
-        "suggestion": "Suite à une suggestion"
+        "suggestion": "Suite à une suggestion",
+        "userChoice": "Souhait de l’utilisateur"
       },
       "reason": {
         "emailQuality_dead": "Adresse e-mail injoignable",
@@ -2173,7 +2187,8 @@
           "changed": "Changées",
           "skipped": "Ignorées",
           "filter": "Groupe d’utilisateurs",
-          "unknownUser": "Inconnu"
+          "unknownUser": "Inconnu",
+          "skippedUserChoice": "dont {{count}} à leur propre demande"
         }
       }
     },
@@ -2263,7 +2278,9 @@
         "showHistory": "Afficher dans l’historique",
         "again": "Nouveau changement",
         "unreachableEmail": "{{count}} personnes avec une adresse e-mail injoignable (fictive ou morte) sont tout de même changées – les e-mails ne leur parviendront pas.",
-        "filterTitle": "Filtrer le groupe d’utilisateurs"
+        "filterTitle": "Filtrer le groupe d’utilisateurs",
+        "userChoice": "{{count}} personnes ayant demandé elles-mêmes un autre canal de distribution ne seront pas changées.",
+        "userChoiceSkipped": "{{count}} personnes ayant demandé elles-mêmes un autre canal de distribution n’ont pas été changées."
       },
       "history": {
         "allChannels": "Tous"
@@ -2272,11 +2289,30 @@
         "switched": "Canal de distribution passé à {{channel}}.",
         "suggestion": "Suggestion : {{move}}",
         "channelLabel": "Canal de distribution des messages automatiques :",
-        "emailUnreachable": "Adresse e-mail injoignable ({{segment}}) – les e-mails ne parviendront pas à cette personne."
+        "emailUnreachable": "Adresse e-mail injoignable ({{segment}}) – les e-mails ne parviendront pas à cette personne.",
+        "basis": {
+          "userChoice": "Souhait de l’utilisateur : {{channel}}",
+          "record": "Définir une préférence",
+          "active": "Préférence activée : {{details}}"
+        },
+        "basisSaved": "Base du canal de distribution enregistrée."
       },
       "flows": {
         "letterHint": "Les messages dont la case « Lettre » est cochée parviennent imprimés aux personnes au canal lettre ; les autres reçoivent un e-mail.",
         "manage": "Gérer les canaux de distribution"
+      },
+      "change": {
+        "title": "Passer le canal de distribution à {{channel}} ?",
+        "basisTitle": "Canal de distribution {{channel}} : modifier la base",
+        "basis": {
+          "userChoice": "Souhait de l’utilisateur : {{channel}}",
+          "manual": "Aucune préférence connue"
+        },
+        "userChoiceHint": "Un souhait de l’utilisateur est conservé : l’utilisateur n’est pas proposé automatiquement pour un changement et il est ignoré lors des changements par groupe d’utilisateurs.",
+        "overridesUserChoice": "Souhait de l’utilisateur : {{channel}}. Ne changer que s’il le veut.",
+        "note": "Note (facultatif)",
+        "confirm": "Changer",
+        "save": "Enregistrer"
       }
     },
     "navbar": {
@@ -3078,8 +3114,8 @@
         "guestCommenting": "Autoriser les commentaires des utilisateur·trice·s non authentifié·e·s.",
         "guestCommentRating": "Autoriser les votes des utilisateur·trice·s non authentifié·e·s sur les commentaires.",
         "guestPollVote": "Autoriser les votes des utilisateur·trice·s non authentifié·e·s pour les sondages.",
-        "loginCodeEnabled": "Permet de se connecter avec des codes de connexion personnels envoyés par e-mail ou par courrier ({{purl}}, {{purlCode}}, {{purlQr}}). Désactivé, ces espaces réservés restent vides, aucun code n’est émis et la page de connexion ne propose pas la connexion avec un code. Les liens de connexion envoyés par e-mail ({{jwt}}) ne sont pas concernés et fonctionnent toujours.",
-        "loginCodeMaxUses": "Nombre d’utilisations d’un code de connexion personnel (p. ex. reçu par courrier, {{purl}}) avant expiration. Par défaut : 5.",
+        "loginCodeEnabled": "Permet de se connecter avec des codes de connexion personnels envoyés par e-mail ou par courrier ({{purlCode}}, {{purlQr}}). Désactivé, ces espaces réservés restent vides, aucun code n’est émis et la page de connexion ne propose pas la connexion avec un code. Les liens de connexion envoyés par e-mail ({{jwt}}) ne sont pas concernés et fonctionnent toujours.",
+        "loginCodeMaxUses": "Nombre d’utilisations d’un code de connexion personnel (p. ex. reçu par courrier, {{purlCode}}) avant expiration. Par défaut : 5.",
         "loginCodeValidDays": "Nombre de jours pendant lesquels un code de connexion personnel reste valable. Par défaut : 90.",
         "loginCodeSecondFactor": "Information figurant sur le courrier, demandée en plus lorsqu’une personne connectée avec un code de connexion personnel enregistre une véritable adresse e-mail (uniquement pour les comptes avec e-mail de substitution). Protège contre les codes devinés – code postal recommandé. Après 5 échecs, la session est terminée.",
         "placeholderEmailPatterns": "Motifs de texte séparés par des virgules, p. ex. @substitution.exemple.org. Les comptes dont l’adresse e-mail contient l’un des motifs sont considérés comme des substituts : aucun e-mail ne leur est envoyé et leurs sessions restent limitées jusqu’à la confirmation d’une véritable adresse.",
@@ -3192,8 +3228,7 @@
         },
         "warnings": {
           "noMemberPlan": "Le plan d’abonnement de ce flux a été supprimé. Tant que ce flux existe, aucun message automatique n’est envoyé – supprimez-le.",
-          "matchesNothing": "Ne s’applique à aucun abonnement : il manque un moyen de paiement, une durée ou un renouvellement.",
-          "notOffered": "N’est plus proposé par le plan d’abonnement : {{values}}. Ce flux ne s’applique plus qu’aux abonnements déjà existants."
+          "matchesNothing": "Ne s’applique à aucun abonnement : il manque un moyen de paiement, une durée ou un renouvellement."
         }
       },
       "earliestDay": {
@@ -3229,7 +3264,7 @@
       "periodicity": "Durée",
       "autoRenewal": "Renouvellement automatique ?",
       "legacy": "Anciens abonnements",
-      "legacyHint": "Ancien abonnement : importé et pas encore payé ici. Un flux réservé aux anciens abonnements doit définir chaque message lui-même ; le flux par défaut ne complète pas ceux qui manquent.",
+      "legacyHint": "Abonnement importé : un abonnement importé depuis un logiciel tiers est considéré comme « importé » jusqu’à son premier renouvellement réussi sur We.Publish, plus ensuite.",
       "legacyFilter": {
         "all": "Tous les abonnements",
         "only": "Anciens abonnements uniquement",
@@ -3309,6 +3344,9 @@
         "createdAtDate": "{{createdAtDate, ccc PP p}}",
         "deleted": "Utilisateur·trice supprimé·e",
         "email": "E-mail",
+        "firstPrintIssue": "Premier numéro imprimé",
+        "firstPrintIssueAfter": "après {{label}}",
+        "firstPrintIssueFromDay": "dès le {{day}}",
         "memberPlan": "Plan d’abonnement",
         "modifiedAtDate": "{{modifiedAtDate, ccc PP p}}",
         "name": "Nom",
@@ -3416,13 +3454,13 @@
         "header": "Code de connexion personnel",
         "status": "Valable jusqu’au {{expiresAt}} · {{usesRemaining}} utilisations restantes sur {{maxUses}} · dernière utilisation : {{lastUsedAt}}",
         "never": "jamais",
-        "none": "Aucun code de connexion personnel n’a encore été émis pour cette personne. Il est créé automatiquement lors du premier envoi d’un e-mail ou d’un courrier contenant {{purl}}.",
+        "none": "Aucun code de connexion personnel n’a encore été émis pour cette personne. Il est créé automatiquement lors du premier envoi d’un e-mail ou d’un courrier contenant {{purlCode}}.",
         "revoke": "Révoquer",
         "reissue": "Réémettre",
         "issued": "Nouveau code (affiché une seule fois) :",
         "secondFactorAvailable": "Le deuxième facteur « {{factor}} » est renseigné pour cette personne.",
         "secondFactorMissing": "Le deuxième facteur « {{factor}} » manque pour cette personne – sans cette information, elle ne peut pas enregistrer d’adresse e-mail.",
-        "notForStaff": "Les personnes dont les rôles permettent plus que la lecture derrière le paywall ne reçoivent jamais de code de connexion personnel. {{purl}} reste vide dans leurs e-mails et lettres.",
+        "notForStaff": "Les personnes dont les rôles permettent plus que la lecture derrière le paywall ne reçoivent jamais de code de connexion personnel. {{purlCode}} reste vide dans leurs e-mails et lettres.",
         "staffConflict": "Cette personne a un code de connexion personnel, mais un rôle qui permet plus que la lecture derrière le paywall. Le code ne lui permet plus de se connecter et sera révoqué à sa prochaine utilisation. Révoquez-le maintenant ou retirez le rôle."
       },
       "totpEnabled": "L’authentification à deux facteurs est activée pour cet utilisateur.",
@@ -3595,8 +3633,11 @@
       "uniqueSubscription": "Abonnement unique",
       "uniqueSubscriptionHelpText": "Un utilisateur ne peut souscrire qu’un seul abonnement par plan d’abonnement unique. Le renouvellement manuel par l’utilisateur n’est pas possible. Le renouvellement automatique est possible.",
       "paidUntilInfo": "Défini automatiquement dès qu’une facture est payée. L’abonnement est payé jusqu’à cette date.",
-      "firstPrintIssueFrom": "Premier numéro imprimé dès le",
-      "firstPrintIssueFromInfo": "«Abo-Start» : le premier numéro imprimé est le premier paru ce jour-là ou après. Défini lors de l’abonnement sur le site (numéro actuel : sa date de parution ; prochain : le lendemain). Vide : chaque numéro dès le début de l’abonnement."
+      "firstPrintIssue": "Premier numéro imprimé",
+      "firstPrintIssueFromDay": "Dès le {{day}} – aucun numéro saisi qui paraît à cette date",
+      "firstPrintIssueInfo": "«Abo-Start» : le numéro imprimé avec lequel l’abonnement commence. Choisi lors de l’abonnement sur le site (numéro actuel ou prochain). «Prochain numéro» désigne celui qui suit le dernier numéro saisi. Aucun choix : chaque numéro dès le début de l’abonnement.",
+      "firstPrintIssueNext": "Prochain numéro (après {{label}})",
+      "firstPrintIssueNone": "Aucun choix – chaque numéro dès le début de l’abonnement"
     },
     "userSubscriptionList": {
       "printIssuesReceived": "{{received}} / {{entitled}} numéros",
@@ -3813,8 +3854,10 @@
     "subscriptionListFilter": {
       "extendable": "Extensible",
       "legacy": "Ancien abonnement",
-      "legacyHint": "Importé et pas encore payé ici",
-      "legacyAll": "Tous"
+      "legacyHint": "Un abonnement n’est plus considéré comme « ancien » dès qu’il a été renouvelé avec succès au moins une fois après l’import.",
+      "all": "Tous",
+      "legacyOnly": "Anciens seulement",
+      "legacyNone": "Sans anciens"
     },
     "resources": {
       "teaserType": {

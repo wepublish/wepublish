@@ -36,7 +36,10 @@ vi.mock('@wepublish/tag/website', () => ({
 vi.mock('../pages/article-page', () => ({ ArticlePage: () => null }));
 vi.mock('../pages/article-list-page', () => ({ ArticleListPage: () => null }));
 vi.mock('../pages/event-list-page', () => ({ EventListPage: () => null }));
-vi.mock('../pages/tag-page', () => ({ TagPage: () => null }));
+vi.mock('../pages/tag-page', () => ({
+  DEFAULT_TAG_TAKE: 25,
+  TagPage: () => null,
+}));
 vi.mock('../pages/page-page', () => ({ loadPage: vi.fn() }));
 vi.mock('../pages/404-page', () => ({ FourOhFourPage: () => null }));
 vi.mock('../apollo', () => ({ mergeApolloCache: vi.fn() }));

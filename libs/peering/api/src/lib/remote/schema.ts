@@ -1575,6 +1575,8 @@ export type DeliveryModeAudiencePreview = {
   __typename?: 'DeliveryModeAudiencePreview';
   /** How the people split by email segment. */
   segments: Array<MailSegmentCount>;
+  /** People who asked for another channel themselves; a bulk switch leaves them alone. */
+  userChoiceCount: Scalars['Int']['output'];
   /** People in the audience. */
   userCount: Scalars['Int']['output'];
   /** People without a usable postal address; they are skipped when moving to letters. */
@@ -1593,6 +1595,8 @@ export type DeliveryModeBulkChangeModel = {
   channel: MailChannel;
   createdAt: Scalars['DateTime']['output'];
   id: Scalars['String']['output'];
+  /** People left on the channel they asked for themselves. */
+  skippedUserChoice: Scalars['Int']['output'];
   skippedWithoutAddress: Scalars['Int']['output'];
   /** People the filter matched. */
   userCount: Scalars['Int']['output'];
@@ -1601,13 +1605,17 @@ export type DeliveryModeBulkChangeModel = {
 export type DeliveryModeBulkResult = {
   __typename?: 'DeliveryModeBulkResult';
   changed: Scalars['Int']['output'];
+  /** People left on the channel they asked for themselves. */
+  skippedUserChoice: Scalars['Int']['output'];
   skippedWithoutAddress: Scalars['Int']['output'];
 };
 
-/** manual: set by an admin, final until an admin changes it. suggestion: set by confirming a suggestion, may be suggested back. */
+/** manual: set by an admin, final until an admin changes it. suggestion: set by confirming a suggestion, may be suggested back. userChoice: the person asked for this channel themselves; never suggested away and left alone by a switch of a whole audience. */
 export enum DeliveryPreferenceOrigin {
   Manual = 'manual',
-  Suggestion = 'suggestion'
+  Suggestion = 'suggestion',
+  /** The person asked for this channel themselves; never suggested away and left alone by a switch of a whole audience. */
+  UserChoice = 'userChoice'
 }
 
 export type DeliverySuggestionConfirmAllResult = {
@@ -2729,6 +2737,21 @@ export type ImportArticleOptions = {
   importContentImages?: InputMaybe<Scalars['Boolean']['input']>;
   /** Has no effect: the tags come along exactly when importAuthors is true. */
   importTags?: InputMaybe<Scalars['Boolean']['input']>;
+};
+
+export type ImportSubscriptionPeriodInput = {
+  /** What the period cost, in cents. */
+  amount: Scalars['Int']['input'];
+  /** When the period ends; must be after startsAt. */
+  endsAt: Scalars['DateTime']['input'];
+  /** Text of the period's invoice; left out: «Membership from <start> for <name>». */
+  invoiceDescription?: InputMaybe<Scalars['String']['input']>;
+  /** Whether the invoice of the period was paid. */
+  paid: Scalars['Boolean']['input'];
+  /** When a paid period was paid; its start when left out. */
+  paidAt?: InputMaybe<Scalars['DateTime']['input']>;
+  /** When the period starts. */
+  startsAt: Scalars['DateTime']['input'];
 };
 
 export type ImportedEventFilter = {
@@ -4471,7 +4494,7 @@ export type Mutation = {
   deleteGoodie: Goodie;
   /** Deletes an existing image. */
   deleteImage: Scalars['String']['output'];
-  /** Deletes an existing invoice. */
+  /** Deletes an existing invoice with its payments, billing period and items. A paid invoice is billing history and is only deleted with cascade: true, as the reset of a bulk import needs it; its subscription is then paid until the end of the last paid period left. */
   deleteInvoice: Invoice;
   /** Delete a letter layout. Refused while a mail template still prints on it. */
   deleteLetterLayout: LetterLayoutModel;
@@ -4680,7 +4703,7 @@ export type Mutation = {
   sendTestMailTemplate?: Maybe<Scalars['Boolean']['output']>;
   /** This mutation sends a login link to the email if the user exists. Method will always return email address */
   sendWebsiteLogin: Scalars['String']['output'];
-  /** Switch everyone in an audience; letters skip people without a usable address */
+  /** Switch everyone in an audience; people who asked for another channel themselves are skipped, and letters skip people without a usable address */
   setDeliveryModeForAudience: DeliveryModeBulkResult;
   /** Stores which customer of a payment provider each user is (for bexio the contact id), replacing the user's previous one of that provider; up to 500 users per call. Users that do not exist are skipped. Returns how many users were updated. */
   setPaymentProviderCustomers: Scalars['Int']['output'];
@@ -5471,7 +5494,8 @@ export type MutationCreateSessionWithWepublishLoginArgs = {
 export type MutationCreateSubscriptionArgs = {
   autoRenew: Scalars['Boolean']['input'];
   extendable: Scalars['Boolean']['input'];
-  firstPrintIssueFrom?: InputMaybe<Scalars['DateTime']['input']>;
+  firstPrintIssueAfter?: InputMaybe<Scalars['Boolean']['input']>;
+  firstPrintIssueId?: InputMaybe<Scalars['String']['input']>;
   memberPlanID: Scalars['String']['input'];
   monthlyAmount: Scalars['Float']['input'];
   paidUntil?: InputMaybe<Scalars['DateTime']['input']>;
@@ -5710,6 +5734,7 @@ export type MutationDeleteImageArgs = {
 
 
 export type MutationDeleteInvoiceArgs = {
+  cascade?: InputMaybe<Scalars['Boolean']['input']>;
   id: Scalars['String']['input'];
 };
 
@@ -5970,13 +5995,16 @@ export type MutationImportPeerArticleArgs = {
 
 export type MutationImportSubscriptionArgs = {
   autoRenew: Scalars['Boolean']['input'];
+  deactivationReason?: InputMaybe<SubscriptionDeactivationReason>;
   extendable: Scalars['Boolean']['input'];
-  firstPrintIssueFrom?: InputMaybe<Scalars['DateTime']['input']>;
+  firstPrintIssueAfter?: InputMaybe<Scalars['Boolean']['input']>;
+  firstPrintIssueId?: InputMaybe<Scalars['String']['input']>;
   memberPlanID: Scalars['String']['input'];
   monthlyAmount: Scalars['Float']['input'];
   paidUntil?: InputMaybe<Scalars['DateTime']['input']>;
   paymentMethodID: Scalars['String']['input'];
   paymentPeriodicity: PaymentPeriodicity;
+  periods?: InputMaybe<Array<ImportSubscriptionPeriodInput>>;
   properties: Array<PropertyInput>;
   skipMail?: InputMaybe<Scalars['Boolean']['input']>;
   startsAt: Scalars['DateTime']['input'];
@@ -6285,6 +6313,7 @@ export type MutationSetSubscriptionFlowActiveArgs = {
 export type MutationSetUserDeliveryModeArgs = {
   channel: MailChannel;
   reason?: InputMaybe<Scalars['String']['input']>;
+  userChoice?: InputMaybe<Scalars['Boolean']['input']>;
   userId: Scalars['String']['input'];
 };
 
@@ -6848,7 +6877,9 @@ export type MutationUpdateSettingArgs = {
 export type MutationUpdateSubscriptionArgs = {
   autoRenew?: InputMaybe<Scalars['Boolean']['input']>;
   extendable?: InputMaybe<Scalars['Boolean']['input']>;
+  firstPrintIssueAfter?: InputMaybe<Scalars['Boolean']['input']>;
   firstPrintIssueFrom?: InputMaybe<Scalars['DateTime']['input']>;
+  firstPrintIssueId?: InputMaybe<Scalars['String']['input']>;
   id: Scalars['String']['input'];
   memberPlanID?: InputMaybe<Scalars['String']['input']>;
   monthlyAmount?: InputMaybe<Scalars['Float']['input']>;
@@ -8783,8 +8814,14 @@ export type PublicSubscription = HasMemberPlan & HasPaymentMethod & HasUser & {
   extendable: Scalars['Boolean']['output'];
   /** Text or link of the member plan; only filled for staff, or for the owner while it is active. */
   externalReward?: Maybe<Scalars['String']['output']>;
-  /** «Abo-Start»: the first printed issue is the first one shipped on or after this day. */
+  /** The printed issue the subscription starts with; null without a chosen «Abo-Start» or without print issues. */
+  firstPrintIssue?: Maybe<SubscriptionFirstPrintIssue>;
+  /** The subscription starts with the issue shipped after firstPrintIssueId: the reader chose the upcoming issue before it was created. */
+  firstPrintIssueAfter?: Maybe<Scalars['Boolean']['output']>;
+  /** The day the printed issues of the subscription count from: the ship day of its first issue (see firstPrintIssue). While no issue ships on or after a start day that was set ahead, firstPrintIssue is empty and this is that day. */
   firstPrintIssueFrom?: Maybe<Scalars['DateTime']['output']>;
+  /** «Abo-Start»: the printed issue the subscription starts with, or with firstPrintIssueAfter the one it follows. */
+  firstPrintIssueId?: Maybe<Scalars['String']['output']>;
   goodie?: Maybe<Goodie>;
   id: Scalars['String']['output'];
   /** When the subscription was imported from another system. Null for a subscription created here. */
@@ -9023,6 +9060,8 @@ export type Query = {
   letterProviderSetting: SettingLetterProvider;
   /** Returns all letter provider settings. */
   letterProviderSettings: Array<SettingLetterProvider>;
+  /** Whether personal login codes are on for this medium: it has the feature and switched them on in its settings. */
+  loginCodeEnabled: Scalars['Boolean']['output'];
   /** Paginated list of sent mails */
   mailLogs: PaginatedMailLog;
   /** Returns a single mail provider setting by id. */
@@ -11366,6 +11405,15 @@ export type SubscriptionFilter = {
   userIDs?: InputMaybe<Array<Scalars['String']['input']>>;
 };
 
+/** The printed issue a subscription starts with («Abo-Start»). */
+export type SubscriptionFirstPrintIssue = {
+  __typename?: 'SubscriptionFirstPrintIssue';
+  /** While that issue does not exist yet: the issue the subscription starts after. */
+  after?: Maybe<PublicPrintIssue>;
+  /** The first issue; null while the reader chose the upcoming issue and staff have not created it. */
+  issue?: Maybe<PublicPrintIssue>;
+};
+
 /** What a list of flows is narrowed by. Each given field narrows the count of every flow to the subscriptions with one of its values. */
 export type SubscriptionFlowCountFilter = {
   autoRenewal?: InputMaybe<Array<Scalars['Boolean']['input']>>;
@@ -12129,7 +12177,6 @@ export type UserFilter = {
 export type UserLoginCodeIssue = {
   __typename?: 'UserLoginCodeIssue';
   code: Scalars['String']['output'];
-  purl: Scalars['String']['output'];
   status: UserLoginCodeStatus;
 };
 

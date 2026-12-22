@@ -149,12 +149,18 @@ export class DeliveryModeResolver {
     @CurrentUser() session: AuthSession,
     @Args('userId') userId: string,
     @Args('channel', { type: () => MailChannel }) channel: MailChannel,
-    @Args('reason', { nullable: true }) reason?: string
+    @Args('reason', { nullable: true }) reason?: string,
+    @Args('userChoice', {
+      type: () => Boolean,
+      nullable: true,
+      description: `Whether the person asked for this channel themselves; such a channel is never suggested away and a bulk switch leaves it alone`,
+    })
+    userChoice?: boolean | null
   ) {
     const actor = actorOf(session);
 
     await this.preferences.set(userId, channel, {
-      origin: 'manual',
+      origin: userChoice ? 'userChoice' : 'manual',
       reason,
       changedByUserId: actor.userId,
       changedByApiTokenId: actor.apiTokenId,
@@ -205,7 +211,7 @@ export class DeliveryModeResolver {
 
   @Permissions(CanManageUserDeliveryMode)
   @Mutation(() => DeliveryModeBulkResult, {
-    description: `Switch everyone in an audience; letters skip people without a usable address`,
+    description: `Switch everyone in an audience; people who asked for another channel themselves are skipped, and letters skip people without a usable address`,
   })
   setDeliveryModeForAudience(
     @CurrentUser() session: AuthSession,

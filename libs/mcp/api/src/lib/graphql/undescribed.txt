@@ -373,15 +373,6 @@ ImageTransformation.sharpen
 ImageTransformation.width
 ImportArticleOptions.importAuthors
 ImportArticleOptions.importContentImages
-ImportedEventFilter.from
-ImportedEventFilter.location
-ImportedEventFilter.name
-ImportedEventFilter.providers
-ImportedEventFilter.to
-ImportedEventSort.CREATED_AT
-ImportedEventSort.ENDS_AT
-ImportedEventSort.MODIFIED_AT
-ImportedEventSort.STARTS_AT
 InstagramPostBlockInput.disabled
 InstagramPostBlockInput.postID
 InvoiceFilter.discountCodeId
@@ -800,8 +791,6 @@ Mutation.exportPrintIssueRun(id:)
 Mutation.extendUserSubscription(failureURL:)
 Mutation.extendUserSubscription(subscriptionId:)
 Mutation.extendUserSubscription(successURL:)
-Mutation.importEvent(id:)
-Mutation.importEvent(source:)
 Mutation.importPeerArticle(articleId:)
 Mutation.importPeerArticle(options:)
 Mutation.importPeerArticle(peerId:)
@@ -1270,12 +1259,6 @@ Query.images(filter:)
 Query.images(order:)
 Query.images(skip:)
 Query.images(sort:)
-Query.importedEvent(filter:)
-Query.importedEvents(filter:)
-Query.importedEvents(order:)
-Query.importedEvents(skip:)
-Query.importedEvents(sort:)
-Query.importedEvents(take:)
 Query.invoice(id:)
 Query.invoicePaymentMail(invoiceId:)
 Query.invoices(filter:)
@@ -1489,8 +1472,6 @@ SettingName.SESSION_TTL_DAYS
 SettingName.SHOW_PENDING_WHEN_NOT_PUBLISHED
 SettingName.SUBSCRIPTION_EXTEND_WINDOW_DAYS
 SettingName.SUBSCRIPTION_UPGRADE_BILLS_FULL_DIFFERENCE
-SingleEventFilter.id
-SingleEventFilter.source
 SortOrder.Ascending
 SortOrder.Descending
 SoundCloudTrackBlockInput.disabled
@@ -1660,9 +1641,6 @@ WebsiteAnalyticsInput.googleTagManager
 WebsiteAnalyticsInput.piwik
 WebsiteAnalyticsInput.plausible
 WebsiteAnalyticsInput.umami
-WebsiteRemoteFontInput.name
-WebsiteRemoteFontInput.style
-WebsiteRemoteFontInput.weight
 Weekday.Friday
 Weekday.Monday
 Weekday.Saturday

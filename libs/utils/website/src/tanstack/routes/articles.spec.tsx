@@ -8,6 +8,7 @@ vi.mock('../pages/article-page', () => ({
   ArticlePage: () => null,
 }));
 vi.mock('../pages/tag-page', () => ({
+  DEFAULT_TAG_TAKE: 25,
   loadTag: (...args: unknown[]) => loadTag(...args),
   TagPage: () => null,
 }));
@@ -57,6 +58,23 @@ describe('tag loader', () => {
       deps,
     } as never);
 
-    expect(loadTag).toHaveBeenCalledWith({ data: { tag: 'wohnen', page: 2 } });
+    expect(loadTag).toHaveBeenCalledWith({
+      data: { tag: 'wohnen', page: 2, take: 25 },
+    });
+  });
+
+  it('loads the page size the tenant asks for', async () => {
+    loadTag.mockResolvedValue({ apollo: undefined, found: true });
+    const route = tagRoute({ take: 50 });
+
+    await route.loader({
+      context: context(),
+      params: { tag: 'wohnen' },
+      deps: route.loaderDeps({ search: {} }),
+    } as never);
+
+    expect(loadTag).toHaveBeenCalledWith({
+      data: { tag: 'wohnen', page: undefined, take: 50 },
+    });
   });
 });

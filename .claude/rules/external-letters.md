@@ -25,7 +25,12 @@ Renders letters to pdf. One `settings.pdfrenderer` row; editors switch by its
 Automated subscription mails can reach a user as a printed letter. The pieces:
 
 - `UserDeliveryPreference` (`user_delivery_preferences`): per user `channel`
-  mail|letter, `origin` manual|suggestion, reason, who/when. No row = mail.
+  mail|letter, `origin` manual|suggestion|userChoice, reason, who/when. No row
+  = mail. `userChoice` is the person's own wish (`setUserDeliveryMode(userChoice:
+  true)`, the user page dialog asks whose decision it is): final like `manual`,
+  and a switch of a whole audience leaves it alone. `set()` checks the postal
+  address only on a real switch to letters, so the wish of someone already on
+  letters can still be noted or taken back.
   Service `libs/membership/api/src/lib/delivery-mode/`, permission
   `CanManageUserDeliveryMode`, resolver gated by both letter features.
 - A template is written per channel: `MailTemplate` is the group,
@@ -110,7 +115,8 @@ Automated subscription mails can reach a user as a printed letter. The pieces:
   (after email quality) rebuilds `user_delivery_suggestions` — dead or
   placeholder address with a usable postal address → `toLetter`;
   suggestion-made letter users that became `active` → `toMail`; manual
-  decisions are never suggested again, in either direction. A suggestion is
+  decisions and a person's own wish (`userChoice`) are never suggested again,
+  in either direction. A suggestion is
   answered with `confirmDeliverySuggestion` (re-validated; a stale one is
   dropped and refused) or `keepDeliverySuggestion`, which stores the user's
   current channel as a manual decision with reason `kept` — that is what makes
@@ -137,7 +143,11 @@ Automated subscription mails can reach a user as a printed letter. The pieces:
 - Every audience switch is recorded in `DeliveryModeBulkChange`
   (`user_delivery_bulk_changes`: channel, the `MailAudienceInput` as JSON,
   counts, who, when; query `deliveryModeBulkChanges(channel?)`), because the
-  preference rows only keep their last change. The history view lists them
+  preference rows only keep their last change. `setForAudience` never touches
+  a `userChoice` row: a wish for another channel is skipped and counted in
+  `skippedUserChoice`, a wish for the target channel is left as it is. The
+  preview's `userChoiceCount` and `withoutAddressCount` are disjoint (a wish
+  counts first, as in the switch), because the wizard adds them up. The history view lists them
   with the filter read back as phrases (`describeAudience`, names through
   `useAudienceLookups`, shared with the wizard's review step).
 - `MailAudienceInput.mailHistory` filters any base by the mail log:
@@ -264,7 +274,7 @@ any. A document still attached
 cannot be deleted. Rendered files are cached by content hash (20 files and
 50 MB per cache and API instance), so a document without per-recipient
 placeholders is converted once per send job, not once per recipient; one with
-them (`{{purl}}`, a name) costs a LibreOffice conversion per recipient (a send
+them (`{{purlCode}}`, a name) costs a LibreOffice conversion per recipient (a send
 job converts one after the other, ~1–3 s each), so a large send keeps
 LibreOffice busy for hours; Chromium (html letters) has its own queue
 (`--chromium-max-queue-size` vs. `--libreoffice-max-queue-size`). Run
@@ -275,7 +285,8 @@ stripping is only defence in depth.
 ### The address block
 
 `toLetterAddress` (`libs/letter/api/src/lib/letter-recipient.ts`) reads a
-user's two address lines: the first is the street, the second
+user's two address lines (with `readAddressLines` from
+`libs/template/api/src/lib/postal-address.ts`): the first is the street, the second
 (`streetAddress2`, the editor's «Zusatz») is the `addition` printed between
 name and street — for every reader, with or without a company. A line that is
 a P.O. box or ends in one after a comma («Redaktion, Postfach 334») gives its
@@ -295,6 +306,18 @@ six lines, Pingen's limit: the P.O. box goes first when there is a street,
 then the addition. Six lines print at 10pt so they fit the 25.5mm window;
 `MailLog.addressSnapshot` goes through the same function, so the mail log
 shows what was printed.
+
+**Address placeholders.** The same reader feeds the template placeholders
+`{{user_address_street}}`, `_addition`, `_pobox`, `_zipCity` and `_block`
+(`deriveAddressFields`, called from `deriveComputedFields`), next to the
+stored fields (`{{user_address_city}}` …). They work in mails, letters and
+Word attachments. `user_address_block` is derived with `\n`: an html body
+gets `<br>` (`withHtmlLineBreaks`, in `composeMail` and `composeLetter`), a
+subject `, ` (`withoutLineBreaks`), text parts and Word take it as it is. A
+sender that hands `MailController` a user without the `address` key has it
+looked up (`recipientWithAddress`); `address: null` means «has none» and is
+not looked up again. A new placeholder must also go into the editor's
+hand-kept list (`mail-placeholders.ts`) and the three locale files.
 
 ### Letter layouts (Briefpapier)
 

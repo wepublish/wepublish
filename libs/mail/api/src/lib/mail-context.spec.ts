@@ -1,7 +1,12 @@
 import { PrismaClient, User } from '@prisma/client';
 import { MailContext } from './mail-context';
 import { mailLogType } from './mail.controller';
-import { EMPTY_PURL_DATA, SAMPLE_JWT, SAMPLE_PURL_DATA } from './mail-data';
+import {
+  EMPTY_PURL_DATA,
+  PurlData,
+  SAMPLE_JWT,
+  SAMPLE_PURL_DATA,
+} from './mail-data';
 import {
   MailAttachment,
   MailAttachmentError,
@@ -99,7 +104,10 @@ describe('MailContext', () => {
         kv: {} as any,
         jwtGenerator: async userId => `jwt-for-${userId}`,
         // What the login code service hands out while the medium has them off.
-        purlProvider: { purlFor: async () => EMPTY_PURL_DATA },
+        purlProvider: {
+          purlFor: async () => EMPTY_PURL_DATA,
+          samplePurl: async () => EMPTY_PURL_DATA,
+        },
       });
 
       const data = await context.buildMailData({
@@ -109,7 +117,6 @@ describe('MailContext', () => {
       });
 
       expect(data.jwt).toBe('jwt-for-user-1');
-      expect(data.purl).toBe('');
       expect(data.purlCode).toBe('');
     });
 
@@ -120,7 +127,7 @@ describe('MailContext', () => {
         mailProvider: {} as any,
         kv: {} as any,
         jwtGenerator: async () => '',
-        purlProvider: { purlFor },
+        purlProvider: { purlFor, samplePurl: vi.fn() },
       });
 
       const data = await context.buildMailData({
@@ -131,7 +138,6 @@ describe('MailContext', () => {
       });
 
       expect(purlFor).not.toHaveBeenCalled();
-      expect(data.purl).toBe('');
       expect(data.purlCode).toBe('');
       expect(data.purlQr).toBe('');
     });
@@ -146,7 +152,10 @@ describe('MailContext', () => {
           mailProvider: {} as any,
           kv: {} as any,
           jwtGenerator,
-          purlProvider: { purlFor: async () => EMPTY_PURL_DATA },
+          purlProvider: {
+            purlFor: async () => EMPTY_PURL_DATA,
+            samplePurl: async () => EMPTY_PURL_DATA,
+          },
         }),
       };
     };
@@ -191,6 +200,47 @@ describe('MailContext', () => {
       });
 
       expect(data.jwt).toBe(jwt);
+    });
+
+    describe('for a preview', () => {
+      const tenantSample: PurlData = {
+        purlCode: 'ABCDE-FGHJK',
+        purlQr: '<svg/>',
+      };
+
+      it("shows the provider's sample code, and issues no code", async () => {
+        const purlFor = vi.fn();
+        const context = new MailContext({
+          prisma: {} as PrismaClient,
+          mailProvider: {} as any,
+          kv: {} as any,
+          jwtGenerator: async () => '',
+          purlProvider: { purlFor, samplePurl: async () => tenantSample },
+        });
+
+        const data = await context.buildMailData({
+          recipient: { id: 'user-1' },
+          optionalData: {},
+          mode: 'preview',
+        });
+
+        expect(data).toMatchObject(tenantSample);
+        expect(data).not.toHaveProperty('purl');
+        expect(await context.samplePurlData()).toEqual(tenantSample);
+        expect(purlFor).not.toHaveBeenCalled();
+      });
+
+      it('falls back to a neutral sample where nothing provides login codes', async () => {
+        const context = createContext({});
+
+        const data = await context.buildMailData({
+          recipient: { id: 'user-1' },
+          optionalData: {},
+          mode: 'preview',
+        });
+
+        expect(data).toMatchObject(SAMPLE_PURL_DATA);
+      });
     });
   });
 
@@ -502,6 +552,7 @@ describe('MailContext.sendComposedMail', () => {
         findMany: vi.fn(async () => []),
       },
       mailLog: { create: vi.fn(async () => ({})) },
+      userAddress: { findUnique: vi.fn(async () => null) },
     };
     const context = new MailContext({
       prisma: prisma as unknown as PrismaClient,
@@ -586,7 +637,7 @@ describe('MailContext.sendComposedMail', () => {
 
   it('sends the real login code in a subject but logs a sample', async () => {
     const { context, sendMail } = setup({
-      subject: 'Code {{purlCode}} {{purl}}',
+      subject: 'Code {{purlCode}}',
       htmlContent: '<p>{{purlCode}}</p>',
       textContent: null,
     });
@@ -596,17 +647,16 @@ describe('MailContext.sendComposedMail', () => {
         ...props,
         data: {
           ...props.data,
-          purl: 'https://site.example/code/REAL-CODE',
           purlCode: 'REAL-CODE',
           purlQr: '<svg/>',
         },
       })
     ).resolves.toMatchObject({
-      subject: `Code ${SAMPLE_PURL_DATA.purlCode} ${SAMPLE_PURL_DATA.purl}`,
+      subject: `Code ${SAMPLE_PURL_DATA.purlCode}`,
     });
     expect(sendMail).toHaveBeenCalledWith(
       expect.objectContaining({
-        subject: 'Code REAL-CODE https://site.example/code/REAL-CODE',
+        subject: 'Code REAL-CODE',
       })
     );
   });

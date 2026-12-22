@@ -31,6 +31,7 @@ import {
   EMPTY_PURL_DATA,
   MailData,
   PurlProvider,
+  PurlData,
   SAMPLE_JWT,
   SAMPLE_PURL_DATA,
   sanitizeRecipient,
@@ -209,6 +210,11 @@ export class MailContext implements MailContextInterface {
     this.sendRetryDelaysMs = props.sendRetryDelaysMs ?? SEND_RETRY_DELAYS_MS;
   }
 
+  /** The login code and QR code a preview or a test mail shows. */
+  async samplePurlData(): Promise<PurlData> {
+    return this.purlProvider?.samplePurl() ?? SAMPLE_PURL_DATA;
+  }
+
   async buildMailData({
     recipient,
     optionalData,
@@ -223,9 +229,11 @@ export class MailContext implements MailContextInterface {
     };
 
     let jwt = SAMPLE_JWT;
-    let purl = SAMPLE_PURL_DATA;
+    let purl: PurlData;
 
-    if (mode === 'send') {
+    if (mode === 'preview') {
+      purl = await this.samplePurlData();
+    } else {
       jwt = jwtOverride ?? (mintJwt ? await this.jwtGenerator(user.id) : '');
 
       if (!mintPurl) {
@@ -234,7 +242,7 @@ export class MailContext implements MailContextInterface {
         purl = await this.purlProvider.purlFor(user.id, purlOrigin);
       } else {
         this.logger.warn(
-          'No PurlProvider configured; {{purl}} placeholders render empty.'
+          'No PurlProvider configured; login code placeholders render empty.'
         );
         purl = EMPTY_PURL_DATA;
       }

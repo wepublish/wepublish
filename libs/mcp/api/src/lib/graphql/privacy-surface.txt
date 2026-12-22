@@ -623,6 +623,7 @@ DeliveryChannelUserModel.emailSegment
 DeliveryChannelUserModel.origin
 DeliveryChannelUserModel.user
 DeliveryModeAudiencePreview.segments
+DeliveryModeAudiencePreview.userChoiceCount
 DeliveryModeAudiencePreview.userCount
 DeliveryModeAudiencePreview.withoutAddressCount
 DeliveryModeBulkChangeModel.audience
@@ -632,9 +633,11 @@ DeliveryModeBulkChangeModel.changedByApiToken
 DeliveryModeBulkChangeModel.channel
 DeliveryModeBulkChangeModel.createdAt
 DeliveryModeBulkChangeModel.id
+DeliveryModeBulkChangeModel.skippedUserChoice
 DeliveryModeBulkChangeModel.skippedWithoutAddress
 DeliveryModeBulkChangeModel.userCount
 DeliveryModeBulkResult.changed
+DeliveryModeBulkResult.skippedUserChoice
 DeliveryModeBulkResult.skippedWithoutAddress
 DeliverySuggestionConfirmAllResult.confirmed
 DeliverySuggestionConfirmAllResult.skipped
@@ -1083,6 +1086,11 @@ ImageTransformation.width
 ImportArticleOptions.importAuthors
 ImportArticleOptions.importContentImages
 ImportArticleOptions.importTags
+ImportSubscriptionPeriodInput.amount
+ImportSubscriptionPeriodInput.endsAt
+ImportSubscriptionPeriodInput.paid
+ImportSubscriptionPeriodInput.paidAt
+ImportSubscriptionPeriodInput.startsAt
 ImportedEventFilter.from
 ImportedEventFilter.location
 ImportedEventFilter.name
@@ -1752,7 +1760,8 @@ Mutation.createSavedAudienceFilter(input:)
 Mutation.createSubscription
 Mutation.createSubscription(autoRenew:)
 Mutation.createSubscription(extendable:)
-Mutation.createSubscription(firstPrintIssueFrom:)
+Mutation.createSubscription(firstPrintIssueAfter:)
+Mutation.createSubscription(firstPrintIssueId:)
 Mutation.createSubscription(memberPlanID:)
 Mutation.createSubscription(monthlyAmount:)
 Mutation.createSubscription(paidUntil:)
@@ -1856,6 +1865,7 @@ Mutation.deleteGoodie(id:)
 Mutation.deleteImage
 Mutation.deleteImage(id:)
 Mutation.deleteInvoice
+Mutation.deleteInvoice(cascade:)
 Mutation.deleteInvoice(id:)
 Mutation.deleteLetterLayout
 Mutation.deleteLetterLayout(id:)
@@ -1946,13 +1956,16 @@ Mutation.importPeerArticle(options:)
 Mutation.importPeerArticle(peerId:)
 Mutation.importSubscription
 Mutation.importSubscription(autoRenew:)
+Mutation.importSubscription(deactivationReason:)
 Mutation.importSubscription(extendable:)
-Mutation.importSubscription(firstPrintIssueFrom:)
+Mutation.importSubscription(firstPrintIssueAfter:)
+Mutation.importSubscription(firstPrintIssueId:)
 Mutation.importSubscription(memberPlanID:)
 Mutation.importSubscription(monthlyAmount:)
 Mutation.importSubscription(paidUntil:)
 Mutation.importSubscription(paymentMethodID:)
 Mutation.importSubscription(paymentPeriodicity:)
+Mutation.importSubscription(periods:)
 Mutation.importSubscription(properties:)
 Mutation.importSubscription(skipMail:)
 Mutation.importSubscription(startsAt:)
@@ -2082,6 +2095,7 @@ Mutation.setSubscriptionFlowActive(id:)
 Mutation.setUserDeliveryMode
 Mutation.setUserDeliveryMode(channel:)
 Mutation.setUserDeliveryMode(reason:)
+Mutation.setUserDeliveryMode(userChoice:)
 Mutation.setUserDeliveryMode(userId:)
 Mutation.syncMailLogStates
 Mutation.syncMailLogStates(limit:)
@@ -2374,7 +2388,9 @@ Mutation.updateSetting(value:)
 Mutation.updateSubscription
 Mutation.updateSubscription(autoRenew:)
 Mutation.updateSubscription(extendable:)
+Mutation.updateSubscription(firstPrintIssueAfter:)
 Mutation.updateSubscription(firstPrintIssueFrom:)
+Mutation.updateSubscription(firstPrintIssueId:)
 Mutation.updateSubscription(id:)
 Mutation.updateSubscription(memberPlanID:)
 Mutation.updateSubscription(monthlyAmount:)
@@ -3124,7 +3140,10 @@ PublicSubscription.currency
 PublicSubscription.deactivation
 PublicSubscription.extendable
 PublicSubscription.externalReward
+PublicSubscription.firstPrintIssue
+PublicSubscription.firstPrintIssueAfter
 PublicSubscription.firstPrintIssueFrom
+PublicSubscription.firstPrintIssueId
 PublicSubscription.goodie
 PublicSubscription.id
 PublicSubscription.importedAt
@@ -3377,6 +3396,7 @@ Query.letterChannelAvailable
 Query.letterLayout
 Query.letterLayout(id:)
 Query.letterLayouts
+Query.loginCodeEnabled
 Query.mailLogs
 Query.mailLogs(filter:)
 Query.mailLogs(skip:)
@@ -3909,6 +3929,8 @@ SubscriptionFilter.subscriptionIDs
 SubscriptionFilter.userHasAddress
 SubscriptionFilter.userID
 SubscriptionFilter.userIDs
+SubscriptionFirstPrintIssue.after
+SubscriptionFirstPrintIssue.issue
 SubscriptionFlowCountFilter.autoRenewal
 SubscriptionFlowCountFilter.memberPlanIds
 SubscriptionFlowCountFilter.paymentMethodIds

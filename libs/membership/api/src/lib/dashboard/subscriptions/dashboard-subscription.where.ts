@@ -103,7 +103,7 @@ export const activeWhere = (
   memberPlanIds: string[]
 ): Prisma.SubscriptionWhereInput => ({
   paidUntil: { gte: endOfDay(day) },
-  createdAt: { lte: endOfDay(day) },
+  startsAt: { lte: endOfDay(day) },
   ...memberPlanWhere(memberPlanIds),
 });
 

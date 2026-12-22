@@ -144,12 +144,19 @@ export class PublicSubscription
   @Field()
   startsAt!: Date;
 
-  @Field(() => Date, {
+  @Field(() => String, {
     nullable: true,
     description:
-      '«Abo-Start»: the first printed issue is the first one shipped on or after this day.',
+      '«Abo-Start»: the printed issue the subscription starts with, or with firstPrintIssueAfter the one it follows.',
   })
-  firstPrintIssueFrom?: Date | null;
+  firstPrintIssueId?: string | null;
+
+  @Field(() => Boolean, {
+    nullable: true,
+    description:
+      'The subscription starts with the issue shipped after firstPrintIssueId: the reader chose the upcoming issue before it was created.',
+  })
+  firstPrintIssueAfter?: boolean | null;
 
   @Field(() => Date, {
     nullable: true,
@@ -235,7 +242,8 @@ export class CreatePublicSubscriptionInput extends PickType(
     'monthlyAmount',
     'autoRenew',
     'startsAt',
-    'firstPrintIssueFrom',
+    'firstPrintIssueId',
+    'firstPrintIssueAfter',
     'paidUntil',
     'extendable',
     // Bugged, seems like PickType ignores `implements` meta
@@ -266,12 +274,58 @@ export class CreatePublicSubscriptionInput extends PickType(
   skipMail?: boolean;
 }
 
+@InputType()
+export class ImportSubscriptionPeriodInput {
+  @Field({ description: 'When the period starts.' })
+  startsAt!: Date;
+
+  @Field({
+    description: 'When the period ends; must be after startsAt.',
+  })
+  endsAt!: Date;
+
+  @Field(() => Int, { description: 'What the period cost, in cents.' })
+  amount!: number;
+
+  @Field(() => Boolean, {
+    description: 'Whether the invoice of the period was paid.',
+  })
+  paid!: boolean;
+
+  @Field({
+    nullable: true,
+    description: 'When a paid period was paid; its start when left out.',
+  })
+  paidAt?: Date;
+
+  @Field({
+    nullable: true,
+    description:
+      "Text of the period's invoice; left out: «Membership from <start> for <name>».",
+  })
+  invoiceDescription?: string;
+}
+
 @ArgsType()
 export class ImportPublicSubscriptionInput extends OmitType(
   CreatePublicSubscriptionInput,
   [] as const,
   ArgsType
-) {}
+) {
+  @Field(() => [ImportSubscriptionPeriodInput], {
+    nullable: true,
+    description:
+      'The billing history of the other system: one invoice and one period per entry, in place of the single one made up from startsAt and paidUntil. Without a paidUntil the subscription is paid until the end of the last paid entry. An unpaid entry that is over is imported as a cancelled invoice; only a running or coming one stays open.',
+  })
+  periods?: ImportSubscriptionPeriodInput[];
+
+  @Field(() => SubscriptionDeactivationReason, {
+    nullable: true,
+    description:
+      'Imports the subscription as ended, without a mail and without asking the payment provider: at paidUntil when that is still ahead, else now.',
+  })
+  deactivationReason?: SubscriptionDeactivationReason;
+}
 
 @ArgsType()
 export class UpdatePublicSubscriptionInput extends PartialType(
@@ -280,6 +334,15 @@ export class UpdatePublicSubscriptionInput extends PartialType(
 ) {
   @Field()
   id!: string;
+
+  @Field(() => Date, {
+    nullable: true,
+    deprecationReason:
+      'Ignored. Use firstPrintIssueId: the subscription stores the issue, no longer a day.',
+    description:
+      '«Abo-Start» as a day. Still accepted, so an editor opened before a release can save, and no longer stored.',
+  })
+  firstPrintIssueFrom?: Date | null;
 }
 
 @ArgsType()

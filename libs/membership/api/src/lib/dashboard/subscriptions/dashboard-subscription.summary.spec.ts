@@ -35,6 +35,7 @@ const subscription = (
   id,
   memberPlanID,
   createdAt: new Date(createdAt),
+  startsAt: new Date(createdAt),
   paidUntil: paidUntil ? new Date(paidUntil) : null,
   autoRenew,
   replacesSubscriptionID: replaces,

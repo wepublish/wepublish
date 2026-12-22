@@ -299,6 +299,7 @@ export const PERSONAL_FIELDS: ReadonlySet<string> = new Set([
   'Invoice.description',
   'Invoice.mail',
   'InvoiceItem.description',
+  'ImportSubscriptionPeriodInput.invoiceDescription',
   'PrintIssue.note',
 
   'Comment.guestUserImage',

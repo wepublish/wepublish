@@ -171,6 +171,18 @@ describe('composeLetter', () => {
     expect(composeLetter(base)).toContain('<p>Hallo Jane</p>');
   });
 
+  it('breaks the lines of an address block written into the text', () => {
+    expect(
+      composeLetter({
+        ...base,
+        template: { htmlContent: '<p>{{user_address_block}}</p>' },
+        data: {
+          user: { name: 'Doe', address: { zipCode: '8000', city: 'Zürich' } },
+        },
+      })
+    ).toContain('<p>Doe<br>8000 Zürich</p>');
+  });
+
   it('puts the address window on the left by default', () => {
     expect(composeLetter(base)).toContain('left: 22mm');
   });

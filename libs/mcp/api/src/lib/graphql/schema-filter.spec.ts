@@ -59,6 +59,7 @@ const errorsOf = (schema: GraphQLSchema, source: string) =>
 
 // Fields whose names look like a credential but are not one. Each needs a reason.
 const NOT_SECRETS: Record<string, string> = {
+  'Query.loginCodeEnabled': 'a yes or no the login page asks, no code',
   'Query.apiTokens': 'key metadata, the secret is never returned',
   'ExternalApp.apiToken': 'key metadata, never the secret',
   'ExternalApp.apiTokenId': 'an id',
@@ -491,7 +492,7 @@ describe('filterSchema', () => {
     'mutation { generateTotpSetup { secret } }',
     'mutation { updatePeer(id: "1", token: "x") { id } }',
     'mutation { impersonateUser(userId: "1", reason: "x") { token } }',
-    'mutation { reissueUserLoginCode(userId: "1") { code purl } }',
+    'mutation { reissueUserLoginCode(userId: "1") { code } }',
     'mutation { reissueUserLoginCode(userId: "1") { status { id } } }',
     'mutation { createCollabTicket(room: "article:1") }',
     'mutation { sendWebsiteLogin(email: "a@example.com") }',

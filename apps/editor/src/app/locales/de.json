@@ -1854,6 +1854,7 @@
         "giftCodeRedemption": "Geschenkcode eingelöst"
       },
       "placeholderGroups": {
+        "address": "Adresse",
         "user": "Benutzer",
         "person": "Person",
         "general": "Allgemein"
@@ -1865,12 +1866,24 @@
         "user_email": "E-Mail",
         "user_flair": "Flair",
         "user_birthday": "Geburtstag",
+        "user_address_block": "Adressblock",
+        "user_address_company": "Firma",
+        "user_address_addition": "Adresszusatz",
+        "user_address_street": "Strasse und Nummer",
+        "user_address_pobox": "Postfach",
+        "user_address_zipCity": "PLZ und Ort",
+        "user_address_zipCode": "PLZ",
+        "user_address_city": "Ort",
+        "user_address_country": "Land",
+        "user_address_streetAddress": "Adresszeile 1",
+        "user_address_streetAddressNumber": "Adresszeile 1: Nummer",
+        "user_address_streetAddress2": "Adresszeile 2",
+        "user_address_streetAddress2Number": "Adresszeile 2: Nummer",
         "user_id": "Benutzer-ID",
         "user_active": "Aktiv",
         "user_lastLogin": "Letzter Login",
         "user_createdAt": "Konto erstellt am",
         "jwt": "Login-Token (JWT)",
-        "purl": "Persönlicher Login-Link",
         "purlCode": "Persönlicher Login-Code",
         "purlQr": "Persönlicher Login-QR-Code",
         "currentDate": "Aktuelles Datum",
@@ -2112,7 +2125,8 @@
       },
       "origin": {
         "manual": "Von Hand",
-        "suggestion": "Nach Vorschlag"
+        "suggestion": "Nach Vorschlag",
+        "userChoice": "User wünscht"
       },
       "reason": {
         "emailQuality_dead": "E-Mail-Adresse nicht erreichbar",
@@ -2173,7 +2187,8 @@
           "changed": "Umgestellt",
           "skipped": "Übersprungen",
           "filter": "Benutzergruppe",
-          "unknownUser": "Unbekannt"
+          "unknownUser": "Unbekannt",
+          "skippedUserChoice": "davon {{count}} mit eigenem Wunsch"
         }
       }
     },
@@ -2263,7 +2278,9 @@
         "showHistory": "Im Verlauf anzeigen",
         "again": "Neue Umstellung",
         "unreachableEmail": "{{count}} User mit nicht erreichbarer E-Mail-Adresse (Platzhalter oder unzustellbar) werden trotzdem umgestellt – Mitteilungen per E-Mail kommen dort nicht an.",
-        "filterTitle": "Benutzergruppe filtern"
+        "filterTitle": "Benutzergruppe filtern",
+        "userChoice": "{{count}} User mit eigenem Wunsch für einen anderen Zustellkanal werden nicht umgestellt.",
+        "userChoiceSkipped": "{{count}} User mit eigenem Wunsch für einen anderen Zustellkanal wurden nicht umgestellt."
       },
       "history": {
         "allChannels": "Alle"
@@ -2272,11 +2289,30 @@
         "switched": "Zustellkanal auf {{channel}} umgestellt.",
         "suggestion": "Vorschlag: {{move}}",
         "channelLabel": "Zustellkanal für automatische Mitteilungen:",
-        "emailUnreachable": "E-Mail-Adresse nicht erreichbar ({{segment}}) – Mitteilungen per E-Mail kommen nicht an."
+        "emailUnreachable": "E-Mail-Adresse nicht erreichbar ({{segment}}) – Mitteilungen per E-Mail kommen nicht an.",
+        "basis": {
+          "userChoice": "User wünscht: {{channel}}",
+          "record": "Präferenz einstellen",
+          "active": "Präferenz aktiviert: {{details}}"
+        },
+        "basisSaved": "Grundlage des Zustellkanals gespeichert."
       },
       "flows": {
         "letterHint": "Mitteilungen, bei denen «Brief» angewählt ist, erreichen User mit Zustellkanal Brief in gedruckter Form; alle anderen gehen per E-Mail.",
         "manage": "Zustellkanäle verwalten"
+      },
+      "change": {
+        "title": "Zustellkanal auf {{channel}} umstellen?",
+        "basisTitle": "Zustellkanal {{channel}}: Grundlage ändern",
+        "basis": {
+          "userChoice": "User wünscht: {{channel}}",
+          "manual": "Keine Präferenz bekannt"
+        },
+        "userChoiceHint": "Ein Wunsch des Users bleibt bestehen: Der User wird nicht automatisch zum Wechsel vorgeschlagen und bei Umstellungen nach Benutzergruppe wird er übersprungen.",
+        "overridesUserChoice": "User wünscht: {{channel}}. Nur umstellen, wenn der User es so will.",
+        "note": "Notiz (optional)",
+        "confirm": "Umstellen",
+        "save": "Speichern"
       }
     },
     "navbar": {
@@ -3080,8 +3116,8 @@
         "guestCommenting": "Erlaube Gastbesuchern (nicht eingeloggt), Kommentare zu schreiben und zu veröffentlichen.",
         "guestCommentRating": "Erlaube (nicht eingeloggten) Gastbesuchern, die Kommentare anderer Personen zu bewerten.",
         "guestPollVote": "Erlaube Gastbesuchern (nicht eingeloggt), an Umfragen teilzunehmen.",
-        "loginCodeEnabled": "Erlaubt das Anmelden mit persönlichen Login-Codes aus E-Mails und Briefen ({{purl}}, {{purlCode}}, {{purlQr}}). Ausgeschaltet bleiben diese Platzhalter leer, es werden keine Codes ausgestellt und die Login-Seite bietet die Anmeldung mit Code nicht an. Login-Links per E-Mail ({{jwt}}) sind davon nicht betroffen und funktionieren immer.",
-        "loginCodeMaxUses": "Wie oft ein persönlicher Login-Code (z. B. aus einem Brief, {{purl}}) verwendet werden darf, bevor er erlischt. Standard: 5.",
+        "loginCodeEnabled": "Erlaubt das Anmelden mit persönlichen Login-Codes aus E-Mails und Briefen ({{purlCode}}, {{purlQr}}). Ausgeschaltet bleiben diese Platzhalter leer, es werden keine Codes ausgestellt und die Login-Seite bietet die Anmeldung mit Code nicht an. Login-Links per E-Mail ({{jwt}}) sind davon nicht betroffen und funktionieren immer.",
+        "loginCodeMaxUses": "Wie oft ein persönlicher Login-Code (z. B. aus einem Brief, {{purlCode}}) verwendet werden darf, bevor er erlischt. Standard: 5.",
         "loginCodeValidDays": "Wie viele Tage ein persönlicher Login-Code gültig bleibt. Standard: 90.",
         "loginCodeSecondFactor": "Angabe aus dem Brief, die zusätzlich abgefragt wird, wenn jemand nach dem Login mit einem persönlichen Login-Code eine echte E-Mail-Adresse hinterlegt (nur bei Konten mit Platzhalter-E-Mail). Schützt vor erratenen Codes – Postleitzahl empfohlen. Nach 5 Fehlversuchen wird die Sitzung beendet.",
         "placeholderEmailPatterns": "Kommagetrennte Textmuster, z. B. @platzhalter.zwoelf.ch. Konten, deren E-Mail-Adresse eines der Muster enthält, gelten als Platzhalter: an sie wird keine E-Mail versendet, und ihre Sitzungen bleiben eingeschränkt, bis eine echte Adresse bestätigt ist.",
@@ -3192,8 +3228,7 @@
         },
         "warnings": {
           "noMemberPlan": "Der Abo-Plan dieses Ablaufs wurde gelöscht. Solange es diesen Ablauf gibt, wird keine automatische Mitteilung verschickt – lösche ihn.",
-          "matchesNothing": "Gilt für kein Abo: Es fehlt eine Zahlungsmethode, Laufzeit oder Verlängerung.",
-          "notOffered": "Bietet der Abo-Plan nicht mehr an: {{values}}. Dieser Ablauf gilt nur noch für bereits bestehende Abos."
+          "matchesNothing": "Gilt für kein Abo: Es fehlt eine Zahlungsmethode, Laufzeit oder Verlängerung."
         }
       },
       "earliestDay": {
@@ -3206,7 +3241,7 @@
       "allPlansFlowDescription": "Dieser Ablauf ersetzt den Standard-Ablauf vollständig für die Abos aller Abo-Pläne, welche zu den weiter unten definierten Filterkriterien passen. Hat ein Abo-Plan für solche Abos einen eigenen Ablauf, geht dieser vor.",
       "inactiveNotice": "Dieser Ablauf ist ausgeschaltet. Seine Abos erhalten die Mitteilungen des nächsten passenden Ablaufs.",
       "openConditionsHint": "Ein leeres Feld schränkt nicht ein: Der Ablauf gilt dann für jeden Wert. Mindestens ein Feld muss ausgefüllt sein.",
-      "openConditionsLegacyHint": "Auch «Nur Altabos» oder «Ohne Altabos» genügt.",
+      "openConditionsLegacyHint": "Auch «Nur importierte Abos» oder «Ohne importierte Abos» genügt.",
       "planFlowDescriptionFor": "Dieser Ablauf ersetzt den Standard-Ablauf vollständig für die Abos des Abo-Plans «{{memberPlan}}», welche zu den weiter unten definierten Filterkriterien passen.",
       "noFallback": "Ereignisse ohne Vorlage verschicken nichts – der Standard-Ablauf springt nicht ein.",
       "notFound": "Diesen Ablauf gibt es nicht (mehr).",
@@ -3228,12 +3263,12 @@
       "paymentMethod": "Zahlungsmethode",
       "periodicity": "Laufzeit",
       "autoRenewal": "Automatische Verlängerung?",
-      "legacy": "Altabos",
-      "legacyHint": "Altabo: importiert und hier noch nicht bezahlt. Ein Ablauf nur für Altabos braucht jede Nachricht selbst; der Standardablauf ergänzt fehlende nicht.",
+      "legacy": "Importierte Abos",
+      "legacyHint": "Importiertes Abo: Ein aus einer Dritt-Software importiertes Abo gilt bis zu seiner ersten erfolgreichen Erneuerung auf We.Publish als «importiert», danach nicht mehr.",
       "legacyFilter": {
         "all": "Alle Abos",
-        "only": "Nur Altabos",
-        "none": "Ohne Altabos"
+        "only": "Nur importierte Abos",
+        "none": "Ohne importierte Abos"
       },
       "booleanFilter": {
         "true": "Ja",
@@ -3309,6 +3344,9 @@
         "createdAtDate": "{{createdAtDate, ccc PP p}}",
         "deleted": "Gelöschte:r Benutzer:in",
         "email": "E-Mail",
+        "firstPrintIssue": "Erste Druckausgabe",
+        "firstPrintIssueAfter": "nach {{label}}",
+        "firstPrintIssueFromDay": "ab {{day}}",
         "memberPlan": "Abo-Plan",
         "modifiedAtDate": "{{modifiedAtDate, ccc PP p}}",
         "name": "Name",
@@ -3416,13 +3454,13 @@
         "header": "Persönlicher Login-Code",
         "status": "Gültig bis {{expiresAt}} · noch {{usesRemaining}} von {{maxUses}} Verwendungen · zuletzt genutzt: {{lastUsedAt}}",
         "never": "nie",
-        "none": "Für diese Person wurde noch kein persönlicher Login-Code ausgestellt. Er entsteht automatisch beim ersten Versand einer E-Mail oder eines Briefs mit {{purl}}.",
+        "none": "Für diese Person wurde noch kein persönlicher Login-Code ausgestellt. Er entsteht automatisch beim ersten Versand einer E-Mail oder eines Briefs mit {{purlCode}}.",
         "revoke": "Widerrufen",
         "reissue": "Neu ausstellen",
         "issued": "Neuer Code (wird nur einmal angezeigt):",
         "secondFactorAvailable": "Zweiter Faktor «{{factor}}» ist bei dieser Person hinterlegt.",
         "secondFactorMissing": "Zweiter Faktor «{{factor}}» fehlt bei dieser Person – ohne diese Angabe kann sie keine E-Mail-Adresse hinterlegen.",
-        "notForStaff": "Personen mit Rollen, die mehr erlauben als das Lesen hinter der Paywall, erhalten keinen persönlichen Login-Code. In ihren E-Mails und Briefen bleibt {{purl}} leer.",
+        "notForStaff": "Personen mit Rollen, die mehr erlauben als das Lesen hinter der Paywall, erhalten keinen persönlichen Login-Code. In ihren E-Mails und Briefen bleibt {{purlCode}} leer.",
         "staffConflict": "Diese Person hat einen persönlichen Login-Code, aber eine Rolle, die mehr erlaubt als das Lesen hinter der Paywall. Mit dem Code kann sie sich nicht mehr anmelden; er wird beim nächsten Versuch widerrufen. Widerrufe ihn jetzt oder entferne die Rolle."
       },
       "totpEnabled": "Zwei-Faktor-Authentifizierung ist für diesen Benutzer aktiviert.",
@@ -3562,7 +3600,7 @@
         }
       },
       "imported": {
-        "legacy": "Altabo: am {{date, PP}} importiert und hier noch nicht bezahlt.",
+        "legacy": "Importiertes Abo: am {{date, PP}} übernommen und hier noch nicht bezahlt.",
         "paidHere": "Am {{date, PP}} importiert; seither hier bezahlt."
       },
       "revertUpgrade": {
@@ -3595,8 +3633,11 @@
       "uniqueSubscription": "Unique-Abo",
       "uniqueSubscriptionHelpText": "Ein Benutzer kann nur ein Abo pro Unique-Abo-Plan lösen. Die manuelle Verlängerung durch den Benutzer ist nicht möglich. Eine automatische Verlängerung ist möglich.",
       "paidUntilInfo": "Wird automatisch gesetzt, sobald eine Rechnung bezahlt ist. Bis zu diesem Datum ist das Abo bezahlt.",
-      "firstPrintIssueFrom": "Erste Druckausgabe ab",
-      "firstPrintIssueFromInfo": "«Abo-Start»: Die erste gedruckte Ausgabe ist die erste, die an oder nach diesem Tag erscheint. Wird beim Abschluss auf der Website gesetzt (aktuelle Ausgabe: deren Erscheinungsdatum; kommende: der Tag danach). Leer: jede Ausgabe ab Abo-Beginn."
+      "firstPrintIssue": "Erste Druckausgabe",
+      "firstPrintIssueFromDay": "Ab {{day}} – noch keine Ausgabe erfasst, die dann erscheint",
+      "firstPrintIssueInfo": "«Abo-Start»: die gedruckte Ausgabe, mit der das Abo beginnt. Wird beim Abschluss auf der Website gewählt (aktuelle oder kommende Ausgabe). «Nächste Ausgabe» steht für die Ausgabe nach der letzten erfassten. Keine Wahl: jede Ausgabe ab Abo-Beginn.",
+      "firstPrintIssueNext": "Nächste Ausgabe (nach {{label}})",
+      "firstPrintIssueNone": "Keine Wahl – jede Ausgabe ab Abo-Beginn"
     },
     "userSubscriptionList": {
       "printIssuesReceived": "{{received}} / {{entitled}} Ausgaben",
@@ -3812,9 +3853,11 @@
     },
     "subscriptionListFilter": {
       "extendable": "Verlängerbar",
-      "legacy": "Altabo",
-      "legacyHint": "Importiert und hier noch nicht bezahlt",
-      "legacyAll": "Alle"
+      "legacy": "Importiertes Abo",
+      "legacyHint": "Ein Abo gilt nicht mehr als «importiert», sobald es nach dem Import mindestens einmal erfolgreich verlängert wurde.",
+      "all": "Alle",
+      "legacyOnly": "Nur importierte",
+      "legacyNone": "Ohne importierte"
     },
     "resources": {
       "teaserType": {
@@ -5276,7 +5319,7 @@
       "isCanceledHint": "Enthält auch Kündigungen, die erst später wirksam werden.",
       "hasReplacedSubscription": "Hat ein anderes Abo ersetzt (z.B. Upgrade)",
       "hasReplacedSubscriptionHint": "Enthält auch Downgrades und Plan-Wechsel; manuelle oder importierte Änderungen werden nicht erkannt.",
-      "isLegacy": "Altabo",
+      "isLegacy": "Importiertes Abo",
       "isLegacyHint": "Aus dem alten System importiert und hier noch nicht bezahlt. Mit der ersten hier erfassten Zahlung endet der Status.",
       "startsAt": "Abo-Beginn",
       "endsAt": "Abo-Ende",

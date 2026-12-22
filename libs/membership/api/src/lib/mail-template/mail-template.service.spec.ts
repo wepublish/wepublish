@@ -4,7 +4,7 @@ import {
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
-import { MailContext, SAMPLE_JWT } from '@wepublish/mail/api';
+import { MailContext, SAMPLE_JWT, SAMPLE_PURL_DATA } from '@wepublish/mail/api';
 import {
   DocumentAttachmentRenderer,
   DOCX_MIME_TYPE,
@@ -30,7 +30,11 @@ const makeService = (
 ) =>
   new MailTemplateService(
     prisma as PrismaClient,
-    mailContext as unknown as MailContext,
+    {
+      // What a mail context without a login code provider shows in a preview.
+      samplePurlData: async () => SAMPLE_PURL_DATA,
+      ...mailContext,
+    } as unknown as MailContext,
     letterContext as unknown as LetterContext,
     features as unknown as FeaturesService,
     attachments as DocumentAttachmentRenderer
@@ -1339,6 +1343,69 @@ describe('MailTemplateService', () => {
           withDocuments('contract', 'contract')
         )
       ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('the personal login code in a preview and a test mail', () => {
+    const tenantSample = {
+      purlCode: 'ABCDE-FGHJK',
+      purlQr: '<svg/>',
+    };
+    const draft = {
+      contextId: 'renewal' as const,
+      subject: '{{purlCode}}',
+      html: '<a href="https://zwoelf.example/code/{{purlCode}}">Login</a>{{purlQr}}',
+      text: null,
+    };
+    const prismaWithSubscription = () => ({
+      subscription: {
+        findUnique: vi.fn(async () => ({
+          id: 's1',
+          user: { id: 'u1', firstName: 'Max' },
+          memberPlan: { name: 'Monats-Abo' },
+        })),
+      },
+      invoice: { findFirst: vi.fn(async () => null) },
+    });
+    const mailContext = () => ({
+      samplePurlData: vi.fn(async () => tenantSample),
+      jwtGenerator: vi.fn(async () => 'jwt'),
+      sendComposedContent: vi.fn(async () => undefined),
+    });
+
+    it.each([
+      ['sample data', null, {}],
+      ['a chosen subscription', 's1', prismaWithSubscription()],
+    ])(
+      "is the login code provider's sample with %s",
+      async (_label, subscriptionId, prisma) => {
+        const result = await makeService(prisma, mailContext()).preview({
+          ...draft,
+          subscriptionId,
+        });
+
+        expect(result.subject).toBe('ABCDE-FGHJK');
+        expect(result.html).toBe(
+          '<a href="https://zwoelf.example/code/ABCDE-FGHJK">Login</a><svg/>'
+        );
+      }
+    );
+
+    it('is that sample in a test mail too', async () => {
+      const context = mailContext();
+
+      await makeService({}, context).sendTest({
+        ...draft,
+        subscriptionId: null,
+        currentUserId: 'editor-1',
+        recipient: 'editor@example.com',
+      });
+
+      expect(context.sendComposedContent).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining(tenantSample),
+        })
+      );
     });
   });
 

@@ -25,6 +25,7 @@ export type SchemaQuestion = {
 type MayNot = (coordinate: string) => boolean;
 
 const MAX_FOUND = 25;
+const MAX_MORE = 60;
 const MAX_RELATED_CHARS = 8_000;
 const MAX_SEARCH_CHARS = 10_000;
 const MAX_WITHHELD = 5;
@@ -353,9 +354,9 @@ const search = (
         ...(fields.length > MAX_FOUND ?
           [
             `… and ${fields.length - MAX_FOUND} more: ${fields
-              .slice(MAX_FOUND)
+              .slice(MAX_FOUND, MAX_FOUND + MAX_MORE)
               .map(({ field }) => field.name)
-              .join(', ')}`,
+              .join(', ')}${fields.length > MAX_FOUND + MAX_MORE ? ', …' : ''}`,
           ]
         : []),
       ].join('\n')

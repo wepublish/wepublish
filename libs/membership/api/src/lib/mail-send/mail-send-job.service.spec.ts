@@ -1,5 +1,6 @@
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import {
+  EMPTY_PURL_DATA,
   MailAttachmentError,
   MailContext,
   mailLogType,
@@ -43,7 +44,6 @@ const defaultBuildMailData = vi.fn(
     optional: optionalData,
     jwt: jwtOverride ?? 'test-jwt-token',
     currentDate: new Date(),
-    purl: '',
     purlCode: '',
     purlQr: '',
   })
@@ -62,7 +62,6 @@ const withPurl = vi.fn(
     optional: optionalData,
     jwt: '',
     currentDate: new Date(),
-    purl: 'https://zwoelf.example/code/ABCDE-FGHJK',
     purlCode: 'ABCDE-FGHJK',
     purlQr: '<svg/>',
   })
@@ -1154,7 +1153,6 @@ describe('MailSendJobService', () => {
         .mailTemplateVariant.findMany as any;
       const jwtGenerator = vi.fn(async (userId: string) => `jwt-for-${userId}`);
       const purlFor = vi.fn(async (userId: string) => ({
-        purl: `https://example.com/code/${userId}`,
         purlCode: userId,
         purlQr: '<svg/>',
       }));
@@ -1163,7 +1161,7 @@ describe('MailSendJobService', () => {
         mailProvider: {} as any,
         kv: {} as any,
         jwtGenerator,
-        purlProvider: { purlFor },
+        purlProvider: { purlFor, samplePurl: async () => EMPTY_PURL_DATA },
       });
       const mailLog = { upsert: vi.fn() };
       const post = vi.fn(async () => ({ state: LetterState.submitted }));
@@ -1225,9 +1223,8 @@ describe('MailSendJobService', () => {
     }
 
     it.each([
-      ['jwt', { jwt: 'jwt-for-u1', purl: '' }],
-      ['JWT', { jwt: 'jwt-for-u1', purl: '' }],
-      ['purl', { jwt: '', purl: 'https://example.com/code/u1' }],
+      ['jwt', { jwt: 'jwt-for-u1', purlCode: '' }],
+      ['JWT', { jwt: 'jwt-for-u1', purlCode: '' }],
       ['PurlCODE', { jwt: '', purlCode: 'u1' }],
       ['purlqr', { jwt: '', purlQr: '<svg/>' }],
     ])(
@@ -1263,7 +1260,7 @@ describe('MailSendJobService', () => {
     });
 
     it('reads no document for a letter without any', async () => {
-      const placeholders = vi.fn(async () => ['purl']);
+      const placeholders = vi.fn(async () => ['purlCode']);
       const { send, purlFor, sendLetter } = letterWithDocuments(
         { mail: [{ documentId: 'contract' }] },
         { placeholders }

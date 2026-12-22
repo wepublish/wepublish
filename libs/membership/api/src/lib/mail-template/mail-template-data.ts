@@ -103,6 +103,22 @@ export function assembleMailData(
 
 const day = (iso: string) => new Date(iso);
 
+/**
+ * An address that gives every address placeholder something to show: a
+ * street, and a second line with an addition and a P.O. box. No company: a
+ * letter to a company leaves the person's name out.
+ */
+export const SAMPLE_USER_ADDRESS = {
+  company: null,
+  streetAddress: 'Musterstrasse',
+  streetAddressNumber: '1',
+  streetAddress2: 'c/o Redaktion, Postfach',
+  streetAddress2Number: '12',
+  zipCode: '8000',
+  city: 'Zürich',
+  country: 'Schweiz',
+};
+
 export const SAMPLE_USER = {
   id: 'ckpqr5abc0001',
   email: 'jane.doe@example.com',
@@ -113,6 +129,7 @@ export const SAMPLE_USER = {
   active: true,
   lastLogin: day('2026-06-30T08:22:10.000Z'),
   createdAt: day('2025-03-01T12:00:00.000Z'),
+  address: SAMPLE_USER_ADDRESS,
 };
 
 // The sample address lives with the letter renderer, which previews need too.

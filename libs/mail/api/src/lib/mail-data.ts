@@ -1,9 +1,15 @@
 import { renderQrSvg } from '@wepublish/utils/api';
 
-// A type, not an interface, so mail data passes as a plain record.
+/**
+ * What a template shows of a recipient's personal login code. There is no
+ * ready-made link: a template writes the address around `{{purlCode}}`
+ * (`…/code/{{purlCode}}`), as it does around `{{jwt}}`.
+ *
+ * A type, not an interface, so mail data passes as a plain record.
+ */
 export type PurlData = {
-  purl: string;
   purlCode: string;
+  /** Leads to the address that logs the code in. */
   purlQr: string;
 };
 
@@ -11,16 +17,21 @@ export type PurlOrigin = 'mail' | 'letter';
 
 export interface PurlProvider {
   purlFor(userId: string, origin: PurlOrigin): Promise<PurlData>;
+  /**
+   * What a preview and a test mail show instead of a real code: one of the
+   * same shape, its QR code leading to the same website, or nothing where a
+   * send carries nothing. Issues no code.
+   */
+  samplePurl(): Promise<PurlData>;
 }
 
 export const SAMPLE_PURL_CODE = 'ABCDE-FGHJK';
-export const SAMPLE_PURL = 'https://example.com/code/ABCDE-FGHJK';
+/** Only where nothing provides login codes; see `PurlProvider.samplePurl`. */
 export const SAMPLE_PURL_DATA: PurlData = {
-  purl: SAMPLE_PURL,
   purlCode: SAMPLE_PURL_CODE,
-  purlQr: renderQrSvg(SAMPLE_PURL),
+  purlQr: renderQrSvg(`https://example.com/code/${SAMPLE_PURL_CODE}`),
 };
-export const EMPTY_PURL_DATA: PurlData = { purl: '', purlCode: '', purlQr: '' };
+export const EMPTY_PURL_DATA: PurlData = { purlCode: '', purlQr: '' };
 export const SAMPLE_JWT = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.sample.token';
 
 const SENSITIVE_RECIPIENT_FIELDS = [
@@ -86,7 +97,7 @@ const usesPlaceholder = (
   ].some(part => !!part && placeholder.test(part));
 
 const JWT_PLACEHOLDER = /{{\s*jwt\s*}}/i;
-const PURL_PLACEHOLDER = /{{\s*purl(code|qr)?\s*}}/i;
+const PURL_PLACEHOLDER = /{{\s*purl(code|qr)\s*}}/i;
 
 export const templateUsesJwt = (
   template: TemplateParts,
@@ -95,8 +106,8 @@ export const templateUsesJwt = (
   usesPlaceholder(template, attachmentPlaceholders, JWT_PLACEHOLDER);
 
 /**
- * Whether a template or a document attached to it shows the login link, code
- * or QR code. Only then is a login code issued for its recipient, so no code
+ * Whether a template or a document attached to it shows the login code or
+ * its QR code. Only then is a login code issued for its recipient, so no code
  * exists that nobody received.
  */
 export const templateUsesPurl = (

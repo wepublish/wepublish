@@ -21,6 +21,46 @@ describe('findMissingPlaceholders', () => {
     expect(findMissingPlaceholders(tpl, true)).toEqual([]);
   });
 
+  it.each([false, true])(
+    "never flags the recipient's address (with subscription data: %s)",
+    withSubscriptionData => {
+      const keys = [
+        'company',
+        'streetAddress',
+        'streetAddressNumber',
+        'streetAddress2',
+        'streetAddress2Number',
+        'zipCode',
+        'city',
+        'country',
+        'street',
+        'addition',
+        'pobox',
+        'zipCity',
+        'block',
+      ];
+      const tpl = template(
+        keys.map(key => `{{user_address_${key}}}`).join(' ')
+      );
+
+      expect(findMissingPlaceholders(tpl, withSubscriptionData)).toEqual([]);
+    }
+  );
+
+  // The ready-made login link is gone; a template still carrying it is told so
+  // before it is sent with a hole.
+  it.each([false, true])(
+    'offers the login code and its QR code, and flags the former {{purl}} (with subscription data: %s)',
+    withSubscriptionData => {
+      expect(
+        findMissingPlaceholders(
+          template('<a href="{{purl}}">{{purlCode}}</a>{{purlQr}}'),
+          withSubscriptionData
+        )
+      ).toEqual(['purl']);
+    }
+  );
+
   it('flags a subscription placeholder without subscription data, not with it', () => {
     const tpl = template('<p>{{optional_subscription_memberPlan_name}}</p>');
 
