@@ -52,33 +52,18 @@ describe('editor server', () => {
   it.each([
     '/login',
     '/login/mcp/uid-1',
-    '/LOGIN/mcp/uid-1',
-    '/%6Cogin/mcp/uid-1',
-    '/%4Cogin/mcp/uid-1',
-    '/login/mcp/%',
     '/logout',
-    '/%6Cogout',
-  ])(
-    'does not let another site frame %s, where people sign in and allow connections',
-    async path => {
-      const response = await request(server).get(path);
+    '/articles/some-id',
+    '/mcp-connections',
+    '/articles/%',
+  ])('does not let another site frame %s', async path => {
+    const response = await request(server).get(path);
 
-      expect(response.status).toBe(200);
-      expect(response.headers['content-security-policy']).toBe(
-        "frame-ancestors 'none'"
-      );
-    }
-  );
-
-  it.each(['/articles/login', '/logins', '/logouts', '/articles/%'])(
-    'serves %s without the header for the login',
-    async path => {
-      const response = await request(server).get(path);
-
-      expect(response.status).toBe(200);
-      expect(response.headers).not.toHaveProperty('content-security-policy');
-    }
-  );
+    expect(response.status).toBe(200);
+    expect(response.headers['content-security-policy']).toBe(
+      "frame-ancestors 'none'"
+    );
+  });
 
   describe('collaboration server url', () => {
     const original = {
