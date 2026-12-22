@@ -234,7 +234,7 @@ export const ALWAYS_PLACEHOLDERS: MailPlaceholder[] = [
     key: 'purlQr',
     label: 'Personal login QR code',
     description:
-      'QR-Code, der mit dem persönlichen Login-Code direkt anmeldet, als eingebettetes SVG – für Briefe/PDF. Die meisten E-Mail-Programme zeigen ihn nicht an.',
+      'QR-Code, der mit dem persönlichen Login-Code direkt anmeldet, als eingebettetes SVG – für Briefe/PDF, nicht für Word-Anhänge. Die meisten E-Mail-Programme zeigen ihn nicht an.',
     example: '<svg …>',
   },
   {

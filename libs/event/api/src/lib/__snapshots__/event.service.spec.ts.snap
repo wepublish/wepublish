@@ -55,9 +55,14 @@ exports[`EventService > should query events based on filter 1`] = `
 [
   {
     "cursor": undefined,
-    "orderBy": {
-      "endsAt": "asc",
-    },
+    "orderBy": [
+      {
+        "endsAt": "asc",
+      },
+      {
+        "id": "asc",
+      },
+    ],
     "skip": 5,
     "take": 6,
     "where": {
@@ -144,9 +149,14 @@ exports[`EventService > should query events based on filter 1`] = `
 exports[`EventService > should query events based on filter 2`] = `
 [
   {
-    "orderBy": {
-      "endsAt": "asc",
-    },
+    "orderBy": [
+      {
+        "endsAt": "asc",
+      },
+      {
+        "id": "asc",
+      },
+    ],
     "where": {
       "AND": [
         {
@@ -234,9 +244,14 @@ exports[`EventService > should query events using cursor based pagination 1`] = 
     "cursor": {
       "id": "1234",
     },
-    "orderBy": {
-      "startsAt": "asc",
-    },
+    "orderBy": [
+      {
+        "startsAt": "asc",
+      },
+      {
+        "id": "asc",
+      },
+    ],
     "skip": undefined,
     "take": 11,
     "where": {
@@ -256,9 +271,14 @@ exports[`EventService > should query events using cursor based pagination 1`] = 
 exports[`EventService > should query events using cursor based pagination 2`] = `
 [
   {
-    "orderBy": {
-      "startsAt": "asc",
-    },
+    "orderBy": [
+      {
+        "startsAt": "asc",
+      },
+      {
+        "id": "asc",
+      },
+    ],
     "where": {
       "AND": [
         {},

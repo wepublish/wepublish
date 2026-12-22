@@ -102,7 +102,7 @@ export class BlockTemplateResolver {
 
   @Permissions(CanDeleteBlockTemplate)
   @Mutation(returns => BlockTemplate, {
-    description: `Deletes an existing block template.`,
+    description: `Deletes an existing block template. It is not refused while articles, pages or other block templates still contain a blockTemplate block with this templateId: those blocks stay, their template becomes null, and the website shows nothing in their place, in published articles and pages too. Refused for the block template of an article or page template.`,
   })
   public deleteBlockTemplate(@Args('id') id: string) {
     return this.blockTemplateService.deleteBlockTemplate(id);

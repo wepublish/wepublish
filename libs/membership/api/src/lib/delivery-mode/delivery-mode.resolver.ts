@@ -223,13 +223,15 @@ export class DeliveryModeResolver {
 
   @Permissions(CanManageUserDeliveryMode)
   @Mutation(() => DeliverySuggestionRecomputeResult, {
-    description: `Rebuild the suggestions now instead of waiting for the night`,
+    description: `Rebuild the suggestions now instead of waiting for the night. While no letter integration is set up (letterChannelAvailable is false), nothing is computed: skipped is true and the counts are 0.`,
   })
   async recomputeDeliverySuggestions(): Promise<DeliverySuggestionRecomputeResult> {
     const result = await this.suggestions.recomputeAll();
 
-    return 'skipped' in result ?
-        { toLetter: 0, toMail: 0, removed: 0 }
-      : result;
+    if ('skipped' in result) {
+      return { toLetter: 0, toMail: 0, removed: 0, skipped: true };
+    }
+
+    return { ...result, skipped: false };
   }
 }

@@ -1,7 +1,10 @@
+import { McpAccess } from '@prisma/client';
+
 export type McpConfig = {
   writeEnabled: boolean;
   hostURL: string;
   editorURL: string;
+  websiteURL?: string;
   /** The OAuth issuer. Not the bare host: `/.well-known/openid-configuration` there belongs to the session JWTs. */
   issuer: string;
   /** The one resource tokens are issued for (RFC 8707 audience). */
@@ -19,26 +22,35 @@ export type McpConfig = {
   allowedOrigins: string[];
 };
 
-type Env = Record<string, string | undefined>;
+export type Env = Record<string, string | undefined>;
 
 export const MCP_READ_SCOPE = 'mcp:read';
 export const MCP_WRITE_SCOPE = 'mcp:write';
+export const MCP_DANGEROUS_SCOPE = 'mcp:dangerous';
 
-export const isMcpEnabled = (env: Env) =>
-  ['', 'false'].includes(env['MCP_DISABLED']?.trim() ?? '') &&
-  ['HOST_URL', 'EDITOR_URL'].every(name => env[name]?.trim());
+const isHttpURL = (value: string | undefined) =>
+  !!value &&
+  URL.canParse(value) &&
+  ['http:', 'https:'].includes(new URL(value).protocol);
+
+export const mcpDisabledBy = (env: Env): string | undefined =>
+  ['', 'false'].includes(env['MCP_DISABLED']?.trim() ?? '') ?
+    ['HOST_URL', 'EDITOR_URL'].find(name => !isHttpURL(env[name]?.trim()))
+  : 'MCP_DISABLED';
+
+export const isMcpEnabled = (env: Env) => !mcpDisabledBy(env);
 
 const requiredURL = (env: Env, name: string) => {
   const value = env[name]?.trim();
 
-  if (!value) {
-    throw new Error(`${name} must be set for /mcp`);
+  if (!value || !isHttpURL(value)) {
+    throw new Error(`${name} must be set to an http(s) URL for /mcp`);
   }
 
   return new URL(value).toString().replace(/\/+$/, '');
 };
 
-const positiveInt = (env: Env, name: string, fallback: number) => {
+export const positiveInt = (env: Env, name: string, fallback: number) => {
   const raw = env[name]?.trim();
 
   if (!raw) {
@@ -57,11 +69,13 @@ const positiveInt = (env: Env, name: string, fallback: number) => {
 export function readMcpConfig(env: Env): McpConfig {
   const hostURL = requiredURL(env, 'HOST_URL');
   const editorURL = requiredURL(env, 'EDITOR_URL');
+  const isWebsiteKnown = isHttpURL(env['WEBSITE_URL']?.trim());
 
   return {
-    writeEnabled: env['MCP_WRITE_ENABLED'] === 'true',
+    writeEnabled: ['', 'true'].includes(env['MCP_WRITE_ENABLED']?.trim() ?? ''),
     hostURL,
     editorURL,
+    ...(isWebsiteKnown && { websiteURL: requiredURL(env, 'WEBSITE_URL') }),
     issuer: `${hostURL}/oauth`,
     resource: `${hostURL}/mcp`,
     accessTokenTtlSeconds: positiveInt(
@@ -72,9 +86,9 @@ export function readMcpConfig(env: Env): McpConfig {
     refreshTokenTtlSeconds:
       positiveInt(env, 'MCP_REFRESH_TOKEN_TTL_DAYS', 30) * 24 * 3600,
     maxDepth: positiveInt(env, 'MCP_MAX_DEPTH', 10),
-    maxComplexity: positiveInt(env, 'MCP_MAX_COMPLEXITY', 1000),
+    maxComplexity: positiveInt(env, 'MCP_MAX_COMPLEXITY', 5000),
     timeoutMs: positiveInt(env, 'MCP_TIMEOUT_MS', 15_000),
-    maxResponseBytes: positiveInt(env, 'MCP_MAX_RESPONSE_BYTES', 100_000),
+    maxResponseBytes: positiveInt(env, 'MCP_MAX_RESPONSE_BYTES', 40_000),
     rateLimitPerMinute: positiveInt(env, 'MCP_RATE_LIMIT_PER_MINUTE', 120),
     oauthRateLimitPerMinute: positiveInt(
       env,
@@ -93,5 +107,19 @@ export function readMcpConfig(env: Env): McpConfig {
   };
 }
 
-export const mcpScopes = ({ writeEnabled }: Pick<McpConfig, 'writeEnabled'>) =>
-  writeEnabled ? [MCP_READ_SCOPE, MCP_WRITE_SCOPE] : [MCP_READ_SCOPE];
+const SCOPES_OF_ACCESS: Record<McpAccess, string[]> = {
+  read: [MCP_READ_SCOPE],
+  write: [MCP_READ_SCOPE, MCP_WRITE_SCOPE],
+  dangerous: [MCP_READ_SCOPE, MCP_WRITE_SCOPE, MCP_DANGEROUS_SCOPE],
+};
+
+export const mcpScopes = (
+  { writeEnabled }: Pick<McpConfig, 'writeEnabled'>,
+  maxAccess: McpAccess = McpAccess.dangerous
+) => SCOPES_OF_ACCESS[writeEnabled ? maxAccess : McpAccess.read];
+
+export const accessOf = (scopes: string[]): McpAccess | undefined =>
+  scopes.includes(MCP_DANGEROUS_SCOPE) ? McpAccess.dangerous
+  : scopes.includes(MCP_WRITE_SCOPE) ? McpAccess.write
+  : scopes.includes(MCP_READ_SCOPE) ? McpAccess.read
+  : undefined;

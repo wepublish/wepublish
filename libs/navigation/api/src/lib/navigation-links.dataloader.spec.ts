@@ -9,7 +9,12 @@ import { NAVIGATION_SHARED_NAMESPACES } from '../index';
 import { NAVIGATION_CACHE_NAMESPACE } from './navigation-cache';
 
 describe('NavigationLinksDataloaderService', () => {
-  const link = { id: 'link-1', navigationId: 'nav-1', label: 'Home' };
+  const link = {
+    id: 'link-1',
+    navigationId: 'nav-1',
+    label: 'Home',
+    type: 'external',
+  };
   let prisma: { navigationLink: { findMany: Mock } };
   let kv: NamespacedCacheTesting;
 
@@ -40,6 +45,14 @@ describe('NavigationLinksDataloaderService', () => {
 
     expect(prisma.navigationLink.findMany).toHaveBeenCalledTimes(1);
     expect(second).toEqual([link]);
+  });
+
+  it('reads links that were stored with a capital type', async () => {
+    prisma.navigationLink.findMany.mockResolvedValue([
+      { ...link, type: 'External' },
+    ]);
+
+    await expect(newRequest().load('nav-1')).resolves.toEqual([link]);
   });
 
   it('loads the links again after the navigations changed', async () => {

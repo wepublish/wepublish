@@ -23,6 +23,12 @@ registerEnumType(DeliveryPreferenceOrigin, {
   name: 'DeliveryPreferenceOrigin',
   description:
     'manual: set by an admin, final until an admin changes it. suggestion: set by confirming a suggestion, may be suggested back. userChoice: the person asked for this channel themselves; never suggested away and left alone by a switch of a whole audience.',
+  valuesMap: {
+    userChoice: {
+      description:
+        'The person asked for this channel themselves; never suggested away and left alone by a switch of a whole audience.',
+    },
+  },
 });
 
 registerEnumType(DeliverySuggestionKind, {
@@ -313,4 +319,10 @@ export class DeliverySuggestionRecomputeResult {
 
   @Field(() => Int, { description: 'Suggestions that no longer apply.' })
   removed!: number;
+
+  @Field({
+    description:
+      'True when nothing was computed because no letter integration is set up (letterChannelAvailable is false); the counts are then 0 and mean nothing.',
+  })
+  skipped!: boolean;
 }

@@ -86,7 +86,9 @@ describe('UserService.getUsers sorted by another module', () => {
 
     expect(orderedIds).toHaveBeenCalledWith(expect.any(Object), 'asc');
     expect(prisma.user.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ orderBy: { createdAt: 'asc' } })
+      expect.objectContaining({
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      })
     );
     expect(page.totalCount).toBe(99);
   });
@@ -97,7 +99,9 @@ describe('UserService.getUsers sorted by another module', () => {
     await service.getUsers({ sort: UserSort.PrintIssuesOwed, take: 10 });
 
     expect(prisma.user.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ orderBy: { createdAt: 'desc' } })
+      expect.objectContaining({
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      })
     );
   });
 });

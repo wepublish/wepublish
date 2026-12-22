@@ -12,7 +12,7 @@ import {
   UpdateAudioInput,
   UploadAudioInput,
 } from './audio.model';
-import { AudioUploadService } from './audio-upload.service';
+import { ensureAudioExists, AudioUploadService } from './audio-upload.service';
 
 @Injectable()
 export class AudioService {
@@ -66,6 +66,8 @@ export class AudioService {
   }
 
   async updateAudio({ id, ...input }: UpdateAudioInput) {
+    await ensureAudioExists(this.prisma, id);
+
     return this.prisma.audio.update({
       where: { id },
       data: { ...input },
@@ -87,14 +89,16 @@ export const createAudioOrder = (
 ): Prisma.AudioFindManyArgs['orderBy'] => {
   switch (field) {
     case AudioSort.CreatedAt:
-      return {
-        createdAt: graphQLSortOrderToPrisma(sortOrder),
-      };
+      return [
+        { createdAt: graphQLSortOrderToPrisma(sortOrder) },
+        { id: graphQLSortOrderToPrisma(sortOrder) },
+      ];
 
     case AudioSort.ModifiedAt:
-      return {
-        modifiedAt: graphQLSortOrderToPrisma(sortOrder),
-      };
+      return [
+        { modifiedAt: graphQLSortOrderToPrisma(sortOrder) },
+        { id: graphQLSortOrderToPrisma(sortOrder) },
+      ];
   }
 };
 

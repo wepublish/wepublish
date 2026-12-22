@@ -35,16 +35,18 @@ describe('MailTemplatesResolver called with an api key', () => {
     {} as any
   );
 
-  it('previews with the data of the key‘s creator', async () => {
-    await resolver.mailTemplatePreview(apiKey, input);
-    await resolver.mailTemplateLetterPreview(apiKey, input);
+  it('previews without naming a user a login token could be minted for', async () => {
+    await resolver.mailTemplatePreview(input);
+    await resolver.mailTemplateLetterPreview(input);
 
-    expect(mailTemplateService.preview).toHaveBeenCalledWith(
-      expect.objectContaining({ currentUserId: 'creator-1' })
-    );
-    expect(mailTemplateService.previewLetter).toHaveBeenCalledWith(
-      expect.objectContaining({ currentUserId: 'creator-1' })
-    );
+    for (const preview of [
+      mailTemplateService.preview,
+      mailTemplateService.previewLetter,
+    ]) {
+      expect(preview).toHaveBeenCalledWith(
+        expect.not.objectContaining({ currentUserId: expect.anything() })
+      );
+    }
   });
 
   it('has no inbox of its own to send a test mail to', async () => {

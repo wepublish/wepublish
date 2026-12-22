@@ -204,7 +204,7 @@ jobs:
             --model opus
             --permission-mode default
             --tools Read,Grep,Glob,Bash,Skill
-            --allowedTools "Read,Grep,Glob,Skill(code-review)"
+            --allowedTools "Read,Grep,Glob,Skill(code-review),Bash(git show:*),Bash(git diff:*),Bash(git log:*)"
             --json-schema '{"type":"object","properties":{"reviewed":{"type":"boolean"},"problems":{"type":"array","items":{"type":"object","properties":{"severity":{"type":"string","enum":["critical","high","medium","low"]},"security":{"type":"boolean"},"what":{"type":"string"},"where":{"type":"string"},"why":{"type":"string"},"fix":{"type":"string"}},"required":["severity","security","what","where","why","fix"]}},"look_first":{"type":"array","items":{"type":"object","properties":{"what":{"type":"string"},"where":{"type":"string"},"why":{"type":"string"}},"required":["what","where","why"]}}},"required":["reviewed","problems","look_first"]}'
       - name: Get the review from Claude Ship
         id: ship

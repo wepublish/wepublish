@@ -852,7 +852,7 @@ Checked commit: abc123`);
     expect(quick).toContain('--allowedTools Read,Grep,Glob ');
     expect(deep).toContain('--tools Read,Grep,Glob,Bash,Skill ');
     expect(deep).toContain(
-      '--allowedTools "Read,Grep,Glob,Skill(code-review)" '
+      '--allowedTools "Read,Grep,Glob,Skill(code-review),Bash(git show:*),Bash(git diff:*),Bash(git log:*)" '
     );
   });
 

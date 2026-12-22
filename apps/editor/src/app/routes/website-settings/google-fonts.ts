@@ -1,6 +1,5 @@
 import { FontStyle, FontWeight } from '@wepublish/editor/api';
-
-import fontsData from './theme/all-fonts.json';
+import { GOOGLE_FONTS } from '@wepublish/utils/google-fonts';
 
 export type GoogleFont = {
   family: string;
@@ -12,8 +11,8 @@ export type GoogleFontVariants = {
   style: FontStyle[];
 };
 
-export const googleFonts: GoogleFont[] = fontsData.items.map(
-  ({ family, variants }) => ({ family, variants })
+export const googleFonts: GoogleFont[] = Object.entries(GOOGLE_FONTS).map(
+  ([family, variants]) => ({ family, variants: [...variants] })
 );
 
 const fontsByFamily = new Map(googleFonts.map(font => [font.family, font]));

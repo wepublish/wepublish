@@ -58,7 +58,7 @@ export class DiscountCodeResolver {
 
   @Permissions(CanCreateDiscountCode)
   @Mutation(returns => DiscountCode, {
-    description: `Creates a new discountCode.`,
+    description: `Creates a discount code for one member plan. For several plans create it once for each, with the same code. Upper and lower case do not matter; it is stored in lower case.`,
   })
   public createDiscountCode(@Args() discountCode: CreateDiscountCodeInput) {
     return this.discountCodeservice.createDiscountCode(discountCode);

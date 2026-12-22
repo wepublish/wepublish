@@ -1,4 +1,5 @@
 import { ArgsType, Field, ObjectType, registerEnumType } from '@nestjs/graphql';
+import { SEO_CHECKLIST_ITEMS, seoChecklistItemList } from '@wepublish/utils';
 
 export enum SeoCheckStatus {
   Ok = 'ok',
@@ -70,13 +71,17 @@ export class SeoChecklist {
   @Field(() => [SeoCheck])
   checks!: SeoCheck[];
 
-  @Field(() => [SeoChecklistItem])
+  @Field(() => [SeoChecklistItem], {
+    description: `Manual items that were ticked with updateSeoChecklistItem. Ids: ${Object.keys(SEO_CHECKLIST_ITEMS).join(', ')}. Automatic checks are not here: see checks.`,
+  })
   completedItems!: SeoChecklistItem[];
 }
 
 @ArgsType()
 export class UpdateSeoChecklistItemArgs {
-  @Field()
+  @Field({
+    description: `Id of a manual SEO checklist item: ${seoChecklistItemList()}. Ticking any other id is refused; unticking also accepts an old id. Automatic checks cannot be ticked: read them from seoChecklist.checks.`,
+  })
   itemId!: string;
 
   @Field()

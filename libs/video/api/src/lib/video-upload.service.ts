@@ -1,4 +1,8 @@
-import { ForbiddenException, Injectable } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { MediaAdapter } from '@wepublish/image/api';
 import { PrismaClient } from '@prisma/client';
 import { UploadVideoInput } from './video.model';
@@ -17,6 +21,19 @@ const STORAGE_LIMIT_BYTES =
   })() *
   1000 *
   1000; // convert MB to bytes (SI)
+
+export const ensureVideoExists = async (prisma: PrismaClient, id: string) => {
+  const video = await prisma.video.findUnique({
+    where: { id },
+    select: { id: true },
+  });
+
+  if (!video) {
+    throw new NotFoundException(
+      `Video with id ${id} was not found. Use the videos query to look up the id.`
+    );
+  }
+};
 
 @Injectable()
 export class VideoUploadService {
@@ -61,6 +78,7 @@ export class VideoUploadService {
   }
 
   async deleteVideo(videoId: string) {
+    await ensureVideoExists(this.prisma, videoId);
     await this.mediaAdapter.deleteVideo(videoId);
     await this.prisma.video.delete({ where: { id: videoId } });
 

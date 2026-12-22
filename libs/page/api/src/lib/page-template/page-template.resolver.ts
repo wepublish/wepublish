@@ -70,7 +70,7 @@ export class PageTemplateResolver {
 
   @Permissions(CanUpdatePageTemplate)
   @Mutation(returns => PageTemplate, {
-    description: `Updates an existing page template.`,
+    description: `Replaces the whole template: name, blocks and metadata. A metadata value left out is emptied; hideHeader and hideFooter left out become false. Read the template first to keep what should stay.`,
   })
   public updatePageTemplate(@Args() input: UpdatePageTemplateInput) {
     return this.pageTemplateService.updatePageTemplate(input);

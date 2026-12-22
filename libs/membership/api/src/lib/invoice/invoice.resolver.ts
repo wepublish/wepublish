@@ -115,14 +115,19 @@ export class InvoiceResolver {
   })
   public deleteInvoice(
     @Args('id') id: string,
-    @Args('cascade', { nullable: true }) cascade?: boolean
+    @Args('cascade', {
+      nullable: true,
+      description:
+        'Also delete a paid invoice; only for resetting a bulk import. Left out: false.',
+    })
+    cascade?: boolean
   ) {
     return this.service.deleteInvoice(id, cascade ?? false);
   }
 
   @Permissions(CanCreateInvoice)
   @Mutation(returns => Invoice, {
-    description: `Marks an invoice as paid.`,
+    description: `Marks an invoice as paid, by hand. The subscription is extended by the period of the invoice. The reader gets a mail unless sendMail is false.`,
   })
   public markInvoiceAsPaid(
     @Args('id') id: string,

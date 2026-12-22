@@ -249,7 +249,6 @@ Two rules follow:
    (the Next `_app.tsx` read `settings?.theme`, which shell parity does not see), the
    pattern for a fresh `website-example` clone. Do not wire the prop into a tenant
    whose config does not read it — that is a behaviour change dressed as a fix.
-<<<<<<< HEAD
 3. **Port what production runs, not `master`.** neuewege's live site
    (abos.neuewege.ch) is `origin/nw-rebased-deploy`, whose `siteTitle`,
    feed title and `translations.overrides` (`paymentMethodLabels`) never
@@ -257,17 +256,16 @@ Two rules follow:
    `curl -s <prod>/a/<slug> | grep -o '<title>.*</title>'` before declaring
    the title ported, and pass `translations.overrides` to
    `initWePublishTranslator` in `__root.tsx` as every other TanStack app does.
-=======
-3. **A tenant config with its own `builder.elements` loses them** when the
+4. **A tenant config with its own `builder.elements` loses them** when the
    app passes `extra={{ elements: { Link } }}`: `TenantProviders` spreads
    `extra` over the builder props, and `elements` is replaced, not merged.
    Spread the config's elements in — `{ ...tenant.builder.elements, Link }`,
    as `apps/reflekt/src/app.tsx` does.
-4. **Every TanStack tenant needs a `/search` route**, linked or not. The
+5. **Every TanStack tenant needs a `/search` route**, linked or not. The
    shared `SearchPage` navigates to `'/search'`, typed against the app's
    generated route tree, so a tenant without the route fails `typecheck`
    inside the library (reflekt never had one in Next; it has one now).
-5. **A factory's defaults are the generic page, not the tenant's.**
+6. **A factory's defaults are the generic page, not the tenant's.**
    `ArticlePage` renders related articles and comments unless the route passes
    `relatedTitle: null` / `commentsTitle: null`. Before accepting a factory's
    defaults, diff the deleted `pages/*.tsx` against the factory's component;
@@ -278,7 +276,6 @@ To see what the Next app actually rendered once it is gone: `git archive
 and run `node_modules/.bin/next dev apps/<tenant> --webpack -p 4300` with
 `API_URL` set to the tenant's production API. `--webpack` is required —
 Turbopack refuses a `node_modules` symlink outside its root.
->>>>>>> origin/master
 
 `gruppetto` composes `WebsiteProvider` + `WebsiteBuilderProvider` by hand
 instead of `TenantProviders`, so the shell-parity markers for the providers do

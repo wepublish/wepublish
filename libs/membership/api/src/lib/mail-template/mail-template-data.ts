@@ -1,4 +1,4 @@
-import { PurlData, SAMPLE_PURL_DATA } from '@wepublish/mail/api';
+import { PurlData, SAMPLE_JWT, SAMPLE_PURL_DATA } from '@wepublish/mail/api';
 
 /**
  * Builds the `{ user, optional, jwt }` payload that a transactional mail of a
@@ -175,8 +175,6 @@ export const SAMPLE_INVOICE = {
   scheduledDeactivationAt: day('2026-02-15T00:00:00.000Z'),
   items: [{ name: 'Jahresmitgliedschaft', amount: 12000, quantity: 1 }],
 };
-
-export const SAMPLE_JWT = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.sample.token';
 
 /** The shape `giftCodeMailData` (gift code lib) hands to a template. */
 export const SAMPLE_GIFT_CODE = {

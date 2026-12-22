@@ -99,7 +99,10 @@ export class NavigationLinkInput {
   @Field()
   label!: string;
 
-  @Field()
+  @Field({
+    description:
+      'page (with pageID), article (with articleID) or external (with url, also for a path on the own website such as "/event").',
+  })
   type!: string;
 
   @Field({ nullable: true })

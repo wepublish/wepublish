@@ -25,6 +25,29 @@ describe('BildwurfAdBlock', () => {
     );
   });
 
+  it('keeps markup in the zone id inside the attribute', () => {
+    const { container } = renderWithProviders(
+      <BildwurfAdBlock
+        {...mockBildwurfBlock({ zoneID: '"><img src=x onerror=alert(1)>' })}
+      />
+    );
+
+    expect(container.querySelector('img')).toBeNull();
+    expect(
+      container.querySelector('ins.aso-zone')?.getAttribute('data-zone')
+    ).toBe('%22%3E%3Cimg%20src%3Dx%20onerror%3Dalert(1)%3E');
+  });
+
+  it('renders an empty zone without a zone id', () => {
+    const { container } = renderWithProviders(
+      <BildwurfAdBlock {...mockBildwurfBlock({ zoneID: null })} />
+    );
+
+    expect(
+      container.querySelector('ins.aso-zone')?.getAttribute('data-zone')
+    ).toBe('');
+  });
+
   it('loads the ad into the zone when the Bildwurf script is already there', () => {
     const loadAd = vi.fn();
     vi.stubGlobal('_ASO', { loadAd });

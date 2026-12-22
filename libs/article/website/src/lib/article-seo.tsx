@@ -5,7 +5,7 @@ import {
   isTitleBlock,
 } from '@wepublish/block-content/website';
 import { firstParagraphToPlaintext, toPlaintext } from '@wepublish/richtext';
-import { stripQueryAndHash } from '@wepublish/utils';
+import { serializeJsonLd, stripQueryAndHash } from '@wepublish/utils';
 import {
   FullArticleRevisionFragment,
   FullBlockFragment,
@@ -326,7 +326,7 @@ export const ArticleSEO = ({ article }: BuilderArticleSEOProps) => {
 
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(seo.schema) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(seo.schema) }}
       />
     </Head>
   );

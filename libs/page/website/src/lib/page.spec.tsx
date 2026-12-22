@@ -6,10 +6,16 @@ import {
   mockRichTextParagraph,
   mockTitleBlock,
   renderWithProviders,
+  TestHead,
 } from '@wepublish/mocks/website';
 import { FullPageFragment } from '@wepublish/website/api';
-import { BuilderPageProps } from '@wepublish/website/builder';
+import {
+  BuilderPageProps,
+  WebsiteBuilderProvider,
+} from '@wepublish/website/builder';
+import { renderToString } from 'react-dom/server';
 import { Page } from './page';
+import { getPageSEO, PageSEO } from './page-seo';
 
 const page = mockPage({
   latest: mockPageRevision({
@@ -53,6 +59,27 @@ describe('Page', () => {
     renderPage(page);
 
     expect(document.querySelector('title')).toHaveTextContent('Page SEO title');
+  });
+
+  it('keeps a closing script tag in the title inside the JSON-LD', () => {
+    const page = mockPage({
+      latest: mockPageRevision({
+        title: '</script><img src=x onerror=alert(1)>',
+      }),
+    });
+
+    const html = renderToString(
+      <WebsiteBuilderProvider
+        Head={TestHead}
+        meta={{ siteTitle: 'Site' }}
+      >
+        <PageSEO page={page} />
+      </WebsiteBuilderProvider>
+    );
+    const [, jsonLd] =
+      html.match(/<script type="application\/ld\+json">(.*?)<\/script>/) ?? [];
+
+    expect(JSON.parse(jsonLd)).toEqual(getPageSEO(page).schema);
   });
 
   it('keeps the SEO out of the page element so first-child rules hit the first block', () => {

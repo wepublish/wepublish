@@ -15,6 +15,9 @@ import { getApiUrl } from '../../lib/api-url';
 import { googleFontsUrl } from '../../lib/google-fonts';
 import '../../lib/website-globals';
 
+const toInlineJson = (value: unknown) =>
+  String(JSON.stringify(value)).replace(/</g, '\\u003c');
+
 export type DocumentProps = DocumentHeadTagsProps & {
   websiteSettings: WebsiteSettingsFragment | undefined;
   publicEnv: PublicEnv;
@@ -49,13 +52,13 @@ export const DocumentHeadTags = (props: DocumentProps) => {
 
       <script
         dangerouslySetInnerHTML={{
-          __html: `window.WEBSITE_SETTINGS = ${JSON.stringify(props.websiteSettings)}`,
+          __html: `window.WEBSITE_SETTINGS = ${toInlineJson(props.websiteSettings)}`,
         }}
       />
 
       <script
         dangerouslySetInnerHTML={{
-          __html: `window.PUBLIC_ENV = ${JSON.stringify(props.publicEnv)}`,
+          __html: `window.PUBLIC_ENV = ${toInlineJson(props.publicEnv)}`,
         }}
       />
     </>

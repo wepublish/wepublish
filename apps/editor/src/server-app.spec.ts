@@ -49,6 +49,22 @@ describe('editor server', () => {
     expect(response.headers['content-type']).toContain('text/html');
   });
 
+  it.each([
+    '/login',
+    '/login/mcp/uid-1',
+    '/logout',
+    '/articles/some-id',
+    '/mcp-connections',
+    '/articles/%',
+  ])('does not let another site frame %s', async path => {
+    const response = await request(server).get(path);
+
+    expect(response.status).toBe(200);
+    expect(response.headers['content-security-policy']).toBe(
+      "frame-ancestors 'none'"
+    );
+  });
+
   describe('collaboration server url', () => {
     const original = {
       COLLAB_URL: process.env.COLLAB_URL,

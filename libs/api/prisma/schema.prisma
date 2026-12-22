@@ -291,11 +291,22 @@ model Image {
   printIssues           PrintIssue[]
   giftCodeOffers        GiftCodeOffer[]
 
+  portrait Portrait?
+
   @@index([createdAt])
   @@index([modifiedAt])
   @@index([title])
   @@index([tags])
   @@map("images")
+}
+
+// An image that is or was the photo of a user or of a guest who commented. It
+// stays one when the person is deleted, so privacy mode of /mcp never shows it.
+model Portrait {
+  imageId String @id
+  image   Image  @relation(fields: [imageId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@map("images.portraits")
 }
 
 model Document {
@@ -353,6 +364,12 @@ model ApiToken {
   @@map("api-tokens.tokens")
 }
 
+enum McpAccess {
+  read
+  write
+  dangerous
+}
+
 // An OAuth client an admin registered for /mcp. The secret is shown once and
 // only its argon2id hash is kept.
 model McpClient {
@@ -360,12 +377,15 @@ model McpClient {
   createdAt  DateTime @default(now()) @db.Timestamptz(3)
   modifiedAt DateTime @updatedAt @db.Timestamptz(3)
 
-  name        String
-  clientId    String    @unique
-  secretHash  String
+  name               String
+  clientId           String    @unique
+  secretHash         String
   // Compared exactly, without wildcards.
-  redirectUri String
-  revokedAt   DateTime? @db.Timestamptz(3)
+  redirectUri        String
+  maxAccess          McpAccess @default(read)
+  enforcePrivacyMode Boolean   @default(true)
+  revokedAt          DateTime? @db.Timestamptz(3)
+  pausedAt           DateTime? @db.Timestamptz(3)
 
   createdById String?
   createdBy   User?   @relation(fields: [createdById], references: [id], onDelete: SetNull)
@@ -379,19 +399,20 @@ model McpClient {
 // provider's id, which for tokens is the token itself: the raw value is never
 // stored. The payload is opaque to us; the columns are what we look rows up by.
 model McpOAuthArtifact {
-  model      String
-  idHash     String
-  payload    Json
-  grantId    String?
-  accountId  String?
-  clientId   String?
-  uid        String?
-  // On a grant: HMAC over the user's password hash and 2FA secret when they
-  // agreed. A password change or 2FA reset no longer matches it.
-  stamp      String?
-  expiresAt  DateTime  @db.Timestamptz(3)
-  consumedAt DateTime? @db.Timestamptz(3)
-  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  model       String
+  idHash      String
+  payload     Json
+  grantId     String?
+  accountId   String?
+  clientId    String?
+  uid         String?
+  // On a grant: HMAC over the user's email, password hash and 2FA secret when
+  // they agreed. After a change of one of them it no longer matches.
+  stamp       String?
+  privacyMode Boolean?
+  expiresAt   DateTime  @db.Timestamptz(3)
+  consumedAt  DateTime? @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
 
   @@id([model, idHash])
   @@index([grantId])

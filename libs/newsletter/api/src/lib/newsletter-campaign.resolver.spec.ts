@@ -11,6 +11,7 @@ import { ImageDataloaderService } from '@wepublish/image/api';
 import type { NewsletterDocument } from '@wepublish/newsletter/email';
 import { createMock, PartialMocked } from '@wepublish/testing';
 import request from 'supertest';
+import { NEWSLETTER_DOCUMENT_FORMAT } from './document-format';
 import { NewsletterCampaignResolver } from './newsletter-campaign.resolver';
 import { NewsletterCampaignService } from './newsletter-campaign.service';
 import { NewsletterMailchimpService } from './newsletter-mailchimp.service';
@@ -140,6 +141,85 @@ describe('NewsletterCampaignResolver', () => {
       'campaign-1',
       undefined,
       document
+    );
+  });
+
+  it('renames a campaign without its document', async () => {
+    campaigns.update?.mockResolvedValue(campaign);
+
+    const { body } = await gql(
+      `mutation { updateNewsletterCampaign(id: "campaign-1", title: "Ausgabe 1b") { id } }`
+    );
+
+    expect(body.errors).toBeUndefined();
+    expect(campaigns.update).toHaveBeenLastCalledWith(
+      'campaign-1',
+      'Ausgabe 1b',
+      undefined
+    );
+  });
+
+  it('describes the document format on the type and on both mutations that take one', async () => {
+    const { body } = await gql(`{
+      campaign: __type(name: "NewsletterCampaign") { fields { name description } }
+      mutation: __type(name: "Mutation") {
+        fields { name args { name description type { kind } } }
+      }
+    }`);
+
+    const fieldOf = (name: string) =>
+      body.data.campaign.fields.find(
+        (field: { name: string }) => field.name === name
+      );
+    const documentArg = (mutation: string) =>
+      body.data.mutation.fields
+        .find((field: { name: string }) => field.name === mutation)
+        .args.find((arg: { name: string }) => arg.name === 'document');
+
+    expect(fieldOf('document').description).toContain(
+      NEWSLETTER_DOCUMENT_FORMAT
+    );
+    expect(documentArg('createNewsletterCampaign').description).toContain(
+      NEWSLETTER_DOCUMENT_FORMAT
+    );
+    expect(documentArg('updateNewsletterCampaign').description).toContain(
+      NEWSLETTER_DOCUMENT_FORMAT
+    );
+    expect(documentArg('updateNewsletterCampaign').type.kind).toBe('SCALAR');
+  });
+
+  it('describes every newsletter field an AI has to use', async () => {
+    const { body } = await gql(`{
+      query: __type(name: "Query") { fields { name description } }
+      mutation: __type(name: "Mutation") { fields { name description } }
+      campaign: __type(name: "NewsletterCampaign") { fields { name description } }
+      report: __type(name: "NewsletterReport") { fields { name description } }
+      result: __type(name: "NewsletterPublishResult") { fields { name description } }
+    }`);
+
+    const description = (type: string, name: string): string =>
+      body.data[type].fields.find(
+        (field: { name: string }) => field.name === name
+      ).description ?? '';
+
+    expect(description('query', 'newsletterCampaigns')).toContain(
+      'at most 200, with no paging'
+    );
+    expect(description('query', 'newsletterCampaign')).not.toBe('');
+    expect(description('query', 'newsletterMergeFields')).not.toBe('');
+    expect(description('mutation', 'createNewsletterCampaign')).toContain(
+      'Lorem ipsum'
+    );
+    expect(description('mutation', 'unarchiveNewsletterCampaign')).not.toBe('');
+    expect(description('campaign', 'blockCount')).not.toBe('');
+    expect(description('campaign', 'mailchimpCampaignWebId')).not.toBe('');
+    expect(description('campaign', 'mailchimpEditUrl')).not.toBe('');
+    expect(description('result', 'created')).not.toBe('');
+    expect(description('report', 'bytes')).toContain(
+      'Gmail clips a mail over 102 KB (104448 bytes)'
+    );
+    expect(description('report', 'bytes')).toContain(
+      'the editor warns from 80 % (83559 bytes)'
     );
   });
 

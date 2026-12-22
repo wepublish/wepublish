@@ -7,7 +7,7 @@ import {
   registerEnumType,
 } from '@nestjs/graphql';
 import { EventStatus } from '@prisma/client';
-import { Event } from '@wepublish/event/api';
+import { Event, EVENT_STATUS_VALUES } from '@wepublish/event/api';
 import { PaginatedType } from '@wepublish/utils/api';
 
 export enum ImportedEventSort {
@@ -19,10 +19,17 @@ export enum ImportedEventSort {
 
 registerEnumType(ImportedEventSort, {
   name: 'ImportedEventSort',
+  valuesMap: {
+    STARTS_AT: { description: 'Not used: always by start.' },
+    ENDS_AT: { description: 'Not used: always by start.' },
+    CREATED_AT: { description: 'Not used: always by start.' },
+    MODIFIED_AT: { description: 'Not used: always by start.' },
+  },
 });
 
 registerEnumType(EventStatus, {
   name: 'EventStatus',
+  valuesMap: EVENT_STATUS_VALUES,
 });
 
 @ObjectType()
@@ -42,36 +49,54 @@ export class PaginatedEventsFromSources extends PaginatedType(
 
 @InputType()
 export class ImportedEventFilter {
-  @Field({ nullable: true })
+  @Field({ nullable: true, description: 'Part of the name, case-insensitive.' })
   name?: string;
 
-  @Field({ nullable: true })
+  @Field({
+    nullable: true,
+    description: 'Starts after this time, e.g. 2027-01-01T00:00:00+01:00.',
+  })
   from?: string;
 
-  @Field({ nullable: true })
+  @Field({
+    nullable: true,
+    description:
+      'Ends before this time, e.g. 2027-01-31T23:59:59+01:00. Events without an end are left out.',
+  })
   to?: string;
 
-  @Field(type => [String], { nullable: 'itemsAndList' })
+  @Field(type => [String], {
+    nullable: 'itemsAndList',
+    description:
+      'Only events of these agendas, names from eventProviders, e.g. ["KulturZueri"].',
+  })
   providers?: string[];
 
-  @Field({ nullable: true })
+  @Field({
+    nullable: true,
+    description: 'Part of the address, case-insensitive.',
+  })
   location?: string;
 }
 
 @InputType()
 export class SingleEventFilter {
-  @Field()
+  @Field({ description: 'id of the event in importedEvents.' })
   id!: string;
 
-  @Field()
+  @Field({
+    description: 'Its agenda: externalSourceName, e.g. KulturZueri.',
+  })
   source!: string;
 }
 
 @ArgsType()
 export class ImportEventArgs {
-  @Field()
+  @Field({ description: 'id of the event in importedEvents.' })
   id!: string;
 
-  @Field()
+  @Field({
+    description: 'Its agenda: externalSourceName, e.g. KulturZueri.',
+  })
   source!: string;
 }

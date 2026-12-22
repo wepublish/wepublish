@@ -1,5 +1,10 @@
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
-import { MailContext, SAMPLE_PURL_DATA } from '@wepublish/mail/api';
+import { omit } from 'ramda';
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
+import { MailContext, SAMPLE_JWT, SAMPLE_PURL_DATA } from '@wepublish/mail/api';
 import {
   DocumentAttachmentRenderer,
   DOCX_MIME_TYPE,
@@ -58,6 +63,7 @@ describe('MailTemplateService', () => {
       giftCodeOfferPurchaseMails?: number;
       giftCodeOfferRedemptionMails?: number;
       giftCodeOfferOrderMails?: number;
+      mailSendJobs?: number;
     }) => ({
       mailTemplate: {
         findUnique: vi.fn(async () => ({ id: 't1', _count: counts })),
@@ -114,6 +120,33 @@ describe('MailTemplateService', () => {
       await expect(
         makeService(prisma).deleteMailTemplate('t1')
       ).rejects.toThrow('gift code offer');
+      expect(prisma.mailTemplate.delete).not.toHaveBeenCalled();
+    });
+
+    it('refuses when a manual send used it, before the database would, and says what to do', async () => {
+      const prisma = prismaWithCounts({
+        subscriptionIntervals: 0,
+        userFlowMails: 0,
+        mailLog: 0,
+        mailSendJobs: 2,
+      });
+
+      await expect(
+        makeService(prisma).deleteMailTemplate('t1')
+      ).rejects.toThrow(
+        new BadRequestException(
+          'This template was used by 2 manual sends, whose history points to it, so it cannot be deleted. Rename it (for example with "old" in front) or change its description so nobody picks it by mistake.'
+        )
+      );
+      expect(prisma.mailTemplate.findUnique).toHaveBeenCalledWith(
+        expect.objectContaining({
+          include: {
+            _count: {
+              select: expect.objectContaining({ mailSendJobs: true }),
+            },
+          },
+        })
+      );
       expect(prisma.mailTemplate.delete).not.toHaveBeenCalled();
     });
 
@@ -302,18 +335,107 @@ describe('MailTemplateService', () => {
   });
 
   describe('updateMailTemplate', () => {
-    const setup = (existingChannels: MailChannel[] = [MailChannel.mail]) => {
+    const setup = (
+      existingChannels: MailChannel[] = [MailChannel.mail],
+      stored: { context: MailTemplateContext | null } | null = {
+        context: MailTemplateContext.invoiceCreation,
+      }
+    ) => {
       const update = vi.fn(async (args: any) => ({ id: 't1', ...args.data }));
+      const findUnique = vi.fn(async () => stored && { id: 't1', ...stored });
       const findMany = vi.fn(async () =>
         existingChannels.map(channel => ({ channel }))
       );
       const service = makeService({
-        mailTemplate: { update },
+        mailTemplate: { update, findUnique },
         mailTemplateVariant: { findMany },
       });
 
       return { service, update };
     };
+
+    it('keeps the description and the mail type when they are left out', async () => {
+      const { service, update } = setup();
+
+      await service.updateMailTemplate('t1', {
+        name: 'Rechnung',
+        variants: [mailVersion],
+      });
+
+      const { data } = update.mock.calls[0][0];
+      expect(data.name).toBe('Rechnung');
+      expect(data.description).toBeUndefined();
+      expect(data.context).toBeUndefined();
+    });
+
+    it('clears the description and the mail type when null is handed in', async () => {
+      const { service, update } = setup();
+
+      await service.updateMailTemplate('t1', {
+        name: 'Rechnung',
+        description: null,
+        context: null,
+        variants: [],
+      });
+
+      expect(update.mock.calls[0][0].data).toMatchObject({
+        description: null,
+        context: null,
+      });
+    });
+
+    it('keeps the stationery of a letter handed in without letterLayoutId', async () => {
+      const { service, update } = setup([MailChannel.mail, MailChannel.letter]);
+      const withoutLayout = omit(['letterLayoutId'], letterVersion);
+
+      await service.updateMailTemplate('t1', {
+        name: 'Rechnung',
+        variants: [withoutLayout],
+      });
+
+      const [upsert] = update.mock.calls[0][0].data.variants.upsert;
+      expect(upsert.update.letterLayoutId).toBeUndefined();
+      expect(upsert.create.letterLayoutId).toBeNull();
+    });
+
+    it('sets the letter on the default stationery when letterLayoutId is null', async () => {
+      const { service, update } = setup([MailChannel.mail, MailChannel.letter]);
+
+      await service.updateMailTemplate('t1', {
+        name: 'Rechnung',
+        variants: [{ ...letterVersion, letterLayoutId: null }],
+      });
+
+      const [upsert] = update.mock.calls[0][0].data.variants.upsert;
+      expect(upsert.update.letterLayoutId).toBeNull();
+    });
+
+    it('judges a letter against the mail type it keeps', async () => {
+      const { service, update } = setup([MailChannel.mail], {
+        context: MailTemplateContext.account,
+      });
+
+      await expect(
+        service.updateMailTemplate('t1', {
+          name: 'Login',
+          variants: [letterVersion],
+        })
+      ).rejects.toThrow(BadRequestException);
+      expect(update).not.toHaveBeenCalled();
+    });
+
+    it('refuses a template that does not exist, before writing', async () => {
+      const { service, update } = setup([], null);
+
+      await expect(
+        service.updateMailTemplate('nope', { name: 'X', variants: [] })
+      ).rejects.toThrow(
+        new NotFoundException(
+          'Mail template <nope> not found. mailTemplates lists the existing ones.'
+        )
+      );
+      expect(update).not.toHaveBeenCalled();
+    });
 
     it('writes the versions it is given and leaves the others alone', async () => {
       const { service, update } = setup([MailChannel.mail, MailChannel.letter]);
@@ -338,7 +460,6 @@ describe('MailTemplateService', () => {
         where: { id: 't1' },
         data: {
           name: 'Rechnung',
-          description: null,
           context: MailTemplateContext.invoiceCreation,
           variants: {
             upsert: [
@@ -698,6 +819,103 @@ describe('MailTemplateService', () => {
     });
   });
 
+  describe('the login token', () => {
+    const user = {
+      id: 'reader-1',
+      firstName: 'Max',
+      name: 'Muster',
+      address: {
+        streetAddress: 'Bahnhofstrasse',
+        streetAddressNumber: '1',
+        zipCode: '3000',
+        city: 'Bern',
+        country: 'CH',
+      },
+    };
+    const prisma = {
+      subscription: { findUnique: vi.fn(async () => ({ id: 's1', user })) },
+      invoice: { findFirst: vi.fn(async () => null) },
+    };
+    const html = '<a href="https://example.com/login?jwt={{jwt}}">Login</a>';
+    const sampleLink = `<a href="https://example.com/login?jwt=${SAMPLE_JWT}">Login</a>`;
+
+    describe.each([
+      ['sample data', null],
+      ['a chosen subscription', 's1'],
+    ])('with %s', (_, subscriptionId) => {
+      it('is a sample in the mail preview and its attachments', async () => {
+        const jwtGenerator = vi.fn(async () => 'real-token');
+        const render = vi.fn(async () => []);
+
+        const result = await makeService(
+          prisma,
+          { jwtGenerator },
+          {},
+          undefined,
+          { render }
+        ).preview({
+          contextId: 'subscription',
+          subscriptionId,
+          subject: '{{jwt}}',
+          html,
+          text: '{{jwt}}',
+          attachmentIds: ['contract'],
+        });
+
+        expect(result.subject).toBe(SAMPLE_JWT);
+        expect(result.html).toBe(sampleLink);
+        expect(result.text).toBe(SAMPLE_JWT);
+        expect(render).toHaveBeenCalledWith(
+          ['contract'],
+          expect.objectContaining({ jwt: SAMPLE_JWT })
+        );
+        expect(jwtGenerator).not.toHaveBeenCalled();
+      });
+
+      it('is a sample in the letter preview', async () => {
+        const jwtGenerator = vi.fn(async () => 'real-token');
+        const renderLetter = vi.fn(async () => Buffer.from('%PDF-1.4'));
+
+        await makeService(
+          prisma,
+          { jwtGenerator },
+          { renderLetter, resolveLayout: vi.fn(async () => null) }
+        ).previewLetter({ contextId: 'subscription', subscriptionId, html });
+
+        expect(renderLetter).toHaveBeenCalledWith(
+          expect.objectContaining({
+            data: expect.objectContaining({ jwt: SAMPLE_JWT }),
+          })
+        );
+        expect(jwtGenerator).not.toHaveBeenCalled();
+      });
+
+      it('is the editor’s own in the test mail', async () => {
+        const jwtGenerator = vi.fn(async (id: string) => `jwt-for-${id}`);
+        const sendComposedContent = vi.fn(async () => undefined);
+
+        await makeService(prisma, {
+          jwtGenerator,
+          sendComposedContent,
+        }).sendTest({
+          contextId: 'subscription',
+          subscriptionId,
+          currentUserId: 'editor-1',
+          recipient: 'editor@example.com',
+          subject: 'Hi',
+          html,
+        });
+
+        expect(sendComposedContent).toHaveBeenCalledWith(
+          expect.objectContaining({
+            data: expect.objectContaining({ jwt: 'jwt-for-editor-1' }),
+          })
+        );
+        expect(jwtGenerator).toHaveBeenCalledTimes(1);
+      });
+    });
+  });
+
   describe('attachments', () => {
     const mail = {
       channel: MailChannel.mail,
@@ -752,6 +970,7 @@ describe('MailTemplateService', () => {
       mailTemplate: {
         create: vi.fn(async () => ({ id: 't1' })),
         update: vi.fn(async () => ({ id: 't1' })),
+        findUnique: vi.fn(async () => ({ id: 't1', context: null })),
       },
       mailTemplateVariant: {
         findMany: vi.fn(async () => [

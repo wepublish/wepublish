@@ -5,7 +5,10 @@ import { type INestApplication } from '@nestjs/common';
 import { NodeAdapter } from '@nestjs/platform-node';
 import { type TestingModule, Test } from '@nestjs/testing';
 import { PrismaClient } from '@prisma/client';
-import { AuthSessionType } from '@wepublish/authentication/api';
+import {
+  AuthenticationService,
+  AuthSessionType,
+} from '@wepublish/authentication/api';
 import { McpClientService, McpOAuthService } from '@wepublish/mcp/api';
 import {
   basic,
@@ -143,7 +146,15 @@ describe('AppModule with /mcp, as it is by default', () => {
 
     const created = await new McpClientService(
       memory as unknown as PrismaClient
-    ).create({ name: 'Open WebUI', redirectUri: REDIRECT_URI }, 'ada');
+    ).create(
+      {
+        name: 'Open WebUI',
+        redirectUri: REDIRECT_URI,
+        maxAccess: 'write',
+        enforcePrivacyMode: false,
+      },
+      'ada'
+    );
     client = { clientId: created.client.clientId, secret: created.secret };
   }, 120_000);
 
@@ -183,7 +194,9 @@ describe('AppModule with /mcp, as it is by default', () => {
               user: { id: userId },
               roles: [],
               restricted: false,
-            } as never
+            } as never,
+            ['mcp:read'],
+            false
           )
         );
       } else if (url.href.startsWith(REDIRECT_URI)) {
@@ -266,6 +279,29 @@ describe('AppModule with /mcp, as it is by default', () => {
     await expect(query(token, '{ me { id email } }')).resolves.toEqual({
       data: { me: { id: 'ada', email: 'ada@example.com' } },
     });
+  });
+
+  it('asks to come back later, not to sign in again, while the database is away', async () => {
+    const token = await connect('ada');
+    const down = vi
+      .spyOn(memory.mcpOAuthArtifact, 'findUnique')
+      .mockRejectedValue(new Error('connection refused'));
+    const sessions = vi
+      .spyOn(app!.get(AuthenticationService), 'getUserSession')
+      .mockRejectedValue(new Error('connection refused'));
+
+    try {
+      const res = await fetch(`${host}/mcp`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.status).toBe(503);
+      expect(sessions).not.toHaveBeenCalled();
+    } finally {
+      down.mockRestore();
+      sessions.mockRestore();
+    }
   });
 
   it('applies the real permission checks: CanGetUsers sees users, a user without it does not', async () => {

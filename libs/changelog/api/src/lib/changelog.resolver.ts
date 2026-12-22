@@ -22,7 +22,7 @@ export class ChangelogResolver {
   @Query(returns => PaginatedChangelogEntries, {
     name: 'changelogEntries',
     description:
-      'Returns the changelog entries of this instance, newest first. Requires authentication.',
+      'What is new in We.Publish: the changelog of this instance, newest first. What the medium still has to do: filter: { actionRequired: true, confirmed: false }; these can be older than the newest entries. Requires authentication.',
   })
   changelogEntries(@Args() args: ChangelogEntryListArgs) {
     return this.changelogService.getChangelogEntries(args);

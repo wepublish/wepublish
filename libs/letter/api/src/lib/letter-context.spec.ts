@@ -835,6 +835,7 @@ describe('LetterContext attachments', () => {
     pages: Record<string, number> = { contract: 2, terms: 1 },
     size: [number, number] = PageSizes.A4
   ) => ({
+    placeholders: vi.fn(async () => []),
     render: vi.fn(async (ids: string[]) =>
       Promise.all(
         ids.map(async id => {
@@ -1067,7 +1068,10 @@ describe('LetterContext attachments', () => {
     const { context, create } = createContext(
       sendLetter,
       { attachments: [{ documentId: 'contract' }] },
-      { render: vi.fn().mockRejectedValue(new Error('Gotenberg is down')) }
+      {
+        render: vi.fn().mockRejectedValue(new Error('Gotenberg is down')),
+        placeholders: vi.fn(async () => []),
+      }
     );
 
     await expect(

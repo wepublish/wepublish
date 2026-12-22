@@ -1,4 +1,8 @@
-export type LoginResult = { userId: string; scopes: string[] };
+export type LoginResult = {
+  userId: string;
+  scopes: string[];
+  privacyMode: boolean;
+};
 
 /**
  * Turns an OAuth interaction into a We.Publish user id. There is one today,

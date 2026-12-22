@@ -28,7 +28,9 @@ export class ProfileService {
         );
       } else {
         // create new image
-        newImage = await this.imageService.uploadImage(uploadImageInput);
+        newImage = await this.imageService.uploadImage(uploadImageInput, {
+          portrait: true,
+        });
       }
     }
 

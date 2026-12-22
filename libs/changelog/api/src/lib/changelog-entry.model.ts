@@ -39,10 +39,18 @@ export class ChangelogEntry {
 
 @InputType()
 export class ChangelogEntryFilter {
-  @Field({ nullable: true })
+  @Field({
+    nullable: true,
+    description:
+      'true: only changes where the medium itself has to do something; false: only the others.',
+  })
   actionRequired?: boolean;
 
-  @Field({ nullable: true })
+  @Field({
+    nullable: true,
+    description:
+      'true: only those confirmed as done (confirmedAt is set); false: only those not confirmed yet.',
+  })
   confirmed?: boolean;
 }
 

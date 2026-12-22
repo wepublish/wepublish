@@ -6,7 +6,12 @@ import {
   ObjectType,
   registerEnumType,
 } from '@nestjs/graphql';
-import { PaginatedType, SortOrder } from '@wepublish/utils/api';
+import {
+  CURSOR_ID_DESCRIPTION,
+  PaginatedType,
+  SortOrder,
+  TAKE_DESCRIPTION,
+} from '@wepublish/utils/api';
 
 @ObjectType()
 export class PollAnswerInVote {
@@ -49,22 +54,28 @@ export class PaginatedPollVotes extends PaginatedType(PollVote) {}
 
 @InputType()
 export class PollVoteFilter {
-  @Field({ nullable: true })
+  @Field({ nullable: true, description: 'Voted at or after this time.' })
   from?: Date;
 
-  @Field({ nullable: true })
+  @Field({ nullable: true, description: 'Voted at or before this time.' })
   to?: Date;
 
   @Field({ nullable: true })
   pollId?: string;
 
-  @Field(() => [String], { nullable: true })
+  @Field(() => [String], {
+    nullable: true,
+    description: 'Any of these. An empty list finds nothing.',
+  })
   answerIds?: string[];
 
   @Field({ nullable: true })
   userId?: string;
 
-  @Field({ nullable: true })
+  @Field({
+    nullable: true,
+    description: 'Part of the fingerprint, case-sensitive.',
+  })
   fingerprint?: string;
 }
 
@@ -93,13 +104,17 @@ export class PoleVoteListArgs {
   })
   order?: SortOrder;
 
-  @Field(type => Int, { nullable: true, defaultValue: 10 })
+  @Field(type => Int, {
+    nullable: true,
+    defaultValue: 10,
+    description: TAKE_DESCRIPTION,
+  })
   take?: number;
 
   @Field(type => Int, { nullable: true, defaultValue: 0 })
   skip?: number;
 
-  @Field({ nullable: true })
+  @Field({ nullable: true, description: CURSOR_ID_DESCRIPTION })
   cursorId?: string;
 }
 

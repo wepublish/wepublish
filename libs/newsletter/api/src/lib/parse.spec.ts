@@ -2,7 +2,8 @@ import {
   newIssueDocument,
   NewsletterDocument,
 } from '@wepublish/newsletter/email';
-import { DocumentError, parseDocument } from './parse';
+import { BLOCK_TYPES, NEWSLETTER_DOCUMENT_FORMAT } from './document-format';
+import { DocumentError, parseDocument, parseSubmittedDocument } from './parse';
 
 const EVERY_BLOCK: NewsletterDocument = {
   preheader: 'Vorschau',
@@ -92,6 +93,36 @@ describe('parseDocument', () => {
   it('refuses an unknown block type', () => {
     expect(() => parseDocument(withBlocks({ type: 'video' }))).toThrow(
       'ist unbekannt ("video")'
+    );
+  });
+
+  it('names every allowed block type when refusing an unknown one', () => {
+    expect(() => parseDocument(withBlocks({ type: 'video' }))).toThrow(
+      'Block 1.type ist unbekannt ("video") — erlaubt: heading, text, rubric, teaser, image, button, panel, meta, divider, footer.'
+    );
+  });
+
+  it('refuses a block type that is only a property of every object', () => {
+    expect(() => parseDocument(withBlocks({ type: 'constructor' }))).toThrow(
+      'ist unbekannt ("constructor")'
+    );
+  });
+
+  it('says a missing block type is missing and names the allowed ones', () => {
+    expect(() => parseDocument(withBlocks({ text: 'Titel' }))).toThrow(
+      'Block 1.type fehlt — erlaubt: heading, text,'
+    );
+  });
+
+  it('says a missing teaser variant is missing and which values are allowed', () => {
+    expect(() =>
+      parseDocument(withBlocks({ type: 'teaser', articleId: 'article-1' }))
+    ).toThrow('Block 1.variant fehlt — muss "big" oder "short" sein.');
+  });
+
+  it('says a missing text field is missing rather than of the wrong kind', () => {
+    expect(() => parseDocument(withBlocks({ type: 'heading' }))).toThrow(
+      'Block 1.text fehlt.'
     );
   });
 
@@ -189,5 +220,83 @@ describe('parseDocument', () => {
     expect(() => parseDocument(withBlocks(footer, footer))).toThrow(
       'darf höchstens eine Fusszeile enthalten'
     );
+  });
+
+  it('still reads a stored document without blocks', () => {
+    expect(parseDocument(withBlocks()).blocks).toEqual([]);
+  });
+});
+
+describe('parseSubmittedDocument', () => {
+  it('refuses a document without blocks and says how to keep the stored one', () => {
+    expect(() => parseSubmittedDocument(withBlocks())).toThrow(
+      'Ungültiges Dokument: Dokument.blocks ist leer — die Fusszeile muss bleiben. Um nur den Titel zu ändern, document weglassen.'
+    );
+  });
+
+  it('accepts an issue that is down to its footer', () => {
+    expect(
+      parseSubmittedDocument(
+        withBlocks({ type: 'footer', title: '', lines: [] })
+      ).blocks
+    ).toHaveLength(1);
+  });
+});
+
+describe('NEWSLETTER_DOCUMENT_FORMAT', () => {
+  const accepted = [...new Set(EVERY_BLOCK.blocks.map(block => block.type))];
+
+  it('describes exactly the block types parseDocument accepts', () => {
+    expect([...BLOCK_TYPES].sort()).toEqual([...accepted].sort());
+  });
+
+  it.each(accepted)('describes the fields of a %s block', type => {
+    expect(NEWSLETTER_DOCUMENT_FORMAT).toContain(`\n- ${type}: `);
+  });
+
+  it('names the allowed values of gutter, condition and teaser variant', () => {
+    for (const value of [
+      '"article"',
+      '"intro"',
+      '"none"',
+      '"field"',
+      '"interest"',
+      '"is"',
+      '"not"',
+      '"big"',
+      '"short"',
+    ]) {
+      expect(NEWSLETTER_DOCUMENT_FORMAT).toContain(value);
+    }
+  });
+
+  it('offers list items only where they are drawn as a list', () => {
+    expect(NEWSLETTER_DOCUMENT_FORMAT).toContain(
+      'in paragraphs and lines, "- " at the start of a string makes it a list item'
+    );
+    expect(NEWSLETTER_DOCUMENT_FORMAT).not.toMatch(/legal[^;\n]*"- "/);
+  });
+
+  it('marks every block field that may be left out as optional', () => {
+    expect(NEWSLETTER_DOCUMENT_FORMAT).toContain(
+      'fields not marked optional are required'
+    );
+
+    for (const field of [
+      'alt (alt text; optional)',
+      'left, right (max 100 each; optional)',
+      'title (max 200; optional)',
+      'lines (list of strings; optional)',
+    ]) {
+      expect(NEWSLETTER_DOCUMENT_FORMAT).toContain(field);
+    }
+  });
+
+  it('accepts a block with only the fields not marked optional', () => {
+    expect(
+      parseDocument(
+        withBlocks({ type: 'image' }, { type: 'meta' }, { type: 'footer' })
+      ).blocks
+    ).toHaveLength(3);
   });
 });

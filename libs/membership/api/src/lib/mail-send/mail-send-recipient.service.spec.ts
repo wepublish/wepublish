@@ -449,6 +449,108 @@ describe('MailSendRecipientService', () => {
     });
   });
 
+  describe('resolveSendPage (who a send queues)', () => {
+    const full = {
+      streetAddress: 'Hauptstrasse 1',
+      streetAddress2: null,
+      zipCode: '8000',
+      city: 'Zürich',
+      country: 'CH',
+    };
+    const users = {
+      full: { address: full },
+      street2Only: {
+        address: { ...full, streetAddress: '', streetAddress2: 'Postfach' },
+      },
+      noAddress: { address: null },
+      noZip: { address: { ...full, zipCode: null } },
+      emptyCity: { address: { ...full, city: '' } },
+      noStreet: { address: { ...full, streetAddress: null } },
+    };
+
+    it('leaves out of a letter send exactly the people withoutAddressCount counts', async () => {
+      const prisma = {
+        user: {
+          count: vi.fn(async () => 0),
+          findMany: vi.fn(async () => []),
+        },
+      };
+      const service = makeService(prisma);
+      const audience = { base: MailRecipientBase.allUsers };
+
+      await service.resolveSendPage(audience, 0, 10, MailChannel.letter);
+      await service.countWithoutAddress(audience, MailChannel.letter);
+
+      const queued = (prisma.user.findMany as Mock).mock.calls[0][0];
+      const skipped = (prisma.user.count as Mock).mock.calls[0][0].where;
+
+      expect(queued).toMatchObject({ skip: 0, take: 10 });
+
+      for (const [name, user] of Object.entries(users)) {
+        expect([name, matches(user, queued.where)]).toEqual([
+          name,
+          !matches(user, skipped),
+        ]);
+      }
+
+      expect(matches(users.full, queued.where)).toBe(true);
+      expect(matches(users.street2Only, queued.where)).toBe(true);
+      expect(matches(users.noStreet, queued.where)).toBe(false);
+      expect(matches(users.noAddress, queued.where)).toBe(false);
+    });
+
+    it('keeps the audience and the bound subscription of a letter send', async () => {
+      const prisma = {
+        user: {
+          findMany: vi.fn(async () => [
+            { id: 'u1', address: full, subscriptions: [{ id: 's1' }] },
+          ]),
+        },
+        subscription: { findMany: vi.fn() },
+      };
+      const subscriber = {
+        address: full,
+        subscriptions: [{ memberPlanID: 'p1' }],
+      };
+
+      const recipients = await makeService(prisma).resolveSendPage(
+        { base: MailRecipientBase.hasSubscription, memberPlanIDs: ['p1'] },
+        0,
+        10,
+        MailChannel.letter
+      );
+
+      expect(recipients[0].subscription?.id).toBe('s1');
+      const args = (prisma.user.findMany as Mock).mock.calls[0][0];
+      expect(args.include.subscriptions.take).toBe(1);
+      expect(matches(subscriber, args.where)).toBe(true);
+      expect(matches({ ...subscriber, address: null }, args.where)).toBe(false);
+      expect(
+        matches(
+          { ...subscriber, subscriptions: [{ memberPlanID: 'p2' }] },
+          args.where
+        )
+      ).toBe(false);
+    });
+
+    it('queues everyone of the audience for a mail, address or not', async () => {
+      const prisma = {
+        user: { findMany: vi.fn(async () => [{ id: 'u1' }]) },
+      };
+
+      const recipients = await makeService(prisma).resolveSendPage(
+        { base: MailRecipientBase.allUsers },
+        0,
+        10,
+        MailChannel.mail
+      );
+
+      expect(recipients.map(({ user }) => user.id)).toEqual(['u1']);
+      const { where } = (prisma.user.findMany as Mock).mock.calls[0][0];
+      expect(matches(users.noAddress, where ?? {})).toBe(true);
+    });
+  });
+
   describe('countWithoutAddress, narrowed further', () => {
     it.each([
       [MailRecipientBase.allUsers, MailChannel.letter],

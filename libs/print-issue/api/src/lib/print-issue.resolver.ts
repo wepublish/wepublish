@@ -59,7 +59,8 @@ export class PrintIssueResolver {
 
   @Permissions(CanGetPrintIssues)
   @Query(() => [PrintIssueModel], {
-    description: 'All print issues, the newest first.',
+    description:
+      'All print issues, the newest first. An empty list means none has been created yet.',
   })
   async printIssues() {
     const [issues, numbering] = await Promise.all([
@@ -146,7 +147,7 @@ export class PrintIssueResolver {
   @Permissions(CanCreatePrintIssue)
   @Mutation(() => PrintIssueModel, {
     description:
-      'Update a print issue. The status never changes; a stored list is dropped when the ship day or the options change.',
+      'Update a print issue. number, year and issueDate are required: send the stored values to keep them. numberTo, countsAs, title, note, options and imageId left out keep their stored value. null makes it a single issue (numberTo), removes the title, note or image, and makes countsAs the numbers the issue covers. A left-out countsAs becomes the numbers it covers too when the update changes how many numbers that is. historic is ignored: the status never changes. A computed list waiting to be checked is dropped when number, numberTo, year, countsAs, issueDate or the options change.',
   })
   async updatePrintIssue(
     @Args('id') id: string,

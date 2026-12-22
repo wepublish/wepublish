@@ -12,6 +12,7 @@ const ACTION_PREFIXES: [string, AuditLogAction][] = [
   ['discard', AuditLogAction.delete],
   ['revoke', AuditLogAction.delete],
   ['update', AuditLogAction.update],
+  ['patch', AuditLogAction.update],
   ['unpublish', AuditLogAction.update],
   ['publish', AuditLogAction.update],
   ['restore', AuditLogAction.update],

@@ -134,14 +134,18 @@ export class PollService {
   }
 
   @PrimeDataLoader(PollDataloaderService)
-  async createPoll({ infoText, ...input }: CreatePollInput) {
+  async createPoll({ infoText, answers, ...input }: CreatePollInput) {
+    const now = Date.now();
+
     return this.prisma.poll.create({
       data: {
         ...input,
         infoText: infoText as any,
         answers: {
           createMany: {
-            data: [{ answer: '' }, { answer: '' }],
+            data: (answers?.length ? answers : ['', '']).map(
+              (answer, index) => ({ answer, createdAt: new Date(now + index) })
+            ),
           },
         },
       },
@@ -149,6 +153,9 @@ export class PollService {
         answers: {
           include: {
             _count: true,
+          },
+          orderBy: {
+            createdAt: 'asc',
           },
         },
         externalVoteSources: {
@@ -182,6 +189,9 @@ export class PollService {
             })),
           },
         },
+      },
+      include: {
+        _count: true,
       },
     });
     await this.publicContentCache.invalidate('polls');
@@ -295,20 +305,23 @@ export const createPollOrder = (
 ): Prisma.PollFindManyArgs['orderBy'] => {
   switch (field) {
     case PollSort.ModifiedAt:
-      return {
-        modifiedAt: graphQLSortOrderToPrisma(sortOrder),
-      };
+      return [
+        { modifiedAt: graphQLSortOrderToPrisma(sortOrder) },
+        { id: graphQLSortOrderToPrisma(sortOrder) },
+      ];
 
     case PollSort.CreatedAt:
-      return {
-        createdAt: graphQLSortOrderToPrisma(sortOrder),
-      };
+      return [
+        { createdAt: graphQLSortOrderToPrisma(sortOrder) },
+        { id: graphQLSortOrderToPrisma(sortOrder) },
+      ];
 
     case PollSort.OpensAt:
     default:
-      return {
-        opensAt: graphQLSortOrderToPrisma(sortOrder),
-      };
+      return [
+        { opensAt: graphQLSortOrderToPrisma(sortOrder) },
+        { id: graphQLSortOrderToPrisma(sortOrder) },
+      ];
   }
 };
 

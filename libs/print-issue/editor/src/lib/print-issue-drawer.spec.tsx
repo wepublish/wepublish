@@ -331,6 +331,35 @@ describe('PrintIssueDrawer', () => {
     );
   });
 
+  it('removes the topic and the note of an existing issue by sending null for them', async () => {
+    renderWithRouter(
+      <PrintIssueDrawer
+        open
+        issue={issue({ title: 'Stadt', note: 'Beilage' }) as never}
+        onClose={vi.fn()}
+      />
+    );
+
+    fireEvent.change(screen.getByLabelText('printIssues.fields.title'), {
+      target: { value: '' },
+    });
+    fireEvent.change(screen.getByLabelText('printIssues.fields.note'), {
+      target: { value: '' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'save' }));
+
+    await waitFor(() =>
+      expect(mutations['UpdatePrintIssue']).toHaveBeenCalledWith(
+        expect.objectContaining({
+          variables: {
+            id: 'issue-1',
+            input: expect.objectContaining({ title: null, note: null }),
+          },
+        })
+      )
+    );
+  });
+
   it('lets an imported historic issue be corrected', async () => {
     renderWithRouter(
       <PrintIssueDrawer

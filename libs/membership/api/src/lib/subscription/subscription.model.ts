@@ -19,7 +19,14 @@ import { HasMemberPlan, MemberPlan } from '@wepublish/member-plan/api';
 import { HasPaymentMethod, PaymentMethod } from '@wepublish/payment/api';
 import { HasUser, User } from '@wepublish/user/api';
 import { Property, PropertyInput } from '@wepublish/property/api';
-import { DateFilter, PaginatedType, SortOrder } from '@wepublish/utils/api';
+import {
+  CURSOR_ID_DESCRIPTION,
+  DateFilter,
+  PaginatedType,
+  PAYMENT_PERIODICITY_VALUES,
+  SortOrder,
+  TAKE_DESCRIPTION,
+} from '@wepublish/utils/api';
 
 export enum SubscriptionSort {
   CreatedAt = 'CreatedAt',
@@ -34,17 +41,36 @@ registerEnumType(SubscriptionSort, {
   name: 'SubscriptionSort',
 });
 
+export const SUBSCRIPTION_DEACTIVATION_REASON_VALUES = {
+  none: { description: 'No reason was given.' },
+  userSelfDeactivated: {
+    description:
+      'Cancelled by the reader, or ran out because autoRenew is off.',
+  },
+  invoiceNotPaid: {
+    description: 'The invoice was still unpaid on its scheduledDeactivationAt.',
+  },
+  userReplacedSubscription: {
+    description: 'Replaced by another subscription, for example an upgrade.',
+  },
+  chargeback: { description: 'The payer had the money returned.' },
+};
+
 registerEnumType(SubscriptionDeactivationReason, {
   name: 'SubscriptionDeactivationReason',
+  valuesMap: SUBSCRIPTION_DEACTIVATION_REASON_VALUES,
 });
 
 registerEnumType(PaymentPeriodicity, {
   name: 'PaymentPeriodicity',
+  valuesMap: PAYMENT_PERIODICITY_VALUES,
 });
 
 @ObjectType()
 export class SubscriptionDeactivation {
-  @Field()
+  @Field({
+    description: 'The day it ends or ended, not the day it was cancelled.',
+  })
   date!: Date;
 
   @Field(() => SubscriptionDeactivationReason)
@@ -71,13 +97,13 @@ export class SubscriptionPeriod {
   @Field()
   invoiceID!: string;
 
-  @Field()
+  @Field({ description: 'Cents for the whole period.' })
   amount!: number;
 
   @Field()
   isPaid!: boolean;
 
-  @Field()
+  @Field({ description: 'The invoice was cancelled without being paid.' })
   isCanceled!: boolean;
 }
 
@@ -94,16 +120,25 @@ export class PublicSubscription
   @Field()
   modifiedAt!: Date;
 
-  @Field(() => Boolean)
+  @Field(() => Boolean, {
+    description:
+      'false: the reader has not confirmed the sign-up yet; the nightly job skips it.',
+  })
   confirmed!: boolean;
 
   @Field(() => PaymentPeriodicity)
   paymentPeriodicity!: PaymentPeriodicity;
 
-  @Field(() => Float)
+  @Field(() => Float, {
+    description:
+      'Cents per month, also if it is paid yearly: one period costs this times its months.',
+  })
   monthlyAmount!: number;
 
-  @Field(() => Boolean)
+  @Field(() => Boolean, {
+    description:
+      'true: the next invoice is created automatically. false: it ends at paidUntil.',
+  })
   autoRenew!: boolean;
 
   @Field()
@@ -123,10 +158,17 @@ export class PublicSubscription
   })
   firstPrintIssueAfter?: boolean | null;
 
-  @Field(() => Date, { nullable: true })
+  @Field(() => Date, {
+    nullable: true,
+    description:
+      'End of the paid time; null: never paid. createSubscription ignores it.',
+  })
   paidUntil?: Date;
 
-  @Field(() => Boolean)
+  @Field(() => Boolean, {
+    description:
+      'Whether it can be renewed at all; false is refused together with autoRenew: true.',
+  })
   extendable!: boolean;
 
   @Field(() => Date, {
@@ -143,19 +185,32 @@ export class PublicSubscription
   @Field(() => [Property])
   properties!: Property[];
 
-  @Field(() => SubscriptionDeactivation, { nullable: true })
+  @Field(() => SubscriptionDeactivation, {
+    nullable: true,
+    description:
+      'Set once it was cancelled, ran out or was not paid, even if it still runs until the date in here.',
+  })
   deactivation?: SubscriptionDeactivation;
 
   @Field()
   url!: string;
 
-  @Field(() => Boolean)
+  @Field(() => Boolean, {
+    description:
+      'Paid, or still in the grace period of the payment method. Ignores a cancellation: check deactivation.',
+  })
   isActive!: boolean;
 
-  @Field(() => Boolean)
+  @Field(() => Boolean, {
+    description: 'Whether the reader can pay for the next period now.',
+  })
   canExtend!: boolean;
 
-  @Field({ nullable: true })
+  @Field({
+    nullable: true,
+    description:
+      'Text or link of the member plan; only filled for staff, or for the owner while it is active.',
+  })
   externalReward?: string;
 
   @Field(() => [SubscriptionPeriod])
@@ -203,7 +258,10 @@ export class CreatePublicSubscriptionInput extends PickType(
 
   @Field()
   override userID!: string;
-  @Field()
+  @Field({
+    description:
+      'updateSubscription fails without it, even if it stays the same.',
+  })
   override memberPlanID!: string;
   @Field()
   override paymentMethodID!: string;
@@ -218,10 +276,12 @@ export class CreatePublicSubscriptionInput extends PickType(
 
 @InputType()
 export class ImportSubscriptionPeriodInput {
-  @Field()
+  @Field({ description: 'When the period starts.' })
   startsAt!: Date;
 
-  @Field()
+  @Field({
+    description: 'When the period ends; must be after startsAt.',
+  })
   endsAt!: Date;
 
   @Field(() => Int, { description: 'What the period cost, in cents.' })
@@ -238,7 +298,11 @@ export class ImportSubscriptionPeriodInput {
   })
   paidAt?: Date;
 
-  @Field({ nullable: true })
+  @Field({
+    nullable: true,
+    description:
+      "Text of the period's invoice; left out: «Membership from <start> for <name>».",
+  })
   invoiceDescription?: string;
 }
 
@@ -300,26 +364,64 @@ export class CancelPublicSubscriptionInput extends PickType(
 
 @InputType()
 export class SubscriptionFilter {
-  @Field(() => Date, { nullable: true })
+  @Field(() => Date, {
+    nullable: true,
+    description:
+      'Started, paid and not ended at this time; the grace period does not count.',
+  })
   activeAt?: Date;
-  @Field(() => DateFilter, { nullable: true })
+  @Field(() => DateFilter, {
+    nullable: true,
+    description:
+      'A condition on startsAt; only its comparison sets the direction.',
+  })
   startsAtFrom?: DateFilter;
-  @Field(() => DateFilter, { nullable: true })
+  @Field(() => DateFilter, {
+    nullable: true,
+    description: 'A second condition on startsAt; both must hold.',
+  })
   startsAtTo?: DateFilter;
-  @Field(() => DateFilter, { nullable: true })
+  @Field(() => DateFilter, {
+    nullable: true,
+    description:
+      'A condition on paidUntil; only its comparison sets the direction.',
+  })
   paidUntilFrom?: DateFilter;
-  @Field(() => DateFilter, { nullable: true })
+  @Field(() => DateFilter, {
+    nullable: true,
+    description: 'A second condition on paidUntil; both must hold.',
+  })
   paidUntilTo?: DateFilter;
-  @Field(() => DateFilter, { nullable: true })
+  @Field(() => DateFilter, {
+    nullable: true,
+    description:
+      'A condition on the day it ends or ended; only its comparison sets the direction.',
+  })
   deactivationDateFrom?: DateFilter;
-  @Field(() => DateFilter, { nullable: true })
+  @Field(() => DateFilter, {
+    nullable: true,
+    description:
+      'A second condition on the day it ends or ended; both must hold.',
+  })
   deactivationDateTo?: DateFilter;
-  @Field(() => DateFilter, { nullable: true })
+  @Field(() => DateFilter, {
+    nullable: true,
+    description:
+      'A condition on the day the cancellation was entered, not the day it takes effect.',
+  })
   cancellationDateFrom?: DateFilter;
-  @Field(() => DateFilter, { nullable: true })
+  @Field(() => DateFilter, {
+    nullable: true,
+    description:
+      'A second condition on the day the cancellation was entered; both must hold.',
+  })
   cancellationDateTo?: DateFilter;
 
-  @Field(() => String, { nullable: true })
+  @Field(() => String, {
+    nullable: true,
+    description:
+      'A value of SubscriptionDeactivationReason, e.g. invoiceNotPaid.',
+  })
   deactivationReason?: SubscriptionDeactivationReason;
 
   @Field({ nullable: true })
@@ -334,16 +436,26 @@ export class SubscriptionFilter {
   @Field(() => PaymentPeriodicity, { nullable: true })
   paymentPeriodicity?: PaymentPeriodicity;
 
-  @Field({ nullable: true })
+  @Field({
+    nullable: true,
+    description:
+      'true: only those of people with a postal address. false does nothing.',
+  })
   userHasAddress?: boolean;
 
   @Field({ nullable: true })
   userID?: string;
 
-  @Field(() => [String], { nullable: true })
+  @Field(() => [String], {
+    nullable: true,
+    description: 'Any of these. An empty list finds nothing.',
+  })
   userIDs?: string[];
 
-  @Field(() => [String], { nullable: true })
+  @Field(() => [String], {
+    nullable: true,
+    description: 'Any of these. An empty list finds nothing.',
+  })
   subscriptionIDs?: string[];
 
   @Field({ nullable: true })
@@ -370,16 +482,22 @@ export class SubscriptionListArgs {
   @Field(type => SortOrder, {
     nullable: true,
     defaultValue: SortOrder.Ascending,
+    description:
+      'Ascending by default: those unchanged for longest come first.',
   })
   order?: SortOrder;
 
-  @Field(type => Int, { nullable: true, defaultValue: 10 })
+  @Field(type => Int, {
+    nullable: true,
+    defaultValue: 10,
+    description: TAKE_DESCRIPTION,
+  })
   take?: number;
 
   @Field(type => Int, { nullable: true, defaultValue: 0 })
   skip?: number;
 
-  @Field({ nullable: true })
+  @Field({ nullable: true, description: CURSOR_ID_DESCRIPTION })
   cursorId?: string;
 }
 

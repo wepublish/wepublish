@@ -247,6 +247,13 @@ export const NAVIGATION_COMMANDS: CommandDefinition[] = [
     perform: ({ navigate }) => navigate('/dashboard/apps'),
   },
   {
+    id: 'mcpConnections',
+    titleKey: 'navbar.mcpConnections',
+    sectionKey: 'navbar.dashboard',
+    icon: <MdSmartToy />,
+    perform: ({ navigate }) => navigate('/mcp-connections'),
+  },
+  {
     favourite: true,
     id: 'articles',
     titleKey: 'navbar.articles',

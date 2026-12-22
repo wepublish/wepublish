@@ -8,9 +8,18 @@ import {
   User,
 } from '@prisma/client';
 import { v7 as uuidv7 } from 'uuid';
-import { MailAttachment } from './mail-attachment';
+import {
+  loadAttachmentIds,
+  loadAttachmentPlaceholders,
+  MailAttachment,
+} from './mail-attachment';
 import { MailContext } from './mail-context';
-import { PurlOrigin, templateUsesJwt, templateUsesPurl } from './mail-data';
+import {
+  PurlOrigin,
+  templateUsesJwt,
+  templateUsesPurl,
+  throwWhenRead,
+} from './mail-data';
 import { MailProviderRecipientError } from './mail-provider/mail-provider.interface';
 import {
   qualityTypeForRejectReason,
@@ -174,6 +183,18 @@ export class MailController {
     });
   }
 
+  private async attachmentIds(
+    channel: MailChannel
+  ): Promise<string[] | undefined> {
+    return this.mailContext.attachmentRenderer ?
+        loadAttachmentIds(
+          this.prismaService,
+          this.config.mailTemplateId,
+          channel
+        )
+      : undefined;
+  }
+
   /**
    * Most senders hand over the user as they have it, often without the
    * address (login link, nightly flow mails, renewals). The address
@@ -198,14 +219,19 @@ export class MailController {
    * Build the data for passing it to the mail templates
    * @returns a HashMap of configuration data
    */
-  private async buildData(purlOrigin: PurlOrigin = 'mail') {
+  private async buildData(purlOrigin: PurlOrigin, attachmentIds?: string[]) {
     // The words sent are the variant's (the template's own content columns are
-    // a stale pre-variant copy), so only the variant says whether the login
-    // link or code is shown. Without one the placeholders are unknown: mint.
+    // a stale pre-variant copy), so only the variant and its documents say
+    // whether the login link or code is shown. Without a variant the
+    // placeholders are unknown: mint.
     const template = await findTemplateVariant(
       this.prismaService,
       this.config.mailTemplateId,
       purlOrigin === 'letter' ? MailChannel.letter : MailChannel.mail
+    );
+    const attachmentPlaceholders = await loadAttachmentPlaceholders(
+      this.mailContext.attachmentRenderer,
+      attachmentIds
     );
 
     // Cloned, so the caller's objects are not touched and no template sees a
@@ -218,8 +244,8 @@ export class MailController {
       jwtOverride: this.config.jwtOverride,
       mode: 'send',
       purlOrigin,
-      mintJwt: !template || templateUsesJwt(template),
-      mintPurl: !template || templateUsesPurl(template),
+      mintJwt: !template || templateUsesJwt(template, attachmentPlaceholders),
+      mintPurl: !template || templateUsesPurl(template, attachmentPlaceholders),
     });
   }
 
@@ -265,16 +291,23 @@ export class MailController {
       return;
     }
 
+    const withAttachments = !SENT_WITHOUT_ATTACHMENTS.has(this.config.mailType);
     let subject: string | null = null;
     let providerMessageID: string | undefined;
     try {
+      const attachmentIds =
+        withAttachments ?
+          await this.attachmentIds(MailChannel.mail)
+        : undefined;
+
       ({ subject, providerMessageID } = await this.mailContext.sendComposedMail(
         {
           mailLogID: mailLogId,
           mailTemplateId: this.config.mailTemplateId,
           recipient: recipientEmail,
-          data: await this.buildData(),
-          withAttachments: !SENT_WITHOUT_ATTACHMENTS.has(this.config.mailType),
+          data: await this.buildData('mail', attachmentIds),
+          withAttachments,
+          attachmentIds,
           ...(this.config.attachment && {
             attachments: [this.config.attachment],
           }),
@@ -373,7 +406,7 @@ export class MailController {
       await this.mailContext.letterSender!.sendLetter({
         mailTemplateId: this.config.mailTemplateId,
         recipient,
-        data: await this.buildData('letter'),
+        data: await this.buildLetterData().catch(throwWhenRead),
         mailLogId,
         mailSendJobId: this.config.mailSendJobId,
         log: {
@@ -397,6 +430,13 @@ export class MailController {
         error
       );
     }
+  }
+
+  private async buildLetterData() {
+    return this.buildData(
+      'letter',
+      await this.attachmentIds(MailChannel.letter)
+    );
   }
 
   private async writeLog(

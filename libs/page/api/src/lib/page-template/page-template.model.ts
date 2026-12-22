@@ -89,7 +89,10 @@ export class CreatePageTemplateInput {
   @Field(() => [BlockContentInput])
   blocks!: BlockContentInput[];
 
-  @Field(() => PageTemplateMetadataInput)
+  @Field(() => PageTemplateMetadataInput, {
+    description:
+      'What a new page made from the template starts with. Saved whole: on updatePageTemplate a value left out is emptied, hideHeader and hideFooter left out become false.',
+  })
   metadata!: PageTemplateMetadataInput;
 }
 

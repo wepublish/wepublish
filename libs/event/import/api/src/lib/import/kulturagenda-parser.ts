@@ -1,12 +1,55 @@
 import { EventStatus } from '@prisma/client';
 import { isBefore, startOfDay } from 'date-fns';
-import { generateJSON } from '@tiptap/html';
 import xml2js from 'xml2js';
 import { EventFromSource } from './events-import.model';
 import { XMLEventType } from './xmlTypes';
 import { HttpService } from '@nestjs/axios';
 import { lastValueFrom } from 'rxjs';
 import { Injectable } from '@nestjs/common';
+
+const BLOCK_TAG = /<\/?(?:p|div|li|h[1-6]|br)\b[^>]*>/gi;
+const TAG = /<[^>]+>/g;
+const ENTITY = /&(?:#(\d+)|#x([\da-f]+)|([a-z]+));/gi;
+const NAMED_ENTITIES = new Map([
+  ['amp', '&'],
+  ['lt', '<'],
+  ['gt', '>'],
+  ['quot', '"'],
+  ['apos', "'"],
+  ['nbsp', '\u00a0'],
+  ['shy', '\u00ad'],
+]);
+const SPACES = /[ \t\f\v]{2,}|[\t\f\v]/g;
+const VISIBLE = /[^\s\u200b-\u200d\u2060\ufeff]/;
+
+const decodeEntities = (text: string) =>
+  text.replace(ENTITY, (entity, decimal, hex, name) => {
+    if (name) {
+      return NAMED_ENTITIES.get(name) ?? entity;
+    }
+
+    const codePoint = decimal ? Number(decimal) : parseInt(hex, 16);
+    const valid =
+      codePoint > 0 &&
+      codePoint <= 0x10ffff &&
+      (codePoint < 0xd800 || codePoint > 0xdfff);
+
+    return String.fromCodePoint(valid ? codePoint : 0xfffd);
+  });
+
+const toLines = (html = '') =>
+  decodeEntities(html.replace(BLOCK_TAG, '\n').replace(TAG, ''))
+    .split(/\r\n?|\n/)
+    .map(line => line.replace(SPACES, ' ').trim())
+    .filter(line => VISIBLE.test(line));
+
+const toRichText = (lines: string[]) => ({
+  type: 'doc',
+  content: lines.map(text => ({
+    type: 'paragraph',
+    content: [{ type: 'text', text }],
+  })),
+});
 
 @Injectable()
 export class KulturagendaParser {
@@ -52,11 +95,11 @@ export class KulturagendaParser {
   }
 
   private getFallbackDesc(source: string) {
-    return `<p>Event imported from ${source}</p>`;
+    return `Event imported from ${source}`;
   }
 
   private async getXMLfromURL(url: string) {
-    const parser = new xml2js.Parser();
+    const parser = new xml2js.Parser({ async: true });
 
     try {
       const content = (await lastValueFrom(this.httpClient.get(url))).data;
@@ -96,39 +139,24 @@ export class KulturagendaParser {
     const start = `${startDate} ${startTime}`;
     const end = endDate ? `${endDate} ${endTime}` : null;
 
-    const castInfo = XMLEvent.CastInformation[0].replace(/(<([^>]+)>)/gi, '');
-    const longDescription = XMLEvent.LongDescription[0].replace(
-      /(<([^>]+)>)/gi,
-      ''
-    );
-    const shortDescription = XMLEvent.ShortDescription[0].replace(
-      /(<([^>]+)>)/gi,
-      ''
-    );
-    const fallbackDescription = this.getFallbackDesc(source);
-    const parsedDescription = generateJSON(
-      longDescription || shortDescription || castInfo || fallbackDescription,
-      []
-    );
-
-    // we need to add type: 'paragraph' because that's how it was done in WP in the past
-    parsedDescription[0] = {
-      ...parsedDescription[0],
-      type: 'paragraph',
-    } as any;
+    const descriptionLines = [
+      XMLEvent.LongDescription[0],
+      XMLEvent.ShortDescription[0],
+      XMLEvent.CastInformation[0],
+    ]
+      .map(toLines)
+      .find(lines => lines.length) ?? [this.getFallbackDesc(source)];
 
     const parsedEvent = {
       id: XMLEvent['$'].originId,
       modifiedAt: new Date(XMLEvent['$'].lastUpdate || ''),
-      name: XMLEvent.Title[0].replace(/(<([^>]+)>)/gi, ''),
-      description: parsedDescription,
+      name: toLines(XMLEvent.Title[0]).join(' '),
+      description: toRichText(descriptionLines),
       status: EventStatus.Scheduled,
       imageUrl: this.getImageUrl(XMLEvent),
       externalSourceId: XMLEvent['$'].originId,
       externalSourceName: source,
-      location:
-        XMLEvent.Location[0]?.LocationAdress[0].replace(/(<([^>]+)>)/gi, '') ||
-        '',
+      location: toLines(XMLEvent.Location[0]?.LocationAdress?.[0]).join(', '),
       startsAt: start ? new Date(start.trim()) : null,
       endsAt: end ? new Date(end.trim()) : null,
     };

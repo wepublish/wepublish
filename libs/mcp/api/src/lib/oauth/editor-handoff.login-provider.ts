@@ -25,7 +25,12 @@ export class EditorHandoffLoginProvider implements LoginProvider {
   }
 
   /** Records the approval and returns the URL that hands it back to the interaction. */
-  async handoff(uid: string, userId: string, scopes: string[]) {
+  async handoff(
+    uid: string,
+    userId: string,
+    scopes: string[],
+    privacyMode: boolean
+  ) {
     const code = randomBytes(32).toString('base64url');
 
     await this.prisma.mcpOAuthArtifact.create({
@@ -35,6 +40,7 @@ export class EditorHandoffLoginProvider implements LoginProvider {
         uid,
         accountId: userId,
         payload: { scopes },
+        privacyMode,
         expiresAt: new Date(Date.now() + HANDOFF_TTL_MS),
       },
     });
@@ -66,6 +72,10 @@ export class EditorHandoffLoginProvider implements LoginProvider {
 
     const { scopes } = row.payload as { scopes: string[] };
 
-    return { userId: row.accountId, scopes };
+    return {
+      userId: row.accountId,
+      scopes,
+      privacyMode: row.privacyMode !== false,
+    };
   }
 }

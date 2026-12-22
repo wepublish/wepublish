@@ -27,6 +27,12 @@ paths:
 - **GitHub Actions** for all build, test, and deployment pipelines
 - Review environments deployed per PR
 - Docker images pushed to GitHub Container Registry (GHCR)
+- **Affected scoping** on PRs goes through `tools/ci/nx-scoped.sh` (modes and
+  fallbacks in [verification.md](../docs/verification.md)). It sorts and compares
+  with `LC_ALL=C`: uutils `comm` (Ubuntu 25.10+) compares bytes while `sort`
+  follows the locale. A spec that reads a file outside its project and that
+  project's dependencies must put the file into the target's hash, or Nx Cloud
+  replays a cached pass (`mcp-api` uses a `runtime` input for the schema).
 - **Auto review** (`auto-review.yml`): Claude reviews a PR to `master` from a
   branch in this repo once someone turns on auto-merge, and again on each push
   while it stays on; earlier pushes cost no tokens. It keeps one comment up to

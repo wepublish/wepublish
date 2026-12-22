@@ -16,6 +16,7 @@ export const FormViewContext = createContext<FormViewContextValue | null>(null);
 export type FormDrawerContextValue = {
   readonly titleId: string;
   readonly leaving: boolean;
+  readonly busy: boolean;
   readonly requestClose: () => void;
   readonly setDirty: (dirty: boolean) => void;
 };

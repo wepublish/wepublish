@@ -23,7 +23,7 @@ const nodeText = (node: RichtextElements): string => {
 };
 
 const headingId = (element: RichtextElements & { type: 'heading' }) => {
-  if (element.attrs.id) {
+  if (element.attrs?.id) {
     return element.attrs.id;
   }
   const text = nodeText(element);
@@ -73,7 +73,7 @@ export function ReflektRenderElement({
   switch (element.type) {
     case 'heading': {
       const id = headingId(element);
-      const level = element.attrs.level ?? 1;
+      const level = element.attrs?.level ?? 1;
 
       if (level <= 3) {
         return (

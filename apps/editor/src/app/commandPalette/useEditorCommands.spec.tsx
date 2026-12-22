@@ -1,5 +1,8 @@
+import type { MockLink } from '@apollo/client/testing';
+import { MockedProvider } from '@apollo/client/testing/react';
+import { McpEnabledDocument } from '@wepublish/editor/api';
 import { AuthContext } from '@wepublish/ui/editor';
-import { renderHook } from '@testing-library/react';
+import { renderHook, waitFor } from '@testing-library/react';
 import { ReactNode } from 'react';
 
 import { useEditorCommands } from './useEditorCommands';
@@ -23,12 +26,20 @@ const role = (permissions: string[]) => ({
   })),
 });
 
+const mcpEnabledMock = (mcpEnabled: boolean): MockLink.MockedResponse => ({
+  request: { query: McpEnabledDocument },
+  maxUsageCount: Number.POSITIVE_INFINITY,
+  result: { data: { __typename: 'Query', mcpEnabled } },
+});
+
 const wrapperFor =
-  (session: unknown) =>
+  (session: unknown, mcpEnabled = false) =>
   ({ children }: { children: ReactNode }) => (
-    <AuthContext.Provider value={{ session } as never}>
-      {children}
-    </AuthContext.Provider>
+    <MockedProvider mocks={[mcpEnabledMock(mcpEnabled)]}>
+      <AuthContext.Provider value={{ session } as never}>
+        {children}
+      </AuthContext.Provider>
+    </MockedProvider>
   );
 
 const idsFrom = (session: unknown) =>
@@ -59,6 +70,27 @@ describe('useEditorCommands', () => {
 
     expect(ids).toEqual(
       expect.arrayContaining(['dashboard', 'notifications', 'logout'])
+    );
+  });
+
+  it('offers the AI connections only while MCP runs', async () => {
+    const session = {
+      email: 'editor@wepublish.ch',
+      sessionToken: 'token',
+      sessionRoles: [role([])],
+    };
+    const ids = (mcpEnabled: boolean) =>
+      renderHook(() => useEditorCommands(), {
+        wrapper: wrapperFor(session, mcpEnabled),
+      }).result;
+    const off = ids(false);
+    const on = ids(true);
+
+    await waitFor(() =>
+      expect(on.current.map(command => command.id)).toContain('mcpConnections')
+    );
+    expect(off.current.map(command => command.id)).not.toContain(
+      'mcpConnections'
     );
   });
 

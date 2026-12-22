@@ -3,7 +3,7 @@ import { Paywall } from '../paywall.model';
 
 @InterfaceType()
 export abstract class HasOptionalPaywall {
-  @Field({ nullable: true })
+  @Field({ nullable: true, description: 'null: free for everyone.' })
   paywallId?: string;
 
   @Field(() => Paywall, { nullable: true })

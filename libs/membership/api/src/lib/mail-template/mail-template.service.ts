@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ForbiddenException,
   Injectable,
+  NotFoundException,
 } from '@nestjs/common';
 import {
   LetterAddressPosition,
@@ -21,6 +22,7 @@ import {
   flattenMailData,
   MailContext,
   MailTemplateContent,
+  SAMPLE_JWT,
 } from '@wepublish/mail/api';
 import {
   ATTACHABLE_MIME_TYPES,
@@ -39,7 +41,6 @@ import {
   MailTemplateContextId,
   MAIL_TEMPLATE_CONTEXT_IDS,
   SAMPLE_GIFT_CODES,
-  SAMPLE_JWT,
   SAMPLE_LETTER_ADDRESS,
 } from './mail-template-data';
 import {
@@ -56,6 +57,9 @@ const CONTEXTS_WITHOUT_LETTER: MailTemplateContext[] = [
   MailTemplateContext.account,
   MailTemplateContext.emailChange,
 ];
+
+const KEEP_INSTEAD =
+  'Rename it (for example with "old" in front) or change its description so nobody picks it by mistake.';
 
 /** A letter that says what the email says and prints what the email attaches. */
 const followsMailAttachments = (variant: MailTemplateVariantInput) =>
@@ -97,6 +101,10 @@ const variantData = (variant: MailTemplateVariantInput) => {
     letterLayoutId: isLetter ? (variant.letterLayoutId ?? null) : null,
   };
 };
+
+const keepsLetterLayout = (variant: MailTemplateVariantInput) =>
+  variant.channel === MailChannel.letter &&
+  variant.letterLayoutId === undefined;
 
 export interface PreviewResult {
   subject: string;
@@ -154,17 +162,29 @@ export class MailTemplateService {
     id: string,
     input: MailTemplateInput
   ): Promise<MailTemplate> {
-    const existing = await this.prisma.mailTemplateVariant.findMany({
-      where: { templateId: id },
-      select: {
-        channel: true,
-        attachments: { select: { documentId: true } },
-      },
-    });
+    const [template, existing] = await Promise.all([
+      this.prisma.mailTemplate.findUnique({
+        where: { id },
+        select: { context: true },
+      }),
+      this.prisma.mailTemplateVariant.findMany({
+        where: { templateId: id },
+        select: {
+          channel: true,
+          attachments: { select: { documentId: true } },
+        },
+      }),
+    ]);
+
+    if (!template) {
+      throw new NotFoundException(
+        `Mail template <${id}> not found. mailTemplates lists the existing ones.`
+      );
+    }
 
     await this.assertVariantsAllowed(
       input.variants,
-      input.context,
+      input.context === undefined ? template.context : input.context,
       existing.map(({ channel }) => channel)
     );
     await this.assertAttachable(input.variants, { id, versions: existing });
@@ -173,8 +193,8 @@ export class MailTemplateService {
       where: { id },
       data: {
         name: input.name,
-        description: input.description ?? null,
-        context: input.context ?? null,
+        description: input.description,
+        context: input.context,
         variants: {
           upsert: input.variants.map(variant => {
             const attachmentIds = ownAttachmentIds(variant);
@@ -192,6 +212,9 @@ export class MailTemplateService {
               },
               update: {
                 ...variantData(variant),
+                ...(keepsLetterLayout(variant) ?
+                  { letterLayoutId: undefined }
+                : {}),
                 ...(attachmentIds ?
                   {
                     attachments: {
@@ -468,6 +491,7 @@ export class MailTemplateService {
             giftCodeOfferRedemptionMails: true,
             giftCodeOfferOrderMails: true,
             mailLog: true,
+            mailSendJobs: true,
           },
         },
       },
@@ -501,7 +525,17 @@ export class MailTemplateService {
 
     if (template._count.mailLog > 0) {
       throw new BadRequestException(
-        'This template has already sent mails and cannot be deleted.'
+        `This template has already sent mails, whose log points to it, so it cannot be deleted. ${KEEP_INSTEAD}`
+      );
+    }
+
+    const sends = template._count.mailSendJobs;
+
+    if (sends > 0) {
+      throw new BadRequestException(
+        `This template was used by ${sends} manual send${
+          sends === 1 ? '' : 's'
+        }, whose history points to it, so it cannot be deleted. ${KEEP_INSTEAD}`
       );
     }
 
@@ -578,20 +612,15 @@ export class MailTemplateService {
 
   /**
    * Build the `{ user, optional, jwt, currentDate }` data for a context, from a real
-   * subscription or sample. The JWT is ALWAYS generated for the current editor
-   * (never the subscription's user) — a test mail must only ever contain a
-   * login token for the person triggering it.
+   * subscription or sample. The JWT is a sample unless one is handed in: only a
+   * test mail carries a real login token, and only for the person triggering it
+   * (never the subscription's user).
    */
   private async buildData(
     contextId: MailTemplateContextId,
     subscriptionId: string | null | undefined,
-    currentUserId: string | null | undefined
+    jwt: string = SAMPLE_JWT
   ) {
-    const jwt =
-      currentUserId ?
-        await this.mailContext.jwtGenerator(currentUserId)
-      : SAMPLE_JWT;
-
     const purl = await this.mailContext.samplePurlData();
 
     if (!subscriptionId) {
@@ -650,18 +679,13 @@ export class MailTemplateService {
   async preview(input: {
     contextId: MailTemplateContextId;
     subscriptionId?: string | null;
-    currentUserId?: string | null;
     subject: string;
     html: string;
     text?: string | null;
     /** Attachments chosen in the editor, possibly not saved yet. */
     attachmentIds?: string[] | null;
   }): Promise<PreviewResult> {
-    const data = await this.buildData(
-      input.contextId,
-      input.subscriptionId,
-      input.currentUserId
-    );
+    const data = await this.buildData(input.contextId, input.subscriptionId);
     const composed = composeMail(this.toContent(input), data);
     // Not caught: a document that cannot be rendered fails the send too, so
     // the preview says why before anything goes out.
@@ -697,18 +721,13 @@ export class MailTemplateService {
   async previewLetter(input: {
     contextId: MailTemplateContextId;
     subscriptionId?: string | null;
-    currentUserId?: string | null;
     html: string;
     /** Stationery chosen in the editor, possibly not saved yet. */
     letterLayoutId?: string | null;
     /** Documents chosen in the editor, possibly not saved yet. */
     attachmentIds?: string[] | null;
   }): Promise<{ pdf: string }> {
-    const data = await this.buildData(
-      input.contextId,
-      input.subscriptionId,
-      input.currentUserId
-    );
+    const data = await this.buildData(input.contextId, input.subscriptionId);
 
     const pdf = await this.letterContext.renderLetter({
       template: {
@@ -761,7 +780,7 @@ export class MailTemplateService {
     const data = await this.buildData(
       input.contextId,
       input.subscriptionId,
-      input.currentUserId
+      await this.mailContext.jwtGenerator(input.currentUserId)
     );
 
     await this.mailContext.sendComposedContent({

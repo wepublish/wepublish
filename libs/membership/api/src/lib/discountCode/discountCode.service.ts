@@ -140,23 +140,19 @@ export class DiscountCodeService {
 function createDiscountCodeOrder(
   field: DiscountCodesort,
   sortOrder: SortOrder
-): Prisma.DiscountCodeOrderByWithRelationInput {
+): Prisma.DiscountCodeOrderByWithRelationInput[] {
+  const direction = sortOrder === SortOrder.Ascending ? 'asc' : 'desc';
+
   switch (field) {
     case DiscountCodesort.Discount:
-      return {
-        discountPercent: sortOrder === SortOrder.Ascending ? 'asc' : 'desc',
-      };
+      return [{ discountPercent: direction }, { id: direction }];
 
     case DiscountCodesort.ModifiedAt:
-      return {
-        modifiedAt: sortOrder === SortOrder.Ascending ? 'asc' : 'desc',
-      };
+      return [{ modifiedAt: direction }, { id: direction }];
 
     case DiscountCodesort.CreatedAt:
     default:
-      return {
-        createdAt: sortOrder === SortOrder.Ascending ? 'asc' : 'desc',
-      };
+      return [{ createdAt: direction }, { id: direction }];
   }
 }
 

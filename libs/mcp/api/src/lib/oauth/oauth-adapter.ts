@@ -72,6 +72,10 @@ export function createOAuthAdapter(
 
     async find(id: string): Promise<AdapterPayload | undefined> {
       if (this.name === 'Client') {
+        if (id.includes('\0')) {
+          return undefined;
+        }
+
         const client = await prisma.mcpClient.findUnique({
           where: { clientId: id },
         });

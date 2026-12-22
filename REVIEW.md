@@ -11,6 +11,40 @@ the changed files and the code that calls them, and read the files in
 data, wrong amounts or dates, lost or overwritten data, races, unhandled errors,
 broken callers and missing tests.
 
+## Everything new works over MCP too
+
+AI applications steer the CMS through `/mcp` with GraphQL alone
+(`libs/mcp/api`, rules in `.claude/rules/mcp.md`). For every change to GraphQL
+or to what the editor does, check:
+
+- The logic is in the API. A default, check, calculation or sequence of calls
+  that only the editor does is missing over MCP: report it and name the resolver
+  or service that should do it.
+- Every new type, field, argument, enum value and mutation has a description:
+  what it does, units, and what happens when a field is left out. A list or JSON
+  that replaces the whole value says so.
+- A patch input built with `PartialType` passes `{ omitDefaultValues: true }`,
+  or a left-out field is saved as its default.
+- A new mutation has the right level (`libs/mcp/api/src/lib/graphql/denylist.ts`,
+  `WRITE_MUTATIONS` in `schema-filter.spec.ts`). Money, paid content, consents,
+  deliveries, accounts and rights, mails to many people, settings and code on
+  the site go into `RISKY_FIELDS`; what hands out access or acts as a reader in
+  the person's name into `DENIED_FIELDS`.
+- What can hold or find personal data is in `PERSONAL_FIELDS` or
+  `PERSONAL_TYPES`; new lines in `privacy-surface.txt` cannot tell who someone
+  is or what they wrote.
+- `apps/api-example/schema-v2.graphql` is regenerated in the same change,
+  otherwise the MCP checks never see it. A new line in `undescribed.txt` is a
+  finding (describe the field instead), and so is one in `naming-removed.txt`
+  unless the word there is a plain word, not the field.
+- A common task that takes several calls or a read-modify-write gets an MCP tool
+  or a reason why not, and a new or changed tool updates `docs/mcp/README.md`.
+
+A personal field reachable in privacy mode, or a mutation at a lower level than
+above, is Important and a security finding. A feature an AI cannot use, or will
+use wrongly, is Important when it loses or overwrites data, otherwise a Nit, and
+so is a missing description.
+
 ## Write each finding so it can be fixed
 
 Say what goes wrong, when it happens, and the smallest change that fixes it.

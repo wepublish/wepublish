@@ -88,7 +88,7 @@ export const withEmotionExtraction =
     // `</head>` is always present: the root route renders the document shell.
     // Appending rather than prepending keeps emotion after the stylesheet
     // Vite extracts, which is the order the browser cache reproduces.
-    const withStyles = html.replace(HEAD_CLOSE, `${styles}${HEAD_CLOSE}`);
+    const withStyles = html.replace(HEAD_CLOSE, () => `${styles}${HEAD_CLOSE}`);
 
     const headers = new Headers(response.headers);
     headers.delete('content-length');

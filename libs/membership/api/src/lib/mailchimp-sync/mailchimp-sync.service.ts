@@ -1,4 +1,9 @@
-import { Injectable, Logger } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaClient, SettingSyncProvider } from '@prisma/client';
 import mailchimp from '@mailchimp/mailchimp_marketing';
 import { createHash } from 'crypto';
@@ -181,7 +186,9 @@ export class MailchimpSyncService {
   /**
    * Start sync in background (fire-and-forget). Returns immediately.
    */
-  startSyncInBackground(id: string): void {
+  async startSyncInBackground(id: string): Promise<void> {
+    await this.getConfigById(id);
+
     const existing = MailchimpSyncService.syncProgress.get(id);
     if (existing?.status === 'running') {
       throw new Error('Sync is already running for this configuration');
@@ -217,7 +224,9 @@ export class MailchimpSyncService {
       });
   }
 
-  getSyncProgress(configId: string): SyncProgress | null {
+  async getSyncProgress(configId: string): Promise<SyncProgress | null> {
+    await this.assertConfigExists(configId);
+
     return MailchimpSyncService.syncProgress.get(configId) ?? null;
   }
 
@@ -1301,10 +1310,35 @@ export class MailchimpSyncService {
     const config = configs.find(c => c.id === id);
 
     if (!config) {
-      throw new Error(`Mailchimp sync config "${id}" not found or not enabled`);
+      await this.assertConfigExists(id);
+
+      throw new BadRequestException(
+        `Mailchimp sync config "${id}" is switched off. Switch it on (enabled) before syncing.`
+      );
     }
 
     return config;
+  }
+
+  private async assertConfigExists(id: string): Promise<void> {
+    const config = await this.prisma.settingSyncProvider.findUnique({
+      where: { id },
+      select: { id: true },
+    });
+
+    if (!config) {
+      const existing = await this.prisma.settingSyncProvider.findMany({
+        select: { id: true },
+        orderBy: { id: 'asc' },
+      });
+      const ids =
+        existing.map(({ id: existingId }) => `"${existingId}"`).join(', ') ||
+        'none';
+
+      throw new NotFoundException(
+        `Mailchimp sync config "${id}" not found. Existing ids: ${ids}.`
+      );
+    }
   }
 
   // --- Sync Error Management ---
@@ -1336,6 +1370,8 @@ export class MailchimpSyncService {
   }
 
   async getSyncErrors(syncProviderId: string, take = 20, skip = 0) {
+    await this.assertConfigExists(syncProviderId);
+
     const [nodes, totalCount] = await Promise.all([
       this.prisma.mailchimpSyncError.findMany({
         where: { syncProviderId },
@@ -1356,6 +1392,7 @@ export class MailchimpSyncService {
   }
 
   async deleteAllSyncErrors(syncProviderId: string): Promise<void> {
+    await this.assertConfigExists(syncProviderId);
     await this.prisma.mailchimpSyncError.deleteMany({
       where: { syncProviderId },
     });

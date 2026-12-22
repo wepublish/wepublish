@@ -15,6 +15,7 @@ export const queryErrorLink = new ErrorLink(({ error, operation }) => {
 
   if (
     handleQueryError &&
+    !operation.getContext()['quiet'] &&
     definition.kind === 'OperationDefinition' &&
     definition.operation === 'query'
   ) {

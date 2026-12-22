@@ -26,6 +26,8 @@ export type FormDrawerProps = {
   readonly open: boolean;
   readonly onClose: () => void;
   readonly width?: DrawerWidth;
+  readonly keepOpen?: boolean;
+  readonly busy?: boolean;
   readonly children: ReactNode;
 };
 
@@ -33,6 +35,8 @@ export function FormDrawer({
   open,
   onClose,
   width = 'md',
+  keepOpen = false,
+  busy = false,
   children,
 }: FormDrawerProps) {
   const titleId = useId();
@@ -52,12 +56,12 @@ export function FormDrawer({
 
   return (
     <FormDrawerContext.Provider
-      value={{ titleId, leaving, requestClose, setDirty }}
+      value={{ titleId, leaving, busy, requestClose, setDirty }}
     >
       <Drawer
         anchor="right"
         open={open}
-        onClose={requestClose}
+        onClose={keepOpen || busy ? undefined : requestClose}
         slotProps={{
           paper: {
             'aria-labelledby': titleId,
@@ -136,6 +140,7 @@ function DrawerPanelHeader() {
             <IconButton
               size="small"
               aria-label={t('close')}
+              disabled={drawer.busy}
               onClick={drawer.requestClose}
             >
               <MdClose />

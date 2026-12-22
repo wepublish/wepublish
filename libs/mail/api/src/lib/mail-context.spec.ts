@@ -1,6 +1,12 @@
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, User } from '@prisma/client';
 import { MailContext } from './mail-context';
-import { EMPTY_PURL_DATA, PurlData, SAMPLE_PURL_DATA } from './mail-data';
+import { mailLogType } from './mail.controller';
+import {
+  EMPTY_PURL_DATA,
+  PurlData,
+  SAMPLE_JWT,
+  SAMPLE_PURL_DATA,
+} from './mail-data';
 import {
   MailAttachment,
   MailAttachmentError,
@@ -136,6 +142,66 @@ describe('MailContext', () => {
       expect(data.purlQr).toBe('');
     });
 
+    const withJwt = () => {
+      const jwtGenerator = vi.fn(async (userId: string) => `jwt-for-${userId}`);
+
+      return {
+        jwtGenerator,
+        context: new MailContext({
+          prisma: {} as PrismaClient,
+          mailProvider: {} as any,
+          kv: {} as any,
+          jwtGenerator,
+          purlProvider: {
+            purlFor: async () => EMPTY_PURL_DATA,
+            samplePurl: async () => EMPTY_PURL_DATA,
+          },
+        }),
+      };
+    };
+
+    it.each([
+      ['by default', {}],
+      ['when told to mint one', { mintJwt: true }],
+      ['when told to mint none', { mintJwt: false }],
+      ['when handed a real one', { jwtOverride: 'real-token' }],
+    ])('shows a sample login token in a preview %s', async (_, options) => {
+      const { context, jwtGenerator } = withJwt();
+
+      const data = await context.buildMailData({
+        recipient: { id: 'admin-1' },
+        optionalData: {},
+        mode: 'preview',
+        ...options,
+      });
+
+      expect(data.jwt).toBe(SAMPLE_JWT);
+      expect(data.jwt).toBeTruthy();
+      expect(jwtGenerator).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['the recipient’s token', {}, 'jwt-for-user-1'],
+      ['no token when told to mint none', { mintJwt: false }, ''],
+      ['the token it is handed', { jwtOverride: 'reset-token' }, 'reset-token'],
+      [
+        'the token it is handed, also when told to mint none',
+        { jwtOverride: 'reset-token', mintJwt: false },
+        'reset-token',
+      ],
+    ])('sends %s', async (_, options, jwt) => {
+      const { context } = withJwt();
+
+      const data = await context.buildMailData({
+        recipient: { id: 'user-1' },
+        optionalData: {},
+        mode: 'send',
+        ...options,
+      });
+
+      expect(data.jwt).toBe(jwt);
+    });
+
     describe('for a preview', () => {
       const tenantSample: PurlData = {
         purlCode: 'ABCDE-FGHJK',
@@ -191,7 +257,10 @@ describe('MailContext', () => {
 
     function setup({
       attachments = [] as string[],
-      renderer = { render: renderPdfs() } as MailAttachmentRenderer | null,
+      renderer = { render: renderPdfs() } as Pick<
+        MailAttachmentRenderer,
+        'render'
+      > | null,
     } = {}) {
       const sendMail = vi.fn().mockResolvedValue({ providerMessageID: 'm-1' });
       // The words and the attachments are the email version's.
@@ -231,7 +300,8 @@ describe('MailContext', () => {
           getOrLoadNs: vi.fn().mockResolvedValue({ fromAddress: 'a@b.ch' }),
         } as any,
         jwtGenerator: async () => '',
-        attachmentRenderer: renderer ?? undefined,
+        attachmentRenderer:
+          renderer ? { placeholders: vi.fn(), ...renderer } : undefined,
       });
 
       return { context, sendMail, findMany };
@@ -481,12 +551,18 @@ describe('MailContext.sendComposedMail', () => {
         findUnique: vi.fn(async () => variant),
         findMany: vi.fn(async () => []),
       },
+      mailLog: { create: vi.fn(async () => ({})) },
+      userAddress: { findUnique: vi.fn(async () => null) },
     };
     const context = new MailContext({
       prisma: prisma as unknown as PrismaClient,
       mailProvider: { id: 'mailgun', sendMail } as any,
-      kv: { getOrLoadNs: vi.fn(async () => null) } as any,
-      jwtGenerator: async () => '',
+      kv: {
+        getOrLoadNs: vi.fn(async (namespace: string) =>
+          namespace === 'placeholder-email' ? [] : null
+        ),
+      } as any,
+      jwtGenerator: async userId => `login-token-of-${userId}`,
     });
 
     return { context, prisma, sendMail };
@@ -521,6 +597,83 @@ describe('MailContext.sendComposedMail', () => {
         messageHtml: expect.stringContaining('Hi Jane'),
       })
     );
+  });
+
+  it.each([
+    ['login token', {}, 'login-token-of-admin-1'],
+    ['password reset token', { jwtOverride: 'reset-token' }, 'reset-token'],
+  ])(
+    'sends the real %s in a subject but logs a sample',
+    async (_, options, token) => {
+      const { context, prisma, sendMail } = setup({
+        subject: 'Hi {{user_firstName}} {{JWT}}',
+        htmlContent: '<a href="https://example.com?jwt={{jwt}}">Login</a>',
+        textContent: null,
+      });
+
+      await context.sendMail({
+        mailTemplateId: 'template-1',
+        recipient: {
+          id: 'admin-1',
+          email: 'admin@example.com',
+          firstName: 'Jane',
+        } as User,
+        optionalData: {},
+        mailType: mailLogType.UserFlow,
+        ...options,
+      });
+
+      expect(sendMail).toHaveBeenCalledWith(
+        expect.objectContaining({
+          subject: `Hi Jane ${token}`,
+          messageHtml: expect.stringContaining(`jwt=${token}`),
+        })
+      );
+      expect(prisma.mailLog.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ subject: `Hi Jane ${SAMPLE_JWT}` }),
+      });
+    }
+  );
+
+  it('sends the real login code in a subject but logs a sample', async () => {
+    const { context, sendMail } = setup({
+      subject: 'Code {{purlCode}}',
+      htmlContent: '<p>{{purlCode}}</p>',
+      textContent: null,
+    });
+
+    await expect(
+      context.sendComposedMail({
+        ...props,
+        data: {
+          ...props.data,
+          purlCode: 'REAL-CODE',
+          purlQr: '<svg/>',
+        },
+      })
+    ).resolves.toMatchObject({
+      subject: `Code ${SAMPLE_PURL_DATA.purlCode}`,
+    });
+    expect(sendMail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        subject: 'Code REAL-CODE',
+      })
+    );
+  });
+
+  it('logs no login code where the mail had none', async () => {
+    const { context } = setup({
+      subject: 'Code: {{purlCode}}',
+      htmlContent: '<p>Hi</p>',
+      textContent: null,
+    });
+
+    await expect(
+      context.sendComposedMail({
+        ...props,
+        data: { ...props.data, ...EMPTY_PURL_DATA },
+      })
+    ).resolves.toMatchObject({ subject: expect.not.stringMatching(/\w{4}-/) });
   });
 
   it('refuses a template that was only written as a letter', async () => {

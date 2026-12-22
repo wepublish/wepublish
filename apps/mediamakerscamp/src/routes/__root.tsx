@@ -7,7 +7,10 @@ import {
   Scripts,
 } from '@tanstack/react-router';
 import { initWePublishTranslator } from '@wepublish/utils/website';
-import { googleFontsUrl } from '@wepublish/utils/website/google-fonts';
+import {
+  customFontStyles,
+  googleFontsUrl,
+} from '@wepublish/utils/website/google-fonts';
 import {
   ApolloRouterContext,
   getRenderEmotionCache,
@@ -61,6 +64,7 @@ export const Route = createRootRouteWithContext<ApolloRouterContext>()({
     return { websiteSettings, publicEnv };
   },
   head: ({ loaderData }) => ({
+    styles: customFontStyles(loaderData?.websiteSettings?.fonts),
     meta: [
       { charSet: 'utf-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1.0' },

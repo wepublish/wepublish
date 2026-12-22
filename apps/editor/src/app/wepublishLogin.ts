@@ -11,7 +11,11 @@ export type WepublishLoginClient = {
   scope: string;
 };
 
-export type WepublishLoginAttempt = { state: string; verifier: string };
+export type WepublishLoginAttempt = {
+  state: string;
+  verifier: string;
+  next?: string | null;
+};
 
 export type WepublishLoginResult = { code: string; state: string };
 
@@ -65,9 +69,11 @@ export async function codeChallengeFor(verifier: string): Promise<string> {
 export async function startWepublishLogin({
   client,
   origin,
+  next,
 }: {
   client: WepublishLoginClient;
   origin: string;
+  next?: string | null;
 }): Promise<string> {
   const target = new URL(client.authorizationUrl);
 
@@ -86,6 +92,7 @@ export async function startWepublishLogin({
   const attempt: WepublishLoginAttempt = {
     state: randomToken(),
     verifier: randomToken(),
+    next,
   };
 
   sessionStorage.setItem(STORAGE_KEY, JSON.stringify(attempt));
@@ -104,16 +111,20 @@ export async function startWepublishLogin({
   return target.toString();
 }
 
+function storedAttempt(): WepublishLoginAttempt | null {
+  try {
+    return JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? 'null');
+  } catch {
+    return null;
+  }
+}
+
+export const nextOfWepublishLogin = () => storedAttempt()?.next ?? null;
+
 export function takeWepublishLoginAttempt(
   state: string | null
 ): WepublishLoginAttempt | null {
-  let attempt: WepublishLoginAttempt | null = null;
-
-  try {
-    attempt = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? 'null');
-  } catch {
-    attempt = null;
-  }
+  const attempt = storedAttempt();
 
   sessionStorage.removeItem(STORAGE_KEY);
 

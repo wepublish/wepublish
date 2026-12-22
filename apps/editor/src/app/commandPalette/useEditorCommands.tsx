@@ -7,12 +7,14 @@ import {
 import { useContext, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { useMcpEnabled } from '../routes/mcpConnections/useMcpEnabled';
 import { editorCommands } from './commands';
 
 export function useEditorCommands(): Command[] {
   const { t, i18n } = useTranslation();
   const { session } = useContext(AuthContext);
   const features = useFeatures();
+  const mcpEnabled = useMcpEnabled();
 
   const granted = useMemo(() => {
     const roles = session?.sessionRoles;
@@ -27,7 +29,14 @@ export function useEditorCommands(): Command[] {
   }, [session]);
 
   return useMemo(
-    () => allowedCommands(editorCommands(t, i18n), granted, features),
-    [features, granted, i18n, t]
+    () =>
+      allowedCommands(
+        editorCommands(t, i18n).filter(
+          ({ id }) => mcpEnabled || id !== 'mcpConnections'
+        ),
+        granted,
+        features
+      ),
+    [features, granted, i18n, mcpEnabled, t]
   );
 }

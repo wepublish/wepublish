@@ -1,51 +1,78 @@
-import {
-  execute,
-  ExecutionResult,
-  GraphQLField,
-  GraphQLObjectType,
-  GraphQLSchema,
-  printType,
-} from 'graphql';
+import { Logger } from '@nestjs/common';
+import { DocumentNode, execute, ExecutionResult, GraphQLSchema } from 'graphql';
 import { UserSession } from '@wepublish/authentication/api';
-import { MCP_WRITE_SCOPE } from '../mcp.config';
-import { checkOperation, OperationRefused } from './operation-guard';
+import { hasPermission, permissionsOf } from '@wepublish/permissions/api';
+import { CANCELLED, LoadRefused } from '../load/limits';
+import { MCP_DANGEROUS_SCOPE, MCP_WRITE_SCOPE } from '../mcp.config';
+import { describeSchema, SchemaQuestion } from './describe-schema';
+import {
+  checkOperation,
+  OperationRefused,
+  shorten,
+  WiderSchema,
+} from './operation-guard';
+import { OperationSlots } from './operation-slots';
+import { fitAnswer } from './fit-answer';
+import { listHints } from './list-paging';
+import { neededPermissions } from './needed-permissions';
+import { withPlainIds, withPlainIdsInDocument } from './plain-ids';
 import { filterSchema } from './schema-filter';
 
-export type ExecutorConfig = {
+type ExecutorConfig = {
   writeEnabled: boolean;
   maxDepth: number;
   maxComplexity: number;
   timeoutMs: number;
   maxResponseBytes: number;
+  maxRunningPerUser?: number;
+  holdMs?: number;
 };
 
-const MAX_TYPES_PER_CALL = 20;
-
-const firstLine = (text: string | null | undefined) =>
-  text?.trim().split('\n')[0]?.trim();
-
-const describeField = (name: string, field: GraphQLField<unknown, unknown>) => {
-  const args =
-    field.args.length ?
-      `(${field.args.map(arg => `${arg.name}: ${arg.type}`).join(', ')})`
-    : '';
-  const description = firstLine(field.description);
-
-  return `- ${name}${args}: ${field.type}${description ? ` — ${description}` : ''}`;
+export type Answer = {
+  text: string;
+  isError: boolean;
+  structured?: Record<string, unknown>;
 };
 
-const describeRoot = (
-  title: string,
-  type: GraphQLObjectType | null | undefined
-) =>
-  type ?
-    [
-      `${title}:`,
-      ...Object.entries(type.getFields()).map(([name, field]) =>
-        describeField(name, field)
-      ),
-    ].join('\n')
-  : undefined;
+export type OperationRequest = {
+  kind: 'query' | 'mutation';
+  source: string;
+  variables: Record<string, unknown>;
+  session: UserSession;
+  scopes: string[];
+  personalData?: boolean;
+  /** Called once a mutation has run, also after a timeout; never gets its payload. */
+  onMutation?: (outcome: { mutations: string[]; success: boolean }) => void;
+  signal?: AbortSignal;
+};
+
+type AnswerError = { message: string; path?: readonly (string | number)[] };
+
+const withoutCode = (message: string) =>
+  /^\s*Invalid `[^`\n]*` invocation/.test(message) ?
+    (message.trim().split('\n').at(-1) ?? '')
+  : message;
+
+type Limits = Pick<ExecutorConfig, 'maxDepth' | 'maxComplexity'>;
+
+const UNLIMITED: Limits = { maxDepth: Infinity, maxComplexity: Infinity };
+
+const TELL = 'Tell the person, and do not look for another way.';
+const PERSONAL = `This is personal data, and the privacy mode is on. Leave it out. ${TELL}`;
+const WRITE = `This connection may only read: the person can connect again with the level for writing, if an administrator allows it. ${TELL}`;
+const DANGEROUS = `This needs the level for dangerous actions: the person can connect again with it, if an administrator allows it. ${TELL}`;
+const BOTH = `This needs the level for dangerous actions, and the privacy mode switched off. ${TELL}`;
+const NEVER = `This is never available over this connection. ${TELL}`;
+
+const MAX_RUNNING_PER_USER = 4;
+const MAX_RUNNING = 10;
+const HOLD_AT_MOST_TIMEOUTS = 10;
+
+const MAX_ERRORS = 20;
+const EMAIL_ADDRESS = /[^\s<>()[\]"'`,;:@]{1,64}@[^\s<>()[\]"'`,;:]{1,255}/g;
+
+const NO_PERMISSION =
+  'Forbidden: the signed-in user lacks the permission for this field. Do not retry; tell the user.';
 
 /**
  * Runs GraphQL for /mcp on the API's own schema, in this process, as the
@@ -53,60 +80,140 @@ const describeRoot = (
  * editor goes through. Every document is checked first (`checkOperation`).
  */
 export class GraphqlExecutor {
-  private filtered: GraphQLSchema;
+  private filtered = new Map<string, GraphQLSchema>();
+  private slots: OperationSlots;
+  private needed?: ReturnType<typeof neededPermissions>;
 
   constructor(
     private schema: GraphQLSchema,
     private config: ExecutorConfig
   ) {
-    this.filtered = filterSchema(schema, {
-      writeEnabled: config.writeEnabled,
+    const holdMs = config.holdMs ?? config.timeoutMs * HOLD_AT_MOST_TIMEOUTS;
+
+    this.slots = new OperationSlots({
+      perUser: config.maxRunningPerUser ?? MAX_RUNNING_PER_USER,
+      total: MAX_RUNNING,
+      waitMs: config.timeoutMs,
+      holdMs,
+      onReclaim: () =>
+        new Logger('McpGraphql').warn(
+          `An operation ran longer than ${holdMs} ms; its slot was given back although it may still run.`
+        ),
     });
   }
 
-  /** `get_schema`: the root fields, or the types asked for. */
-  public describe(types: string[]): string {
-    if (!types.length) {
-      return [
-        describeRoot('Query fields', this.filtered.getQueryType()),
-        describeRoot('Mutation fields', this.filtered.getMutationType()),
-        'Call get_schema with `types` to see the fields of a type.',
-      ]
-        .filter(Boolean)
-        .join('\n\n');
-    }
+  private schemaFor(scopes: string[], personalData: boolean) {
+    const writeEnabled =
+      this.config.writeEnabled && scopes.includes(MCP_WRITE_SCOPE);
+    const dangerous = writeEnabled && scopes.includes(MCP_DANGEROUS_SCOPE);
+    const key = `${writeEnabled}:${dangerous}:${personalData}`;
+    const filtered =
+      this.filtered.get(key) ??
+      filterSchema(this.schema, { writeEnabled, dangerous, personalData });
 
-    return types
-      .slice(0, MAX_TYPES_PER_CALL)
-      .map(name => {
-        const type = this.filtered.getType(name);
+    this.filtered.set(key, filtered);
 
-        return type && !name.startsWith('__') ?
-            printType(type)
-          : `# ${name}: no such type`;
-      })
-      .join('\n\n');
+    return filtered;
   }
 
-  public async run({
-    kind,
-    source,
-    variables,
-    session,
-    scopes,
-    onMutation,
-  }: {
-    kind: 'query' | 'mutation';
-    source: string;
-    variables: Record<string, unknown>;
-    session: UserSession;
-    scopes: string[];
-    /** Called once a mutation has run, also after a timeout; never gets its payload. */
-    onMutation?: (outcome: {
-      operationName: string | undefined;
-      success: boolean;
-    }) => void;
-  }): Promise<string> {
+  private widerThan(scopes: string[], personalData: boolean): WiderSchema[] {
+    const { writeEnabled } = this.config;
+    const write = [...scopes, MCP_WRITE_SCOPE];
+    const dangerous = [...write, MCP_DANGEROUS_SCOPE];
+    const wider = (
+      isWider: boolean,
+      scopes: string[],
+      withPersonalData: boolean,
+      because: string
+    ): WiderSchema[] =>
+      isWider ?
+        [{ schema: () => this.schemaFor(scopes, withPersonalData), because }]
+      : [];
+    const mayWrite = scopes.includes(MCP_WRITE_SCOPE);
+    const mayGrow = writeEnabled && !scopes.includes(MCP_DANGEROUS_SCOPE);
+
+    return [
+      ...wider(!personalData, scopes, true, PERSONAL),
+      ...wider(writeEnabled && !mayWrite, write, personalData, WRITE),
+      ...wider(mayGrow, dangerous, personalData, DANGEROUS),
+      ...wider(mayGrow && !personalData, dangerous, true, BOTH),
+      { schema: () => this.schema, because: NEVER },
+    ];
+  }
+
+  public describe(
+    question: SchemaQuestion,
+    scopes: string[],
+    personalData = false,
+    session?: UserSession
+  ): string {
+    this.needed ??= neededPermissions();
+
+    return describeSchema(
+      this.schemaFor(scopes, personalData),
+      question,
+      this.widerThan(scopes, personalData),
+      coordinate => {
+        const permissions = this.needed?.get(coordinate);
+
+        return (
+          !!session &&
+          !!permissions &&
+          !hasPermission(permissions, permissionsOf(session))
+        );
+      },
+      this.config.maxResponseBytes
+    );
+  }
+
+  public async run(request: OperationRequest): Promise<Answer> {
+    const { data, errors, document } = await this.execute(
+      {
+        ...request,
+        source: withPlainIdsInDocument(request.source),
+        variables: withPlainIds(request.variables),
+      },
+      this.config
+    );
+
+    return {
+      text: fitAnswer(
+        { ...(errors.length && { errors }), data },
+        this.config.maxResponseBytes,
+        {
+          listHint: listHints(
+            this.schemaFor(request.scopes, request.personalData ?? false),
+            document
+          ),
+        }
+      ),
+      isError: !data || (request.kind === 'mutation' && errors.length > 0),
+    };
+  }
+
+  public async ask<Data>(request: OperationRequest) {
+    const { data, errors } = await this.execute(request, UNLIMITED);
+
+    return { data: data as Data | null | undefined, errors };
+  }
+
+  private async execute(
+    {
+      kind,
+      source,
+      variables,
+      session,
+      scopes,
+      personalData = false,
+      onMutation,
+      signal,
+    }: OperationRequest,
+    { maxDepth, maxComplexity }: Limits
+  ): Promise<{
+    data: ExecutionResult['data'];
+    errors: AnswerError[];
+    document: DocumentNode;
+  }> {
     // Checked here as well as by tool registration and the filtered schema.
     if (kind === 'mutation' && !this.config.writeEnabled) {
       throw new OperationRefused('Writing is switched off on this instance.');
@@ -118,49 +225,72 @@ export class GraphqlExecutor {
       );
     }
 
-    const { document, operationName } = checkOperation({
+    const { document, operationName, rootFields } = checkOperation({
       source,
       kind,
       variables,
       fullSchema: this.schema,
-      filteredSchema: this.filtered,
-      maxDepth: this.config.maxDepth,
-      maxComplexity: this.config.maxComplexity,
+      filteredSchema: this.schemaFor(scopes, personalData),
+      maxDepth,
+      maxComplexity,
+      wider: this.widerThan(scopes, personalData),
     });
 
-    const execution = Promise.resolve(
+    const release = await this.slots.take(session.user.id, signal);
+
+    if (!release && signal?.aborted) {
+      throw new OperationRefused(CANCELLED);
+    }
+
+    if (!release) {
+      throw new LoadRefused(
+        `Too much is running at the moment; this ${kind} was not started. Wait a moment, then send it again, one at a time.`
+      );
+    }
+
+    const execution = Promise.resolve().then(() =>
       execute({
         schema: this.schema,
         document,
         operationName,
         variableValues: variables,
         contextValue: {
-          req: { user: session, headers: {}, query: {}, body: {} },
+          req: {
+            user: session,
+            headers: { preview: 'preview' },
+            withoutPersonalData: !personalData,
+            query: {},
+            body: {},
+          },
         },
       })
     );
 
+    execution.then(release, release);
+
     if (kind === 'mutation') {
       execution.then(
         ({ errors }) =>
-          onMutation?.({ operationName, success: !errors?.length }),
-        () => onMutation?.({ operationName, success: false })
+          onMutation?.({ mutations: rootFields, success: !errors?.length }),
+        () => onMutation?.({ mutations: rootFields, success: false })
       );
     }
 
     const result = await this.withTimeout(execution, kind);
 
-    return this.truncate(
-      JSON.stringify({
-        data: result.data,
-        ...(result.errors?.length && {
-          errors: result.errors.map(({ message, path }) => ({
-            message,
-            path,
-          })),
-        }),
-      })
-    );
+    return {
+      data: result.data,
+      document,
+      errors: (result.errors ?? [])
+        .slice(0, MAX_ERRORS)
+        .map(({ message, path }) => ({
+          message:
+            /^Forbidden/.test(message) ? NO_PERMISSION
+            : personalData ? shorten(withoutCode(message))
+            : shorten(withoutCode(message).replace(EMAIL_ADDRESS, '[email]')),
+          path,
+        })),
+    };
   }
 
   private withTimeout(
@@ -187,22 +317,5 @@ export class GraphqlExecutor {
         );
       }),
     ]).finally(() => clearTimeout(timer));
-  }
-
-  private truncate(text: string) {
-    const bytes = Buffer.byteLength(text);
-
-    if (bytes <= this.config.maxResponseBytes) {
-      return text;
-    }
-
-    const start = new TextDecoder().decode(
-      Buffer.from(text).subarray(0, this.config.maxResponseBytes),
-      { stream: true }
-    );
-
-    return `${start}
-
-[Truncated: the answer has ${bytes} bytes, only the first ${this.config.maxResponseBytes} are shown. Ask for fewer fields or a smaller take, and page with skip.]`;
   }
 }

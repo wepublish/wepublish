@@ -223,6 +223,24 @@ describe('SubscriptionService', () => {
       expect(invoiceDelivery.deliverRenewal).not.toHaveBeenCalled();
     });
 
+    it('renews although an earlier invoice was cancelled', async () => {
+      const prisma = prismaFor();
+
+      await makeService(
+        prisma,
+        { renewSubscriptionForUser: vi.fn(async () => invoice) },
+        off
+      ).renewSubscription('subscription-id');
+
+      expect(prisma.invoice.count).toHaveBeenCalledWith({
+        where: {
+          subscriptionID: 'subscription-id',
+          paidAt: null,
+          canceledAt: null,
+        },
+      });
+    });
+
     it('hands the new invoice over when renewing with the feature on', async () => {
       const invoiceDelivery = { deliverRenewal: vi.fn() };
 

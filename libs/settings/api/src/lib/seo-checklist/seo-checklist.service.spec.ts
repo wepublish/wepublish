@@ -2,6 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { PrismaClient } from '@prisma/client';
 import { URLAdapter } from '@wepublish/nest-modules';
+import { seoChecklistItemError } from '@wepublish/utils';
 import { SeoChecklistService } from './seo-checklist.service';
 import { SeoCheckId, SeoCheckStatus } from './seo-checklist.model';
 import { Mock } from 'vitest';
@@ -317,6 +318,26 @@ describe('SeoChecklistService', () => {
       where: { itemId: 'gsc-verify' },
     });
     expect(mockPrisma.seoChecklistItem.upsert).not.toHaveBeenCalled();
+  });
+
+  test.each(['unknown-item', 'sitemap'])('refuses to tick %s', async itemId => {
+    const message = seoChecklistItemError(itemId);
+
+    expect(message).toEqual(expect.stringContaining(`"${itemId}"`));
+
+    const result = service.updateItem(itemId, true, 'user-1');
+
+    await expect(result).rejects.toBeInstanceOf(BadRequestException);
+    await expect(result).rejects.toThrow(message);
+    expect(mockPrisma.seoChecklistItem.upsert).not.toHaveBeenCalled();
+  });
+
+  test('unticks an id that is no longer on the list', async () => {
+    await service.updateItem('removed-item', false, 'user-1');
+
+    expect(mockPrisma.seoChecklistItem.deleteMany).toHaveBeenCalledWith({
+      where: { itemId: 'removed-item' },
+    });
   });
 
   test('rejects invalid item ids', async () => {
