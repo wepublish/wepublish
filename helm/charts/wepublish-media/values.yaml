@@ -1,0 +1,44 @@
+deployment:
+  imagePullPolicy: Always
+  imagePullSecret:
+
+host: ""
+
+# Routing configuration
+# Set routingType to "ingress" (default) or "route" (for OpenShift)
+routing:
+  type: ingress  # Options: "ingress" or "route"
+  ingress:
+    enabled: true
+    className: ""
+    annotations: {}
+    tls: []
+  route:
+    enabled: false
+    annotations: {}
+    tls:
+      enabled: true
+      termination: edge  # Options: edge, passthrough, reencrypt
+      insecureEdgeTerminationPolicy: Redirect  # Options: Redirect, Allow, None
+
+media:
+  image: ghcr.io/wepublish/media:master
+  # API_URL (required): API base URL, {tenant} is replaced by the path's tenant
+  # e.g. API_URL: 'http://{tenant}-app-wepublish-api'
+  # MEDIA_TENANTS (required, from a secret via dynamicEnv or envFromSecretRefName): JSON map of tenant to
+  # {accessKey, secretKey, uploadBucket, transformationBucket, publicHost, fallbackUrl?}
+  # S3_ENDPOINT, S3_PORT, S3_SSL, S3_REGION are shared by all tenants
+  env: {}
+  dynamicEnv: {}
+  envFromSecretRefName:
+  properties: {}
+  replicaCount: 1
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 1000m
+      memory: 1024Mi
+
+labels: {}

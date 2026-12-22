@@ -51,6 +51,7 @@ spec:
                   name: http
 
 
+{{- if .Values.media.enabled }}
     {{- $mediaUrl := urlParse .Values.deployment.env.MEDIA_SERVER_URL }}
     - host: {{ $mediaUrl.host }}
       http:
@@ -62,6 +63,7 @@ spec:
                 name: {{ $fullName }}-media
                 port:
                   name: http
+{{- end }}
 
 {{- if .Values.website.enabled -}}
     {{- $websiteUrl := urlParse .Values.deployment.env.WEBSITE_URL }}

@@ -139,14 +139,34 @@ quiet sockets), and its OpenShift `Route` gets
 in `routing.*.annotations` override these. The server's 30 s ping keeps a
 socket alive either way.
 
+## Media server (`apps/media`)
+
+**One per environment, shared by all tenants** (chart `helm/charts/wepublish-media`,
+image `ghcr.io/wepublish/media:master`); the `wepublish` chart's own media pod goes
+with `media.enabled: false`. Every route is under `/<tenant>/` (`/<tenant>?imageId=`,
+`/<tenant>/<imageId>`, `/<tenant>/document/<id>` …; the controller's `version: '1'` is
+dead, versioning is off), so each API's `MEDIA_SERVER_URL` and
+`MEDIA_SERVER_INTERNAL_URL` end in its tenant, and the API's health check hits
+`/<tenant>/health`, which is 404 for an unconfigured tenant; the pod probes use `/health`.
+`MEDIA_TENANTS` (a secret, JSON) is the tenant list: each tenant's R2 key pair,
+two buckets and public host. An unknown tenant is 404. `API_URL` is a `{tenant}`
+template as for collab; uploads, deletes and transformation signatures are checked
+against that tenant's JWKS (no issuer check: the API signs with its public
+`HOST_URL`). A new tenant needs a `MEDIA_TENANTS` entry. Moving a tenant changes
+its media URLs: old `media-<tenant>` links break. Missing media redirects to the
+tenant's `fallbackUrl`, else `MEDIA_FALLBACK_URL`: another tenant's media base
+(`https://media.wepublish.cloud/<tenant>`), the request's own tenant segment is
+dropped. Review slots run their own media pod (PR code, `MEDIA_FALLBACK_URL` baked
+in per PR) with a one-tenant `MEDIA_TENANTS`.
+
 ## Dragonfly (shared cache)
 
 `dragonfly01.wepublish.cloud:6379` (TLS, internal CA `/wepublish/ca.crt`)
 serves all media. Terraform in `application-configuration` creates a user
 `wepublish-<app>-<env>` per medium and sets `REDIS_URL`, `REDIS_KEY_PREFIX` and
-`NODE_EXTRA_CA_CERTS` on api and website pods. The media server reads the same
-three variables through `DragonflyModule` + `MediaLinkCacheModule` for its link
-cache (`media:links`, `media:rejected-variants` and `media:generations`; misses stay per pod) and caches per pod when
+`NODE_EXTRA_CA_CERTS` on api and website pods. The shared media server needs a Dragonfly user of its own
+and reads the same three variables through `DragonflyModule` + `MediaLinkCacheModule` for its link
+cache (keys carry the tenant) (`media:links`, `media:rejected-variants` and `media:generations`; misses stay per pod) and caches per pod when
 they're unset; media are separated by key
 prefix ([gotchas-api.md](gotchas-api.md)), mirrored locally by `docker/dragonfly/users.acl`.
 In production the api refuses `redis://` and verifies Dragonfly against the CA.

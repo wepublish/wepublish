@@ -1,3 +1,4 @@
+{{- if .Values.media.enabled }}
 ---
 apiVersion: v1
 kind: Service
@@ -148,3 +149,4 @@ data:
   {{- range $name, $value := merge .Values.media.env .Values.deployment.env }}
   {{ $name }}: "{{ $value | b64enc }}"
   {{- end }}
+{{- end }}

@@ -54,6 +54,34 @@ describe('LinkCache', () => {
     );
   });
 
+  it('never serves one tenant the link of another', async () => {
+    const cache = await replica(new FakeDragonfly());
+
+    await cache.forTenant('bajour').set('image', 'variant', link);
+
+    expect(await cache.forTenant('tsri').get('image', 'variant')).toBe(
+      undefined
+    );
+    expect(await cache.forTenant('bajour').get('image', 'variant')).toEqual(
+      link
+    );
+  });
+
+  it('forgets an id for its own tenant only', async () => {
+    const cache = await replica(new FakeDragonfly());
+    await cache.forTenant('bajour').set('image', 'variant', link);
+    await cache.forTenant('tsri').set('image', 'variant', link);
+
+    await cache.forTenant('tsri').forget('image');
+
+    expect(await cache.forTenant('tsri').get('image', 'variant')).toBe(
+      undefined
+    );
+    expect(await cache.forTenant('bajour').get('image', 'variant')).toEqual(
+      link
+    );
+  });
+
   it('keeps links when a new release starts', async () => {
     const dragonfly = new FakeDragonfly();
     await (await replica(dragonfly, 'release-1')).set('image', 'variant', link);

@@ -13,11 +13,10 @@ import {
   UploadedFiles,
   UseGuards,
   UseInterceptors,
-  NotFoundException,
 } from '@nestjs/common';
 import { FileFieldsInterceptor, FileInterceptor } from '@nestjs/platform-node';
 import {
-  MediaService,
+  MediaTenants,
   SupportedImagesValidator,
   SupportedDocumentsValidator,
   SupportedAudiosValidator,
@@ -26,7 +25,6 @@ import {
   getExtensionForAudioMimeType,
   getExtensionForVideoMimeType,
   JwtAuthGuard,
-  LinkCache,
   MISSING_LINK_TTL,
 } from '@wepublish/media/api';
 import {
@@ -34,7 +32,6 @@ import {
   removeSignatureFromTransformations,
   TransformationsDto,
 } from '@wepublish/media-transform-guard';
-import { ConfigService } from '@nestjs/config';
 import type { NodeRequest, NodeResponse } from '@nestjs/platform-node';
 import 'multer';
 import { assertRemoteFileIsAccessible } from './assertRemoteFileIsAccessible';
@@ -44,6 +41,9 @@ const HTTP_CODE_NOT_FOUND = 307;
 
 /** Sanitize user-provided IDs to prevent path traversal */
 const sanitizeId = (id: string): string => id.replace(/[^a-zA-Z0-9_-]/g, '');
+
+const withoutTenant = (req: NodeRequest, tenant: string) =>
+  (req.url ?? '').slice(tenant.length + 1);
 
 const VIDEO_MAX_BYTES =
   (() => {
@@ -62,28 +62,25 @@ const AUDIO_MAX_BYTES =
   1000;
 
 @Controller({
+  path: ':tenant',
   version: '1',
 })
 export class AppController {
-  private readonly fallbackUrl?: string;
+  private readonly publicHostChecks = new Map<string, Promise<boolean>>();
 
-  private publicHostCheck?: Promise<boolean>;
+  constructor(private tenants: MediaTenants) {}
 
-  constructor(
-    private media: MediaService,
-    private linkCache: LinkCache,
-    config: ConfigService
-  ) {
-    this.fallbackUrl = config.get<string>('MEDIA_FALLBACK_URL');
-  }
+  private async checkPublicHost(publicHost: string, url: string) {
+    let check = this.publicHostChecks.get(publicHost);
+    if (!check) {
+      check = assertRemoteFileIsAccessible(url).catch(error => {
+        this.publicHostChecks.delete(publicHost);
+        throw error;
+      });
+      this.publicHostChecks.set(publicHost, check);
+    }
 
-  private async checkPublicHost(url: string) {
-    this.publicHostCheck ??= assertRemoteFileIsAccessible(url).catch(error => {
-      this.publicHostCheck = undefined;
-      throw error;
-    });
-
-    await this.publicHostCheck;
+    await check;
   }
 
   private setProductionCacheHeaders(res: NodeResponse) {
@@ -97,13 +94,9 @@ export class AppController {
   }
 
   @Get('/health')
-  async healthCheck(@Res() res: NodeResponse) {
+  async healthCheck(@Res() res: NodeResponse, @Param('tenant') tenant: string) {
+    this.tenants.get(tenant);
     res.status(200).send({ status: 'ok' });
-  }
-
-  @Get('/favicon.ico')
-  async favicon(@Res() res: NodeResponse) {
-    throw new NotFoundException();
   }
 
   @UseGuards(JwtAuthGuard)
@@ -111,6 +104,7 @@ export class AppController {
   @UseInterceptors(FileInterceptor('file'))
   async uploadImage(
     @Res() res: NodeResponse,
+    @Param('tenant') tenant: string,
     @Query('imageId') imageId: string,
     @UploadedFile(
       new ParseFilePipe({
@@ -120,7 +114,8 @@ export class AppController {
     )
     uploadedFile: Express.Multer.File
   ) {
-    const metadata = await this.media.saveImage(imageId, uploadedFile.buffer);
+    const { media } = this.tenants.get(tenant);
+    const metadata = await media.saveImage(imageId, uploadedFile.buffer);
 
     res.status(201).send({
       id: imageId,
@@ -137,21 +132,26 @@ export class AppController {
   @Get(':imageId')
   async transformImage(
     @Res() res: NodeResponse,
+    @Param('tenant') tenant: string,
     @Req() req: NodeRequest,
     @Param('imageId') imageId: string,
     @Query() transformations: TransformationsDto
   ) {
+    const { media, links, publicHost, fallbackUrl } = this.tenants.get(tenant);
     const variant = getTransformationKey(
       removeSignatureFromTransformations(transformations)
     );
 
     // Check if image is cached
-    const uriFromCache = await this.linkCache.get(imageId, variant);
+    const uriFromCache = await links.get(imageId, variant);
 
     if (uriFromCache) {
-      if (!uriFromCache.exists && this.fallbackUrl) {
+      if (!uriFromCache.exists && fallbackUrl) {
         res.setHeader('Cache-Control', `public, max-age=600`);
-        res.redirect(HTTP_CODE_FOUND, `${this.fallbackUrl}${(req as any).url}`);
+        res.redirect(
+          HTTP_CODE_FOUND,
+          `${fallbackUrl}${withoutTenant(req, tenant)}`
+        );
         return;
       }
       let httpCode = HTTP_CODE_FOUND;
@@ -161,42 +161,42 @@ export class AppController {
       } else {
         this.setProductionCacheHeaders(res);
       }
+      res.redirect(httpCode, `${publicHost}/${uriFromCache.uri}`);
+      return;
+    }
+
+    if (fallbackUrl && !(await media.hasImage(imageId))) {
+      res.setHeader('Cache-Control', `public, max-age=600`);
       res.redirect(
-        httpCode,
-        `${process.env['S3_PUBLIC_HOST']}/${uriFromCache.uri}`
+        HTTP_CODE_FOUND,
+        `${fallbackUrl}${withoutTenant(req, tenant)}`
       );
       return;
     }
 
-    if (this.fallbackUrl && !(await this.media.hasImage(imageId))) {
-      res.setHeader('Cache-Control', `public, max-age=600`);
-      res.redirect(HTTP_CODE_FOUND, `${this.fallbackUrl}${(req as any).url}`);
-      return;
-    }
-
-    const rejection = await this.linkCache.rejection(imageId, variant);
+    const rejection = await links.rejection(imageId, variant);
     if (rejection) {
       throw new BadRequestException(rejection);
     }
 
-    const { uri, exists } = await this.media
+    const { uri, exists } = await media
       .getImageUri(imageId, transformations)
       .catch(async error => {
         if (error instanceof BadRequestException) {
-          await this.linkCache.reject(imageId, variant, error.message);
+          await links.reject(imageId, variant, error.message);
         }
         throw error;
       });
 
-    const url = `${process.env['S3_PUBLIC_HOST']}/${uri}`;
+    const url = `${publicHost}/${uri}`;
 
-    await this.checkPublicHost(url);
+    await this.checkPublicHost(publicHost, url);
 
     if (!exists) {
       res.setHeader('Cache-Control', `public, max-age=600`);
       res.redirect(HTTP_CODE_NOT_FOUND, url);
-      if (!this.fallbackUrl) {
-        await this.linkCache.set(
+      if (!fallbackUrl) {
+        await links.set(
           imageId,
           variant,
           { uri, exists: false },
@@ -214,10 +214,12 @@ export class AppController {
   @Delete(':imageId')
   async deleteImage(
     @Res() res: NodeResponse,
+    @Param('tenant') tenant: string,
     @Param('imageId') imageId: string
   ) {
-    await this.media.deleteImage(imageId);
-    await this.linkCache.forget(imageId);
+    const { media, links } = this.tenants.get(tenant);
+    await media.deleteImage(imageId);
+    await links.forget(imageId);
 
     return res.sendStatus(204);
   }
@@ -235,6 +237,7 @@ export class AppController {
   )
   async uploadVideo(
     @Res() res: NodeResponse,
+    @Param('tenant') tenant: string,
     @Query('videoId') videoId: string,
     @UploadedFiles()
     files: {
@@ -242,6 +245,7 @@ export class AppController {
       poster?: Express.Multer.File[];
     }
   ) {
+    const { media } = this.tenants.get(tenant);
     const uploadedFile = files.file?.[0];
 
     if (!uploadedFile) {
@@ -255,7 +259,7 @@ export class AppController {
     }
 
     const safeVideoId = sanitizeId(videoId);
-    const { size } = await this.media.saveVideo(
+    const { size } = await media.saveVideo(
       safeVideoId,
       uploadedFile.buffer,
       uploadedFile.mimetype,
@@ -265,7 +269,7 @@ export class AppController {
     const poster = files.poster?.[0];
 
     if (poster) {
-      await this.media.saveVideoPoster(safeVideoId, poster.buffer);
+      await media.saveVideoPoster(safeVideoId, poster.buffer);
     }
 
     res.status(201).send({
@@ -282,10 +286,12 @@ export class AppController {
   @Delete('video/:videoId')
   async deleteVideo(
     @Res() res: NodeResponse,
+    @Param('tenant') tenant: string,
     @Param('videoId') videoId: string
   ) {
-    await this.media.deleteVideo(sanitizeId(videoId));
-    await this.linkCache.forget(`video:${sanitizeId(videoId)}`);
+    const { media, links } = this.tenants.get(tenant);
+    await media.deleteVideo(sanitizeId(videoId));
+    await links.forget(`video:${sanitizeId(videoId)}`);
 
     return res.sendStatus(204);
   }
@@ -297,6 +303,7 @@ export class AppController {
   )
   async uploadAudio(
     @Res() res: NodeResponse,
+    @Param('tenant') tenant: string,
     @Query('audioId') audioId: string,
     @UploadedFile(
       new ParseFilePipe({
@@ -306,8 +313,9 @@ export class AppController {
     )
     uploadedFile: Express.Multer.File
   ) {
+    const { media } = this.tenants.get(tenant);
     const safeAudioId = sanitizeId(audioId);
-    const { size } = await this.media.saveAudio(
+    const { size } = await media.saveAudio(
       safeAudioId,
       uploadedFile.buffer,
       uploadedFile.mimetype,
@@ -327,10 +335,12 @@ export class AppController {
   @Delete('audio/:audioId')
   async deleteAudio(
     @Res() res: NodeResponse,
+    @Param('tenant') tenant: string,
     @Param('audioId') audioId: string
   ) {
-    await this.media.deleteAudio(sanitizeId(audioId));
-    await this.linkCache.forget(`audio:${sanitizeId(audioId)}`);
+    const { media, links } = this.tenants.get(tenant);
+    await media.deleteAudio(sanitizeId(audioId));
+    await links.forget(`audio:${sanitizeId(audioId)}`);
 
     return res.sendStatus(204);
   }
@@ -340,6 +350,7 @@ export class AppController {
   @UseInterceptors(FileInterceptor('file'))
   async uploadDocument(
     @Res() res: NodeResponse,
+    @Param('tenant') tenant: string,
     @Query('documentId') documentId: string,
     @UploadedFile(
       new ParseFilePipe({
@@ -349,8 +360,9 @@ export class AppController {
     )
     uploadedFile: Express.Multer.File
   ) {
+    const { media } = this.tenants.get(tenant);
     const safeDocumentId = sanitizeId(documentId);
-    const { size } = await this.media.saveDocument(
+    const { size } = await media.saveDocument(
       safeDocumentId,
       uploadedFile.buffer,
       uploadedFile.mimetype,
@@ -369,19 +381,24 @@ export class AppController {
   @Get('document/:documentId/thumbnail')
   async getDocumentThumbnail(
     @Res() res: NodeResponse,
+    @Param('tenant') tenant: string,
     @Req() req: NodeRequest,
     @Param('documentId') documentId: string
   ) {
+    const { media, links, publicHost, fallbackUrl } = this.tenants.get(tenant);
     const safeId = sanitizeId(documentId);
     const cacheKey = `document:${safeId}`;
     const variant = 'thumbnail';
 
-    const uriFromCache = await this.linkCache.get(cacheKey, variant);
+    const uriFromCache = await links.get(cacheKey, variant);
 
     if (uriFromCache) {
-      if (!uriFromCache.exists && this.fallbackUrl) {
+      if (!uriFromCache.exists && fallbackUrl) {
         res.setHeader('Cache-Control', `public, max-age=600`);
-        res.redirect(HTTP_CODE_FOUND, `${this.fallbackUrl}${(req as any).url}`);
+        res.redirect(
+          HTTP_CODE_FOUND,
+          `${fallbackUrl}${withoutTenant(req, tenant)}`
+        );
         return;
       }
       let httpCode = HTTP_CODE_FOUND;
@@ -391,27 +408,27 @@ export class AppController {
       } else {
         this.setProductionCacheHeaders(res);
       }
+      res.redirect(httpCode, `${publicHost}/${uriFromCache.uri}`);
+      return;
+    }
+
+    const { uri, exists } = await media.getDocumentThumbnailUri(safeId);
+
+    if (!exists && fallbackUrl) {
+      res.setHeader('Cache-Control', `public, max-age=600`);
       res.redirect(
-        httpCode,
-        `${process.env['S3_PUBLIC_HOST']}/${uriFromCache.uri}`
+        HTTP_CODE_FOUND,
+        `${fallbackUrl}${withoutTenant(req, tenant)}`
       );
       return;
     }
 
-    const { uri, exists } = await this.media.getDocumentThumbnailUri(safeId);
-
-    if (!exists && this.fallbackUrl) {
-      res.setHeader('Cache-Control', `public, max-age=600`);
-      res.redirect(HTTP_CODE_FOUND, `${this.fallbackUrl}${(req as any).url}`);
-      return;
-    }
-
-    const url = `${process.env['S3_PUBLIC_HOST']}/${uri}`;
+    const url = `${publicHost}/${uri}`;
 
     if (!exists) {
       res.setHeader('Cache-Control', `public, max-age=600`);
       res.redirect(HTTP_CODE_NOT_FOUND, url);
-      await this.linkCache.set(
+      await links.set(
         cacheKey,
         variant,
         { uri, exists: false },
@@ -420,8 +437,8 @@ export class AppController {
       return;
     }
 
-    await this.checkPublicHost(url);
-    await this.linkCache.set(cacheKey, variant, { uri, exists: true });
+    await this.checkPublicHost(publicHost, url);
+    await links.set(cacheKey, variant, { uri, exists: true });
     this.setProductionCacheHeaders(res);
     res.redirect(HTTP_CODE_FOUND, url);
   }
@@ -429,28 +446,34 @@ export class AppController {
   @Get('document/:documentId/:filename')
   async getDocumentWithFilename(
     @Res() res: NodeResponse,
+    @Param('tenant') tenant: string,
     @Req() req: NodeRequest,
     @Param('documentId') documentId: string
   ) {
-    return this.getDocument(res, req, documentId);
+    return this.getDocument(res, tenant, req, documentId);
   }
 
   @Get('document/:documentId')
   async getDocument(
     @Res() res: NodeResponse,
+    @Param('tenant') tenant: string,
     @Req() req: NodeRequest,
     @Param('documentId') documentId: string
   ) {
+    const { media, links, publicHost, fallbackUrl } = this.tenants.get(tenant);
     const safeId = sanitizeId(documentId);
     const cacheKey = `document:${safeId}`;
     const variant = 'file';
 
-    const uriFromCache = await this.linkCache.get(cacheKey, variant);
+    const uriFromCache = await links.get(cacheKey, variant);
 
     if (uriFromCache) {
-      if (!uriFromCache.exists && this.fallbackUrl) {
+      if (!uriFromCache.exists && fallbackUrl) {
         res.setHeader('Cache-Control', `public, max-age=600`);
-        res.redirect(HTTP_CODE_FOUND, `${this.fallbackUrl}${(req as any).url}`);
+        res.redirect(
+          HTTP_CODE_FOUND,
+          `${fallbackUrl}${withoutTenant(req, tenant)}`
+        );
         return;
       }
       let httpCode = HTTP_CODE_FOUND;
@@ -460,27 +483,27 @@ export class AppController {
       } else {
         this.setProductionCacheHeaders(res);
       }
+      res.redirect(httpCode, `${publicHost}/${uriFromCache.uri}`);
+      return;
+    }
+
+    const { uri, exists } = await media.getDocumentUri(safeId);
+
+    if (!exists && fallbackUrl) {
+      res.setHeader('Cache-Control', `public, max-age=600`);
       res.redirect(
-        httpCode,
-        `${process.env['S3_PUBLIC_HOST']}/${uriFromCache.uri}`
+        HTTP_CODE_FOUND,
+        `${fallbackUrl}${withoutTenant(req, tenant)}`
       );
       return;
     }
 
-    const { uri, exists } = await this.media.getDocumentUri(safeId);
-
-    if (!exists && this.fallbackUrl) {
-      res.setHeader('Cache-Control', `public, max-age=600`);
-      res.redirect(HTTP_CODE_FOUND, `${this.fallbackUrl}${(req as any).url}`);
-      return;
-    }
-
-    const url = `${process.env['S3_PUBLIC_HOST']}/${uri}`;
+    const url = `${publicHost}/${uri}`;
 
     if (!exists) {
       res.setHeader('Cache-Control', `public, max-age=600`);
       res.redirect(HTTP_CODE_NOT_FOUND, url);
-      await this.linkCache.set(
+      await links.set(
         cacheKey,
         variant,
         { uri, exists: false },
@@ -489,8 +512,8 @@ export class AppController {
       return;
     }
 
-    await this.checkPublicHost(url);
-    await this.linkCache.set(cacheKey, variant, { uri, exists: true });
+    await this.checkPublicHost(publicHost, url);
+    await links.set(cacheKey, variant, { uri, exists: true });
     this.setProductionCacheHeaders(res);
     res.redirect(HTTP_CODE_FOUND, url);
   }
@@ -498,11 +521,11 @@ export class AppController {
   @Get('video/:videoId/poster')
   async getVideoPoster(
     @Res() res: NodeResponse,
+    @Param('tenant') tenant: string,
     @Param('videoId') videoId: string
   ) {
-    const { uri, exists } = await this.media.getVideoPosterUri(
-      sanitizeId(videoId)
-    );
+    const { media, publicHost } = this.tenants.get(tenant);
+    const { uri, exists } = await media.getVideoPosterUri(sanitizeId(videoId));
 
     if (!exists) {
       res.setHeader('Cache-Control', `public, max-age=600`);
@@ -511,34 +534,40 @@ export class AppController {
     }
 
     this.setProductionCacheHeaders(res);
-    res.redirect(HTTP_CODE_FOUND, `${process.env['S3_PUBLIC_HOST']}/${uri}`);
+    res.redirect(HTTP_CODE_FOUND, `${publicHost}/${uri}`);
   }
 
   @Get('video/:videoId/:filename')
   async getVideoWithFilename(
     @Res() res: NodeResponse,
+    @Param('tenant') tenant: string,
     @Req() req: NodeRequest,
     @Param('videoId') videoId: string
   ) {
-    return this.getVideo(res, req, videoId);
+    return this.getVideo(res, tenant, req, videoId);
   }
 
   @Get('video/:videoId')
   async getVideo(
     @Res() res: NodeResponse,
+    @Param('tenant') tenant: string,
     @Req() req: NodeRequest,
     @Param('videoId') videoId: string
   ) {
+    const { media, links, publicHost, fallbackUrl } = this.tenants.get(tenant);
     const safeId = sanitizeId(videoId);
     const cacheKey = `video:${safeId}`;
     const variant = 'file';
 
-    const uriFromCache = await this.linkCache.get(cacheKey, variant);
+    const uriFromCache = await links.get(cacheKey, variant);
 
     if (uriFromCache) {
-      if (!uriFromCache.exists && this.fallbackUrl) {
+      if (!uriFromCache.exists && fallbackUrl) {
         res.setHeader('Cache-Control', `public, max-age=600`);
-        res.redirect(HTTP_CODE_FOUND, `${this.fallbackUrl}${(req as any).url}`);
+        res.redirect(
+          HTTP_CODE_FOUND,
+          `${fallbackUrl}${withoutTenant(req, tenant)}`
+        );
         return;
       }
       let httpCode = HTTP_CODE_FOUND;
@@ -548,27 +577,27 @@ export class AppController {
       } else {
         this.setProductionCacheHeaders(res);
       }
+      res.redirect(httpCode, `${publicHost}/${uriFromCache.uri}`);
+      return;
+    }
+
+    const { uri, exists } = await media.getVideoUri(safeId);
+
+    if (!exists && fallbackUrl) {
+      res.setHeader('Cache-Control', `public, max-age=600`);
       res.redirect(
-        httpCode,
-        `${process.env['S3_PUBLIC_HOST']}/${uriFromCache.uri}`
+        HTTP_CODE_FOUND,
+        `${fallbackUrl}${withoutTenant(req, tenant)}`
       );
       return;
     }
 
-    const { uri, exists } = await this.media.getVideoUri(safeId);
-
-    if (!exists && this.fallbackUrl) {
-      res.setHeader('Cache-Control', `public, max-age=600`);
-      res.redirect(HTTP_CODE_FOUND, `${this.fallbackUrl}${(req as any).url}`);
-      return;
-    }
-
-    const url = `${process.env['S3_PUBLIC_HOST']}/${uri}`;
+    const url = `${publicHost}/${uri}`;
 
     if (!exists) {
       res.setHeader('Cache-Control', `public, max-age=600`);
       res.redirect(HTTP_CODE_NOT_FOUND, url);
-      await this.linkCache.set(
+      await links.set(
         cacheKey,
         variant,
         { uri, exists: false },
@@ -577,8 +606,8 @@ export class AppController {
       return;
     }
 
-    await this.checkPublicHost(url);
-    await this.linkCache.set(cacheKey, variant, { uri, exists: true });
+    await this.checkPublicHost(publicHost, url);
+    await links.set(cacheKey, variant, { uri, exists: true });
     this.setProductionCacheHeaders(res);
     res.redirect(HTTP_CODE_FOUND, url);
   }
@@ -586,28 +615,34 @@ export class AppController {
   @Get('audio/:audioId/:filename')
   async getAudioWithFilename(
     @Res() res: NodeResponse,
+    @Param('tenant') tenant: string,
     @Req() req: NodeRequest,
     @Param('audioId') audioId: string
   ) {
-    return this.getAudio(res, req, audioId);
+    return this.getAudio(res, tenant, req, audioId);
   }
 
   @Get('audio/:audioId')
   async getAudio(
     @Res() res: NodeResponse,
+    @Param('tenant') tenant: string,
     @Req() req: NodeRequest,
     @Param('audioId') audioId: string
   ) {
+    const { media, links, publicHost, fallbackUrl } = this.tenants.get(tenant);
     const safeId = sanitizeId(audioId);
     const cacheKey = `audio:${safeId}`;
     const variant = 'file';
 
-    const uriFromCache = await this.linkCache.get(cacheKey, variant);
+    const uriFromCache = await links.get(cacheKey, variant);
 
     if (uriFromCache) {
-      if (!uriFromCache.exists && this.fallbackUrl) {
+      if (!uriFromCache.exists && fallbackUrl) {
         res.setHeader('Cache-Control', `public, max-age=600`);
-        res.redirect(HTTP_CODE_FOUND, `${this.fallbackUrl}${(req as any).url}`);
+        res.redirect(
+          HTTP_CODE_FOUND,
+          `${fallbackUrl}${withoutTenant(req, tenant)}`
+        );
         return;
       }
       let httpCode = HTTP_CODE_FOUND;
@@ -617,27 +652,27 @@ export class AppController {
       } else {
         this.setProductionCacheHeaders(res);
       }
+      res.redirect(httpCode, `${publicHost}/${uriFromCache.uri}`);
+      return;
+    }
+
+    const { uri, exists } = await media.getAudioUri(safeId);
+
+    if (!exists && fallbackUrl) {
+      res.setHeader('Cache-Control', `public, max-age=600`);
       res.redirect(
-        httpCode,
-        `${process.env['S3_PUBLIC_HOST']}/${uriFromCache.uri}`
+        HTTP_CODE_FOUND,
+        `${fallbackUrl}${withoutTenant(req, tenant)}`
       );
       return;
     }
 
-    const { uri, exists } = await this.media.getAudioUri(safeId);
-
-    if (!exists && this.fallbackUrl) {
-      res.setHeader('Cache-Control', `public, max-age=600`);
-      res.redirect(HTTP_CODE_FOUND, `${this.fallbackUrl}${(req as any).url}`);
-      return;
-    }
-
-    const url = `${process.env['S3_PUBLIC_HOST']}/${uri}`;
+    const url = `${publicHost}/${uri}`;
 
     if (!exists) {
       res.setHeader('Cache-Control', `public, max-age=600`);
       res.redirect(HTTP_CODE_NOT_FOUND, url);
-      await this.linkCache.set(
+      await links.set(
         cacheKey,
         variant,
         { uri, exists: false },
@@ -646,8 +681,8 @@ export class AppController {
       return;
     }
 
-    await this.checkPublicHost(url);
-    await this.linkCache.set(cacheKey, variant, { uri, exists: true });
+    await this.checkPublicHost(publicHost, url);
+    await links.set(cacheKey, variant, { uri, exists: true });
     this.setProductionCacheHeaders(res);
     res.redirect(HTTP_CODE_FOUND, url);
   }
@@ -656,10 +691,12 @@ export class AppController {
   @Delete('document/:documentId')
   async deleteDocument(
     @Res() res: NodeResponse,
+    @Param('tenant') tenant: string,
     @Param('documentId') documentId: string
   ) {
-    await this.media.deleteDocument(sanitizeId(documentId));
-    await this.linkCache.forget(`document:${sanitizeId(documentId)}`);
+    const { media, links } = this.tenants.get(tenant);
+    await media.deleteDocument(sanitizeId(documentId));
+    await links.forget(`document:${sanitizeId(documentId)}`);
 
     return res.sendStatus(204);
   }

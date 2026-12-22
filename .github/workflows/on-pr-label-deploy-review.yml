@@ -85,7 +85,7 @@ jobs:
         ghcr.io/wepublish/migration:review${{ needs.check-review-deploy-label.outputs.review_version }}-${{ needs.date_sha_tag.outputs.tag }}
       media_tags: |
         ghcr.io/wepublish/media:review${{ needs.check-review-deploy-label.outputs.review_version }}-${{ needs.date_sha_tag.outputs.tag }}
-      media_fallback_url: https://media-${{ needs.check-review-deploy-label.outputs.project_name }}.wepublish.cloud
+      media_fallback_url: https://media.wepublish.cloud/${{ needs.check-review-deploy-label.outputs.project_name }}
     secrets: inherit
 
   publish_docker_website_image:

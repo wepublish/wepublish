@@ -1,7 +1,5 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Logger } from '@nestjs/common';
 import { importJWK, type KeyLike, type JWK } from 'jose';
-
-export const JWKS_CLIENT_OPTIONS = Symbol('JWKS_CLIENT_OPTIONS');
 
 const DEFAULT_FETCH_TIMEOUT = 5_000;
 
@@ -10,7 +8,6 @@ export type JwksClientConfig = {
   fetchTimeout?: number;
 };
 
-@Injectable()
 export class JwksClientService {
   private readonly logger = new Logger(JwksClientService.name);
   private publicKey: KeyLike | null = null;
@@ -18,7 +15,7 @@ export class JwksClientService {
   private fetchPromise: Promise<KeyLike> | null = null;
   private readonly cacheTtlMs = 24 * 60 * 60 * 1000; // 24 hours
 
-  constructor(@Inject(JWKS_CLIENT_OPTIONS) private config: JwksClientConfig) {}
+  constructor(private config: JwksClientConfig) {}
 
   getApiUrl(): string {
     return this.config.apiUrl;
