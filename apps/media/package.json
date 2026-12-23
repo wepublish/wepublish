@@ -7,7 +7,7 @@
     "@nestjs/config": "catalog:",
     "@nestjs/core": "catalog:",
     "@nestjs/platform-node": "catalog:",
-    "@nestjs/storage": "^0.0.3",
+    "@nestjs/storage": "^1.0.0",
     "@redis/client": "catalog:",
     "@sentry/nestjs": "catalog:",
     "@sentry/node-native": "catalog:",
