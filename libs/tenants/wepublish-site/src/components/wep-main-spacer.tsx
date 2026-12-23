@@ -3,6 +3,7 @@ import styled from '@emotion/styled';
 import { Container } from '@mui/material';
 
 import { responsiveSpace, ResponsiveSpacing } from './layout';
+import { contentMaxWidth } from './page-columns';
 
 /**
  * The column of a block of a page: as wide as the hero (`full`), the column
@@ -59,12 +60,12 @@ export const blockSpaceStyle = (
 };
 
 const columnStyle = (theme: Theme, column: PageColumn): CSSObject => {
-  const lg = theme.breakpoints.values.lg;
+  const max = contentMaxWidth(theme);
   const columns: Record<PageColumn, string> = {
-    full: `minmax(auto, ${lg}px)`,
+    full: `minmax(auto, ${max})`,
     // In the middle, the share of the text of the hero columns
-    text: `minmax(0, calc(min(100%, ${lg}px) * ${theme.layout.columns.text}))`,
-    narrow: `minmax(auto, calc(${lg}px - ${theme.spacing(16)}))`,
+    text: `minmax(0, calc(min(100%, ${max}) * ${theme.layout.columns.text}))`,
+    narrow: `minmax(auto, calc(${max} - ${theme.spacing(16)}))`,
   };
 
   return {

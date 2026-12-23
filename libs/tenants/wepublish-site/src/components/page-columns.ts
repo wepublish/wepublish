@@ -18,9 +18,13 @@ export const extraColumn = (
 ) =>
   `max(0px, min(${contentWidth} / ${contentColumns}, (${pageWidth} - ${contentWidth}) / 2 - ${theme.spacing(3)}))`;
 
+/** The widest the 10 columns get: lg, from xxxl wider (set by the global styles) */
+export const contentMaxWidth = (theme: Theme) =>
+  `var(--content-max-width, ${theme.breakpoints.values.lg}px)`;
+
 /** The width of the 10 columns on a full width element of the page */
 export const contentWidth = (theme: Theme) =>
-  `min(100% - 2 * ${theme.spacing(3)}, ${theme.breakpoints.values.lg}px)`;
+  `min(100% - 2 * ${theme.spacing(3)}, ${contentMaxWidth(theme)})`;
 
 /**
  * The inline padding of a full width element (navbar, footer) whose content

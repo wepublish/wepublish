@@ -15,6 +15,7 @@ import {
 import { Paywall } from '@wepublish/website/builder';
 
 import { ArticleInfo } from './article-info';
+import { contentMaxWidth } from './page-columns';
 import { blockGap } from './wep-content-wrapper';
 import { fullWidthMain } from './wep-page';
 
@@ -63,7 +64,7 @@ export const ArticleWrapper = styled(ContentWrapper)<{
   ${({ theme }) => theme.breakpoints.up('md')} {
     padding-inline: max(
       ${({ theme }) => theme.spacing(3)},
-      (100% - ${({ theme }) => theme.breakpoints.values.lg}px) / 2
+      (100% - ${({ theme }) => contentMaxWidth(theme)}) / 2
     );
   }
 

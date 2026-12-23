@@ -16,6 +16,7 @@ const monoFont = [spaceMono, 'monospace'].join(',');
 
 // lg is the content width of the design (10 of its 12 columns). The network
 // news get a second column from xl, the navbar its widest layout from xxl.
+// From xxxl (wider than a 13" laptop) the page and its title grow once more.
 const breakPointValues = {
   xs: 0,
   sm: 600,
@@ -23,6 +24,7 @@ const breakPointValues = {
   lg: 1133,
   xl: 1250,
   xxl: 1440,
+  xxxl: 1600,
 };
 
 // Text styles of the Figma design. All sizes are scaled down by 20/22 so that
@@ -33,7 +35,7 @@ const textStyle = (
   fontFamily: string,
   fontWeight: number,
   lineHeight: number,
-  fontSizes: { xs: number; sm?: number; md: number; lg: number }
+  fontSizes: { xs: number; sm?: number; md: number; lg: number; xxxl?: number }
 ) => ({
   fontFamily,
   fontWeight,
@@ -49,8 +51,15 @@ const textStyle = (
 
 // Read through the theme (typography h1–h4, subtitle1, body1, caption), never imported
 const designText = {
-  h1: textStyle(headingFont, 800, 1.2, { xs: 33, sm: 40, md: 46, lg: 60 }),
-  h2: textStyle(headingFont, 800, 1.3, { xs: 25, md: 34, lg: 42 }),
+  // Large screens (xxxl): a bigger title and headings, the text as on desktop
+  h1: textStyle(headingFont, 800, 1.2, {
+    xs: 33,
+    sm: 40,
+    md: 46,
+    lg: 60,
+    xxxl: 72,
+  }),
+  h2: textStyle(headingFont, 800, 1.3, { xs: 25, md: 34, lg: 42, xxxl: 48 }),
   h3: textStyle(headingFont, 600, 1.3, { xs: 22, md: 26, lg: 29 }),
   h4: textStyle(headingFont, 600, 1.3, { xs: 18, md: 20, lg: 22 }),
   paragraph: textStyle(bodyFont, 400, 1.5, { xs: 18, md: 21, lg: 25 }),
@@ -113,6 +122,8 @@ const layout = {
   },
   radius: { card: 20, pill: 999 },
   borderWidth: { thin: 1, thick: 1.5 },
+  // Wider pages on large screens, like steady.page or ghost.org
+  wideContentWidth: 1320,
 } satisfies Theme['layout'];
 
 /**
@@ -647,7 +658,7 @@ const theme = createTheme(WePTheme, {
         },
       ],
     },
-    // The container stops growing at lg (10 of the 12 columns of the design)
+    // The container stops growing at lg (10 of the 12 columns of the design), wider from xxxl
     MuiContainer: {
       styleOverrides: {
         root: ({ theme }: { theme: Theme }) => ({
@@ -656,6 +667,9 @@ const theme = createTheme(WePTheme, {
           },
           [theme.breakpoints.up('lg')]: {
             maxWidth: `calc(${theme.breakpoints.values.lg}px + ${theme.spacing(6)})`,
+          },
+          [theme.breakpoints.up('xxxl')]: {
+            maxWidth: `calc(${theme.layout.wideContentWidth}px + ${theme.spacing(6)})`,
           },
         }),
       },

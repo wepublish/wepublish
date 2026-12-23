@@ -240,6 +240,24 @@ describe('We.Publish website tenant', () => {
   describe('theme tokens', () => {
     const theme = wepublishSiteTenant.createTheme();
 
+    // Large screens: a bigger title and a wider page, like steady.page or ghost.org
+    // A 13" laptop (up to ~1470px) keeps the desktop sizes
+    it('grows the title from xxxl, above a 13" laptop', () => {
+      const xxl = `@media (min-width:${theme.breakpoints.values.xxl}px)`;
+      const xxxl = `@media (min-width:${theme.breakpoints.values.xxxl}px)`;
+      const h1 = theme.typography.h1 as Record<string, CSSProperties>;
+
+      expect(theme.breakpoints.values.xxxl).toBeGreaterThan(1470);
+      expect(h1[xxl]).toBeUndefined();
+      expect(h1[xxxl]?.fontSize).toBe(rem(72));
+    });
+
+    it('widens the content from xxxl', () => {
+      expect(theme.layout.wideContentWidth).toBeGreaterThan(
+        theme.breakpoints.values.lg
+      );
+    });
+
     it('has the colours of the design', () => {
       expect(theme.palette.rose.main).toBe('#f3d5e1');
       expect(theme.palette.blue.main).toBe('#87f5fb');

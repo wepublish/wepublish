@@ -136,4 +136,12 @@ describe('wepublishSiteTenant', () => {
     expect(globalCss()).not.toContain('linear-gradient');
     expect(globalCss()).toContain('--breakpoint-width');
   });
+
+  it('widens the content on large screens', () => {
+    renderGlobalStyles('/');
+
+    expect(globalCss()).toContain(
+      `@media (min-width:${theme.breakpoints.values.xxxl}px){:root{--breakpoint-width:${theme.layout.wideContentWidth}px`
+    );
+  });
 });
