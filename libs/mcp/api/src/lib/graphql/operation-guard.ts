@@ -1,5 +1,6 @@
 import {
   DocumentNode,
+  FieldNode,
   FragmentDefinitionNode,
   getArgumentValues,
   getNamedType,
@@ -14,6 +15,7 @@ import {
   isInterfaceType,
   isListType,
   isObjectType,
+  isUnionType,
   Kind,
   OperationDefinitionNode,
   parse,
@@ -31,6 +33,7 @@ type CheckedOperation = {
   operation: OperationDefinitionNode;
   operationName: string | undefined;
   rootFields: string[];
+  rootKeys: string[];
 };
 
 // A list without take/first is assumed to hold this many entries.
@@ -270,8 +273,10 @@ export const shorten = (message: string) =>
 export type WiderSchema = { schema: () => GraphQLSchema; because: string };
 
 const MAX_NAMES = 60;
-const UNKNOWN_NAME =
-  /(?:does not exist in|is not defined by type|^Cannot query field "\w+" on type) "(\w+)"/;
+const NAMED_TYPE = [
+  /(?:does not exist in|is not defined by type|^Cannot query field "\w+" on type) "(\w+)"/,
+  /^Field "\w+" of type "\[*(\w+)[\]!]*" must have a selection of subfields/,
+];
 
 const namesIn = (type: GraphQLNamedType | undefined) =>
   isEnumType(type) ? type.getValues().map(({ name }) => name)
@@ -282,7 +287,9 @@ const namesIn = (type: GraphQLNamedType | undefined) =>
 const namesInstead = (messages: string[], schema: GraphQLSchema) => {
   const roots = [schema.getQueryType(), schema.getMutationType()];
   const types = new Set(
-    messages.map(message => message.match(UNKNOWN_NAME)?.[1])
+    messages.map(message =>
+      NAMED_TYPE.map(pattern => message.match(pattern)?.[1]).find(Boolean)
+    )
   );
 
   return [...types].flatMap(name => {
@@ -295,6 +302,13 @@ const namesInstead = (messages: string[], schema: GraphQLSchema) => {
 
     if (roots.some(root => root && root === type)) {
       return 'Find the right name with get_schema.';
+    }
+
+    if (isUnionType(type)) {
+      return `${name} is one of several types: ask for their fields with ... on <type> { … }, and for __typename to know which it is. Its types: ${type
+        .getTypes()
+        .map(member => member.name)
+        .join(', ')}.`;
     }
 
     return names.length ?
@@ -386,10 +400,10 @@ const rootFieldsOf = (
   document: DocumentNode,
   { selectionSet }: { selectionSet: SelectionSetNode },
   seen = new Set<string>()
-): string[] =>
+): FieldNode[] =>
   selectionSet.selections.flatMap(selection => {
     if (selection.kind === Kind.FIELD) {
-      return selection.name.value.startsWith('__') ? [] : selection.name.value;
+      return selection.name.value.startsWith('__') ? [] : selection;
     }
 
     if (selection.kind === Kind.FRAGMENT_SPREAD) {
@@ -586,10 +600,15 @@ export function checkOperation({
     throw new OperationRefused(tooComplex(kind, maxComplexity, cost));
   }
 
+  const roots = rootFieldsOf(document, operation);
+
   return {
     document,
     operation,
     operationName: operation.name?.value,
-    rootFields: rootFieldsOf(document, operation),
+    rootFields: roots.map(({ name }) => name.value),
+    rootKeys: [
+      ...new Set(roots.map(({ alias, name }) => (alias ?? name).value)),
+    ],
   };
 }

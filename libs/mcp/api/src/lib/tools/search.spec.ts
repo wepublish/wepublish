@@ -1,5 +1,6 @@
 import { search, SearchInput } from './search';
 import { fakeContext } from './testing';
+import { tolerantInput } from './tolerant-input';
 
 const author = (id: string, name: string) => ({ author: { id, name } });
 
@@ -51,6 +52,14 @@ const ask = async (
 };
 
 describe('search', () => {
+  it('lists the newest when the query is left out, as an empty one does', async () => {
+    expect(
+      await tolerantInput<SearchInput>(search.inputSchema)[
+        '~standard'
+      ].validate({ type: 'event' })
+    ).toEqual({ value: { query: '', type: 'event' } });
+  });
+
   it('looks in everything and answers with what ChatGPT expects', async () => {
     const { result, variables } = await ask(
       { query: 'Gemeinderat' },
@@ -1003,7 +1012,11 @@ describe('search', () => {
         '(without title)',
       ]);
       expect(result.results[0].text).not.toMatch(/Fassade/);
-      expect(result.results[2].text).toBe('1600 × 900');
+      expect(result.results.map(({ text }) => text)).toEqual([
+        expect.stringMatching(/^No title – /),
+        expect.stringMatching(/^No title – /),
+        'No title – 1600 × 900',
+      ]);
       expect(result).not.toHaveProperty('note');
     });
 

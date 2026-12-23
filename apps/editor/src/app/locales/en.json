@@ -105,6 +105,13 @@
       "copied": "Link copied to clipboard",
       "failed": "Link could not be copied"
     },
+    "revisionConflict": {
+      "title": "A newer version was saved meanwhile",
+      "text": "While you were editing here, a newer version was saved, for example by an AI application or in another window. If you save yours, it replaces the newer one, which stays in the version history. If you load the newer one, your unsaved changes are lost.",
+      "cancel": "Cancel",
+      "reload": "Load the newer version",
+      "overwrite": "Save my version"
+    },
     "discardDraft": {
       "button": "Discard draft",
       "success": "Draft discarded — reverted to the published version",
@@ -6952,6 +6959,7 @@
       "deny": "Deny",
       "expired": "This request has expired or was already answered. Start the connection again in the application.",
       "paused": "An administrator has paused “{{client}}”. You can connect it once it is active again.",
+      "twoFactorMissing": "Connecting needs two-factor authentication on your account. Sign out and in again: the editor guides you through setting it up. Then connect again.",
       "access": {
         "read": "It reads what you may see in the editor and changes nothing.",
         "write": "It may also change, publish and delete content, for example articles, pages, comments and navigations. Subscriptions, invoices, accounts, settings and emails to many people are blocked. This is no guarantee: it can still do damage.",

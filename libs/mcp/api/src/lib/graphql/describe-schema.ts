@@ -80,7 +80,7 @@ const signature = (
   const found =
     byArguments.length ? ` Argument: ${byArguments.join(', ')}.` : '';
 
-  return `- ${field.name}${args}: ${field.type}${isForbidden ? ' (NOT ALLOWED for this person)' : ''}${description ? ` — ${description}` : ''}${choices}${found}`;
+  return `- ${field.name}${args}: ${field.type}${isForbidden ? " (NOT ALLOWED by the person's role, whatever the connection's level)" : ''}${description ? ` — ${description}` : ''}${choices}${found}`;
 };
 
 const rootsOf = (schema: GraphQLSchema) =>
@@ -186,10 +186,38 @@ const closure = (
   return [...found];
 };
 
+const fieldNamesOf = (type: GraphQLNamedType | null | undefined) =>
+  (
+    type &&
+    (isObjectType(type) || isInterfaceType(type) || isInputObjectType(type))
+  ) ?
+    Object.keys(type.getFields())
+  : [];
+
+const printWithLeftOut = (type: GraphQLNamedType, wider: WiderSchema[]) => {
+  const named = new Set(fieldNamesOf(type));
+  const notes: string[] = [];
+
+  for (const { schema, because } of wider) {
+    const missing = fieldNamesOf(schema().getType(type.name)).filter(
+      name => !named.has(name)
+    );
+
+    missing.forEach(name => named.add(name));
+
+    if (missing.length) {
+      notes.push(`# Left out here: ${missing.join(', ')}. ${because}`);
+    }
+  }
+
+  return [printType(type), ...notes].join('\n');
+};
+
 const describeField = (
   root: GraphQLObjectType,
   field: GraphQLField<unknown, unknown>,
-  mayNot: MayNot
+  mayNot: MayNot,
+  wider: WiderSchema[]
 ) => {
   const definition = printType(
     new GraphQLObjectType({
@@ -217,7 +245,7 @@ const describeField = (
   let size = 0;
 
   for (const type of related) {
-    const text = printType(type);
+    const text = printWithLeftOut(type, wider);
 
     if (size + text.length > MAX_RELATED_CHARS) {
       further.push(type.name);
@@ -328,7 +356,7 @@ const search = (
   const first =
     found.find(match => match.score === found[0].score && isList(match)) ??
     found[0];
-  const detail = describeField(first.type, first.field, mayNot);
+  const detail = describeField(first.type, first.field, mayNot, wider);
   const groups = rootsOf(schema)
     .map(({ title, type }) => ({
       title,
@@ -410,7 +438,7 @@ export function describeSchema(
       return {
         name,
         text:
-          found ? describeField(found.type, found.field, mayNot)
+          found ? describeField(found.type, found.field, mayNot, wider)
           : type ?
             `# ${name} is a type, not a field of Query or Mutation. Call get_schema with types: ["${type.name}"].`
           : `# ${name}: ${reason(name) ?? 'no such field. Find it with `search`.'}`,
@@ -423,7 +451,7 @@ export function describeSchema(
       return {
         name,
         text:
-          type ? printType(type)
+          type ? printWithLeftOut(type, wider)
           : found ?
             `# ${name} is a field, not a type. Call get_schema with fields: ["${found.field.name}"].`
           : `# ${name}: ${reason(name) ?? 'no such type. Find the field that returns it with `search`.'}`,

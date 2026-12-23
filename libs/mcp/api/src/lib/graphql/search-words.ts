@@ -71,6 +71,10 @@ const CONCEPTS: [words: string, terms: string][] = [
     'delivery',
   ],
   ['wepublish one onechannel', 'onechannel'],
+  [
+    'verbindung verbindungen connection connections connexion',
+    'onechannel peer',
+  ],
   ['captcha turnstile hcaptcha spamschutz challenge', 'challenge'],
   ['prolitteris litteris pixel zahlpixel zaehlpixel trackingpixel', 'articles'],
   [

@@ -48,6 +48,22 @@ export type OperationRequest = {
 
 type AnswerError = { message: string; path?: readonly (string | number)[] };
 
+const listed = (keys: string[]) =>
+  keys.length > 1 ?
+    `${keys.slice(0, -1).join(', ')} and ${keys[keys.length - 1]}`
+  : keys[0];
+
+const ranBefore = (keys: string[], errors: AnswerError[]) => {
+  const failed = new Set(errors.map(({ path }) => path?.[0]));
+  const stop = Math.max(...keys.map((key, at) => (failed.has(key) ? at : -1)));
+  const ran = keys.slice(0, Math.max(stop, 0)).filter(key => !failed.has(key));
+  const after = keys.slice(stop + 1);
+
+  return ran.length ?
+      `GraphQL shows no data when a field of a mutation fails like ${keys[stop]}, but ${listed(ran)} ran before it and ${ran.length > 1 ? 'are' : 'is'} done.${after.length ? ` ${listed(after)} did not run.` : ''} Send again only what failed or did not run.`
+    : undefined;
+};
+
 const withoutCode = (message: string) =>
   /^\s*Invalid `[^`\n]*` invocation/.test(message) ?
     (message.trim().split('\n').at(-1) ?? '')
@@ -167,7 +183,7 @@ export class GraphqlExecutor {
   }
 
   public async run(request: OperationRequest): Promise<Answer> {
-    const { data, errors, document } = await this.execute(
+    const { data, errors, document, rootKeys } = await this.execute(
       {
         ...request,
         source: withPlainIdsInDocument(request.source),
@@ -175,10 +191,14 @@ export class GraphqlExecutor {
       },
       this.config
     );
+    const note =
+      request.kind === 'mutation' && !data && errors.length ?
+        ranBefore(rootKeys, errors)
+      : undefined;
 
     return {
       text: fitAnswer(
-        { ...(errors.length && { errors }), data },
+        { ...(errors.length && { errors }), ...(note && { note }), data },
         this.config.maxResponseBytes,
         {
           listHint: listHints(
@@ -213,6 +233,7 @@ export class GraphqlExecutor {
     data: ExecutionResult['data'];
     errors: AnswerError[];
     document: DocumentNode;
+    rootKeys: string[];
   }> {
     // Checked here as well as by tool registration and the filtered schema.
     if (kind === 'mutation' && !this.config.writeEnabled) {
@@ -225,7 +246,7 @@ export class GraphqlExecutor {
       );
     }
 
-    const { document, operationName, rootFields } = checkOperation({
+    const { document, operationName, rootFields, rootKeys } = checkOperation({
       source,
       kind,
       variables,
@@ -281,6 +302,7 @@ export class GraphqlExecutor {
     return {
       data: result.data,
       document,
+      rootKeys,
       errors: (result.errors ?? [])
         .slice(0, MAX_ERRORS)
         .map(({ message, path }) => ({

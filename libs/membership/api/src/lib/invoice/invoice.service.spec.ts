@@ -282,6 +282,26 @@ describe('InvoiceService.markInvoiceAsPaid', () => {
     expect(paidUpdate.data.suppressRenewalSuccessMail).toBe(true);
     expect(invoicePaidNotifier.notify).not.toHaveBeenCalled();
   });
+
+  it('refuses an invoice of a subscription without its period before it touches the subscription', async () => {
+    const { service, prisma, invoicePaidNotifier } = await setup();
+    prisma.invoice.findUnique.mockResolvedValueOnce({
+      id: 'inv-3',
+      subscriptionID: 'sub-1',
+      subscriptionPeriods: [],
+    });
+
+    await expect(
+      service.markInvoiceAsPaid('inv-3', by('admin-1'))
+    ).rejects.toThrow(
+      new BadRequestException(
+        'Invoice inv-3 has no billing period of its subscription, so marking it as paid would extend nothing. Invoices made with createInvoice have none: bill a subscription with renewSubscription; delete this invoice with deleteInvoice if it was made by mistake.'
+      )
+    );
+    expect(prisma.subscription.update).not.toHaveBeenCalled();
+    expect(prisma.invoice.update).not.toHaveBeenCalled();
+    expect(invoicePaidNotifier.notify).not.toHaveBeenCalled();
+  });
 });
 
 describe('InvoiceService.markInvoiceAsPaid for a sellable invoice', () => {
@@ -393,7 +413,11 @@ describe('InvoiceService.markInvoiceAsPaid for a sellable invoice', () => {
 
     await expect(
       service.markInvoiceAsPaid('inv-9', by('admin-1'))
-    ).rejects.toThrow(new NotFoundException('Subscription not found'));
+    ).rejects.toThrow(
+      new BadRequestException(
+        'Invoice inv-9 belongs to no subscription and sells nothing, so marking it as paid would pay for nothing. Bill a subscription with renewSubscription; delete this invoice with deleteInvoice if it was made by mistake.'
+      )
+    );
     expect(prisma.invoice.updateMany).not.toHaveBeenCalled();
     expect(invoicePaidNotifier.notify).not.toHaveBeenCalled();
   });

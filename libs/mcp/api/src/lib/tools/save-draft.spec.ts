@@ -313,7 +313,9 @@ describe('save_draft of an existing article', () => {
           {},
           ALL.filter(permission => permission !== missing)
         )
-      ).rejects.toThrow(/may not change articles/);
+      ).rejects.toThrow(
+        new RegExp(`may not change articles: their role lacks ${missing}\\.`)
+      );
     }
   );
 
@@ -470,6 +472,17 @@ describe('save_draft of an existing article', () => {
         { FetchArticle: { article: null } }
       )
     ).rejects.toThrow(/no article.*search/i);
+  });
+
+  it('says what to do when the article was deleted in the meantime', async () => {
+    await expect(
+      save(
+        { id: `article:${id}`, title: 'x' },
+        { FetchArticle: { article: null } }
+      )
+    ).rejects.toThrow(
+      /\(any more\).*if search does not find it either, it was deleted or never existed: tell the person and do not make it again/
+    );
   });
 });
 

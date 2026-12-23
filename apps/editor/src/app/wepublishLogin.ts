@@ -106,6 +106,7 @@ export async function startWepublishLogin({
     state: attempt.state,
     code_challenge: await codeChallengeFor(attempt.verifier),
     code_challenge_method: 'S256',
+    ...(next?.startsWith('/login/mcp/') && { prompt: 'login' }),
   }).toString();
 
   return target.toString();

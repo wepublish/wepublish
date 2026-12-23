@@ -72,6 +72,23 @@ describe('AuthenticationService', () => {
     expect(userRoleSpy.mock.calls[0]).toMatchSnapshot();
   });
 
+  it('says when the person last proved who they are, where the login knows it', async () => {
+    const authenticatedAt = new Date('2026-12-23T08:00:00.000Z');
+
+    vi.spyOn(prisma.session, 'findFirst').mockResolvedValue({
+      userID: '12345',
+      origin: 'password',
+      createdAt: new Date('2026-12-23T09:00:00.000Z'),
+      authenticatedAt,
+      user: { id: '12345', email: 'test@example.com' },
+    } as any);
+    vi.spyOn(prisma.userRole, 'findMany').mockResolvedValue([]);
+
+    await expect(service.getUserSession('1234')).resolves.toMatchObject({
+      authenticatedAt,
+    });
+  });
+
   it("should return null if user can't be found", async () => {
     const sessionSpy = vi.spyOn(prisma.session, 'findFirst').mockReturnValue(
       Promise.resolve({

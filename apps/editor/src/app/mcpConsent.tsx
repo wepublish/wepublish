@@ -18,7 +18,11 @@ import {
   McpAccess,
   McpAuthorizationRequestDocument,
 } from '@wepublish/editor/api';
-import { MCP_CLIENT_PAUSED } from '@wepublish/permissions';
+import {
+  MCP_CLIENT_PAUSED,
+  MCP_SIGN_IN_AGAIN,
+  MCP_TWO_FACTOR_MISSING,
+} from '@wepublish/permissions';
 import {
   AuthContext,
   humanizeError,
@@ -91,9 +95,9 @@ const sessionEnded = (error: unknown) =>
     ({ extensions }) => extensions?.['code'] === 'UNAUTHENTICATED'
   );
 
-const clientPaused = (error: unknown) =>
+const answeredWith = (error: unknown, reason: string) =>
   CombinedGraphQLErrors.is(error) &&
-  error.errors.some(({ message }) => message === MCP_CLIENT_PAUSED);
+  error.errors.some(({ message }) => message === reason);
 
 export type McpConsentProps = {
   /** Leaves the editor for the OAuth server; replaced in tests. */
@@ -195,6 +199,15 @@ export function McpConsent({
 
   const signInAgain = `/logout?next=${encodeURIComponent(location.pathname)}`;
 
+  if (answeredWith(error, MCP_SIGN_IN_AGAIN)) {
+    return (
+      <Navigate
+        to={signInAgain}
+        replace
+      />
+    );
+  }
+
   const isGone = async () => {
     const { data } = await refetch();
 
@@ -243,18 +256,20 @@ export function McpConsent({
         setAnswering(null);
       }
     } catch (failure) {
-      if (sessionEnded(failure)) {
+      if (sessionEnded(failure) || answeredWith(failure, MCP_SIGN_IN_AGAIN)) {
         navigate(signInAgain);
         return;
       }
 
       if (!(await isGone().catch(() => false))) {
         setRefusal(
-          clientPaused(failure) ?
+          answeredWith(failure, MCP_CLIENT_PAUSED) ?
             {
               text: t('mcpConsent.paused', { client: request?.clientName }),
               severity: 'warning',
             }
+          : answeredWith(failure, MCP_TWO_FACTOR_MISSING) ?
+            { text: t('mcpConsent.twoFactorMissing'), severity: 'error' }
           : { text: humanizeError(failure), severity: 'error' }
         );
       }

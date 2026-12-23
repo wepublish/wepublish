@@ -20,6 +20,7 @@ export type UserSession = {
   user: User;
   roles: UserRole[];
   createdAt: Date;
+  authenticatedAt?: Date | null;
   expiresAt: Date;
   token: string;
   origin: SessionOrigin;

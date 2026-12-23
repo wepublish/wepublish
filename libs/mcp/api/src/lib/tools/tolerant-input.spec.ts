@@ -95,6 +95,25 @@ describe('tolerantInput', () => {
     expect((await read(input)).issue).toMatch(issue);
   });
 
+  it('fills in the default of a required argument left out', async () => {
+    const searching = tolerantInput<Record<string, unknown>>({
+      type: 'object',
+      properties: {
+        query: { type: 'string', default: '' },
+        type: { type: 'string' },
+      },
+      required: ['query'],
+      additionalProperties: false,
+    });
+
+    expect(await searching['~standard'].validate({ type: 'event' })).toEqual({
+      value: { query: '', type: 'event' },
+    });
+    expect(
+      await searching['~standard'].validate({ query: null, type: 'event' })
+    ).toEqual({ value: { query: '', type: 'event' } });
+  });
+
   it('shows the schema as it is', () => {
     const { properties } = schema['~standard'].jsonSchema.input({
       target: 'draft-2020-12',

@@ -340,6 +340,13 @@ export class PageTemplateMetadata extends IntersectionType(
 export class UpdatePageInput extends CreatePageInput {
   @Field()
   id!: string;
+
+  @Field({
+    nullable: true,
+    description:
+      'The id of the revision these values were read from (latest.id). Fails with a conflict if somebody saved a newer one in the meantime; left out, the update replaces whatever is newest.',
+  })
+  baseRevisionId?: string;
 }
 
 @ArgsType()

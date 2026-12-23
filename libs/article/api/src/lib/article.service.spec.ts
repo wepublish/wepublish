@@ -1343,6 +1343,56 @@ describe('ArticleService', () => {
     });
   });
 
+  describe('duplicate', () => {
+    it('copies what the article shows now, not a draft that was discarded', async () => {
+      const revisions = [
+        {
+          id: 'published',
+          createdAt: new Date('2022-12-01'),
+          publishedAt: new Date('2022-12-01'),
+          archivedAt: null,
+          title: 'Live',
+          properties: [],
+          blocks: [],
+          authors: [],
+          socialMediaAuthors: [],
+        },
+        {
+          id: 'discarded',
+          createdAt: new Date('2022-12-02'),
+          publishedAt: null,
+          archivedAt: new Date('2022-12-03'),
+          title: 'Discarded',
+          properties: [],
+          blocks: [],
+          authors: [],
+          socialMediaAuthors: [],
+        },
+      ];
+      prismaMock.article.findUnique?.mockImplementation(
+        async ({ include }: any) => ({
+          id: '1234',
+          tags: [],
+          revisions: revisions
+            .filter(
+              revision =>
+                include.revisions.where?.archivedAt !== null ||
+                revision.archivedAt === null
+            )
+            .sort((a, b) => +b.createdAt - +a.createdAt)
+            .slice(0, include.revisions.take),
+        })
+      );
+      prismaMock.article.create?.mockResolvedValue({ id: '5678' });
+
+      await service.duplicateArticle('1234', '1');
+
+      expect(
+        prismaMock.article.create?.mock.calls[0][0].data.revisions.create
+      ).toMatchObject({ title: 'Live', archivedAt: null });
+    });
+  });
+
   describe('unhappy path', () => {
     it('updateArticle should throw if article can not be found', async () => {
       await expect(async () => {

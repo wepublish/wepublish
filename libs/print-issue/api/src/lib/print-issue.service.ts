@@ -1088,7 +1088,37 @@ export class PrintIssueService {
    * prisma's default transaction time. Copies only the run computed at
    * `computedAt`; returns how many rows it wrote.
    */
-  private copyRecipients(
+  private async copyRecipients(
+    tx: Prisma.TransactionClient,
+    issueId: string,
+    deliveryId: string,
+    batch: number,
+    computedAt: Date
+  ): Promise<number> {
+    try {
+      return await this.insertRecipients(
+        tx,
+        issueId,
+        deliveryId,
+        batch,
+        computedAt
+      );
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        (error.code === 'P2003' ||
+          (error.code === 'P2010' && error.message.includes('23503')))
+      ) {
+        throw new ConflictException(
+          'A person, subscription or period on the list was deleted in the meantime; compute the list again.'
+        );
+      }
+
+      throw error;
+    }
+  }
+
+  private insertRecipients(
     tx: Prisma.TransactionClient,
     issueId: string,
     deliveryId: string,

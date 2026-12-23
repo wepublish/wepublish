@@ -12,6 +12,7 @@ import {
 
 const editor = 'https://editor-bajour.wepublish.cloud';
 const TWELVE_HOURS = 12 * 60 * 60 * 1000;
+const authenticatedAt = new Date('2026-12-23T08:00:00.000Z');
 
 const identity: WepublishIdentity = {
   subject: 'zitadel-1',
@@ -22,6 +23,7 @@ const identity: WepublishIdentity = {
   name: 'Jane Doe',
   roles: ['login-cms-admin-production'],
   amr: ['pwd', 'mfa'],
+  authenticatedAt,
 };
 
 const existingUser = {
@@ -147,7 +149,7 @@ describe('WepublishLoginService', () => {
       });
       expect(sessionService.createUserSession).toHaveBeenCalledWith(
         expect.objectContaining({ id: 'user-1' }),
-        { ttlMs: TWELVE_HOURS }
+        { ttlMs: TWELVE_HOURS, authenticatedAt }
       );
       expect(userService.createUser).not.toHaveBeenCalled();
       expect(session.token).toBe('token-1');
@@ -164,7 +166,7 @@ describe('WepublishLoginService', () => {
 
       expect(sessionService.createUserSession).toHaveBeenCalledWith(
         connectedUser,
-        { ttlMs: TWELVE_HOURS, canImpersonate: true }
+        { ttlMs: TWELVE_HOURS, authenticatedAt, canImpersonate: true }
       );
     });
 
@@ -179,7 +181,7 @@ describe('WepublishLoginService', () => {
       expect(prisma.user.findFirst).not.toHaveBeenCalled();
       expect(sessionService.createUserSession).toHaveBeenCalledWith(
         connectedUser,
-        { ttlMs: TWELVE_HOURS }
+        { ttlMs: TWELVE_HOURS, authenticatedAt }
       );
     });
 

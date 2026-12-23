@@ -207,6 +207,15 @@ describe('mails to many people', () => {
     expect(look).not.toHaveBeenCalled();
   });
 
+  it('are counted when another send in the same call fails on its arguments', async () => {
+    const source = `mutation($none: String = "j1") { ${FIELD} b: resumeMailSendJob(id: $none) { id } }`;
+
+    expect(validate(schema, parse(source))).toEqual([]);
+    expect(await refuse(source, { variables: { none: null } })).toMatch(
+      /^Nothing was sent\. This sends 10 mails to 9 people\..*confirm: 10/
+    );
+  });
+
   it('are refused when the recipients cannot be counted', async () => {
     expect(
       await refuse(SEND, {

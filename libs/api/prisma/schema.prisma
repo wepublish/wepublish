@@ -1312,6 +1312,7 @@ model Session {
 
   // Set once, when this very session confirmed the email address it asked to confirm.
   emailConfirmedAt DateTime? @db.Timestamptz(3)
+  authenticatedAt  DateTime? @db.Timestamptz(3)
 
   impersonatedBy      String?
   impersonationReason String?

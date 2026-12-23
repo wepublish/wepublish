@@ -384,3 +384,27 @@ whose `useQuery` should see the new answer never runs again. A mock written as a
 Make the mock re-render its caller the way Apollo does: read the answer as the
 snapshot of `useSyncExternalStore` and notify inside `act()`. Pinned by
 `mailchimpSyncIntegrationForm.spec.tsx` (`useStoredAnswer`).
+
+---
+
+### Every failed query shows an error snackbar
+
+`queryErrorLink` (`libs/editor/api/src/lib/query-errors.ts`) shows one for
+every failed query. A query that shows its own failure quietly, such as a poll,
+passes `context: { quiet: true }`.
+
+---
+
+### ⚠️ Article and page saves go one after the other, each on the revision the last one returned
+
+The editor sends `baseRevisionId` with `updateArticle`/`updatePage`; the API
+answers a conflict (HTTP 409 as `extensions.status`, the code stays
+`INTERNAL_SERVER_ERROR`) when somebody saved meanwhile, and the editor shows
+`RevisionConflictDialog`. `useSavesInTurn` (`apps/editor/src/app/revisionConflict.tsx`)
+queues save, autosave and publish so the second one sends the revision the
+first returned; started side by side, the autosave would refuse the person's
+own save. Call `handleSave()` from an arrow: `onClick={handleSave}` passes the
+click event as `overwrite` and skips the check.
+
+Pinned by `articleEditor.spec.tsx` and `pageEditor.spec.tsx` («… what others
+saved meanwhile»).

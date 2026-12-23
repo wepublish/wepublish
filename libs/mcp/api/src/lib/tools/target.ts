@@ -13,9 +13,11 @@ export const assertMay = (
   needs: Needs,
   { can }: ToolContext
 ) => {
-  if (!needs[kind].every(can)) {
+  const missing = needs[kind].filter(permission => !can(permission));
+
+  if (missing.length) {
     throw new OperationRefused(
-      `The signed-in person may not ${verb} ${kind}s. Tell them.`
+      `The signed-in person may not ${verb} ${kind}s: their role lacks ${missing.map(({ id }) => id).join(', ')}. Tell them.`
     );
   }
 };
@@ -74,6 +76,6 @@ export async function findTarget<Content>(
   }
 
   throw new OperationRefused(
-    `There is no ${type ?? 'article or page'} "${given.slice(0, 100)}". Find the right id with search.`
+    `There is no ${type ?? 'article or page'} "${given.slice(0, 100)}" (any more). Find the right id with search; if search does not find it either, it was deleted or never existed: tell the person and do not make it again.`
   );
 }

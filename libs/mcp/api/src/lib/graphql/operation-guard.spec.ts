@@ -422,6 +422,30 @@ describe('checkOperation', () => {
     expect(message.split('\n')).toHaveLength(2);
   });
 
+  it('names the fields of a type asked for without any', () => {
+    expect(
+      refusal(() =>
+        check('{ memberPlans { nodes { name periodicityPricing } } }')
+      )
+    ).toContain(
+      'PeriodicityPrice has: amountMax, amountMin, amountTarget, label, periodicity'
+    );
+  });
+
+  it('says how to ask a type that is one of several', () => {
+    const message = refusal(() =>
+      check(
+        '{ article(id: "a1") { latest { blocks { type teaserGrid { title } } } } }'
+      )
+    );
+
+    expect(message).toContain(
+      'BlockContent is one of several types: ask for their fields with ... on <type> { … }, and for __typename to know which it is. Its types: BildwurfAdBlock, BlockTemplateBlock, '
+    );
+    expect(message).toContain('TeaserGridBlock');
+    expect(message.match(/one of several types/g)).toHaveLength(1);
+  });
+
   it('says to write an enum value without quotes', () => {
     const message = refusal(() =>
       check(

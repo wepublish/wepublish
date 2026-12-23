@@ -27,6 +27,13 @@ type EligibleUser = {
 
 const PEOPLE_AT_ONCE = 10;
 
+export const hasTwoFactor = ({
+  totpEnabled,
+  totpExempt,
+  wepublishLoginSubject,
+}: Pick<User, 'totpEnabled' | 'totpExempt' | 'wepublishLoginSubject'>) =>
+  totpEnabled || totpExempt || !!wepublishLoginSubject;
+
 export const grantEnd = (
   { createdAt, expiresAt }: Pick<McpOAuthArtifact, 'createdAt' | 'expiresAt'>,
   { wepublishLoginSubject }: Pick<User, 'wepublishLoginSubject'>
@@ -153,6 +160,7 @@ export class McpAccountService {
     return (
       !!eligible &&
       eligible.stamp === grant.stamp &&
+      hasTwoFactor(eligible.user) &&
       grantEnd(grant, eligible.user) > new Date()
     );
   }

@@ -64,7 +64,9 @@ describe('describeSchema', () => {
 
     const found = describeSchema(schema, { search: 'publish' }, [], mayNot);
 
-    expect(found).toMatch(/^- publishArticle\(.*NOT ALLOWED for this person/m);
+    expect(found).toMatch(
+      /^- publishArticle\(.*NOT ALLOWED by the person's role, whatever the connection's level/m
+    );
     expect(found).not.toMatch(/^- articles.*NOT ALLOWED/m);
     expect(
       describeSchema(schema, { fields: ['publishArticle'] }, [], mayNot)
@@ -178,6 +180,37 @@ describe('describeSchema', () => {
     );
   });
 
+  it('names the fields a type lacks here, and why', () => {
+    const narrow = buildSchema(`
+      type Query { mailLogs: [MailLog!]! }
+      type MailLog { state: String }
+    `);
+    const personal = buildSchema(`
+      type Query { mailLogs: [MailLog!]! }
+      type MailLog { state: String error: String subject: String }
+    `);
+    const full = buildSchema(`
+      type Query { mailLogs: [MailLog!]! }
+      type MailLog { state: String error: String subject: String providerKey: String }
+    `);
+    const wider = [
+      { schema: () => personal, because: 'Privacy mode.' },
+      { schema: () => full, because: 'Never.' },
+    ];
+    const leftOut =
+      '# Left out here: error, subject. Privacy mode.\n# Left out here: providerKey. Never.';
+
+    expect(describeSchema(narrow, { types: ['MailLog'] }, wider)).toContain(
+      leftOut
+    );
+    expect(describeSchema(narrow, { fields: ['mailLogs'] }, wider)).toContain(
+      leftOut
+    );
+    expect(describeSchema(full, { types: ['MailLog'] }, wider)).not.toContain(
+      'Left out'
+    );
+  });
+
   it('says so too when something weaker was found with the same words', () => {
     const narrow = buildSchema(`
       type Query { subscriptionCancellationMail: String subscription: String }
@@ -274,6 +307,9 @@ describe('describeSchema', () => {
     ['Zustellung der Mails', 'emailEvidence'],
     ['rebonds', 'emailEvidence'],
     ['We.Publish One', 'oneChannelStatus'],
+    ['connection', 'oneChannelStatus'],
+    ['Verbindung', 'oneChannelStatus'],
+    ['connection', 'peers'],
     ['SEO', 'seoChecklist'],
     ['Druckausgaben', 'printIssues'],
     ['Zustellvorschläge', 'deliverySuggestions'],
@@ -302,6 +338,55 @@ describe('describeSchema', () => {
 
     expect(lines.slice(0, 12).map(line => line.match(/\w+/)?.[0])).toContain(
       name
+    );
+  });
+
+  it('says that the votes of a poll answer leave out those counted elsewhere', () => {
+    expect(describeSchema(real, { types: ['PollAnswer'] })).toContain(
+      'externalVoteSources'
+    );
+    expect(describeSchema(real, { types: ['FullPoll'] })).toMatch(
+      /votes of the answers[^]*?\n\s+externalVoteSources:/
+    );
+  });
+
+  it('names the tracking services of the website settings', () => {
+    const line = describeSchema(real, { search: 'analytics' })
+      .split('\n')
+      .find(line => line.startsWith('- websiteSettings'));
+
+    expect(line).toMatch(/Google Analytics/);
+  });
+
+  it('says that deleting a tag takes it off everything that has it', () => {
+    const line = describeSchema(real, { search: 'delete tag' })
+      .split('\n')
+      .find(line => line.startsWith('- deleteTag'));
+
+    expect(line).toMatch(
+      /removes it from every article, page, event, author and comment.*cannot be undone/
+    );
+  });
+
+  it('says that updating a member plan keeps what is left out', () => {
+    const line = describeSchema(real, { search: 'update member plan' })
+      .split('\n')
+      .find(line => line.startsWith('- updateMemberPlan'));
+
+    expect(line).toMatch(
+      /Left-out fields keep their value.*send only what should change/
+    );
+  });
+
+  it('says that switching one person to letters does not change what the flows print', () => {
+    expect(describeSchema(real, { fields: ['setUserDeliveryMode'] })).toMatch(
+      /only the events whose flow event has sendAsLetter; the others stay mails\. sendAsLetter and the letter versions of templates count for everyone in letter mode/
+    );
+  });
+
+  it('says that a revoked login link leaves the person without one', () => {
+    expect(describeSchema(real, { fields: ['revokeUserLoginCode'] })).toMatch(
+      /they then have no working one until a new one is issued in the editor/
     );
   });
 

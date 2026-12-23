@@ -8,6 +8,7 @@ type Property = {
   type?: string;
   enum?: string[];
   items?: Property;
+  default?: unknown;
 };
 
 const parsed = (text: string) => {
@@ -99,9 +100,15 @@ export function tolerantInput<Input>(
           };
         }
 
-        const values = Object.fromEntries(
-          given.map(([name, value]) => [name, read(properties[name], value)])
-        );
+        const values = Object.fromEntries([
+          ...Object.entries(properties)
+            .filter(([, property]) => property.default !== undefined)
+            .map(([name, property]) => [name, property.default]),
+          ...given.map(([name, value]) => [
+            name,
+            read(properties[name], value),
+          ]),
+        ]);
         const wrong = given.find(
           ([name]) =>
             properties[name].enum &&

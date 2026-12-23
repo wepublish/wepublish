@@ -62,7 +62,8 @@ export class LoginCodeResolver {
 
   @Permissions(CanManageUserLoginCodes)
   @Mutation(() => Boolean, {
-    description: 'Revokes all personal login links of a user.',
+    description:
+      'Revokes all personal login links of a user: they then have no working one until a new one is issued in the editor.',
   })
   async revokeUserLoginCode(
     @Args('userId') userId: string,

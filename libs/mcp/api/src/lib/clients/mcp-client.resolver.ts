@@ -22,7 +22,11 @@ import {
   permissionsOf,
 } from '@wepublish/permissions/api';
 import { McpConfig, mcpDisabledBy, mcpScopes } from '../mcp.config';
-import { MCP_CONFIG, McpOAuthService } from '../oauth/mcp-oauth.service';
+import {
+  assertSignedInRecently,
+  MCP_CONFIG,
+  McpOAuthService,
+} from '../oauth/mcp-oauth.service';
 import {
   CreatedMcpClient,
   McpAuthorizationApproval,
@@ -237,8 +241,17 @@ export class McpClientResolver {
     nullable: true,
     description: `The connection request the consent page shows; null once it expired.`,
   })
-  async mcpAuthorizationRequest(@Args('id') id: string) {
-    return (await this.oauth?.authorizationRequest(id)) ?? null;
+  async mcpAuthorizationRequest(
+    @Args('id') id: string,
+    @CurrentUser() session: UserSession
+  ) {
+    if (!this.oauth) {
+      return null;
+    }
+
+    assertSignedInRecently(session);
+
+    return (await this.oauth.authorizationRequest(id)) ?? null;
   }
 
   @Permissions(CanLoginEditor)

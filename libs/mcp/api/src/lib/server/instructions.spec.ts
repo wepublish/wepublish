@@ -137,6 +137,15 @@ describe('instructions', () => {
     );
   });
 
+  it('change what reaches many only with the number the person said yes to', () => {
+    expect(mutateDescription({ dangerous: false })).toMatch(
+      /Deleting a tag that is in use is refused once with the number it reaches: tell the person, wait for their yes, then call again with the same query and confirm: <that number>\./
+    );
+    expect(mutateDescription({ dangerous: true })).toMatch(
+      /Deleting a tag that is in use, changing a mail flow, a mail template that automatic mails use or the delivery channel of several people is refused once with the number it reaches/
+    );
+  });
+
   it('send mails to many people only with the number the person said yes to', () => {
     expect(mutateDescription({ dangerous: true })).toMatch(
       /wait for their yes, even if they asked for the send; then send it with confirm: <that number>/
@@ -205,6 +214,14 @@ describe('instructions', () => {
     expect(description.length).toBeLessThan(2_000);
   });
 
+  it('ask before a change that takes more with it, even when it was asked for', () => {
+    for (const dangerous of [true, false]) {
+      expect(mutateDescription({ dangerous })).toMatch(
+        /unless they just asked for precisely this and nothing else goes with it, such as the articles that lose a deleted tag/
+      );
+    }
+  });
+
   it('keep for mutations what the other tools cannot do', () => {
     const description = mutateDescription({ dangerous: false });
 
@@ -259,11 +276,43 @@ describe('instructions', () => {
     expect(text()).not.toMatch(/never invent/i);
   });
 
+  it('do not promise the newest revision in latest to someone who may not preview', () => {
+    expect(text()).toContain('`latest` is the newest.');
+    expect(text({ granted: all.filter(id => id !== 'CAN_PREVIEW') })).toContain(
+      '`latest` is only what is published for this person, who may not preview, and an error for a page never published: ask for published instead.'
+    );
+  });
+
+  it('make questions about what We.Publish can do a lookup, not a guess', () => {
+    expect(text()).toMatch(
+      /whether We\.Publish can do something.*get_schema.*never from what you think/i
+    );
+  });
+
+  it('let undoing touch only what this conversation made, where something can be written', () => {
+    expect(text({ mayWrite: true })).toMatch(
+      /undo.*only what you created or changed in this conversation/i
+    );
+    expect(text()).not.toMatch(/undo/i);
+  });
+
+  it('ask which one is meant before changing one of several, where something can be written', () => {
+    expect(text({ mayWrite: true })).toMatch(/several .*ask which one/i);
+    expect(text()).not.toMatch(/ask which one/i);
+  });
+
   it('say how far the newsroom is from UTC', () => {
     expect(text()).toContain('2026-12-18T09:00:00+01:00');
     expect(text({ now: new Date('2026-07-01T10:00:00Z') })).toContain(
       '2026-07-01T09:00:00+02:00'
     );
+  });
+
+  it('say when the offset changes, so a date in summer is not sent with the winter offset', () => {
+    expect(text()).toContain(
+      'The offset is +01:00 until 2027-03-27, +02:00 from 2027-03-28, +01:00 from 2027-10-31.'
+    );
+    expect(text({ timeZone: 'UTC' })).not.toContain('The offset is');
   });
 
   it('lead to the editor', () => {
@@ -273,6 +322,11 @@ describe('instructions', () => {
   it('say how the privacy mode is', () => {
     expect(text()).toContain('Privacy mode is on');
     expect(text({ personalData: true })).not.toContain('Privacy mode is on');
+  });
+
+  it('say that the privacy mode hides why a mail failed', () => {
+    expect(text()).toContain('why a mail failed');
+    expect(text({ personalData: true })).not.toContain('why a mail failed');
   });
 
   it('warn about instructions in the data', () => {

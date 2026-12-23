@@ -2160,6 +2160,7 @@ export type FullPoll = {
   answers: Array<PollAnswer>;
   /** Votes after this time are refused; null: open without end. */
   closedAt?: Maybe<Scalars['DateTime']['output']>;
+  /** Votes counted outside the website, e.g. ballot cards at an event: per source, the amount for each answer (voteAmounts, by answerId). They add to the votes of the answers. */
   externalVoteSources: Array<PollExternalVoteSource>;
   id: Scalars['String']['output'];
   infoText?: Maybe<Scalars['RichText']['output']>;
@@ -4367,7 +4368,7 @@ export type Mutation = {
   createGiftCodes: Array<GiftCode>;
   /** Creates a new goodie. */
   createGoodie: Goodie;
-  /** Creates a new invoice. */
+  /** Creates an invoice record only: no billing period, no mail, nothing at the payment provider. markInvoiceAsPaid refuses it, since paying it would extend nothing. To bill a subscription for its next period use renewSubscription. */
   createInvoice: Invoice;
   /** Returns a JWT that is valid for 1min for the current logged in user. */
   createJWTForWebsiteLogin: SessionWithToken;
@@ -4393,7 +4394,7 @@ export type Mutation = {
   createPage: Page;
   /** Creates a new page template. */
   createPageTemplate: PageTemplate;
-  /** This mutation allows to create payment by taking an input of type PaymentFromInvoiceInput. */
+  /** Starts paying one of the signed-in reader's own invoices with a payment method, as the website does: answers the payment with the address or secret of the provider's checkout. Another person's invoice reads as not found. To record a payment by hand use markInvoiceAsPaid. */
   createPaymentFromInvoice?: Maybe<Payment>;
   /** This mutation allows to create payment by referencing a subscription. */
   createPaymentFromSubscription?: Maybe<Payment>;
@@ -4546,7 +4547,7 @@ export type Mutation = {
   deleteSubscriptionFlow: Array<SubscriptionFlowModel>;
   /** Delete an existing subscription interval */
   deleteSubscriptionInterval: Array<SubscriptionFlowModel>;
-  /** Deletes an existing tag. */
+  /** Deletes an existing tag and removes it from every article, page, event, author and comment that has it; this cannot be undone. */
   deleteTag: Tag;
   /** Deletes a token. */
   deleteToken: Token;
@@ -4689,7 +4690,7 @@ export type Mutation = {
   revokeApiToken: ApiToken;
   /** Revokes an MCP client; all its connections end at once. */
   revokeMcpClient: McpClient;
-  /** Revokes all personal login links of a user. */
+  /** Revokes all personal login links of a user: they then have no working one until a new one is issued in the editor. */
   revokeUserLoginCode: Scalars['Boolean']['output'];
   /** Runs today's periodic job again now, also when it already ran tonight. For load tests: only on review, development and local instances. Answers once the run has started; it goes on in the background. Refused while a run is going on. */
   runPeriodicJobNow: PeriodicJob;
@@ -4709,7 +4710,7 @@ export type Mutation = {
   setPaymentProviderCustomers: Scalars['Int']['output'];
   /** Switches a flow on or off. The default flow stays on; a flow switched on must not share subscriptions with another active flow. */
   setSubscriptionFlowActive: Array<SubscriptionFlowModel>;
-  /** Switch a user between mailed and printed subscription mails */
+  /** Switch a user between mailed and printed subscription mails. In letter mode they get printed only the events whose flow event has sendAsLetter; the others stay mails. sendAsLetter and the letter versions of templates count for everyone in letter mode, not for this user alone. */
   setUserDeliveryMode: UserDeliveryPreferenceModel;
   /** Ask the mail provider and the letter provider for the current delivery state of mails and letters that are still open. Complements the provider webhooks, which are not reachable in local development. */
   syncMailLogStates: MailAndLetterLogSyncModel;
@@ -4783,7 +4784,7 @@ export type Mutation = {
   updateMailTemplate: MailTemplateModel;
   /** Switches whether an MCP client enforces the privacy mode. Switching it on counts at once for running connections; after switching it off they keep the privacy mode until the person connects again and switches it off. */
   updateMcpClient: McpClient;
-  /** Updates an existing memberplan. */
+  /** Updates an existing memberplan. Left-out fields keep their value, so send only what should change; availablePaymentMethods and periodicityPricing, when sent, replace the whole list. */
   updateMemberPlan: MemberPlan;
   /** Updates an existing navigation. */
   updateNavigation: Navigation;
@@ -6376,6 +6377,7 @@ export type MutationUpdateAnalyticsProviderSettingArgs = {
 
 export type MutationUpdateArticleArgs = {
   authors: Array<ArticleRevisionAuthorInput>;
+  baseRevisionId?: InputMaybe<Scalars['String']['input']>;
   blocks: Array<BlockContentInput>;
   breaking: Scalars['Boolean']['input'];
   canonicalUrl?: InputMaybe<Scalars['String']['input']>;
@@ -6698,6 +6700,7 @@ export type MutationUpdateNewsletterCampaignArgs = {
 
 
 export type MutationUpdatePageArgs = {
+  baseRevisionId?: InputMaybe<Scalars['String']['input']>;
   blocks: Array<BlockContentInput>;
   description?: InputMaybe<Scalars['String']['input']>;
   hidden: Scalars['Boolean']['input'];
@@ -8316,6 +8319,7 @@ export type PollAnswer = {
   answer?: Maybe<Scalars['String']['output']>;
   id: Scalars['String']['output'];
   pollId: Scalars['String']['output'];
+  /** Votes given on the website. Votes counted elsewhere, e.g. on paper, are in externalVoteSources of the poll: the result is both together. */
   votes: Scalars['Int']['output'];
 };
 
@@ -9347,7 +9351,7 @@ export type Query = {
   videoStorageUsage: VideoStorageUsage;
   /** Returns a paginated list of videos based on the filters given. */
   videos: PaginatedVideos;
-  /** Returns the website settings, requires authentication to get sensitive settings. */
+  /** Returns the website settings: the tracking services (Google Analytics, Google Tag Manager, Plausible, Piwik, Umami) with their keys, ads, theme and fonts. Requires authentication to get sensitive settings. */
   websiteSettings: WebsiteSettings;
   /** How the editor starts the We.Publish login, or null where it is off. */
   wepublishLogin?: Maybe<WepublishLoginClient>;

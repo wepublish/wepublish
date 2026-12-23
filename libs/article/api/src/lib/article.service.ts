@@ -67,6 +67,23 @@ const NOT_NULLABLE = [
   'properties',
 ] as const satisfies (keyof PatchArticleInput)[];
 
+const newestRevisions = {
+  ArticleRevisionDraft: { select: { id: true } },
+  ArticleRevisionPending: { select: { id: true } },
+  ArticleRevisionPublished: { select: { id: true } },
+} as const;
+
+const assertBasedOnNewest = (
+  newestId: string | undefined,
+  baseRevisionId: string | undefined
+) => {
+  if (baseRevisionId && baseRevisionId !== newestId) {
+    throw new ConflictException(
+      `The newest revision is ${newestId}, not ${baseRevisionId}: somebody saved the article in the meantime, or an older revision was read. Read the newest one and repeat the change.`
+    );
+  }
+};
+
 const revisionWithAuthors = {
   include: {
     articleRevision: {
@@ -310,30 +327,58 @@ export class ArticleService {
 
   @PrimeDataLoader(ArticleDataloaderService)
   async updateArticle(
-    { id, blocks, properties, ...input }: UpdateArticleInput,
+    { id, blocks, properties, baseRevisionId, ...input }: UpdateArticleInput,
     userId: string | null | undefined
   ) {
-    const article = await this.prisma.article.findUnique({
-      where: { id },
-      include: {
-        tags: true,
-      },
-    });
+    const save = async (client: Prisma.TransactionClient) => {
+      const article = await client.article.findUnique({
+        where: { id },
+        include: {
+          tags: true,
+          ...(baseRevisionId && newestRevisions),
+        },
+      });
 
-    if (!article) {
-      throw new NotFoundException(`Article with id ${id} not found`);
-    }
+      if (!article) {
+        throw new NotFoundException(`Article with id ${id} not found`);
+      }
 
-    const result = await this.saveDraft(
-      this.prisma,
-      article,
-      {
-        ...input,
-        blocks: blocks.map(mapBlockUnionMap) as any[],
-        properties: properties as any,
-      },
-      userId
-    );
+      if (baseRevisionId) {
+        assertBasedOnNewest(
+          (
+            article.ArticleRevisionDraft ??
+            article.ArticleRevisionPending ??
+            article.ArticleRevisionPublished
+          )?.id,
+          baseRevisionId
+        );
+      }
+
+      const result = await this.saveDraft(
+        client,
+        article,
+        {
+          ...input,
+          blocks: blocks.map(mapBlockUnionMap) as any[],
+          properties: properties as any,
+        },
+        userId
+      );
+
+      return { article, result };
+    };
+
+    const { article, result } =
+      baseRevisionId ?
+        await this.prisma.$transaction(async tx => {
+          await tx.article.updateMany({
+            where: { id },
+            data: { modifiedAt: new Date() },
+          });
+
+          return save(tx);
+        })
+      : await save(this.prisma);
     await this.invalidateSavedDraft(article, result);
 
     return result;
@@ -389,11 +434,7 @@ export class ArticleService {
       const { blocks, blockPatch, baseRevisionId, ...given } = patch;
       const { id: newestId } = latest.articleRevision;
 
-      if (baseRevisionId && baseRevisionId !== newestId) {
-        throw new ConflictException(
-          `The newest revision is ${newestId}, not ${baseRevisionId}: somebody saved the article in the meantime, or an older revision was read. Read the newest one and repeat the change.`
-        );
-      }
+      assertBasedOnNewest(newestId, baseRevisionId);
 
       const { socialMediaAuthors, ...content } = omit(
         ['id', 'createdAt', 'publishedAt', 'archivedAt', 'userId', 'articleId'],
@@ -680,6 +721,7 @@ export class ArticleService {
       include: {
         tags: true,
         revisions: {
+          where: { archivedAt: null },
           take: 1,
           orderBy: {
             createdAt: 'desc',

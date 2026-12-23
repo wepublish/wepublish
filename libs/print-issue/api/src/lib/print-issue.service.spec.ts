@@ -1332,6 +1332,26 @@ describe('PrintIssueService', () => {
       expect(prisma.printIssue.updateMany).not.toHaveBeenCalled();
     });
 
+    it('asks to compute again when someone on the list was deleted since, writing nothing', async () => {
+      const { service, prisma } = makeService();
+      withRun(prisma, storedRun(exportResult(['A', 'B'])));
+      prisma.$executeRaw.mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError(
+          'Raw query failed. Code: `23503`. Message: `insert or update on table "print.issue_recipients" violates foreign key constraint "print.issue_recipients_userId_fkey"`',
+          { code: 'P2010', clientVersion: 'test' }
+        )
+      );
+
+      await expect(
+        service.exportRun('issue-1', by('editor-2'), computedAt)
+      ).rejects.toThrow(
+        new ConflictException(
+          'A person, subscription or period on the list was deleted in the meantime; compute the list again.'
+        )
+      );
+      expect(prisma.printIssue.updateMany).not.toHaveBeenCalled();
+    });
+
     it('creates the export delivery as batch 0 and clears the run', async () => {
       const { service, prisma, exporter } = makeService();
       const many = exportResult(

@@ -758,6 +758,55 @@ describe('PageService', () => {
         hideFooter: false,
       });
     });
+
+    it('copies what the page shows now, not a draft that was discarded', async () => {
+      const revisions = [
+        {
+          id: 'published',
+          createdAt: new Date('2022-12-01'),
+          publishedAt: new Date('2022-12-01'),
+          archivedAt: null,
+          title: 'Live',
+          pageId: '1234',
+          properties: [],
+          blocks: [],
+        },
+        {
+          id: 'discarded',
+          createdAt: new Date('2022-12-02'),
+          publishedAt: null,
+          archivedAt: new Date('2022-12-03'),
+          title: 'Discarded',
+          pageId: '1234',
+          properties: [],
+          blocks: [],
+        },
+      ];
+      prismaMock.page.findUnique?.mockImplementation(
+        async ({ include }: any) => ({
+          id: '1234',
+          hidden: false,
+          hideHeader: false,
+          hideFooter: false,
+          tags: [],
+          revisions: revisions
+            .filter(
+              revision =>
+                include.revisions.where?.archivedAt !== null ||
+                revision.archivedAt === null
+            )
+            .sort((a, b) => +b.createdAt - +a.createdAt)
+            .slice(0, include.revisions.take),
+        })
+      );
+      prismaMock.page.create?.mockResolvedValue({ id: '5678' });
+
+      await service.duplicatePage('1234', '1');
+
+      expect(
+        prismaMock.page.create?.mock.calls[0][0].data.revisions.create
+      ).toMatchObject({ title: 'Live', archivedAt: null });
+    });
   });
 
   describe('unhappy path', () => {

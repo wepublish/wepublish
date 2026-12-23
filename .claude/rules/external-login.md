@@ -64,5 +64,8 @@ in `libs/session/api/src/lib/wepublish-*.ts`, editor side in
   (`ImpersonationService.continueOnWebsite`) instead of an ordinary preview
   JWT, and `assertNotImpersonating` (`libs/authentication/api`) refuses
   password and email changes, API tokens, external-app tokens and 2FA setup.
+- `auth_time` from the ID token is kept as `sessions.authenticatedAt`
+  (missing → 1970): connecting an AI counts from it, not from the session's
+  start, and a login whose `next` is under `/login/mcp/` sends `prompt=login`.
 - We.Publish login sessions last 12 hours (`WEPUBLISH_LOGIN_SESSION_MS`), so
   removing a Zitadel role takes effect within half a day.
