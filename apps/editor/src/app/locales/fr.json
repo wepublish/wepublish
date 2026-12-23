@@ -105,6 +105,13 @@
       "copied": "Lien copié dans le presse-papiers",
       "failed": "Le lien n'a pas pu être copié"
     },
+    "revisionConflict": {
+      "title": "Une version plus récente a été enregistrée entre-temps",
+      "text": "Pendant que vous travailliez ici, une version plus récente a été enregistrée, par exemple par une application d'IA ou dans une autre fenêtre. Si vous enregistrez la vôtre, elle remplace la plus récente, qui reste dans l'historique des versions. Si vous chargez la plus récente, vos modifications non enregistrées sont perdues.",
+      "cancel": "Annuler",
+      "reload": "Charger la version plus récente",
+      "overwrite": "Enregistrer ma version"
+    },
     "discardDraft": {
       "button": "Abandonner le brouillon",
       "success": "Brouillon abandonné — retour à la version publiée",
@@ -6952,6 +6959,7 @@
       "deny": "Refuser",
       "expired": "Cette demande a expiré ou a déjà reçu une réponse. Relancez la connexion dans l’application.",
       "paused": "L’administration a mis « {{client}} » en pause. Vous pourrez connecter l’application dès qu’elle sera réactivée.",
+      "twoFactorMissing": "Pour une connexion, votre compte a besoin de l’authentification à deux facteurs. Déconnectez-vous puis reconnectez-vous : l’éditeur vous guide pour la configurer. Connectez ensuite l’application à nouveau.",
       "access": {
         "read": "Elle lit ce que vous pouvez voir dans l’éditeur et ne modifie rien.",
         "write": "Elle peut aussi modifier, publier et supprimer des contenus, par exemple des articles, des pages, des commentaires et des navigations. Les abonnements, les factures, les comptes, les paramètres et les e-mails à de nombreuses personnes sont bloqués. Ce n’est pas une garantie : des dégâts restent possibles.",

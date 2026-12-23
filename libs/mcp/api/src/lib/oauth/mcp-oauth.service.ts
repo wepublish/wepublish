@@ -5,9 +5,18 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { AuditLogAction, McpAccess, PrismaClient } from '@prisma/client';
+import {
+  AuditLogAction,
+  McpAccess,
+  PrismaClient,
+  SessionOrigin,
+} from '@prisma/client';
 import { AuditLogService, describeActor } from '@wepublish/audit-log/api';
-import { MCP_CLIENT_PAUSED } from '@wepublish/permissions';
+import {
+  MCP_CLIENT_PAUSED,
+  MCP_SIGN_IN_AGAIN,
+  MCP_TWO_FACTOR_MISSING,
+} from '@wepublish/permissions';
 import {
   assertNotImpersonating,
   AuthSession,
@@ -16,7 +25,10 @@ import {
 } from '@wepublish/authentication/api';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Client, Provider } from 'oidc-provider';
-import { McpAccountService } from '../accounts/mcp-account.service';
+import {
+  hasTwoFactor,
+  McpAccountService,
+} from '../accounts/mcp-account.service';
 import { accessOf, McpConfig, mcpScopes } from '../mcp.config';
 import { EditorHandoffLoginProvider } from './editor-handoff.login-provider';
 import { sha256 } from './oauth-adapter';
@@ -77,6 +89,25 @@ const enforcesPrivacyMode = (client: Client) =>
   client.metadata()['enforce_privacy_mode'] !== false;
 
 const isPaused = (client: Client) => client.metadata()['paused'] === true;
+
+const SIGN_IN_MAX_AGE_MS = 10 * 60_000;
+
+export const assertSignedInRecently = (session: {
+  createdAt?: Date;
+  authenticatedAt?: Date | null;
+  origin?: SessionOrigin;
+}) => {
+  const signedInAt = session.authenticatedAt ?? session.createdAt;
+
+  if (
+    session.origin === SessionOrigin.preview ||
+    session.origin === SessionOrigin.impersonation ||
+    !signedInAt ||
+    Date.now() - new Date(signedInAt).getTime() > SIGN_IN_MAX_AGE_MS
+  ) {
+    throw new ForbiddenException(MCP_SIGN_IN_AGAIN);
+  }
+};
 
 @Injectable()
 export class McpOAuthService {
@@ -266,6 +297,8 @@ export class McpOAuthService {
       );
     }
 
+    assertSignedInRecently(session);
+
     const request = await this.authorizationRequest(uid);
 
     if (!request) {
@@ -278,10 +311,16 @@ export class McpOAuthService {
       throw new ForbiddenException(MCP_CLIENT_PAUSED);
     }
 
-    if (!(await this.accounts.eligibleUser(session.user.id))) {
+    const eligible = await this.accounts.eligibleUser(session.user.id);
+
+    if (!eligible) {
       throw new ForbiddenException(
         'Only users who may sign in to the editor can connect.'
       );
+    }
+
+    if (!hasTwoFactor(eligible.user)) {
+      throw new ForbiddenException(MCP_TWO_FACTOR_MISSING);
     }
 
     const access = accessOf(scopes);

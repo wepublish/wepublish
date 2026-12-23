@@ -28,6 +28,7 @@ const schema = buildSchema(`
   }
   type Mutation {
     rename(name: String!): String
+    renameStrictly(name: String!): String!
     slowRename: String
     updateUserRole(id: String!): String
     deleteNavigation(id: String!): String
@@ -175,18 +176,23 @@ describe('GraphqlExecutor with personal data', () => {
     await expect(ask('{ invoice { mail } }', false)).rejects.toThrow(
       'Cannot query field "mail"'
     );
-    expect(
-      executor().describe({ types: ['Invoice'] }, ['mcp:read'])
-    ).not.toContain('mail');
+    const described = executor().describe({ types: ['Invoice'] }, ['mcp:read']);
+
+    expect(described).not.toMatch(/^\s+mail:/m);
+    expect(described).toContain(
+      '# Left out here: mail. This is personal data, and the privacy mode is on.'
+    );
   });
 
   it('hands it out once an admin switched the privacy mode off, side by side with clients that have it on', async () => {
     const shared = executor();
     const types = { types: ['Invoice'] };
 
-    expect(shared.describe(types, ['mcp:read'], true)).toContain('mail');
-    expect(shared.describe(types, ['mcp:read'], false)).not.toContain('mail');
-    expect(shared.describe(types, ['mcp:read'], true)).toContain('mail');
+    expect(shared.describe(types, ['mcp:read'], true)).toMatch(/^\s+mail:/m);
+    expect(shared.describe(types, ['mcp:read'], false)).not.toMatch(
+      /^\s+mail:/m
+    );
+    expect(shared.describe(types, ['mcp:read'], true)).toMatch(/^\s+mail:/m);
     await expect(ask('{ invoice { mail } }', true)).resolves.toMatchObject({
       text: '{"data":{"invoice":{"mail":"reader@example.com"}}}',
     });
@@ -408,6 +414,55 @@ describe('GraphqlExecutor.run', () => {
     } finally {
       rename.resolve = resolve;
     }
+  });
+
+  it('says which fields ran when GraphQL drops the whole answer for one that failed', async () => {
+    const renamed = vi.fn();
+    fields(schema.getMutationType())['renameStrictly'].resolve = (
+      _,
+      { name }
+    ) => {
+      if (name === 'bad') {
+        throw new GraphQLError('No such name');
+      }
+
+      renamed(name);
+
+      return name;
+    };
+
+    const { text, isError } = await run(
+      executor({ writeEnabled: true }),
+      'mutation',
+      'mutation { first: renameStrictly(name: "x") ...Second bad: renameStrictly(name: "bad") last: renameStrictly(name: "z") } fragment Second on Mutation { second: renameStrictly(name: "y") }',
+      WRITE
+    );
+
+    expect(isError).toBe(true);
+    expect(renamed.mock.calls).toEqual([['x'], ['y']]);
+    expect(JSON.parse(text)).toEqual({
+      errors: [{ message: 'No such name', path: ['bad'] }],
+      note: 'GraphQL shows no data when a field of a mutation fails like bad, but first and second ran before it and are done. last did not run. Send again only what failed or did not run.',
+      data: null,
+    });
+  });
+
+  it('adds no note when nothing ran before the field that failed', async () => {
+    fields(schema.getMutationType())['renameStrictly'].resolve = () => {
+      throw new GraphQLError('No such name');
+    };
+
+    const { text } = await run(
+      executor({ writeEnabled: true }),
+      'mutation',
+      'mutation { bad: renameStrictly(name: "bad") rename(name: "x") }',
+      WRITE
+    );
+
+    expect(JSON.parse(text)).toEqual({
+      errors: [{ message: 'No such name', path: ['bad'] }],
+      data: null,
+    });
   });
 
   it.each([true, false])(

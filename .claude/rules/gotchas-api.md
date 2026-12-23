@@ -63,7 +63,11 @@ AI can use it too:
 - **Every new type, field, argument, enum value and mutation gets a
   `description`**: what it does, what it changes, the shape of a JSON value,
   and whether a list or JSON replaces the whole value (then: read it first).
-  Small models act on these alone.
+  Small models act on these alone. When two mutations sound alike, each
+  description says whom it is for and names the other (`createInvoice` makes
+  no period, `renewSubscription` does; `createPaymentFromInvoice` is the
+  reader's checkout, `markInvoiceAsPaid` the editor's), or the model picks by
+  name and lands in a dead end.
 - **A patch input is `PartialType(…, { omitDefaultValues: true })`**, or a
   left-out field is saved as its default.
 - **Give every new mutation a level, and personal fields to the privacy mode**:
@@ -71,6 +75,16 @@ AI can use it too:
 - **When people call it differently from the type** (design → theme, colours),
   add the words to `libs/mcp/api/src/lib/graphql/search-words.ts`, so
   `get_schema` finds it.
+- **A mutation that mails many people or changes what many get** (deleting
+  something in use, switching an audience) needs `confirm`: a counter in
+  `libs/mcp/api/src/lib/server/wide-changes.ts`, or `mail-sends.ts` for
+  sends (see [mcp.md](mcp.md)).
+- **Errors name the next step.** Each one costs the model a turn (about 10k
+  tokens). A name or id that does not exist throws a `NotFoundException`
+  saying how to find the right one, never `null` for a non-nullable field: the
+  AI then reads only «Cannot return null» and guesses.
+- **A new Tiptap node or mark** goes into `NODES`/`MARKS` in
+  `libs/mcp/api/src/lib/server/rich-text.ts`, or MCP refuses texts with it.
 - **A common task that needs several calls or a read-modify-write gets an MCP
   tool** in `libs/mcp/api/src/lib/tools`, with a spec (see [mcp.md](mcp.md)).
 - Update `docs/mcp/README.md` and run `pnpm nx test mcp-api --skip-nx-cache`.

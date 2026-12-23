@@ -133,9 +133,9 @@ day, and for small models: few arguments, short answers, no GraphQL.
 | `upload_image` | write | Loads an image from a public https link into the library (`uploadImageFromUrl`). |
 | `design` | read | Colours, fonts and logo of the website, with links to change them in the editor. |
 | `change_design` | dangerous | Changes colours (hex or "default"), fonts of the website or the logo; a Google font that is not on the website yet is added as Google spells it, with regular and bold where it has them; a name Google does not have is refused with similar ones. Only what is sent; lighter and darker shades are worked out. Takes effect on the live site at once. |
-| `get_schema` | read | `search` finds operations by words, also German and French ones, with the best match in full, `fields` shows their arguments and result types, `types` further types. Mutations only with `mcp:write`, no denied fields; if the better match is one this connection may not use, it is named with the reason. |
+| `get_schema` | read | `search` finds operations by words, also German and French ones, with the best match in full, `fields` shows their arguments and result types, `types` further types. Mutations only with `mcp:write`, no denied fields; if the better match is one this connection may not use, it is named with the reason, and so are the fields a type lacks here. |
 | `graphql_query` | read | Runs exactly one `query`. |
-| `graphql_mutate` | write | Runs exactly one `mutation`. At the dangerous level, `createMailSendJob`, `resumeMailSendJob` and several `sendMailTemplateToUser` in one call run only with `confirm` equal to the number of recipients the server counts; without it nothing is sent and the answer gives the number. |
+| `graphql_mutate` | write | Runs exactly one `mutation`. At the dangerous level, `createMailSendJob`, `resumeMailSendJob` and several `sendMailTemplateToUser` in one call run only with `confirm` equal to the number of recipients the server counts; without it nothing is sent and the answer gives the number. The same goes, at every level, for `deleteTag` on a tag in use (the number of what has it) and, at the dangerous level, for changes to a mail flow or its events (its subscriptions), to a mail template that automatic mails use (those mails), `setDeliveryModeForAudience` (the people it switches) and `confirmAllDeliverySuggestions` (the suggestions). Rich text that the editor could not open (an unknown node or mark, a text node without characters) is refused with the place and the right shape. |
 
 Reading tools carry `readOnlyHint`; `graphql_mutate`, `publish`, `unpublish`,
 `moderate_comments` and `change_design` also `destructiveHint`, `upload_image`
@@ -185,7 +185,8 @@ Over GraphQL, an AI should edit articles and pages with `patchArticle` and
 `patchPage`: they keep everything that is left out, where `updateArticle` and
 `updatePage` empty it. `blockPatch` keeps single blocks by their position
 (`{ keep: 3 }`) and replaces others, `baseRevisionId` refuses the change if
-somebody saved in the meantime. For figures there are `subscriptionSummary` and
+somebody saved in the meantime (`updateArticle` and `updatePage` take it too;
+the editor sends it and asks the person before overwriting). For figures there are `subscriptionSummary` and
 `revenueSummary`, which count in the database and name no person. Slug, tags and the hidden, shared, paywall and like values are not
 part of a draft and change on the live site at once.
 
@@ -322,13 +323,20 @@ to the session JWTs and is not part of this.
   email address or password or has 2FA switched on or reset, when it is ended in the editor, when
   the client is revoked, or after `MCP_REFRESH_TOKEN_TTL_DAYS`. For We.Publish
   staff (accounts that sign in through We.Publish) it ends after 12 hours.
-  Without `CAN_LOGIN_EDITOR` it stops working until the user has it again.
+  Without `CAN_LOGIN_EDITOR`, or without 2FA once the exemption is taken away,
+  it stops working until the user has it again.
 - Only users who may sign in to the editor (`CAN_LOGIN_EDITOR`) can connect.
 
 ### Sign-in and consent
 
 The authorize request ends at the editor (`/login/mcp/<id>`). The user signs in
-there as usual, and the consent page shows the client's name, the host the
+there as usual, and again if the editor session is older than 10 minutes: a
+connection needs the password and, where set up, the 2FA code, not just an
+editor left open; a preview session does not count, and support staff signed
+in as someone else cannot connect. A We.Publish login counts from when Zitadel
+last asked for the password (`auth_time`), and the editor makes it ask again. An account the editor would
+make set up 2FA (not exempt from it) cannot connect without it; one that signs in
+through the We.Publish login can, since that login has its own 2FA. The consent page shows the client's name, the host the
 browser returns to, the account, the levels to choose from and their risks, and the
 [privacy mode](#privacy-mode).
 *Allow* returns a one-time handoff code (60 s) to the API, which finishes the

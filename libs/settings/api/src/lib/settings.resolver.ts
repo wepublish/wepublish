@@ -1,3 +1,4 @@
+import { NotFoundException } from '@nestjs/common';
 import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
 import { CanGetSettings, CanUpdateSettings } from '@wepublish/permissions';
 import { Permissions } from '@wepublish/permissions/api';
@@ -31,8 +32,16 @@ export class SettingsResolver {
       Returns a single setting by name.
     `,
   })
-  setting(@Args('name') name: string) {
-    return this.settingsDataloader.load(name);
+  async setting(@Args('name') name: string) {
+    const setting = await this.settingsDataloader.load(name);
+
+    if (!setting) {
+      throw new NotFoundException(
+        `There is no setting "${name}". Names are written like commentCharLimit; the settings query lists them.`
+      );
+    }
+
+    return setting;
   }
 
   @Permissions(CanGetSettings)

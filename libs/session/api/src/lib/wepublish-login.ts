@@ -27,6 +27,7 @@ export interface WepublishIdentity {
   name?: string;
   roles: string[];
   amr: string[];
+  authenticatedAt: Date;
 }
 
 const STAGES: Record<string, string> = {

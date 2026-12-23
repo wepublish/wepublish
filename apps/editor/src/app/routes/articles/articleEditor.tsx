@@ -102,6 +102,11 @@ import {
   PreviewFrame,
   usePreviewState,
 } from '../../previewFrame';
+import {
+  isRevisionConflict,
+  RevisionConflictDialog,
+  useSavesInTurn,
+} from '../../revisionConflict';
 import { useAutosave } from '../../useAutosave';
 import { useAutosaveEnabled } from '../../useAutosaveEnabled';
 import { useArticleTemplatePrefill } from '../articleTemplate/articleTemplatePrefill';
@@ -163,6 +168,8 @@ function ArticleEditor() {
   const [discardArticleDraft, { loading: isDiscarding, error: discardError }] =
     useMutation(DiscardArticleDraftDocument, {});
 
+  const saves = useSavesInTurn();
+  const [isConflict, setConflict] = useState(false);
   const [isMetaDrawerOpen, setMetaDrawerOpen] = useState(false);
   const [isPublishDialogOpen, setPublishDialogOpen] = useState(false);
   const [isVersionHistoryOpen, setVersionHistoryOpen] = useState(false);
@@ -362,6 +369,7 @@ function ArticleEditor() {
 
       setMetadata(articleToArticleMetadata(articleData.article));
       setBlocks(latest.blocks.map(blockForQueryBlock));
+      saves.startFrom(latest.id);
     }
   }, [articleData]);
   /* eslint-enable react-hooks/set-state-in-effect */
@@ -396,10 +404,12 @@ function ArticleEditor() {
   })();
 
   useEffect(() => {
+    const unlessConflict = (error?: Error) =>
+      isRevisionConflict(error) ? undefined : error;
     const error =
       createError?.message ??
-      updateError?.message ??
-      autosaveError?.message ??
+      unlessConflict(updateError)?.message ??
+      unlessConflict(autosaveError)?.message ??
       publishError?.message ??
       restoreError?.message ??
       discardError?.message;
@@ -583,14 +593,48 @@ function ArticleEditor() {
     return false;
   }
 
-  async function handleSave() {
+  async function saveDraft(
+    save: typeof updateArticle,
+    variables: CreateArticleMutationVariables & { id: string },
+    overwrite = false
+  ) {
+    try {
+      return await saves.inTurn(
+        baseRevisionId =>
+          save({
+            variables: {
+              ...variables,
+              baseRevisionId: overwrite ? undefined : baseRevisionId,
+            },
+          }),
+        ({ data }) => data?.updateArticle.latest.id
+      );
+    } catch (error) {
+      if (isRevisionConflict(error)) {
+        setConflict(true);
+        return null;
+      }
+
+      throw error;
+    }
+  }
+
+  async function handleSave(overwrite = false) {
     if (!runEditorValidation('save')) {
       return;
     }
     const input = createInput();
 
     if (articleID) {
-      await updateArticle({ variables: { id: articleID, ...input } });
+      const saved = await saveDraft(
+        updateArticle,
+        { id: articleID, ...input },
+        overwrite
+      );
+
+      if (!saved) {
+        return;
+      }
 
       skipRepopulate.current = false;
       markSaved();
@@ -621,11 +665,12 @@ function ArticleEditor() {
     }
 
     const version = changeVersion.current;
-    const { data } = await autosaveArticle({
-      variables: { id: articleID, ...createInput() },
+    const saved = await saveDraft(autosaveArticle, {
+      id: articleID,
+      ...createInput(),
     });
 
-    if (!data) {
+    if (!saved?.data) {
       return;
     }
 
@@ -646,7 +691,7 @@ function ArticleEditor() {
   const [autosaveEnabled] = useAutosaveEnabled();
 
   const { markSaved } = useAutosave({
-    enabled: autosaveEnabled && !isDisabled && !!articleID,
+    enabled: autosaveEnabled && !isDisabled && !!articleID && !isConflict,
     hasChanged,
     onAutosave: handleAutosave,
   });
@@ -664,11 +709,16 @@ function ArticleEditor() {
     }
 
     if (articleID) {
-      const { data } = await updateArticle({
-        variables: { id: articleID, ...createInput() },
+      const saved = await saveDraft(updateArticle, {
+        id: articleID,
+        ...createInput(),
       });
 
-      if (data) {
+      if (!saved) {
+        return;
+      }
+
+      if (saved.data) {
         skipRepopulate.current = false;
         markSaved();
         const { data: publishData } = await publishArticle({
@@ -1006,6 +1056,26 @@ function ArticleEditor() {
         title={previewRevision?.title}
         subtitle={previewRevision?.preTitle || previewRevision?.lead}
         blocks={(previewRevision?.blocks ?? []).map(blockForQueryBlock)}
+      />
+
+      <RevisionConflictDialog
+        open={isConflict}
+        onClose={() => setConflict(false)}
+        onReload={() => {
+          setConflict(false);
+
+          if (articleID) {
+            skipRepopulate.current = false;
+            markSaved();
+            setChanged(false);
+            refetch({ id: articleID });
+            reloadRevisions();
+          }
+        }}
+        onOverwrite={() => {
+          setConflict(false);
+          handleSave(true);
+        }}
       />
 
       <Dialog

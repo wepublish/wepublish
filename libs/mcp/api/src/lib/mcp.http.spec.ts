@@ -27,6 +27,8 @@ import {
 import { PrismaModule } from '@wepublish/nest-modules';
 import {
   MCP_CLIENT_PAUSED,
+  MCP_SIGN_IN_AGAIN,
+  MCP_TWO_FACTOR_MISSING,
   SIGNED_IN_AS_SOMEONE_ELSE,
 } from '@wepublish/permissions';
 import {
@@ -148,6 +150,24 @@ async function seed(prisma: MemoryPrisma) {
         roleIDs,
         password: `$argon2id$v=19$${id}`,
         totpSecret: null,
+        totpExempt: true,
+      },
+    });
+  }
+
+  for (const [id, totp] of [
+    ['dan', {}],
+    ['flo', { totpEnabled: true, totpSecret: 'flo-secret' }],
+    ['gus', { wepublishLoginSubject: 'wepublish-gus' }],
+  ] as const) {
+    await prisma.user.create({
+      data: {
+        id,
+        email: `${id}@example.com`,
+        active: true,
+        roleIDs: ['editor'],
+        password: `$argon2id$v=19$${id}`,
+        ...totp,
       },
     });
   }
@@ -160,6 +180,8 @@ const sessionOf = (userId: string) =>
     user: { id: userId },
     roles: [],
     restricted: false,
+    createdAt: new Date(),
+    origin: 'password',
   }) as unknown as AuthSession;
 
 async function startInstance({
@@ -789,7 +811,10 @@ describe('/mcp over HTTP, writing off', () => {
       expect(textOf(refused)).toMatch(/Cannot query field "email"/);
       expect(textOf(refused)).not.toContain('someone@example.com');
       expect(described).toContain('type SensitiveDataUser');
-      expect(described).not.toContain('email');
+      expect(described).not.toMatch(/^\s+email:/m);
+      expect(described).toMatch(
+        /# Left out here: [^\n]*\bemail\b[^\n]*privacy mode is on/
+      );
       expect(
         textOf(
           await callTool(instance, ada.access_token, 'graphql_query', {
@@ -1006,7 +1031,10 @@ describe('/mcp over HTTP, writing off', () => {
     );
 
     expect(peer).toContain('type Peer');
-    expect(peer).not.toContain('token');
+    expect(peer).not.toMatch(/^\s+token:/m);
+    expect(peer).toContain(
+      '# Left out here: token. This is never available over this connection.'
+    );
     expect(overview).not.toMatch(/createApiToken|renameMe/);
     expect(query.result?.isError).toBe(true);
     expect(textOf(query)).toMatch(/Cannot query field "token"/);
@@ -1697,6 +1725,44 @@ describe('/mcp over HTTP, writing off', () => {
         ['mcp:read']
       )
     ).rejects.toThrow(SIGNED_IN_AS_SOMEONE_ELSE);
+  });
+
+  it('lets only a sign-in of the last 10 minutes approve, so an editor left open is not enough', async () => {
+    await expect(
+      instance.oauth.approve(
+        'any',
+        {
+          ...sessionOf('ada'),
+          createdAt: new Date(Date.now() - 11 * 60_000),
+        } as AuthSession,
+        ['mcp:read']
+      )
+    ).rejects.toThrow(MCP_SIGN_IN_AGAIN);
+  });
+
+  it.each(['preview', 'impersonation'])(
+    'counts a %s session as no sign-in of the person',
+    async origin => {
+      await expect(
+        instance.oauth.approve(
+          'any',
+          { ...sessionOf('ada'), origin } as AuthSession,
+          ['mcp:read']
+        )
+      ).rejects.toThrow(MCP_SIGN_IN_AGAIN);
+    }
+  );
+
+  it('connects an account with 2FA, but not one that should have it and has not set it up', async () => {
+    for (const userId of ['flo', 'gus']) {
+      await expect(connect(instance, { userId })).resolves.toMatchObject({
+        access_token: expect.any(String),
+      });
+    }
+
+    await expect(connect(instance, { userId: 'dan' })).rejects.toThrow(
+      MCP_TWO_FACTOR_MISSING
+    );
   });
 
   it('does not connect a client that was revoked between approving and returning', async () => {
@@ -3106,8 +3172,10 @@ describe('a tool answer too long for the limit', () => {
   });
 });
 
-describe('mails to many people over HTTP', () => {
+describe('what graphql_mutate holds back over HTTP', () => {
   const sent = vi.fn();
+  const deleted = vi.fn();
+  const created = vi.fn();
   let instance: Instance;
 
   beforeAll(async () => {
@@ -3127,6 +3195,30 @@ describe('mails to many people over HTTP', () => {
       sent(input);
 
       return { id: 'job1' };
+    };
+    fieldsOf(graphqlSchema.getQueryType())['tag'].resolve = () => ({
+      tag: 'Politik',
+      type: 'Article',
+    });
+    fieldsOf(graphqlSchema.getQueryType())['articles'].resolve = () => ({
+      totalCount: 223,
+      nodes: [],
+    });
+    fieldsOf(graphqlSchema.getMutationType())['deleteTag'].resolve = (
+      _,
+      { id }
+    ) => {
+      deleted(id);
+
+      return { id };
+    };
+    fieldsOf(graphqlSchema.getMutationType())['createEvent'].resolve = (
+      _,
+      { name }
+    ) => {
+      created(name);
+
+      return { id: 'e1' };
     };
     instance = await startInstance({ writeEnabled: true, graphqlSchema });
   }, 30_000);
@@ -3177,7 +3269,86 @@ describe('mails to many people over HTTP', () => {
     expect(sent).not.toHaveBeenCalled();
   });
 
-  it('offers confirm only where mails to many people can be sent', async () => {
+  it('deletes a tag in use only with the number of what loses it, also when it may only write', async () => {
+    const { access_token } = await connect(instance, {
+      scope: 'mcp:read mcp:write',
+    });
+    const remove = (confirm?: number) =>
+      callTool(instance, access_token, 'graphql_mutate', {
+        query: 'mutation { deleteTag(id: "g1") { id } }',
+        ...(confirm !== undefined && { confirm }),
+      });
+    const refused = await remove();
+
+    expect(refused.result?.isError).toBe(true);
+    expect(textOf(refused)).toMatch(
+      /^Nothing was changed\. Deleting the tag «Politik» takes it off 223 articles\..*confirm: 223/
+    );
+    expect(deleted).not.toHaveBeenCalled();
+
+    const done = await remove(223);
+
+    expect(textOf(done)).toContain('"deleteTag":{"id":"g1"}');
+    expect(deleted).toHaveBeenCalledTimes(1);
+  });
+
+  it('deletes no tag in use when another field of the call fails on its arguments', async () => {
+    const { access_token } = await connect(instance, {
+      scope: 'mcp:read mcp:write',
+    });
+    deleted.mockClear();
+
+    const refused = await callTool(instance, access_token, 'graphql_mutate', {
+      query:
+        'mutation($none: String = "g2") { deleteTag(id: "g1") { id } b: deleteTag(id: $none) { id } }',
+      variables: { none: null },
+    });
+
+    expect(textOf(refused)).toMatch(/^Nothing was changed\..*confirm: 223/);
+    expect(deleted).not.toHaveBeenCalled();
+  });
+
+  it('saves no rich text the editor would open empty', async () => {
+    const { access_token } = await connect(instance, {
+      scope: 'mcp:read mcp:write',
+    });
+    const create = (description: unknown) =>
+      callTool(instance, access_token, 'graphql_mutate', {
+        query:
+          'mutation($d: RichText) { createEvent(name: "Fest", startsAt: "2027-01-01T18:00:00Z", description: $d) { id } }',
+        variables: { d: description },
+      });
+    const refused = await create({
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [{ type: 'link', attrs: { href: 'mailto:a@example.com' } }],
+        },
+      ],
+    });
+
+    expect(refused.result?.isError).toBe(true);
+    expect(textOf(refused)).toMatch(
+      /^Nothing was changed: the editor would open the whole text empty\. createEvent description\.content\[0\]\.content\[0\]: «link» is a mark/
+    );
+    expect(created).not.toHaveBeenCalled();
+
+    const done = await create({
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [{ type: 'text', text: 'Fest im Hof' }],
+        },
+      ],
+    });
+
+    expect(textOf(done)).toContain('"createEvent":{"id":"e1"}');
+    expect(created).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers confirm wherever it may change something', async () => {
     const inputOf = async (scope: string) => {
       const { access_token } = await connect(instance, { scope });
       const { body } = await rpc(instance, access_token, 'tools/list');
@@ -3189,7 +3360,11 @@ describe('mails to many people over HTTP', () => {
       );
     };
 
-    expect(await inputOf('mcp:read mcp:write')).toEqual(['query', 'variables']);
+    expect(await inputOf('mcp:read mcp:write')).toEqual([
+      'query',
+      'variables',
+      'confirm',
+    ]);
     expect(await inputOf('mcp:read mcp:write mcp:dangerous')).toEqual([
       'query',
       'variables',

@@ -844,6 +844,7 @@ export const search: ContentTool<SearchInput, SearchOutput> = {
       query: {
         type: 'string',
         maxLength: 300,
+        default: '',
         description:
           'Words or a topic, e.g. "Gemeinderat Budget" or "Verkehr". Empty for the newest.',
       },

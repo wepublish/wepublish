@@ -54,6 +54,7 @@ const hitOf = (image: FoundImage, context: ToolContext) => {
     title,
     url: editorLink('image', image.id, context),
     text: [
+      !image.title?.trim() && 'No title',
       description !== title && description,
       image.source?.trim() && `Credit: ${image.source.trim()}`,
       image.tags.length > 0 && `Tags: ${image.tags.join(', ')}`,

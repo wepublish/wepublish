@@ -164,6 +164,7 @@ describe('McpAccountService.running', () => {
           email: `${id}@example.com`,
           active: true,
           roleIDs: ['can-login'],
+          totpExempt: true,
         },
       });
     }
@@ -253,6 +254,7 @@ describe('McpAccountService.userForGrant', () => {
         password: '$argon2id$v=19$hash-eve',
         totpSecret: null,
         totpEnabled: false,
+        totpExempt: true,
       },
     });
     const eve = await service.eligibleUser('eve');
@@ -284,6 +286,25 @@ describe('McpAccountService.userForGrant', () => {
     await prisma.mcpOAuthArtifact.update({
       where: { idHash: grant['idHash'] },
       data: { createdAt: hours(12.1) },
+    });
+    await expect(service.userForGrant('ada', 'grant-1')).resolves.toBeNull();
+  });
+
+  it('ends the connection once the 2FA exemption is taken away from someone without 2FA', async () => {
+    const { prisma, service } = await setup();
+    await prisma.user.update({
+      where: { id: 'ada' },
+      data: { totpEnabled: false, totpSecret: null, totpExempt: true },
+    });
+    await grantRow(prisma, await stampOf(service));
+
+    await expect(
+      service.userForGrant('ada', 'grant-1')
+    ).resolves.not.toBeNull();
+
+    await prisma.user.update({
+      where: { id: 'ada' },
+      data: { totpExempt: false },
     });
     await expect(service.userForGrant('ada', 'grant-1')).resolves.toBeNull();
   });

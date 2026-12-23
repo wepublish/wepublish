@@ -11,6 +11,7 @@ import {
   AuditLogInterceptor,
 } from '@wepublish/audit-log/api';
 import { ImpersonatingError } from '@wepublish/authentication/api';
+import { MCP_SIGN_IN_AGAIN } from '@wepublish/permissions';
 import { PERMISSIONS_METADATA_KEY } from '@wepublish/permissions/api';
 import { firstValueFrom, of } from 'rxjs';
 import { McpClientResolver } from './mcp-client.resolver';
@@ -342,6 +343,39 @@ describe('McpClientResolver', () => {
     await expect(
       resolver().approveMcpAuthorization('uid-1', ['mcp:read'], true, session)
     ).rejects.toThrow(/not switched on/);
+  });
+
+  it('sends whoever signed in more than 10 minutes ago to sign in again before showing a request', async () => {
+    const authorizationRequest = vi.fn(async () => ({ id: 'uid-1' }));
+    const ask = (minutesAgo: number) =>
+      resolver({ oauth: { authorizationRequest } }).mcpAuthorizationRequest(
+        'uid-1',
+        {
+          ...(session as object),
+          origin: 'password',
+          createdAt: new Date(Date.now() - minutesAgo * 60_000),
+        } as never
+      );
+
+    await expect(ask(11)).rejects.toThrow(MCP_SIGN_IN_AGAIN);
+    await expect(ask(9)).resolves.toEqual({ id: 'uid-1' });
+  });
+
+  it('goes by when the We.Publish login last asked who it is, not by when the editor session began', async () => {
+    const authorizationRequest = vi.fn(async () => ({ id: 'uid-1' }));
+    const ask = (minutesAgo: number) =>
+      resolver({ oauth: { authorizationRequest } }).mcpAuthorizationRequest(
+        'uid-1',
+        {
+          ...(session as object),
+          origin: 'password',
+          createdAt: new Date(),
+          authenticatedAt: new Date(Date.now() - minutesAgo * 60_000),
+        } as never
+      );
+
+    await expect(ask(30)).rejects.toThrow(MCP_SIGN_IN_AGAIN);
+    await expect(ask(9)).resolves.toEqual({ id: 'uid-1' });
   });
 
   it('passes the approval on with the rights chosen and the editor session', async () => {

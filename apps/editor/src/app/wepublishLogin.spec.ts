@@ -42,6 +42,17 @@ describe('We.Publish login', () => {
     });
   });
 
+  it('asks We.Publish to sign in anew when the login leads to connecting an AI application, and only then', async () => {
+    const prompt = async (next?: string) =>
+      new URL(
+        await startWepublishLogin({ client, origin, next })
+      ).searchParams.get('prompt');
+
+    await expect(prompt('/login/mcp/uid-1')).resolves.toBe('login');
+    await expect(prompt('/articles')).resolves.toBeNull();
+    await expect(prompt()).resolves.toBeNull();
+  });
+
   it('keeps the verifier in this tab and sends only its challenge', async () => {
     const url = new URL(await startWepublishLogin({ client, origin }));
     const verifier =

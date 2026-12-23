@@ -2111,6 +2111,7 @@ Mutation.unpublishPage
 Mutation.unpublishPage(id:)
 Mutation.updateArticle
 Mutation.updateArticle(authors:)
+Mutation.updateArticle(baseRevisionId:)
 Mutation.updateArticle(blocks:)
 Mutation.updateArticle(breaking:)
 Mutation.updateArticle(canonicalUrl:)
@@ -2307,6 +2308,7 @@ Mutation.updateNewsletterCampaign(document:)
 Mutation.updateNewsletterCampaign(id:)
 Mutation.updateNewsletterCampaign(title:)
 Mutation.updatePage
+Mutation.updatePage(baseRevisionId:)
 Mutation.updatePage(blocks:)
 Mutation.updatePage(description:)
 Mutation.updatePage(hidden:)

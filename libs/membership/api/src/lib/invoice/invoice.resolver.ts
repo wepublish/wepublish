@@ -95,7 +95,7 @@ export class InvoiceResolver {
 
   @Permissions(CanCreateInvoice)
   @Mutation(returns => Invoice, {
-    description: `Creates a new invoice.`,
+    description: `Creates an invoice record only: no billing period, no mail, nothing at the payment provider. markInvoiceAsPaid refuses it, since paying it would extend nothing. To bill a subscription for its next period use renewSubscription.`,
   })
   public createInvoice(@Args() input: CreateInvoiceInput) {
     return this.service.createInvoice(input);

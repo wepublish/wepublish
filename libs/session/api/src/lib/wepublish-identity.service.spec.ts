@@ -17,6 +17,7 @@ import {
 
 const clientId = '399257510109839364';
 const redirectUri = 'https://editor-bajour.wepublish.cloud/login/wepublish';
+const authTime = 1_798_000_000;
 
 const respond = (body: unknown, status = 200) => ({
   ok: status >= 200 && status < 300,
@@ -38,7 +39,12 @@ describe('WepublishIdentityService', () => {
       audience = [clientId, '399257400000000000'],
     }: { key?: KeyLike; issuer?: string; audience?: string | string[] } = {}
   ) =>
-    new SignJWT({ azp: clientId, amr: ['pwd', 'mfa', 'otp'], ...claims })
+    new SignJWT({
+      azp: clientId,
+      amr: ['pwd', 'mfa', 'otp'],
+      auth_time: authTime,
+      ...claims,
+    })
       .setProtectedHeader({ alg: 'RS256', kid: 'key-1' })
       .setIssuer(issuer)
       .setAudience(audience)
@@ -125,11 +131,20 @@ describe('WepublishIdentityService', () => {
       name: 'Jane Doe',
       roles: ['login-cms-admin-production'],
       amr: ['pwd', 'mfa', 'otp'],
+      authenticatedAt: new Date(authTime * 1000),
     });
 
     expect(fetchMock.mock.calls[1][0]).toBe(WEPUBLISH_LOGIN_USERINFO_URL);
     expect(fetchMock.mock.calls[1][1].headers).toEqual({
       authorization: 'Bearer access-1',
+    });
+  });
+
+  it('takes a sign-in without auth_time as one long ago', async () => {
+    await answer(idToken({ auth_time: undefined }));
+
+    await expect(signIn()).resolves.toMatchObject({
+      authenticatedAt: new Date(0),
     });
   });
 

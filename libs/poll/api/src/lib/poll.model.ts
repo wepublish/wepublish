@@ -121,7 +121,10 @@ export class FullPoll extends Poll {
   @Field(() => [PollAnswer])
   answers!: PollAnswer[];
 
-  @Field(() => [PollExternalVoteSource])
+  @Field(() => [PollExternalVoteSource], {
+    description:
+      'Votes counted outside the website, e.g. ballot cards at an event: per source, the amount for each answer (voteAmounts, by answerId). They add to the votes of the answers.',
+  })
   externalVoteSources!: PollExternalVoteSource[];
 }
 

@@ -19,7 +19,7 @@ Overview, env vars, public paths and the setup of each AI application: [docs/mcp
 - **`AccessToken.find` checks neither the grant nor the account.**
   `McpOAuthService.verifyAccessToken` checks the audience, the client (a revoked
   client reads as missing) and `McpAccountService.userForGrant` (grant row,
-  owner, expiry, active, `CAN_LOGIN_EDITOR`, credential stamp). Keep them all:
+  owner, expiry, active, `CAN_LOGIN_EDITOR`, credential stamp, 2FA). Keep them all:
   some overlap with what oidc-provider does today, so no spec fails without them.
 - **The credential stamp** is an HMAC over the email address, the password hash,
   the TOTP secret (only while 2FA is on: opening the setup already stores one)
@@ -62,7 +62,9 @@ Overview, env vars, public paths and the setup of each AI application: [docs/mcp
   again works at once. Lifting it does not change existing connections: the
   person has to connect again and switch it off. It removes `PERSONAL_TYPES` and
   `PERSONAL_FIELDS` from the schema, search filters included (a filter by email
-  confirms an email), and masks email addresses in error messages. New personal
+  confirms an email), and masks email addresses in error messages. `get_schema`
+  still names a removed field below its type (`# Left out here:`, with the
+  reason), so a spec checks the type's lines, not the whole text. New personal
   fields: see [gotchas-api.md](gotchas-api.md).
 - **An access token carries only scopes that were requested**, whatever the
   grant holds. `McpOAuthService.handle` therefore adds the lower levels to the
@@ -72,6 +74,16 @@ Overview, env vars, public paths and the setup of each AI application: [docs/mcp
 - **Connecting again deletes every earlier grant of the same person and client
   with its tokens**, or a refresh token of a higher level would live on for 30
   days. The new grant is saved first, so a failure leaves the old one working.
+- **Connecting needs a sign-in of the last 10 minutes** (`assertSignedInRecently`,
+  on `mcpAuthorizationRequest` and `approve`; the consent page sends an older
+  session through `/logout?next=`; a `preview` or `impersonation` session never
+  counts: neither needed the person's password; a We.Publish login counts from
+  Zitadel's `auth_time`, kept as `sessions.authenticatedAt`, and the editor asks
+  Zitadel for `prompt=login` when `next` is under `/login/mcp/`), and 2FA unless the
+  account is `totpExempt` or has a `wepublishLoginSubject` (it can only sign in
+  through the We.Publish login, which has its own 2FA). `hasTwoFactor` is
+  checked on every call too, so taking the exemption away ends a connection. The editor's own 2FA duty is enforced only in its login page,
+  not by `createSession`, so this is the API's only check of it.
 - **The sign-in is bound to its browser**: `completeInteraction` redeems the
   handoff code first, then compares the interaction and the cookie set when it
   started. Without it, someone could have another person finish their sign-in.
@@ -196,6 +208,22 @@ Overview, env vars, public paths and the setup of each AI application: [docs/mcp
   `resumeMailSendJob` or several `sendMailTemplateToUser` only when the tool
   call's `confirm` equals that count. It proves the model saw the number, not
   that the person said yes. A new mutation that mails many people goes in there.
+  **Changes that reach many need it too** (`server/wide-changes.ts`, every
+  level): deleting a tag in use, a mail flow or its events, a mail template
+  automatic mails use, switching an audience's delivery channel, applying all
+  delivery suggestions; nothing reached, no `confirm`. A new mutation that
+  changes what many people get goes in `COUNTERS` there, with its count query in
+  `COUNTING_CONTENT` (write) or `COUNTING_SETTINGS` (dangerous). Both guards
+  parse through `mutation-arguments.ts` and count every call whose arguments
+  it can read; one it cannot read fails at run time, but never lets the others
+  through, because GraphQL runs them anyway. When a failing field nulls a
+  mutation's whole `data`, the answer's `note` names the fields that ran.
+- **`graphql_mutate` refuses rich text Tiptap cannot load** (`server/rich-text.ts`,
+  MCP only: the `RichText` scalar takes any object). An unknown node or mark, a
+  text node without characters, or `content`/`marks` that are not lists make
+  the editor open the whole text empty, and saving it then deletes the text. A
+  node or mark added to `richtextExtensions` (`libs/richtext/editor`) goes into
+  `NODES`/`MARKS` there too, or MCP refuses it.
 - **`PartialType` keeps default values**: pass `{ omitDefaultValues: true }` for
   a patch input, or a left-out argument is saved as its default.
 - **A new credential-like GraphQL field, or an operation that answers with a

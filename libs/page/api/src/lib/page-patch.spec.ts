@@ -64,7 +64,7 @@ const pageWith = ({
   publishedAt?: Date | null;
 } = {}) => {
   const view = (name?: string) =>
-    name ? { pageRevision: revisionOf(name) } : null;
+    name ? { id: `${name}-revision`, pageRevision: revisionOf(name) } : null;
 
   return {
     id: 'p1',
@@ -97,6 +97,7 @@ const everyArgument = {
   blocks: [{ title: { title: 'New', lead: 'New' } }],
   tagIds: ['tag-2', 'tag-3'],
   properties: [{ key: 'new', value: 'value', public: true }],
+  baseRevisionId: 'Draft-revision',
 };
 
 describe('patchPage', () => {
@@ -204,7 +205,6 @@ describe('patchPage', () => {
 
     expect(args.map(({ name }) => name).sort()).toEqual(
       [
-        'baseRevisionId',
         'blockPatch',
         ...mutationArguments('updatePage').map(({ name }) => name),
       ].sort()
@@ -321,8 +321,7 @@ describe('patchPage', () => {
       vi.useRealTimers();
     }
 
-    const [[patched]] = tx.page.update.mock.calls;
-    const [[updated]] = prisma.page.update.mock.calls;
+    const [[patched], [updated]] = tx.page.update.mock.calls;
 
     expect(Object.keys(everyArgument).sort()).toEqual(
       mutationArguments('updatePage')
@@ -441,6 +440,49 @@ describe('patchPage', () => {
     expect(errors[0].message).toContain(message);
     expect(tx.page.update).not.toHaveBeenCalled();
     expect(publicContentCache.invalidateDraft).not.toHaveBeenCalled();
+  });
+
+  it('refuses an update based on an older revision before it saves anything', async () => {
+    const { errors } = await call('updatePage', {
+      ...everyArgument,
+      baseRevisionId: 'Published-revision',
+    });
+
+    expect(errors[0].message).toContain(
+      'The newest revision is Draft-revision, not Published-revision'
+    );
+    expect(errors[0].extensions.status).toBe(409);
+    expect(tx.page.update).not.toHaveBeenCalled();
+    expect(prisma.page.update).not.toHaveBeenCalled();
+    expect(publicContentCache.invalidateDraft).not.toHaveBeenCalled();
+  });
+
+  it('checks the revision of an update under the same lock as patchPage', async () => {
+    const body = await call('updatePage', everyArgument);
+
+    expect(body).toEqual({ data: { updatePage: { id: 'p1' } } });
+    expect(tx.page.updateMany.mock.calls).toEqual([
+      [{ where: { id: 'p1' }, data: { modifiedAt: expect.any(Date) } }],
+    ]);
+    expect(tx.page.updateMany.mock.invocationCallOrder[0]).toBeLessThan(
+      tx.page.findUnique.mock.invocationCallOrder[0]
+    );
+    expect(tx.page.update).toHaveBeenCalledTimes(1);
+  });
+
+  it('replaces whatever is newest when an update names no revision, as before', async () => {
+    const body = await call('updatePage', {
+      ...everyArgument,
+      baseRevisionId: undefined,
+    });
+
+    expect(body).toEqual({ data: { updatePage: { id: 'p1' } } });
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(prisma.page.findUnique).toHaveBeenCalledWith({
+      where: { id: 'p1' },
+      include: { tags: true },
+    });
+    expect(prisma.page.update).toHaveBeenCalledTimes(1);
   });
 
   it('names every argument that changes the page itself and not the draft', async () => {

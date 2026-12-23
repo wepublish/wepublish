@@ -143,7 +143,7 @@ export class DeliveryModeResolver {
 
   @Permissions(CanManageUserDeliveryMode)
   @Mutation(() => UserDeliveryPreferenceModel, {
-    description: `Switch a user between mailed and printed subscription mails`,
+    description: `Switch a user between mailed and printed subscription mails. In letter mode they get printed only the events whose flow event has sendAsLetter; the others stay mails. sendAsLetter and the letter versions of templates count for everyone in letter mode, not for this user alone.`,
   })
   async setUserDeliveryMode(
     @CurrentUser() session: AuthSession,

@@ -23,7 +23,7 @@ export class PaymentsResolver {
   @Mutation(() => Payment, {
     nullable: true,
     description:
-      'This mutation allows to create payment by taking an input of type PaymentFromInvoiceInput.',
+      "Starts paying one of the signed-in reader's own invoices with a payment method, as the website does: answers the payment with the address or secret of the provider's checkout. Another person's invoice reads as not found. To record a payment by hand use markInvoiceAsPaid.",
   })
   async createPaymentFromInvoice(
     @Args('input') input: PaymentFromInvoiceInput,

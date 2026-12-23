@@ -139,6 +139,7 @@ export class AuthenticationService {
         id: session.id,
         token: session.token,
         createdAt: session.createdAt,
+        authenticatedAt: session.authenticatedAt,
         expiresAt: session.expiresAt,
         origin: session.origin,
         placeholderEmail,

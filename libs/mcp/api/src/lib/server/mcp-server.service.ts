@@ -52,6 +52,8 @@ import {
   SCHEMA_DESCRIPTION,
 } from './instructions';
 import { refuseMailSend } from './mail-sends';
+import { refuseBadRichText } from './rich-text';
+import { refuseWideChange } from './wide-changes';
 
 const text = (
   value: string,
@@ -111,7 +113,7 @@ const confirmedInput = tolerantInput<{
       type: 'integer',
       minimum: 0,
       description:
-        'Only to send mails or letters to more than one person: how many the person said yes to. Without it, nothing is sent and the answer gives the number.',
+        'Only when this tool asked for it: the number it gave, once the person said yes to it. It asks before mails or letters to more than one person and before a change that reaches many, such as deleting a tag in use. Without it, such a call does nothing and the answer gives the number.',
     },
   },
   required: ['query'],
@@ -295,7 +297,7 @@ export class McpServerService implements OnModuleDestroy {
         {
           title: 'Run a GraphQL mutation',
           description: mutateDescription({ dangerous }),
-          inputSchema: dangerous ? confirmedInput : operationInput,
+          inputSchema: confirmedInput,
           annotations: {
             readOnlyHint: false,
             destructiveHint: true,
@@ -326,24 +328,25 @@ export class McpServerService implements OnModuleDestroy {
                 personalData,
                 signal: context.mcpReq.signal,
               };
-              const refusal =
-                dangerous ?
-                  await refuseMailSend({
-                    schema: this.moduleRef.get(GraphQLSchemaHost, {
-                      strict: false,
-                    }).schema,
-                    source: query,
+              const guarded = {
+                schema: this.moduleRef.get(GraphQLSchemaHost, {
+                  strict: false,
+                }).schema,
+                source: query,
+                variables,
+                confirm,
+                lookup: (source: string, variables: Record<string, unknown>) =>
+                  this.graphql().ask({
+                    kind: 'query',
+                    source,
                     variables,
-                    confirm,
-                    lookup: (source, variables) =>
-                      this.graphql().ask({
-                        kind: 'query',
-                        source,
-                        variables,
-                        ...as,
-                      }),
-                  })
-                : undefined;
+                    ...as,
+                  }),
+              };
+              const refusal =
+                refuseBadRichText(guarded) ??
+                (dangerous ? await refuseMailSend(guarded) : undefined) ??
+                (await refuseWideChange(guarded));
 
               return refusal ?
                   { text: refusal, isError: true }

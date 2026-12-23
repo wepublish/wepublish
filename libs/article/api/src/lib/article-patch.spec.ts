@@ -79,7 +79,7 @@ const articleWith = ({
   publishedAt?: Date | null;
 } = {}) => {
   const view = (name?: string) =>
-    name ? { articleRevision: revisionOf(name) } : null;
+    name ? { id: `${name}-revision`, articleRevision: revisionOf(name) } : null;
 
   return {
     id: 'a1',
@@ -121,6 +121,7 @@ const everyArgument = {
   authors: [{ authorId: 'author-9', role: 'Photo' }],
   socialMediaAuthorIds: ['author-8'],
   properties: [{ key: 'new', value: 'value', public: true }],
+  baseRevisionId: 'Draft-revision',
 };
 
 describe('patchArticle', () => {
@@ -240,7 +241,6 @@ describe('patchArticle', () => {
 
     expect(args.map(({ name }) => name).sort()).toEqual(
       [
-        'baseRevisionId',
         'blockPatch',
         ...mutationArguments('updateArticle').map(({ name }) => name),
       ].sort()
@@ -401,8 +401,7 @@ describe('patchArticle', () => {
       vi.useRealTimers();
     }
 
-    const [[patched]] = tx.article.update.mock.calls;
-    const [[updated]] = prisma.article.update.mock.calls;
+    const [[patched], [updated]] = tx.article.update.mock.calls;
 
     expect(Object.keys(everyArgument).sort()).toEqual(
       mutationArguments('updateArticle')
@@ -528,6 +527,49 @@ describe('patchArticle', () => {
     expect(errors[0].message).toContain(message);
     expect(tx.article.update).not.toHaveBeenCalled();
     expect(publicContentCache.invalidateDraft).not.toHaveBeenCalled();
+  });
+
+  it('refuses an update based on an older revision before it saves anything', async () => {
+    const { errors } = await call('updateArticle', {
+      ...everyArgument,
+      baseRevisionId: 'Published-revision',
+    });
+
+    expect(errors[0].message).toContain(
+      'The newest revision is Draft-revision, not Published-revision'
+    );
+    expect(errors[0].extensions.status).toBe(409);
+    expect(tx.article.update).not.toHaveBeenCalled();
+    expect(prisma.article.update).not.toHaveBeenCalled();
+    expect(publicContentCache.invalidateDraft).not.toHaveBeenCalled();
+  });
+
+  it('checks the revision of an update under the same lock as patchArticle', async () => {
+    const body = await call('updateArticle', everyArgument);
+
+    expect(body).toEqual({ data: { updateArticle: { id: 'a1' } } });
+    expect(tx.article.updateMany.mock.calls).toEqual([
+      [{ where: { id: 'a1' }, data: { modifiedAt: expect.any(Date) } }],
+    ]);
+    expect(tx.article.updateMany.mock.invocationCallOrder[0]).toBeLessThan(
+      tx.article.findUnique.mock.invocationCallOrder[0]
+    );
+    expect(tx.article.update).toHaveBeenCalledTimes(1);
+  });
+
+  it('replaces whatever is newest when an update names no revision, as before', async () => {
+    const body = await call('updateArticle', {
+      ...everyArgument,
+      baseRevisionId: undefined,
+    });
+
+    expect(body).toEqual({ data: { updateArticle: { id: 'a1' } } });
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(prisma.article.findUnique).toHaveBeenCalledWith({
+      where: { id: 'a1' },
+      include: { tags: true },
+    });
+    expect(prisma.article.update).toHaveBeenCalledTimes(1);
   });
 
   it('names every argument that changes the article itself and not the draft', async () => {

@@ -125,6 +125,7 @@ describe('AppModule with /mcp, as it is by default', () => {
           roleIDs,
           password: `$argon2id$v=19$${id}`,
           totpSecret: null,
+          totpEnabled: true,
           createdAt: new Date(),
           modifiedAt: new Date(),
           emailVerifiedAt: new Date(),
@@ -192,6 +193,7 @@ describe('AppModule with /mcp, as it is by default', () => {
             {
               type: AuthSessionType.User,
               user: { id: userId },
+              createdAt: new Date(),
               roles: [],
               restricted: false,
             } as never,

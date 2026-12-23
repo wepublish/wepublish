@@ -105,6 +105,13 @@
       "copied": "Link in die Zwischenablage kopiert",
       "failed": "Link konnte nicht kopiert werden"
     },
+    "revisionConflict": {
+      "title": "Inzwischen wurde eine neuere Fassung gespeichert",
+      "text": "Während du hier bearbeitet hast, wurde eine neuere Fassung gespeichert, zum Beispiel von einer KI-Anwendung oder in einem anderen Fenster. Speicherst du deine Fassung, ersetzt sie die neuere; diese bleibt im Versionsverlauf. Lädst du die neuere, gehen deine ungespeicherten Änderungen verloren.",
+      "cancel": "Abbrechen",
+      "reload": "Neuere Fassung laden",
+      "overwrite": "Meine Fassung speichern"
+    },
     "discardDraft": {
       "button": "Entwurf verwerfen",
       "success": "Entwurf verworfen – zur veröffentlichten Version zurückgekehrt",
@@ -6952,6 +6959,7 @@
       "deny": "Ablehnen",
       "expired": "Diese Anfrage ist abgelaufen oder wurde schon beantwortet. Starte die Verbindung in der Anwendung neu.",
       "paused": "Die Administration hat «{{client}}» pausiert. Du kannst die Anwendung verbinden, sobald sie wieder aktiv ist.",
+      "twoFactorMissing": "Für eine Verbindung braucht dein Konto die Zwei-Faktor-Anmeldung. Melde dich ab und wieder an: Der Editor führt dich durch die Einrichtung. Verbinde danach erneut.",
       "access": {
         "read": "Sie liest, was du im Editor sehen darfst, und ändert nichts.",
         "write": "Sie darf auch Inhalte ändern, veröffentlichen und löschen, zum Beispiel Artikel, Seiten, Kommentare und Navigationen. Gesperrt sind Abos, Rechnungen, Konten, Einstellungen und Mails an viele Personen. Das ist keine Garantie: Auch so kann Schaden entstehen.",

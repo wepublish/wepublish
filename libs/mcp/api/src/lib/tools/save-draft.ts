@@ -774,7 +774,7 @@ export const saveDraft: ContentTool<SaveDraftInput, SaveDraftOutput> = {
   name: 'save_draft',
   title: 'Save an article or page as a draft',
   description:
-    'Writes a new article or page, or changes one, and saves it as a draft. Readers see nothing of it until it is published. To change some words send `id` and `edits`; everything else stays as it is. Use this, not graphql_mutate, for title, lead, text, images, quotes, videos, authors and tags. Write only what the person told you or what you read here; never invent facts, numbers, names or quotes. What is missing, leave out and tell the person. From an article template: read its blocks and tags with graphql_query articleTemplates first, then send its text with the gaps filled in, and its tags. An article that a partner medium offers is taken over with graphql_mutate importPeerArticle, not copied.',
+    'Writes a new article or page, or changes one, and saves it as a draft. Readers see nothing of it until it is published. To change some words send `id` and `edits`; everything else stays as it is. Use this, not graphql_mutate, for title, lead, text, images, quotes, videos, authors and tags. Write only what the person told you or what you read here; never invent facts, numbers, names or quotes. What is missing, leave out and tell the person. From an article template: read its blocks and tags with graphql_query articleTemplates first, then send its text with the gaps filled in, and its tags. To copy an article or page: graphql_mutate duplicateArticle or duplicatePage. An article that a partner medium offers is taken over with graphql_mutate importPeerArticle, not copied.',
   inputSchema: {
     type: 'object',
     properties: {

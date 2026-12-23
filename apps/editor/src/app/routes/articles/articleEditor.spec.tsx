@@ -1,3 +1,4 @@
+import { CombinedGraphQLErrors } from '@apollo/client';
 import { createTheme, ThemeProvider } from '@mui/material';
 import {
   act,
@@ -12,17 +13,43 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { ArticleEditor } from './articleEditor';
 
 const updateArticleCalls = vi.hoisted(() => [] as (() => void)[]);
+const updates = vi.hoisted(() => ({
+  variables: [] as Record<string, unknown>[],
+  refusals: [] as unknown[],
+  revision: 1,
+}));
 
 function useFakeMutation(resolveLater = false) {
   const [loading, setLoading] = useState(false);
 
-  const mutate = () => {
+  const mutate = ({
+    variables,
+  }: { variables?: Record<string, unknown> } = {}) => {
     setLoading(true);
 
-    return new Promise(resolve => {
+    const refusal = resolveLater ? updates.refusals.shift() : undefined;
+
+    if (resolveLater) {
+      updates.variables.push(variables ?? {});
+    }
+
+    return new Promise((resolve, reject) => {
       const finish = () => {
         setLoading(false);
-        resolve({ data: { updateArticle: { id: 'article-1' } } });
+
+        if (refusal) {
+          reject(refusal);
+          return;
+        }
+
+        resolve({
+          data: {
+            updateArticle: {
+              id: 'article-1',
+              latest: { id: `rev-${++updates.revision}` },
+            },
+          },
+        });
       };
 
       if (resolveLater) {
@@ -270,6 +297,133 @@ describe('ArticleEditor autosave', () => {
     });
 
     expect(autosave.enabled.at(-1)).toBe(false);
+  });
+});
+
+describe('ArticleEditor and what others saved meanwhile', () => {
+  const conflict = new CombinedGraphQLErrors({
+    errors: [
+      {
+        message: 'The newest revision is rev-9, not rev-1',
+        extensions: { status: 409 },
+      },
+    ],
+  });
+
+  beforeEach(() => {
+    localStorage.clear();
+    updateArticleCalls.length = 0;
+    updates.variables.length = 0;
+    updates.refusals.length = 0;
+    updates.revision = 1;
+    autosave.enabled.length = 0;
+    articleQueryResult.refetch.mockClear();
+  });
+
+  const renderEditor = () =>
+    renderWithTheme(
+      <MemoryRouter initialEntries={['/articles/edit/article-1']}>
+        <Routes>
+          <Route
+            path="/articles/edit/:id"
+            element={<ArticleEditor />}
+          />
+        </Routes>
+      </MemoryRouter>
+    );
+
+  const save = () => {
+    act(() => {
+      blockListProps.onChange?.([]);
+    });
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'save, articleEditor.unsavedChanges',
+      })
+    );
+  };
+
+  const finishUpdate = (index: number) =>
+    act(async () => {
+      updateArticleCalls[index]();
+    });
+
+  it('saves on top of the revision it shows', async () => {
+    renderEditor();
+    save();
+
+    expect(updates.variables).toEqual([
+      expect.objectContaining({ id: 'article-1', baseRevisionId: 'rev-1' }),
+    ]);
+
+    await finishUpdate(0);
+  });
+
+  it('saves one after the other, each on top of what the one before saved', async () => {
+    renderEditor();
+    save();
+
+    let autosaving: Promise<unknown> | undefined;
+    act(() => {
+      autosaving = autosave.onAutosave?.();
+    });
+
+    expect(updates.variables).toHaveLength(1);
+
+    await finishUpdate(0);
+    await waitFor(() => expect(updates.variables).toHaveLength(2));
+
+    expect(updates.variables[1]).toMatchObject({ baseRevisionId: 'rev-2' });
+
+    await finishUpdate(1);
+    await act(async () => {
+      await autosaving;
+    });
+  });
+
+  it('asks before it replaces what somebody else saved meanwhile, and stops autosaving until then', async () => {
+    updates.refusals.push(conflict);
+    renderEditor();
+
+    expect(autosave.enabled.at(-1)).toBe(true);
+
+    save();
+    await finishUpdate(0);
+
+    expect(
+      screen.getByRole('dialog', { name: 'revisionConflict.title' })
+    ).toBeTruthy();
+    expect(autosave.enabled.at(-1)).toBe(false);
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'revisionConflict.overwrite' })
+    );
+
+    await waitFor(() => expect(updates.variables).toHaveLength(2));
+    expect(updates.variables[1]).toMatchObject({ id: 'article-1' });
+    expect(updates.variables[1]['baseRevisionId']).toBeUndefined();
+
+    await finishUpdate(1);
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(autosave.enabled.at(-1)).toBe(true);
+  });
+
+  it('shows the newer version instead when the person chooses so', async () => {
+    updates.refusals.push(conflict);
+    renderEditor();
+    save();
+    await finishUpdate(0);
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'revisionConflict.reload' })
+    );
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(articleQueryResult.refetch).toHaveBeenCalledWith({
+      id: 'article-1',
+    });
+    expect(updates.variables).toHaveLength(1);
   });
 });
 

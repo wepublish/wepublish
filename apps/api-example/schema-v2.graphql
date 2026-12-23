@@ -2579,6 +2579,10 @@ type FullPoll {
 
   """Votes after this time are refused; null: open without end."""
   closedAt: DateTime
+
+  """
+  Votes counted outside the website, e.g. ballot cards at an event: per source, the amount for each answer (voteAmounts, by answerId). They add to the votes of the answers.
+  """
   externalVoteSources: [PollExternalVoteSource!]!
   id: String!
   infoText: RichText
@@ -5638,7 +5642,9 @@ type Mutation {
     stock: Int
   ): Goodie!
 
-  """Creates a new invoice."""
+  """
+  Creates an invoice record only: no billing period, no mail, nothing at the payment provider. markInvoiceAsPaid refuses it, since paying it would extend nothing. To bill a subscription for its next period use renewSubscription.
+  """
   createInvoice(
     currency: Currency!
     description: String
@@ -5832,7 +5838,7 @@ type Mutation {
   ): PageTemplate!
 
   """
-  This mutation allows to create payment by taking an input of type PaymentFromInvoiceInput.
+  Starts paying one of the signed-in reader's own invoices with a payment method, as the website does: answers the payment with the address or secret of the provider's checkout. Another person's invoice reads as not found. To record a payment by hand use markInvoiceAsPaid.
   """
   createPaymentFromInvoice(input: PaymentFromInvoiceInput!): Payment
 
@@ -6259,7 +6265,9 @@ type Mutation {
   """Delete an existing subscription interval"""
   deleteSubscriptionInterval(id: String!): [SubscriptionFlowModel!]!
 
-  """Deletes an existing tag."""
+  """
+  Deletes an existing tag and removes it from every article, page, event, author and comment that has it; this cannot be undone.
+  """
   deleteTag(id: String!): Tag!
 
   """Deletes a token."""
@@ -6771,7 +6779,9 @@ type Mutation {
   """Revokes an MCP client; all its connections end at once."""
   revokeMcpClient(id: String!): McpClient!
 
-  """Revokes all personal login links of a user."""
+  """
+  Revokes all personal login links of a user: they then have no working one until a new one is issued in the editor.
+  """
   revokeUserLoginCode(userId: String!): Boolean!
 
   """
@@ -6822,7 +6832,9 @@ type Mutation {
   """
   setSubscriptionFlowActive(active: Boolean!, id: String!): [SubscriptionFlowModel!]!
 
-  """Switch a user between mailed and printed subscription mails"""
+  """
+  Switch a user between mailed and printed subscription mails. In letter mode they get printed only the events whose flow event has sendAsLetter; the others stay mails. sendAsLetter and the letter versions of templates count for everyone in letter mode, not for this user alone.
+  """
   setUserDeliveryMode(
     channel: MailChannel!
     reason: String
@@ -6893,6 +6905,11 @@ type Mutation {
   """
   updateArticle(
     authors: [ArticleRevisionAuthorInput!]!
+
+    """
+    The id of the revision these values were read from (latest.id). Fails with a conflict if somebody saved a newer one in the meantime; left out, the update replaces whatever is newest.
+    """
+    baseRevisionId: String
     blocks: [BlockContentInput!]!
 
     """A mark for breaking news; the standard website does not show it."""
@@ -7255,7 +7272,9 @@ type Mutation {
   """
   updateMcpClient(enforcePrivacyMode: Boolean!, id: String!): McpClient!
 
-  """Updates an existing memberplan."""
+  """
+  Updates an existing memberplan. Left-out fields keep their value, so send only what should change; availablePaymentMethods and periodicityPricing, when sent, replace the whole list.
+  """
   updateMemberPlan(
     """false: not offered to readers."""
     active: Boolean
@@ -7334,6 +7353,10 @@ type Mutation {
   Replaces the whole content with a new draft: a title, description, image or other text that is left out is emptied. slug, tagIds, hidden, hideHeader and hideFooter are not part of the draft: they change the live page at once. To change single values use patchPage.
   """
   updatePage(
+    """
+    The id of the revision these values were read from (latest.id). Fails with a conflict if somebody saved a newer one in the meantime; left out, the update replaces whatever is newest.
+    """
+    baseRevisionId: String
     blocks: [BlockContentInput!]!
 
     """For lists and search engines. The page itself shows only blocks."""
@@ -9147,6 +9170,10 @@ type PollAnswer {
   answer: String
   id: String!
   pollId: String!
+
+  """
+  Votes given on the website. Votes counted elsewhere, e.g. on paper, are in externalVoteSources of the poll: the result is both together.
+  """
   votes: Int!
 }
 
@@ -11120,7 +11147,7 @@ type Query {
   videos(cursorId: String, filter: VideoFilter, order: SortOrder = Descending, skip: Int = 0, sort: VideoSort = ModifiedAt, take: Int = 10): PaginatedVideos!
 
   """
-  Returns the website settings, requires authentication to get sensitive settings.
+  Returns the website settings: the tracking services (Google Analytics, Google Tag Manager, Plausible, Piwik, Umami) with their keys, ads, theme and fonts. Requires authentication to get sensitive settings.
   """
   websiteSettings: WebsiteSettings!
 

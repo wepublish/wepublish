@@ -53,6 +53,23 @@ type PageDraft = Pick<
 > &
   Prisma.PageRevisionUncheckedCreateWithoutPageInput;
 
+const newestRevisions = {
+  PagesRevisionDraft: { select: { id: true } },
+  PagesRevisionPending: { select: { id: true } },
+  PagesRevisionPublished: { select: { id: true } },
+} as const;
+
+const assertBasedOnNewest = (
+  newestId: string | undefined,
+  baseRevisionId: string | undefined
+) => {
+  if (baseRevisionId && baseRevisionId !== newestId) {
+    throw new ConflictException(
+      `The newest revision is ${newestId}, not ${baseRevisionId}: somebody saved the page in the meantime, or an older revision was read. Read the newest one and repeat the change.`
+    );
+  }
+};
+
 @Injectable()
 export class PageService {
   constructor(
@@ -184,30 +201,58 @@ export class PageService {
 
   @PrimeDataLoader(PageDataloaderService)
   async updatePage(
-    { id, blocks, properties, ...input }: UpdatePageInput,
+    { id, blocks, properties, baseRevisionId, ...input }: UpdatePageInput,
     userId: string | null | undefined
   ) {
-    const page = await this.prisma.page.findUnique({
-      where: { id },
-      include: {
-        tags: true,
-      },
-    });
+    const save = async (client: Prisma.TransactionClient) => {
+      const page = await client.page.findUnique({
+        where: { id },
+        include: {
+          tags: true,
+          ...(baseRevisionId && newestRevisions),
+        },
+      });
 
-    if (!page) {
-      throw new NotFoundException(`Page with id ${id} not found`);
-    }
+      if (!page) {
+        throw new NotFoundException(`Page with id ${id} not found`);
+      }
 
-    const result = await this.saveDraft(
-      this.prisma,
-      page,
-      {
-        ...input,
-        blocks: blocks.map(mapBlockUnionMap) as any[],
-        properties: properties as any,
-      },
-      userId
-    );
+      if (baseRevisionId) {
+        assertBasedOnNewest(
+          (
+            page.PagesRevisionDraft ??
+            page.PagesRevisionPending ??
+            page.PagesRevisionPublished
+          )?.id,
+          baseRevisionId
+        );
+      }
+
+      const result = await this.saveDraft(
+        client,
+        page,
+        {
+          ...input,
+          blocks: blocks.map(mapBlockUnionMap) as any[],
+          properties: properties as any,
+        },
+        userId
+      );
+
+      return { page, result };
+    };
+
+    const { page, result } =
+      baseRevisionId ?
+        await this.prisma.$transaction(async tx => {
+          await tx.page.updateMany({
+            where: { id },
+            data: { modifiedAt: new Date() },
+          });
+
+          return save(tx);
+        })
+      : await save(this.prisma);
     await this.invalidateSavedDraft(page);
 
     return result;
@@ -263,11 +308,7 @@ export class PageService {
       const { blocks, blockPatch, baseRevisionId, ...given } = patch;
       const { id: newestId } = latest.pageRevision;
 
-      if (baseRevisionId && baseRevisionId !== newestId) {
-        throw new ConflictException(
-          `The newest revision is ${newestId}, not ${baseRevisionId}: somebody saved the page in the meantime, or an older revision was read. Read the newest one and repeat the change.`
-        );
-      }
+      assertBasedOnNewest(newestId, baseRevisionId);
 
       const content = omit(
         ['id', 'createdAt', 'publishedAt', 'archivedAt', 'userId', 'pageId'],
@@ -524,6 +565,7 @@ export class PageService {
       include: {
         tags: true,
         revisions: {
+          where: { archivedAt: null },
           take: 1,
           orderBy: {
             createdAt: 'desc',

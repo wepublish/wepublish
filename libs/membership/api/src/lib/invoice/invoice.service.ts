@@ -206,7 +206,9 @@ export class InvoiceService {
 
     if (!invoice.subscriptionID) {
       if (!isSellableInvoice(invoice)) {
-        throw new NotFoundException('Subscription not found');
+        throw new BadRequestException(
+          `Invoice ${id} belongs to no subscription and sells nothing, so marking it as paid would pay for nothing. Bill a subscription with renewSubscription; delete this invoice with deleteInvoice if it was made by mistake.`
+        );
       }
 
       if (invoice.canceledAt) {
@@ -225,6 +227,12 @@ export class InvoiceService {
         where: { id },
         include: { items: true },
       });
+    }
+
+    if (!invoice.subscriptionPeriods.length) {
+      throw new BadRequestException(
+        `Invoice ${id} has no billing period of its subscription, so marking it as paid would extend nothing. Invoices made with createInvoice have none: bill a subscription with renewSubscription; delete this invoice with deleteInvoice if it was made by mistake.`
+      );
     }
 
     await this.prisma.subscription.update({

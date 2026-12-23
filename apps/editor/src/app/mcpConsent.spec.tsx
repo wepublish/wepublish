@@ -10,6 +10,8 @@ import {
 import { renderFormRoutes } from '@wepublish/form/editor/testing';
 import {
   MCP_CLIENT_PAUSED,
+  MCP_SIGN_IN_AGAIN,
+  MCP_TWO_FACTOR_MISSING,
   SIGNED_IN_AS_SOMEONE_ELSE,
 } from '@wepublish/permissions';
 import { type AuthContextState, AuthContext } from '@wepublish/ui/editor';
@@ -628,6 +630,70 @@ describe('McpConsent', () => {
     expect(await screen.findByTestId('login')).toHaveTextContent(
       `?next=${encodeURIComponent('/login/mcp/uid-1')}`
     );
+  });
+
+  it('sends whoever signed in too long ago through the login again before showing the request', async () => {
+    renderConsent([
+      {
+        request: {
+          query: McpAuthorizationRequestDocument,
+          variables: { id: 'uid-1' },
+        },
+        result: {
+          errors: [
+            { message: MCP_SIGN_IN_AGAIN, extensions: { code: 'FORBIDDEN' } },
+          ],
+        },
+      } as MockLink.MockedResponse,
+    ]);
+
+    expect(await screen.findByTestId('login')).toHaveTextContent(
+      `?next=${encodeURIComponent('/login/mcp/uid-1')}`
+    );
+  });
+
+  it('asks to sign in again when the sign-in got too old while choosing', async () => {
+    const { user } = renderConsent([
+      requestMock(),
+      brokenApproveMock({
+        message: MCP_SIGN_IN_AGAIN,
+        extensions: { code: 'FORBIDDEN' },
+      }),
+    ]);
+
+    await screen.findByText('Open WebUI');
+    await user.click(risks());
+    await user.click(allow());
+
+    expect(await screen.findByTestId('login')).toHaveTextContent(
+      `?next=${encodeURIComponent('/login/mcp/uid-1')}`
+    );
+    expect(leave).not.toHaveBeenCalled();
+  });
+
+  it('says in the language of the page that 2FA has to be set up first', async () => {
+    vi.spyOn(i18next, 't').mockImplementation(
+      ((key: string) => key) as typeof i18next.t
+    );
+
+    const { user } = renderConsent([
+      requestMock(),
+      requestMock(),
+      brokenApproveMock({
+        message: MCP_TWO_FACTOR_MISSING,
+        extensions: { code: 'FORBIDDEN' },
+      }),
+    ]);
+
+    await screen.findByText('Open WebUI');
+    await user.click(risks());
+    await user.click(allow());
+
+    expect(
+      await screen.findByText('mcpConsent.twoFactorMissing')
+    ).toBeInTheDocument();
+    expect(screen.queryByText(MCP_TWO_FACTOR_MISSING)).not.toBeInTheDocument();
+    expect(leave).not.toHaveBeenCalled();
   });
 
   it.each([
