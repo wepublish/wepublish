@@ -221,7 +221,7 @@ const theme = createTheme(WePTheme, {
       fontFamily: [hankenGrotesk.style.fontFamily, 'sans-serif'].join(','),
       color: colors.primary.main,
       fontWeight: 700,
-      fontSize: '1rem',
+      fontSize: '0.8rem',
       lineHeight: '1rem',
       margin: '0 auto',
       padding: '0',

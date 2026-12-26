@@ -158,7 +158,7 @@ const ImageSliderBase = ({
     if (hintState !== 'idle') return;
     setTimeout(() => {
       setHintState('showing');
-      setTimeout(() => setHintState('fading'), 3000);
+      setTimeout(() => setHintState('fading'), 15_000);
     }, 1000);
   }, [hintState]);
 

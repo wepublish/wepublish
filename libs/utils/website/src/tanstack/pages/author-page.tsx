@@ -20,7 +20,7 @@ import { useQueryParams, useReplaceSearch } from '../router-hooks';
 import { runContentQueries } from '../ssr';
 import { isNotFoundError } from '../prefetch';
 
-const take = 10;
+export const DEFAULT_AUTHOR_TAKE = 10;
 
 const pageSchema = z.object({
   page: z.coerce.number().gte(1).optional(),
@@ -29,7 +29,8 @@ const pageSchema = z.object({
 
 const listVariables = (
   authorId: string | undefined,
-  page: number | undefined
+  page: number | undefined,
+  take: number
 ) => ({
   take,
   skip: ((page ?? 1) - 1) * take,
@@ -42,7 +43,11 @@ const listVariables = (
 /** TanStack port of `getAuthorStaticProps`. */
 export const prefetchAuthor = async (
   client: ApolloClient,
-  { slug, page }: { slug: string; page?: number }
+  {
+    slug,
+    page,
+    take = DEFAULT_AUTHOR_TAKE,
+  }: { slug: string; page?: number; take?: number }
 ) => {
   const author = await client.query<AuthorQuery>({
     query: AuthorDocument,
@@ -54,7 +59,7 @@ export const prefetchAuthor = async (
     prefetchArticles: () =>
       client.query<ArticleListQuery>({
         query: ArticleListDocument,
-        variables: listVariables(author.data?.author?.id, page),
+        variables: listVariables(author.data?.author?.id, page, take),
       }),
   };
 };
@@ -62,7 +67,7 @@ export const prefetchAuthor = async (
 /** TanStack port of `AuthorPage`. */
 /** Server-side half of the author loader. See `runContentQueries`. */
 export const loadAuthor = createServerFn({ method: 'GET' })
-  .validator((data: { slug: string; page?: number }) => data)
+  .validator((data: { slug: string; page?: number; take?: number }) => data)
   .handler(async ({ data }) => {
     let notFound = false;
 
@@ -81,7 +86,15 @@ export const loadAuthor = createServerFn({ method: 'GET' })
     return { apollo, notFound };
   });
 
-export function AuthorPage({ className }: { className?: string }) {
+export function AuthorPage({
+  className,
+  take = DEFAULT_AUTHOR_TAKE,
+  resetScroll = true,
+}: {
+  className?: string;
+  take?: number;
+  resetScroll?: boolean;
+}) {
   const {
     Head,
     elements: { Pagination, H3 },
@@ -96,8 +109,8 @@ export function AuthorPage({ className }: { className?: string }) {
   });
 
   const variables = useMemo(
-    () => listVariables(data?.author?.id, page),
-    [page, data?.author?.id]
+    () => listVariables(data?.author?.id, page, take),
+    [page, data?.author?.id, take]
   );
 
   const { data: articleListData } = useQuery(ArticleListDocument, {
@@ -114,7 +127,7 @@ export function AuthorPage({ className }: { className?: string }) {
     }
 
     return 1;
-  }, [articleListData?.articles.totalCount]);
+  }, [articleListData?.articles.totalCount, take]);
 
   const canonicalUrl = `/author/${slug}`;
 
@@ -142,7 +155,9 @@ export function AuthorPage({ className }: { className?: string }) {
                 page={page ?? 1}
                 count={pageCount}
                 onChange={(_, value) =>
-                  replaceSearch(previous => ({ ...previous, page: value }))
+                  replaceSearch(previous => ({ ...previous, page: value }), {
+                    resetScroll,
+                  })
                 }
               />
             </>
