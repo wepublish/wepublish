@@ -69,6 +69,12 @@ const globalStyles = (theme: Theme) => css`
     overscroll-behavior: none;
   }
 
+  /* A panel docked to the right edge (the editorial agent's review) takes its
+     width from the page instead of covering it. */
+  #react-root {
+    margin-right: var(--wep-docked-panel-width, 0px);
+  }
+
   fieldset {
     min-width: 0;
   }

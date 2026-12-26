@@ -42,6 +42,7 @@ model ArticleRevision {
   ArticleRevisionPublished ArticleRevisionPublished[]
   ArticleRevisionPending   ArticleRevisionPending[]
   ArticleRevisionDraft     ArticleRevisionDraft[]
+  editorialAgentRuns       EditorialAgentRun[]
 
   @@index([publishedAt])
   @@index([articleId, createdAt(sort: Desc), id(sort: Desc)])
@@ -129,6 +130,7 @@ model Article {
   ArticleRevisionPublished ArticleRevisionPublished?
   ArticleRevisionPending   ArticleRevisionPending?
   ArticleRevisionDraft     ArticleRevisionDraft?
+  editorialAgentRuns       EditorialAgentRun[]
 
   @@index([createdAt])
   @@index([modifiedAt])
@@ -343,6 +345,9 @@ model ApiToken {
   deliveryPreferenceChanges    UserDeliveryPreference[] @relation("DeliveryPreferenceChangedByApiToken")
   deliveryModeBulkChanges      DeliveryModeBulkChange[] @relation("DeliveryModeBulkChangedByApiToken")
   closedPrintIssues            PrintIssue[]             @relation("PrintIssueClosedByApiToken")
+  editorialAgentRuns           EditorialAgentRun[]      @relation("EditorialAgentRunStartedByApiToken")
+  editorialAgentRulesCreated   EditorialAgentRule[]     @relation("EditorialAgentRuleCreatedByApiToken")
+  editorialAgentRulesModified  EditorialAgentRule[]     @relation("EditorialAgentRuleModifiedByApiToken")
   pendingPrintIssueRuns        PrintIssue[]             @relation("PrintIssuePendingRunByApiToken")
   createdPrintIssueDeliveries  PrintIssueDelivery[]     @relation("PrintIssueDeliveryCreatedByApiToken")
   deliveredPrintIssueDeliveries PrintIssueDelivery[]    @relation("PrintIssueDeliveryDeliveredByApiToken")
@@ -1525,6 +1530,9 @@ model User {
   mailSendJobs              MailSendJob[]
   mailSendJobEntries        MailSendJobRecipient[]
   printIssuesClosed         PrintIssue[]             @relation("PrintIssueClosedBy")
+  editorialAgentRuns        EditorialAgentRun[]      @relation("EditorialAgentRunStartedBy")
+  editorialAgentRulesCreated  EditorialAgentRule[]   @relation("EditorialAgentRuleCreatedBy")
+  editorialAgentRulesModified EditorialAgentRule[]   @relation("EditorialAgentRuleModifiedBy")
   printIssueRunsComputed    PrintIssue[]             @relation("PrintIssuePendingRunBy")
   printDeliveriesCreated    PrintIssueDelivery[]     @relation("PrintIssueDeliveryCreatedBy")
   printDeliveriesDelivered  PrintIssueDelivery[]     @relation("PrintIssueDeliveryDeliveredBy")
@@ -2671,7 +2679,12 @@ model SettingChallengeProvider {
 }
 
 enum AIProviderType {
-  V0 @map("v0")
+  V0        @map("v0")
+  ANTHROPIC @map("anthropic")
+  OPENAI    @map("openai")
+  GEMINI    @map("gemini")
+  /// We.Assist, the We.Publish AI gateway (api.ai.wepublish.cloud), OpenAI-compatible
+  WE_ASSIST @map("we-assist")
 }
 
 model SettingAIProvider {
@@ -2684,8 +2697,193 @@ model SettingAIProvider {
   name         String?
   apiKey       String?
   systemPrompt String?
+  /// The model a chat provider answers with, e.g. «claude-opus-5-5».
+  model        String?
+  /// Base url of a self-hosted or compatible endpoint; empty means the service's own.
+  url          String?
+
+  editorialAgents EditorialAgent[]
 
   @@map("settings.aiprovider")
+}
+
+/// The «Redigier-Agent»: reviews a text from several points of view. Its
+/// prompt is shared by every sub-agent; each sub-agent adds one aspect.
+model EditorialAgent {
+  id         String   @id @default(dbgenerated("uuidv7()"))
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  modifiedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  /// Stable name the code finds the agent by, e.g. «default».
+  key    String @unique
+  name   String
+  prompt String
+
+  /// The AI integration that answers; empty = the first configured one.
+  providerId String?
+  provider   SettingAIProvider? @relation(fields: [providerId], references: [id], onDelete: SetNull)
+
+  subAgents EditorialSubAgent[]
+  rules     EditorialAgentRule[]
+
+  @@map("ai.editorial_agents")
+}
+
+/// An instruction the newsroom added, usually from a finding it no longer
+/// wants. Every rule that is switched on is sent with every sub-agent.
+model EditorialAgentRule {
+  id         String   @id @default(dbgenerated("uuidv7()"))
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  modifiedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  agentId String
+  agent   EditorialAgent @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  text   String
+  active Boolean @default(true)
+
+  /// The finding the rule came from, as it was then.
+  sourceSubAgentName String?
+  sourceQuote        String?
+  sourceMessage      String?
+
+  createdByUserId String?
+  createdBy       User?   @relation("EditorialAgentRuleCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  /// Set when an API key did it, on behalf of that user.
+  createdByApiTokenId String?
+  createdByApiToken   ApiToken? @relation("EditorialAgentRuleCreatedByApiToken", fields: [createdByApiTokenId], references: [id], onDelete: SetNull)
+
+  /// Who last changed the text or switched the rule on or off; empty until then.
+  modifiedByUserId String?
+  modifiedBy       User?   @relation("EditorialAgentRuleModifiedBy", fields: [modifiedByUserId], references: [id], onDelete: SetNull)
+  modifiedByApiTokenId String?
+  modifiedByApiToken   ApiToken? @relation("EditorialAgentRuleModifiedByApiToken", fields: [modifiedByApiTokenId], references: [id], onDelete: SetNull)
+
+  @@index([agentId, createdAt])
+  @@map("ai.editorial_agent_rules")
+}
+
+/// One aspect of a review (spelling, fact check, …) with its own prompt.
+model EditorialSubAgent {
+  id         String   @id @default(dbgenerated("uuidv7()"))
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  modifiedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  agentId String
+  agent   EditorialAgent @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  /// Set on the sub-agents shipped with the CMS, empty on the medium's own.
+  key         String?
+  name        String
+  description String?
+  prompt      String
+  active      Boolean @default(true)
+  position    Int     @default(0)
+  /// Sends earlier publications of the authors (or the medium) along, for
+  /// comparisons of style.
+  usePreviousPublications Boolean @default(false)
+
+  runs EditorialSubAgentRun[]
+
+  @@unique([agentId, key])
+  @@index([agentId, position])
+  @@map("ai.editorial_sub_agents")
+}
+
+enum EditorialAgentRunStatus {
+  RUNNING   @map("running")
+  COMPLETED @map("completed")
+  FAILED    @map("failed")
+}
+
+/// One review of an article revision, started from the editor.
+model EditorialAgentRun {
+  id         String   @id @default(dbgenerated("uuidv7()"))
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  modifiedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  articleId String
+  article   Article @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  /// The revision that was reviewed; block indexes of the findings refer to it.
+  articleRevisionId String?
+  articleRevision   ArticleRevision? @relation(fields: [articleRevisionId], references: [id], onDelete: SetNull)
+
+  status     EditorialAgentRunStatus @default(RUNNING)
+  finishedAt DateTime?               @db.Timestamptz(3)
+  /// Feedback to the author on the whole review, a few sentences long.
+  summary    String?
+
+  startedByUserId String?
+  startedBy       User?   @relation("EditorialAgentRunStartedBy", fields: [startedByUserId], references: [id], onDelete: SetNull)
+  /// Set when an API key started it, on behalf of that user.
+  startedByApiTokenId String?
+  startedByApiToken   ApiToken? @relation("EditorialAgentRunStartedByApiToken", fields: [startedByApiTokenId], references: [id], onDelete: SetNull)
+
+  subAgentRuns EditorialSubAgentRun[]
+
+  @@index([articleId, createdAt(sort: Desc)])
+  @@map("ai.editorial_agent_runs")
+}
+
+/// What one sub-agent made of the text in one run.
+model EditorialSubAgentRun {
+  id         String   @id @default(dbgenerated("uuidv7()"))
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  modifiedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  runId String
+  run   EditorialAgentRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  subAgentId String?
+  subAgent   EditorialSubAgent? @relation(fields: [subAgentId], references: [id], onDelete: SetNull)
+  /// The sub-agent's name when it ran; it may be renamed or deleted later.
+  name     String
+  position Int    @default(0)
+
+  status     EditorialAgentRunStatus @default(RUNNING)
+  finishedAt DateTime?               @db.Timestamptz(3)
+  summary    String?
+  error      String?
+  /// The model that answered.
+  model      String?
+
+  findings EditorialAgentFinding[]
+
+  @@index([runId, position])
+  @@map("ai.editorial_sub_agent_runs")
+}
+
+enum EditorialAgentFindingSeverity {
+  INFO     @map("info")
+  WARNING  @map("warning")
+  CRITICAL @map("critical")
+}
+
+model EditorialAgentFinding {
+  id        String   @id @default(dbgenerated("uuidv7()"))
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  subAgentRunId String
+  subAgentRun   EditorialSubAgentRun @relation(fields: [subAgentRunId], references: [id], onDelete: Cascade)
+
+  position Int                           @default(0)
+  severity EditorialAgentFindingSeverity
+  /// How much the text gains when the author acts on it, from 0 to 100.
+  relevance Int                          @default(50)
+  /// Index of the block in the reviewed revision; empty = the whole text.
+  blockIndex Int?
+  /// The passage the finding is about, copied from the text.
+  quote      String?
+  message    String
+  suggestion String?
+  /// The wording that can take the place of the quote as it is; empty when
+  /// the fix needs a person.
+  replacement String?
+  /// Ticked off by an editor.
+  resolvedAt DateTime? @db.Timestamptz(3)
+
+  @@index([subAgentRunId, position])
+  @@map("ai.editorial_agent_findings")
 }
 
 enum ExternalAppsTarget {

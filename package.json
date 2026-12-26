@@ -217,6 +217,7 @@
   "dependencies": {
     "@apollo/client": "^4.3.5",
     "@apollo/gateway": "^2.14.4",
+    "@anthropic-ai/sdk": "catalog:",
     "@apollo/server": "catalog:",
     "@apollo/subgraph": "^2.15.1",
     "@as-integrations/express5": "catalog:",

@@ -12,11 +12,13 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { ArticleEditor } from './articleEditor';
 
 const updateArticleCalls = vi.hoisted(() => [] as (() => void)[]);
+const mutationCalls = vi.hoisted(() => [] as (string | undefined)[]);
 
-function useFakeMutation(resolveLater = false) {
+function useFakeMutation(name: string | undefined, resolveLater = false) {
   const [loading, setLoading] = useState(false);
 
   const mutate = () => {
+    mutationCalls.push(name);
     setLoading(true);
 
     return new Promise(resolve => {
@@ -88,6 +90,49 @@ const revisionListQueryResult = {
   fetchMore: vi.fn(),
 };
 
+const latestReviewQueryResult = {
+  data: {
+    latestEditorialAgentRun: {
+      __typename: 'EditorialAgentRun',
+      id: 'run-1',
+      createdAt: '2026-12-15T12:00:00.000Z',
+      finishedAt: '2026-12-15T12:01:00.000Z',
+      summary: null,
+      status: 'COMPLETED',
+      articleId: 'article-1',
+      articleRevisionId: 'rev-1',
+      subAgentRuns: [
+        {
+          __typename: 'EditorialSubAgentRun',
+          id: 'sub-run-1',
+          subAgentId: 'sub-1',
+          name: 'Rechtschreibung',
+          status: 'COMPLETED',
+          summary: null,
+          error: null,
+          model: 'claude-opus-5-5',
+          findings: [
+            {
+              __typename: 'EditorialAgentFinding',
+              id: 'finding-1',
+              severity: 'WARNING',
+              relevance: 60,
+              blockIndex: null,
+              quote: null,
+              message: 'Tippfehler im Lead.',
+              suggestion: null,
+              resolvedAt: null,
+            },
+          ],
+        },
+      ],
+    },
+  },
+  loading: false,
+  startPolling: vi.fn(),
+  stopPolling: vi.fn(),
+};
+
 // The editor drives Apollo through the generated documents, so the fakes are
 // picked by operation name. Importing the documents here would deadlock: they
 // live in a module that itself imports the module being mocked.
@@ -115,6 +160,9 @@ vi.mock('@apollo/client/react', async importOriginal => {
         case 'ArticleRevisionList':
           return revisionListQueryResult;
 
+        case 'LatestEditorialAgentRun':
+          return latestReviewQueryResult;
+
         default:
           return {};
       }
@@ -122,7 +170,10 @@ vi.mock('@apollo/client/react', async importOriginal => {
     useLazyQuery: () => [vi.fn(), { data: undefined }],
     // Only the update is kept in flight; the rest resolve immediately.
     useMutation: (document: unknown) =>
-      useFakeMutation(operationName(document) === 'UpdateArticle'),
+      useFakeMutation(
+        operationName(document),
+        operationName(document) === 'UpdateArticle'
+      ),
   };
 });
 
@@ -408,5 +459,103 @@ describe('ArticleEditor save state', () => {
     expect(
       screen.getByRole('heading', { level: 1, name: 'articleEditor.title' })
     ).toBeTruthy();
+  });
+});
+
+describe('ArticleEditor editorial agent', () => {
+  const reviewed = 'editorialAgent.button, editorialAgent.review.openCount';
+
+  const renderEditor = (route = '/articles/edit/article-1') =>
+    renderWithTheme(
+      <MemoryRouter initialEntries={[route]}>
+        <Routes>
+          <Route
+            path="/articles/edit/:id"
+            element={<ArticleEditor />}
+          />
+          <Route
+            path="/articles/create"
+            element={<ArticleEditor />}
+          />
+        </Routes>
+      </MemoryRouter>
+    );
+
+  beforeEach(() => {
+    mutationCalls.length = 0;
+  });
+
+  it('offers the review of a saved article and lists its findings', async () => {
+    renderEditor();
+
+    fireEvent.click(screen.getByRole('button', { name: reviewed }));
+
+    expect(await screen.findByText('Tippfehler im Lead.')).toBeTruthy();
+    expect(mutationCalls).not.toContain('StartEditorialAgentRun');
+  });
+
+  it('does not offer a review before the article exists', () => {
+    renderEditor('/articles/create');
+
+    expect(screen.getByRole('button', { name: 'create' })).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: /^editorialAgent\.button/ })
+    ).toBeNull();
+  });
+
+  it('saves unsaved changes before it reviews again', async () => {
+    renderEditor();
+
+    act(() => {
+      blockListProps.onChange?.([]);
+    });
+
+    const savesBefore = updateArticleCalls.length;
+
+    fireEvent.click(screen.getByRole('button', { name: reviewed }));
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'editorialAgent.review.restart',
+      })
+    );
+
+    await waitFor(() =>
+      expect(updateArticleCalls).toHaveLength(savesBefore + 1)
+    );
+    expect(mutationCalls).not.toContain('StartEditorialAgentRun');
+
+    await act(async () => {
+      updateArticleCalls.at(-1)?.();
+    });
+
+    await waitFor(() =>
+      expect(mutationCalls).toContain('StartEditorialAgentRun')
+    );
+  });
+
+  it('does not review a text that failed its own checks', async () => {
+    validation.fail = true;
+    renderEditor();
+
+    act(() => {
+      blockListProps.onChange?.([]);
+    });
+
+    const savesBefore = updateArticleCalls.length;
+
+    fireEvent.click(screen.getByRole('button', { name: reviewed }));
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'editorialAgent.review.restart',
+      })
+    );
+
+    await waitFor(() => expect(validation.focus).toHaveBeenCalled());
+    expect(updateArticleCalls).toHaveLength(savesBefore);
+    expect(mutationCalls).not.toContain('StartEditorialAgentRun');
+
+    validation.fail = false;
+    validation.snackbar.mockClear();
+    validation.focus.mockClear();
   });
 });

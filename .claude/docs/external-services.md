@@ -7,6 +7,7 @@ matching files:
 - Email Provider: [external-mail.md](../rules/external-mail.md)
 - PDF Renderer: [external-letters.md](../rules/external-letters.md)
 - We.Publish login (auth.wepublish.cloud): [external-login.md](../rules/external-login.md)
+- AI providers (v0, Claude, OpenAI, Gemini, We.Assist) and the editorial agent: [external-ai.md](../rules/external-ai.md)
 
 ## Analytics Provider
 

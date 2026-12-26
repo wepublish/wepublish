@@ -28,7 +28,38 @@ export type Scalars = {
 };
 
 export enum AiProviderType {
-  V0 = 'V0'
+  Anthropic = 'ANTHROPIC',
+  Gemini = 'GEMINI',
+  Openai = 'OPENAI',
+  V0 = 'V0',
+  WeAssist = 'WE_ASSIST'
+}
+
+export type AiSettingCheck = {
+  __typename: 'AISettingCheck';
+  /** What the service answered when the check did not succeed. */
+  message?: Maybe<Scalars['String']['output']>;
+  /** The ids of the models the key may use, sorted. */
+  models: Array<Scalars['String']['output']>;
+  status: AiSettingCheckStatus;
+  /** The address that accepted the key. For We.Assist without a url this tells the gateway from chat.wepublish.cloud. */
+  url?: Maybe<Scalars['String']['output']>;
+};
+
+/** What the AI service said to the key of an integration. */
+export enum AiSettingCheckStatus {
+  /** Anything else; see message. */
+  Failed = 'FAILED',
+  /** The service refuses the key. */
+  InvalidKey = 'INVALID_KEY',
+  /** No key is stored and none was passed. */
+  MissingKey = 'MISSING_KEY',
+  /** The key is accepted but may not use any model. */
+  NoModels = 'NO_MODELS',
+  /** The key is accepted and may use at least one model. */
+  Ok = 'OK',
+  /** The service did not answer at its address. */
+  Unreachable = 'UNREACHABLE'
 }
 
 /** The API key that did something on behalf of the user named next to it. */
@@ -1572,6 +1603,158 @@ export enum EditorBlockType {
   TeaserSlots = 'TeaserSlots',
   Title = 'Title'
 }
+
+export type EditorialAgent = {
+  __typename: 'EditorialAgent';
+  /** The prompt the agent ships with. */
+  defaultPrompt: Scalars['String']['output'];
+  id: Scalars['String']['output'];
+  modifiedAt: Scalars['DateTime']['output'];
+  name: Scalars['String']['output'];
+  /** Shared by every sub-agent. */
+  prompt: Scalars['String']['output'];
+  /** The AI integration that answers; empty = the first configured one. */
+  providerId?: Maybe<Scalars['String']['output']>;
+  /** Oldest first, the order they are sent to the model in. */
+  rules: Array<EditorialAgentRule>;
+  subAgents: Array<EditorialSubAgent>;
+};
+
+/** How the suggestion of a finding goes into the text. The editor puts it there; nothing is stored. */
+export type EditorialAgentChange = {
+  __typename: 'EditorialAgentChange';
+  /** Empty when only a person can carry the suggestion out. */
+  edits: Array<EditorialAgentEdit>;
+  /** What the author still has to do, if anything. */
+  note?: Maybe<Scalars['String']['output']>;
+};
+
+export type EditorialAgentEdit = {
+  __typename: 'EditorialAgentEdit';
+  /** Position in the list of blocks that was sent along. */
+  block: Scalars['Int']['output'];
+  /** The passage to replace, word for word. */
+  original: Scalars['String']['output'];
+  replacement: Scalars['String']['output'];
+};
+
+export type EditorialAgentFinding = {
+  __typename: 'EditorialAgentFinding';
+  /** Index of the block in the reviewed revision; empty = the whole text. */
+  blockIndex?: Maybe<Scalars['Int']['output']>;
+  id: Scalars['String']['output'];
+  message: Scalars['String']['output'];
+  quote?: Maybe<Scalars['String']['output']>;
+  /** How much the text gains when the author acts on it, from 0 to 100. Findings come sorted by it. */
+  relevance: Scalars['Int']['output'];
+  /** The wording that can take the place of the quote as it is; empty when the fix needs a person. */
+  replacement?: Maybe<Scalars['String']['output']>;
+  resolvedAt?: Maybe<Scalars['DateTime']['output']>;
+  severity: EditorialAgentFindingSeverity;
+  suggestion?: Maybe<Scalars['String']['output']>;
+};
+
+export enum EditorialAgentFindingSeverity {
+  Critical = 'CRITICAL',
+  Info = 'INFO',
+  Warning = 'WARNING'
+}
+
+export type EditorialAgentProvider = {
+  __typename: 'EditorialAgentProvider';
+  /** Whether its API key, model and url are complete. */
+  configured: Scalars['Boolean']['output'];
+  id: Scalars['String']['output'];
+  model?: Maybe<Scalars['String']['output']>;
+  name: Scalars['String']['output'];
+  type: AiProviderType;
+};
+
+/** An instruction the newsroom added to the prompts, usually from a finding it no longer wants. */
+export type EditorialAgentRule = {
+  __typename: 'EditorialAgentRule';
+  /** Only rules that are switched on reach the model. */
+  active: Scalars['Boolean']['output'];
+  createdAt: Scalars['DateTime']['output'];
+  createdBy?: Maybe<EditorialAgentRuleUser>;
+  /** Set when an API key did it on behalf of `createdBy`. */
+  createdByApiToken?: Maybe<EditorialAgentRuleApiToken>;
+  id: Scalars['String']['output'];
+  modifiedAt: Scalars['DateTime']['output'];
+  /** Who last changed the text or switched the rule on or off; empty until then. */
+  modifiedBy?: Maybe<EditorialAgentRuleUser>;
+  /** Set when an API key did it on behalf of `modifiedBy`. */
+  modifiedByApiToken?: Maybe<EditorialAgentRuleApiToken>;
+  sourceMessage?: Maybe<Scalars['String']['output']>;
+  sourceQuote?: Maybe<Scalars['String']['output']>;
+  /** The sub-agent whose finding the rule came from. */
+  sourceSubAgentName?: Maybe<Scalars['String']['output']>;
+  text: Scalars['String']['output'];
+};
+
+export type EditorialAgentRuleApiToken = {
+  __typename: 'EditorialAgentRuleApiToken';
+  id: Scalars['String']['output'];
+  name: Scalars['String']['output'];
+};
+
+export type EditorialAgentRuleUser = {
+  __typename: 'EditorialAgentRuleUser';
+  firstName?: Maybe<Scalars['String']['output']>;
+  id: Scalars['String']['output'];
+  name: Scalars['String']['output'];
+};
+
+export type EditorialAgentRun = {
+  __typename: 'EditorialAgentRun';
+  articleId: Scalars['String']['output'];
+  /** The revision that was reviewed. */
+  articleRevisionId?: Maybe<Scalars['String']['output']>;
+  createdAt: Scalars['DateTime']['output'];
+  finishedAt?: Maybe<Scalars['DateTime']['output']>;
+  id: Scalars['String']['output'];
+  status: EditorialAgentRunStatus;
+  subAgentRuns: Array<EditorialSubAgentRun>;
+  /** Feedback to the author on the whole review, in at most four sentences. Written once every sub-agent has answered. */
+  summary?: Maybe<Scalars['String']['output']>;
+};
+
+export enum EditorialAgentRunStatus {
+  Completed = 'COMPLETED',
+  Failed = 'FAILED',
+  Running = 'RUNNING'
+}
+
+export type EditorialSubAgent = {
+  __typename: 'EditorialSubAgent';
+  active: Scalars['Boolean']['output'];
+  createdAt: Scalars['DateTime']['output'];
+  /** The prompt a shipped sub-agent came with. */
+  defaultPrompt?: Maybe<Scalars['String']['output']>;
+  description?: Maybe<Scalars['String']['output']>;
+  id: Scalars['String']['output'];
+  /** Set on the sub-agents that ship with the CMS. */
+  key?: Maybe<Scalars['String']['output']>;
+  modifiedAt: Scalars['DateTime']['output'];
+  name: Scalars['String']['output'];
+  position: Scalars['Int']['output'];
+  prompt: Scalars['String']['output'];
+  /** Sends earlier publications of the authors (or the medium) along. */
+  usePreviousPublications: Scalars['Boolean']['output'];
+};
+
+export type EditorialSubAgentRun = {
+  __typename: 'EditorialSubAgentRun';
+  error?: Maybe<Scalars['String']['output']>;
+  findings: Array<EditorialAgentFinding>;
+  finishedAt?: Maybe<Scalars['DateTime']['output']>;
+  id: Scalars['String']['output'];
+  model?: Maybe<Scalars['String']['output']>;
+  name: Scalars['String']['output'];
+  status: EditorialAgentRunStatus;
+  subAgentId?: Maybe<Scalars['String']['output']>;
+  summary?: Maybe<Scalars['String']['output']>;
+};
 
 /** Where the email status comes from: whether the mail provider reports anything, when it last did, and how much evidence arrived lately. */
 export type EmailEvidenceModel = {
@@ -3843,6 +4026,10 @@ export type Mutation = {
   createCrowdfunding: Crowdfunding;
   /** Creates a new discountCode. */
   createDiscountCode: DiscountCode;
+  /** Adds a rule that every sub-agent follows from the next review on. With a finding, the rule keeps it as its origin. */
+  createEditorialAgentRule: EditorialAgentRule;
+  /** Adds a sub-agent that reviews one more aspect. */
+  createEditorialSubAgent: EditorialSubAgent;
   /** Creates a new event. */
   createEvent: Event;
   /** Creates a new external app. */
@@ -3941,6 +4128,8 @@ export type Mutation = {
   createUserSubscriptionWithConfirmation: Scalars['Boolean']['output'];
   /** Lets a We.Publish supporter open the website as the given user for an hour. Needs a We.Publish login with the impersonate-cms role. */
   createWebsiteImpersonation: WebsiteImpersonation;
+  /** Deletes an AI provider setting. */
+  deleteAISetting: SettingAiProvider;
   /** Deletes all sync errors for a config so all contacts will be retried. */
   deleteAllMailchimpSyncErrors: Scalars['Boolean']['output'];
   /** Deletes an article. */
@@ -3969,6 +4158,10 @@ export type Mutation = {
   deleteDiscountCode: DiscountCode;
   /** Deletes an existing document. */
   deleteDocument: Scalars['String']['output'];
+  /** Deletes a rule; the next review no longer follows it. */
+  deleteEditorialAgentRule: EditorialAgentRule;
+  /** Deletes a sub-agent. Earlier reviews keep its findings. */
+  deleteEditorialSubAgent: EditorialSubAgent;
   /** Deletes an existing event. */
   deleteEvent: Event;
   /** Deletes an external app. */
@@ -4058,6 +4251,8 @@ export type Mutation = {
   discardPageDraft: Page;
   /** Dislikes an article. */
   dislikeArticle: Article;
+  /** Lets the AI turn the suggestion of a finding into edits of the text as it is on screen. Changes nothing itself. */
+  draftEditorialAgentChange: EditorialAgentChange;
   /** Simulates a mailchimp sync without making changes. Returns what would be updated. */
   dryRunMailchimpSync: MailchimpSyncDryRunResult;
   /** Duplicates an article. */
@@ -4146,6 +4341,8 @@ export type Mutation = {
   resetPasswordWithToken: Scalars['Boolean']['output'];
   /** Resets the two-factor authentication configuration for a user. The user will need to set up 2FA again on next login. */
   resetUserTotp: Scalars['Boolean']['output'];
+  /** Ticks a finding off, or opens it again. */
+  resolveEditorialAgentFinding: EditorialAgentFinding;
   /** Restores an older revision of an article as a new draft. */
   restoreArticleRevision: Article;
   /** Restores an older revision of a page as a new draft. */
@@ -4184,6 +4381,8 @@ export type Mutation = {
   setSubscriptionFlowActive: Array<SubscriptionFlowModel>;
   /** Switch a user between mailed and printed subscription mails */
   setUserDeliveryMode: UserDeliveryPreferenceModel;
+  /** Starts a review of the article in the background and returns it right away. Returns the running review if there is one. */
+  startEditorialAgentRun: EditorialAgentRun;
   /** Ask the mail provider and the letter provider for the current delivery state of mails and letters that are still open. Complements the provider webhooks, which are not reachable in local development. */
   syncMailLogStates: MailAndLetterLogSyncModel;
   /** Sends a test email for the given event */
@@ -4232,6 +4431,12 @@ export type Mutation = {
   updateDiscountCode: DiscountCode;
   /** Updates an existing document. */
   updateDocument: Document;
+  /** Updates the shared prompt and the AI integration. */
+  updateEditorialAgent: EditorialAgent;
+  /** Changes the text of a rule or switches it on or off. */
+  updateEditorialAgentRule: EditorialAgentRule;
+  /** Updates a sub-agent. */
+  updateEditorialSubAgent: EditorialSubAgent;
   /** Updates an existing event. */
   updateEvent: Event;
   /** Updates an existing external app. */
@@ -4453,9 +4658,11 @@ export type MutationConfirmNotificationArgs = {
 export type MutationCreateAiSettingArgs = {
   apiKey?: InputMaybe<Scalars['String']['input']>;
   id: Scalars['String']['input'];
+  model?: InputMaybe<Scalars['String']['input']>;
   name?: InputMaybe<Scalars['String']['input']>;
   systemPrompt?: InputMaybe<Scalars['String']['input']>;
   type: AiProviderType;
+  url?: InputMaybe<Scalars['String']['input']>;
   webhookEndpointSecret?: InputMaybe<Scalars['String']['input']>;
 };
 
@@ -4582,6 +4789,21 @@ export type MutationCreateDiscountCodeArgs = {
   memberPlanId: Scalars['String']['input'];
   validFrom: Scalars['DateTime']['input'];
   validTo: Scalars['DateTime']['input'];
+};
+
+
+export type MutationCreateEditorialAgentRuleArgs = {
+  findingId?: InputMaybe<Scalars['String']['input']>;
+  text: Scalars['String']['input'];
+};
+
+
+export type MutationCreateEditorialSubAgentArgs = {
+  active: Scalars['Boolean']['input'];
+  description?: InputMaybe<Scalars['String']['input']>;
+  name: Scalars['String']['input'];
+  prompt: Scalars['String']['input'];
+  usePreviousPublications: Scalars['Boolean']['input'];
 };
 
 
@@ -5087,6 +5309,11 @@ export type MutationCreateWebsiteImpersonationArgs = {
 };
 
 
+export type MutationDeleteAiSettingArgs = {
+  id: Scalars['String']['input'];
+};
+
+
 export type MutationDeleteAllMailchimpSyncErrorsArgs = {
   configId: Scalars['String']['input'];
 };
@@ -5148,6 +5375,16 @@ export type MutationDeleteDiscountCodeArgs = {
 
 
 export type MutationDeleteDocumentArgs = {
+  id: Scalars['String']['input'];
+};
+
+
+export type MutationDeleteEditorialAgentRuleArgs = {
+  id: Scalars['String']['input'];
+};
+
+
+export type MutationDeleteEditorialSubAgentArgs = {
   id: Scalars['String']['input'];
 };
 
@@ -5360,6 +5597,13 @@ export type MutationDiscardPageDraftArgs = {
 
 export type MutationDislikeArticleArgs = {
   id: Scalars['String']['input'];
+};
+
+
+export type MutationDraftEditorialAgentChangeArgs = {
+  block?: InputMaybe<Scalars['Int']['input']>;
+  blocks: Array<Scalars['String']['input']>;
+  findingId: Scalars['String']['input'];
 };
 
 
@@ -5595,6 +5839,12 @@ export type MutationResetUserTotpArgs = {
 };
 
 
+export type MutationResolveEditorialAgentFindingArgs = {
+  id: Scalars['String']['input'];
+  resolved: Scalars['Boolean']['input'];
+};
+
+
 export type MutationRestoreArticleRevisionArgs = {
   id: Scalars['String']['input'];
   revisionId: Scalars['String']['input'];
@@ -5685,6 +5935,11 @@ export type MutationSetUserDeliveryModeArgs = {
 };
 
 
+export type MutationStartEditorialAgentRunArgs = {
+  articleId: Scalars['String']['input'];
+};
+
+
 export type MutationSyncMailLogStatesArgs = {
   limit?: InputMaybe<Scalars['Int']['input']>;
 };
@@ -5723,8 +5978,10 @@ export type MutationUnpublishPageArgs = {
 export type MutationUpdateAiSettingArgs = {
   apiKey?: InputMaybe<Scalars['String']['input']>;
   id?: InputMaybe<Scalars['String']['input']>;
+  model?: InputMaybe<Scalars['String']['input']>;
   name?: InputMaybe<Scalars['String']['input']>;
   systemPrompt?: InputMaybe<Scalars['String']['input']>;
+  url?: InputMaybe<Scalars['String']['input']>;
   webhookEndpointSecret?: InputMaybe<Scalars['String']['input']>;
 };
 
@@ -5879,6 +6136,29 @@ export type MutationUpdateDocumentArgs = {
   description?: InputMaybe<Scalars['String']['input']>;
   id: Scalars['String']['input'];
   title?: InputMaybe<Scalars['String']['input']>;
+};
+
+
+export type MutationUpdateEditorialAgentArgs = {
+  prompt: Scalars['String']['input'];
+  providerId?: InputMaybe<Scalars['String']['input']>;
+};
+
+
+export type MutationUpdateEditorialAgentRuleArgs = {
+  active: Scalars['Boolean']['input'];
+  id: Scalars['String']['input'];
+  text: Scalars['String']['input'];
+};
+
+
+export type MutationUpdateEditorialSubAgentArgs = {
+  active: Scalars['Boolean']['input'];
+  description?: InputMaybe<Scalars['String']['input']>;
+  id: Scalars['String']['input'];
+  name: Scalars['String']['input'];
+  prompt: Scalars['String']['input'];
+  usePreviousPublications: Scalars['Boolean']['input'];
 };
 
 
@@ -8022,6 +8302,8 @@ export type Query = {
   activeSubscribers: Array<DashboardSubscription>;
   /** Returns a single AI provider setting by id. */
   aiSetting: SettingAiProvider;
+  /** Asks the AI service of an integration which models its key may use. Checks the stored key and url unless others are passed, and saves nothing. */
+  aiSettingCheck: AiSettingCheck;
   /** Returns all AI provider settings. */
   aiSettings: Array<SettingAiProvider>;
   /** Returns a single analytics provider setting by id. */
@@ -8129,6 +8411,12 @@ export type Query = {
   documentStorageUsage: DocumentStorageUsage;
   /** Returns a paginated list of documents based on the filters given. */
   documents: PaginatedDocuments;
+  /** The editorial agent with its sub-agents, one per aspect of a review. */
+  editorialAgent: EditorialAgent;
+  /** The AI integrations the editorial agent can answer with. */
+  editorialAgentProviders: Array<EditorialAgentProvider>;
+  /** A review with the findings it has so far. */
+  editorialAgentRun?: Maybe<EditorialAgentRun>;
   /** Where the email status comes from: whether and when the mail provider reported anything. The editor warns when no provider evidence arrived for a while. */
   emailEvidence: EmailEvidenceModel;
   /** Returns an event by id. */
@@ -8202,6 +8490,8 @@ export type Query = {
   invoicePaymentMail: ActionMail;
   /** Returns a paginated list of invoices based on the filters given. */
   invoices: InvoiceConnection;
+  /** The latest review of an article. */
+  latestEditorialAgentRun?: Maybe<EditorialAgentRun>;
   /** Whether a letter integration is configured, so letters can be previewed and sent */
   letterChannelAvailable: Scalars['Boolean']['output'];
   /** A single letter layout. */
@@ -8494,6 +8784,13 @@ export type QueryAiSettingArgs = {
 };
 
 
+export type QueryAiSettingCheckArgs = {
+  apiKey?: InputMaybe<Scalars['String']['input']>;
+  id: Scalars['String']['input'];
+  url?: InputMaybe<Scalars['String']['input']>;
+};
+
+
 export type QueryAiSettingsArgs = {
   filter?: InputMaybe<SettingAiProviderFilter>;
 };
@@ -8768,6 +9065,11 @@ export type QueryDocumentsArgs = {
 };
 
 
+export type QueryEditorialAgentRunArgs = {
+  id: Scalars['String']['input'];
+};
+
+
 export type QueryEventArgs = {
   id: Scalars['String']['input'];
 };
@@ -8901,6 +9203,11 @@ export type QueryInvoicesArgs = {
   skip?: InputMaybe<Scalars['Int']['input']>;
   sort?: InputMaybe<InvoiceSort>;
   take?: InputMaybe<Scalars['Int']['input']>;
+};
+
+
+export type QueryLatestEditorialAgentRunArgs = {
+  articleId: Scalars['String']['input'];
 };
 
 
@@ -9787,10 +10094,14 @@ export type SettingAiProvider = SettingProvider & {
   /** Whether an API key is stored. It is never returned itself. */
   isApiKeySet: Scalars['Boolean']['output'];
   lastLoadedAt: Scalars['DateTime']['output'];
+  /** The model a chat integration answers with. */
+  model?: Maybe<Scalars['String']['output']>;
   modifiedAt: Scalars['DateTime']['output'];
   name?: Maybe<Scalars['String']['output']>;
   systemPrompt?: Maybe<Scalars['String']['output']>;
   type: AiProviderType;
+  /** Base url of an OpenAI-compatible service. Empty means the We.Publish AI gateway for We.Assist and api.openai.com for OpenAI. */
+  url?: Maybe<Scalars['String']['output']>;
 };
 
 export type SettingAiProviderFilter = {

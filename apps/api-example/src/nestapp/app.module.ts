@@ -10,7 +10,7 @@ import { PrismaClient } from '@prisma/client';
 import { SentryGlobalFilter, SentryModule } from '@sentry/nestjs/setup';
 import { ActionModule } from '@wepublish/action/api';
 import { AuditLogModule } from '@wepublish/audit-log/api';
-import { V0Module } from '@wepublish/ai/api';
+import { EditorialAgentModule, V0Module } from '@wepublish/ai/api';
 import { NovaMediaAdapter } from '@wepublish/api';
 import {
   AnalyticsProviderHotAndTrendingDataSource,
@@ -164,6 +164,7 @@ import { API_SHARED_NAMESPACES } from './shared-namespaces';
     V0Module.registerAsync({
       imports: [PrismaModule],
     }),
+    EditorialAgentModule,
     AuthorModule,
     PrismaModule,
     LoginCodeModule.registerAsync({

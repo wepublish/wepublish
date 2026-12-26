@@ -5,9 +5,12 @@ import {
   CanGetActiveSubscriberFirstNames,
   CanGetAllApiTokens,
   CanGetApiTokens,
+  CanGetEditorialAgent,
   CanGetGiftCodes,
   CanRevokeAllApiTokens,
   CanRevokeApiToken,
+  CanRunEditorialAgent,
+  CanUpdateEditorialAgent,
   CanUpdateGiftCodes,
   EditorPermissions,
 } from './permissions';
@@ -71,6 +74,30 @@ describe('gift code permissions', () => {
     'keeps %s away from editors',
     (_, permission) => {
       expect(EditorPermissions).not.toContain(permission);
+    }
+  );
+});
+
+describe('editorial agent permissions', () => {
+  const editorialAgentPermissions = [
+    ['CAN_GET_EDITORIAL_AGENT', CanGetEditorialAgent],
+    ['CAN_UPDATE_EDITORIAL_AGENT', CanUpdateEditorialAgent],
+    ['CAN_RUN_EDITORIAL_AGENT', CanRunEditorialAgent],
+  ] as const;
+
+  it.each(editorialAgentPermissions)(
+    'gives admins and custom roles %s',
+    (id, permission) => {
+      expect(permission?.id).toBe(id);
+      expect(permission?.deprecated).toBe(false);
+      expect(AllPermissions).toContain(permission);
+    }
+  );
+
+  it.each(editorialAgentPermissions)(
+    'gives editors %s by default',
+    (_, permission) => {
+      expect(EditorPermissions).toContain(permission);
     }
   );
 });

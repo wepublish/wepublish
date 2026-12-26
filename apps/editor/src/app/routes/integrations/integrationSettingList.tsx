@@ -32,6 +32,7 @@ export type FixedIntegrationProvider = {
   type: string;
   name: string;
   createMutation: DocumentNode;
+  createLabel?: string;
 };
 
 export type IntegrationSetup = {
@@ -47,6 +48,7 @@ export interface IntegrationSettingListProps<
   registry?: IntegrationRegistry;
   fixedProvider?: FixedIntegrationProvider;
   setup?: IntegrationSetup;
+  canDelete?: (setting: TSetting) => boolean;
   renderSetting: (setting: TSetting, actions: ReactNode) => ReactNode;
   children?: (settings: TSetting[]) => ReactNode;
 }
@@ -75,6 +77,7 @@ export function IntegrationSettingList<
   registry,
   fixedProvider,
   setup,
+  canDelete,
   renderSetting,
   children,
 }: IntegrationSettingListProps<TSetting>) {
@@ -166,6 +169,7 @@ export function IntegrationSettingList<
                 name={fixedProvider.name}
                 mutation={fixedProvider.createMutation}
                 refetchQuery={query}
+                label={fixedProvider.createLabel}
               />
             )}
           </Toolbar>
@@ -203,7 +207,7 @@ export function IntegrationSettingList<
           <Fragment key={`${setting.id}:${setting.modifiedAt ?? ''}`}>
             {renderSetting(
               setting,
-              registry ?
+              registry && (canDelete?.(setting) ?? true) ?
                 <DeleteIntegrationButton
                   id={setting.id}
                   mutation={registry.deleteMutation}

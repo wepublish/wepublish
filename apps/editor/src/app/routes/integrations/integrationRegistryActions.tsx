@@ -22,6 +22,8 @@ import { MdAdd, MdDelete } from 'react-icons/md';
 export type ProviderTypeOption = {
   label: string;
   value: string;
+  id?: string;
+  name?: string;
 };
 
 export function DeleteIntegrationButton({
@@ -128,7 +130,8 @@ export function AddIntegrationButton({
     }
 
     try {
-      const { data } = await create({ variables: { id, type, name: id } });
+      const name = types.find(option => option.value === type)?.name ?? id;
+      const { data } = await create({ variables: { id, type, name } });
 
       const created = Object.values(data ?? {})[0] as
         { createdAt?: string } | undefined;
@@ -187,7 +190,7 @@ export function AddIntegrationButton({
                   setType(value);
 
                   if (!id && value) {
-                    setId(value);
+                    setId(option.id ?? value);
                   }
                 }}
                 disableClearable

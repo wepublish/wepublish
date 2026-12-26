@@ -81,6 +81,7 @@ import {
   CanGetCrowdfundings,
   CanGetDocument,
   CanGetDocuments,
+  CanGetEditorialAgent,
   CanGetEvent,
   CanGetGiftCodes,
   CanUpdateGiftCodes,
@@ -130,6 +131,7 @@ import {
   CanUpdateConsent,
   CanUpdateCrowdfunding,
   CanUpdateDiscountCode,
+  CanUpdateEditorialAgent,
   CanUpdateEvent,
   CanUpdateExternalApp,
   CanUpdateGoodie,
@@ -211,6 +213,7 @@ import {
   MdPieChartOutline,
   MdPower,
   MdQueryStats,
+  MdRateReview,
   MdRedeem,
   MdSell,
   MdSend,
@@ -263,7 +266,7 @@ const mobile = `@media ${MOBILE_QUERY}`;
 const Wrapper = styled.div`
   display: flex;
   height: 100vh;
-  width: 100vw;
+  width: calc(100vw - var(--wep-docked-panel-width, 0px));
   background-color: ${({ theme }) => theme.vars.palette.background.default};
 
   ${mobile} {
@@ -639,6 +642,8 @@ export function Base({ children }: BaseProps) {
                   CanGetTags.id,
                   CanCreatePaywall.id,
                   CanUpdatePaywall.id,
+                  CanGetEditorialAgent.id,
+                  CanUpdateEditorialAgent.id,
                 ]}
               >
                 <SidebarNavMenu
@@ -729,6 +734,20 @@ export function Base({ children }: BaseProps) {
                       icon={<MdPayment />}
                     >
                       {t('paywall.navbar')}
+                    </SidebarNavItem>
+                  </PermissionControl>
+
+                  <PermissionControl
+                    qualifyingPermissions={[
+                      CanGetEditorialAgent.id,
+                      CanUpdateEditorialAgent.id,
+                    ]}
+                  >
+                    <SidebarNavItem
+                      href="/editorial-agent"
+                      icon={<MdRateReview />}
+                    >
+                      {t('navbar.editorialAgent')}
                     </SidebarNavItem>
                   </PermissionControl>
                 </SidebarNavMenu>

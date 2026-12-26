@@ -9,6 +9,7 @@ import {
 import type { SettingAIProvider as SettingRow } from '@prisma/client';
 import {
   CanCreateAISettings,
+  CanDeleteAISettings,
   CanGetAISettings,
   CanUpdateAISettings,
 } from '@wepublish/permissions';
@@ -67,7 +68,6 @@ export class AISettingsResolver {
     return this.aiSettingsService.updateAISetting(input);
   }
 
-  /** DISABLE FOR NOW
   @Permissions(CanDeleteAISettings)
   @Mutation(returns => SettingAIProvider, {
     name: 'deleteAISetting',
@@ -76,7 +76,6 @@ export class AISettingsResolver {
   deleteAISetting(@Args('id') id: string) {
     return this.aiSettingsService.deleteAISetting(id);
   }
-    **/
 
   @ResolveField(() => Boolean, {
     description: 'Whether an API key is stored. It is never returned itself.',

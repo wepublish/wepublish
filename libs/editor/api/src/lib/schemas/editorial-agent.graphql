@@ -1,0 +1,227 @@
+fragment EditorialSubAgent on EditorialSubAgent {
+  id
+  key
+  name
+  description
+  prompt
+  defaultPrompt
+  active
+  position
+  usePreviousPublications
+}
+
+fragment EditorialAgentRun on EditorialAgentRun {
+  id
+  createdAt
+  finishedAt
+  status
+  articleId
+  articleRevisionId
+  summary
+  subAgentRuns {
+    id
+    subAgentId
+    name
+    status
+    summary
+    error
+    model
+    findings {
+      ...EditorialAgentFinding
+    }
+  }
+}
+
+fragment EditorialAgentFinding on EditorialAgentFinding {
+  id
+  severity
+  relevance
+  blockIndex
+  quote
+  message
+  suggestion
+  replacement
+  resolvedAt
+}
+
+fragment EditorialAgentRule on EditorialAgentRule {
+  id
+  createdAt
+  modifiedAt
+  text
+  active
+  sourceSubAgentName
+  sourceQuote
+  sourceMessage
+  createdBy {
+    id
+    name
+    firstName
+  }
+  createdByApiToken {
+    id
+    name
+  }
+  modifiedBy {
+    id
+    name
+    firstName
+  }
+  modifiedByApiToken {
+    id
+    name
+  }
+}
+
+query EditorialAgent {
+  editorialAgent {
+    id
+    name
+    prompt
+    defaultPrompt
+    providerId
+    subAgents {
+      ...EditorialSubAgent
+    }
+    rules {
+      ...EditorialAgentRule
+    }
+  }
+}
+
+fragment EditorialAgentProvider on EditorialAgentProvider {
+  id
+  name
+  type
+  model
+  configured
+}
+
+query EditorialAgentProviders {
+  editorialAgentProviders {
+    ...EditorialAgentProvider
+  }
+}
+
+query EditorialAgentSettings {
+  editorialAgent {
+    id
+    prompt
+    defaultPrompt
+    providerId
+  }
+  editorialAgentProviders {
+    ...EditorialAgentProvider
+  }
+}
+
+mutation UpdateEditorialAgent($prompt: String!, $providerId: String) {
+  updateEditorialAgent(prompt: $prompt, providerId: $providerId) {
+    id
+    prompt
+    providerId
+  }
+}
+
+mutation CreateEditorialSubAgent(
+  $name: String!
+  $description: String
+  $prompt: String!
+  $active: Boolean!
+  $usePreviousPublications: Boolean!
+) {
+  createEditorialSubAgent(
+    name: $name
+    description: $description
+    prompt: $prompt
+    active: $active
+    usePreviousPublications: $usePreviousPublications
+  ) {
+    ...EditorialSubAgent
+  }
+}
+
+mutation UpdateEditorialSubAgent(
+  $id: String!
+  $name: String!
+  $description: String
+  $prompt: String!
+  $active: Boolean!
+  $usePreviousPublications: Boolean!
+) {
+  updateEditorialSubAgent(
+    id: $id
+    name: $name
+    description: $description
+    prompt: $prompt
+    active: $active
+    usePreviousPublications: $usePreviousPublications
+  ) {
+    ...EditorialSubAgent
+  }
+}
+
+mutation DeleteEditorialSubAgent($id: String!) {
+  deleteEditorialSubAgent(id: $id) {
+    id
+  }
+}
+
+mutation CreateEditorialAgentRule($text: String!, $findingId: String) {
+  createEditorialAgentRule(text: $text, findingId: $findingId) {
+    ...EditorialAgentRule
+  }
+}
+
+mutation UpdateEditorialAgentRule(
+  $id: String!
+  $text: String!
+  $active: Boolean!
+) {
+  updateEditorialAgentRule(id: $id, text: $text, active: $active) {
+    ...EditorialAgentRule
+  }
+}
+
+mutation DeleteEditorialAgentRule($id: String!) {
+  deleteEditorialAgentRule(id: $id) {
+    id
+  }
+}
+
+query LatestEditorialAgentRun($articleId: String!) {
+  latestEditorialAgentRun(articleId: $articleId) {
+    ...EditorialAgentRun
+  }
+}
+
+mutation StartEditorialAgentRun($articleId: String!) {
+  startEditorialAgentRun(articleId: $articleId) {
+    ...EditorialAgentRun
+  }
+}
+
+mutation ResolveEditorialAgentFinding($id: String!, $resolved: Boolean!) {
+  resolveEditorialAgentFinding(id: $id, resolved: $resolved) {
+    ...EditorialAgentFinding
+  }
+}
+
+mutation DraftEditorialAgentChange(
+  $findingId: String!
+  $blocks: [String!]!
+  $block: Int
+) {
+  draftEditorialAgentChange(
+    findingId: $findingId
+    blocks: $blocks
+    block: $block
+  ) {
+    edits {
+      block
+      original
+      replacement
+    }
+    note
+  }
+}

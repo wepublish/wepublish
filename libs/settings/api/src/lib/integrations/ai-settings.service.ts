@@ -1,5 +1,13 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { PrismaClient, SettingAIProvider } from '@prisma/client';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import {
+  AIProviderType,
+  PrismaClient,
+  SettingAIProvider,
+} from '@prisma/client';
 import {
   CreateSettingAIProviderInput,
   UpdateSettingAIProviderInput,
@@ -103,6 +111,12 @@ export class AISettingsService {
 
     if (!existingSetting) {
       throw new NotFoundException(`AI Setting with id ${id} not found`);
+    }
+
+    if (existingSetting.type === AIProviderType.V0) {
+      throw new BadRequestException(
+        'The v0 integration is built in and cannot be deleted.'
+      );
     }
 
     const returnValue = await this.prisma.settingAIProvider.delete({

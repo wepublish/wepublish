@@ -6,9 +6,13 @@ import {
   type SettingsIntegrationsAnalyticsQuery,
   type SettingsIntegrationsChallengeQuery,
   type TrackingPixelSettingsQuery,
+  type AiSettingCheckQuery,
   AiProviderType,
+  AiSettingCheckDocument,
+  AiSettingCheckStatus,
   AnalyticsProviderType,
   ChallengeProviderType,
+  CreateAiSettingDocument,
   PaymentProviderSettingsDocument,
   PaymentProviderType,
   SettingsIntegrationsAiDocument,
@@ -97,13 +101,43 @@ const timestamps = {
   lastLoadedAt: '2026-02-01T00:00:00.000Z',
 };
 
-const v0: SettingsIntegrationsAiQuery['aiSettings'][number] = {
+type AiSetting = SettingsIntegrationsAiQuery['aiSettings'][number];
+
+const v0: AiSetting = {
   __typename: 'SettingAIProvider',
   ...timestamps,
   id: 'v0',
   name: 'V0',
   type: AiProviderType.V0,
   systemPrompt: 'Be nice',
+  isApiKeySet: true,
+  model: null,
+  url: null,
+};
+
+const claude: AiSetting = {
+  ...v0,
+  id: 'claude',
+  name: 'Claude',
+  type: AiProviderType.Anthropic,
+  systemPrompt: null,
+  isApiKeySet: false,
+};
+
+const openAi: AiSetting = {
+  ...claude,
+  id: 'openai',
+  name: 'ChatGPT',
+  type: AiProviderType.Openai,
+};
+
+const weAssist: AiSetting = {
+  ...claude,
+  id: 'we-assist',
+  name: 'We.Assist',
+  type: AiProviderType.WeAssist,
+  model: 'redaktion',
+  url: 'https://gateway.example.com/v1',
   isApiKeySet: true,
 };
 
@@ -254,9 +288,40 @@ const updateMock = (
   },
 });
 
+type Check = AiSettingCheckQuery['aiSettingCheck'];
+
+const checked = vi.fn<(variables: Record<string, unknown>) => void>();
+
+const checkOf = (overrides: Partial<Check> = {}): Check => ({
+  __typename: 'AISettingCheck',
+  status: AiSettingCheckStatus.Ok,
+  models: ['apertus', 'redaktion'],
+  url: 'https://gateway.example.com/v1',
+  message: null,
+  ...overrides,
+});
+
+let check: (variables: Record<string, unknown>) => Check = () => checkOf();
+
+const checkMock: MockLink.MockedResponse = {
+  request: { query: AiSettingCheckDocument, variables: () => true },
+  maxUsageCount: Number.POSITIVE_INFINITY,
+  result: (variables: Record<string, unknown>) => {
+    checked(JSON.parse(JSON.stringify(variables)));
+
+    return {
+      data: { __typename: 'Query', aiSettingCheck: check(variables) },
+    };
+  },
+};
+
 const mocks = [
-  listMock(SettingsIntegrationsAiDocument, { aiSettings: [v0] }),
+  checkMock,
+  listMock(SettingsIntegrationsAiDocument, {
+    aiSettings: [v0, claude, openAi, weAssist],
+  }),
   updateMock(UpdateSettingsIntegrationsAiDocument, 'updateAISetting', v0),
+  updateMock(CreateAiSettingDocument, 'createAISetting', weAssist),
   listMock(SettingsIntegrationsAnalyticsDocument, {
     analyticsProviderSettings: [google, plausible, umami],
   }),
@@ -315,7 +380,11 @@ const credentials = {
   client_id: '1234',
 };
 
-beforeEach(() => updated.mockClear());
+beforeEach(() => {
+  updated.mockClear();
+  checked.mockClear();
+  check = () => checkOf();
+});
 
 describe('IntegrationEditView', () => {
   it('lists the providers and opens one in a drawer', async () => {
@@ -358,6 +427,155 @@ describe('IntegrationEditView', () => {
       'placeholder',
       'integrations.secretStored'
     );
+  });
+
+  it('asks a We.Assist integration for its model and offers another address', async () => {
+    renderIntegration('/integrations/ai/edit/we-assist');
+
+    await loaded('integrations.aiSettings.model*', 'redaktion');
+    expect(getFieldByLabel('integrations.aiSettings.url')).toHaveValue(
+      'https://gateway.example.com/v1'
+    );
+    expect(
+      drawer().getByRole('combobox', { name: /integrations\.aiSettings\.type/ })
+    ).toHaveTextContent('We.Assist (We.Publish)');
+    expect(
+      queryFieldByLabel('integrations.aiSettings.systemPrompt')
+    ).not.toBeInTheDocument();
+  });
+
+  it('saves a We.Assist integration without a url, which means the gateway', async () => {
+    const { user } = renderIntegration('/integrations/ai/edit/we-assist');
+    const url = 'integrations.aiSettings.url';
+
+    await loaded(url, 'https://gateway.example.com/v1');
+    await user.clear(getFieldByLabel(url));
+    await user.click(screen.getByTestId('saveButton'));
+
+    await waitFor(() =>
+      expect(updated).toHaveBeenCalledWith({
+        id: 'we-assist',
+        name: 'We.Assist',
+        apiKey: undefined,
+        model: 'redaktion',
+        url: null,
+      })
+    );
+  });
+
+  it('saves a Claude integration that keeps the default model', async () => {
+    const { user } = renderIntegration('/integrations/ai/edit/claude');
+
+    await loaded('name', 'Claude');
+    expect(getFieldByLabel('integrations.aiSettings.model')).toHaveValue('');
+    expect(
+      queryFieldByLabel(/integrations\.aiSettings\.url/)
+    ).not.toBeInTheDocument();
+
+    await user.type(
+      getFieldByLabel('integrations.aiSettings.apiKey'),
+      'sk-ant'
+    );
+    await user.click(screen.getByTestId('saveButton'));
+
+    await waitFor(() =>
+      expect(updated).toHaveBeenCalledWith({
+        id: 'claude',
+        name: 'Claude',
+        apiKey: 'sk-ant',
+        model: null,
+        url: null,
+      })
+    );
+  });
+
+  it('refuses an OpenAI integration without a model', async () => {
+    const { user } = renderIntegration('/integrations/ai/edit/openai');
+
+    await loaded('name', 'ChatGPT');
+    expect(getFieldByLabel('integrations.aiSettings.url')).toHaveValue('');
+
+    await user.type(getFieldByLabel('integrations.aiSettings.apiKey'), 'sk-1');
+    await user.click(screen.getByTestId('saveButton'));
+
+    expect(
+      await drawer().findByText('form.errors.required')
+    ).toBeInTheDocument();
+    expect(getFieldByLabel('integrations.aiSettings.model*')).toBeInvalid();
+    expect(updated).not.toHaveBeenCalled();
+  });
+
+  it('offers Claude, OpenAI, Gemini and We.Assist as new AI integrations', async () => {
+    const { user } = renderIntegration('/integrations/ai');
+
+    await user.click(
+      await screen.findByRole('button', { name: 'integrations.add' })
+    );
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('combobox', {
+        name: 'integrations.addType',
+      })
+    );
+
+    expect(
+      screen.getAllByRole('option').map(option => option.textContent)
+    ).toEqual([
+      'Claude (Anthropic)',
+      'OpenAI',
+      'Google Gemini',
+      'We.Assist (We.Publish)',
+    ]);
+  });
+
+  it('suggests We.Assist as the id and the name of a new We.Assist integration', async () => {
+    const { user } = renderIntegration('/integrations/ai');
+
+    await user.click(
+      await screen.findByRole('button', { name: 'integrations.add' })
+    );
+
+    const dialog = within(screen.getByRole('dialog'));
+
+    await user.click(
+      dialog.getByRole('combobox', { name: 'integrations.addType' })
+    );
+    await user.click(
+      screen.getByRole('option', { name: 'We.Assist (We.Publish)' })
+    );
+
+    const id = dialog.getByRole('textbox', { name: 'integrations.addId' });
+
+    expect(id).toHaveValue('we-assist');
+
+    await user.type(id, '-2');
+    await user.click(dialog.getByRole('button', { name: 'integrations.add' }));
+
+    await waitFor(() =>
+      expect(updated).toHaveBeenCalledWith({
+        id: 'we-assist-2',
+        type: AiProviderType.WeAssist,
+        name: 'We.Assist',
+      })
+    );
+  });
+
+  it('names the AI service on its card and keeps the built-in v0 from being deleted', async () => {
+    renderIntegration('/integrations/ai');
+
+    const card = (name: string) =>
+      within(screen.getByText(name).closest('.MuiCard-root') as HTMLElement);
+
+    await screen.findByText('We.Assist');
+
+    expect(card('We.Assist').getByText('We.Assist (We.Publish)')).toBeVisible();
+    expect(
+      card('We.Assist').getByRole('button', {
+        name: 'integrations.deleteConfirm',
+      })
+    ).toBeInTheDocument();
+    expect(
+      card('V0').queryByRole('button', { name: 'integrations.deleteConfirm' })
+    ).not.toBeInTheDocument();
   });
 
   it('tells that a challenge secret is not set yet', async () => {
@@ -816,5 +1034,145 @@ describe('IntegrationEditView', () => {
     await loaded('name', 'Stripe');
     expect(getFieldByLabel('name')).toBeDisabled();
     expect(screen.queryByTestId('saveButton')).not.toBeInTheDocument();
+  });
+  describe('checking an AI integration', () => {
+    const model = 'integrations.aiSettings.model*';
+    const apiKey = 'integrations.aiSettings.apiKey';
+    const url = 'integrations.aiSettings.url';
+
+    it('checks the stored key when it opens and offers its models', async () => {
+      const { user } = renderIntegration('/integrations/ai/edit/we-assist');
+
+      expect(
+        await screen.findByText('integrations.aiSettings.check.ok')
+      ).toBeVisible();
+      expect(checked).toHaveBeenCalledTimes(1);
+      expect(checked).toHaveBeenCalledWith({ id: 'we-assist' });
+      expect(
+        drawer().getByText(/https:\/\/gateway\.example\.com\/v1/)
+      ).toBeVisible();
+
+      await user.click(getFieldByLabel(model));
+      await user.click(screen.getByRole('option', { name: 'apertus' }));
+      await user.click(screen.getByTestId('saveButton'));
+
+      await waitFor(() =>
+        expect(updated).toHaveBeenCalledWith(
+          expect.objectContaining({ id: 'we-assist', model: 'apertus' })
+        )
+      );
+    });
+
+    it('checks a new key as soon as its field is left, before anything is saved', async () => {
+      check = ({ apiKey: typed }) =>
+        typed ?
+          checkOf({ models: ['glm-5.3-flash'] })
+        : checkOf({ status: AiSettingCheckStatus.InvalidKey, models: [] });
+
+      const { user } = renderIntegration('/integrations/ai/edit/we-assist');
+
+      expect(
+        await screen.findByText('integrations.aiSettings.check.invalidKey')
+      ).toBeVisible();
+
+      await user.type(getFieldByLabel(apiKey), 'sk-new');
+      expect(checked).toHaveBeenCalledTimes(1);
+      await user.tab();
+
+      expect(
+        await screen.findByText('integrations.aiSettings.check.ok')
+      ).toBeVisible();
+      expect(checked).toHaveBeenLastCalledWith({
+        id: 'we-assist',
+        apiKey: 'sk-new',
+        url: 'https://gateway.example.com/v1',
+      });
+      expect(updated).not.toHaveBeenCalled();
+    });
+
+    it('sends no key to an address that is not a complete url', async () => {
+      const { user } = renderIntegration('/integrations/ai/edit/we-assist');
+
+      await screen.findByText('integrations.aiSettings.check.ok');
+      await user.clear(getFieldByLabel(url));
+      await user.type(getFieldByLabel(url), 'not a url');
+      await user.tab();
+
+      expect(checked).toHaveBeenCalledTimes(1);
+    });
+
+    it('says when the model is not among those of the key', async () => {
+      check = () => checkOf({ models: ['apertus'] });
+      renderIntegration('/integrations/ai/edit/we-assist');
+
+      expect(
+        await screen.findByText('integrations.aiSettings.check.unknownModel')
+      ).toBeVisible();
+    });
+
+    it.each([
+      [AiSettingCheckStatus.NoModels, 'noModels'],
+      [AiSettingCheckStatus.Unreachable, 'unreachable'],
+      [AiSettingCheckStatus.Failed, 'failed'],
+    ])('explains %s and what the service answered', async (status, key) => {
+      check = () =>
+        checkOf({ status, models: [], url: null, message: 'the raw answer' });
+      renderIntegration('/integrations/ai/edit/we-assist');
+
+      const text = await screen.findByText(
+        `integrations.aiSettings.check.${key}`
+      );
+
+      expect(text.closest('[role="alert"]')).toHaveTextContent(
+        'the raw answer'
+      );
+    });
+
+    it('can be repeated by hand', async () => {
+      const { user } = renderIntegration('/integrations/ai/edit/we-assist');
+
+      await screen.findByText('integrations.aiSettings.check.ok');
+      await user.click(
+        drawer().getByRole('button', {
+          name: 'integrations.aiSettings.check.run',
+        })
+      );
+
+      await waitFor(() => expect(checked).toHaveBeenCalledTimes(2));
+    });
+
+    it('asks nothing without a key and links to where one is created', async () => {
+      renderIntegration('/integrations/ai/edit/claude');
+
+      await loaded('name', 'Claude');
+      expect(
+        drawer().getByRole('link', {
+          name: /integrations\.aiSettings\.createKey/,
+        })
+      ).toHaveAttribute('href', 'https://platform.claude.com/settings/keys');
+      expect(checked).not.toHaveBeenCalled();
+    });
+
+    it('leaves v0 alone, which has no models', async () => {
+      renderIntegration('/integrations/ai/edit/v0');
+
+      await loaded('integrations.aiSettings.systemPrompt', 'Be nice');
+      expect(checked).not.toHaveBeenCalled();
+      expect(
+        drawer().queryByRole('button', {
+          name: 'integrations.aiSettings.check.run',
+        })
+      ).not.toBeInTheDocument();
+    });
+
+    it('does not check for someone who may only read', async () => {
+      renderIntegration(
+        '/integrations/ai/edit/we-assist',
+        sessionWith(readPermissions)
+      );
+
+      await loaded(model, 'redaktion');
+      expect(checked).not.toHaveBeenCalled();
+    });
   });
 });

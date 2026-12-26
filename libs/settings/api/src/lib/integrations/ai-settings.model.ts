@@ -29,6 +29,19 @@ export class SettingAIProvider extends SettingProvider {
 
   @Field({ nullable: true })
   systemPrompt?: string;
+
+  @Field({
+    nullable: true,
+    description: 'The model a chat integration answers with.',
+  })
+  model?: string;
+
+  @Field({
+    nullable: true,
+    description:
+      'Base url of an OpenAI-compatible service. Empty means the We.Publish AI gateway for We.Assist and api.openai.com for OpenAI.',
+  })
+  url?: string;
 }
 
 @InputType()

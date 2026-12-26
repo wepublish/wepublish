@@ -1,0 +1,112 @@
+import {
+  CHAT_REQUEST_TIMEOUT_MS,
+  MODELS_REQUEST_TIMEOUT_MS,
+} from './ai-chat.model';
+
+const MAX_ERROR_LENGTH = 500;
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  !!value && typeof value === 'object' && !Array.isArray(value);
+
+export const trimTrailingSlash = (url: string) => url.replace(/\/+$/, '');
+
+const errorMessageOf = (body: string): string => {
+  try {
+    const parsed: unknown = JSON.parse(body);
+
+    if (isRecord(parsed)) {
+      const { error, detail, message } = parsed;
+
+      if (isRecord(error) && typeof error['message'] === 'string') {
+        return error['message'];
+      }
+
+      for (const candidate of [error, detail, message]) {
+        if (typeof candidate === 'string') {
+          return candidate;
+        }
+      }
+    }
+  } catch {
+    return body;
+  }
+
+  return body;
+};
+
+export class AiHttpError extends Error {
+  constructor(
+    message: string,
+    readonly status: number
+  ) {
+    super(message);
+  }
+}
+
+export class AiUnreachableError extends Error {}
+
+async function readChatJson(
+  provider: string,
+  response: Response
+): Promise<Record<string, unknown>> {
+  const text = await response.text();
+
+  if (!response.ok) {
+    throw new AiHttpError(
+      `${provider} answered ${response.status}: ${errorMessageOf(text).slice(0, MAX_ERROR_LENGTH)}`,
+      response.status
+    );
+  }
+
+  try {
+    const parsed: unknown = JSON.parse(text);
+
+    return isRecord(parsed) ? parsed : {};
+  } catch {
+    throw new Error(`${provider} did not answer with JSON.`);
+  }
+}
+
+export async function postChatJson(
+  fetchFn: typeof fetch,
+  provider: string,
+  url: string,
+  headers: Record<string, string>,
+  body: unknown
+): Promise<Record<string, unknown>> {
+  const response = await fetchFn(url, {
+    method: 'POST',
+    headers: { ...headers, 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(CHAT_REQUEST_TIMEOUT_MS),
+  });
+
+  return readChatJson(provider, response);
+}
+
+export async function getChatJson(
+  fetchFn: typeof fetch,
+  provider: string,
+  url: string,
+  headers: Record<string, string>
+): Promise<Record<string, unknown>> {
+  let response: Response;
+
+  try {
+    response = await fetchFn(url, {
+      method: 'GET',
+      headers,
+      signal: AbortSignal.timeout(MODELS_REQUEST_TIMEOUT_MS),
+    });
+  } catch {
+    throw new AiUnreachableError(`${provider} could not be reached at ${url}.`);
+  }
+
+  return readChatJson(provider, response);
+}
+
+export const firstRecord = (value: unknown): Record<string, unknown> =>
+  Array.isArray(value) && isRecord(value[0]) ? value[0] : {};
+
+export const recordOf = (value: unknown): Record<string, unknown> =>
+  isRecord(value) ? value : {};

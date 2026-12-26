@@ -12,6 +12,12 @@ import {
   IconButton,
 } from '@mui/material';
 import {
+  EditorialAgentAnnotations,
+  EditorialAgentButton,
+  EditorialAgentPanel,
+  useEditorialAgentReview,
+} from '@wepublish/ai/editor';
+import {
   ArticleDocument,
   ArticleRevisionListDocument,
   ArticleRevisionPreviewDocument,
@@ -583,9 +589,9 @@ function ArticleEditor() {
     return false;
   }
 
-  async function handleSave() {
+  async function handleSave(): Promise<boolean> {
     if (!runEditorValidation('save')) {
-      return;
+      return false;
     }
     const input = createInput();
 
@@ -613,6 +619,8 @@ function ArticleEditor() {
         autoHideDuration: 2000,
       });
     }
+
+    return true;
   }
 
   async function handleAutosave() {
@@ -718,6 +726,15 @@ function ArticleEditor() {
   const canSeeVersionHistory = useHasPermission([CanGetArticle.id]);
   const canDiscardDraft = useHasPermission([CanCreateArticle.id]);
 
+  const review = useEditorialAgentReview({
+    articleId: articleID,
+    revisionId: articleData?.article?.latest.id,
+    hasChanged,
+    blockKeys: blocks.map(block => block.key),
+    readOnly: isBusy || !isAuthorized,
+    save: () => handleSave(),
+  });
+
   return (
     <>
       <EditorTemplate
@@ -793,29 +810,36 @@ function ArticleEditor() {
               : []),
             ]}
             secondaryActions={
-              <PermissionControl qualifyingPermissions={[CanPreview.id]}>
-                {showPreview && previewUrl && (
-                  <PreviewControls
-                    device={previewDevice}
-                    onDeviceChange={setPreviewDevice}
-                    previewUrl={previewUrl}
-                    createToken={createPreviewToken}
-                    onSilence={onPreviewSilence}
-                  />
-                )}
-
-                <EditorHeaderButton
-                  variant="outlined"
-                  icon={showPreview ? <MdEdit /> : <MdRemoveRedEye />}
-                  label={
-                    showPreview ?
-                      t('preview.backToEditor')
-                    : t('articleEditor.overview.preview')
-                  }
-                  disabled={isPreviewDisabled}
-                  onClick={() => setPreviewOpen(!showPreview)}
+              <>
+                <EditorialAgentButton
+                  review={review}
+                  disabled={isDisabled}
                 />
-              </PermissionControl>
+
+                <PermissionControl qualifyingPermissions={[CanPreview.id]}>
+                  {showPreview && previewUrl && (
+                    <PreviewControls
+                      device={previewDevice}
+                      onDeviceChange={setPreviewDevice}
+                      previewUrl={previewUrl}
+                      createToken={createPreviewToken}
+                      onSilence={onPreviewSilence}
+                    />
+                  )}
+
+                  <EditorHeaderButton
+                    variant="outlined"
+                    icon={showPreview ? <MdEdit /> : <MdRemoveRedEye />}
+                    label={
+                      showPreview ?
+                        t('preview.backToEditor')
+                      : t('articleEditor.overview.preview')
+                    }
+                    disabled={isPreviewDisabled}
+                    onClick={() => setPreviewOpen(!showPreview)}
+                  />
+                </PermissionControl>
+              </>
             }
             primaryActions={
               isNew && createData == null ?
@@ -901,13 +925,15 @@ function ArticleEditor() {
         <EditorContent hidden={showPreview}>
           <EditorValidationProvider runAllRef={validateAll}>
             <DocumentUrlProvider documentUrl={articleData?.article?.url}>
-              <BlockList
-                itemId={articleID}
-                value={blocks}
-                onChange={handleChange}
-                disabled={isBusy || !isAuthorized}
-                blockMap={BlockMap}
-              />
+              <EditorialAgentAnnotations review={review}>
+                <BlockList
+                  itemId={articleID}
+                  value={blocks}
+                  onChange={handleChange}
+                  disabled={isBusy || !isAuthorized}
+                  blockMap={BlockMap}
+                />
+              </EditorialAgentAnnotations>
             </DocumentUrlProvider>
           </EditorValidationProvider>
         </EditorContent>
@@ -917,6 +943,8 @@ function ArticleEditor() {
         open={isLoadingTemplate}
         label={t('articleEditor.overview.loadingTemplate')}
       />
+
+      <EditorialAgentPanel review={review} />
 
       <Drawer
         anchor="right"

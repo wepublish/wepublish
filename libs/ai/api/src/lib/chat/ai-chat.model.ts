@@ -1,0 +1,28 @@
+import { AIProviderType } from '@prisma/client';
+
+export type AiChatConfig = {
+  type: AIProviderType;
+  apiKey: string;
+  model: string;
+  url: string | null;
+};
+
+export type AiChatRequest = {
+  system: string;
+  user: string;
+  jsonSchema?: Record<string, unknown>;
+};
+
+export const CHAT_PROVIDER_TYPES: readonly AIProviderType[] = [
+  AIProviderType.ANTHROPIC,
+  AIProviderType.OPENAI,
+  AIProviderType.GEMINI,
+  AIProviderType.WE_ASSIST,
+];
+
+export const DEFAULT_CHAT_MODELS: Partial<Record<AIProviderType, string>> = {
+  [AIProviderType.ANTHROPIC]: 'claude-opus-5-5',
+};
+
+export const CHAT_REQUEST_TIMEOUT_MS = 300_000;
+export const MODELS_REQUEST_TIMEOUT_MS = 20_000;
