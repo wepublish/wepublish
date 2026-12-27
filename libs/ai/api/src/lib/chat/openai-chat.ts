@@ -1,15 +1,10 @@
 import { AIProviderType } from '@prisma/client';
+import { trimTrailingSlashes } from '@wepublish/utils/api';
 import { createHash } from 'crypto';
 
 import { AiChatConfig, AiChatRequest } from './ai-chat.model';
 import { aiFetch, OPENAI_URL, WE_ASSIST_URLS } from './ai-fetch';
-import {
-  AiHttpError,
-  firstRecord,
-  postChatJson,
-  recordOf,
-  trimTrailingSlash,
-} from './http-chat';
+import { AiHttpError, firstRecord, postChatJson, recordOf } from './http-chat';
 
 const UNKNOWN_KEY = 401;
 
@@ -48,7 +43,7 @@ export async function atOpenAiAddress<T>(
 
   for (const baseUrl of baseUrls) {
     try {
-      const answer = await call(trimTrailingSlash(baseUrl));
+      const answer = await call(trimTrailingSlashes(baseUrl));
 
       if (baseUrls.length > 1) {
         weAssistUrlOfKey.set(fingerprint(config.apiKey), baseUrl);

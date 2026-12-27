@@ -1,5 +1,7 @@
+import { trimTrailingSlashes } from '@wepublish/utils/api';
+
 const normalized = (url: string | null | undefined) =>
-  url?.trim().replace(/\/+$/, '') ?? '';
+  trimTrailingSlashes(url?.trim() ?? '');
 
 /**
  * A stored key only goes to the address it was saved for. Otherwise anybody who

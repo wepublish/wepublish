@@ -116,6 +116,19 @@ describe('parseChangeAnswer', () => {
     ).toBe('Eins. Zwei.');
   });
 
+  it('takes no longer for a replacement with a long gap', () => {
+    const replacement = `Eins.${' '.repeat(50_000)}Zwei.`;
+    const start = performance.now();
+
+    expect(
+      parse({
+        edits: [{ block: 0, original: 'Eins.', replacement }],
+        note: null,
+      }).edits[0].replacement
+    ).toBe(replacement);
+    expect(performance.now() - start).toBeLessThan(500);
+  });
+
   it('refuses an answer that is not the expected JSON or too much', () => {
     expect(() => parseChangeAnswer('Gerne!', 2)).toThrow(INVALID_ANSWER);
     expect(() => parse({ note: 'x' })).toThrow(INVALID_ANSWER);

@@ -124,7 +124,12 @@ const toEdit = (value: unknown, blockCount: number): ChangeEdit => {
   return {
     block,
     original: original.trim(),
-    replacement: replacement.trim().replace(/\s*\n\s*/g, ' '),
+    // A regex for it takes seconds for a long gap without a line break.
+    replacement: replacement
+      .split('\n')
+      .map(line => line.trim())
+      .filter(Boolean)
+      .join(' '),
   };
 };
 

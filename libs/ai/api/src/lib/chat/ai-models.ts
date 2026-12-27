@@ -1,5 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { AIProviderType } from '@prisma/client';
+import { trimTrailingSlashes } from '@wepublish/utils/api';
 
 import { AiChatConfig, MODELS_REQUEST_TIMEOUT_MS } from './ai-chat.model';
 import { addressErrorIn, aiFetch, GEMINI_URL } from './ai-fetch';
@@ -8,7 +9,6 @@ import {
   AiUnreachableError,
   getChatJson,
   recordOf,
-  trimTrailingSlash,
 } from './http-chat';
 import { atOpenAiAddress, openAiProviderName } from './openai-chat';
 
@@ -68,7 +68,7 @@ async function geminiModels(
   const answer = await getChatJson(
     fetchFn,
     'Gemini',
-    `${trimTrailingSlash(config.url || GEMINI_URL)}/models?pageSize=1000`,
+    `${trimTrailingSlashes(config.url || GEMINI_URL)}/models?pageSize=1000`,
     { 'x-goog-api-key': config.apiKey }
   );
 

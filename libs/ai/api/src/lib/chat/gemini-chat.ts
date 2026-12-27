@@ -1,11 +1,8 @@
+import { trimTrailingSlashes } from '@wepublish/utils/api';
+
 import { AiChatConfig, AiChatRequest } from './ai-chat.model';
 import { aiFetch, GEMINI_URL } from './ai-fetch';
-import {
-  firstRecord,
-  postChatJson,
-  recordOf,
-  trimTrailingSlash,
-} from './http-chat';
+import { firstRecord, postChatJson, recordOf } from './http-chat';
 
 export async function completeWithGemini(
   config: AiChatConfig,
@@ -15,7 +12,7 @@ export async function completeWithGemini(
   const answer = await postChatJson(
     fetchFn,
     'Gemini',
-    `${trimTrailingSlash(config.url || GEMINI_URL)}/models/${encodeURIComponent(config.model)}:generateContent`,
+    `${trimTrailingSlashes(config.url || GEMINI_URL)}/models/${encodeURIComponent(config.model)}:generateContent`,
     { 'x-goog-api-key': config.apiKey },
     {
       systemInstruction: { parts: [{ text: request.system }] },

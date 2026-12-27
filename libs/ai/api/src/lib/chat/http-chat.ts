@@ -9,8 +9,6 @@ const MAX_ERROR_LENGTH = 500;
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === 'object' && !Array.isArray(value);
 
-export const trimTrailingSlash = (url: string) => url.replace(/\/+$/, '');
-
 const errorMessageOf = (body: string): string => {
   try {
     const parsed: unknown = JSON.parse(body);
