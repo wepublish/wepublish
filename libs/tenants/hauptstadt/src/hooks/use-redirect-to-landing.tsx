@@ -2,7 +2,6 @@ import { useUser } from '@wepublish/authentication/website';
 import { BYPASS_COOKIE_KEY } from '@wepublish/paywall/website';
 import { FullPageFragment } from '@wepublish/website/api';
 import { getCookie } from 'cookies-next';
-import { useRouter } from 'next/router';
 import { anyPass } from 'ramda';
 import { useMemo } from 'react';
 
@@ -12,7 +11,6 @@ export const useRedirectToLandingPage = (
   page?: FullPageFragment
 ): [false, string | null | undefined] | [true, string] => {
   const { user, hasUser } = useUser();
-  const router = useRouter();
   const isFirstRoute = useIsFirstRoute();
   const property = useMemo(
     () =>
@@ -25,7 +23,7 @@ export const useRedirectToLandingPage = (
   const shouldNotRedirect = anyPass([
     () => !url,
     // Not on client
-    () => !router.isReady,
+    () => typeof window === 'undefined',
     // User is logged in or it's being checked if the user is logged in
     () => hasUser || user === undefined,
     // Check if first page hit

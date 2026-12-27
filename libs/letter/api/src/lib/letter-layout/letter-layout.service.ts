@@ -35,7 +35,9 @@ export class LetterLayoutService {
     });
 
     if (!layout) {
-      throw new NotFoundException(`Letter layout <${id}> not found.`);
+      throw new NotFoundException(
+        `Letter layout <${id}> not found. letterLayouts lists the existing ones.`
+      );
     }
 
     return layout;
@@ -61,6 +63,7 @@ export class LetterLayoutService {
 
   async update(id: string, input: LetterLayoutInput) {
     this.validate(input);
+    await this.findById(id);
 
     if (!input.isDefault) {
       return this.prisma.letterLayout.update({ where: { id }, data: input });

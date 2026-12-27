@@ -1,4 +1,5 @@
 import {
+  ALWAYS_PLACEHOLDERS,
   formatTemplateLabel,
   MAIL_PLACEHOLDER_CONTEXTS,
   MAIL_TYPE_LABEL_KEYS,
@@ -15,6 +16,50 @@ const kindOf = (id: string, key: string) =>
   )?.placeholders.find(placeholder => placeholder.key === key)?.kind;
 
 describe('mail placeholders', () => {
+  it('offers the personal login code and its QR code, and no ready-made link', () => {
+    const keys = ALWAYS_PLACEHOLDERS.map(({ key }) => key);
+
+    expect(keys).toEqual(expect.arrayContaining(['purlCode', 'purlQr']));
+    expect(keys).not.toContain('purl');
+  });
+
+  it("offers the recipient's address: its fields, ready-made lines and the whole block", () => {
+    const address = ALWAYS_PLACEHOLDERS.filter(({ set }) => set === 'address');
+
+    expect(address.map(({ key }) => key)).toEqual([
+      'user_address_block',
+      'user_address_company',
+      'user_address_addition',
+      'user_address_street',
+      'user_address_pobox',
+      'user_address_zipCity',
+      'user_address_zipCode',
+      'user_address_city',
+      'user_address_country',
+      'user_address_streetAddress',
+      'user_address_streetAddressNumber',
+      'user_address_streetAddress2',
+      'user_address_streetAddress2Number',
+    ]);
+  });
+
+  // Only neighbours of a set share its title.
+  it('keeps the address placeholders next to each other', () => {
+    const sets = ALWAYS_PLACEHOLDERS.map(({ set }) => set);
+    const first = sets.indexOf('address');
+    const last = sets.lastIndexOf('address');
+
+    expect(sets.slice(first, last + 1).every(set => set === 'address')).toBe(
+      true
+    );
+  });
+
+  it('says how the login code becomes a link', () => {
+    expect(
+      ALWAYS_PLACEHOLDERS.find(({ key }) => key === 'purlCode')?.description
+    ).toContain('/code/{{purlCode}}');
+  });
+
   it('offers the code, the offer and the paid invoice in a purchase mail', () => {
     expect(keysOf('giftCodePurchase')).toEqual(
       expect.arrayContaining([

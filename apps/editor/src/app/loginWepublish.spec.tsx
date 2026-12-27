@@ -4,6 +4,7 @@ import type { Mock } from 'vitest';
 
 import { LoginWepublish } from './loginWepublish';
 import {
+  nextOfWepublishLogin,
   takeCapturedWepublishLoginResult,
   takeWepublishLoginAttempt,
 } from './wepublishLogin';
@@ -43,6 +44,7 @@ vi.mock('./ui/loginBackground', () => ({ Background: () => null }));
 vi.mock('./wepublishLogin', async importOriginal => ({
   ...(await importOriginal<typeof import('./wepublishLogin')>()),
   captureWepublishLoginResult: vi.fn(),
+  nextOfWepublishLogin: vi.fn(),
   takeCapturedWepublishLoginResult: vi.fn(),
   takeWepublishLoginAttempt: vi.fn(),
 }));
@@ -100,6 +102,54 @@ describe('LoginWepublish', () => {
         sessionRoles: [{ permissions: [{ id: 'CAN_LOGIN_EDITOR' }] }],
       },
     });
+  });
+
+  it('returns to the page the login was started for', async () => {
+    (takeWepublishLoginAttempt as Mock).mockReturnValue({
+      state: 'state-1',
+      verifier: 'the-verifier',
+      next: '/login/mcp/uid-1',
+    });
+    (authenticate as Mock).mockResolvedValue(session());
+
+    render(<LoginWepublish />);
+
+    await waitFor(() =>
+      expect(navigate).toHaveBeenCalledWith('/login/mcp/uid-1', {
+        replace: true,
+      })
+    );
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(authenticate).toHaveBeenCalledWith({
+      variables: { code: 'the-code', codeVerifier: 'the-verifier' },
+    });
+  });
+
+  it('keeps that page on the way back to the login after a failure', async () => {
+    (takeWepublishLoginAttempt as Mock).mockReturnValue({
+      state: 'state-1',
+      verifier: 'the-verifier',
+      next: '/login/mcp/uid-1',
+    });
+    (authenticate as Mock).mockRejectedValue(new Error('down'));
+
+    render(<LoginWepublish />);
+
+    expect(
+      await screen.findByText('login.wepublish.backToLogin')
+    ).toHaveAttribute('href', '/login?next=%2Flogin%2Fmcp%2Fuid-1');
+  });
+
+  it('keeps that page also when the sign-in was cancelled and no code came back', async () => {
+    (takeCapturedWepublishLoginResult as Mock).mockReturnValue(null);
+    (nextOfWepublishLogin as Mock).mockReturnValue('/login/mcp/uid-1');
+
+    render(<LoginWepublish />);
+
+    expect(
+      await screen.findByText('login.wepublish.backToLogin')
+    ).toHaveAttribute('href', '/login?next=%2Flogin%2Fmcp%2Fuid-1');
+    expect(authenticate).not.toHaveBeenCalled();
   });
 
   it('refuses when no code came back', async () => {

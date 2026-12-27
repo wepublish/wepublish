@@ -35,6 +35,7 @@ const entry = {
   userEmail: 'ada@example.test' as string | null,
   tokenName: null as string | null,
   impersonatedBy: null,
+  coEditors: [] as string[],
   action: AuditLogAction.Update,
   mutation: 'updateArticle',
   entity: 'Article',
@@ -106,6 +107,17 @@ describe('AuditLogList', () => {
     expect(screen.queryByText('auditLogList.overview.tokenActor')).toBeNull();
   });
 
+  it('marks what a person did through an MCP client, with the client', () => {
+    showing({
+      sessionId: 'mcp:grant-1',
+      tokenName: 'Open WebUI',
+    });
+    renderList();
+
+    expect(screen.getByText('auditLogList.overview.mcpActor')).toBeTruthy();
+    expect(screen.queryByText('ada@example.test')).toBeNull();
+  });
+
   it('names only the token when nobody stands behind it, as for a peering token', () => {
     showing({
       actorType: AuditLogActorType.Token,
@@ -115,6 +127,15 @@ describe('AuditLogList', () => {
     renderList();
 
     expect(screen.getByText('auditLogList.overview.tokenActor')).toBeTruthy();
+  });
+
+  it('names who edited along with the person who saved', () => {
+    showing({ coEditors: ['grace@example.test'] });
+    renderList();
+
+    expect(
+      screen.getByText('auditLogList.overview.coEditedActor')
+    ).toBeTruthy();
   });
 
   const openFilters = () =>

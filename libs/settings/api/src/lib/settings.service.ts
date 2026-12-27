@@ -17,6 +17,9 @@ import {
 
 const KNOWN_SETTING_NAMES = new Set<string>(Object.values(SettingName));
 
+const storedName = (name: string | undefined) =>
+  SettingName[name as keyof typeof SettingName] ?? name;
+
 @Injectable()
 export class SettingsService {
   constructor(
@@ -32,7 +35,7 @@ export class SettingsService {
       `list:${JSON.stringify(filter ?? {})}`,
       async () => {
         const data = await this.prisma.setting.findMany({
-          where: filter,
+          where: filter && { ...filter, name: storedName(filter.name) },
           orderBy: {
             createdAt: 'desc',
           },

@@ -16,7 +16,7 @@ import type { PeriodicJobStep as StoredStep } from '@prisma/client';
 import { PeriodicJobService } from './periodic-job.service';
 import { Permissions } from '@wepublish/permissions/api';
 import { ForbiddenException } from '@nestjs/common';
-import { isLoadTestAllowed } from '@wepublish/utils/api';
+import { isLoadTestAllowed, TAKE_DESCRIPTION } from '@wepublish/utils/api';
 import {
   ApiProcessStats,
   currentProcessStats,
@@ -35,9 +35,16 @@ export class PeriodicJobResolver {
   constructor(private periodicJobService: PeriodicJobService) {}
 
   @Permissions(CanGetPeriodicJobLog)
-  @Query(() => [PeriodicJob])
+  @Query(() => [PeriodicJob], {
+    description: `Returns the runs of the nightly job, newest first.`,
+  })
   periodicJobLog(
-    @Args('take', { type: () => Int, nullable: true, defaultValue: 10 })
+    @Args('take', {
+      type: () => Int,
+      nullable: true,
+      defaultValue: 10,
+      description: TAKE_DESCRIPTION,
+    })
     take: number,
     @Args('skip', { type: () => Int, nullable: true }) skip?: number
   ) {

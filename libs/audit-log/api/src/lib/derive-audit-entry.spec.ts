@@ -15,6 +15,7 @@ describe('deriveAction', () => {
 
   it('maps update-like prefixes', () => {
     expect(deriveAction('updateArticle')).toBe(AuditLogAction.update);
+    expect(deriveAction('patchArticle')).toBe(AuditLogAction.update);
     expect(deriveAction('publishPage')).toBe(AuditLogAction.update);
     expect(deriveAction('unpublishPage')).toBe(AuditLogAction.update);
     expect(deriveAction('resetPassword')).toBe(AuditLogAction.update);
@@ -41,6 +42,7 @@ describe('deriveEntity', () => {
   it('strips the action prefix and capitalises the rest', () => {
     expect(deriveEntity('createArticle')).toBe('Article');
     expect(deriveEntity('updateUserRole')).toBe('UserRole');
+    expect(deriveEntity('patchPage')).toBe('Page');
     expect(deriveEntity('deleteMemberPlan')).toBe('MemberPlan');
   });
 

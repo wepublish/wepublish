@@ -2,35 +2,30 @@ import { useMutation, useQuery } from '@apollo/client/react';
 import { Alert, Button, Stack, Typography } from '@mui/material';
 import {
   type FullUserFragment,
+  LoginCodeEnabledDocument,
   LoginCodeSecondFactor,
   ReissueUserLoginCodeDocument,
   RevokeUserLoginCodeDocument,
-  SettingsListDocument,
   UserLoginCodeDocument,
 } from '@wepublish/editor/api';
 import { useAuthorisation } from '@wepublish/ui/editor';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { isLoginCodeEnabled } from './login-code-enabled';
 import { mayHoldLoginCode } from './may-hold-login-code';
 
 type UserLoginCodeProps = {
   user: FullUserFragment;
 };
 
-type IssuedLoginCode = {
-  code: string;
-  purl: string;
-};
-
 export function UserLoginCode({ user }: UserLoginCodeProps) {
   const { t } = useTranslation();
-  const { data: settingsData } = useQuery(SettingsListDocument);
-  // The panel only makes sense once the medium has login codes switched on.
+  const { data: enabledData } = useQuery(LoginCodeEnabledDocument);
+  // The panel only makes sense once login codes are on for the medium: it has
+  // the feature and switched them on in its settings.
   const canManage =
     useAuthorisation('CAN_MANAGE_USER_LOGIN_CODES') === true &&
-    isLoginCodeEnabled(settingsData?.settings);
+    enabledData?.loginCodeEnabled === true;
   // Decided on the saved roles, as the API does.
   const allowed = mayHoldLoginCode(user.roles);
   const { data, refetch } = useQuery(UserLoginCodeDocument, {
@@ -43,7 +38,7 @@ export function UserLoginCode({ user }: UserLoginCodeProps) {
   const [reissueUserLoginCode, { loading: reissuing }] = useMutation(
     ReissueUserLoginCodeDocument
   );
-  const [issued, setIssued] = useState<IssuedLoginCode | null>(null);
+  const [issued, setIssued] = useState<string | null>(null);
 
   if (!canManage) {
     return null;
@@ -64,7 +59,7 @@ export function UserLoginCode({ user }: UserLoginCodeProps) {
     const reissued = result.data?.reissueUserLoginCode;
 
     if (reissued) {
-      setIssued({ code: reissued.code, purl: reissued.purl });
+      setIssued(reissued.code);
     }
 
     await refetch();
@@ -150,10 +145,7 @@ export function UserLoginCode({ user }: UserLoginCodeProps) {
 
       {issued && (
         <Alert severity="info">
-          {t('userCreateOrEditView.loginCode.issued')}{' '}
-          <strong>{issued.code}</strong>
-          <br />
-          <a href={issued.purl}>{issued.purl}</a>
+          {t('userCreateOrEditView.loginCode.issued')} <strong>{issued}</strong>
         </Alert>
       )}
     </Stack>

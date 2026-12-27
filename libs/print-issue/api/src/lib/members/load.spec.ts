@@ -31,6 +31,8 @@ const row = (overrides: Record<string, unknown> = {}) => ({
   startsAt: new Date('2024-01-01T00:00:00.000Z'),
   paidUntil: new Date('2026-12-31T00:00:00.000Z'),
   autoRenew: true,
+  firstPrintIssue: null,
+  firstPrintIssueAfter: false,
   firstPrintIssueFrom: null,
   deactivation: null,
   memberPlan: plan(),
@@ -195,14 +197,50 @@ describe('loadMembers', () => {
     });
   });
 
-  it('reads the first issue the reader chose as a calendar day', async () => {
+  it('reads the first issue the reader chose as its ship day, as it is now', async () => {
     prisma.subscription.findMany.mockResolvedValue([
-      row({ firstPrintIssueFrom: new Date('2026-10-14T00:00:00.000Z') }),
+      row({
+        firstPrintIssue: { issueDate: new Date('2026-10-14T00:00:00.000Z') },
+      }),
+      // the issue after it: nothing shipped up to and on that day
+      row({
+        id: 's2',
+        firstPrintIssue: { issueDate: new Date('2026-10-31T00:00:00.000Z') },
+        firstPrintIssueAfter: true,
+      }),
     ]);
 
     const { subscriptions } = await load();
 
     expect(subscriptions[0]!.firstIssueFrom).toBe('2026-10-14');
+    expect(subscriptions[1]!.firstIssueFrom).toBe('2026-11-01');
+    expect(prisma.subscription.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        select: expect.objectContaining({
+          firstPrintIssue: { select: { issueDate: true } },
+          firstPrintIssueAfter: true,
+        }),
+      })
+    );
+  });
+
+  // While a release rolls out, an instance still on the old code stores the
+  // day only; the choice must not be lost for that.
+  it('falls back to a stored day while the subscription names no issue', async () => {
+    prisma.subscription.findMany.mockResolvedValue([
+      row({ firstPrintIssueFrom: new Date('2026-10-14T00:00:00.000Z') }),
+      // the issue wins once there is one
+      row({
+        id: 's2',
+        firstPrintIssue: { issueDate: new Date('2026-12-23T00:00:00.000Z') },
+        firstPrintIssueFrom: new Date('2026-10-14T00:00:00.000Z'),
+      }),
+    ]);
+
+    const { subscriptions } = await load();
+
+    expect(subscriptions[0]!.firstIssueFrom).toBe('2026-10-14');
+    expect(subscriptions[1]!.firstIssueFrom).toBe('2026-12-23');
     expect(prisma.subscription.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         select: expect.objectContaining({ firstPrintIssueFrom: true }),

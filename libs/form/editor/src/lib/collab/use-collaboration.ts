@@ -23,6 +23,7 @@ import {
   type CollabState,
   type SharedType,
 } from './collab-context';
+import { coEditorsOf, createChangeStore, trackChanges } from './attribution';
 import { bindDraft, type DraftBinding } from './draft-binding';
 import { createPresenceStore } from './presence-store';
 import { SHARED } from './seed';
@@ -113,6 +114,7 @@ export function useCollaboration<S extends AnyFormSchema>(
     }
 
     const presence = createPresenceStore(connection.awareness);
+    const changes = createChangeStore(doc);
 
     store.set({
       doc,
@@ -120,6 +122,8 @@ export function useCollaboration<S extends AnyFormSchema>(
       registry: new Map(),
       awareness: connection.awareness,
       presence,
+      changes,
+      self: connection.self,
       unavailable: false,
       kinds: kindsOf(),
       synced: false,
@@ -129,6 +133,7 @@ export function useCollaboration<S extends AnyFormSchema>(
     return () => {
       store.set(null);
       presence.destroy();
+      changes.destroy();
       connection.destroy();
       doc.destroy();
     };
@@ -136,11 +141,21 @@ export function useCollaboration<S extends AnyFormSchema>(
 
   const registry = session === null ? null : session.registry;
   const kinds = session === null ? null : session.kinds;
+  const self = session === null ? null : session.self;
 
   useEffect(() => {
-    if (!ready || doc === null || registry === null || kinds === null) {
+    if (
+      !ready ||
+      doc === null ||
+      registry === null ||
+      kinds === null ||
+      self === null
+    ) {
       return;
     }
+
+    const user = self();
+    const untrack = user === undefined ? undefined : trackChanges(doc, user);
 
     const binding = bindDraft({
       form: handle.form as unknown as UseFormReturn<FieldValues>,
@@ -157,8 +172,9 @@ export function useCollaboration<S extends AnyFormSchema>(
     return () => {
       store.bind(null);
       binding.destroy();
+      untrack?.();
     };
-  }, [ready, doc, registry, kinds, handle.form, handle.schema, store]);
+  }, [ready, doc, registry, kinds, self, handle.form, handle.schema, store]);
 
   const focused = useRef<string | null>(null);
   const pendingBlur = useRef<ReturnType<typeof setTimeout> | undefined>(
@@ -188,6 +204,8 @@ export function useCollaboration<S extends AnyFormSchema>(
   return {
     collab: session,
     onSaved: (submitted: FieldValues) => store.saved(submitted),
+    coEditors: () =>
+      session === null ? [] : coEditorsOf(session.doc, session.self()?.id),
     onFocus: (event: FocusEvent<HTMLElement>) => {
       clearTimeout(pendingBlur.current);
       publishFocus(focusPath(event));

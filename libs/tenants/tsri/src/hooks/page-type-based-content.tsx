@@ -11,9 +11,8 @@ import {
   TagDocument,
   TagType,
 } from '@wepublish/website/api';
-import { PageType } from '@wepublish/website/builder';
-import { useRouter } from 'next/router';
-import { useMemo } from 'react';
+import { BuilderRouterContext, PageType } from '@wepublish/website/builder';
+import { useContext, useMemo } from 'react';
 
 export type PageTypeBasedProps = {
   Page?: Pick<FullPageRevisionFragment, 'title'>;
@@ -28,7 +27,7 @@ export type PageTypeBasedProps = {
 };
 
 export const useGetPageTypeBasedContent = (): PageTypeBasedProps => {
-  const router = useRouter();
+  const router = useContext(BuilderRouterContext);
   const { slug, id, tag, q: phraseQuery } = router.query;
 
   const { data: articleData, loading: articleLoading } = useQuery(

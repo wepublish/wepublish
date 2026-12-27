@@ -2,9 +2,10 @@
 
 Nx monorepo: NestJS/GraphQL API, a React admin editor, and ~20 tenant
 websites, sharing code through `libs/`. Tenant sites are Next.js 16 (Pages Router)
-or TanStack Start — an app with a `vite.config.mts` is a TanStack one (cultur,
-factuel, fazetten, flimmer, ganzgraz, glocal, gruppetto, mannschaft,
-munotgloeggli, website-example, wnti). Read [tanstack-start-migration.md](.claude/docs/tanstack-start-migration.md)
+or TanStack Start — an app with a `vite.config.mts` is a TanStack one (babanews, bajour,
+cultur, demo, eenews, factuel, fazetten, flimmer, ganzgraz, glocal, gruppetto,
+hauptstadt, kunstbulletin, mannschaft, mediamakerscamp, munotgloeggli, neuewege,
+onlinereports, ponto, tsri, website-example, wepublish-site, wnti, zwoelf). Read [tanstack-start-migration.md](.claude/docs/tanstack-start-migration.md)
 before working on one or migrating another tenant (it is not `@`-included). **Different parts of this repo use
 different test runners and different verification commands** — read
 [repo-map.md](.claude/docs/repo-map.md) to work out which stack you are in
@@ -44,6 +45,11 @@ before you start.
    test: _would the next agent be misled by the current text?_ If yes, fix it in
    the same change. If you burned real time on a subtle failure, add a
    [gotchas.md](.claude/docs/gotchas.md) entry so nobody repeats it.
+9. **New features work over MCP too, not only in the editor.** AI applications
+   steer the CMS through `/mcp` with GraphQL alone: logic in the API,
+   descriptions on the schema, a level for every new mutation. Checklist:
+   [gotchas-api.md](.claude/rules/gotchas-api.md) ("A new feature must work
+   over MCP").
 
 ## Right runner, right command
 

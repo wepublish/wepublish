@@ -46,7 +46,11 @@ export class Crowdfunding {
   @Field(() => Date, { nullable: true })
   countSubscriptionsUntil!: Date | null;
 
-  @Field(() => Number, { nullable: true })
+  @Field(() => Number, {
+    nullable: true,
+    description:
+      'Added on top of what is counted here, e.g. money paid outside We.Publish. Unit follows goalType: cents for Revenue (10000 = 100.00), extra subscriptions for Subscription. It is added to both revenue and subscriptions, so only the one matching goalType is meaningful.',
+  })
   additionalRevenue!: number | null;
 
   @Field(() => CrowdfundingGoalType)

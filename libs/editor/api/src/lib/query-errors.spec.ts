@@ -14,11 +14,11 @@ const client = new ApolloClient({
   link: ApolloLink.empty(),
 });
 
-const run = (document: ReturnType<typeof gql>) =>
+const run = (document: ReturnType<typeof gql>, context = {}) =>
   new Promise<void>(resolve => {
     execute(
       ApolloLink.from([queryErrorLink, failing]),
-      { query: document },
+      { query: document, context },
       { client }
     ).subscribe({
       error: () => resolve(),
@@ -58,6 +58,12 @@ describe('queryErrorLink', () => {
     expect(handler).toHaveBeenCalledWith(
       expect.objectContaining({ message: 'kaputt' })
     );
+  });
+
+  it('leaves a query alone that shows its own failure quietly', async () => {
+    await run(aQuery, { quiet: true });
+
+    expect(handler).not.toHaveBeenCalled();
   });
 
   it('leaves mutations to their own error handling', async () => {

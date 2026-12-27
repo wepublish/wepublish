@@ -23,7 +23,10 @@ export class BaseCrowdfundingGoal {
   @Field(() => String, { nullable: true })
   description?: string | null;
 
-  @Field()
+  @Field({
+    description:
+      "Target of the goal. Unit follows the crowdfunding's goalType: cents for Revenue (10000 = 100.00), number of subscriptions for Subscription.",
+  })
   amount!: number;
 }
 

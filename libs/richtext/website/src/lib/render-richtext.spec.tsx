@@ -189,6 +189,30 @@ describe('RenderRichtext', () => {
     expect(screen.getByText('Farbig').style.color).toBe('red');
   });
 
+  it('takes only looks of letters from a text style, so that text cannot cover the page', () => {
+    renderRichtext(
+      doc(
+        paragraph(
+          marked('Farbig', {
+            type: 'textStyle',
+            attrs: {
+              color: 'red',
+              backgroundColor: 'yellow',
+              position: 'fixed',
+              inset: 0,
+              zIndex: 99999,
+              background: 'url(https://tracker.test/a.png)',
+            },
+          })
+        )
+      )
+    );
+
+    expect(screen.getByText('Farbig').getAttribute('style')).toBe(
+      'background-color: yellow; color: red;'
+    );
+  });
+
   it('keeps unknown marks as plain text', () => {
     renderRichtext(doc(paragraph(marked('Unbekannt', { type: 'highlight' }))));
 

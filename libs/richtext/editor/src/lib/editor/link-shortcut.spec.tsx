@@ -14,12 +14,28 @@ const content = {
   ],
 };
 
-const renderEditor = () => {
+const linked = (href: string) => ({
+  type: 'doc',
+  content: [
+    {
+      type: 'paragraph',
+      content: [
+        {
+          type: 'text',
+          text: 'Hello',
+          marks: [{ type: 'link', attrs: { href } }],
+        },
+      ],
+    },
+  ],
+});
+
+const renderEditor = (defaultValue: object = content) => {
   const view = render(
     <MockedProvider>
       <ThemeProvider theme={theme}>
         <div style={{ '--wep-sticky-top': '66px' } as CSSProperties}>
-          <RichtextEditor defaultValue={content} />
+          <RichtextEditor defaultValue={defaultValue} />
         </div>
       </ThemeProvider>
     </MockedProvider>
@@ -72,5 +88,41 @@ describe('link shortcut', () => {
     await waitFor(() =>
       expect(screen.getAllByText('richtext.link.title')).toHaveLength(1)
     );
+  });
+});
+
+describe('open link button', () => {
+  const openLinkOf = async (href: string) => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    const prosemirror = renderEditor(linked(href));
+    const editor = (prosemirror as HTMLElement & { editor: Editor }).editor;
+    editor.commands.focus();
+    editor.commands.setTextSelection(3);
+
+    pressModK(prosemirror);
+    fireEvent.click(await screen.findByTitle('richtext.link.openLink'));
+
+    return open;
+  };
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('opens a web link in a new tab', async () => {
+    expect(await openLinkOf('https://example.com/a')).toHaveBeenCalledWith(
+      'https://example.com/a',
+      '_blank',
+      'noopener,noreferrer'
+    );
+  });
+
+  it.each([
+    // eslint-disable-next-line no-script-url
+    'javascript:alert(document.domain)',
+    'data:text/html,<script>1</script>',
+    ' JavaScript:alert(1)',
+  ])('does not open %s, which a collaborator may have written', async href => {
+    expect(await openLinkOf(href)).not.toHaveBeenCalled();
   });
 });

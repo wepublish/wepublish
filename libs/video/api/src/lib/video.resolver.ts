@@ -47,7 +47,9 @@ export class VideoResolver {
   }
 
   @Permissions(CanGetVideo)
-  @Query(() => Video, { description: `Returns a video by id.` })
+  @Query(() => Video, {
+    description: `Returns a video by id. Fails with a not-found error if no video has this id.`,
+  })
   public async video(@Args('id') id: string) {
     const video = await this.prisma.video.findUnique({ where: { id } });
 
@@ -77,7 +79,7 @@ export class VideoResolver {
 
   @Permissions(CanCreateVideo)
   @Mutation(returns => Video, {
-    description: `Updates an existing video.`,
+    description: `Changes the details of an existing video: title, description, source, link, license. Partial update: fields left out stay unchanged, null clears a field. The file and the poster cannot be changed. Fails with a not-found error if no video has this id.`,
   })
   public updateVideo(@Args() video: UpdateVideoInput) {
     return this.service.updateVideo(video);
@@ -85,7 +87,7 @@ export class VideoResolver {
 
   @Permissions(CanDeleteVideo)
   @Mutation(returns => String, {
-    description: `Deletes an existing video.`,
+    description: `Deletes a video for good: removes the file and its poster from the media server and the video from the library. Cannot be undone. Returns the id of the deleted video. Fails with a not-found error if no video has this id.`,
   })
   public deleteVideo(@Args('id') id: string) {
     return this.service.deleteVideo(id);

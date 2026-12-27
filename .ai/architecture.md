@@ -17,20 +17,25 @@ the client. It does not render React. Do not mistake `server.ts` for SSR, and do
 not add `renderToString` there expecting the app to hydrate.
 
 **Collaborative forms.** Edit and singleton forms built with the form builder
-open a Y.js websocket (`y-websocket` client) to `collab` at
-`<COLLAB_URL>/v1/collab?room=<resource>[:<id>]`; `COLLAB_URL` is
-`wss://<collab host>/<tenant>` (one collab server serves every tenant). When the editor has no `collabURL` (deployed without `COLLAB_URL`), or
-the form is read-only, the form does not connect. `collab` admits a
-connection only for a user holding `CanLoginEditor` plus the write permissions
-of the resource in `CollabResources` (`@wepublish/permissions`), which it
-learns by querying that tenant's API GraphQL (`me`, `currentSession`) with the
-user's token. It never touches the database. Rooms hold the unsaved shared
-draft and presence in memory and die with their last client. In the Y doc,
+open a websocket to `collab` at
+`<collabURL>/v1/collab?room=<resource>[:<id>]`; `main.server.ts` builds
+`collabURL` as `<COLLAB_URL>/<APP_NAME lowercased>`, i.e.
+`wss://<collab host>/<tenant>` (one collab server serves every tenant). Without
+`COLLAB_URL` or a slug `APP_NAME`, or when the form is read-only, the form does
+not connect. `collab` admits a connection only with a two-minute ticket from
+`createCollabTicket` (needs the resource's write permission in
+`CollabResources`, `@wepublish/permissions`), checked against that tenant's
+JWKS. It never touches the database. Forms that hold secrets, money, access or
+other people's data pass `collab: false`. The editors of a room sync the Y doc
+among themselves, sealed with the room key from `collabRoomKey`; collab relays
+frames it cannot read and keeps nothing, so an unsaved draft dies with the
+room's last client. In the Y doc,
 plain string and textarea leaves live in the `shared` map as `Y.Text` and
 richText leaves as `Y.XmlFragment` (a present key means the leaf is seeded),
 with a SHA-256 fingerprint of the value each was seeded or last saved from in
 the `base` map; every other leaf is a whole JSON value in `draft`, last writer
-wins. Awareness carries `user` (stamped by the server), `focus` (a leaf path)
+wins. Awareness carries `user` (stamped by each receiver with the identity
+the server names), `focus` (a leaf path)
 and `cursor` (`{anchor, head}` relative positions), which tiptap's caret
 extension and the text-input overlay in `libs/form/editor/src/lib/collab` both
 read.

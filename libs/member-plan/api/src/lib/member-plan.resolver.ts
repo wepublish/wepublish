@@ -100,7 +100,7 @@ export class MemberPlanResolver {
 
   @Permissions(CanCreateMemberPlan)
   @Mutation(returns => MemberPlan, {
-    description: `Updates an existing memberplan.`,
+    description: `Updates an existing memberplan. Left-out fields keep their value, so send only what should change; availablePaymentMethods and periodicityPricing, when sent, replace the whole list.`,
   })
   public updateMemberPlan(@Args() input: UpdateMemberPlanInput) {
     return this.memberPlanService.updateMemberPlan(input);

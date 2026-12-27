@@ -1,9 +1,8 @@
 import { MockedProvider } from '@apollo/client/testing/react';
 import { renderHook, waitFor } from '@testing-library/react';
 import {
+  LoginCodeEnabledDocument,
   SessionInfoDocument,
-  SettingListDocument,
-  SettingName,
 } from '@wepublish/website/api';
 import { PropsWithChildren } from 'react';
 import { SessionTokenContext } from './session.context';
@@ -32,20 +31,9 @@ const sessionInfo = (restricted: boolean) => ({
 });
 
 const settings = (loginCodeEnabled: boolean) => ({
-  request: { query: SettingListDocument },
+  request: { query: LoginCodeEnabledDocument },
   delay: 0,
-  result: {
-    data: {
-      settings: [
-        {
-          __typename: 'Setting',
-          id: 'login-code-enabled',
-          name: SettingName.LoginCodeEnabled,
-          value: loginCodeEnabled,
-        },
-      ],
-    },
-  },
+  result: { data: { loginCodeEnabled } },
 });
 
 const pendingFor = async ({

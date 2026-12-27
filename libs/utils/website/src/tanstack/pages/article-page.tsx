@@ -41,11 +41,13 @@ export const loadArticle = createServerFn({ method: 'GET' })
   .validator((data: ArticleIdentifier & { relatedTake?: number }) => data)
   .handler(async ({ data: { relatedTake, ...identifier } }) => {
     let notFound = false;
+    let missing = false;
 
     const apollo = await runContentQueries(async client => {
       const article = await prefetchArticle(client, identifier);
 
       notFound = isNotFoundError(article.error);
+      missing = !article.data?.article;
 
       if (!notFound) {
         await prefetchArticleExtras(client, article.data?.article, {
@@ -56,7 +58,7 @@ export const loadArticle = createServerFn({ method: 'GET' })
       return article;
     });
 
-    return { apollo, notFound };
+    return { apollo, notFound, missing };
   });
 
 /** Related articles and comments — only fetched once the article resolved. */

@@ -139,7 +139,11 @@ export class MailTemplateVariantInput {
   })
   sameAsMail?: boolean | null;
 
-  @Field(() => String, { nullable: true })
+  @Field(() => String, {
+    nullable: true,
+    description:
+      'Letter only: id of the stationery (letterLayouts) the letter is printed on; null prints it on the default stationery. On update, left out keeps the stationery the letter has. Ignored for the email.',
+  })
   letterLayoutId?: string | null;
 
   @Field(() => [String], {
@@ -161,11 +165,19 @@ export class MailTemplateInput {
   @Field()
   name!: string;
 
-  @Field({ nullable: true })
-  description?: string;
+  @Field(() => String, {
+    nullable: true,
+    description:
+      'Note for the team on what the template is for; never sent. On update, left out keeps it and null removes it.',
+  })
+  description?: string | null;
 
-  @Field(() => MailTemplateContext, { nullable: true })
-  context?: MailTemplateContext;
+  @Field(() => MailTemplateContext, {
+    nullable: true,
+    description:
+      'The mail type: which placeholders and sample data the template has and where it can be chosen. account and emailChange templates cannot have a letter version. On update, left out keeps it and null removes it.',
+  })
+  context?: MailTemplateContext | null;
 
   @Field(() => [MailTemplateVariantInput], {
     description:

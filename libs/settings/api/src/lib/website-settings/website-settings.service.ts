@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import { NamespacedCache, NamespaceResets } from '@wepublish/kv-ttl-cache/api';
 import { UpdateWebsiteSettingsInput } from './website-settings.model';
+import { assertTheme } from './theme-guard';
+import { assertFonts } from './font-guard';
 import {
   SETTINGS_CACHE_TTL_SECONDS,
   WEBSITE_SETTINGS_CACHE_NAMESPACE,
@@ -30,7 +32,15 @@ export class WebsiteSettingsService {
   }
 
   async updateSettings(input: UpdateWebsiteSettingsInput) {
+    if (input.theme != null) {
+      assertTheme(input.theme);
+    }
+
     const settings = await this.prisma.websiteSettings.findFirstOrThrow({});
+
+    if (input.fonts != null) {
+      assertFonts(input.fonts, settings.fonts);
+    }
 
     const updated = await this.prisma.websiteSettings.update({
       where: {

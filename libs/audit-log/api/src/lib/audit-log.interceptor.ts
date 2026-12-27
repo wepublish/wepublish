@@ -9,7 +9,7 @@ import { GqlContextType, GqlExecutionContext } from '@nestjs/graphql';
 import { AuditLogActorType, Prisma } from '@prisma/client';
 import { AuthSession, AuthSessionType } from '@wepublish/authentication/api';
 import { PERMISSIONS_METADATA_KEY } from '@wepublish/permissions/api';
-import { Permission } from '@wepublish/permissions';
+import { COLLAB_CO_EDITORS_HEADER, Permission } from '@wepublish/permissions';
 import { logger } from '@wepublish/utils/api';
 import { Observable, tap } from 'rxjs';
 import { AUDIT_LOG_METADATA_KEY, AuditLogOptions } from './audit-log.decorator';
@@ -59,7 +59,8 @@ export const describeActor = (session: AuthSession | undefined): Actor => {
       actorType: AuditLogActorType.user,
       userId: session.user.id,
       userEmail: session.user.email,
-      tokenName: null,
+      // the MCP client, when the person acted through /mcp
+      tokenName: session.mcpClient ?? null,
       sessionId: session.id,
       impersonatedBy: session.impersonatedBy ?? null,
     };
@@ -73,6 +74,23 @@ export const describeActor = (session: AuthSession | undefined): Actor => {
     sessionId: null,
     impersonatedBy: null,
   };
+};
+
+const MAX_CO_EDITORS = 50;
+const USER_ID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const coEditorsOf = (header: unknown, session: AuthSession | undefined) => {
+  if (session?.type !== AuthSessionType.User || typeof header !== 'string') {
+    return [];
+  }
+
+  const ids = header
+    .split(',')
+    .map(id => id.trim())
+    .filter(id => USER_ID.test(id) && id !== session.user.id);
+
+  return [...new Set(ids)].slice(0, MAX_CO_EDITORS);
 };
 
 @Injectable()
@@ -121,31 +139,41 @@ export class AuditLogInterceptor implements NestInterceptor {
       entity: options?.entity ?? deriveEntity(mutation),
       ...describeActor(request?.user),
     };
+    const coEditors = coEditorsOf(
+      request?.headers?.[COLLAB_CO_EDITORS_HEADER],
+      request?.user
+    );
 
     return next.handle().pipe(
       tap({
         next: result => {
-          this.record({
-            ...entry,
-            recordId: deriveRecordId(args, result),
-            success: true,
-          });
+          this.record(
+            {
+              ...entry,
+              recordId: deriveRecordId(args, result),
+              success: true,
+            },
+            coEditors
+          );
         },
         error: (error: Error) => {
-          this.record({
-            ...entry,
-            recordId: deriveRecordId(args, undefined),
-            success: false,
-            errorMessage: error?.message ?? null,
-          });
+          this.record(
+            {
+              ...entry,
+              recordId: deriveRecordId(args, undefined),
+              success: false,
+              errorMessage: error?.message ?? null,
+            },
+            coEditors
+          );
         },
       })
     );
   }
 
-  private record(entry: Prisma.AuditLogCreateInput) {
+  private record(entry: Prisma.AuditLogCreateInput, coEditors: string[]) {
     try {
-      void this.auditLogService.record(entry);
+      void this.auditLogService.record(entry, coEditors);
     } catch (error) {
       logger('audit-log').error(
         `Could not record audit log entry for ${entry.mutation}: ${

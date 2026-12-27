@@ -365,4 +365,24 @@ describe('comment cache', () => {
       );
     });
   });
+
+  it('remembers the photo of a guest as a portrait, so that it stays one without the comment', async () => {
+    const createMany = vi.fn().mockResolvedValue({ count: 1 });
+    Object.assign(prisma, { portrait: { createMany } });
+
+    await comments.updateAdminComment({
+      id: 'comment-1',
+      guestUserImageID: null,
+    } as any);
+    expect(createMany).not.toHaveBeenCalled();
+
+    await comments.updateAdminComment({
+      id: 'comment-1',
+      guestUserImageID: 'i1',
+    } as any);
+    expect(createMany).toHaveBeenCalledWith({
+      data: [{ imageId: 'i1' }],
+      skipDuplicates: true,
+    });
+  });
 });

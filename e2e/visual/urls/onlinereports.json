@@ -1,0 +1,219 @@
+{
+  "app": "onlinereports",
+  "source": "https://onlinereports.ch",
+  "discoveredAt": "2026-12-13T08:03:22.048Z",
+  "style": "ins[data-revive-zoneid], a[href*=\"revive-adserver.net\"], img[src*=\"revive-adserver.net\"], iframe[src*=\"revive-adserver.net\"] { display: none !important; } div:has(> div > ins[data-revive-zoneid])[hidden] { display: block !important; }",
+  "mask": [
+    "div[id^=\"cf-turnstile\"]"
+  ],
+  "pages": [
+    {
+      "path": "/",
+      "kind": "home"
+    },
+    {
+      "path": "/search",
+      "kind": "nav"
+    },
+    {
+      "path": "/newsletter",
+      "kind": "nav"
+    },
+    {
+      "path": "/werbung",
+      "kind": "nav"
+    },
+    {
+      "path": "/tipps-fuer-storys",
+      "kind": "nav"
+    },
+    {
+      "path": "/recherchierfonds",
+      "kind": "nav"
+    },
+    {
+      "path": "/freunde-von-onlinereports",
+      "kind": "nav"
+    },
+    {
+      "path": "/kommentar-regeln",
+      "kind": "nav"
+    },
+    {
+      "path": "/impressum",
+      "kind": "nav"
+    },
+    {
+      "path": "/agb",
+      "kind": "nav"
+    },
+    {
+      "path": "/datenschutz",
+      "kind": "nav"
+    },
+    {
+      "path": "/ueber-onlinereports",
+      "kind": "nav"
+    },
+    {
+      "path": "/das-team",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/tag/R%C3%BCckspiegel",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/tag/News",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/tag/europa",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/tag/Wahlen%20Baselland%202027",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/tag/Politik",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/tag/Wirtschaft",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/tag/Kultur%20&%20Gesellschaft",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/tag/diverses",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/tag/meinung",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/tag/Das%20Monatsgespr%C3%A4ch",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/tag/BundeshausReports",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/tag/Das%20Wort%20zum%20Bild",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/tag/Gelesen%20&%20gedacht",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/tag/Kolumnen",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/tag/Ratgeber",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/lucia-di-lammermoor-am-theater-basel-voegel-sind-auch-nur-menschen",
+      "kind": "article"
+    },
+    {
+      "path": "/a/mehrere-braende-in-bottmingen-31-jaehriger-angehalten",
+      "kind": "article"
+    },
+    {
+      "path": "/a/trotz-finanzkrise-muttenz-und-sissach-lehnen-steuererhoehung-ab",
+      "kind": "article"
+    },
+    {
+      "path": "/a/schwer-verletzte-frau-im-keller-tat-geschah-wohl-erst-am-sonntag",
+      "kind": "article"
+    },
+    {
+      "path": "/a/deutlich-ueber-budget-basel-stadt-rechnet-mit-361-millionen-ueberschuss",
+      "kind": "article"
+    },
+    {
+      "path": "/a/wechsel-bei-der-basler-fdp-tamara-hunziker-kommt-fuer-johannes-barth",
+      "kind": "article"
+    },
+    {
+      "path": "/a/basel-frau-im-keller-lebensgefaehrlich-verletzt-aufgefunden",
+      "kind": "article"
+    },
+    {
+      "path": "/a/das-ksbl-am-standort-liestal-spezialisierte-medizin-unter-einem-dach-ratgeber",
+      "kind": "article"
+    },
+    {
+      "path": "/a/gezaenk-in-der-baselbieter-mitte-marcel-zimmermann-verlaesst-partei",
+      "kind": "article"
+    },
+    {
+      "path": "/a/engelberger-und-jourdan-halten-nun-doch-an-gemeinsamer-spitalliste-fest",
+      "kind": "article"
+    },
+    {
+      "path": "/a",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/id/01a2646f-f2e4-7ecb-a499-f4e1b0ee43be",
+      "kind": "nav"
+    },
+    {
+      "path": "/id/cm99122ms000xlu077din85n3",
+      "kind": "nav"
+    },
+    {
+      "path": "/author",
+      "kind": "nav"
+    },
+    {
+      "path": "/author/niccolo-ballato",
+      "kind": "nav"
+    },
+    {
+      "path": "/event",
+      "kind": "nav"
+    },
+    {
+      "path": "/search?q=Basel",
+      "kind": "nav"
+    },
+    {
+      "path": "/login",
+      "kind": "nav"
+    },
+    {
+      "path": "/profile",
+      "kind": "nav"
+    },
+    {
+      "path": "/profile/gift-codes",
+      "kind": "nav"
+    },
+    {
+      "path": "/signup",
+      "kind": "nav"
+    },
+    {
+      "path": "/mitmachen",
+      "kind": "nav"
+    },
+    {
+      "path": "/confirm-email",
+      "kind": "nav"
+    },
+    {
+      "path": "/this-page-does-not-exist",
+      "kind": "nav"
+    }
+  ]
+}

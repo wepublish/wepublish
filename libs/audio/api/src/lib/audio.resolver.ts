@@ -47,7 +47,9 @@ export class AudioResolver {
   }
 
   @Permissions(CanGetAudio)
-  @Query(() => Audio, { description: `Returns a audio by id.` })
+  @Query(() => Audio, {
+    description: `Returns an audio by id. Fails with a not-found error if no audio has this id.`,
+  })
   public async audio(@Args('id') id: string) {
     const audio = await this.prisma.audio.findUnique({ where: { id } });
 
@@ -77,7 +79,7 @@ export class AudioResolver {
 
   @Permissions(CanCreateAudio)
   @Mutation(returns => Audio, {
-    description: `Updates an existing audio.`,
+    description: `Changes the details of an existing audio: title, description, source, link, license. Partial update: fields left out stay unchanged, null clears a field. The file itself cannot be changed. Fails with a not-found error if no audio has this id.`,
   })
   public updateAudio(@Args() audio: UpdateAudioInput) {
     return this.service.updateAudio(audio);
@@ -85,7 +87,7 @@ export class AudioResolver {
 
   @Permissions(CanDeleteAudio)
   @Mutation(returns => String, {
-    description: `Deletes an existing audio.`,
+    description: `Deletes an audio for good: removes the file from the media server and the audio from the library. Cannot be undone. Returns the id of the deleted audio. Fails with a not-found error if no audio has this id.`,
   })
   public deleteAudio(@Args('id') id: string) {
     return this.service.deleteAudio(id);

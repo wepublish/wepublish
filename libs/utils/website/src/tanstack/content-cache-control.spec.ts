@@ -38,6 +38,22 @@ describe('contentCacheHeaders', () => {
     expect(revalidate(null)).toBe(60);
   });
 
+  // Next answered `notFound: true` with `revalidate: 1`, and its `writeHead`
+  // patch made the 404 `private, no-store, max-age=0` (error-no-store.ts).
+  // The loader sets this header *after* the request middleware ran, so
+  // the middleware's own error rule never reaches a content 404.
+  it('never stores a page the api answered 404 for', () => {
+    const notFound = new CombinedGraphQLErrors({
+      data: null,
+      errors: [{ message: 'nope', extensions: { status: 404 } }],
+    });
+
+    expect(contentCacheHeaders(undefined, notFound)['cache-control']).toBe(
+      'private, no-store, max-age=0'
+    );
+    expect(revalidate(undefined, notFound)).toBe(1);
+  });
+
   it('drops to a minute when the api reported errors alongside content', () => {
     const errors = new CombinedGraphQLErrors({
       data: null,
@@ -56,11 +72,8 @@ describe('contentCacheHeaders', () => {
     expect(revalidate(changesSoon)).toBeLessThanOrEqual(10);
   });
 
-  /**
-   * `revalidateFor` throws on a server error with no content, which is how it
-   * failed a Next build. Here it would take down the route instead.
-   */
-  it('falls back to a minute instead of throwing on a server error', () => {
+  // Next threw too: a 500 neither the page cache nor Cloudflare keeps, so the last good copy survives.
+  it('throws on a server error with no content instead of caching the empty page', () => {
     const serverError = new CombinedGraphQLErrors({
       data: null,
       errors: [
@@ -68,6 +81,8 @@ describe('contentCacheHeaders', () => {
       ],
     });
 
-    expect(revalidate(undefined, serverError)).toBe(60);
+    expect(() => contentCacheHeaders(undefined, serverError)).toThrow(
+      'The api failed to answer: boom'
+    );
   });
 });

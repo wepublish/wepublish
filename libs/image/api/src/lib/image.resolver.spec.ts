@@ -27,8 +27,11 @@ describe('ImageService', () => {
     [method in keyof ImageDataloaderService]?: Mock;
   };
   let mediaAdapterMock: { getImageURL: Mock };
+  let imageServiceMock: { updateImage: Mock };
 
   beforeEach(async () => {
+    imageServiceMock = { updateImage: vi.fn() };
+
     imageDataloaderServiceMock = {
       load: vi.fn(),
     };
@@ -62,7 +65,7 @@ describe('ImageService', () => {
         },
         {
           provide: ImageService,
-          useValue: {},
+          useValue: imageServiceMock,
         },
       ],
     }).compile();
@@ -96,5 +99,24 @@ describe('ImageService', () => {
         ).toMatchSnapshot();
         expect(res.body.data.image).toMatchSnapshot();
       });
+  });
+
+  test('updateImage keeps the focal point when it is left out', async () => {
+    imageServiceMock.updateImage.mockResolvedValue({ id: '123' });
+
+    await request(app.getHttpServer())
+      .post('')
+      .send({
+        query: `mutation { updateImage(id: "123", title: "New title") { id } }`,
+      })
+      .expect(200)
+      .expect(res => {
+        expect(res.body.errors).toBeUndefined();
+      });
+
+    expect(imageServiceMock.updateImage.mock.calls[0][0]).toEqual({
+      id: '123',
+      title: 'New title',
+    });
   });
 });

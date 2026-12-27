@@ -24,7 +24,7 @@ export class WebsiteSettingsResolver {
 
   @Public()
   @Query(() => WebsiteSettings, {
-    description: `Returns the website settings, requires authentication to get sensitive settings.`,
+    description: `Returns the website settings: the tracking services (Google Analytics, Google Tag Manager, Plausible, Piwik, Umami) with their keys, ads, theme and fonts. Requires authentication to get sensitive settings.`,
   })
   public async websiteSettings() {
     return this.websiteSettingsService.getSettings();
@@ -32,7 +32,7 @@ export class WebsiteSettingsResolver {
 
   @Permissions(CanUpdateWebsiteSettings)
   @Mutation(returns => WebsiteSettings, {
-    description: `Updates the website settings.`,
+    description: `Updates the website settings. What is left out stays; theme and fonts are replaced as a whole.`,
   })
   public updateWebsiteSettings(
     @Args() websitesettings: UpdateWebsiteSettingsInput

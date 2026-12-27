@@ -57,7 +57,7 @@ export const paywallSchema = z.object({
           .meta({ label: 'paywall.form.bypassToken' }),
       })
     )
-    .meta({ label: 'paywall.form.bypasses' }),
+    .meta({ label: 'paywall.form.bypasses', secret: true }),
 });
 
 export type PaywallFormOutput = z.output<typeof paywallSchema>;

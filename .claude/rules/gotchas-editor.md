@@ -10,6 +10,14 @@ paths:
 
 Load-bearing constraints that only matter when working on the editor. Same house style as [gotchas.md](../docs/gotchas.md); add new entries for these paths here.
 
+### ⚠️ A feature built only in the editor does not exist for AI applications
+
+They use the CMS through `/mcp`, with GraphQL alone. Checks, defaults and
+sequences of calls belong in the API, with descriptions on the schema: see
+"A new feature must work over MCP" in [gotchas-api.md](gotchas-api.md).
+
+---
+
 ### ⚠️ Express 5 has no bare `*` route
 
 [apps/editor/src/server-app.ts](../../apps/editor/src/server-app.ts) serves
@@ -357,4 +365,46 @@ Pinned by `libs/print-issue/editor/src/lib/print-issue-list-view.spec.tsx`
 Collaborative forms sync every leaf of the form's zod schema to everyone in the
 room. `formLeafPaths` skips only paths marked `.meta({ secret: true })`, so a
 new password or API-key field without it is broadcast in plain text to every
-peer's browser. Grep `SecretField|type: 'password'` when adding one.
+peer's browser. A field whose name contains password, secret, token, apiKey,
+privateKey or credential makes `formLeafPaths` throw until it says
+`secret: true` or `secret: false`; `apps/editor/src/app/routes/form-schemas.spec.ts`
+runs it over every `*.schema.ts` of the editor and its libs, so CI catches it
+before a form does.
+
+---
+
+### ⚠️ Editor specs run under the React Compiler: re-rendering the root reaches no memoised child
+
+`apps/editor/vitest.config.ts` sets `reactCompiler: true`. A spec that changes
+what a mocked `useQuery` returns and then calls RTL's `rerender()` re-renders
+only the root: the compiler memoised `<Child prop={sameObject}/>`, so the child
+whose `useQuery` should see the new answer never runs again. A mock written as a
+`use…` hook is compiled too, and memoises `store.get(document)` by `document`.
+
+Make the mock re-render its caller the way Apollo does: read the answer as the
+snapshot of `useSyncExternalStore` and notify inside `act()`. Pinned by
+`mailchimpSyncIntegrationForm.spec.tsx` (`useStoredAnswer`).
+
+---
+
+### Every failed query shows an error snackbar
+
+`queryErrorLink` (`libs/editor/api/src/lib/query-errors.ts`) shows one for
+every failed query. A query that shows its own failure quietly, such as a poll,
+passes `context: { quiet: true }`.
+
+---
+
+### ⚠️ Article and page saves go one after the other, each on the revision the last one returned
+
+The editor sends `baseRevisionId` with `updateArticle`/`updatePage`; the API
+answers a conflict (HTTP 409 as `extensions.status`, the code stays
+`INTERNAL_SERVER_ERROR`) when somebody saved meanwhile, and the editor shows
+`RevisionConflictDialog`. `useSavesInTurn` (`apps/editor/src/app/revisionConflict.tsx`)
+queues save, autosave and publish so the second one sends the revision the
+first returned; started side by side, the autosave would refuse the person's
+own save. Call `handleSave()` from an arrow: `onClick={handleSave}` passes the
+click event as `overwrite` and skips the check.
+
+Pinned by `articleEditor.spec.tsx` and `pageEditor.spec.tsx` («… what others
+saved meanwhile»).

@@ -39,6 +39,9 @@ fragment WebsiteSettings on WebsiteSettings {
     weight
     style
     name
+    document {
+      url
+    }
   }
 }
 

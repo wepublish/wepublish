@@ -13,10 +13,12 @@ export enum TemplateSort {
   Name = 'Name',
 }
 
-export type TemplateOrder =
+export type TemplateOrder = Array<
   | { createdAt: Prisma.SortOrder }
   | { modifiedAt: Prisma.SortOrder }
-  | { blockTemplate: { name: Prisma.SortOrder } };
+  | { blockTemplate: { name: Prisma.SortOrder } }
+  | { id: Prisma.SortOrder }
+>;
 
 export type TemplateFilter =
   | { AND: { blockTemplate: { name: Prisma.StringFilter } }[] }
@@ -43,14 +45,14 @@ export function createTemplateOrder(
 
   switch (field) {
     case TemplateSort.CreatedAt:
-      return { createdAt: direction };
+      return [{ createdAt: direction }, { id: direction }];
 
     case TemplateSort.ModifiedAt:
-      return { modifiedAt: direction };
+      return [{ modifiedAt: direction }, { id: direction }];
 
     case TemplateSort.Name:
     default:
-      return { blockTemplate: { name: direction } };
+      return [{ blockTemplate: { name: direction } }, { id: direction }];
   }
 }
 

@@ -7,11 +7,11 @@ import { LoginCodeResolver } from './login-code.resolver';
 // user who created it; a peering token has nobody behind it.
 describe('LoginCodeResolver', () => {
   const service = {
+    isEnabled: vi.fn().mockResolvedValue(true),
     revoke: vi.fn().mockResolvedValue(1),
     reissue: vi.fn().mockResolvedValue({
       status: { id: 'code-1' },
       code: 'ABCDE-FGHJK',
-      purl: 'https://example.com/code/ABCDEFGHJK',
     }),
   };
   const secondFactor = {
@@ -56,4 +56,14 @@ describe('LoginCodeResolver', () => {
     expect(service.revoke).not.toHaveBeenCalled();
     expect(service.reissue).not.toHaveBeenCalled();
   });
+
+  // Asked by the login page before anyone is logged in, and by the editor.
+  it.each([true, false])(
+    'says whether login codes are on for the medium (%s)',
+    async enabled => {
+      service.isEnabled.mockResolvedValue(enabled);
+
+      expect(await resolver.loginCodeEnabled()).toBe(enabled);
+    }
+  );
 });

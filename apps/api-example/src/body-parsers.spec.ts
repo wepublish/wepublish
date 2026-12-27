@@ -21,6 +21,12 @@ class EchoController {
     return body ?? null;
   }
 
+  // oidc-provider (/mcp's OAuth server) reads its own bodies.
+  @All('oauth/*path')
+  oauth(@Req() req: { body?: unknown }) {
+    return { parsed: req.body !== undefined };
+  }
+
   // Letter providers check a signature over the raw body, as Pingen does.
   @All('letter-webhooks/:id')
   letter(@Req() req: { body?: unknown; rawBody?: Buffer }) {
@@ -103,6 +109,12 @@ describe('getBodyParsers', () => {
       body: { data: { type: 'webhook_sent' } },
       raw: '{"data":{"type":"webhook_sent"}}',
     });
+  });
+
+  it('leaves the body of the OAuth endpoints to oidc-provider', async () => {
+    const res = await post('/oauth/token', form, 'grant_type=refresh_token');
+
+    await expect(res.json()).resolves.toEqual({ parsed: false });
   });
 
   it('parses form bodies elsewhere', async () => {

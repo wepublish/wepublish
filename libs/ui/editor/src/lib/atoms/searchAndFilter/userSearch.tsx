@@ -23,6 +23,8 @@ export interface UserSearchProps<T extends UserSearchValue = FullUserFragment> {
   label?: ReactNode;
   'aria-labelledby'?: string;
   renderInput?: (params: AutocompleteRenderInputParams) => ReactNode;
+  /** space below the field; off where a surrounding grid sets the gaps */
+  gutterBottom?: boolean;
 }
 
 function getUserLabel(user: UserSearchValue | null | undefined): string {
@@ -63,6 +65,7 @@ export function UserSearch<T extends UserSearchValue = FullUserFragment>({
   label,
   'aria-labelledby': ariaLabelledby,
   renderInput,
+  gutterBottom = true,
 }: UserSearchProps<T>) {
   const [userSearch, setUserSearch] = useState<string>('');
   const [open, setOpen] = useState(false);
@@ -104,7 +107,7 @@ export function UserSearch<T extends UserSearchValue = FullUserFragment>({
   );
 
   return (
-    <Box sx={renderInput ? undefined : { marginBottom: 3 }}>
+    <Box sx={renderInput || !gutterBottom ? undefined : { marginBottom: 3 }}>
       <Autocomplete
         id={id}
         readOnly={readOnly}

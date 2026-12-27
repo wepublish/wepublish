@@ -15,15 +15,15 @@ type ThemeColor = {
  */
 type WebsiteTheme = {
   palette?: {
-    primary: ThemeColor;
-    secondary: ThemeColor;
-    accent: ThemeColor;
-    info: ThemeColor;
-    success: ThemeColor;
-    error: ThemeColor;
-    warning: ThemeColor;
-    text: { primary?: string | null };
-    background: { default?: string | null; paper?: string | null };
+    primary?: ThemeColor | null;
+    secondary?: ThemeColor | null;
+    accent?: ThemeColor | null;
+    info?: ThemeColor | null;
+    success?: ThemeColor | null;
+    error?: ThemeColor | null;
+    warning?: ThemeColor | null;
+    text?: { primary?: string | null } | null;
+    background?: { default?: string | null; paper?: string | null } | null;
   };
 };
 
@@ -47,17 +47,17 @@ export function useWebsiteThemeColors() {
       palette.success,
       palette.error,
       palette.warning,
-    ].flatMap(({ main, light, dark, contrastText }) => [
-      main,
-      light,
-      dark,
-      contrastText,
+    ].flatMap(color => [
+      color?.main,
+      color?.light,
+      color?.dark,
+      color?.contrastText,
     ]);
 
     colors.push(
-      palette.text.primary,
-      palette.background.default,
-      palette.background.paper
+      palette.text?.primary,
+      palette.background?.default,
+      palette.background?.paper
     );
 
     return [...new Set(colors)].filter((color): color is string => !!color);

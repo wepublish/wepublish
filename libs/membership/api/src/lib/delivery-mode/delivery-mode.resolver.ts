@@ -143,18 +143,24 @@ export class DeliveryModeResolver {
 
   @Permissions(CanManageUserDeliveryMode)
   @Mutation(() => UserDeliveryPreferenceModel, {
-    description: `Switch a user between mailed and printed subscription mails`,
+    description: `Switch a user between mailed and printed subscription mails. In letter mode they get printed only the events whose flow event has sendAsLetter; the others stay mails. sendAsLetter and the letter versions of templates count for everyone in letter mode, not for this user alone.`,
   })
   async setUserDeliveryMode(
     @CurrentUser() session: AuthSession,
     @Args('userId') userId: string,
     @Args('channel', { type: () => MailChannel }) channel: MailChannel,
-    @Args('reason', { nullable: true }) reason?: string
+    @Args('reason', { nullable: true }) reason?: string,
+    @Args('userChoice', {
+      type: () => Boolean,
+      nullable: true,
+      description: `Whether the person asked for this channel themselves; such a channel is never suggested away and a bulk switch leaves it alone`,
+    })
+    userChoice?: boolean | null
   ) {
     const actor = actorOf(session);
 
     await this.preferences.set(userId, channel, {
-      origin: 'manual',
+      origin: userChoice ? 'userChoice' : 'manual',
       reason,
       changedByUserId: actor.userId,
       changedByApiTokenId: actor.apiTokenId,
@@ -205,7 +211,7 @@ export class DeliveryModeResolver {
 
   @Permissions(CanManageUserDeliveryMode)
   @Mutation(() => DeliveryModeBulkResult, {
-    description: `Switch everyone in an audience; letters skip people without a usable address`,
+    description: `Switch everyone in an audience; people who asked for another channel themselves are skipped, and letters skip people without a usable address`,
   })
   setDeliveryModeForAudience(
     @CurrentUser() session: AuthSession,
@@ -217,13 +223,15 @@ export class DeliveryModeResolver {
 
   @Permissions(CanManageUserDeliveryMode)
   @Mutation(() => DeliverySuggestionRecomputeResult, {
-    description: `Rebuild the suggestions now instead of waiting for the night`,
+    description: `Rebuild the suggestions now instead of waiting for the night. While no letter integration is set up (letterChannelAvailable is false), nothing is computed: skipped is true and the counts are 0.`,
   })
   async recomputeDeliverySuggestions(): Promise<DeliverySuggestionRecomputeResult> {
     const result = await this.suggestions.recomputeAll();
 
-    return 'skipped' in result ?
-        { toLetter: 0, toMail: 0, removed: 0 }
-      : result;
+    if ('skipped' in result) {
+      return { toLetter: 0, toMail: 0, removed: 0, skipped: true };
+    }
+
+    return { ...result, skipped: false };
   }
 }

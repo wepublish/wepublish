@@ -27,6 +27,7 @@ const make = ({
       findFirst: vi.fn(async ({ where }: { where: { issueDate: object } }) =>
         'lte' in where.issueDate ? current : upcoming
       ),
+      findMany: vi.fn(async () => [current, upcoming].filter(Boolean)),
     },
     setting: {
       findUnique: vi.fn(async ({ where }: { where: { name: string } }) =>
@@ -46,6 +47,30 @@ const make = ({
 };
 
 describe('PrintIssueStartService', () => {
+  it('lists every issue in ship order, as the medium writes them', async () => {
+    const { service, prisma } = make();
+
+    expect(await service.issues()).toEqual([
+      {
+        id: 'issue-117',
+        label: '#117',
+        title: 'Fankurve',
+        issueDate: '2026-11-13',
+      },
+      {
+        id: 'issue-118',
+        label: '#118',
+        title: null,
+        issueDate: '2026-12-11',
+      },
+    ]);
+    expect(prisma.printIssue.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        orderBy: [{ issueDate: 'asc' }, { number: 'asc' }],
+      })
+    );
+  });
+
   it('names the issue shipped last and the next one, as the medium writes them', async () => {
     const { service, prisma } = make();
 

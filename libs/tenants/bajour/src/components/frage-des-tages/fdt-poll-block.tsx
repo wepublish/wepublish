@@ -8,8 +8,11 @@ import {
   CommentSort,
   SortOrder,
 } from '@wepublish/website/api';
-import { BuilderPollBlockProps } from '@wepublish/website/builder';
-import { useRouter } from 'next/router';
+import {
+  BuilderPollBlockProps,
+  BuilderRouterContext,
+} from '@wepublish/website/builder';
+import { useContext } from 'react';
 
 import { CommentListContainer } from '../website-builder-overwrites/blocks/comment-list-container/comment-list-container-fdt';
 import { PollBlock } from '../website-builder-overwrites/blocks/poll-block/poll-block';
@@ -116,7 +119,7 @@ const PollBlockStyled = styled(PollBlock)`
 export const FdtPollBlock = ({ poll }: BuilderPollBlockProps) => {
   const {
     query: { slug },
-  } = useRouter();
+  } = useContext(BuilderRouterContext);
 
   const { data: articleData } = useQuery(ArticleDocument, {
     fetchPolicy: 'cache-only',

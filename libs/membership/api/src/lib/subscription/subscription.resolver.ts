@@ -97,7 +97,7 @@ export class PublicSubscriptionResolver {
 
   @Permissions(CanGetSubscriptions, CanGetUsers)
   @Query(() => String, {
-    description: `Returns a paginated list of subscriptions based on the filters given.`,
+    description: `Returns all subscriptions that match the filters as one CSV text, not in pages.`,
   })
   async subscriptionsAsCsv(@Args() input: SubscriptionsCSVArgs) {
     return this.service.getSubscriptionsAsCSV(input);
@@ -129,7 +129,7 @@ export class PublicSubscriptionResolver {
 
   @Permissions(CanCreateSubscription)
   @Mutation(returns => PublicSubscription, {
-    description: `Cancels a subscription.`,
+    description: `Cancels a subscription: it ends when the paid time runs out, or now if nothing is paid. Its open invoices are cancelled, and the reader gets the cancellation mail unless skipMail is true. To undo it use reactivateSubscription.`,
   })
   public cancelSubscription(@Args() input: CancelPublicSubscriptionInput) {
     return this.service.cancelSubscription(input);
@@ -153,7 +153,7 @@ export class PublicSubscriptionResolver {
 
   @Permissions(CanCreateSubscription)
   @Mutation(returns => PublicSubscription, {
-    description: `Renews a subscription.`,
+    description: `Creates the next invoice of a subscription. Nothing is paid by it: paidUntil stays as it is until the invoice is paid. Not possible while another invoice is open.`,
   })
   public renewSubscription(@Args('id') id: string) {
     return this.service.renewSubscription(id);

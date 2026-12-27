@@ -1,8 +1,7 @@
 import { useQuery } from '@apollo/client/react';
 import {
+  LoginCodeEnabledDocument,
   SessionInfoDocument,
-  SettingListDocument,
-  SettingName,
 } from '@wepublish/website/api';
 import { useUser } from './session.context';
 
@@ -18,14 +17,11 @@ export const useAccountSetupPending = (): boolean => {
     skip: !hasUser,
     fetchPolicy: 'cache-first',
   });
-  const { data: settingsData } = useQuery(SettingListDocument, {
+  const { data: loginCodeData } = useQuery(LoginCodeEnabledDocument, {
     skip: !hasUser,
   });
 
-  const loginCodeEnabled =
-    settingsData?.settings.find(
-      setting => setting.name === SettingName.LoginCodeEnabled
-    )?.value === true;
+  const loginCodeEnabled = loginCodeData?.loginCodeEnabled === true;
 
   return hasUser && loginCodeEnabled && !!sessionData?.sessionInfo.restricted;
 };

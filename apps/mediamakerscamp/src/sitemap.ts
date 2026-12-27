@@ -5,4 +5,5 @@ export const sitemapConfig: SitemapSiteConfig = {
   description:
     'Das Media Makers Camp ist eine viertägige Campaigning-Werkstatt am Bielersee für Medienschaffende, die sich mit gemeinwohlorientierten Erlösmodellen beschäftigen.',
   pageUrls: ['/author', '/event', '/login', '/signup', '/mitmachen'],
+  sitemapPath: '/sitemap',
 };

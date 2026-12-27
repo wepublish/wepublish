@@ -3,5 +3,5 @@ User-agent: *
 Allow: /
 
 
-Sitemap: https://bajour.ch/api/sitemap
+Sitemap: https://bajour.ch/sitemap.xml
 Sitemap: https://bajour.ch/sitemap-full-2025-02-26.xml

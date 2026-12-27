@@ -2,7 +2,7 @@ import { Module } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { NodeAdapter } from '@nestjs/platform-node';
 import { OnGatewayConnection, WebSocketGateway } from '@nestjs/websockets';
-import { CloseCode } from '@wepublish/collaboration/api';
+import { CloseCode, COLLAB_PROTOCOL } from '@wepublish/collaboration/api';
 import { IncomingMessage } from 'http';
 import { AddressInfo } from 'net';
 import { bootstrap, configureApp } from './bootstrap';
@@ -60,7 +60,7 @@ describe('bootstrap', () => {
       const { port } = app.getHttpServer().address() as AddressInfo;
       const socket = new WebSocket(
         `ws://127.0.0.1:${port}/local/v1/collab?room=tag:abc`,
-        ['wepublish-collab', 'token']
+        [COLLAB_PROTOCOL, 'token']
       );
       const code = await new Promise<number>((resolve, reject) => {
         socket.onclose = event => resolve(event.code);

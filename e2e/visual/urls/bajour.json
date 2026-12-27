@@ -1,0 +1,180 @@
+{
+  "app": "bajour",
+  "source": "https://bajour.ch",
+  "discoveredAt": "2026-12-13T03:05:33.652Z",
+  "mask": [
+    "img[srcset*=\"DYPpLCYsyfXLjfN\"]",
+    "img[srcset*=\"73537eb5-9c5b-45a9-a85f-c0780a38ae32\"]",
+    "img[srcset*=\"31120899-2d60-46a6-9e30-2fe8d765f818\"]",
+    "img[srcset*=\"de0594e3-3ca9-4d25-8b0b-1efa1afbb61d\"]",
+    ":has(> .MuiChip-root[href*=\"/a/tag/\"])",
+    "#cf-turnstile"
+  ],
+  "waitMs": 8000,
+  "pages": [
+    {
+      "path": "/",
+      "kind": "home"
+    },
+    {
+      "path": "/mitmachen",
+      "kind": "nav"
+    },
+    {
+      "path": "/search",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/tag/frage-des-tages",
+      "kind": "nav"
+    },
+    {
+      "path": "/tag/Kultur",
+      "kind": "nav"
+    },
+    {
+      "path": "/tag/Politik",
+      "kind": "nav"
+    },
+    {
+      "path": "/tag/Wirtschaft",
+      "kind": "nav"
+    },
+    {
+      "path": "/tag/Bullwinkels%20Blickwinkel",
+      "kind": "nav"
+    },
+    {
+      "path": "/kooperation",
+      "kind": "nav"
+    },
+    {
+      "path": "/about",
+      "kind": "nav"
+    },
+    {
+      "path": "/impressum",
+      "kind": "nav"
+    },
+    {
+      "path": "/datenschutzerklaerung",
+      "kind": "nav"
+    },
+    {
+      "path": "/ki-richtlinien",
+      "kind": "nav"
+    },
+    {
+      "path": "/agb",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/spieleladen-hidden-gem-soll-brettspiel-cafe-werden",
+      "kind": "article"
+    },
+    {
+      "path": "/a/basta-gibt-ihre-nationalratskandidatinnen-bekannt",
+      "kind": "article"
+    },
+    {
+      "path": "/a/vier-clubs-treiben-eigene-ballsportarena-voran",
+      "kind": "article"
+    },
+    {
+      "path": "/a/klybeck-basel-abriss-von-drei-gebaeuden-steht-bevor",
+      "kind": "article"
+    },
+    {
+      "path": "/a/jugenddemo-wasserwerfer-kauf-lohnt-sich-fuer-basel-nicht",
+      "kind": "article"
+    },
+    {
+      "path": "/a/wenn-die-angst-im-leistungssport-groesser-wiegt-als-das-ziel",
+      "kind": "article"
+    },
+    {
+      "path": "/a/das-chrueterhuesli-bangt-nach-130-jahren-um-seine-zukunft",
+      "kind": "article"
+    },
+    {
+      "path": "/a/braucht-basel-einen-eigenen-wasserwerfer",
+      "kind": "article"
+    },
+    {
+      "path": "/a/sexismus-an-der-fasnacht-wer-uebernimmt-die-verantwortung",
+      "kind": "article"
+    },
+    {
+      "path": "/a/elisabeth-schneider-schneiter-das-paket-darf-nicht-durch-parteipolitik-belastet-werden",
+      "kind": "article"
+    },
+    {
+      "path": "/mitmachen?memberPlanBySlug=bajour-member&additionalMemberPlans=upsell",
+      "kind": "nav"
+    },
+    {
+      "path": "/a",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/tag/Kurz-News",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/id/01a26505-af4f-7e72-9196-0a2656033f7a",
+      "kind": "nav"
+    },
+    {
+      "path": "/id/qCQaMw8koQ",
+      "kind": "nav"
+    },
+    {
+      "path": "/author",
+      "kind": "nav"
+    },
+    {
+      "path": "/author/giacumin-cattelan",
+      "kind": "nav"
+    },
+    {
+      "path": "/event",
+      "kind": "nav"
+    },
+    {
+      "path": "/event/10236e6a-a003-4260-94c1-858390554b54",
+      "kind": "nav"
+    },
+    {
+      "path": "/search?q=Basel",
+      "kind": "nav"
+    },
+    {
+      "path": "/login",
+      "kind": "nav"
+    },
+    {
+      "path": "/profile",
+      "kind": "nav"
+    },
+    {
+      "path": "/signup",
+      "kind": "nav"
+    },
+    {
+      "path": "/profile/subscription/deactivated",
+      "kind": "nav"
+    },
+    {
+      "path": "/confirm-email",
+      "kind": "nav"
+    },
+    {
+      "path": "/profile/gift-codes",
+      "kind": "nav"
+    },
+    {
+      "path": "/this-page-does-not-exist",
+      "kind": "nav"
+    }
+  ]
+}

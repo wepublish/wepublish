@@ -101,7 +101,9 @@ let failed = false;
 
 for (const { label, old: oldPath, now: nowPath } of PAIRS) {
   const before = fromGit(oldPath);
-  const after = fromDisk(nowPath);
+  // A tenant with Next i18n keeps its pages below the locale (wepublish-site).
+  const after =
+    fromDisk(nowPath) ?? fromDisk(nowPath.replace('/routes/', '/routes/$locale/'));
 
   if (!before) {
     console.log(`· ${label}: no ${oldPath} at ${base}, skipped`);

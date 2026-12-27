@@ -174,6 +174,15 @@ describe('Tag', () => {
     expect(canonicalLinks()).toContain('/a/tag/klima');
   });
 
+  // next/head kept only the last tag per key; React 19 hoists every <link>, and two canonicals cancel out.
+  it('renders a single canonical link when paginated', () => {
+    renderTag({
+      articles: articlesResult([articleTitled('First article')], 11),
+    });
+
+    expect(canonicalLinks()).toEqual(['/a/tag/klima']);
+  });
+
   it('shows no pagination when all articles fit on one page', () => {
     renderTag({
       articles: articlesResult([articleTitled('First article')], 5),

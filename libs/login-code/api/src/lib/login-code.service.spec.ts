@@ -1,4 +1,5 @@
 import { SecretCrypto, SettingName } from '@wepublish/settings/api';
+import { renderQrSvg } from '@wepublish/utils/api';
 import { addDays } from 'date-fns';
 import { LoginCodeService } from './login-code.service';
 import {
@@ -64,11 +65,21 @@ const createPrismaMock = ({
   },
 });
 
-const createService = (prisma = createPrismaMock()) => ({
+/** What We.Publish One switched on for the medium. */
+const featuresMock = (loginCode = true) => ({
+  isEnabled: vi.fn(async (key: string) => key === 'login-code' && loginCode),
+});
+
+const createService = (
+  prisma = createPrismaMock(),
+  features = featuresMock()
+) => ({
   prisma,
-  service: new LoginCodeService(prisma as never, {
-    websiteURL: 'https://example.com',
-  }),
+  service: new LoginCodeService(
+    prisma as never,
+    { websiteURL: 'https://example.com' },
+    features as never
+  ),
 });
 
 const activeRecord = (overrides: Record<string, unknown> = {}) => ({
@@ -117,10 +128,41 @@ describe('LoginCodeService', () => {
     const second = await service.purlFor('user-1', 'letter');
 
     expect(first.purlCode).toBe('ABCDE-FGHJK');
-    expect(second.purl).toBe(first.purl);
-    expect(first.purl).toBe('https://example.com/code/ABCDE-FGHJK');
-    expect(first.purlQr).toMatch(/^<svg/);
+    expect(second).toEqual(first);
+    expect(first.purlQr).toBe(
+      renderQrSvg('https://example.com/code/ABCDE-FGHJK')
+    );
+    expect(first).not.toHaveProperty('purl');
     expect(prisma.userLoginCode.create).not.toHaveBeenCalled();
+  });
+
+  // A preview and a test mail show where the link will lead, without a code
+  // existing that nobody received.
+  it("shows a sample code in a preview, its QR code leading to the medium's own website, issuing no code", async () => {
+    const prisma = createPrismaMock();
+    const service = new LoginCodeService(
+      prisma as never,
+      { websiteURL: 'https://zwoelf.example/' },
+      featuresMock() as never
+    );
+
+    const sample = await service.samplePurl();
+
+    expect(sample).toEqual({
+      purlCode: 'ABCDE-FGHJK',
+      purlQr: renderQrSvg('https://zwoelf.example/code/ABCDE-FGHJK'),
+    });
+    expect(prisma.userLoginCode.findFirst).not.toHaveBeenCalled();
+    expect(prisma.userLoginCode.create).not.toHaveBeenCalled();
+  });
+
+  it('hands an editor the new code to pass on, and no link to log in with', async () => {
+    const { service } = createService();
+
+    const issued = await service.reissue('user-1', 'editor:admin');
+
+    expect(issued.code).toMatch(/^[0-9A-Z]{5}-[0-9A-Z]{5}$/);
+    expect(Object.keys(issued).sort()).toEqual(['code', 'status']);
   });
 
   it('verifies a typed code without consuming a use', async () => {
@@ -190,7 +232,6 @@ describe('LoginCodeService', () => {
         const { service } = createService(prisma);
 
         expect(await service.purlFor('user-1', 'mail')).toEqual({
-          purl: '',
           purlCode: '',
           purlQr: '',
         });
@@ -207,7 +248,6 @@ describe('LoginCodeService', () => {
         LoginCodeNotAllowedError
       );
       expect(await service.purlFor('user-1', 'letter')).toEqual({
-        purl: '',
         purlCode: '',
         purlQr: '',
       });
@@ -290,7 +330,6 @@ describe('LoginCodeService', () => {
       const { service } = createService(prisma);
 
       expect(await service.purlFor('user-1', 'letter')).toEqual({
-        purl: '',
         purlCode: '',
         purlQr: '',
       });
@@ -298,9 +337,62 @@ describe('LoginCodeService', () => {
       expect(prisma.userLoginCode.create).not.toHaveBeenCalled();
     });
 
+    it('shows no sample code in a preview either, as the mail will carry none', async () => {
+      const { service } = createService(createPrismaMock({ enabled: false }));
+
+      expect(await service.samplePurl()).toEqual({
+        purlCode: '',
+        purlQr: '',
+      });
+    });
+
     it('lets no editor issue a new code', async () => {
       const prisma = createPrismaMock({ enabled: false });
       const { service } = createService(prisma);
+
+      await expect(
+        service.reissue('user-1', 'editor:admin')
+      ).rejects.toBeInstanceOf(LoginCodeDisabledError);
+      expect(prisma.userLoginCode.create).not.toHaveBeenCalled();
+    });
+  });
+
+  // The medium's own setting only counts once One gave it the feature: only
+  // a website with the `/code/…` page can answer the QR code of a letter.
+  describe('while One has not switched the feature on for the medium', () => {
+    const withoutFeature = () => {
+      const prisma = createPrismaMock({ enabled: true });
+      prisma.userLoginCode.findUnique.mockResolvedValue(
+        activeRecord() as never
+      );
+
+      return createService(prisma, featuresMock(false));
+    };
+
+    it('is off, whatever the setting says', async () => {
+      expect(await withoutFeature().service.isEnabled()).toBe(false);
+      expect(await createService().service.isEnabled()).toBe(true);
+    });
+
+    it('rejects even a valid code', async () => {
+      await expect(
+        withoutFeature().service.verify(CODE)
+      ).rejects.toBeInstanceOf(LoginCodeDisabledError);
+    });
+
+    it('puts no login code into mails, letters and previews, and issues none', async () => {
+      const { prisma, service } = withoutFeature();
+
+      expect(await service.purlFor('user-1', 'letter')).toEqual({
+        purlCode: '',
+        purlQr: '',
+      });
+      expect(await service.samplePurl()).toEqual({ purlCode: '', purlQr: '' });
+      expect(prisma.userLoginCode.create).not.toHaveBeenCalled();
+    });
+
+    it('lets no editor issue a new code', async () => {
+      const { prisma, service } = withoutFeature();
 
       await expect(
         service.reissue('user-1', 'editor:admin')

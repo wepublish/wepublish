@@ -6,11 +6,14 @@ import {
   getMonthlyEquivalentRange,
   SubscribeButton,
 } from '@wepublish/membership/website';
+import {
+  useQueryParams,
+  useReplaceSearch,
+} from '@wepublish/utils/website/tanstack';
 import { SubscriptionsDocument } from '@wepublish/website/api';
 import { BuilderSubscribeBlockProps } from '@wepublish/website/builder';
-import { useRouter } from 'next/router';
 import { ascend, descend, prop, sortWith } from 'ramda';
-import { useContext, useMemo } from 'react';
+import { useContext, useEffect, useMemo } from 'react';
 
 import {
   isMemberplanUpgradeableTo,
@@ -26,7 +29,8 @@ const StyledSubscribeBlock = styled(SubscribeBlock)`
 
 export const HauptstadtSubscribe = (props: BuilderSubscribeBlockProps) => {
   const { hasUser } = useUser();
-  const router = useRouter();
+  const { upgradeSubscriptionId } = useQueryParams();
+  const replaceSearch = useReplaceSearch();
   const forceUpgrade = useContext(ForceUpgradeContext);
 
   const { data } = useQuery(SubscriptionsDocument, {
@@ -66,17 +70,19 @@ export const HauptstadtSubscribe = (props: BuilderSubscribeBlockProps) => {
     [filteredSubscriptions]
   );
 
-  const canUpgrade = !!upgradeableTo.length && cheapestSubscription;
+  const forcedUpgradeId =
+    upgradeableTo.length && !upgradeSubscriptionId && forceUpgrade ?
+      cheapestSubscription?.id
+    : undefined;
 
-  if (canUpgrade && !router.query.upgradeSubscriptionId && forceUpgrade) {
-    router.replace({
-      query: {
-        ...router.query,
-        upgradeSubscriptionId: encodeURIComponent(cheapestSubscription.id),
-      },
-      pathname: router.pathname,
-    });
-  }
+  useEffect(() => {
+    if (forcedUpgradeId) {
+      replaceSearch(previous => ({
+        ...previous,
+        upgradeSubscriptionId: encodeURIComponent(forcedUpgradeId),
+      }));
+    }
+  }, [forcedUpgradeId, replaceSearch]);
 
   return <StyledSubscribeBlock {...props} />;
 };

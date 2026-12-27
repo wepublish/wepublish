@@ -15,6 +15,7 @@ import {
   CreateArticleInput,
   PaginatedArticleRevisions,
   PaginatedArticles,
+  PatchArticleInput,
   SitemapArticle,
   SitemapArticleListArgs,
   UpdateArticleInput,
@@ -161,13 +162,24 @@ export class ArticleResolver {
 
   @Permissions(CanCreateArticle)
   @Mutation(() => Article, {
-    description: `Updates an article.`,
+    description: `Replaces the whole content with a new draft: a title, lead, image or other text that is left out is emptied. slug, tagIds, hidden, shared, paywallId, disableComments and likes are not part of the draft: they change the live article at once. To change single values use patchArticle.`,
   })
   public updateArticle(
     @Args() input: UpdateArticleInput,
     @CurrentUser() session: AuthSession | undefined
   ) {
     return this.articleService.updateArticle(input, actorUserIdOf(session));
+  }
+
+  @Permissions(CanCreateArticle)
+  @Mutation(() => Article, {
+    description: `Saves a new draft that changes only the arguments given; everything left out stays as in the newest revision. A list that is given replaces the whole list. Does not publish. slug, tagIds, hidden, shared, paywallId, disableComments and likes are not part of the draft: they change the live article at once.`,
+  })
+  public patchArticle(
+    @Args() input: PatchArticleInput,
+    @CurrentUser() session: AuthSession | undefined
+  ) {
+    return this.articleService.patchArticle(input, actorUserIdOf(session));
   }
 
   @Permissions(CanCreateArticle)
@@ -195,7 +207,8 @@ export class ArticleResolver {
   })
   public publishArticle(
     @Args('id') id: string,
-    @Args('publishedAt') publishedAt: Date
+    @Args('publishedAt', { description: 'A time in the future schedules it.' })
+    publishedAt: Date
   ) {
     return this.articleService.publishArticle(id, publishedAt);
   }

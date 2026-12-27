@@ -1,30 +1,49 @@
 import { Logger } from '@nestjs/common';
 import { OnGatewayConnection, WebSocketGateway } from '@nestjs/websockets';
-import { CollabAdmission, CollabAuthService } from './collab-auth.service';
+import {
+  COLLAB_FRAME_BYTES,
+  COLLAB_ONLINE_ROOM,
+  COLLAB_TICKET_EXPIRED,
+} from '@wepublish/permissions';
+import { clientAddress } from '@wepublish/utils/api/client-address';
+import {
+  CollabAdmission,
+  CollabAuthService,
+  CollabDenial,
+} from './collab-auth.service';
 import {
   CollabConnection,
-  CollabLimits,
   CollabRooms,
   CollabSocket,
 } from './collab-rooms.service';
 import { CollabApi } from './collab-api';
-import { RoutedRequest } from './collab-ws-adapter';
-import { CloseCode, COLLAB_PROTOCOL } from './close-codes';
+import { CollabOnline } from './collab-online.service';
+import { CLOSE_GRACE, RoutedRequest } from './collab-ws-adapter';
+import {
+  CloseCode,
+  COLLAB_LEGACY_PROTOCOL,
+  COLLAB_PROTOCOL,
+} from './close-codes';
 import { adjust, count } from './counts';
 
 const OPEN = 1;
-const MAX_TIMEOUT = 2 ** 31 - 1;
 
 export const CollabGatewayLimits = {
-  pendingBytes: 256 * 1024,
-  pendingAdmissions: 100,
+  pendingBytes: 64 * 1024,
+  unadmittedSockets: 100,
   pendingAdmissionsPerTenant: 25,
+  failedAdmissionsPerAddress: 30,
+  trackedAddresses: 10_000,
+  maxPayload: COLLAB_FRAME_BYTES,
 } as const;
 
 export const CollabTimings = {
-  recheck: 60_000,
   ping: 30_000,
+  failureWindow: 60_000,
+  closeGrace: CLOSE_GRACE,
 } as const;
+
+const OTHER_ADDRESSES = '*';
 
 type CollabClient = CollabSocket & {
   readonly readyState: number;
@@ -39,9 +58,12 @@ const toBytes = (data: Buffer | Buffer[]) =>
 
 @WebSocketGateway({
   path: '/:tenant/v1/collab',
-  maxPayload: CollabLimits.documentBytes * 2,
+  maxPayload: CollabGatewayLimits.maxPayload,
+  closeTimeout: CollabTimings.closeGrace,
   handleProtocols: (protocols: Set<string>) =>
-    protocols.has(COLLAB_PROTOCOL) ? COLLAB_PROTOCOL : false,
+    [COLLAB_PROTOCOL, COLLAB_LEGACY_PROTOCOL].find(protocol =>
+      protocols.has(protocol)
+    ) ?? false,
 })
 export class CollabGateway implements OnGatewayConnection {
   private readonly logger = new Logger(CollabGateway.name);
@@ -49,30 +71,77 @@ export class CollabGateway implements OnGatewayConnection {
   constructor(
     private readonly auth: CollabAuthService,
     private readonly rooms: CollabRooms,
+    private readonly online: CollabOnline,
     private readonly api: CollabApi
   ) {}
 
   handleConnection(client: CollabClient, req: RoutedRequest) {
+    if (this.rooms.unadmitted >= CollabGatewayLimits.unadmittedSockets) {
+      return client.terminate();
+    }
+
     const tenant = req.params?.['tenant'] ?? '';
+    const address = this.addressKey(clientAddress(req));
+    let unadmitted = true;
+    this.rooms.unadmitted++;
 
-    if (!this.api.url(tenant)) {
-      return client.close(CloseCode.NotFound);
-    }
-
-    if (
-      this.rooms.admitting >= CollabGatewayLimits.pendingAdmissions ||
-      count(this.rooms.tenantAdmissions, tenant) >=
-        CollabGatewayLimits.pendingAdmissionsPerTenant
-    ) {
-      return client.close(CloseCode.TryAgainLater);
-    }
+    const admitted = () => {
+      if (unadmitted) {
+        unadmitted = false;
+        this.rooms.unadmitted--;
+      }
+    };
 
     const pending: Buffer[] = [];
-    const timers: NodeJS.Timeout[] = [];
     let conn: CollabConnection | undefined;
+    let hub: CollabRooms | CollabOnline = this.rooms;
+    let expiry: NodeJS.Timeout | undefined;
+    let ping: NodeJS.Timeout | undefined;
     let pendingBytes = 0;
     let refused = false;
+    let renewing = false;
     let alive = true;
+
+    const expireAt = (at: Date) => {
+      clearTimeout(expiry);
+      expiry = setTimeout(
+        () => client.close(COLLAB_TICKET_EXPIRED),
+        Math.max(at.getTime() - Date.now(), 0)
+      );
+    };
+
+    const renew = async (ticket: string) => {
+      if (!conn || renewing) {
+        return;
+      }
+
+      renewing = true;
+      const result = await this.auth
+        .verify(tenant, ticket, conn.room, conn.identity.id)
+        .catch((): CollabDenial => ({
+          ok: false,
+          code: CloseCode.InternalError,
+        }))
+        .finally(() => {
+          renewing = false;
+        });
+
+      if (client.readyState !== OPEN) {
+        return;
+      }
+
+      if (result.ok) {
+        return expireAt(result.expiresAt);
+      }
+
+      if (result.code !== CloseCode.InternalError) {
+        client.close(
+          result.code === COLLAB_TICKET_EXPIRED ?
+            COLLAB_TICKET_EXPIRED
+          : CloseCode.Unauthorized
+        );
+      }
+    };
 
     const refuse = (code: number) => {
       refused = true;
@@ -82,7 +151,7 @@ export class CollabGateway implements OnGatewayConnection {
 
     client.on('message', data => {
       if (conn) {
-        return this.rooms.receive(conn, toBytes(data));
+        return hub.receive(conn, toBytes(data));
       }
 
       if (refused) {
@@ -104,15 +173,29 @@ export class CollabGateway implements OnGatewayConnection {
     });
 
     client.on('close', () => {
-      timers.forEach(timer => clearTimeout(timer));
+      admitted();
+      clearTimeout(expiry);
+      clearInterval(ping);
 
       if (conn) {
-        this.rooms.leave(conn);
+        hub.leave(conn);
       }
     });
 
+    if (!this.api.url(tenant)) {
+      return refuse(CloseCode.NotFound);
+    }
+
+    if (
+      count(this.rooms.addressFailures, address) >=
+        CollabGatewayLimits.failedAdmissionsPerAddress ||
+      count(this.rooms.tenantAdmissions, tenant) >=
+        CollabGatewayLimits.pendingAdmissionsPerTenant
+    ) {
+      return refuse(CloseCode.TryAgainLater);
+    }
+
     const start = async () => {
-      this.rooms.admitting++;
       adjust(this.rooms.tenantAdmissions, tenant, 1);
       const admission = await this.auth
         .admit(tenant, req)
@@ -123,9 +206,16 @@ export class CollabGateway implements OnGatewayConnection {
           return { ok: false, code: CloseCode.InternalError };
         })
         .finally(() => {
-          this.rooms.admitting--;
           adjust(this.rooms.tenantAdmissions, tenant, -1);
         });
+
+      if (
+        !admission.ok &&
+        admission.code !== CloseCode.InternalError &&
+        admission.code !== COLLAB_TICKET_EXPIRED
+      ) {
+        adjust(this.rooms.addressFailures, address, 1);
+      }
 
       if (client.readyState !== OPEN || refused) {
         return;
@@ -135,56 +225,54 @@ export class CollabGateway implements OnGatewayConnection {
         return refuse(admission.code);
       }
 
-      const { room, resource, token, identity, expiresAt } = admission;
-      const joining = { socket: client, tenant, room, identity };
-      const code = this.rooms.join(joining);
+      const { room, identity, expiresAt } = admission;
+
+      const joining: CollabConnection = {
+        socket: client,
+        tenant,
+        room,
+        identity,
+        renew: ticket => void renew(ticket),
+      };
+      hub = room === COLLAB_ONLINE_ROOM ? this.online : this.rooms;
+      const code = hub.join(joining);
 
       if (code !== undefined) {
         return refuse(code);
       }
 
       conn = joining;
-      pending.splice(0).forEach(data => this.rooms.receive(joining, data));
+      admitted();
+      expireAt(expiresAt);
+      pending.splice(0).forEach(data => hub.receive(joining, data));
 
-      const remaining = expiresAt ? expiresAt.getTime() - Date.now() : null;
+      ping = setInterval(() => {
+        if (!alive) {
+          return client.terminate();
+        }
 
-      if (remaining !== null && remaining <= MAX_TIMEOUT) {
-        timers.push(
-          setTimeout(
-            () => client.close(CloseCode.Unauthorized),
-            Math.max(remaining, 0)
-          )
-        );
-      }
-
-      timers.push(
-        setInterval(async () => {
-          const result = await this.auth
-            .authorize(tenant, token, resource)
-            .catch(() => ({
-              ok: false as const,
-              code: CloseCode.InternalError,
-            }));
-
-          if (
-            !result.ok &&
-            result.code !== CloseCode.InternalError &&
-            result.code !== CloseCode.NotFound
-          ) {
-            client.close(result.code);
-          }
-        }, CollabTimings.recheck),
-        setInterval(() => {
-          if (!alive) {
-            return client.terminate();
-          }
-
-          alive = false;
-          client.ping();
-        }, CollabTimings.ping)
-      );
+        alive = false;
+        client.ping();
+      }, CollabTimings.ping);
     };
 
     void start();
+  }
+
+  private addressKey(address: string) {
+    const now = Date.now();
+    const failures = this.rooms.addressFailures;
+
+    if (now - this.rooms.addressFailuresSince >= CollabTimings.failureWindow) {
+      failures.clear();
+      this.rooms.addressFailuresSince = now;
+    }
+
+    return (
+        failures.has(address) ||
+          failures.size < CollabGatewayLimits.trackedAddresses
+      ) ?
+        address
+      : OTHER_ADDRESSES;
   }
 }

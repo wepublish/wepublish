@@ -1,0 +1,5 @@
+CreateCrowdfundingInput.additionalRevenue names revenue
+Crowdfunding.additionalRevenue names revenue
+RevenueSummary.byMemberPlan names revenue
+RevenueSummary.byMonth names revenue
+UpdateCrowdfundingInput.additionalRevenue names revenue

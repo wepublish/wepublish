@@ -1,4 +1,9 @@
-import { enrichTemplateData, renderTemplate } from '@wepublish/template/api';
+import {
+  enrichTemplateData,
+  renderTemplate,
+  withHtmlLineBreaks,
+  withoutLineBreaks,
+} from '@wepublish/template/api';
 
 export * from '@wepublish/template/api';
 
@@ -26,8 +31,11 @@ export function composeMail(
   const enriched = enrichTemplateData(data);
 
   return {
-    subject: renderTemplate(template.subject, enriched),
-    messageHtml: renderTemplate(template.htmlContent, enriched),
+    subject: renderTemplate(template.subject, withoutLineBreaks(enriched)),
+    messageHtml: renderTemplate(
+      template.htmlContent,
+      withHtmlLineBreaks(enriched)
+    ),
     message:
       template.textContent ?
         renderTemplate(template.textContent, enriched)

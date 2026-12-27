@@ -2,6 +2,7 @@ import { getArticleSEO } from '@wepublish/article/website';
 import { getEventSEO } from '@wepublish/event/website';
 import { getPageSEO } from '@wepublish/page/website';
 import { getTagSEO } from '@wepublish/tag/website';
+import { serializeJsonLd } from '@wepublish/utils';
 import {
   ArticleDocument,
   ArticleQuery,
@@ -45,12 +46,6 @@ const jsonLdHead = (schema: object | undefined) => ({
       [{ type: 'application/ld+json', children: serializeJsonLd(schema) }]
     : [],
 });
-
-const serializeJsonLd = (schema: object) =>
-  JSON.stringify(schema).replace(
-    /[<>&\u2028\u2029]/g,
-    char => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`
-  );
 
 export const articleJsonLd = (
   { apolloClient }: ApolloRouterContext,

@@ -178,11 +178,11 @@ export const WebsiteSettingsList = () => {
         disabledIntegrations: [],
         enabledIntegrations: [],
         colors: [
-          theme.palette?.primary.main,
-          theme.palette?.secondary.main,
-          theme.palette?.accent.main,
-          theme.palette?.background.default,
-          theme.palette?.text.primary,
+          theme.palette?.primary?.main,
+          theme.palette?.secondary?.main,
+          theme.palette?.accent?.main,
+          theme.palette?.background?.default,
+          theme.palette?.text?.primary,
         ],
       },
     ];

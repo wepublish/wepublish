@@ -1,5 +1,14 @@
-import { ApolloClient, InMemoryCache } from '@apollo/client';
-import { deleteCookie } from '@tanstack/react-start/server';
+import {
+  ApolloClient,
+  CombinedGraphQLErrors,
+  InMemoryCache,
+} from '@apollo/client';
+import { isRedirect } from '@tanstack/react-router';
+import {
+  deleteCookie,
+  setCookie,
+  setResponseHeader,
+} from '@tanstack/react-start/server';
 import { AuthTokenStorageKey } from '@wepublish/authentication/website';
 import { mockSensitiveDataUser } from '@wepublish/mocks/website';
 import {
@@ -7,7 +16,13 @@ import {
   MeDocument,
 } from '@wepublish/website/api';
 
-import { getPublicEnv, withAcceptedSession } from './ssr';
+import { PAGE_CACHE_REVALIDATE } from './content-cache-control';
+import {
+  getPublicEnv,
+  handleJwtLogin,
+  runContentQueries,
+  withAcceptedSession,
+} from './ssr';
 
 vi.mock('@tanstack/react-start/server', () => ({
   deleteCookie: vi.fn(),
@@ -94,5 +109,129 @@ describe('withAcceptedSession', () => {
   it('passes on no session', () => {
     expect(withAcceptedSession(clientWithMe(null), null)).toBeNull();
     expect(deleteCookie).not.toHaveBeenCalled();
+  });
+});
+
+describe('runContentQueries', () => {
+  beforeEach(() => {
+    vi.mocked(setResponseHeader).mockClear();
+  });
+
+  // The tag loader answers `null` for a tag the api does not know. Next sent
+  // `notFound: true` with `revalidate: 1` for it; the window a missing page
+  // gets (the editor preview case) must not apply to a real 404.
+  it('never stores a page whose loader found nothing', async () => {
+    await runContentQueries(async () => null);
+
+    expect(setResponseHeader).toHaveBeenCalledWith(
+      'cache-control',
+      'private, no-store, max-age=0'
+    );
+    expect(setResponseHeader).toHaveBeenCalledWith(PAGE_CACHE_REVALIDATE, '1');
+  });
+
+  it('gives a page the api returned its window', async () => {
+    await runContentQueries(async () => ({ data: { page: { id: 'p1' } } }));
+
+    expect(setResponseHeader).toHaveBeenCalledWith(
+      'cache-control',
+      'public, max-age=59, s-maxage=59, stale-if-error=86400'
+    );
+  });
+});
+
+describe('handleJwtLogin', () => {
+  const answering = (result: object) =>
+    ({ mutate: vi.fn().mockResolvedValue(result) }) as unknown as ApolloClient;
+
+  const thrownBy = async (promise: Promise<unknown>) => {
+    try {
+      await promise;
+    } catch (error) {
+      return error;
+    }
+
+    return undefined;
+  };
+
+  beforeEach(() => {
+    vi.mocked(setCookie).mockClear();
+  });
+
+  it('does nothing without a token', async () => {
+    const client = answering({});
+
+    expect(await handleJwtLogin(client, undefined)).toBeNull();
+    expect(client.mutate).not.toHaveBeenCalled();
+  });
+
+  it('signs the reader in with a valid token', async () => {
+    const session = await handleJwtLogin(
+      answering({
+        data: {
+          createSessionWithJWT: {
+            token: 'session-token',
+            expiresAt: '2030-01-01T00:00:00.000Z',
+            createdAt: '2026-01-01T00:00:00.000Z',
+          },
+        },
+      }),
+      'jwt'
+    );
+
+    expect(session?.token).toBe('session-token');
+    expect(setCookie).toHaveBeenCalledWith(
+      AuthTokenStorageKey,
+      expect.stringContaining('session-token'),
+      expect.objectContaining({ path: '/' })
+    );
+  });
+
+  // What Next's handleJwtLogin answered: a 302 to the login form, which says why.
+  it('sends a reader with an expired or invalid token to the login', async () => {
+    const thrown = await thrownBy(
+      handleJwtLogin(
+        answering({
+          error: new CombinedGraphQLErrors({
+            errors: [{ message: 'Invalid JWT' }],
+          }),
+        }),
+        'invalid'
+      )
+    );
+
+    expect(isRedirect(thrown)).toBe(true);
+    expect(thrown).toMatchObject({
+      options: {
+        href: '/login?error=Dieser%20Link%20ist%20nicht%20mehr%20g%C3%BCltig.%20Bitte%20hier%20einen%20neuen%20Link%20anfordern%20oder%20mit%20Benutzernamen%20und%20Passwort%20anmelden.',
+        statusCode: 302,
+      },
+    });
+    // Next's redirect carried no-store; the app middleware leaves a redirect's cache-control alone.
+    expect((thrown as Response).headers.get('cache-control')).toBe('no-store');
+    expect(setCookie).not.toHaveBeenCalled();
+  });
+
+  it('sends the reader to the login when the api cannot be reached', async () => {
+    const client = {
+      mutate: vi.fn().mockRejectedValue(new Error('ECONNREFUSED')),
+    } as unknown as ApolloClient;
+
+    expect(isRedirect(await thrownBy(handleJwtLogin(client, 'jwt')))).toBe(
+      true
+    );
+  });
+
+  it('leaves a TOTP-protected account to the client-side prompt', async () => {
+    const session = await handleJwtLogin(
+      answering({
+        error: new CombinedGraphQLErrors({
+          errors: [{ message: 'TOTP_REQUIRED' }],
+        }),
+      }),
+      'jwt'
+    );
+
+    expect(session).toBeNull();
   });
 });

@@ -18,6 +18,8 @@ const validateSchema = (doc: JSONContent, extensions: Extensions): boolean => {
 
 export const GraphQLRichText = new GraphQLScalarType({
   name: 'RichText',
+  description:
+    'A Tiptap (ProseMirror) JSON document, not HTML or Markdown, e.g. {"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Hello"}]}]}',
   serialize(value) {
     return value;
   },

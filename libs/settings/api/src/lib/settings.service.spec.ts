@@ -85,6 +85,21 @@ describe('SettingsService', () => {
     await expect(service.settingsList()).resolves.toEqual([known]);
   });
 
+  test.each(['ALLOW_GUEST_COMMENTING', 'allowGuestCommenting'])(
+    'finds a setting by its name: %s',
+    async name => {
+      const findMany = vi
+        .spyOn(prisma.setting, 'findMany')
+        .mockResolvedValue([]);
+
+      await service.settingsList({ name });
+
+      expect(findMany.mock.calls[0][0]?.where).toEqual({
+        name: 'allowGuestCommenting',
+      });
+    }
+  );
+
   test('no longer lists the retired choice of what feeds carry', async () => {
     vi.spyOn(prisma.setting, 'findMany').mockResolvedValue([
       {

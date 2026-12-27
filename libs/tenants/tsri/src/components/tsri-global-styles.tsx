@@ -1,5 +1,7 @@
 import { css, GlobalStyles, Theme } from '@mui/material';
 
+import { TsriFontFaces } from '../tsri-font-faces';
+
 const globalCSS = (theme: Theme) => css`
   :root {
     --sizing-factor: 1;
@@ -13,4 +15,9 @@ const globalCSS = (theme: Theme) => css`
   }
 `;
 
-export const TsriGlobalStyles = () => <GlobalStyles styles={globalCSS} />;
+export const TsriGlobalStyles = () => (
+  <>
+    <TsriFontFaces />
+    <GlobalStyles styles={globalCSS} />
+  </>
+);

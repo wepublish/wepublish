@@ -12,3 +12,5 @@ export * from './lib/progress/progress.model';
 export * from './lib/progress/progress.service';
 export * from './lib/print-issue-start.service';
 export * from './lib/print-issue-start.resolver';
+export * from './lib/first-issue/first-print-issue';
+export * from './lib/first-issue/first-print-issue.resolver';

@@ -3,9 +3,8 @@ import {
   CheckLoginOtpDocument,
   LoginWithCodeDocument,
   LoginWithCredentialsDocument,
+  LoginCodeEnabledDocument,
   LoginWithEmailDocument,
-  SettingListDocument,
-  SettingName,
 } from '@wepublish/website/api';
 import {
   BuilderContainerProps,
@@ -38,11 +37,8 @@ export function LoginFormContainer({
   const [totpRedirectToPassword, setTotpRedirectToPassword] = useState(false);
   const [loginLinkCooldownSeconds, markLoginLinkSent] = useLoginLinkCooldown();
   // Login codes are opt-in per medium; the API refuses them while off.
-  const { data: settingsData } = useQuery(SettingListDocument);
-  const loginCodeEnabled =
-    settingsData?.settings.find(
-      setting => setting.name === SettingName.LoginCodeEnabled
-    )?.value === true;
+  const { data: loginCodeData } = useQuery(LoginCodeEnabledDocument);
+  const loginCodeEnabled = loginCodeData?.loginCodeEnabled === true;
   const [codeChallengeRequired, setCodeChallengeRequired] = useState(false);
   const [loginWithCode, withCode] = useMutation(LoginWithCodeDocument, {
     onCompleted(data) {

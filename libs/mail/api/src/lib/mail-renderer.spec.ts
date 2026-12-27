@@ -245,6 +245,30 @@ describe('deriveComputedFields', () => {
     );
   });
 
+  it("puts the user's address into ready-made lines", () => {
+    const result = deriveComputedFields({
+      user: {
+        firstName: 'Jane',
+        name: 'Doe',
+        address: {
+          streetAddress: 'Musterstrasse',
+          streetAddressNumber: '1',
+          streetAddress2: 'Postfach 12',
+          zipCode: '8000',
+          city: 'Zürich',
+          country: 'CH',
+        },
+      },
+    });
+
+    expect(result.user_address_street).toBe('Musterstrasse 1');
+    expect(result.user_address_pobox).toBe('Postfach 12');
+    expect(result.user_address_zipCity).toBe('8000 Zürich');
+    expect(result.user_address_block).toBe(
+      'Jane Doe\nMusterstrasse 1\nPostfach 12\n8000 Zürich'
+    );
+  });
+
   it('sums invoice line items into a total', () => {
     const result = deriveComputedFields({
       optional: {
@@ -276,6 +300,29 @@ describe('composeMail', () => {
       subject: 'Welcome Jane',
       messageHtml: '<p>Hi Jane</p>',
       message: 'Hi Jane',
+    });
+  });
+
+  it('breaks the lines of the address block as each part needs it', () => {
+    const result = composeMail(
+      {
+        subject: 'An {{user_address_block}}',
+        htmlContent:
+          '<p>{{user_address_block}}</p><p>{{user_address_city}}</p>',
+        textContent: '{{user_address_block}}',
+      },
+      {
+        user: {
+          name: 'Doe',
+          address: { zipCode: '8000', city: 'Zürich' },
+        },
+      }
+    );
+
+    expect(result).toEqual({
+      subject: 'An Doe, 8000 Zürich',
+      messageHtml: '<p>Doe<br>8000 Zürich</p><p>Zürich</p>',
+      message: 'Doe\n8000 Zürich',
     });
   });
 

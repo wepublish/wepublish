@@ -1,0 +1,172 @@
+fragment FullMcpClient on McpClient {
+  id
+  name
+  clientId
+  redirectUri
+  maxAccess
+  enforcePrivacyMode
+  createdAt
+  revokedAt
+  pausedAt
+}
+
+query McpEnabled {
+  mcpEnabled
+}
+
+query McpClients {
+  mcpClients {
+    ...FullMcpClient
+  }
+
+  mcpServerInfo {
+    enabled
+    disabledBy
+    writeEnabled
+    mcpUrl
+    issuer
+    scopes
+  }
+}
+
+mutation CreateMcpClient(
+  $name: String!
+  $redirectUri: String!
+  $maxAccess: McpAccess!
+  $enforcePrivacyMode: Boolean!
+) {
+  createMcpClient(
+    name: $name
+    redirectUri: $redirectUri
+    maxAccess: $maxAccess
+    enforcePrivacyMode: $enforcePrivacyMode
+  ) {
+    clientSecret
+
+    client {
+      ...FullMcpClient
+    }
+  }
+}
+
+mutation UpdateMcpClient($id: String!, $enforcePrivacyMode: Boolean!) {
+  updateMcpClient(id: $id, enforcePrivacyMode: $enforcePrivacyMode) {
+    ...FullMcpClient
+  }
+}
+
+mutation RevokeMcpClient($id: String!) {
+  revokeMcpClient(id: $id) {
+    ...FullMcpClient
+  }
+}
+
+mutation PauseMcpClient($id: String!) {
+  pauseMcpClient(id: $id) {
+    ...FullMcpClient
+  }
+}
+
+mutation ResumeMcpClient($id: String!) {
+  resumeMcpClient(id: $id) {
+    ...FullMcpClient
+  }
+}
+
+mutation PauseAllMcpClients {
+  pauseAllMcpClients
+}
+
+mutation ResumeAllMcpClients {
+  resumeAllMcpClients
+}
+
+fragment McpLoadCountParts on McpLoadCount {
+  calls
+  errors
+  refused
+  durationMs
+}
+
+query McpClientLoad($minutes: Int!) {
+  mcpClientLoad(minutes: $minutes) {
+    running
+    waiting
+    capacity
+    sharedAcrossReplicas
+
+    clients {
+      clientId
+      lastUsedAt
+
+      minutes {
+        start
+        calls
+        errors
+        refused
+      }
+
+      lastHour {
+        ...McpLoadCountParts
+      }
+
+      lastDay {
+        ...McpLoadCountParts
+      }
+    }
+  }
+}
+
+fragment FullMcpConnection on McpConnection {
+  id
+  clientId
+  clientName
+  clientPausedAt
+  access
+  privacyMode
+  userName
+  userEmail
+  createdAt
+  expiresAt
+  lastUsedAt
+}
+
+query McpConnections {
+  mcpConnections {
+    ...FullMcpConnection
+  }
+}
+
+query MyMcpConnections {
+  myMcpConnections {
+    ...FullMcpConnection
+  }
+}
+
+mutation EndMcpConnection($id: String!) {
+  endMcpConnection(id: $id)
+}
+
+query McpAuthorizationRequest($id: String!) {
+  mcpAuthorizationRequest(id: $id) {
+    clientName
+    redirectHost
+    scopes
+    enforcePrivacyMode
+    abortUrl
+  }
+}
+
+mutation ApproveMcpAuthorization(
+  $id: String!
+  $scopes: [String!]!
+  $privacyMode: Boolean!
+) {
+  approveMcpAuthorization(
+    id: $id
+    scopes: $scopes
+    privacyMode: $privacyMode
+  ) {
+    redirectUrl
+  }
+}

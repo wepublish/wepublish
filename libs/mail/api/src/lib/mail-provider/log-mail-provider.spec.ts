@@ -65,6 +65,23 @@ describe('LogMailProvider', () => {
     });
   });
 
+  it('keeps a login token in the subject out of the log', async () => {
+    const provider = await makeProvider();
+    const info = vi
+      .spyOn(provider['log'], 'info')
+      .mockImplementation(() => undefined);
+
+    await provider.sendMail({
+      ...sendProps,
+      subject: 'Login eyJhbGciOi.eyJzdWIiOi.c2lnbmF0dXJl',
+    });
+
+    const [payload, message] = info.mock.calls[0];
+
+    expect(payload).toMatchObject({ subject: 'Login [redacted]' });
+    expect(message).toBe('Mail to user@example.com: Login [redacted]');
+  });
+
   it('names the attachments and their sizes, but not their content', async () => {
     const provider = await makeProvider();
     const info = vi

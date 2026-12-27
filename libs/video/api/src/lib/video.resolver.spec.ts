@@ -89,4 +89,19 @@ describe('VideoResolver', () => {
     expect(body.errors).toBeUndefined();
     expect(body.data.videoStorageUsage).toEqual({ usedBytes: 10 });
   });
+
+  it('passes null to clear a field and leaves out what was not sent', async () => {
+    videos.updateVideo?.mockResolvedValue({ id: 'video-1' });
+
+    const { body } = await gql(
+      `mutation { updateVideo(id: "video-1", title: null, source: "SRF") { id } }`
+    );
+
+    expect(body.errors).toBeUndefined();
+    const [input] = videos.updateVideo?.mock.lastCall ?? [];
+    expect(input).toMatchObject({ id: 'video-1', title: null, source: 'SRF' });
+    expect(input?.description).toBeUndefined();
+    expect(input?.link).toBeUndefined();
+    expect(input?.license).toBeUndefined();
+  });
 });

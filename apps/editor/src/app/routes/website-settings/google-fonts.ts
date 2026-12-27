@@ -1,6 +1,5 @@
 import { FontStyle, FontWeight } from '@wepublish/editor/api';
-
-import fontsData from './theme/all-fonts.json';
+import { GOOGLE_FONTS } from '@wepublish/utils/google-fonts';
 
 export type GoogleFont = {
   family: string;
@@ -12,8 +11,8 @@ export type GoogleFontVariants = {
   style: FontStyle[];
 };
 
-export const googleFonts: GoogleFont[] = fontsData.items.map(
-  ({ family, variants }) => ({ family, variants })
+export const googleFonts: GoogleFont[] = Object.entries(GOOGLE_FONTS).map(
+  ([family, variants]) => ({ family, variants: [...variants] })
 );
 
 const fontsByFamily = new Map(googleFonts.map(font => [font.family, font]));
@@ -88,4 +87,45 @@ export function loadGoogleFont(family: string) {
   link.href = `https://fonts.googleapis.com/css2?family=${family.replace(/ /g, '+')}&display=swap`;
   loadedFamilies.add(family);
   document.head.append(link);
+}
+
+const loadedFiles = new Set<string>();
+
+const fontWeightOf: Record<FontWeight, string> = {
+  [FontWeight.Thin]: '100',
+  [FontWeight.ExtraLight]: '200',
+  [FontWeight.Light]: '300',
+  [FontWeight.Regular]: '400',
+  [FontWeight.Medium]: '500',
+  [FontWeight.SemiBold]: '600',
+  [FontWeight.Bold]: '700',
+  [FontWeight.ExtraBold]: '800',
+  [FontWeight.Black]: '900',
+  [FontWeight.Variable]: '100 900',
+};
+
+export type FontFileFace = {
+  weight?: FontWeight | null;
+  style?: FontStyle | null;
+};
+
+export function loadFontFile(
+  family: string,
+  url: string,
+  { weight, style }: FontFileFace = {}
+) {
+  const key = `${family}\n${url}\n${weight}\n${style}`;
+
+  if (loadedFiles.has(key)) {
+    return;
+  }
+
+  const face = new FontFace(family, `url(${JSON.stringify(url)})`, {
+    weight: weight ? fontWeightOf[weight] : undefined,
+    style: style ?? undefined,
+  });
+
+  loadedFiles.add(key);
+  document.fonts.add(face);
+  face.load().catch(() => loadedFiles.delete(key));
 }

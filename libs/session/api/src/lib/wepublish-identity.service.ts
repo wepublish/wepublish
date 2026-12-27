@@ -94,6 +94,11 @@ export class WepublishIdentityService {
               (value): value is string => typeof value === 'string'
             )
           : [],
+        authenticatedAt: new Date(
+          typeof payload['auth_time'] === 'number' ?
+            payload['auth_time'] * 1000
+          : 0
+        ),
       };
     } catch (error) {
       logger('wepublish-login').warn(

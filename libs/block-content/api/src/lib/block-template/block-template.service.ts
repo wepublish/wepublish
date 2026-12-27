@@ -223,23 +223,19 @@ export class BlockTemplateService {
 function createBlockTemplateOrder(
   field: BlockTemplateSort,
   sortOrder: SortOrder
-): Prisma.BlockTemplateOrderByWithRelationInput {
+): Prisma.BlockTemplateOrderByWithRelationInput[] {
+  const direction = sortOrder === SortOrder.Ascending ? 'asc' : 'desc';
+
   switch (field) {
     case BlockTemplateSort.CreatedAt:
-      return {
-        createdAt: sortOrder === SortOrder.Ascending ? 'asc' : 'desc',
-      };
+      return [{ createdAt: direction }, { id: direction }];
 
     case BlockTemplateSort.ModifiedAt:
-      return {
-        modifiedAt: sortOrder === SortOrder.Ascending ? 'asc' : 'desc',
-      };
+      return [{ modifiedAt: direction }, { id: direction }];
 
     case BlockTemplateSort.Name:
     default:
-      return {
-        name: sortOrder === SortOrder.Ascending ? 'asc' : 'desc',
-      };
+      return [{ name: direction }, { id: direction }];
   }
 }
 

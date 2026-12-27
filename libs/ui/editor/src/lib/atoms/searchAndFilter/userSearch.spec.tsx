@@ -252,3 +252,31 @@ describe('UserSearch', () => {
     ).toBeInTheDocument();
   });
 });
+
+const marginBottom = (element: Element | null) =>
+  getComputedStyle(element!).marginBottom;
+
+describe('UserSearch gutter', () => {
+  it('keeps space below itself by default', () => {
+    const { container } = renderSearch(
+      <UserSearch
+        name="user"
+        onUpdateUser={vi.fn()}
+      />
+    );
+
+    expect(marginBottom(container.firstElementChild)).not.toMatch(/^(0px)?$/);
+  });
+
+  it('leaves the spacing to a surrounding grid without its gutter', () => {
+    const { container } = renderSearch(
+      <UserSearch
+        name="user"
+        gutterBottom={false}
+        onUpdateUser={vi.fn()}
+      />
+    );
+
+    expect(marginBottom(container.firstElementChild)).toMatch(/^(0px)?$/);
+  });
+});

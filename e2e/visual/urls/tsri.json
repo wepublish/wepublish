@@ -1,0 +1,186 @@
+{
+  "app": "tsri",
+  "source": "https://tsri.ch",
+  "discoveredAt": "2026-12-12T23:56:11.532Z",
+  "pages": [
+    {
+      "path": "/",
+      "kind": "home"
+    },
+    {
+      "path": "/mitmachen",
+      "kind": "nav"
+    },
+    {
+      "path": "/newsletter",
+      "kind": "nav"
+    },
+    {
+      "path": "/ueber-tsri",
+      "kind": "nav"
+    },
+    {
+      "path": "/author",
+      "kind": "nav"
+    },
+    {
+      "path": "/jobs-stellen",
+      "kind": "nav"
+    },
+    {
+      "path": "/civic-media",
+      "kind": "nav"
+    },
+    {
+      "path": "/redaktionsstatut",
+      "kind": "nav"
+    },
+    {
+      "path": "/partner-innen-von-tsueri",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/tag/wohnen",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/tag/politik",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/tag/stadtleben",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/tag/mobilit%C3%A4t",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/tag/kultur",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/tag/kolumnen",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/tag/kurznews",
+      "kind": "nav"
+    },
+    {
+      "path": "/werben",
+      "kind": "nav"
+    },
+    {
+      "path": "/event",
+      "kind": "nav"
+    },
+    {
+      "path": "/impressum",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/sp-wollte-bei-schulbildschirmen-sparen-buergerliche-verhindern-es",
+      "kind": "article"
+    },
+    {
+      "path": "/a/neu-eroeffnete-haltestelle-bahnhofquai-das-aendert-sich-fuer-dich",
+      "kind": "article"
+    },
+    {
+      "path": "/a/fahrplanwechsel-in-zuerich-deshalb-faellt-dein-tram-oefter-aus",
+      "kind": "article"
+    },
+    {
+      "path": "/a/heisses-badewasser-betreuerinnen-einer-zuercher-wohngruppe-verurteilt",
+      "kind": "article"
+    },
+    {
+      "path": "/a/solarpflicht-auf-grossen-daechern-svp-und-fdp-pruefen-referendum",
+      "kind": "article"
+    },
+    {
+      "path": "/a/hannan-salamat-gemeinschaft-entsteht-wenn-wir-traditionen-teilen-kolumne-chanukka-yalda-weihnachten-zuerich",
+      "kind": "article"
+    },
+    {
+      "path": "/a/gemeinderat-keine-zusaetzlichen-drohnen-und-taser-fuer-zuercher-polizei",
+      "kind": "article"
+    },
+    {
+      "path": "/a/zuercher-innen-vermiesen-mit-vielfliegerei-die-klimabilanz",
+      "kind": "article"
+    },
+    {
+      "path": "/a/zuercher-gemeinderat-linke-parteien-streiten-bei-wohnpolitik",
+      "kind": "article"
+    },
+    {
+      "path": "/a/kauz-dancehall-christbaum-wochenende-zuerich",
+      "kind": "article"
+    },
+    {
+      "path": "/a",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/id/01a25fdb-0aa5-7b54-8656-48f7c054fe2f",
+      "kind": "nav"
+    },
+    {
+      "path": "/author/dagmar-schraeder",
+      "kind": "nav"
+    },
+    {
+      "path": "/event/601ec60d-1612-461b-b8b0-f944d50db757",
+      "kind": "nav"
+    },
+    {
+      "path": "/id/clvuwi0dv0c0mb82t3a6ba2ju",
+      "kind": "nav"
+    },
+    {
+      "path": "/search?q=Velo",
+      "kind": "nav"
+    },
+    {
+      "path": "/login",
+      "kind": "nav"
+    },
+    {
+      "path": "/profile",
+      "kind": "nav"
+    },
+    {
+      "path": "/confirm-email",
+      "kind": "nav"
+    },
+    {
+      "path": "/profile/gift-codes",
+      "kind": "nav"
+    },
+    {
+      "path": "/this-page-does-not-exist",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/tag/wohnen?page=2",
+      "kind": "nav"
+    },
+    {
+      "path": "/author/dagmar-schraeder?page=2",
+      "kind": "nav"
+    }
+  ],
+  "mask": [
+    "img[alt=\"Unabhängig, Kritisch, Lokal.\"]",
+    "#nl-embed .title",
+    "#nl-embed .field-label",
+    "#nl-embed legend",
+    "#nl-embed .newsletter-content h3",
+    "#nl-embed .button",
+    "div:has(> div > a.MuiChip-root[href*=\"/a/tag/\"])"
+  ],
+  "waitMs": 30000,
+  "pinRandom": true
+}

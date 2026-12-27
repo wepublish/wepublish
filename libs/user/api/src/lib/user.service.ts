@@ -19,6 +19,7 @@ import {
   AuthenticationService,
   SessionCacheInvalidator,
 } from '@wepublish/authentication/api';
+import { rememberPortrait } from '@wepublish/image/api';
 import { PublicContentCacheInvalidator } from '@wepublish/public-content-cache/api';
 import {
   getMaxTake,
@@ -241,6 +242,8 @@ export class UserService {
       throw new BadRequestException('Email already in use');
     }
 
+    await rememberPortrait(this.prisma, input.userImageID);
+
     const recipient = await this.prisma.user.create({
       data: {
         ...input,
@@ -325,6 +328,8 @@ export class UserService {
           },
         })
       : null;
+
+    await rememberPortrait(this.prisma, userImageID);
 
     const user = await this.prisma.user.update({
       where: { id },
@@ -683,30 +688,35 @@ export const createUserOrder = (
 ): Prisma.UserFindManyArgs['orderBy'] => {
   switch (field) {
     case UserSort.CreatedAt:
-      return {
-        createdAt: graphQLSortOrderToPrisma(sortOrder),
-      };
+      return [
+        { createdAt: graphQLSortOrderToPrisma(sortOrder) },
+        { id: graphQLSortOrderToPrisma(sortOrder) },
+      ];
 
     case UserSort.ModifiedAt:
-      return {
-        modifiedAt: graphQLSortOrderToPrisma(sortOrder),
-      };
+      return [
+        { modifiedAt: graphQLSortOrderToPrisma(sortOrder) },
+        { id: graphQLSortOrderToPrisma(sortOrder) },
+      ];
 
     case UserSort.Name:
-      return {
-        name: graphQLSortOrderToPrisma(sortOrder),
-      };
+      return [
+        { name: graphQLSortOrderToPrisma(sortOrder) },
+        { id: graphQLSortOrderToPrisma(sortOrder) },
+      ];
 
     case UserSort.FirstName:
-      return {
-        firstName: graphQLSortOrderToPrisma(sortOrder),
-      };
+      return [
+        { firstName: graphQLSortOrderToPrisma(sortOrder) },
+        { id: graphQLSortOrderToPrisma(sortOrder) },
+      ];
 
     case UserSort.PrintIssuesOwed:
       // only another module sorts this way (USER_LIST_ORDER); without one, by creation date
-      return {
-        createdAt: graphQLSortOrderToPrisma(sortOrder),
-      };
+      return [
+        { createdAt: graphQLSortOrderToPrisma(sortOrder) },
+        { id: graphQLSortOrderToPrisma(sortOrder) },
+      ];
 
     case UserSort.SubscriptionCount:
       // many users share the same count, tie-break on id for stable paging

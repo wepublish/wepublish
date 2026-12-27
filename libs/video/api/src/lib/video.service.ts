@@ -12,7 +12,7 @@ import {
   UpdateVideoInput,
   UploadVideoInput,
 } from './video.model';
-import { VideoUploadService } from './video-upload.service';
+import { ensureVideoExists, VideoUploadService } from './video-upload.service';
 
 @Injectable()
 export class VideoService {
@@ -66,6 +66,8 @@ export class VideoService {
   }
 
   async updateVideo({ id, ...input }: UpdateVideoInput) {
+    await ensureVideoExists(this.prisma, id);
+
     return this.prisma.video.update({
       where: { id },
       data: { ...input },
@@ -87,14 +89,16 @@ export const createVideoOrder = (
 ): Prisma.VideoFindManyArgs['orderBy'] => {
   switch (field) {
     case VideoSort.CreatedAt:
-      return {
-        createdAt: graphQLSortOrderToPrisma(sortOrder),
-      };
+      return [
+        { createdAt: graphQLSortOrderToPrisma(sortOrder) },
+        { id: graphQLSortOrderToPrisma(sortOrder) },
+      ];
 
     case VideoSort.ModifiedAt:
-      return {
-        modifiedAt: graphQLSortOrderToPrisma(sortOrder),
-      };
+      return [
+        { modifiedAt: graphQLSortOrderToPrisma(sortOrder) },
+        { id: graphQLSortOrderToPrisma(sortOrder) },
+      ];
   }
 };
 

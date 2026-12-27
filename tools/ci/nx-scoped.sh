@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+sort() { LC_ALL=C command sort "$@"; }
+comm() { LC_ALL=C command comm "$@"; }
+
 usage='Usage: nx-scoped.sh <nx show projects filters...> [-- <nx run-many args...>]'
 
 select_args=()
@@ -21,6 +24,7 @@ shard_index="${SHARD_INDEX:-1}"
 shard_total="${SHARD_TOTAL:-1}"
 summary="${GITHUB_STEP_SUMMARY:-/dev/null}"
 nx=(pnpm exec nx)
+schema_file=apps/api-example/schema-v2.graphql
 
 case "$mode" in
   full | shadow | affected) ;;
@@ -33,9 +37,23 @@ esac
 work="$(mktemp -d)"
 "${nx[@]}" graph --file="$work/graph.json" >/dev/null
 root_project="$(jq -r '.graph.nodes | to_entries[] | select(.value.data.root == ".") | .key' "$work/graph.json")"
+jq -r '.graph.nodes | to_entries[] | "\(.key)\t\(.value.data.root)"' "$work/graph.json" >"$work/roots"
+: >"$work/readers"
 
 projects() {
   "${nx[@]}" show projects "$@" --json | jq -r '.[]' | sort
+}
+
+schema_readers() {
+  { git grep -lF -e "$schema_file" || [[ $? -eq 1 ]]; } | awk -F'\t' '
+    NR == FNR { if ($2 != ".") root[$1] = $2; next }
+    !/\.(spec|test)\.[cm]?[jt]sx?$/ { next }
+    {
+      best = ""
+      for (p in root) if (index($0, root[p] "/") == 1 && (best == "" || length(root[p]) > length(root[best]))) best = p
+      if (best != "") print best
+    }
+  ' "$work/roots" - | sort -u
 }
 
 resolve_affected() {
@@ -58,7 +76,11 @@ resolve_affected() {
     return 1
   fi
 
-  projects --affected --base="$base" --head="$head" "${select_args[@]}"
+  projects --affected --base="$base" --head="$head" "${select_args[@]}" >"$work/nx-affected" || return 1
+  if ! git diff --quiet "$base" "$head" -- "$schema_file"; then
+    schema_readers | comm -12 - "$work/all" | comm -13 "$work/nx-affected" - >"$work/readers" || return 1
+  fi
+  sort -u "$work/nx-affected" "$work/readers"
 }
 
 projects "${select_args[@]}" >"$work/all"
@@ -80,7 +102,6 @@ else
   cp "$work/all" "$work/selected"
 fi
 
-jq -r '.graph.nodes | to_entries[] | "\(.key)\t\(.value.data.root)"' "$work/graph.json" >"$work/roots"
 while IFS= read -r project; do
   [[ -z "$project" ]] && continue
   root="$(awk -F'\t' -v p="$project" '$1 == p { print $2 }' "$work/roots")"
@@ -110,8 +131,15 @@ shard_count="$(grep -c . "$work/shard" || true)"
     echo "| Affected | $affected_count$([[ "$scope_ok" == false ]] && echo ' (fell back to the full set)') |"
   fi
   echo "| This shard ($shard_index/$shard_total) | $shard_count |"
+  if [[ -s "$work/readers" ]]; then
+    echo
+    echo "Added because \`$schema_file\` changed: $(paste -sd' ' "$work/readers")"
+  fi
 } >>"$summary"
 echo "Scope $mode, shard $shard_index/$shard_total: $shard_count of $all_count projects (affected: $affected_count)." >&2
+if [[ -s "$work/readers" ]]; then
+  echo "Added because $schema_file changed: $(paste -sd' ' "$work/readers")" >&2
+fi
 
 if [[ "$shard_count" -eq 0 ]]; then
   echo "Nothing to run in this shard."

@@ -172,9 +172,15 @@ export class MailSendRecipientService {
    */
   async countWithoutAddress(
     audience: MailAudienceInput,
-    channel?: MailChannel | null
+    channel?: MailChannel | null,
+    also?: Prisma.UserWhereInput
   ): Promise<number> {
-    const email = await this.buildUserLevelWhere(audience);
+    const userLevel = await this.buildUserLevelWhere(audience);
+    const email =
+      also ?
+        userLevel ? { AND: [userLevel, also] }
+        : also
+      : userLevel;
 
     if (this.oncePerUser(channel)) {
       return this.prisma.user.count({
@@ -282,15 +288,21 @@ export class MailSendRecipientService {
    * for subscription-based audiences, where someone with two matching
    * subscriptions is two recipients — and receives two mails.
    */
-  async countUsers(audience: MailAudienceInput): Promise<number> {
+  async countUsers(
+    audience: MailAudienceInput,
+    /** Narrows the people further, e.g. to those on a channel. */
+    also?: Prisma.UserWhereInput
+  ): Promise<number> {
     const email = await this.buildUserLevelWhere(audience);
 
-    if (audience.base === MailRecipientBase.allUsers && !email) {
+    if (audience.base === MailRecipientBase.allUsers && !email && !also) {
       return this.prisma.user.count();
     }
 
+    const where = withUser(this.buildUserWhere(audience), email);
+
     return this.prisma.user.count({
-      where: withUser(this.buildUserWhere(audience), email),
+      where: also ? { AND: [where, also] } : where,
     });
   }
 
@@ -465,6 +477,25 @@ export class MailSendRecipientService {
           }));
       }
     }
+  }
+
+  async resolveSendPage(
+    audience: MailAudienceInput,
+    skip: number,
+    take: number,
+    channel?: MailChannel | null
+  ): Promise<MailRecipient[]> {
+    if (!this.oncePerUser(channel)) {
+      return this.resolvePage(audience, skip, take, channel);
+    }
+
+    return this.resolveUserPage(
+      audience,
+      await this.buildUserLevelWhere(audience),
+      skip,
+      take,
+      WITH_ADDRESS
+    );
   }
 
   /**

@@ -87,6 +87,19 @@ export class DocumentUploadService {
       );
     }
 
+    const websiteSettings = await this.prisma.websiteSettings.findFirst({
+      select: { fonts: true },
+    });
+    const font = (
+      websiteSettings?.fonts as { name: string; documentId?: string }[] | null
+    )?.find(font => font.documentId === documentId);
+
+    if (font) {
+      throw new BadRequestException(
+        `This document is the website font ${font.name}. Remove the font before deleting it.`
+      );
+    }
+
     await this.mediaAdapter.deleteDocument(documentId);
     await this.prisma.document.delete({ where: { id: documentId } });
 

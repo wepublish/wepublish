@@ -11,6 +11,10 @@ import {
   createConfirmEmailPage,
 } from '../pages/confirm-email-page';
 import { FourOhFourPage } from '../pages/404-page';
+import {
+  createLoginCodePage,
+  LoginCodePageOptions,
+} from '../pages/login-code-page';
 import { loadLogin } from '../pages/login-page';
 import {
   loadPastGiftCodes,
@@ -20,9 +24,16 @@ import { loadProfile, ProfilePage } from '../pages/profile-page';
 import { loadSubscribe } from '../pages/subscribe-page';
 import { loadSubscription, SubscriptionPage } from '../pages/subscription-page';
 import {
+  createWelcomePage,
+  loadWelcome,
+  WelcomePageOptions,
+} from '../pages/welcome-page';
+import {
   ApolloRouterContext,
   bailOutNotFound,
   jwtSearchSchema,
+  searchText,
+  searchValueSchema,
 } from './shared';
 
 /**
@@ -42,18 +53,18 @@ import {
 export const profileRoute = () => ({
   validateSearch: jwtSearchSchema.extend({
     // Set by the confirm-email page once the new address is in place.
-    emailConfirmed: z.string().optional(),
+    emailConfirmed: searchValueSchema.optional(),
     // Only in confirmation mails sent before /confirm-email existed.
-    confirmEmailChange: z.string().optional(),
+    confirmEmailChange: searchValueSchema.optional(),
   }),
   // Such a mail links here with the address to confirm. Its token confirms
   // that address and logs nobody in, so the page made for it takes over.
   beforeLoad: ({
     search: { jwt, confirmEmailChange },
   }: {
-    search: { jwt?: string; confirmEmailChange?: string };
+    search: { jwt?: string; confirmEmailChange?: string | number | boolean };
   }) => {
-    if (jwt && confirmEmailChange) {
+    if (jwt && searchText(confirmEmailChange)) {
       throw redirect({
         href: `/confirm-email?token=${encodeURIComponent(jwt)}`,
       });
@@ -85,10 +96,17 @@ export const confirmEmailRoute = (options: ConfirmEmailPageOptions = {}) => {
   const loginPath = options.loginPath ?? '/login';
 
   return {
-    validateSearch: z.object({ token: z.string().optional() }),
-    beforeLoad: ({ search }: { search: { token?: string } }) => {
-      if (!search.token) {
-        throw redirect({ href: loginPath });
+    validateSearch: z.object({ token: searchValueSchema.optional() }),
+    beforeLoad: ({
+      search,
+      cause,
+    }: {
+      search: { token?: string | number | boolean };
+      cause?: 'preload' | 'enter' | 'stay';
+    }) => {
+      // 'stay': the page dropped the token from the address itself, which Next's shallow replace never re-checked.
+      if (cause !== 'stay' && (search.token == null || search.token === '')) {
+        throw redirect({ href: loginPath, statusCode: 302 });
       }
     },
     component: createConfirmEmailPage({ ...options, loginPath }),
@@ -205,10 +223,39 @@ export const loginRouteLoader = async ({
   return { sessionToken };
 };
 
+// The address carries the code: keep `/code/` `no-store` and `no-referrer`.
+export const loginCodeRoute = (options: LoginCodePageOptions = {}) => ({
+  component: createLoginCodePage(options),
+});
+
+// The reader's own page: keep `/welcome` `no-store`.
+export const welcomeRoute = (options: WelcomePageOptions = {}) => ({
+  validateSearch: z.object({
+    emailConfirmed: searchValueSchema.optional(),
+    src: z.string().optional(),
+  }),
+  loader: async ({
+    context: { apolloClient },
+  }: {
+    context: ApolloRouterContext;
+  }) => {
+    const { sessionToken, apollo } = await loadWelcome();
+
+    mergeApolloCache(apolloClient, apollo);
+
+    return { sessionToken };
+  },
+  component: createWelcomePage(options),
+});
+
 /** Search params a login page must accept. */
 export const loginSearchSchema = jwtSearchSchema.extend({
   intended: z.string().optional(),
   mail: z.string().optional(),
   requirePassword: z.coerce.boolean().optional(),
   error: z.string().optional(),
+  // Set by `loginCodeRoute` when the code needs a second step.
+  loginCode: searchValueSchema.optional(),
+  totpRequired: searchValueSchema.optional(),
+  challenge: searchValueSchema.optional(),
 });

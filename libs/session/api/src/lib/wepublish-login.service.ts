@@ -95,6 +95,7 @@ export class WepublishLoginService {
 
     const session = await this.sessionService.createUserSession(user, {
       ttlMs: WEPUBLISH_LOGIN_SESSION_MS,
+      authenticatedAt: identity.authenticatedAt,
       ...(identity.roles.includes(WEPUBLISH_IMPERSONATE_ROLE) ?
         { canImpersonate: true }
       : {}),

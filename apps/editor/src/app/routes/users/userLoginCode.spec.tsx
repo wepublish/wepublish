@@ -1,10 +1,9 @@
 import { useMutation, useQuery } from '@apollo/client/react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import {
+  LoginCodeEnabledDocument,
   LoginCodeSecondFactor,
   ReissueUserLoginCodeDocument,
-  SettingName,
-  SettingsListDocument,
   UserLoginCodeDocument,
 } from '@wepublish/editor/api';
 import { useAuthorisation } from '@wepublish/ui/editor';
@@ -57,12 +56,8 @@ const given = ({
   code?: typeof heldCode | null;
 }) =>
   (useQuery as unknown as Mock).mockImplementation((document: unknown) => {
-    if (document === SettingsListDocument) {
-      return {
-        data: {
-          settings: [{ name: SettingName.LoginCodeEnabled, value: enabled }],
-        },
-      };
+    if (document === LoginCodeEnabledDocument) {
+      return { data: { loginCodeEnabled: enabled } };
     }
 
     if (document === UserLoginCodeDocument) {
@@ -123,7 +118,7 @@ describe('UserLoginCode', () => {
     expect(button('reissue')).toBeNull();
   });
 
-  it('shows nothing while the medium has login codes switched off', () => {
+  it('shows nothing while login codes are off for the medium', () => {
     given({ enabled: false });
     const { container } = renderPanel(reader);
 
@@ -140,23 +135,17 @@ describe('UserLoginCode', () => {
     );
   });
 
-  it('shows a reissued code once, with its link', async () => {
+  // The code alone: a link would log whoever clicks it in as this person.
+  it('shows a reissued code once, and no link to log in with', async () => {
     reissue.mockResolvedValue({
-      data: {
-        reissueUserLoginCode: {
-          code: 'ABCD-1234',
-          purl: 'https://medium.ch/code/ABCD-1234',
-        },
-      },
+      data: { reissueUserLoginCode: { code: 'ABCD-1234' } },
     });
-    renderPanel(reader);
+    const { container } = renderPanel(reader);
 
     fireEvent.click(button('reissue') as HTMLElement);
 
     expect(await screen.findByText('ABCD-1234')).toBeInTheDocument();
-    expect(
-      screen.getByRole('link', { name: 'https://medium.ch/code/ABCD-1234' })
-    ).toBeInTheDocument();
+    expect(container.querySelector('a')).toBeNull();
     expect(reissue).toHaveBeenCalledWith({ variables: { userId: 'user-1' } });
     await waitFor(() => expect(refetch).toHaveBeenCalled());
   });

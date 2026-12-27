@@ -78,6 +78,19 @@ the real `fetch` against a local server. The wiring in `app.module.ts` is not te
 
 ---
 
+### ⚠️ R2 deletes every transformed object after 30 days
+
+A lifecycle rule on each `*-transformed` bucket (`storage.tf` in
+application-configuration: 30 days in production, 7 in staging) deletes every
+object by upload age. Image variants survive it: their link lives exactly as
+long as the object (`TRANSFORMED_IMAGE_TTL`, see the link-cache entry below)
+and a variant past that age is transformed again. Nothing else does yet:
+document/video/audio copies and thumbnails are served from a 3-day link and
+404 once the bucket has deleted them, and `saveVideoPoster` stores posters
+_only_ in the transformed bucket, so they expire for good. The constant is
+30 days everywhere, so staging images break after its 7-day rule. A final R2
+404 looks like an R2 outage (reflekt, 2026-11); it is this rule.
+
 ### ⚠️ The media server shares its link cache, but never its misses
 
 `apps/media` imports `DragonflyModule.forRoot()`, `KvCacheModule.forRoot()`
@@ -117,3 +130,16 @@ misses included, is kept for at most 30 s, so the media server goes back to R2
 more often for the length of the outage.
 A Dragonfly misconfiguration crash-loops the media pod, as it does the API's,
 so the media image ships `/wepublish/ca.crt` for `NODE_EXTRA_CA_CERTS`.
+
+---
+
+### ⚠️ Uploaded website fonts need CORS on the public bucket
+
+A website font is a document (`font/woff2|woff|ttf|otf`) whose URL the
+media server redirects to `S3_PUBLIC_HOST`. Browsers load `@font-face`
+cross-origin only with an `Access-Control-Allow-Origin` header on that final
+response, unlike images. Local MinIO sends it by default; the R2 transformed
+buckets get `GET`/`HEAD` from `*` via `cloudflare_r2_bucket_cors` in
+`application-configuration` (`terraform/modules/wepublish_app/storage.tf`).
+Without it the site silently falls back to the next font in the stack.
+Verified on `is-tsri.wepublish.cloud` (2026-12-16).

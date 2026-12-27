@@ -50,7 +50,10 @@ export class PaymentMethod extends HasImageLc {
   @Field()
   active!: boolean;
 
-  @Field(() => Int)
+  @Field(() => Int, {
+    description:
+      'Days a subscription still counts as active after paidUntil, or after startsAt if never paid.',
+  })
   gracePeriod!: number;
 
   @Field(() => PaymentProvider, { nullable: true })

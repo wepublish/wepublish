@@ -1,28 +1,32 @@
+import { useNavigate, useSearch } from '@tanstack/react-router';
 import { renderHook } from '@testing-library/react';
-import { useRouter } from 'next/router';
 
-import { usePageParam } from './use-page-param';
+import { pageFromSearch, usePageParam } from './use-page-param';
 
-vi.mock('next/router', () => ({ useRouter: vi.fn() }));
+vi.mock('@tanstack/react-router', async importOriginal => ({
+  ...(await importOriginal<object>()),
+  useSearch: vi.fn(),
+  useNavigate: vi.fn(),
+}));
 
-const replace = vi.fn();
+const navigate = vi.fn();
 
-const withQuery = (query: Record<string, string | string[]>) =>
-  vi.mocked(useRouter).mockReturnValue({
-    query,
-    replace,
-  } as unknown as ReturnType<typeof useRouter>);
+const withSearch = (search: Record<string, unknown>) => {
+  vi.mocked(useSearch).mockReturnValue(search as never);
+  vi.mocked(useNavigate).mockReturnValue(navigate as never);
+};
 
-const pageOf = (query: Record<string, string | string[]>) => {
-  withQuery(query);
+const pageOf = (search: Record<string, unknown>) => {
+  withSearch(search);
 
   return renderHook(() => usePageParam()).result.current.page;
 };
 
 describe('usePageParam', () => {
-  beforeEach(() => replace.mockReset());
+  beforeEach(() => navigate.mockReset());
 
   it('reads the page from the address', () => {
+    expect(pageOf({ page: 2 })).toBe(2);
     expect(pageOf({ page: '2' })).toBe(2);
   });
 
@@ -30,22 +34,25 @@ describe('usePageParam', () => {
     expect(pageOf({})).toBe(1);
   });
 
-  it.each([['0'], ['-3'], ['abc'], ['1.5']])(
+  it.each([['0'], ['-3'], ['abc'], ['1.5'], [1.5]])(
     'falls back to the first page for the page "%s"',
     page => {
       expect(pageOf({ page })).toBe(1);
+      expect(pageFromSearch({ page })).toBe(1);
     }
   );
 
-  it('changes the page in the address without loading the page again', () => {
-    withQuery({ slug: 'ramona', page: '1' });
+  it('changes the page in the address without loading the document again', () => {
+    withSearch({ page: 1 });
 
     renderHook(() => usePageParam()).result.current.setPage(3);
 
-    expect(replace).toHaveBeenCalledWith(
-      { query: { slug: 'ramona', page: 3 } },
-      undefined,
-      { shallow: true, scroll: true }
+    expect(navigate).toHaveBeenCalledWith(
+      expect.objectContaining({ to: '.', replace: true, resetScroll: true })
     );
+
+    const [{ search }] = navigate.mock.calls[0];
+
+    expect(search({ q: 'velo', page: 1 })).toEqual({ q: 'velo', page: 3 });
   });
 });

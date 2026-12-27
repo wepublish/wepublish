@@ -136,17 +136,47 @@ export class InvoiceService {
     });
   }
 
-  async deleteInvoice(id: string) {
+  async deleteInvoice(id: string, cascade = false) {
     if (await this.sellsProducts(id)) {
       throw new BadRequestException(
         'Invoices that sell products cannot be deleted. Cancel them instead.'
       );
     }
 
-    return this.prisma.invoice.delete({
-      where: {
-        id,
-      },
+    const existing = await this.prisma.invoice.findUnique({
+      where: { id },
+      select: { paidAt: true, subscriptionID: true },
+    });
+
+    if (!cascade && existing?.paidAt) {
+      throw new BadRequestException(
+        'A paid invoice is billing history. Pass cascade: true to delete it together with its billing period.'
+      );
+    }
+
+    return this.prisma.$transaction(async tx => {
+      await tx.payment.deleteMany({ where: { invoiceID: id } });
+      await tx.subscriptionPeriod.deleteMany({ where: { invoiceID: id } });
+      await tx.invoiceItem.deleteMany({ where: { invoiceId: id } });
+      const invoice = await tx.invoice.delete({ where: { id } });
+
+      if (existing?.paidAt && existing.subscriptionID) {
+        const lastPaid = await tx.subscriptionPeriod.findFirst({
+          where: {
+            subscriptionId: existing.subscriptionID,
+            invoice: { paidAt: { not: null } },
+          },
+          orderBy: { endsAt: 'desc' },
+          select: { endsAt: true },
+        });
+
+        await tx.subscription.update({
+          where: { id: existing.subscriptionID },
+          data: { paidUntil: lastPaid?.endsAt ?? null },
+        });
+      }
+
+      return invoice;
     });
   }
 
@@ -176,7 +206,9 @@ export class InvoiceService {
 
     if (!invoice.subscriptionID) {
       if (!isSellableInvoice(invoice)) {
-        throw new NotFoundException('Subscription not found');
+        throw new BadRequestException(
+          `Invoice ${id} belongs to no subscription and sells nothing, so marking it as paid would pay for nothing. Bill a subscription with renewSubscription; delete this invoice with deleteInvoice if it was made by mistake.`
+        );
       }
 
       if (invoice.canceledAt) {
@@ -195,6 +227,12 @@ export class InvoiceService {
         where: { id },
         include: { items: true },
       });
+    }
+
+    if (!invoice.subscriptionPeriods.length) {
+      throw new BadRequestException(
+        `Invoice ${id} has no billing period of its subscription, so marking it as paid would extend nothing. Invoices made with createInvoice have none: bill a subscription with renewSubscription; delete this invoice with deleteInvoice if it was made by mistake.`
+      );
     }
 
     await this.prisma.subscription.update({
@@ -356,19 +394,22 @@ export const createInvoiceOrder = (
 ): Prisma.InvoiceFindManyArgs['orderBy'] => {
   switch (field) {
     case InvoiceSort.CreatedAt:
-      return {
-        createdAt: graphQLSortOrderToPrisma(sortOrder),
-      };
+      return [
+        { createdAt: graphQLSortOrderToPrisma(sortOrder) },
+        { id: graphQLSortOrderToPrisma(sortOrder) },
+      ];
 
     case InvoiceSort.ModifiedAt:
-      return {
-        modifiedAt: graphQLSortOrderToPrisma(sortOrder),
-      };
+      return [
+        { modifiedAt: graphQLSortOrderToPrisma(sortOrder) },
+        { id: graphQLSortOrderToPrisma(sortOrder) },
+      ];
 
     case InvoiceSort.PaidAt:
-      return {
-        paidAt: graphQLSortOrderToPrisma(sortOrder),
-      };
+      return [
+        { paidAt: graphQLSortOrderToPrisma(sortOrder) },
+        { id: graphQLSortOrderToPrisma(sortOrder) },
+      ];
   }
 };
 

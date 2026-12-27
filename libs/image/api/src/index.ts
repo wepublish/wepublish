@@ -6,6 +6,7 @@ export * from './lib/image-transformation.model';
 export * from './lib/image-dataloader.service';
 export * from './lib/image-upload.service';
 export * from './lib/image.module';
+export * from './lib/portrait';
 
 export * from './lib/has-image/has-image.model';
 

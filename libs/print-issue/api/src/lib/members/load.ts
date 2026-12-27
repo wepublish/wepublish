@@ -1,3 +1,4 @@
+import { firstIssueDay } from '../first-issue/first-print-issue';
 import { dbDateToYmd } from '../rules/dates';
 import type { PrismaClient } from '@prisma/client';
 import type { Members, Property, Subscription, User } from './types';
@@ -53,6 +54,8 @@ export async function loadMembers(prisma: PrismaClient): Promise<Members> {
       startsAt: true,
       paidUntil: true,
       autoRenew: true,
+      firstPrintIssue: { select: { issueDate: true } },
+      firstPrintIssueAfter: true,
       firstPrintIssueFrom: true,
       properties: true,
       userID: true,
@@ -120,9 +123,18 @@ export async function loadMembers(prisma: PrismaClient): Promise<Members> {
       periodId: delivery.periodId,
       countsAs: delivery.issue.countsAs,
     })),
-    // «Abo-Start»: a calendar day, like an issue's ship day
+    // «Abo-Start»: the ship day of the first issue as it is now, so a
+    // corrected ship day moves the subscription along with its issue. Without
+    // an issue the stored day itself: one no issue ships on or after yet, or
+    // one an instance on the old code stored while a release rolled out.
     firstIssueFrom:
-      row.firstPrintIssueFrom ? dbDateToYmd(row.firstPrintIssueFrom) : null,
+      row.firstPrintIssue ?
+        firstIssueDay(
+          dbDateToYmd(row.firstPrintIssue.issueDate),
+          row.firstPrintIssueAfter
+        )
+      : row.firstPrintIssueFrom ? dbDateToYmd(row.firstPrintIssueFrom)
+      : null,
   }));
 
   const userIds = [...new Set(rows.map(row => row.userID))];

@@ -2,6 +2,7 @@ import {
   ArgsType,
   Field,
   InputType,
+  Int,
   ObjectType,
   OmitType,
   PickType,
@@ -29,7 +30,10 @@ export class PeerArticleFilter extends OmitType(
   ] as const,
   InputType
 ) {
-  @Field({ nullable: true })
+  @Field({
+    nullable: true,
+    description: 'Asks only this peer instead of all of them.',
+  })
   override peerId?: string;
 }
 
@@ -41,6 +45,14 @@ export class PeerArticleListArgs extends OmitType(
 ) {
   @Field(() => PeerArticleFilter, { nullable: true })
   filter?: PeerArticleFilter;
+
+  @Field(() => Int, {
+    nullable: true,
+    defaultValue: 10,
+    description:
+      'Split evenly over the peers and rounded up, so a few more can come back.',
+  })
+  override take?: number;
 }
 
 @ObjectType()
@@ -82,7 +94,11 @@ export class ImportArticleOptions {
   @Field({ nullable: true })
   importAuthors?: boolean;
 
-  @Field({ nullable: true })
+  @Field({
+    nullable: true,
+    description:
+      'Has no effect: the tags come along exactly when importAuthors is true.',
+  })
   importTags?: boolean;
 
   @Field({ nullable: true })

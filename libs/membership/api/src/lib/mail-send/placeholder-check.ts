@@ -1,12 +1,12 @@
-import { SAMPLE_PURL_DATA } from '@wepublish/mail/api';
+import { SAMPLE_JWT, SAMPLE_PURL_DATA } from '@wepublish/mail/api';
 import { MailTemplate, MailTemplateVariant } from '@prisma/client';
 import { extractPlaceholders, resolvableKeys } from '@wepublish/mail/api';
 import {
   assembleMailData,
   MailTemplateContextId,
   SAMPLE_INVOICE,
-  SAMPLE_JWT,
   SAMPLE_SUBSCRIPTION,
+  SAMPLE_USER_ADDRESS,
 } from '../mail-template/mail-template-data';
 
 /**
@@ -33,7 +33,10 @@ const SAMPLE_RECIPIENT = {
   lastLogin: new Date('2026-06-30T08:22:10.000Z'),
   userImageID: 'ckimg000001',
   note: 'A note',
+  address: SAMPLE_USER_ADDRESS,
 };
+
+const NOT_IN_DOCUMENTS = ['purlqr'];
 
 /** One version's words, with the mail type of the template it belongs to. */
 type TemplateContent = Pick<
@@ -61,6 +64,7 @@ function templateText(template: TemplateContent): string {
  *
  * Availability is computed from the same enrichment pipeline the renderer uses
  * (`resolvableKeys`), so this can never disagree with what actually renders.
+ * The one exception is `purlQr`, which Word attachments leave empty.
  * Lookups are case-insensitive, matching `renderTemplate`.
  */
 export function findMissingPlaceholders(
@@ -91,10 +95,14 @@ export function findMissingPlaceholders(
       };
 
   const available = new Set(resolvableKeys(data).map(key => key.toLowerCase()));
-  const used = new Set([
-    ...extractPlaceholders(templateText(template)),
-    ...attachmentPlaceholders,
-  ]);
+  const isBlank = (key: string) => !available.has(key.toLowerCase());
 
-  return [...used].filter(key => !available.has(key.toLowerCase()));
+  return [
+    ...new Set([
+      ...extractPlaceholders(templateText(template)).filter(isBlank),
+      ...attachmentPlaceholders.filter(
+        key => isBlank(key) || NOT_IN_DOCUMENTS.includes(key.toLowerCase())
+      ),
+    ]),
+  ];
 }

@@ -76,8 +76,11 @@ export const ArticleWrapper = styled(ContentWrapper)<{
     hideContent &&
     css`
       // Exception to the rule of no structural selectors: the paywall shows
-      // the first N blocks (usually title, image, richtext) and hides the rest
-      > :nth-child(n + ${hideContentAfter + 1}):not(${ArticleInfoWrapper}) {
+      // the first N blocks (usually title, image, richtext) and hides the rest.
+      // Scripts and styles do not count (fullWidthMain, a Bildwurf block).
+      > :nth-child(n + ${hideContentAfter + 1} of :not(script, style)):not(
+          ${ArticleInfoWrapper}
+        ) {
         display: none;
       }
 
@@ -85,7 +88,7 @@ export const ArticleWrapper = styled(ContentWrapper)<{
         fadeout &&
         css`
           // fade out the third block (usually richtext) to indicate the user that a paywall is hitting.
-          > :nth-child(${hideContentAfter}) {
+          > :nth-child(${hideContentAfter} of :not(script, style)) {
             ${fadeoutStyles}
           }
         `

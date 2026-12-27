@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test';
+import { expect, Page } from '@playwright/test';
 import { ApiClient, createSession } from '../support/api-client';
 import { extractLink } from '../support/inbox';
 import { Given, Then, When } from './fixtures';
@@ -6,6 +6,10 @@ import { Given, Then, When } from './fixtures';
 // Shared website copy (libs/website/translations, de + fr), not tenant copy.
 const emailField = /^e-?mail$/i;
 const loginWithLink = /Mit Link einloggen|Se connecter avec un lien/i;
+const loginWithPassword =
+  /Mit Passwort einloggen|Se connecter avec un mot de passe/i;
+const passwordField = /^(Passwort|Mot de passe)$/i;
+const submitLogin = /^(Einloggen|Se connecter)$/i;
 
 /** Cookie the website keeps its session in (`AuthTokenStorageKey`). */
 const sessionCookie = 'auth.token';
@@ -62,14 +66,47 @@ When(
   }
 );
 
-Then(
-  '{string} is signed in and sees their profile',
+When(
+  '{string} signs in with their password on the login page',
   async ({ page, data }, alias: string) => {
     const reader = data.get('reader', alias);
 
-    await expect(page).toHaveURL(/\/profile/);
-    await expect(page.getByRole('textbox', { name: emailField })).toHaveValue(
-      reader.email
-    );
+    await page.goto('/login');
+    await page.getByRole('textbox', { name: emailField }).fill(reader.email);
+    await page.getByRole('button', { name: loginWithPassword }).click();
+    await page.getByLabel(passwordField).fill(reader.password);
+    await page.getByRole('button', { name: submitLogin }).click();
+  }
+);
+
+const seesProfile = async (page: Page, email: string) => {
+  await expect(page).toHaveURL(/\/profile/);
+  await expect(page.getByRole('textbox', { name: emailField })).toHaveValue(
+    email
+  );
+};
+
+Then(
+  '{string} is signed in and sees their profile',
+  async ({ page, data }, alias: string) => {
+    await seesProfile(page, data.get('reader', alias).email);
+  }
+);
+
+// Only the website's own server (hauptstadt's /api/cookie) can set an HttpOnly cookie.
+Then('the session is kept in an HttpOnly cookie', async ({ context }) => {
+  const cookie = (await context.cookies()).find(
+    ({ name }) => name === sessionCookie
+  );
+
+  expect(cookie, `no ${sessionCookie} cookie`).toBeDefined();
+  expect(cookie?.httpOnly).toBe(true);
+});
+
+Then(
+  '{string} is still signed in after reloading the page',
+  async ({ page, data }, alias: string) => {
+    await page.reload();
+    await seesProfile(page, data.get('reader', alias).email);
   }
 );

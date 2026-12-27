@@ -159,6 +159,53 @@ describe('MailchimpFormBlock', () => {
     );
   });
 
+  describe('with a success url', () => {
+    const submit = async (successUrl: string) => {
+      const navigate = vi
+        .spyOn(window.location, 'href', 'set')
+        .mockImplementation(() => undefined);
+      onTestFinished(() => navigate.mockRestore());
+
+      const { user } = renderForm(mockMailchimpFormBlock({ successUrl }), [
+        subscribe(),
+      ]);
+
+      await user.type(emailInput(), EMAIL);
+      await user.click(submitButton());
+      await waitFor(() => expect(submitButton()).toBeEnabled());
+
+      return navigate;
+    };
+
+    it.each([
+      [
+        'https://example.com/thanks?email=|*EMAIL*|',
+        `https://example.com/thanks?email=${encodeURIComponent(EMAIL)}`,
+      ],
+      ['http://example.com/thanks', 'http://example.com/thanks'],
+      ['/thanks', 'http://localhost:3000/thanks'],
+      ['thanks?from=form', 'http://localhost:3000/thanks?from=form'],
+      ['//example.com/thanks', 'http://example.com/thanks'],
+    ])('goes to %s after subscribing', async (successUrl, expected) => {
+      expect(await submit(successUrl)).toHaveBeenCalledExactlyOnceWith(
+        expected
+      );
+    });
+
+    it.each([
+      'javascript:alert(1)',
+      ' JavaScript:alert(1)',
+      'java\nscript:alert(1)',
+      '|*UNKNOWN*|javascript:alert(1)',
+      'data:text/html,<script>alert(1)</script>',
+      'https://',
+    ])('stays on the form instead of going to %s', async successUrl => {
+      expect(await submit(successUrl)).not.toHaveBeenCalled();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(emailInput()).toHaveValue(EMAIL);
+    });
+  });
+
   it('disables the submit button while subscribing', async () => {
     const { user } = renderForm(mockMailchimpFormBlock({ successPage }), [
       { ...subscribe(), delay: Infinity },

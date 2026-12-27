@@ -361,7 +361,9 @@ describe('flowWarnings', () => {
     ]);
   });
 
-  it('names payment methods and periodicities the plan no longer offers', () => {
+  // Such a flow still serves the subscriptions taken out before the plan
+  // changed; saying so on every row was noise.
+  it('says nothing about payment methods and periodicities the plan no longer offers', () => {
     expect(
       flowWarnings(
         planFlow({
@@ -376,12 +378,10 @@ describe('flowWarnings', () => {
         }),
         translate
       )
-    ).toEqual([
-      'subscriptionFlow.overview.warnings.notOffered(Twint, memberPlanList.paymentPeriodicity.monthly)',
-    ]);
+    ).toEqual([]);
   });
 
-  it('names "without renewal" when the plan always renews automatically', () => {
+  it('says nothing about "without renewal" when the plan always renews automatically', () => {
     expect(
       flowWarnings(
         planFlow({
@@ -395,9 +395,7 @@ describe('flowWarnings', () => {
         }),
         translate
       )
-    ).toEqual([
-      'subscriptionFlow.overview.warnings.notOffered(subscriptionFlow.overview.renewal.false)',
-    ]);
+    ).toEqual([]);
   });
 });
 

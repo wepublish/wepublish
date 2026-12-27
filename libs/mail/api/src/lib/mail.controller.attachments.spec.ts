@@ -20,6 +20,7 @@ async function composedAs(
   const prisma = {
     mailTemplateVariant: { findUnique: vi.fn(async () => null) },
     mailLog: { count: vi.fn(async () => 0), create: vi.fn() },
+    userAddress: { findUnique: vi.fn(async () => null) },
   } as any;
 
   await new MailController(prisma, mailContext, {

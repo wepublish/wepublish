@@ -12,6 +12,8 @@ const skipPrefixes = [
   `/${LETTER_WEBHOOK_PATH_PREFIX}`,
   `/${MAIL_WEBHOOK_PATH_PREFIX}`,
   `/${PAYMENT_WEBHOOK_PATH_PREFIX}`,
+  // /mcp's OAuth server (oidc-provider) reads its own bodies
+  '/oauth',
 ] as const;
 
 const isWebhook = (req: NodeRequest) => {

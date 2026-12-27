@@ -139,6 +139,7 @@ mutation UpdateArticle(
   $socialMediaTitle: String
   $tagIds: [String!]!
   $title: String
+  $baseRevisionId: String
 ) {
   updateArticle(
     id: $id
@@ -164,6 +165,7 @@ mutation UpdateArticle(
     socialMediaTitle: $socialMediaTitle
     tagIds: $tagIds
     title: $title
+    baseRevisionId: $baseRevisionId
   ) {
     ...FullArticle
   }

@@ -69,6 +69,7 @@ export class LogMailProvider extends BaseMailProvider {
 
   async sendMail(props: SendMailProps): Promise<SendMailResult> {
     const config = await this.getConfig();
+    const subject = redactSecrets(props.subject);
 
     this.log.info(
       {
@@ -76,7 +77,7 @@ export class LogMailProvider extends BaseMailProvider {
         from: config?.fromAddress ?? null,
         to: props.recipient,
         replyTo: props.replyToAddress || null,
-        subject: props.subject,
+        subject,
         body: readableBody(props),
         links: extractLinks(props),
         ...(props.attachments?.length ?
@@ -91,7 +92,7 @@ export class LogMailProvider extends BaseMailProvider {
           }
         : {}),
       },
-      `Mail to ${props.recipient}: ${props.subject}`
+      `Mail to ${props.recipient}: ${subject}`
     );
 
     return {};

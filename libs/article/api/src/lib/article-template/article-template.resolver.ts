@@ -45,7 +45,7 @@ export class ArticleTemplateResolver {
 
   @Permissions(CanCreateArticle)
   @Query(returns => PaginatedArticleTemplate, {
-    description: `Returns a paginated list of article templates.`,
+    description: `Returns a paginated list of article templates: the blocks (blockTemplate.blocks) and settings (metadata, with tags and authors) that a new article starts with.`,
   })
   public articleTemplates(@Args() args: ArticleTemplateListArgs) {
     return this.articleTemplateService.getArticleTemplates(args);

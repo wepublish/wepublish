@@ -93,6 +93,7 @@ mutation UpdatePage(
   $socialMediaTitle: String
   $tagIds: [String!]!
   $title: String
+  $baseRevisionId: String
 ) {
   updatePage(
     id: $id
@@ -111,6 +112,7 @@ mutation UpdatePage(
     socialMediaTitle: $socialMediaTitle
     tagIds: $tagIds
     title: $title
+    baseRevisionId: $baseRevisionId
   ) {
     ...FullPage
   }

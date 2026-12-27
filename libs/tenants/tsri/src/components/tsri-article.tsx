@@ -65,10 +65,6 @@ export const TsriArticle = styled(ArticleDefault)`
     font-weight: 700;
   }
 
-  & :is(${SidebarContentWrapper}) + * {
-    margin-top: ${({ theme }) => theme.spacing(-3)};
-  }
-
   & > :is(${ArticleListWrapper}, ${CommentListWrapper}) {
     grid-column: -1 / 1;
   }

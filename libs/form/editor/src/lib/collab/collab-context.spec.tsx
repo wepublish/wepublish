@@ -9,6 +9,7 @@ import {
   type CollabState,
   type SharedType,
 } from './collab-context';
+import { createChangeStore } from './attribution';
 import { createPresenceStore } from './presence-store';
 import { SHARED } from './seed';
 
@@ -22,6 +23,8 @@ function setup() {
     registry: new Map(),
     awareness,
     presence: createPresenceStore(awareness),
+    changes: createChangeStore(doc),
+    self: () => undefined,
     unavailable: false,
     kinds: new Map([
       ['name', 'text'],

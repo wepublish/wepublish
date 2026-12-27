@@ -1,19 +1,17 @@
 import { generateFeed } from '@wepublish/feed/website';
-import { getApiUrl } from '@wepublish/utils/website';
+import { createSsrClient } from '@wepublish/utils/website/tanstack/server';
 import {
   ArticleListDocument,
   ArticleSort,
   SortOrder,
-  getApiClient,
 } from '@wepublish/website/api';
-import { NextApiRequest } from 'next';
-import process from 'node:process';
 
-export const getFeed = async (req: NextApiRequest) => {
-  const siteUrl = process.env.WEBSITE_URL || '';
+export const getFeed = async (requestUrl: string, siteUrl: string) => {
+  const { pathname, search } = new URL(requestUrl);
+  const self = `${siteUrl}${pathname}${search}`;
 
   const generate = await generateFeed({
-    id: `${siteUrl + req.url}`,
+    id: self,
     link: siteUrl,
     title: 'Neue Wege',
     ttl: 10, // in minutes
@@ -21,14 +19,13 @@ export const getFeed = async (req: NextApiRequest) => {
     categories: ['OSS', 'CMS', 'Journalism'],
     updated: new Date(),
     feedLinks: {
-      json: `${siteUrl + req.url}/api/json-feed`,
-      atom: `${siteUrl + req.url}/api/atom-feed`,
-      rss: `${siteUrl + req.url}/api/rss-feed`,
+      json: `${siteUrl}/feed.json`,
+      atom: `${siteUrl}/atom.xml`,
+      rss: `${siteUrl}/rss.xml`,
     },
   });
-  const client = getApiClient(getApiUrl(), [], {
-    typePolicies: {},
-  });
+
+  const client = createSsrClient();
 
   const { data } = await client.query({
     query: ArticleListDocument,

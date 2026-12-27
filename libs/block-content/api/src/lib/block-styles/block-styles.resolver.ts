@@ -35,7 +35,7 @@ export class BlockStylesResolver {
 
   @Permissions(CanUpdateBlockStyle)
   @Mutation(returns => BlockStyle, {
-    description: `Updates an existing block style.`,
+    description: `Updates an existing block style. The website shows a style by its name: renaming or deleting one changes every block that uses it, on the live site at once.`,
   })
   public updateBlockStyle(@Args() blockstyles: UpdateBlockStyleInput) {
     return this.blockstylesService.updateBlockStyle(blockstyles);
@@ -43,7 +43,7 @@ export class BlockStylesResolver {
 
   @Permissions(CanDeleteBlockStyle)
   @Mutation(returns => BlockStyle, {
-    description: `Deletes an existing block style.`,
+    description: `Deletes an existing block style. The website shows a style by its name: renaming or deleting one changes every block that uses it, on the live site at once.`,
   })
   public deleteBlockStyle(@Args('id') id: string) {
     return this.blockstylesService.deleteBlockStyle(id);

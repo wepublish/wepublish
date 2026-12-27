@@ -1,7 +1,7 @@
 import styled from '@emotion/styled';
 import { Button } from '@mui/material';
 import { Image } from '@wepublish/image/website';
-import { NextWepublishLink } from '@wepublish/utils/website/link';
+import { WepublishLink } from '@wepublish/utils/website/tanstack';
 import { CustomTeaser, FullImageFragment } from '@wepublish/website/api';
 import { BuilderTeaserGridBlockProps } from '@wepublish/website/builder';
 
@@ -190,7 +190,7 @@ const TeaserBackground = styled(Image)`
   }
 `;
 
-const LinkWrapper = styled(NextWepublishLink)`
+const LinkWrapper = styled(WepublishLink)`
   grid-column: -1/1;
   display: grid;
   grid-template-columns: repeat(24, 1fr);

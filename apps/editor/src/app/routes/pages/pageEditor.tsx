@@ -95,6 +95,11 @@ import {
   PreviewFrame,
   usePreviewState,
 } from '../../previewFrame';
+import {
+  isRevisionConflict,
+  RevisionConflictDialog,
+  useSavesInTurn,
+} from '../../revisionConflict';
 import { useAutosave } from '../../useAutosave';
 import { useAutosaveEnabled } from '../../useAutosaveEnabled';
 import { usePageTemplatePrefill } from '../pageTemplate/pageTemplatePrefill';
@@ -144,6 +149,8 @@ function PageEditor() {
   const [discardPageDraft, { loading: isDiscarding, error: discardError }] =
     useMutation(DiscardPageDraftDocument, {});
 
+  const saves = useSavesInTurn();
+  const [isConflict, setConflict] = useState(false);
   const [isMetaDrawerOpen, setMetaDrawerOpen] = useState(false);
   const [isPublishDialogOpen, setPublishDialogOpen] = useState(false);
   const [isVersionHistoryOpen, setVersionHistoryOpen] = useState(false);
@@ -334,6 +341,7 @@ function PageEditor() {
 
       setMetadata(pageToPageMetadata(pageData.page));
       setBlocks(latest.blocks.map(blockForQueryBlock));
+      saves.startFrom(latest.id);
     }
   }, [pageData]);
   /* eslint-enable react-hooks/set-state-in-effect */
@@ -368,10 +376,12 @@ function PageEditor() {
   })();
 
   useEffect(() => {
+    const unlessConflict = (error?: Error) =>
+      isRevisionConflict(error) ? undefined : error;
     const error =
       createError?.message ??
-      updateError?.message ??
-      autosaveError?.message ??
+      unlessConflict(updateError)?.message ??
+      unlessConflict(autosaveError)?.message ??
       publishError?.message ??
       restoreError?.message ??
       discardError?.message;
@@ -479,14 +489,48 @@ function PageEditor() {
     return false;
   }
 
-  async function handleSave() {
+  async function saveDraft(
+    save: typeof updatePage,
+    variables: CreatePageMutationVariables & { id: string },
+    overwrite = false
+  ) {
+    try {
+      return await saves.inTurn(
+        baseRevisionId =>
+          save({
+            variables: {
+              ...variables,
+              baseRevisionId: overwrite ? undefined : baseRevisionId,
+            },
+          }),
+        ({ data }) => data?.updatePage.latest.id
+      );
+    } catch (error) {
+      if (isRevisionConflict(error)) {
+        setConflict(true);
+        return null;
+      }
+
+      throw error;
+    }
+  }
+
+  async function handleSave(overwrite = false) {
     if (!runEditorValidation('save')) {
       return;
     }
     const input = createInput();
 
     if (pageID) {
-      await updatePage({ variables: { id: pageID, ...input } });
+      const saved = await saveDraft(
+        updatePage,
+        { id: pageID, ...input },
+        overwrite
+      );
+
+      if (!saved) {
+        return;
+      }
 
       skipRepopulate.current = false;
       markSaved();
@@ -518,11 +562,12 @@ function PageEditor() {
     }
 
     const version = changeVersion.current;
-    const { data } = await autosavePage({
-      variables: { id: pageID, ...createInput() },
+    const saved = await saveDraft(autosavePage, {
+      id: pageID,
+      ...createInput(),
     });
 
-    if (!data) {
+    if (!saved?.data) {
       return;
     }
 
@@ -543,7 +588,7 @@ function PageEditor() {
   const [autosaveEnabled] = useAutosaveEnabled();
 
   const { markSaved } = useAutosave({
-    enabled: autosaveEnabled && !isDisabled && !!pageID,
+    enabled: autosaveEnabled && !isDisabled && !!pageID && !isConflict,
     hasChanged,
     onAutosave: handleAutosave,
   });
@@ -553,11 +598,16 @@ function PageEditor() {
       return;
     }
     if (pageID) {
-      const { data } = await updatePage({
-        variables: { id: pageID, ...createInput() },
+      const saved = await saveDraft(updatePage, {
+        id: pageID,
+        ...createInput(),
       });
 
-      if (data) {
+      if (!saved) {
+        return;
+      }
+
+      if (saved.data) {
         skipRepopulate.current = false;
         markSaved();
         const { data: publishData } = await publishPage({
@@ -705,7 +755,7 @@ function PageEditor() {
                     label={t('create')}
                     collapse={false}
                     disabled={isDisabled}
-                    onClick={handleSave}
+                    onClick={() => handleSave()}
                   />
                 </PermissionControl>
               : <PermissionControl qualifyingPermissions={[CanCreatePage.id]}>
@@ -725,7 +775,7 @@ function PageEditor() {
                       }
                       collapse="sm"
                       disabled={isDisabled}
-                      onClick={handleSave}
+                      onClick={() => handleSave()}
                     />
                   </Badge>
 
@@ -879,6 +929,26 @@ function PageEditor() {
         title={previewRevision?.title}
         subtitle={previewRevision?.description}
         blocks={(previewRevision?.blocks ?? []).map(blockForQueryBlock)}
+      />
+
+      <RevisionConflictDialog
+        open={isConflict}
+        onClose={() => setConflict(false)}
+        onReload={() => {
+          setConflict(false);
+
+          if (pageID) {
+            skipRepopulate.current = false;
+            markSaved();
+            setChanged(false);
+            refetch({ id: pageID });
+            reloadRevisions();
+          }
+        }}
+        onOverwrite={() => {
+          setConflict(false);
+          handleSave(true);
+        }}
       />
 
       <Dialog

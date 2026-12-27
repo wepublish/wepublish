@@ -107,6 +107,14 @@ export function attachmentFilename(
 const displayName = (document: AttachedDocument) =>
   document.title || document.filename || document.id;
 
+const notRendered = (document: AttachedDocument, error: unknown) =>
+  new MailAttachmentError(
+    `Attachment "${displayName(document)}" could not be rendered: ${
+      (error as Error).message
+    }`,
+    error
+  );
+
 /** An uploaded pdf as it is attached, checked to be one. */
 function asPdf(file: Uint8Array): Buffer {
   const pdf = Buffer.from(file);
@@ -296,7 +304,7 @@ export class DocumentAttachmentRenderer implements MailAttachmentRenderer {
     }
 
     const documents = await this.loadForMail(documentIds);
-    const enriched = enrichTemplateData(data);
+    const enriched = { ...enrichTemplateData(data), purlQr: '' };
     const attachments: MailAttachment[] = [];
     let bytes = 0;
 
@@ -313,12 +321,7 @@ export class DocumentAttachmentRenderer implements MailAttachmentRenderer {
             asPdf(file)
           : await this.convert(renderDocxTemplate(file, enriched));
       } catch (error) {
-        throw new MailAttachmentError(
-          `Attachment "${displayName(document)}" could not be rendered: ${
-            (error as Error).message
-          }`,
-          error
-        );
+        throw notRendered(document, error);
       }
 
       bytes += content.byteLength;
@@ -349,16 +352,20 @@ export class DocumentAttachmentRenderer implements MailAttachmentRenderer {
 
     const keys = new Set<string>();
 
-    for (const document of await this.load(documentIds)) {
+    for (const document of await this.loadForMail(documentIds)) {
       // A pdf is not filled in, so it uses none.
       if (document.mimeType === PDF_MIME_TYPE) {
         continue;
       }
 
-      for (const key of extractDocxPlaceholders(
-        await this.download(document.id)
-      )) {
-        keys.add(key);
+      try {
+        for (const key of extractDocxPlaceholders(
+          await this.download(document.id)
+        )) {
+          keys.add(key);
+        }
+      } catch (error) {
+        throw notRendered(document, error);
       }
     }
 

@@ -1,6 +1,7 @@
 import { useQuery } from '@apollo/client/react';
 import styled from '@emotion/styled';
 import { Tooltip, useTheme } from '@mui/material';
+import { visuallyHidden } from '@mui/utils';
 import {
   OneChannelConnectionState,
   OneChannelStatusDocument,
@@ -11,7 +12,7 @@ import { useTranslation } from 'react-i18next';
 
 import { paletteColor } from '../paletteColor';
 
-const StyledVersion = styled.button`
+export const StyledVersion = styled.button`
   padding: 4px 8px 10px 16px;
   display: flex;
   align-items: center;
@@ -31,7 +32,21 @@ const StyledVersion = styled.button`
   }
 `;
 
-const StatusDot = styled.span<{ dotColor: string }>`
+export const StatusRow = styled.div`
+  display: flex;
+  background-color: ${({ theme }) => theme.vars.palette.background.default};
+
+  > * {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  > * + * {
+    padding-left: 8px;
+  }
+`;
+
+export const StatusDot = styled.span<{ dotColor: string }>`
   width: 8px;
   height: 8px;
   border-radius: 50%;
@@ -39,7 +54,7 @@ const StatusDot = styled.span<{ dotColor: string }>`
   background-color: ${({ dotColor }) => dotColor};
 `;
 
-const ConnectorLabel = styled.div`
+export const ConnectorLabel = styled.div`
   min-width: 0;
   font-size: 11px;
   line-height: 1.3;
@@ -160,9 +175,8 @@ export function Version() {
           dotColor={paletteColor(theme, DOT_COLORS[state])}
           aria-hidden
         />
-        <ConnectorLabel>
-          {status ? t(STATE_LABELS[state]) : t('oneChannel.label')}
-        </ConnectorLabel>
+        <ConnectorLabel>{t('oneChannel.short')}</ConnectorLabel>
+        {status && <span style={visuallyHidden}>{t(STATE_LABELS[state])}</span>}
       </StyledVersion>
     </Tooltip>
   );

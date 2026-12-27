@@ -10,20 +10,9 @@ import {
   setTestViewportWidth,
 } from '@wepublish/mocks/website';
 import i18next from 'i18next';
-import { RouterContext } from 'next/dist/shared/lib/router-context.shared-runtime';
-import { useRouter } from 'next/router';
-import { PropsWithChildren } from 'react';
 
 import { wepublishSiteTenant } from '../wepublish-site-tenant';
 import { WepNavbar } from './wep-navbar';
-
-// next/link reads the router from a context of Next.js. Giving it the test
-// router makes a click on a link navigate (router.push) as in the app.
-const WithNextRouter = ({ children }: PropsWithChildren) => (
-  <RouterContext.Provider value={useRouter()}>
-    {children}
-  </RouterContext.Provider>
-);
 
 const headerNavigation = mockNavigation({
   key: 'main-header-de',
@@ -40,21 +29,19 @@ const headerNavigation = mockNavigation({
 
 const theme = wepublishSiteTenant.createTheme();
 
-const renderNavbar = (locale = 'de') =>
+const renderNavbar = (asPath = '/') =>
   renderWithProviders(
-    <WithNextRouter>
-      <WepNavbar
-        data={{ __typename: 'Query', navigations: [headerNavigation] }}
-        loading={false}
-        slug="main-header-de"
-        categorySlugs={[]}
-        headerSlug="header-de"
-        iconSlug="icons-de"
-        hasRunningSubscription={false}
-        hasUnpaidInvoices={false}
-      />
-    </WithNextRouter>,
-    { tenant: wepublishSiteTenant, router: { locale } }
+    <WepNavbar
+      data={{ __typename: 'Query', navigations: [headerNavigation] }}
+      loading={false}
+      slug="main-header-de"
+      categorySlugs={[]}
+      headerSlug="header-de"
+      iconSlug="icons-de"
+      hasRunningSubscription={false}
+      hasUnpaidInvoices={false}
+    />,
+    { tenant: wepublishSiteTenant, router: { asPath } }
   );
 
 describe('WepNavbar', () => {
@@ -77,7 +64,7 @@ describe('WepNavbar', () => {
     ).toEqual(['WePublish Logo']);
   });
 
-  // The test router leaves out the locale prefix that Next.js adds to the links
+  // A page without a language in its address links without one
   const expectedLinks = [
     ['We.Start', expect.stringMatching(/\/start$/)],
     ['We.Develop', expect.stringMatching(/\/develop$/)],
@@ -120,7 +107,7 @@ describe('WepNavbar', () => {
 
   describe('language switch', () => {
     it('is a tertiary button with a chevron', () => {
-      renderNavbar('de');
+      renderNavbar();
 
       const button = screen.getByRole('button', { name: 'DE' });
 
@@ -130,7 +117,7 @@ describe('WepNavbar', () => {
     });
 
     it('lays its list on the white page when nothing sets another surface', async () => {
-      renderNavbar('de');
+      renderNavbar();
 
       await userEvent.click(screen.getByRole('button', { name: 'DE' }));
 
@@ -139,7 +126,7 @@ describe('WepNavbar', () => {
       );
     });
     it('shows the current language and keeps the others closed', () => {
-      renderNavbar('fr');
+      renderNavbar('/fr');
 
       expect(screen.getByRole('button', { name: 'FR' })).toHaveAttribute(
         'aria-expanded',
@@ -151,7 +138,7 @@ describe('WepNavbar', () => {
     });
 
     it('opens a list of all languages and marks the current one', async () => {
-      renderNavbar('de');
+      renderNavbar();
 
       await userEvent.click(screen.getByRole('button', { name: 'DE' }));
 
@@ -171,18 +158,18 @@ describe('WepNavbar', () => {
     it.each(['de', 'fr'])(
       'takes the reader to the home page in %s and closes the list',
       async language => {
-        const { router } = renderNavbar('de');
+        renderNavbar();
 
         await userEvent.click(screen.getByRole('button', { name: 'DE' }));
-        await userEvent.click(
-          screen.getByRole('link', { name: language.toUpperCase() })
-        );
 
-        expect(router.push).toHaveBeenCalledWith(
-          '/',
-          '/',
-          expect.objectContaining({ locale: language })
-        );
+        const link = screen.getByRole('link', {
+          name: language.toUpperCase(),
+        });
+
+        expect(link).toHaveAttribute('href', `/${language}`);
+
+        await userEvent.click(link);
+
         expect(
           screen.queryByRole('link', { name: language.toUpperCase() })
         ).not.toBeInTheDocument();
@@ -194,7 +181,7 @@ describe('WepNavbar', () => {
     );
 
     it('closes the list with escape', async () => {
-      renderNavbar('de');
+      renderNavbar();
 
       await userEvent.click(screen.getByRole('button', { name: 'DE' }));
       await userEvent.keyboard('{Escape}');
@@ -304,20 +291,19 @@ describe('WepNavbar', () => {
 
     // The navbar stays mounted when the language changes (client navigation)
     it('closes with the language list when a language is chosen', async () => {
-      const { router } = renderNavbar();
+      renderNavbar();
 
       await userEvent.click(openMenu());
       await userEvent.click(screen.getByRole('button', { name: 'DE' }));
 
       expect(getComputedStyle(document.body).overflow).toBe('hidden');
 
-      await userEvent.click(screen.getByRole('link', { name: 'FR' }));
+      const french = screen.getByRole('link', { name: 'FR' });
 
-      expect(router.push).toHaveBeenCalledWith(
-        '/',
-        '/',
-        expect.objectContaining({ locale: 'fr' })
-      );
+      expect(french).toHaveAttribute('href', '/fr');
+
+      await userEvent.click(french);
+
       expect(
         screen.queryByRole('link', { name: 'FR' })
       ).not.toBeInTheDocument();

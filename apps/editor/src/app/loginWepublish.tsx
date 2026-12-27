@@ -16,6 +16,7 @@ import { Background } from './ui/loginBackground';
 import {
   captureWepublishLoginResult,
   isForbidden,
+  nextOfWepublishLogin,
   takeCapturedWepublishLoginResult,
   takeWepublishLoginAttempt,
 } from './wepublishLogin';
@@ -23,12 +24,17 @@ import {
 function takeLogin() {
   captureWepublishLoginResult();
 
+  const next = nextOfWepublishLogin();
   const result = takeCapturedWepublishLoginResult();
   const attempt = result ? takeWepublishLoginAttempt(result.state) : null;
 
-  return result && attempt ?
-      { code: result.code, codeVerifier: attempt.verifier }
-    : null;
+  return {
+    next: attempt?.next || next || '/',
+    variables:
+      result && attempt ?
+        { code: result.code, codeVerifier: attempt.verifier }
+      : null,
+  };
 }
 
 export function LoginWepublish() {
@@ -39,18 +45,18 @@ export function LoginWepublish() {
   const [authenticate] = useMutation(CreateSessionWithWepublishLoginDocument);
   const [login] = useState(takeLogin);
   const [error, setError] = useState(
-    login ? undefined : 'login.wepublish.failed'
+    login.variables ? undefined : 'login.wepublish.failed'
   );
   const started = useRef(false);
 
   useEffect(() => {
-    if (!login || started.current) {
+    if (!login.variables || started.current) {
       return;
     }
 
     started.current = true;
 
-    authenticate({ variables: login })
+    authenticate({ variables: login.variables })
       .then(response => {
         const session = response.data?.createSessionWithWepublishLogin;
 
@@ -79,7 +85,7 @@ export function LoginWepublish() {
           },
         });
 
-        navigate('/', { replace: true });
+        navigate(login.next, { replace: true });
       })
       .catch(error =>
         setError(
@@ -93,7 +99,17 @@ export function LoginWepublish() {
   return (
     <LoginTemplate backgroundChildren={<Background />}>
       <p>{t(error ?? 'login.wepublish.pending')}</p>
-      {error && <a href="/login">{t('login.wepublish.backToLogin')}</a>}
+      {error && (
+        <a
+          href={
+            login.next !== '/' ?
+              `/login?next=${encodeURIComponent(login.next)}`
+            : '/login'
+          }
+        >
+          {t('login.wepublish.backToLogin')}
+        </a>
+      )}
     </LoginTemplate>
   );
 }

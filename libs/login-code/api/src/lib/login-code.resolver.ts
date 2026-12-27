@@ -4,6 +4,7 @@ import {
   actorOf,
   AuthSession,
   CurrentUser,
+  Public,
 } from '@wepublish/authentication/api';
 import { CanManageUserLoginCodes } from '@wepublish/permissions';
 import { Permissions } from '@wepublish/permissions/api';
@@ -18,6 +19,15 @@ export class LoginCodeResolver {
     private secondFactorService: LoginCodeSecondFactorService,
     private prisma: PrismaClient
   ) {}
+
+  @Public()
+  @Query(() => Boolean, {
+    description:
+      'Whether personal login codes are on for this medium: it has the feature and switched them on in its settings.',
+  })
+  loginCodeEnabled(): Promise<boolean> {
+    return this.loginCodeService.isEnabled();
+  }
 
   private async withSecondFactor<T extends object>(
     userId: string,
@@ -52,7 +62,8 @@ export class LoginCodeResolver {
 
   @Permissions(CanManageUserLoginCodes)
   @Mutation(() => Boolean, {
-    description: 'Revokes all personal login links of a user.',
+    description:
+      'Revokes all personal login links of a user: they then have no working one until a new one is issued in the editor.',
   })
   async revokeUserLoginCode(
     @Args('userId') userId: string,

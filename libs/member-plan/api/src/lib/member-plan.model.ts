@@ -9,7 +9,13 @@ import {
   PickType,
   registerEnumType,
 } from '@nestjs/graphql';
-import { PaginatedType, SortOrder } from '@wepublish/utils/api';
+import {
+  CURSOR_ID_DESCRIPTION,
+  PaginatedType,
+  PAYMENT_PERIODICITY_VALUES,
+  SortOrder,
+  TAKE_DESCRIPTION,
+} from '@wepublish/utils/api';
 import { HasImage } from '@wepublish/image/api';
 import { GraphQLRichText } from '@wepublish/richtext/api';
 import { PaymentMethod } from '@wepublish/payment/api';
@@ -28,6 +34,7 @@ registerEnumType(MemberPlanSort, {
 
 registerEnumType(PaymentPeriodicity, {
   name: 'PaymentPeriodicity',
+  valuesMap: PAYMENT_PERIODICITY_VALUES,
 });
 
 registerEnumType(Currency, {
@@ -49,7 +56,7 @@ export class AvailablePaymentMethod {
   @Field(() => [PaymentPeriodicity])
   paymentPeriodicities!: PaymentPeriodicity[];
 
-  @Field()
+  @Field({ description: 'true: only together with autoRenew.' })
   forceAutoRenewal!: boolean;
 }
 
@@ -68,13 +75,24 @@ export class PeriodicityPrice {
   @Field({ nullable: true })
   label?: string;
 
-  @Field(() => Int, { nullable: true })
+  @Field(() => Int, {
+    nullable: true,
+    description:
+      'Lowest amount in cents for the whole period, not per month. The price, if amountTarget is not set.',
+  })
   amountMin?: number;
 
-  @Field(() => Int, { nullable: true })
+  @Field(() => Int, {
+    nullable: true,
+    description:
+      'Suggested amount in cents for the whole period, not per month.',
+  })
   amountTarget?: number;
 
-  @Field(() => Int, { nullable: true })
+  @Field(() => Int, {
+    nullable: true,
+    description: 'Highest amount in cents for the whole period, not per month.',
+  })
   amountMax?: number;
 
   @Field(() => Int, {
@@ -108,7 +126,7 @@ export class MemberPlan extends HasImage {
   @Field()
   name!: string;
 
-  @Field()
+  @Field({ description: 'false: not offered to readers.' })
   active!: boolean;
 
   @Field()
@@ -120,7 +138,10 @@ export class MemberPlan extends HasImage {
   @Field(() => GraphQLRichText, { nullable: true })
   shortDescription?: RichtextJSONDocument;
 
-  @Field(() => [String], { nullable: true })
+  @Field(() => [String], {
+    nullable: true,
+    description: 'Free words, not the ids of Tag.',
+  })
   tags?: string[];
 
   @Field(() => Currency)
@@ -129,10 +150,18 @@ export class MemberPlan extends HasImage {
   @Field(() => [PeriodicityPrice])
   periodicityPricing!: PeriodicityPrice[];
 
-  @Field(() => PaymentPeriodicity, { nullable: true })
+  @Field(() => PaymentPeriodicity, {
+    nullable: true,
+    description:
+      'Preselected; one of the availablePaymentMethods has to offer it.',
+  })
   defaultPaymentPeriodicity?: PaymentPeriodicity;
 
-  @Field(() => Int, { nullable: true })
+  @Field(() => Int, {
+    nullable: true,
+    description:
+      'How many subscriptions to it one user can have, past ones included. Empty or 0: no limit.',
+  })
   maxCount?: number;
 
   @Field()
@@ -144,10 +173,18 @@ export class MemberPlan extends HasImage {
   @Field(() => ProductType)
   productType!: ProductType;
 
-  @Field({ nullable: true })
+  @Field({
+    nullable: true,
+    description:
+      'Text or link that subscribers see while their subscription is active.',
+  })
   externalReward?: string;
 
-  @Field({ nullable: true })
+  @Field({
+    nullable: true,
+    description:
+      'Renewals and new payments are switched to this payment method.',
+  })
   migrateToTargetPaymentMethodID?: string;
   @Field(() => PaymentMethod, { nullable: true })
   migrateToTargetPaymentMethod?: PaymentMethod;
@@ -173,13 +210,19 @@ export class PaginatedMemberPlans extends PaginatedType(MemberPlan) {}
 
 @InputType()
 export class MemberPlanFilter {
-  @Field({ nullable: true })
+  @Field({
+    nullable: true,
+    description: 'The exact, full name, case-sensitive.',
+  })
   name?: string;
 
   @Field({ nullable: true })
   active?: boolean;
 
-  @Field(() => [String], { nullable: true })
+  @Field(() => [String], {
+    nullable: true,
+    description: 'Exact words; matches plans with any of them.',
+  })
   tags?: string[];
 
   @Field(() => ProductType, { nullable: true })
@@ -210,10 +253,15 @@ export class CreateMemberPlanInput extends PickType(
   ] as const,
   ArgsType
 ) {
-  @Field(() => [AvailablePaymentMethodInput])
+  @Field(() => [AvailablePaymentMethodInput], {
+    description: 'On updateMemberPlan this replaces the whole list.',
+  })
   availablePaymentMethods!: AvailablePaymentMethodInput[];
 
-  @Field(() => [PeriodicityPriceInput], { nullable: true })
+  @Field(() => [PeriodicityPriceInput], {
+    nullable: true,
+    description: 'On updateMemberPlan this replaces the whole list.',
+  })
   periodicityPricing?: PeriodicityPriceInput[];
 }
 
@@ -240,15 +288,21 @@ export class MemberPlanListArgs {
   @Field(type => SortOrder, {
     nullable: true,
     defaultValue: SortOrder.Ascending,
+    description:
+      'Ascending by default: those unchanged for longest come first.',
   })
   order?: SortOrder;
 
-  @Field(type => Int, { nullable: true, defaultValue: 10 })
+  @Field(type => Int, {
+    nullable: true,
+    defaultValue: 10,
+    description: TAKE_DESCRIPTION,
+  })
   take?: number;
 
   @Field(type => Int, { nullable: true, defaultValue: 0 })
   skip?: number;
 
-  @Field({ nullable: true })
+  @Field({ nullable: true, description: CURSOR_ID_DESCRIPTION })
   cursorId?: string;
 }

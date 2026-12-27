@@ -4,13 +4,13 @@ import { ClickAwayListener, Container, GlobalStyles } from '@mui/material';
 import { Breakpoint } from '@mui/material/styles';
 import { navigationLinkToUrl } from '@wepublish/navigation/website';
 import { BuilderNavbarProps, Button, Link } from '@wepublish/website/builder';
-import { useRouter } from 'next/router';
 import { useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MdClose, MdKeyboardArrowDown, MdMenu } from 'react-icons/md';
 
 import { staticImageSrc } from '../assets/static-image';
 import logo from '../assets/wepublish-logo.svg';
+import { DEFAULT_LOCALE, LANGUAGES, usePageLocale } from '../locale';
 import { pageInlinePadding } from './page-columns';
 
 // Below this breakpoint the links move into a menu behind a button
@@ -266,7 +266,7 @@ const lockScroll = (
  * Opens a list of the languages, each linked to its home page. `surface` is
  * the colour of what the switch is on: dark in the footer. Choosing a language
  * closes the list and calls `onNavigate`: the switch stays mounted, because
- * Next.js changes the language without reloading the page.
+ * the router changes the language without reloading the page.
  */
 export const LanguageSwitch = ({
   className,
@@ -277,12 +277,12 @@ export const LanguageSwitch = ({
   surface?: Surface;
   onNavigate?: () => void;
 }) => {
-  const { locale, locales = [] } = useRouter();
+  const locale = usePageLocale();
   const [isOpen, setOpen] = useState(false);
   const listId = useId();
 
-  const languages = locales.filter(language => language !== 'default');
-  const current = locale && locale !== 'default' ? locale : languages[0];
+  const languages = LANGUAGES;
+  const current = locale !== DEFAULT_LOCALE ? locale : languages[0];
 
   useCloseOnEscape(setOpen);
 

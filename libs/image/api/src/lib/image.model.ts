@@ -11,7 +11,12 @@ import {
   registerEnumType,
 } from '@nestjs/graphql';
 import { HasOptionalPeerLc } from '@wepublish/peering/api';
-import { SortOrder, PaginatedType } from '@wepublish/utils/api';
+import {
+  CURSOR_ID_DESCRIPTION,
+  PaginatedType,
+  SortOrder,
+  TAKE_DESCRIPTION,
+} from '@wepublish/utils/api';
 import { FileUpload, GraphQLUpload } from 'graphql-upload';
 
 export enum ImageSort {
@@ -42,20 +47,35 @@ export class Image extends HasOptionalPeerLc {
   filename?: string;
   @Field(() => String, { nullable: true })
   title?: string;
-  @Field({ nullable: true })
+  @Field({
+    nullable: true,
+    description:
+      'Also the alternative text for screen readers; if empty, title is used.',
+  })
   description?: string;
   @Field(() => String, { nullable: true })
   link?: string;
-  @Field(() => String, { nullable: true })
+  @Field(() => String, {
+    nullable: true,
+    description: 'Credit, for example the photographer; shown with the image.',
+  })
   source?: string;
   @Field(() => String, { nullable: true })
   license?: string;
-  @Field(type => Float, { defaultValue: 0.5 })
+  @Field(type => Float, {
+    defaultValue: 0.5,
+    description:
+      '0 is the left edge, 1 the right. A cropped image keeps this point in view.',
+  })
   focalPointX!: number;
-  @Field(type => Float, { defaultValue: 0.5 })
+  @Field(type => Float, {
+    defaultValue: 0.5,
+    description:
+      '0 is the top edge, 1 the bottom. A cropped image keeps this point in view.',
+  })
   focalPointY!: number;
 
-  @Field(type => Int)
+  @Field(type => Int, { description: 'In bytes.' })
   fileSize!: number;
   @Field()
   extension!: string;
@@ -67,7 +87,7 @@ export class Image extends HasOptionalPeerLc {
   width!: number;
   @Field(type => Int)
   height!: number;
-  @Field(type => [String])
+  @Field(type => [String], { description: 'Free words, not the ids of Tag.' })
   tags!: string[];
 
   @Field(() => String)
@@ -82,10 +102,24 @@ export class PaginatedImages extends PaginatedType(Image) {}
 
 @InputType()
 export class ImageFilter {
-  @Field({ nullable: true })
+  @Field({
+    nullable: true,
+    description: 'Part of the title or of the file name, case-insensitive.',
+  })
   title?: string;
 
-  @Field(() => [String], { nullable: true })
+  @Field({
+    nullable: true,
+    description:
+      'Words; each has to be in the title, the file name, the description or the source, case-insensitive, or be a whole tag, as written, in lower case, capitalized or in capitals. Only the first 10 words count.',
+  })
+  text?: string;
+
+  @Field(() => [String], {
+    nullable: true,
+    description:
+      'Exact words, case-sensitive, not the ids of Tag; matches images with any of them.',
+  })
   tags?: string[];
 }
 
@@ -106,13 +140,17 @@ export class ImageListArgs {
   })
   order?: SortOrder;
 
-  @Field(type => Int, { nullable: true, defaultValue: 10 })
+  @Field(type => Int, {
+    nullable: true,
+    defaultValue: 10,
+    description: TAKE_DESCRIPTION,
+  })
   take?: number;
 
   @Field(type => Int, { nullable: true, defaultValue: 0 })
   skip?: number;
 
-  @Field({ nullable: true })
+  @Field({ nullable: true, description: CURSOR_ID_DESCRIPTION })
   cursorId?: string;
 }
 
@@ -174,9 +212,28 @@ export class UploadImageInput extends PickType(
 }
 
 @ArgsType()
+export class UploadImageFromUrlInput extends OmitType(
+  UploadImageInput,
+  ['file', 'filename', 'tags'] as const,
+  ArgsType
+) {
+  @Field({
+    description:
+      'A public https link to the image file itself: JPEG, PNG, WebP, GIF or AVIF, at most 20 MB.',
+  })
+  url!: string;
+
+  @Field(() => [String], {
+    defaultValue: [],
+    description: 'Free words, not the ids of Tag.',
+  })
+  tags!: string[];
+}
+
+@ArgsType()
 export class UpdateImageInput extends PartialType(
   OmitType(UploadImageInput, ['file'] as const),
-  ArgsType
+  { decorator: ArgsType, omitDefaultValues: true }
 ) {
   @Field()
   id!: string;

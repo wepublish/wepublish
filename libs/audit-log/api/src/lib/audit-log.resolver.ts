@@ -10,7 +10,7 @@ export class AuditLogResolver {
 
   @Permissions(CanGetAuditLogs)
   @Query(() => PaginatedAuditLogs, {
-    description: `Returns a paginated list of audit log entries based on the filters given.`,
+    description: `Who changed what and when, newest first: each mutation with the person (userId) and the AI application or API token it went through (tokenName). The changes to one article, page or other record: filter: { recordId: <its id> }.`,
   })
   public auditLogs(@Args() args: AuditLogListArgs) {
     return this.auditLogService.getAuditLogsSafe(args);

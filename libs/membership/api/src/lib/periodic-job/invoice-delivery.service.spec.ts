@@ -72,6 +72,8 @@ function setup({ letters = false }: { letters?: boolean } = {}) {
     subscriptionPeriod: { deleteMany: vi.fn() },
     invoiceItem: { deleteMany: vi.fn() },
     invoice: { delete: vi.fn() },
+    // A mail looks up the address its sender did not bring along.
+    userAddress: { findUnique: vi.fn(async () => null) },
     mailLog: {
       count: vi.fn(async () => 0),
       create: vi.fn(),
@@ -102,7 +104,8 @@ function setup({ letters = false }: { letters?: boolean } = {}) {
     sendComposedMail: vi.fn(async () => ({ subject: 'S' })),
     isPlaceholderEmail: vi.fn(async () => false),
     purlProvider: {
-      purlFor: vi.fn(async () => ({ purl: '', purlCode: '', purlQr: '' })),
+      purlFor: vi.fn(async () => ({ purlCode: '', purlQr: '' })),
+      samplePurl: vi.fn(async () => ({ purlCode: '', purlQr: '' })),
     },
     buildMailData: MailContext.prototype.buildMailData,
     letterSender,

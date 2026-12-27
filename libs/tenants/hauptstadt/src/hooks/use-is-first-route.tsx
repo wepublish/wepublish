@@ -1,5 +1,5 @@
-import { useRouter } from 'next/router';
-import { ComponentType, createElement, memo, useEffect } from 'react';
+import { useRouterState } from '@tanstack/react-router';
+import { ComponentType, createElement, memo, useEffect, useRef } from 'react';
 
 const storageKey = 'is-first-route';
 
@@ -8,23 +8,17 @@ export const withTrackFirstRoute = <P extends object>(
 ) =>
   // eslint-disable-next-line react/display-name
   memo<P>(props => {
-    const router = useRouter();
+    const location = useRouterState({
+      select: ({ location: { pathname, searchStr } }) => pathname + searchStr,
+    });
+    const firstLocation = useRef(location);
 
+    // What next/router's routeChangeComplete reported: a navigation away from the entry page, hash changes excluded.
     useEffect(() => {
-      // @TODO: track also initial page not page with property??
-      // sessionStorage.setItem(storageKey, `1`);
-      // wait for user to be loaded
-
-      const handleRouteChange = () => {
+      if (location !== firstLocation.current) {
         sessionStorage.setItem(storageKey, `1`);
-      };
-
-      router.events.on('routeChangeComplete', handleRouteChange);
-
-      return () => {
-        router.events.off('routeChangeComplete', handleRouteChange);
-      };
-    }, [router]);
+      }
+    }, [location]);
 
     return createElement(ControlledComponent, props as P);
   });

@@ -170,7 +170,19 @@ export function DeliveryChannelHistoryView() {
                     <TableCell align="right">{change.userCount}</TableCell>
                     <TableCell align="right">{change.changed}</TableCell>
                     <TableCell align="right">
-                      {change.skippedWithoutAddress}
+                      {change.skippedWithoutAddress +
+                        (change.skippedUserChoice ?? 0)}
+                      {!!change.skippedUserChoice && (
+                        <Typography
+                          variant="caption"
+                          component="div"
+                          sx={{ color: 'text.secondary' }}
+                        >
+                          {t('deliveryMode.bulk.history.skippedUserChoice', {
+                            count: change.skippedUserChoice,
+                          })}
+                        </Typography>
+                      )}
                     </TableCell>
                   </TableRow>
                 );

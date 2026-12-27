@@ -145,6 +145,12 @@ import { BuilderTextToIconProps } from './text-to-icon.interface';
 
 const NoComponent: any = () => null;
 
+export type BuilderMeta = {
+  siteTitle: string;
+  locale: string;
+  paymentSuccessConversionParam?: boolean;
+};
+
 export type WebsiteBuilderProps = {
   Head: ComponentType<{ children: ReactNode }>;
   Script: ComponentType<
@@ -289,10 +295,7 @@ export type WebsiteBuilderProps = {
     formatRange: (start: Date, end?: Date | null) => string;
   };
 
-  meta: {
-    siteTitle: string;
-    locale: string;
-  };
+  meta: BuilderMeta;
 
   thirdParty: Partial<{
     stripe: string;

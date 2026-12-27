@@ -1,5 +1,5 @@
 import { createTheme, ThemeProvider } from '@mui/material';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 
 import { PlaceholderPicker } from './placeholder-picker';
 
@@ -10,12 +10,13 @@ vi.mock('react-i18next', () => ({
   }),
 }));
 
-const renderPicker = () =>
+const renderPicker = (props: { loginCodesOff?: boolean } = {}) =>
   render(
     <ThemeProvider theme={createTheme({ cssVariables: true })}>
       <PlaceholderPicker
         onInsert={vi.fn()}
         context={null}
+        {...props}
       />
     </ThemeProvider>
   );
@@ -110,6 +111,23 @@ describe('PlaceholderPicker', () => {
     ]);
   });
 
+  it("titles the recipient's address as a set of its own, the whole block first", () => {
+    renderPicker();
+
+    const address = screen.getByRole('group', {
+      name: 'mailTemplates.placeholderGroups.address',
+    });
+    const chips = within(address)
+      .getAllByRole('button')
+      .map(chip => chip.textContent);
+
+    expect(chips).toHaveLength(13);
+    expect(chips[0]).toBe('mailTemplates.placeholderNames.user_address_block');
+    expect(chips).toContain(
+      'mailTemplates.placeholderNames.user_address_pobox'
+    );
+  });
+
   it('titles the first batch of the always-available fields too', () => {
     renderPicker();
 
@@ -147,5 +165,63 @@ describe('PlaceholderPicker', () => {
         })
       ).getAllByRole('button').length
     ).toBeGreaterThan(0);
+  });
+
+  describe('the personal login code and its QR code', () => {
+    const LOGIN_CODE_CHIPS = ['purlCode', 'purlQr'].map(
+      key => `mailTemplates.placeholderNames.${key}`
+    );
+
+    // The link is written around the code, as it is around `{{jwt}}`: a ready
+    // made one read like the login link of an email.
+    it('offers no ready-made link beside them', () => {
+      renderPicker();
+
+      expect(
+        screen.queryByRole('button', {
+          name: 'mailTemplates.placeholderNames.purl',
+        })
+      ).toBeNull();
+    });
+
+    it.each(LOGIN_CODE_CHIPS)('offers %s', name => {
+      renderPicker();
+
+      expect(screen.getByRole('button', { name })).toBeTruthy();
+    });
+
+    describe('while the medium has login codes switched off', () => {
+      it.each(LOGIN_CODE_CHIPS)(
+        'does not offer %s, which would stay empty',
+        name => {
+          renderPicker({ loginCodesOff: true });
+
+          expect(screen.queryByRole('button', { name })).toBeNull();
+        }
+      );
+
+      it('still offers the login link sent by email', () => {
+        renderPicker({ loginCodesOff: true });
+
+        expect(
+          screen.getByRole('button', {
+            name: 'mailTemplates.placeholderNames.jwt',
+          })
+        ).toBeTruthy();
+      });
+
+      it('does not find them by searching either', () => {
+        renderPicker({ loginCodesOff: true });
+
+        fireEvent.change(
+          screen.getByRole('textbox', {
+            name: 'mailTemplates.searchPlaceholdersLabel',
+          }),
+          { target: { value: 'purl' } }
+        );
+
+        expect(screen.getByText('mailTemplates.noPlaceholders')).toBeTruthy();
+      });
+    });
   });
 });

@@ -15,10 +15,17 @@ registerEnumType(SortOrder, {
 
 @ArgsType()
 export class PhraseQueryArgs {
-  @Field()
+  @Field({
+    description:
+      'Searched in published content with German word forms; hidden articles and pages are found too.',
+  })
   query!: string;
 
-  @Field(() => Int, { defaultValue: 10 })
+  @Field(() => Int, {
+    defaultValue: 10,
+    description:
+      'Counts for articles and for pages each. At most 100: a higher number is cut to 100 without an error.',
+  })
   take!: number;
 
   @Field(() => Int, { defaultValue: 0 })

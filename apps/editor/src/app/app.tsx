@@ -57,12 +57,14 @@ import {
   Route,
   RouterProvider,
   Routes,
+  useLocation,
 } from 'react-router-dom';
 
 import { Base } from './base';
 import { EditorCommandPaletteSurface } from './commandPalette/editorCommandPalette';
 import { EditorGlobalStyles } from './editorGlobalStyles';
 import { Login } from './login';
+import { McpConsent } from './mcpConsent';
 import { LoginJwt } from './loginJwt';
 import { loginRedirectUrl } from './loginRedirect';
 import { LoginWepublish } from './loginWepublish';
@@ -134,6 +136,9 @@ import { TagEditView } from './routes/tags/tagEditView';
 import { TagList } from './routes/tags/tagList';
 import { ApiTokenGenerateRoute } from './routes/apiTokens/apiTokenGenerateRoute';
 import { ApiTokenList } from './routes/apiTokens/apiTokenList';
+import { McpClientCreateRoute } from './routes/mcpClients/mcpClientCreateRoute';
+import { McpClientList } from './routes/mcpClients/mcpClientList';
+import { MyMcpConnections } from './routes/mcpConnections/myMcpConnections';
 import { TokenList } from './routes/tokens/tokenList';
 import { UserRoleList } from './routes/userRoles/userRoleList';
 import { UserCreateView } from './routes/users/userCreateView';
@@ -191,6 +196,7 @@ const Logout = () => {
   });
   const { session } = useContext(AuthContext);
   const authDispatch = useContext(AuthDispatchContext);
+  const { search } = useLocation();
 
   useEffect(() => {
     if (session) {
@@ -202,7 +208,7 @@ const Logout = () => {
 
   return (
     <Navigate
-      to="/login"
+      to={`/login${search}`}
       replace
     />
   );
@@ -242,6 +248,10 @@ function AppRoutes() {
         <Route
           path="login/set-password"
           element={<SetNewPassword />}
+        />
+        <Route
+          path="login/mcp/:interactionId"
+          element={<McpConsent />}
         />
         {/* Dashboard Routes */}
         <Route
@@ -1409,6 +1419,27 @@ function AppRoutes() {
           <Route
             path="generate"
             element={<ApiTokenGenerateRoute />}
+          />
+        </Route>
+        <Route
+          path="mcp-connections"
+          element={
+            <Base>
+              <MyMcpConnections />
+            </Base>
+          }
+        />
+        <Route
+          path="mcp-clients"
+          element={
+            <Base>
+              <McpClientList />
+            </Base>
+          }
+        >
+          <Route
+            path="create"
+            element={<McpClientCreateRoute />}
           />
         </Route>
         <Route

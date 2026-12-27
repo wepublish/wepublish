@@ -43,14 +43,19 @@ export const authorListRoute = ({
 /** `pages/author/[slug].tsx` */
 export const authorRoute = () => ({
   validateSearch: pageSearchSchema,
+  loaderDeps: ({ search: { page } }: { search: { page?: number } }) => ({
+    page,
+  }),
   loader: async ({
     context,
     params: { slug },
+    deps: { page },
   }: {
     context: ApolloRouterContext;
     params: { slug: string };
+    deps: { page?: number };
   }) => {
-    const { apollo, notFound } = await loadAuthor({ data: { slug } });
+    const { apollo, notFound } = await loadAuthor({ data: { slug, page } });
 
     mergeApolloCache(context.apolloClient, apollo);
 

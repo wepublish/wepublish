@@ -52,7 +52,6 @@ import {
 import { TsriFooter } from './components/tsri-footer';
 import { TsriGlobalStyles } from './components/tsri-global-styles';
 import { TsriImageSlider } from './components/tsri-image-slider';
-import { TsriNextWepublishLink } from './components/tsri-next-wepublish-link';
 import { TsriPage } from './components/tsri-page';
 import { TsriPaymentAmountPicker } from './components/tsri-payment-amount-picker';
 import { TsriQuoteBlock } from './components/tsri-quote-block';
@@ -61,6 +60,7 @@ import { TsriTag } from './components/tsri-tag';
 import { TsriTextToIcon } from './components/tsri-text-to-icon';
 import { TsriTitleBlock } from './components/tsri-title-block';
 import { TsriV2Navbar } from './components/tsri-v2-navbar';
+import { TsriWepublishLink } from './components/tsri-wepublish-link';
 import deOverriden from './locales/deOverriden.json';
 import theme from './theme';
 
@@ -96,7 +96,7 @@ export const tsriTenant: WebsiteTenantConfig = {
     Tag: TsriTag,
     CommentList: TsriCommentList,
     Banner: TsriBanner,
-    elements: { Link: TsriNextWepublishLink },
+    elements: { Link: TsriWepublishLink },
     richtext: { RenderElement: TsriRenderElement },
     blocks: {
       BaseTeaser: TsriBaseTeaser,

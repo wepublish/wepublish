@@ -5,6 +5,7 @@ export * from './lib/dashboard/subscriptions/dashboard-subscription.service';
 export * from './lib/subscription-event-dictionary/subscription-event-dictionary';
 export * from './lib/periodic-job/periodic-job.service';
 export * from './lib/subscription/subscription.service';
+export * from './lib/subscription/subscription-csv-columns';
 export * from './lib/subscription/subscription.dataloader';
 export * from './lib/subscription-event-dictionary/subscription-event-dictionary.type';
 

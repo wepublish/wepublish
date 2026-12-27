@@ -232,6 +232,61 @@ describe('FormDrawer', () => {
     expect(currentPath()).toBe('/demo/edit/demo-1');
   });
 
+  it('closes only through its buttons while it has to stay open', async () => {
+    const onClose = vi.fn();
+    const { user } = renderFormRoutes(
+      {
+        '/demo': (
+          <FormDrawer
+            open
+            keepOpen
+            onClose={onClose}
+          >
+            <DemoCreateForm />
+          </FormDrawer>
+        ),
+      },
+      { route: '/demo' }
+    );
+
+    await user.keyboard('{Escape}');
+    await user.click(
+      document.querySelector('.MuiBackdrop-root') as HTMLElement
+    );
+
+    expect(onClose).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'close' }));
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('cannot be closed at all while it is busy', async () => {
+    const onClose = vi.fn();
+    const { user } = renderFormRoutes(
+      {
+        '/demo': (
+          <FormDrawer
+            open
+            busy
+            onClose={onClose}
+          >
+            <DemoCreateForm />
+          </FormDrawer>
+        ),
+      },
+      { route: '/demo' }
+    );
+
+    await user.keyboard('{Escape}');
+    await user.click(
+      document.querySelector('.MuiBackdrop-root') as HTMLElement
+    );
+
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'close' })).toBeDisabled();
+  });
+
   it('closes after save and close without asking', async () => {
     const { user, currentPath } = renderList('/demo/edit/demo-1');
 

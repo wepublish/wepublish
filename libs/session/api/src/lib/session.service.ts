@@ -324,6 +324,7 @@ export class SessionService {
       impersonatedBy?: string;
       impersonationReason?: string;
       canImpersonate?: boolean;
+      authenticatedAt?: Date;
     }
   ) {
     const token = nanoid(IDAlphabet, 64);
@@ -347,6 +348,9 @@ export class SessionService {
             }
           : {}),
           ...(options?.canImpersonate ? { canImpersonate: true } : {}),
+          ...(options?.authenticatedAt ?
+            { authenticatedAt: options.authenticatedAt }
+          : {}),
           user: {
             connect: {
               id: user.id,

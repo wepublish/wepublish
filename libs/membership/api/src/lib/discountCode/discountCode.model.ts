@@ -30,9 +30,15 @@ export class DiscountCode extends HasMemberPlanLc {
   @Field(() => Int)
   discountPercent!: number;
 
-  @Field()
+  @Field({
+    description:
+      'First moment the code is accepted, compared to the exact time, not the day. Before it the code is refused as invalid.',
+  })
   validFrom!: Date;
-  @Field()
+  @Field({
+    description:
+      'Last moment the code is accepted, compared to the exact time, not the day. For "valid through 31 January" give the end of that day in the site\'s time zone, e.g. 2027-01-31T23:59:59.999+01:00 for Zurich; midnight at the start of the day ends it a day early.',
+  })
   validTo!: Date;
 }
 

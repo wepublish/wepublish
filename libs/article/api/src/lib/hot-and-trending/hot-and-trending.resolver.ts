@@ -37,6 +37,7 @@ export class HotAndTrendingResolver {
     @Args('start', {
       nullable: true,
       type: () => Date,
+      description: 'Counts views since this day. 30 days if left out.',
     })
     start: Date | null,
     @Args('take', { nullable: true, type: () => Int, defaultValue: 10 })

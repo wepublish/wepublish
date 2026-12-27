@@ -10,10 +10,11 @@ import {
 import type { PaymentPeriodicity as PaymentPeriodicityType } from '@prisma/client';
 import { PaymentPeriodicity } from '@prisma/client';
 import { PropertyInput } from '@wepublish/property/api';
-import { GraphQLSlug } from '@wepublish/utils/api';
+import { GraphQLSlug, PAYMENT_PERIODICITY_VALUES } from '@wepublish/utils/api';
 
 registerEnumType(PaymentPeriodicity, {
   name: 'PaymentPeriodicity',
+  valuesMap: PAYMENT_PERIODICITY_VALUES,
 });
 
 export enum FirstPrintIssueChoice {
@@ -50,7 +51,10 @@ export class UpdateUserSubscriptionInput {
   @Field(() => PaymentPeriodicity)
   paymentPeriodicity: PaymentPeriodicityType;
 
-  @Field(() => Float)
+  @Field(() => Float, {
+    description:
+      'Cents per month, also if it is paid yearly: one period costs this times its months.',
+  })
   monthlyAmount: number;
 
   @Field()
@@ -86,7 +90,10 @@ export class CreateSubscriptionArgs {
   @Field(() => PaymentPeriodicity)
   paymentPeriodicity!: PaymentPeriodicity;
 
-  @Field(() => Float)
+  @Field(() => Float, {
+    description:
+      'Cents per month, also if it is paid yearly: one period costs this times its months.',
+  })
   monthlyAmount!: number;
 
   @Field({ nullable: true })

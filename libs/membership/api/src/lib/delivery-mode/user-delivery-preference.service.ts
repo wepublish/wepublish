@@ -40,6 +40,12 @@ const channelWhere = (channel: MailChannel): Prisma.UserWhereInput =>
     }
   : { deliveryPreference: { is: { channel } } };
 
+/** A channel the person asked for themselves, other than the one given. */
+const ownChoiceElsewhere = (channel: MailChannel) => ({
+  origin: DeliveryPreferenceOrigin.userChoice,
+  channel: { not: channel },
+});
+
 const searchWhere = (search: string): Prisma.UserWhereInput => ({
   OR: (['name', 'firstName', 'email'] as const).map(field => ({
     [field]: { contains: search, mode: 'insensitive' as const },
@@ -65,7 +71,8 @@ const changedByInclude = {
 
 /**
  * Which way a user's automated subscription mails go. No row means mail; a
- * row is written by an admin (manual) or by confirming a suggestion.
+ * row is written by an admin (manual, or userChoice when the person asked for
+ * the channel) or by confirming a suggestion.
  */
 @Injectable()
 export class UserDeliveryPreferenceService {
@@ -101,7 +108,10 @@ export class UserDeliveryPreferenceService {
     };
   }
 
-  /** Letters need a usable postal address; the way back to mail is always open. */
+  /**
+   * A switch to letters needs a usable postal address; the way back to mail is
+   * always open, and so is saying whose wish the current channel is.
+   */
   async set(
     userId: string,
     channel: MailChannel,
@@ -109,14 +119,18 @@ export class UserDeliveryPreferenceService {
   ): Promise<void> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      include: { address: true },
+      include: { address: true, deliveryPreference: true },
     });
 
     if (!user) {
       throw new BadRequestException('User not found.');
     }
 
-    if (channel === MailChannel.letter && !canReceiveLetters(user)) {
+    if (
+      channel === MailChannel.letter &&
+      user.deliveryPreference?.channel !== MailChannel.letter &&
+      !canReceiveLetters(user)
+    ) {
       throw new BadRequestException(
         'The user has no usable postal address, so letters cannot be chosen.'
       );
@@ -126,8 +140,9 @@ export class UserDeliveryPreferenceService {
   }
 
   /**
-   * Switch everyone in an audience, one decision per person. Those without a
-   * usable address are left as they are when moving to letters.
+   * Switch everyone in an audience, one decision per person. Left as they are:
+   * those who asked for another channel themselves, and those without a
+   * usable address when moving to letters.
    */
   async setForAudience(
     audience: MailAudienceInput,
@@ -142,6 +157,7 @@ export class UserDeliveryPreferenceService {
     let userCount = 0;
     let changed = 0;
     let skippedWithoutAddress = 0;
+    let skippedUserChoice = 0;
 
     for (;;) {
       // The letter channel resolves one row per person, whatever the audience.
@@ -156,8 +172,35 @@ export class UserDeliveryPreferenceService {
         break;
       }
 
+      // What a person asked for themselves is not for a filter to undo; it
+      // takes a deliberate change on their own page.
+      const ownChoice = new Map(
+        (
+          await this.prisma.userDeliveryPreference.findMany({
+            where: {
+              userId: { in: page.map(({ user }) => user.id) },
+              origin: DeliveryPreferenceOrigin.userChoice,
+            },
+            select: { userId: true, channel: true },
+          })
+        ).map(({ userId, channel }) => [userId, channel])
+      );
+
       for (const { user } of page) {
         userCount++;
+
+        const asked = ownChoice.get(user.id);
+
+        // Already where they asked to be: storing the switch over it would
+        // turn their wish into an admin's decision.
+        if (asked === channel) {
+          continue;
+        }
+
+        if (asked) {
+          skippedUserChoice++;
+          continue;
+        }
 
         if (channel === MailChannel.letter && !canReceiveLetters(user)) {
           skippedWithoutAddress++;
@@ -185,12 +228,13 @@ export class UserDeliveryPreferenceService {
         userCount,
         changed,
         skippedWithoutAddress,
+        skippedUserChoice,
         changedByUserId: changedBy.userId,
         changedByApiTokenId: changedBy.apiTokenId,
       },
     });
 
-    return { changed, skippedWithoutAddress };
+    return { changed, skippedWithoutAddress, skippedUserChoice };
   }
 
   /** Every channel with its people, the default one first. */
@@ -294,15 +338,23 @@ export class UserDeliveryPreferenceService {
     audience: MailAudienceInput,
     channel: MailChannel
   ): Promise<DeliveryModeAudiencePreview> {
-    const [userCount, withoutAddressCount, segments] = await Promise.all([
-      this.recipients.countUsers(audience),
-      channel === MailChannel.letter ?
-        this.recipients.countWithoutAddress(audience, MailChannel.letter)
-      : Promise.resolve(0),
-      this.recipients.countUsersBySegment(audience),
-    ]);
+    const [userCount, withoutAddressCount, userChoiceCount, segments] =
+      await Promise.all([
+        this.recipients.countUsers(audience),
+        channel === MailChannel.letter ?
+          // Not those skipped for their own wish already: the two numbers
+          // are added up.
+          this.recipients.countWithoutAddress(audience, MailChannel.letter, {
+            NOT: { deliveryPreference: { is: ownChoiceElsewhere(channel) } },
+          })
+        : Promise.resolve(0),
+        this.recipients.countUsers(audience, {
+          deliveryPreference: { is: ownChoiceElsewhere(channel) },
+        }),
+        this.recipients.countUsersBySegment(audience),
+      ]);
 
-    return { userCount, withoutAddressCount, segments };
+    return { userCount, withoutAddressCount, userChoiceCount, segments };
   }
 
   private async store(

@@ -41,7 +41,10 @@ export class PaginatedArticleTemplate extends PaginatedType(ArticleTemplate) {}
 
 @InputType()
 export class ArticleTemplateFilter {
-  @Field({ nullable: true })
+  @Field({
+    nullable: true,
+    description: 'Part of the name, case-insensitive.',
+  })
   name?: string;
 }
 

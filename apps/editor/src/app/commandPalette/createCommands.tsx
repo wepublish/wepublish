@@ -1,5 +1,6 @@
 import {
   CanCreateApiToken,
+  CanManageMcpClients,
   CanCreateArticle,
   CanCreateArticleTemplate,
   CanCreateAuthor,
@@ -38,6 +39,7 @@ import {
   MdAutorenew,
   MdBadge,
   MdBookOnline,
+  MdCable,
   MdCardGiftcard,
   MdContentCopy,
   MdCountertops,
@@ -330,6 +332,13 @@ export const CREATE_COMMANDS: CommandDefinition[] = [
     icon: <MdKey />,
     permissions: [CanCreateApiToken.id],
     perform: ({ navigate }) => navigate('/api-tokens/generate'),
+  },
+  {
+    id: 'createMcpClient',
+    titleKey: 'commandPalette.create.mcpClient',
+    icon: <MdCable />,
+    permissions: [CanManageMcpClients.id],
+    perform: ({ navigate }) => navigate('/mcp-clients/create'),
   },
   {
     id: 'createApp',

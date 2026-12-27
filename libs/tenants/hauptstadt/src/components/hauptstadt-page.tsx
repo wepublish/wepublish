@@ -1,4 +1,5 @@
 import styled from '@emotion/styled';
+import { useNavigate } from '@tanstack/react-router';
 import {
   ImageBlockWrapper,
   TitleBlockWrapper,
@@ -6,8 +7,7 @@ import {
 import { Page } from '@wepublish/page/website';
 import { createWithTheme } from '@wepublish/ui';
 import { BuilderPageProps } from '@wepublish/website/builder';
-import { useRouter } from 'next/router';
-import { createContext, memo } from 'react';
+import { createContext, memo, useEffect } from 'react';
 
 import { useRedirectToLandingPage } from '../hooks/use-redirect-to-landing';
 import { pageTheme } from '../theme';
@@ -18,12 +18,14 @@ export const ForceUpgradeContext = createContext(false);
 const PageWithLandingPageRedirect = memo(function WithLandingPageRedirect(
   props: BuilderPageProps
 ) {
-  const router = useRouter();
+  const navigate = useNavigate();
   const [redirect, landingPageUrl] = useRedirectToLandingPage(props.data?.page);
 
-  if (redirect) {
-    router.replace(landingPageUrl);
-  }
+  useEffect(() => {
+    if (redirect) {
+      navigate({ href: landingPageUrl, replace: true });
+    }
+  }, [redirect, landingPageUrl, navigate]);
 
   return (
     <ForceUpgradeContext.Provider

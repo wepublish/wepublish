@@ -80,6 +80,10 @@ const stable = (name: string, data: unknown) => {
 };
 const withIssue = (overrides: Record<string, unknown> = {}) =>
   stable('PrintIssueById', { printIssue: issue(overrides) });
+const storedAfter = (
+  stored: Record<string, unknown>,
+  input: Record<string, unknown>
+) => ({ ...stored, ...input });
 const withContext = (overrides: Record<string, unknown> = {}) =>
   stable('PrintExportContext', { printExportContext: context(overrides) });
 /** computing answers with this run, as the API does */
@@ -207,6 +211,42 @@ describe('PrintIssueListView', () => {
       ).toBeLessThan(
         mutations['ComputePrintIssueRun']!.mock.invocationCallOrder[0]!
       );
+    });
+
+    it('keeps the numbers, the count, the topic, the note and the image of a double issue when it saves the options', async () => {
+      const double = issue({
+        number: 3,
+        numberTo: 4,
+        label: '3/4.27',
+        countsAs: 2,
+        title: 'Stadt',
+        note: 'Beilage',
+        imageId: 'img-1',
+      });
+      stable('PrintIssueById', { printIssue: double });
+      renderView();
+
+      open('create');
+      fireEvent.click(toggle('printExportOptions.includeOpen'));
+      fireEvent.click(button('printIssues.compute'));
+
+      await waitFor(() =>
+        expect(mutations['UpdatePrintIssue']).toHaveBeenCalled()
+      );
+      const [{ variables }] = mutations['UpdatePrintIssue']!.mock.calls[0]!;
+
+      expect(variables.id).toBe('issue-1');
+      expect(storedAfter(double, variables.input)).toMatchObject({
+        number: 3,
+        numberTo: 4,
+        year: 2027,
+        countsAs: 2,
+        title: 'Stadt',
+        issueDate: '2027-01-15',
+        note: 'Beilage',
+        imageId: 'img-1',
+        options: options({ includeOpen: false }),
+      });
     });
 
     it("offers the medium's bexio kinds and computes with the chosen ones", async () => {

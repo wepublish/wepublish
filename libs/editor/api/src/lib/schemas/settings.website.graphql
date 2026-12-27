@@ -39,6 +39,13 @@ fragment FullWebsiteSettings on WebsiteSettings {
     weight
     style
     name
+    documentId
+    document {
+      id
+      filename
+      extension
+      url
+    }
   }
 }
 

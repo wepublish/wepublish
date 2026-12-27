@@ -18,7 +18,7 @@ import {
 } from '@wepublish/newsletter/email';
 import { NewsletterMailchimpService } from './newsletter-mailchimp.service';
 import { NewsletterRenderService } from './newsletter-render.service';
-import { DocumentError, parseDocument } from './parse';
+import { DocumentError, parseDocument, parseSubmittedDocument } from './parse';
 
 /**
  * Publishing refused because the issue itself is not publishable — as opposed
@@ -27,7 +27,7 @@ import { DocumentError, parseDocument } from './parse';
 export class PublishError extends BadRequestException {}
 
 /** The list view's cap; the archive only ever grows. */
-const LIST_LIMIT = 200;
+export const LIST_LIMIT = 200;
 
 const toCampaign = (
   row: NewsletterCampaign,
@@ -99,23 +99,10 @@ export class NewsletterCampaignService {
    * A new issue starts from `newIssueDocument` — its title, a placeholder text
    * and the pinned closing block; an editor who wants last week's masthead and
    * rubrics duplicates last week's issue. The document goes through
-   * `parseDocument` like any other input.
+   * `parseSubmittedDocument` like any other input.
    */
-  async create(title: string, document?: unknown) {
-    const trimmed = title.trim();
-
-    if (!trimmed) {
-      throw new DocumentError('Bitte einen Titel für die Ausgabe angeben.');
-    }
-
-    const row = await this.prisma.newsletterCampaign.create({
-      data: {
-        title: trimmed,
-        document: asJson(parseDocument(document ?? newIssueDocument(trimmed))),
-      },
-    });
-
-    return toCampaign(row);
+  create(title: string, document?: unknown) {
+    return this.insert(title, document, parseSubmittedDocument);
   }
 
   /**
@@ -126,11 +113,39 @@ export class NewsletterCampaignService {
   async duplicate(id: string) {
     const original = await this.row(id);
 
-    return this.create(`${original.title} (Kopie)`, original.document);
+    return this.insert(
+      `${original.title} (Kopie)`,
+      original.document,
+      parseDocument
+    );
   }
 
-  async update(id: string, title: string | undefined, document: unknown) {
-    const parsed = parseDocument(document);
+  private async insert(
+    title: string,
+    document: unknown,
+    parse: (value: unknown) => NewsletterDocument
+  ) {
+    const trimmed = title.trim();
+
+    if (!trimmed) {
+      throw new DocumentError('Bitte einen Titel für die Ausgabe angeben.');
+    }
+
+    const row = await this.prisma.newsletterCampaign.create({
+      data: {
+        title: trimmed,
+        document: asJson(parse(document ?? newIssueDocument(trimmed))),
+      },
+    });
+
+    return toCampaign(row);
+  }
+
+  async update(id: string, title: string | undefined, document?: unknown) {
+    const parsed =
+      document === undefined || document === null ?
+        undefined
+      : parseSubmittedDocument(document);
     const existing = await this.row(id);
 
     const [row, editUrl] = await Promise.all([
@@ -138,7 +153,7 @@ export class NewsletterCampaignService {
         where: { id },
         data: {
           title: title?.trim() || existing.title,
-          document: asJson(parsed),
+          ...(parsed && { document: asJson(parsed) }),
         },
       }),
       this.mailchimp.editUrls(),

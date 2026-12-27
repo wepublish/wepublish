@@ -10,6 +10,11 @@ const managed = {
   wepublishLoginSubject: 'zitadel-1',
 };
 const ordinary = { ...managed, id: 'user-2', wepublishLoginSubject: null };
+const admin = { type: 'user', id: 'session-admin' } as never;
+const ceiling = {
+  assertOutranksUser: async () => undefined,
+  assertMayGrantRoles: async () => undefined,
+} as never;
 
 describe('accounts managed by the We.Publish login', () => {
   let service: Record<string, Mock>;
@@ -32,20 +37,21 @@ describe('accounts managed by the We.Publish login', () => {
     users = new UserResolver(
       service as never,
       dataloader as never,
-      {} as never
+      {} as never,
+      ceiling
     );
   });
 
   describe('in the editor', () => {
     it('refuses to update one', async () => {
       await expect(
-        users.updateUser({ id: 'user-1', name: 'Smith' } as never)
+        users.updateUser({ id: 'user-1', name: 'Smith' } as never, admin)
       ).rejects.toBeInstanceOf(ManagedByWepublishLoginError);
       expect(service['updateUser']).not.toHaveBeenCalled();
     });
 
     it('still updates every other account', async () => {
-      await users.updateUser({ id: 'user-2', name: 'Smith' } as never);
+      await users.updateUser({ id: 'user-2', name: 'Smith' } as never, admin);
 
       expect(service['updateUser']).toHaveBeenCalledWith({
         id: 'user-2',
@@ -55,20 +61,20 @@ describe('accounts managed by the We.Publish login', () => {
 
     it('refuses to reset the password of one', async () => {
       await expect(
-        users.resetPassword('user-1', 'a-new-Password-123')
+        users.resetPassword('user-1', admin, 'a-new-Password-123')
       ).rejects.toBeInstanceOf(ManagedByWepublishLoginError);
       expect(service['resetPassword']).not.toHaveBeenCalled();
     });
 
     it('refuses to delete one', async () => {
-      await expect(users.deleteUser('user-1')).rejects.toBeInstanceOf(
+      await expect(users.deleteUser('user-1', admin)).rejects.toBeInstanceOf(
         ManagedByWepublishLoginError
       );
       expect(service['deleteUser']).not.toHaveBeenCalled();
     });
 
     it('still deletes every other account', async () => {
-      await users.deleteUser('user-2');
+      await users.deleteUser('user-2', admin);
 
       expect(service['deleteUser']).toHaveBeenCalledWith('user-2');
     });

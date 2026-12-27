@@ -49,7 +49,7 @@ pnpm run migrate        # prisma migrate deploy + seed
 To run one service, still bring up Docker and migrate first, then
 `pnpm run watch:api-example` / `watch:editor` / `watch:media` /
 `watch:collab` / `watch:website-example`. Collab needs the API running (it
-authenticates through it) but no database of its own; without it the editor's
+reads the API's signing keys) but no database of its own; without it the editor's
 forms still work, they just don't collaborate.
 
 ## Which URL is which

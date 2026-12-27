@@ -19,6 +19,7 @@ import {
   PeerProfileDocument,
   PrimaryBannerDocument,
   SessionOrigin,
+  LoginCodeEnabledDocument,
   SettingListDocument,
 } from '@wepublish/website/api';
 import type { GraphQLFormattedError } from 'graphql';
@@ -61,6 +62,14 @@ export const mockSettingListQuery = (settings: FullSettingFragment[] = []) =>
     variables: anyVariables,
     maxUsageCount: Number.POSITIVE_INFINITY,
     data: { __typename: 'Query', settings },
+  });
+
+/** Asked by the login form and by the account setup check. */
+export const mockLoginCodeEnabledQuery = (loginCodeEnabled = false) =>
+  mockOperation(LoginCodeEnabledDocument, {
+    variables: anyVariables,
+    maxUsageCount: Number.POSITIVE_INFINITY,
+    data: { __typename: 'Query', loginCodeEnabled },
   });
 
 export const mockChallengeQuery = (

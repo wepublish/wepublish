@@ -4,4 +4,5 @@ export default createVitestConfig({
   name: 'tenant-tsri',
   dir: __dirname,
   website: true,
+  setupFiles: ['src/test-setup.tsx'],
 });

@@ -32,7 +32,10 @@ export abstract class HasPeerLc {
 
 @InterfaceType()
 export abstract class HasOptionalPeerLc {
-  @Field({ nullable: true })
+  @Field({
+    nullable: true,
+    description: 'The peer it comes from; null for own content.',
+  })
   peerId?: string;
 
   @Field(() => Peer, { nullable: true })

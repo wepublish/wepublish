@@ -1,0 +1,321 @@
+{
+  "app": "hauptstadt",
+  "source": "https://www.hauptstadt.be",
+  "discoveredAt": "2026-12-12T23:55:31.914Z",
+  "pages": [
+    {
+      "path": "/",
+      "kind": "home"
+    },
+    {
+      "path": "/search",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/tag/politik",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/tag/kultur",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/tag/wirtschaft",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/tag/gesellschaft",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/tag/gastronomie",
+      "kind": "nav"
+    },
+    {
+      "path": "/schwerpunkte",
+      "kind": "nav"
+    },
+    {
+      "path": "/newsletter-overview",
+      "kind": "nav"
+    },
+    {
+      "path": "/mitmachen",
+      "kind": "nav"
+    },
+    {
+      "path": "/ueberuns",
+      "kind": "nav"
+    },
+    {
+      "path": "/team",
+      "kind": "nav"
+    },
+    {
+      "path": "/impressum",
+      "kind": "nav"
+    },
+    {
+      "path": "/datenschutz",
+      "kind": "nav"
+    },
+    {
+      "path": "/newsletter",
+      "kind": "nav"
+    },
+    {
+      "path": "/werben",
+      "kind": "nav"
+    },
+    {
+      "path": "/firmen-abos",
+      "kind": "nav"
+    },
+    {
+      "path": "/stadtrat-brief",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/repo-thun-wahlen-eveline-salzmann",
+      "kind": "article"
+    },
+    {
+      "path": "/a/bern-wer-berichtet-noch-ueber-dich",
+      "kind": "article"
+    },
+    {
+      "path": "/a/doppelleben-dj",
+      "kind": "article"
+    },
+    {
+      "path": "/a/baerner-nachtlaebe-250115",
+      "kind": "article"
+    },
+    {
+      "path": "/a/mietpreise-stadtrat-brief-39",
+      "kind": "article"
+    },
+    {
+      "path": "/a/frauen-fussball-hauptsachen",
+      "kind": "article"
+    },
+    {
+      "path": "/a/live-talk-hauptsachen-berge",
+      "kind": "article"
+    },
+    {
+      "path": "/a/hs-brief-bernmobil-koeniz-cyberattacke-roman-josi",
+      "kind": "article"
+    },
+    {
+      "path": "/a/thomas-iten-ostermundigen-verkehr-tram-wankdorf",
+      "kind": "article"
+    },
+    {
+      "path": "/a/hier-wird-rodrigo-abols-mehr-gebraucht-als-in-der-nhl",
+      "kind": "article"
+    },
+    {
+      "path": "/a/jeans-for-jesus-berner-band-mit-neuer-musik",
+      "kind": "article"
+    },
+    {
+      "path": "/a/schutzbauten-mercosur-oberried",
+      "kind": "article"
+    },
+    {
+      "path": "/a/sie-schicken-versehrte-gruesse-aus-dem-loch",
+      "kind": "article"
+    },
+    {
+      "path": "/a/bundesstadt-debuet-album-fernwaerme",
+      "kind": "article"
+    },
+    {
+      "path": "/a/berner-dialekt-als-geschaeft-anna-meier-verkauft-baernduetsch",
+      "kind": "article"
+    },
+    {
+      "path": "/a/altstadt-aus-neues-bahnhofs-coop-und-belpmoos-solar",
+      "kind": "article"
+    },
+    {
+      "path": "/a/wie-yb-unverkaeuflich-werden-koennte",
+      "kind": "article"
+    },
+    {
+      "path": "/a/cafe-alpin-macht-zu-warum-die-berner-kundschaft-der-altstadt-fernbleibt",
+      "kind": "article"
+    },
+    {
+      "path": "/a/repo-thun-wahlen-eveline-salzmann?articleId=01a1d5d0-427c-7f80-8a7d-1b13fedcb949",
+      "kind": "article-id"
+    },
+    {
+      "path": "/a/bern-wer-berichtet-noch-ueber-dich?articleId=01a167d5-2df5-7202-a7d4-a27503456960",
+      "kind": "article-id"
+    },
+    {
+      "path": "/a/doppelleben-dj?articleId=01a1c05d-3162-7318-b44e-1169b12100de",
+      "kind": "article-id"
+    },
+    {
+      "path": "/a/baerner-nachtlaebe-250115?articleId=cm5xscoz300yf7307glqp020q",
+      "kind": "article-id"
+    },
+    {
+      "path": "/a/mietpreise-stadtrat-brief-39?articleId=cm3ind61f014g9w06n5otmb5a",
+      "kind": "article-id"
+    },
+    {
+      "path": "/a/frauen-fussball-hauptsachen?articleId=cm2xgkaie02qw79071e8gho0w",
+      "kind": "article-id"
+    },
+    {
+      "path": "/a/live-talk-hauptsachen-berge?articleId=cmgtjjvnc007j9d07pz1hitlo",
+      "kind": "article-id"
+    },
+    {
+      "path": "/a/hs-brief-bernmobil-koeniz-cyberattacke-roman-josi?articleId=01a266e3-578c-7f6e-b9d5-5f34b64a813c",
+      "kind": "article-id"
+    },
+    {
+      "path": "/a/thomas-iten-ostermundigen-verkehr-tram-wankdorf?articleId=01a25b79-3782-7777-a06d-060a40b6ac53",
+      "kind": "article-id"
+    },
+    {
+      "path": "/a/hier-wird-rodrigo-abols-mehr-gebraucht-als-in-der-nhl?articleId=01a2609a-5fc2-7295-823d-18a092c5c096",
+      "kind": "article-id"
+    },
+    {
+      "path": "/a/jeans-for-jesus-berner-band-mit-neuer-musik?articleId=01a26086-4f53-79eb-af94-e475aa96845e",
+      "kind": "article-id"
+    },
+    {
+      "path": "/a/schutzbauten-mercosur-oberried?articleId=01a26095-ae6d-7a9a-9747-e41b53f163db",
+      "kind": "article-id"
+    },
+    {
+      "path": "/a/sie-schicken-versehrte-gruesse-aus-dem-loch?articleId=01a259dd-e96a-786a-8e29-4d53783d33c6",
+      "kind": "article-id"
+    },
+    {
+      "path": "/a/bundesstadt-debuet-album-fernwaerme?articleId=01a25e77-cb46-7ae7-9911-1327cba38931",
+      "kind": "article-id"
+    },
+    {
+      "path": "/a/berner-dialekt-als-geschaeft-anna-meier-verkauft-baernduetsch?articleId=01a25ac0-1f5a-7c29-9462-13b2f5e6dc05",
+      "kind": "article-id"
+    },
+    {
+      "path": "/a/altstadt-aus-neues-bahnhofs-coop-und-belpmoos-solar?articleId=01a25b0f-5f9e-702c-842e-3e154a2be32a",
+      "kind": "article-id"
+    },
+    {
+      "path": "/a/wie-yb-unverkaeuflich-werden-koennte?articleId=01a24a81-94f3-768d-8296-4979ccc6252b",
+      "kind": "article-id"
+    },
+    {
+      "path": "/a/cafe-alpin-macht-zu-warum-die-berner-kundschaft-der-altstadt-fernbleibt?articleId=01a24194-d73c-7f53-b316-79b9f5635007",
+      "kind": "article-id"
+    },
+    {
+      "path": "/lesen",
+      "kind": "nav"
+    },
+    {
+      "path": "/a",
+      "kind": "nav"
+    },
+    {
+      "path": "/a?page=2",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/id/01a2609a-5fc2-7295-823d-18a092c5c096",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/tag/nachtleben",
+      "kind": "nav"
+    },
+    {
+      "path": "/id/01a1ab02-bac7-71fe-a75e-1beab0e5eb7a",
+      "kind": "nav"
+    },
+    {
+      "path": "/author",
+      "kind": "nav"
+    },
+    {
+      "path": "/author/patricia-fridrich",
+      "kind": "nav"
+    },
+    {
+      "path": "/event",
+      "kind": "nav"
+    },
+    {
+      "path": "/event/01a23c77-37c0-7a0f-b69a-13814e37281f",
+      "kind": "nav"
+    },
+    {
+      "path": "/search?q=Gaskessel",
+      "kind": "nav"
+    },
+    {
+      "path": "/login",
+      "kind": "nav"
+    },
+    {
+      "path": "/signup",
+      "kind": "nav"
+    },
+    {
+      "path": "/profile",
+      "kind": "nav"
+    },
+    {
+      "path": "/profile/subscription/deactivated",
+      "kind": "nav"
+    },
+    {
+      "path": "/profile/gift-codes",
+      "kind": "nav"
+    },
+    {
+      "path": "/ausgang-in-bern",
+      "kind": "nav"
+    },
+    {
+      "path": "/confirm-email",
+      "kind": "nav"
+    },
+    {
+      "path": "/archive/ausgang-in-bern-261202",
+      "kind": "nav"
+    },
+    {
+      "path": "/this-page-does-not-exist",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/nope-not-a-slug",
+      "kind": "nav"
+    },
+    {
+      "path": "/author/nope",
+      "kind": "nav"
+    }
+  ],
+  "mask": [
+    ":has(+ div > .MuiLinearProgress-root)",
+    ".MuiLinearProgress-root",
+    "img[srcset*=\"XCxyZY8o6AWsXDH\"]",
+    "#cf-turnstile"
+  ],
+  "style": "div:has(> div[data-collapsed]) { transition: none !important; transform: none !important; left: 0 !important; right: 0 !important; margin-inline: auto !important; } @media (min-width: 1480px) { div:has(> div[data-collapsed='false']) { left: calc(50% - 712px) !important; right: auto !important; margin-inline: 0 !important; } }",
+  "sessionStorage": {
+    "is-first-route": "1"
+  }
+}

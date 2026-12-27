@@ -89,7 +89,7 @@ describe('PageTemplateService', () => {
           },
         ],
       },
-      orderBy: { blockTemplate: { name: 'desc' } },
+      orderBy: [{ blockTemplate: { name: 'desc' } }, { id: 'desc' }],
       skip: 0,
       take: 3,
       cursor: undefined,

@@ -44,7 +44,4 @@ export class UserLoginCodeIssue {
 
   @Field()
   code!: string;
-
-  @Field()
-  purl!: string;
 }

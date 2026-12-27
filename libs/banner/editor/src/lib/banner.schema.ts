@@ -70,13 +70,15 @@ export const bannerSchema = z.object({
     .image<FullImageFragment>()
     .nullish()
     .meta({ label: 'banner.form.image' }),
-  html: formFields
-    .textarea()
-    .nullish()
-    .meta({ label: 'banner.form.html', description: 'banner.form.htmlInfo' }),
+  html: formFields.textarea().nullish().meta({
+    label: 'banner.form.html',
+    description: 'banner.form.htmlInfo',
+    secret: true,
+  }),
   embedUrl: z.string().nullish().meta({
     label: 'banner.form.embedUrl',
     helperText: 'banner.form.embedUrlHelp',
+    secret: true,
   }),
   actions: z.array(bannerActionSchema).meta({ label: 'banner.form.actions' }),
 });

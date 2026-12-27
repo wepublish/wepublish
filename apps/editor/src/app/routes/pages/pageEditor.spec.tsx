@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 
-import { act, fireEvent, screen } from '@testing-library/react';
+import { CombinedGraphQLErrors } from '@apollo/client';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 
 import { renderWithTheme } from '../templates/testUtils';
@@ -11,8 +12,21 @@ const queries = vi.hoisted(() => ({
   pageTemplate: vi.fn(),
 }));
 
+const updates = vi.hoisted(() => ({
+  variables: [] as Record<string, unknown>[],
+  refusals: [] as unknown[],
+  finishes: [] as (() => void)[],
+  revision: 1,
+}));
+
+const autosave = vi.hoisted(() => ({
+  onAutosave: undefined as undefined | (() => Promise<unknown>),
+  enabled: [] as boolean[],
+}));
+
 const captured = vi.hoisted(() => ({
   blocks: [] as unknown[],
+  onBlocksChange: undefined as undefined | ((blocks: unknown[]) => void),
   metadataPanel: undefined as
     | undefined
     | {
@@ -107,9 +121,32 @@ vi.mock('@apollo/client/react', async importOriginal => {
         PageTemplate: options => queries.pageTemplate(options),
         PageRevisionList: () => revisionList,
       },
+      mutations: {
+        UpdatePage: () => [
+          ({ variables }: { variables: Record<string, unknown> }) => {
+            updates.variables.push(variables);
+            const refusal = updates.refusals.shift();
+
+            return new Promise((resolve, reject) =>
+              updates.finishes.push(() =>
+                refusal ?
+                  reject(refusal)
+                : resolve({
+                    data: {
+                      updatePage: {
+                        id: 'page-1',
+                        latest: { id: `rev-${++updates.revision}` },
+                      },
+                    },
+                  })
+              )
+            );
+          },
+          { loading: false },
+        ],
+      },
     }),
     useLazyQuery: () => [vi.fn(), { data: undefined }],
-    useMutation: () => [vi.fn(), { loading: false }],
   };
 });
 
@@ -122,8 +159,15 @@ vi.mock('@wepublish/ui/editor', async importOriginal => ({
   PermissionControl: ({ children }: { children?: unknown }) => children,
   useAuthorisation: () => true,
   useUnsavedChangesDialog: () => undefined,
-  BlockList: ({ value }: { value: unknown[] }) => {
+  BlockList: ({
+    value,
+    onChange,
+  }: {
+    value: unknown[];
+    onChange: (blocks: unknown[]) => void;
+  }) => {
     captured.blocks = value;
+    captured.onBlocksChange = onChange;
     return null;
   },
   TeaserOverviewPanel: () => null,
@@ -134,6 +178,20 @@ vi.mock('@wepublish/ui/editor', async importOriginal => ({
   VersionHistory: () => null,
   PublishPagePanel: () => null,
   RevisionContentPreview: () => null,
+}));
+
+vi.mock('../../useAutosave', () => ({
+  useAutosave: ({
+    onAutosave,
+    enabled,
+  }: {
+    onAutosave: () => Promise<unknown>;
+    enabled: boolean;
+  }) => {
+    autosave.onAutosave = onAutosave;
+    autosave.enabled.push(enabled);
+    return { markSaved: () => undefined };
+  },
 }));
 
 vi.mock(
@@ -267,5 +325,115 @@ describe('PageEditor', () => {
 
     expect(captured.metadataPanel).toBeDefined();
     expect(captured.metadataPanel?.onCreateTemplate).toBeUndefined();
+  });
+});
+
+describe('PageEditor and what others saved meanwhile', () => {
+  const conflict = new CombinedGraphQLErrors({
+    errors: [
+      {
+        message: 'The newest revision is rev-9, not rev-1',
+        extensions: { status: 409 },
+      },
+    ],
+  });
+
+  beforeEach(() => {
+    localStorage.clear();
+    updates.variables.length = 0;
+    updates.refusals.length = 0;
+    updates.finishes.length = 0;
+    updates.revision = 1;
+    autosave.enabled.length = 0;
+  });
+
+  const save = () => {
+    act(() => {
+      captured.onBlocksChange?.([]);
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'save, pageEditor.unsavedChanges' })
+    );
+  };
+
+  const finishUpdate = (index: number) =>
+    act(async () => {
+      updates.finishes[index]();
+    });
+
+  it('saves on top of the revision it shows', async () => {
+    renderEditor('/pages/edit/page-1');
+    save();
+
+    expect(updates.variables).toEqual([
+      expect.objectContaining({ id: 'page-1', baseRevisionId: 'rev-1' }),
+    ]);
+
+    await finishUpdate(0);
+  });
+
+  it('saves one after the other, each on top of what the one before saved', async () => {
+    renderEditor('/pages/edit/page-1');
+    save();
+
+    let autosaving: Promise<unknown> | undefined;
+    act(() => {
+      autosaving = autosave.onAutosave?.();
+    });
+
+    expect(updates.variables).toHaveLength(1);
+
+    await finishUpdate(0);
+    await waitFor(() => expect(updates.variables).toHaveLength(2));
+
+    expect(updates.variables[1]).toMatchObject({ baseRevisionId: 'rev-2' });
+
+    await finishUpdate(1);
+    await act(async () => {
+      await autosaving;
+    });
+  });
+
+  it('asks before it replaces what somebody else saved meanwhile, and stops autosaving until then', async () => {
+    updates.refusals.push(conflict);
+    renderEditor('/pages/edit/page-1');
+
+    expect(autosave.enabled.at(-1)).toBe(true);
+
+    save();
+    await finishUpdate(0);
+
+    expect(
+      screen.getByRole('dialog', { name: 'revisionConflict.title' })
+    ).toBeTruthy();
+    expect(autosave.enabled.at(-1)).toBe(false);
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'revisionConflict.overwrite' })
+    );
+
+    await waitFor(() => expect(updates.variables).toHaveLength(2));
+    expect(updates.variables[1]).toMatchObject({ id: 'page-1' });
+    expect(updates.variables[1]['baseRevisionId']).toBeUndefined();
+
+    await finishUpdate(1);
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(autosave.enabled.at(-1)).toBe(true);
+  });
+
+  it('shows the newer version instead when the person chooses so', async () => {
+    updates.refusals.push(conflict);
+    renderEditor('/pages/edit/page-1');
+    save();
+    await finishUpdate(0);
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'revisionConflict.reload' })
+    );
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(pageResult.refetch).toHaveBeenCalledWith({ id: 'page-1' });
+    expect(updates.variables).toHaveLength(1);
   });
 });

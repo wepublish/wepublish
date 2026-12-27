@@ -15,7 +15,11 @@ import type {
   RuntimeOverride,
 } from './overrides';
 
-export type FieldOptionItem = { value: OptionValue; label: ReactNode };
+export type FieldOptionItem = {
+  value: OptionValue;
+  label: ReactNode;
+  disabled?: boolean;
+};
 
 export const translateText = (t: Translate, value: ReactNode): ReactNode =>
   typeof value === 'string' ? t(value) : value;
@@ -85,7 +89,7 @@ export function labelledOptions(
 
   return entries.map(entry =>
     isLabelled(entry) ?
-      { value: entry.value, label: entry.label }
+      { value: entry.value, label: entry.label, disabled: entry.disabled }
     : { value: entry, label: labelOf(entry) }
   );
 }

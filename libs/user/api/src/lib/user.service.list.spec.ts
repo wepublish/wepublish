@@ -130,9 +130,10 @@ describe('UserService.getUsers', () => {
     await service.getUsers({ sort: UserSort.Name, take: 10 } as any);
 
     expect(prisma.user.findMany).toHaveBeenCalledTimes(1);
-    expect(prisma.user.findMany.mock.calls[0][0].orderBy).toEqual({
-      name: 'desc',
-    });
+    expect(prisma.user.findMany.mock.calls[0][0].orderBy).toEqual([
+      { name: 'desc' },
+      { id: 'desc' },
+    ]);
   });
 
   describe('getEmailSegments', () => {

@@ -1,3 +1,4 @@
+export { robotoPreloads } from './bajour-font-faces';
 export * from './bajour-layout';
 export * from './bajour-tenant';
 export { BestOfWePublishWrapper } from './components/best-of-wepublish/best-of-wepublish';

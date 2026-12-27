@@ -89,4 +89,19 @@ describe('AudioResolver', () => {
     expect(body.errors).toBeUndefined();
     expect(body.data.audioStorageUsage).toEqual({ usedBytes: 10 });
   });
+
+  it('passes null to clear a field and leaves out what was not sent', async () => {
+    audios.updateAudio?.mockResolvedValue({ id: 'audio-1' });
+
+    const { body } = await gql(
+      `mutation { updateAudio(id: "audio-1", title: null, source: "SRF") { id } }`
+    );
+
+    expect(body.errors).toBeUndefined();
+    const [input] = audios.updateAudio?.mock.lastCall ?? [];
+    expect(input).toMatchObject({ id: 'audio-1', title: null, source: 'SRF' });
+    expect(input?.description).toBeUndefined();
+    expect(input?.link).toBeUndefined();
+    expect(input?.license).toBeUndefined();
+  });
 });

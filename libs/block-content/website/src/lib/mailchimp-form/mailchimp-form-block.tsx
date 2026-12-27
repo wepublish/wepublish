@@ -213,6 +213,16 @@ const replacePlaceholders = (
     return value ? encodeURIComponent(value) : '';
   });
 
+const toWebUrl = (value: string): string | null => {
+  try {
+    const url = new URL(value, window.location.href);
+
+    return ['http:', 'https:'].includes(url.protocol) ? url.href : null;
+  } catch {
+    return null;
+  }
+};
+
 export const MailchimpFormBlock = ({
   className,
   syncProviderId,
@@ -305,8 +315,11 @@ export const MailchimpFormBlock = ({
       return;
     }
 
-    if (successUrl) {
-      window.location.href = replacePlaceholders(successUrl, formData);
+    const url =
+      successUrl && toWebUrl(replacePlaceholders(successUrl, formData));
+
+    if (url) {
+      window.location.href = url;
     }
   };
 

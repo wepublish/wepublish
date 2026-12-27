@@ -3,4 +3,4 @@ User-agent: *
 Allow: /
 
 
-Sitemap: https://onlinereports.ch/api/sitemap
+Sitemap: https://onlinereports.ch/sitemap.xml

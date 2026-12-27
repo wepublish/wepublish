@@ -45,12 +45,17 @@ describe('SubscriptionListFilter', () => {
   });
 
   describe('legacy subscriptions', () => {
+    const legacySelect = () =>
+      screen.getByRole('combobox', {
+        name: /^subscriptionListFilter\.legacy\b/,
+      });
+
     it('offers no legacy filter while the feature is off', () => {
       renderFilter();
 
       expect(
         screen.queryByRole('combobox', {
-          name: 'subscriptionListFilter.legacy',
+          name: /^subscriptionListFilter\.legacy\b/,
         })
       ).not.toBeInTheDocument();
     });
@@ -60,13 +65,89 @@ describe('SubscriptionListFilter', () => {
       const onSetFilter = vi.fn();
       renderFilter({ filter: {}, onSetFilter });
 
+      await userEvent.click(legacySelect());
       await userEvent.click(
-        screen.getByRole('combobox', { name: 'subscriptionListFilter.legacy' })
+        screen.getByRole('option', {
+          name: 'subscriptionListFilter.legacyOnly',
+        })
       );
-      await userEvent.click(screen.getByRole('option', { name: 'yes' }));
+      expect(onSetFilter).toHaveBeenLastCalledWith({ legacy: true });
 
-      expect(onSetFilter).toHaveBeenCalledWith({ legacy: true });
+      await userEvent.click(legacySelect());
+      await userEvent.click(
+        screen.getByRole('option', {
+          name: 'subscriptionListFilter.legacyNone',
+        })
+      );
+      expect(onSetFilter).toHaveBeenLastCalledWith({ legacy: false });
     });
+
+    it('puts the legacy hint behind an (i) inside the select', () => {
+      enabledFeatures.add('legacy-subscriptions');
+      renderFilter({ filter: {} });
+
+      const hint = screen.getByRole('button', {
+        name: 'subscriptionListFilter.legacyHint',
+      });
+      const select = screen.getByRole('combobox', {
+        name: 'subscriptionListFilter.legacy',
+      });
+
+      expect(hint.closest('.MuiInputBase-root')).toBe(
+        select.closest('.MuiInputBase-root')
+      );
+      expect(
+        screen.queryByText('subscriptionListFilter.legacyHint')
+      ).not.toBeInTheDocument();
+    });
+  });
+
+  it.each([
+    ['autoRenew', 'userSubscriptionEdit.autoRenew'],
+    ['extendable', 'subscriptionListFilter.extendable'],
+  ])('filters %s with a yes/no select', async (field, label) => {
+    const onSetFilter = vi.fn();
+    renderFilter({ filter: {}, onSetFilter });
+
+    await userEvent.click(screen.getByRole('combobox', { name: label }));
+    await userEvent.click(screen.getByRole('option', { name: 'no' }));
+
+    expect(onSetFilter).toHaveBeenLastCalledWith({ [field]: false });
+  });
+
+  it.each([
+    ['autoRenew', 'userSubscriptionEdit.autoRenew'],
+    ['extendable', 'subscriptionListFilter.extendable'],
+  ])('clears %s with «all»', async (field, label) => {
+    const onSetFilter = vi.fn();
+    renderFilter({ filter: { [field]: true }, onSetFilter });
+
+    await userEvent.click(screen.getByRole('combobox', { name: label }));
+    await userEvent.click(
+      screen.getByRole('option', { name: 'subscriptionListFilter.all' })
+    );
+
+    expect(onSetFilter).toHaveBeenLastCalledWith({ [field]: undefined });
+  });
+
+  it('shows the deactivation reasons by their translation keys', async () => {
+    renderFilter();
+
+    await userEvent.click(
+      screen.getByRole('combobox', {
+        name: 'subscriptionList.filter.deactivationReason',
+      })
+    );
+
+    expect(
+      screen.getAllByRole('option').map(option => option.textContent)
+    ).toEqual([
+      'subscriptionList.filter.reasonNone',
+      'subscriptionList.filter.reasonUserSelfDeactivated',
+      'subscriptionList.filter.reasonInvoiceNotPaid',
+      'subscriptionList.filter.reasonUserReplacedSubscription',
+      'subscriptionList.filter.reasonChargeback',
+    ]);
   });
 
   it('leaves the reset to the toolbar', () => {

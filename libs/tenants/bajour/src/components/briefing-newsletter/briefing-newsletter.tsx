@@ -44,7 +44,7 @@ const BecomeMember = styled('div')`
 
 const BaselBriefing = styled(BecomeMember)`
   background-color: ${({ theme }) => theme.palette.secondary.main};
-  background-image: url(${staticImageSrc(BaselBriefingBg)});
+  background-image: url('${staticImageSrc(BaselBriefingBg)}');
   background-size: cover;
   background-repeat: no-repeat;
 `;

@@ -21,10 +21,11 @@ export const notFoundSplatRoute = () => ({
 
 /**
  * `next.config.js#redirects()` has no TanStack equivalent, so config-level
- * redirects become routes. Next's `permanent: true` was a 308, `false` a 307.
+ * redirects become routes. Next's `permanent: true` was a 308, `false` a 307,
+ * and the query string went along.
  */
 export const redirectRoute = (to: string, { permanent = false } = {}) => ({
   beforeLoad: () => {
-    throw redirect({ to, statusCode: permanent ? 308 : 307 });
+    throw redirect({ to, search: true, statusCode: permanent ? 308 : 307 });
   },
 });

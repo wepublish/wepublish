@@ -1,6 +1,6 @@
 import { useQuery } from '@apollo/client/react';
 import styled from '@emotion/styled';
-import { MenuItem, TextField } from '@mui/material';
+import { InputAdornment, MenuItem, TextField } from '@mui/material';
 import {
   DateFilterComparison,
   FullUserFragment,
@@ -17,6 +17,7 @@ import { useFeature } from '../../featureContext';
 import { ALL_PAYMENT_PERIODICITIES } from '../../utility';
 import { DatePicker } from '../datePicker';
 import { DateRangeFilter } from '../dateRangeFilter';
+import { InfoTooltip } from '../infoTooltip';
 import { UserSearch } from './userSearch';
 
 const Filters = styled.div`
@@ -38,6 +39,9 @@ const WideFilter = styled.div`
     grid-column: span 1;
   }
 `;
+
+const reasonKey = (reason: SubscriptionDeactivationReason) =>
+  `subscriptionList.filter.reason${reason.charAt(0).toUpperCase()}${reason.slice(1)}`;
 
 export interface SubscriptionListFilterProps {
   filter: SubscriptionFilter;
@@ -101,6 +105,7 @@ export function SubscriptionListFilter({
       <div>
         <UserSearch
           name="user"
+          gutterBottom={false}
           user={filter.userID ? user : undefined}
           onUpdateUser={user => {
             setUser(user);
@@ -226,6 +231,7 @@ export function SubscriptionListFilter({
           }
           fullWidth
         >
+          <MenuItem value="">{t('subscriptionListFilter.all')}</MenuItem>
           <MenuItem value="true">{t('yes')}</MenuItem>
           <MenuItem value="false">{t('no')}</MenuItem>
         </TextField>
@@ -256,7 +262,7 @@ export function SubscriptionListFilter({
               key={reason}
               value={reason}
             >
-              {t(`subscriptionList.filter.reason${reason}`)}
+              {t(reasonKey(reason))}
             </MenuItem>
           ))}
         </TextField>
@@ -379,6 +385,7 @@ export function SubscriptionListFilter({
           }
           fullWidth
         >
+          <MenuItem value="">{t('subscriptionListFilter.all')}</MenuItem>
           <MenuItem value="true">{t('yes')}</MenuItem>
           <MenuItem value="false">{t('no')}</MenuItem>
         </TextField>
@@ -389,7 +396,21 @@ export function SubscriptionListFilter({
           <TextField
             select
             label={t('subscriptionListFilter.legacy')}
-            helperText={t('subscriptionListFilter.legacyHint')}
+            slotProps={{
+              input: {
+                // left of the select's arrow, which sits on top at the right
+                endAdornment: (
+                  <InputAdornment
+                    position="end"
+                    sx={{ mr: 3 }}
+                  >
+                    <InfoTooltip
+                      text={t('subscriptionListFilter.legacyHint')}
+                    />
+                  </InputAdornment>
+                ),
+              },
+            }}
             value={filter.legacy == null ? '' : String(filter.legacy)}
             onChange={event =>
               updateFilter({
@@ -401,11 +422,13 @@ export function SubscriptionListFilter({
             }
             fullWidth
           >
-            <MenuItem value="">
-              {t('subscriptionListFilter.legacyAll')}
+            <MenuItem value="">{t('subscriptionListFilter.all')}</MenuItem>
+            <MenuItem value="true">
+              {t('subscriptionListFilter.legacyOnly')}
             </MenuItem>
-            <MenuItem value="true">{t('yes')}</MenuItem>
-            <MenuItem value="false">{t('no')}</MenuItem>
+            <MenuItem value="false">
+              {t('subscriptionListFilter.legacyNone')}
+            </MenuItem>
           </TextField>
         </div>
       )}

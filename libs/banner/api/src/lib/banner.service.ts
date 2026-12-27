@@ -168,14 +168,18 @@ export class BannerService {
       data: {
         ...bannerInputs,
         imageId: imageId ?? null,
-        actions: {
-          deleteMany: {},
-          create: actions,
-        },
-        showOnPages: {
-          set: [],
-          connect: showOnPages?.map(page => ({ id: page.id })),
-        },
+        ...(actions !== undefined && {
+          actions: {
+            deleteMany: {},
+            create: actions ?? [],
+          },
+        }),
+        ...(showOnPages !== undefined && {
+          showOnPages: {
+            set: [],
+            connect: showOnPages?.map(page => ({ id: page.id })),
+          },
+        }),
       },
     });
     await this.resets.reset(BANNER_CACHE_NAMESPACE);

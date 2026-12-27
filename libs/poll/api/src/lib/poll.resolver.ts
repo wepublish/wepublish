@@ -47,7 +47,9 @@ export class PollResolver {
   }
 
   @Permissions(CanCreatePoll)
-  @Mutation(returns => FullPoll, { description: `Creates a new poll.` })
+  @Mutation(returns => FullPoll, {
+    description: `Creates a new poll with the given answers. Change them later with updatePoll, by their ids, and add further ones with createPollAnswer.`,
+  })
   public createPoll(@Args() poll: CreatePollInput) {
     return this.service.createPoll(poll);
   }

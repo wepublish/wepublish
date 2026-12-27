@@ -1,4 +1,4 @@
-import { useRouter } from 'next/router';
+import { useRouterState } from '@tanstack/react-router';
 import { useEffect, useRef } from 'react';
 
 interface ReviveInstance {
@@ -59,7 +59,10 @@ export const ReviveAd = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const onEmptyChangeRef = useRef(onEmptyChange);
 
-  const router = useRouter();
+  // A new slot after every navigation, as Next's routeChangeComplete gave one.
+  const navigation = useRouterState({
+    select: state => state.resolvedLocation?.href,
+  });
 
   useEffect(() => {
     onEmptyChangeRef.current = onEmptyChange;
@@ -93,15 +96,13 @@ export const ReviveAd = ({
     const completedEvent = `revive-${reviveId}-completed`;
 
     mountSlot();
-    router.events.on('routeChangeComplete', mountSlot);
     document.addEventListener(completedEvent, reportEmptiness);
 
     return () => {
-      router.events.off('routeChangeComplete', mountSlot);
       document.removeEventListener(completedEvent, reportEmptiness);
       container.replaceChildren();
     };
-  }, [zoneId, reviveId, router]);
+  }, [zoneId, reviveId, navigation]);
 
   return <div ref={containerRef} />;
 };

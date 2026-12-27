@@ -12,13 +12,35 @@ import {
 import { PaymentPeriodicity, SubscriptionEvent } from '@prisma/client';
 import { MemberPlan } from '@wepublish/member-plan/api';
 import { PaymentMethod } from '@wepublish/payment/api';
+import { PAYMENT_PERIODICITY_VALUES } from '@wepublish/utils/api';
 
 registerEnumType(PaymentPeriodicity, {
   name: 'PaymentPeriodicity',
+  valuesMap: PAYMENT_PERIODICITY_VALUES,
 });
 
 registerEnumType(SubscriptionEvent, {
   name: 'SubscriptionEvent',
+  valuesMap: {
+    SUBSCRIBE: { description: 'At the sign-up.' },
+    CONFIRM_SUBSCRIPTION: {
+      description: 'At the sign-up, if the reader has to confirm it first.',
+    },
+    INVOICE_CREATION: {
+      description: 'When the invoice for the next period is created.',
+    },
+    RENEWAL_SUCCESS: { description: 'A renewal was charged automatically.' },
+    RENEWAL_FAILED: {
+      description: 'A renewal could not be charged automatically.',
+    },
+    DEACTIVATION_UNPAID: {
+      description: 'Ended because the invoice stayed unpaid.',
+    },
+    DEACTIVATION_BY_USER: {
+      description: 'Cancelled for any reason but an unpaid invoice.',
+    },
+    CUSTOM: { description: 'On the day set in daysAwayFromEnding.' },
+  },
 });
 
 @ObjectType()
@@ -35,7 +57,10 @@ export class SubscriptionInterval {
   @Field()
   id!: string;
 
-  @Field(() => Int, { nullable: true })
+  @Field(() => Int, {
+    nullable: true,
+    description: 'Days from the end of the subscription; negative: before it.',
+  })
   daysAwayFromEnding?: number;
 
   @Field(() => MailTemplateRef, { nullable: true })

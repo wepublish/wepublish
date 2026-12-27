@@ -24,6 +24,7 @@ export const peerCreateSchema = z.object({
   token: z.string().min(1).meta({
     label: 'peerList.panels.token',
     description: 'peerList.panels.tokenInfo',
+    secret: true,
   }),
 });
 

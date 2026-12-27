@@ -1,0 +1,91 @@
+{
+  "app": "kunstbulletin",
+  "source": "https://kunstbulletin.wepublish.cloud",
+  "discoveredAt": "2026-12-13T10:38:26.377Z",
+  "pages": [
+    {
+      "path": "/",
+      "kind": "home"
+    },
+    {
+      "path": "/mitmachen",
+      "kind": "nav"
+    },
+    {
+      "path": "/login",
+      "kind": "nav"
+    },
+    {
+      "path": "/signup",
+      "kind": "nav"
+    },
+    {
+      "path": "/a",
+      "kind": "nav"
+    },
+    {
+      "path": "/author",
+      "kind": "nav"
+    },
+    {
+      "path": "/event",
+      "kind": "nav"
+    },
+    {
+      "path": "/search?q=Kunst",
+      "kind": "nav"
+    },
+    {
+      "path": "/profile",
+      "kind": "nav"
+    },
+    {
+      "path": "/profile/subscription/deactivated",
+      "kind": "nav"
+    },
+    {
+      "path": "/profile/subscription/abc",
+      "kind": "nav"
+    },
+    {
+      "path": "/profile/gift-codes",
+      "kind": "nav"
+    },
+    {
+      "path": "/confirm-email?token=invalid",
+      "kind": "nav"
+    },
+    {
+      "path": "/this-page-does-not-exist",
+      "kind": "nav"
+    },
+    {
+      "path": "/404",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/nope-not-a-slug",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/id/nope",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/tag/nope",
+      "kind": "nav"
+    },
+    {
+      "path": "/id/nope",
+      "kind": "nav"
+    },
+    {
+      "path": "/author/nope",
+      "kind": "nav"
+    },
+    {
+      "path": "/event/nope",
+      "kind": "nav"
+    }
+  ]
+}

@@ -28,6 +28,7 @@ import {
   MERGE_TAG_HREF,
   MERGE_TAG_NAME,
 } from '@wepublish/newsletter/email';
+import { BLOCK_TYPES, isBlockType, MAX_BLOCKS } from './document-format';
 
 export class DocumentError extends BadRequestException {}
 
@@ -44,6 +45,10 @@ function asRecord(value: unknown, path: string): Record<string, unknown> {
 }
 
 function asString(value: unknown, path: string, { max = 5000 } = {}): string {
+  if (value === undefined || value === null) {
+    fail(path, 'fehlt');
+  }
+
   if (typeof value !== 'string') {
     fail(path, 'muss Text sein');
   }
@@ -266,13 +271,27 @@ function parseBlockBody(
   raw: Record<string, unknown>,
   path: string
 ): NewsletterBlock {
+  const allowedTypes = `erlaubt: ${BLOCK_TYPES.join(', ')}`;
+
+  if (isBlank(raw.type)) {
+    fail(`${path}.type`, `fehlt — ${allowedTypes}`);
+  }
+
   const type = asString(raw.type, `${path}.type`, { max: 50 });
+
+  if (!isBlockType(type)) {
+    fail(`${path}.type`, `ist unbekannt ("${type}") — ${allowedTypes}`);
+  }
 
   switch (type) {
     case 'rubric':
       return { type, name: asString(raw.name, `${path}.name`, { max: 100 }) };
 
     case 'teaser': {
+      if (isBlank(raw.variant)) {
+        fail(`${path}.variant`, 'fehlt — muss "big" oder "short" sein');
+      }
+
       const variant = asString(raw.variant, `${path}.variant`, { max: 10 });
 
       if (variant !== 'big' && variant !== 'short') {
@@ -357,14 +376,8 @@ function parseBlockBody(
             undefined
           : asProseArray(raw.legal, `${path}.legal`),
       };
-
-    default:
-      return fail(`${path}.type`, `ist unbekannt ("${type}")`);
   }
 }
-
-/** The editor is not allowed to save an issue larger than this many blocks. */
-const MAX_BLOCKS = 500;
 
 export function parseDocument(value: unknown): NewsletterDocument {
   const raw = asRecord(value, 'Dokument');
@@ -395,4 +408,17 @@ export function parseDocument(value: unknown): NewsletterDocument {
     }),
     blocks: parsed,
   };
+}
+
+export function parseSubmittedDocument(value: unknown): NewsletterDocument {
+  const document = parseDocument(value);
+
+  if (!document.blocks.length) {
+    fail(
+      'Dokument.blocks',
+      'ist leer — die Fusszeile muss bleiben. Um nur den Titel zu ändern, document weglassen'
+    );
+  }
+
+  return document;
 }

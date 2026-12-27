@@ -35,7 +35,6 @@ export function Tag({
   onVariablesChange,
 }: BuilderTagProps) {
   const {
-    Head,
     ArticleList,
     elements: { Alert, Pagination, H2 },
     blocks: { RichText },
@@ -65,7 +64,10 @@ export function Tag({
 
   return (
     <TagWrapper className={className}>
-      <TagSEO tag={tag} />
+      <TagSEO
+        tag={tag}
+        canonicalUrl={pageCount > 1 ? canonicalUrl : undefined}
+      />
 
       <TagTitleWrapper>
         <H2 component={TagTitle}>{capitalize(tag.tag ?? '')}</H2>
@@ -86,25 +88,15 @@ export function Tag({
       />
 
       {pageCount > 1 && (
-        <>
-          <Head>
-            <link
-              rel="canonical"
-              key="canonical"
-              href={canonicalUrl}
-            />
-          </Head>
-
-          <Pagination
-            page={page ?? 1}
-            count={pageCount}
-            onChange={(_, value) =>
-              onVariablesChange?.({
-                skip: (value - 1) * take,
-              })
-            }
-          />
-        </>
+        <Pagination
+          page={page ?? 1}
+          count={pageCount}
+          onChange={(_, value) =>
+            onVariablesChange?.({
+              skip: (value - 1) * take,
+            })
+          }
+        />
       )}
     </TagWrapper>
   );

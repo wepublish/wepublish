@@ -19,7 +19,12 @@ import { Image } from '@wepublish/image/api';
 import { GraphQLRichText } from '@wepublish/richtext/api';
 import { Tag } from '@wepublish/tag/api';
 import { HasOptionalUser } from '@wepublish/user/api';
-import { PaginatedType, SortOrder } from '@wepublish/utils/api';
+import {
+  CURSOR_ID_DESCRIPTION,
+  PaginatedType,
+  SortOrder,
+  TAKE_DESCRIPTION,
+} from '@wepublish/utils/api';
 import {
   CalculatedRating,
   CommentRating,
@@ -30,12 +35,26 @@ import type { RichtextJSONDocument } from '@wepublish/richtext';
 
 registerEnumType(CommentAuthorType, {
   name: 'CommentAuthorType',
+  valuesMap: {
+    team: { description: 'Written by staff in the editor.' },
+    author: { description: 'Not used: no comment gets this type.' },
+    verifiedUser: { description: 'Written by a signed-in reader.' },
+    guestUser: { description: 'Written without signing in.' },
+  },
 });
 registerEnumType(CommentItemType, {
   name: 'CommentItemType',
 });
 registerEnumType(CommentState, {
   name: 'CommentState',
+  valuesMap: {
+    approved: { description: 'Public.' },
+    pendingApproval: { description: 'Waits for staff; not public.' },
+    pendingUserChanges: {
+      description: 'Sent back to the writer for changes; not public.',
+    },
+    rejected: { description: 'Refused; not public.' },
+  },
 });
 registerEnumType(CommentRejectionReason, {
   name: 'CommentRejectionReason',
@@ -48,6 +67,20 @@ export enum CommentSort {
 }
 registerEnumType(CommentSort, {
   name: 'CommentSort',
+  valuesMap: {
+    Rating: {
+      description:
+        'Only works in commentsForItem; the query comments sorts by ModifiedAt instead.',
+    },
+    CreatedAt: {
+      description:
+        'Only works in the query comments; commentsForItem then has no fixed order.',
+    },
+    ModifiedAt: {
+      description:
+        'Only works in the query comments; commentsForItem then has no fixed order.',
+    },
+  },
 });
 
 @ObjectType()
@@ -83,18 +116,24 @@ export class Comment extends HasOptionalUser {
   @Field(() => Date)
   modifiedAt!: Date;
 
-  @Field()
+  @Field({ description: 'Id of the article or page, see itemType.' })
   itemID!: string;
   @Field(() => CommentItemType)
   itemType!: CommentItemType;
 
   @Field(() => CommentState)
   state!: CommentState;
-  @Field(() => CommentRejectionReason, { nullable: true })
+  @Field(() => CommentRejectionReason, {
+    nullable: true,
+    description: 'Also set when the comment was sent back for changes.',
+  })
   rejectionReason?: CommentRejectionReason;
   @Field(() => CommentAuthorType)
   authorType!: CommentAuthorType;
-  @Field(() => String, { nullable: true })
+  @Field(() => String, {
+    nullable: true,
+    description: 'Shown next to the name if the user has no flair.',
+  })
   source?: string;
 
   @Field(() => [Tag])
@@ -102,7 +141,10 @@ export class Comment extends HasOptionalUser {
   @Field(() => Boolean, { nullable: true })
   featured?: boolean;
 
-  @Field(() => String, { nullable: true })
+  @Field(() => String, {
+    nullable: true,
+    description: 'The comment this one answers.',
+  })
   parentID?: string;
   @Field(() => Comment, { nullable: true })
   parentComment?: Comment;
@@ -124,16 +166,26 @@ export class Comment extends HasOptionalUser {
   @Field(() => GraphQLRichText, { nullable: true })
   text?: RichtextJSONDocument[];
 
-  @Field(() => [Comment])
+  @Field(() => [Comment], {
+    description:
+      'The answers, oldest first. Only commentsForItem fills this; in the query comments it is always empty.',
+  })
   children!: Comment[];
 
   @Field()
   url?: string;
-  @Field(() => [CalculatedRating])
+  @Field(() => [CalculatedRating], {
+    description: 'Computed from the votes, without overriddenRatings.',
+  })
   calculatedRatings!: CalculatedRating[];
-  @Field(() => [CommentRating])
+  @Field(() => [CommentRating], {
+    description: 'Ratings by the user who asks.',
+  })
   userRatings!: CommentRating[];
-  @Field(() => [OverriddenRating])
+  @Field(() => [OverriddenRating], {
+    description:
+      'Set by staff; the website shows them instead of calculatedRatings.',
+  })
   overriddenRatings!: OverriddenRating[];
 }
 
@@ -142,15 +194,21 @@ export class PaginatedComments extends PaginatedType(Comment) {}
 
 @InputType()
 export class CommentFilter {
-  @Field(() => [CommentState], { nullable: true })
+  @Field(() => [CommentState], {
+    nullable: true,
+    description: 'Any of these. An empty list finds nothing.',
+  })
   states?: CommentState[];
-  @Field(() => [String], { nullable: true })
+  @Field(() => [String], {
+    nullable: true,
+    description: 'Tag ids; matches comments with any of them.',
+  })
   tags?: string[];
   @Field(() => CommentItemType, { nullable: true })
   itemType?: CommentItemType;
-  @Field({ nullable: true })
+  @Field({ nullable: true, description: 'Id of the article or page.' })
   itemID?: string;
-  @Field({ nullable: true })
+  @Field({ nullable: true, description: 'The same as itemID.' })
   item?: string;
 }
 
@@ -171,13 +229,17 @@ export class CommentListArgs {
   })
   order?: SortOrder;
 
-  @Field(type => Int, { nullable: true, defaultValue: 10 })
+  @Field(type => Int, {
+    nullable: true,
+    defaultValue: 10,
+    description: TAKE_DESCRIPTION,
+  })
   take?: number;
 
   @Field(type => Int, { nullable: true, defaultValue: 0 })
   skip?: number;
 
-  @Field({ nullable: true })
+  @Field({ nullable: true, description: CURSOR_ID_DESCRIPTION })
   cursorId?: string;
 }
 
@@ -213,7 +275,11 @@ export class CreateCommentInput extends PickType(
   @Field(type => [String], { nullable: true })
   tagIds?: string[];
 
-  @Field({ nullable: true, defaultValue: false })
+  @Field({
+    nullable: true,
+    defaultValue: false,
+    description: 'true: public at once. Otherwise it waits for approval.',
+  })
   publish?: boolean;
 }
 

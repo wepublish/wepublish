@@ -45,6 +45,7 @@ export function MultiSelectField() {
       getOptionLabel={optionText}
       getOptionKey={option => optionKey(option.value)}
       isOptionEqualToValue={(option, value) => option.value === value.value}
+      getOptionDisabled={option => option.disabled === true}
       renderOption={({ key, ...props }, option) => (
         <li
           key={key}

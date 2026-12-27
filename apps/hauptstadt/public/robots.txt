@@ -20,4 +20,4 @@ Disallow: /archive/
 Disallow: /a/tag/nachtleben
 Disallow: /a/tag/Nachtleben
 
-Sitemap: https://hauptstadt.be/api/sitemap
+Sitemap: https://www.hauptstadt.be/sitemap.xml

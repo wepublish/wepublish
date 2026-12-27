@@ -24,7 +24,13 @@ import {
   renderFormRoutes,
   userFixture,
 } from '@wepublish/form/editor/testing';
-import { AllPermissions } from '@wepublish/permissions';
+import {
+  type Permission,
+  AllPermissions,
+  CanCreateUser,
+  CanGetUsers,
+  CanUpdateSettings,
+} from '@wepublish/permissions';
 import {
   type AuthContextState,
   AuthContext,
@@ -48,32 +54,40 @@ const role = (id: string, name: string): FullUserRoleFragment => ({
   permissions: [],
 });
 
-const editorRole = role('role-editor', 'Editor');
-const adminRole = role('role-admin', 'Admin');
+const withPermissions = (
+  base: FullUserRoleFragment,
+  permissions: readonly Permission[]
+): FullUserRoleFragment => ({
+  ...base,
+  permissions: permissions.map(permission => ({
+    __typename: 'Permission' as const,
+    ...permission,
+  })),
+});
 
-const admin: AuthContextState = {
+const editorRole = role('role-editor', 'Editor');
+const adminRole = withPermissions(role('role-admin', 'Admin'), [
+  CanUpdateSettings,
+]);
+
+const sessionOf = (permissions: readonly Permission[]): AuthContextState => ({
   session: {
     email: 'admin@example.com',
     sessionToken: 'session-token',
-    sessionRoles: [
-      {
-        ...role('admin', 'admin'),
-        permissions: AllPermissions.map(permission => ({
-          __typename: 'Permission' as const,
-          ...permission,
-        })),
-      },
-    ],
+    sessionRoles: [withPermissions(role('session', 'session'), permissions)],
   },
-};
+});
 
-function Admin({ children }: { children: ReactNode }) {
-  return (
-    <AuthContext.Provider value={admin}>
+const signedIn =
+  (state: AuthContextState) =>
+  ({ children }: { children: ReactNode }) => (
+    <AuthContext.Provider value={state}>
       <FeaturesProvider>{children}</FeaturesProvider>
     </AuthContext.Provider>
   );
-}
+
+const Admin = signedIn(sessionOf(AllPermissions));
+const Staff = signedIn(sessionOf([CanCreateUser, CanGetUsers]));
 
 const featuresMock = (features: string[]): Mock => ({
   request: { query: FeaturesDocument },
@@ -252,10 +266,10 @@ const renderEdit = (user: FullUserFragment = stored, features: string[] = []) =>
     mocks: [userMock(user), featuresMock(features), ...panelMocks],
   });
 
-const renderCreate = () =>
+const renderCreate = (wrapper = Admin) =>
   renderFormRoutes(routes, {
     route: '/users/create',
-    wrapper: Admin,
+    wrapper,
     mocks: [featuresMock([]), ...panelMocks],
   });
 
@@ -378,6 +392,20 @@ describe('user form', () => {
       'role-editor',
       'role-admin',
     ]);
+  });
+
+  it('greys out the roles that grant permissions one does not hold', async () => {
+    const { user } = renderCreate(Staff);
+
+    await user.click(roles());
+
+    expect(
+      await screen.findByRole('option', { name: 'Admin' })
+    ).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('option', { name: 'Editor' })).not.toHaveAttribute(
+      'aria-disabled',
+      'true'
+    );
   });
 
   it('adds a public property row', async () => {

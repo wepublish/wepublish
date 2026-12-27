@@ -36,3 +36,5 @@ tsconfig.tsbuildinfo
 /e2e/playwright-report
 /e2e/cucumber-report
 /e2e/test-results
+/e2e/__screenshots__
+/e2e/visual/shots

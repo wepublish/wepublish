@@ -1,31 +1,18 @@
-import { NextWepublishLink } from '@wepublish/utils/website/link';
+import { WepublishLink } from '@wepublish/utils/website/tanstack';
 import { BuilderLinkProps } from '@wepublish/website/builder';
 import { forwardRef } from 'react';
 
-const locales = ['de', 'fr'];
+import { localizeHref, usePageLocale } from '../locale';
 
 export const WepLink = forwardRef<HTMLAnchorElement, BuilderLinkProps>(
   function WepLink({ href, ...props }, ref) {
-    if (typeof href === 'string') {
-      const [, first, ...rest] = href.split('/');
-
-      if (locales.includes(first)) {
-        return (
-          <NextWepublishLink
-            {...props}
-            ref={ref}
-            href={`/${rest.join('/')}`}
-            locale={first}
-          />
-        );
-      }
-    }
+    const locale = usePageLocale();
 
     return (
-      <NextWepublishLink
+      <WepublishLink
         {...props}
         ref={ref}
-        href={href}
+        href={localizeHref(href, locale)}
       />
     );
   }

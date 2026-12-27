@@ -152,6 +152,8 @@ const createMockPrisma = () => ({
     findMany: vi.fn().mockResolvedValue([]),
     create: vi.fn(),
   },
+  // A mail looks up the address its sender did not bring along.
+  userAddress: { findUnique: vi.fn(async () => null) },
   mailLog: {
     findMany: vi.fn().mockResolvedValue([]),
     findFirst: vi.fn().mockResolvedValue(null),
@@ -214,7 +216,6 @@ const createMockMailContext = () => ({
       optional: optionalData,
       jwt: jwtOverride ?? 'test-jwt-token',
       currentDate: new Date(),
-      purl: '',
       purlCode: '',
       purlQr: '',
     })

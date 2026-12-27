@@ -213,7 +213,7 @@ export class MailSendResolver {
 
   @Permissions(CanSendMailTemplates)
   @Mutation(() => MailSendJobModel, {
-    description: `Manually send a mail template to a single user, as an email or a letter`,
+    description: `Manually send a mail template to a single user, as an email or a letter. Sends one message to this one user right away.`,
   })
   async sendMailTemplateToUser(
     @CurrentUser() session: AuthSession,
@@ -238,7 +238,7 @@ export class MailSendResolver {
 
   @Permissions(CanSendMailTemplates)
   @Mutation(() => MailSendJobModel, {
-    description: `Start a background job sending a template to a filtered audience`,
+    description: `Start a background job that begins at once to send a mail template to We.Publish accounts: every recipient of the audience. Not for a newsletter: it goes to its subscribers from Mailchimp (publishNewsletterCampaign saves it there as a draft). What is sent cannot be called back. Before calling it, run mailSendRecipientPreview with the same audience and channel, tell the person its count (messages) and userCount (people), and wait for their yes. A letter send (channel letter) is refused before anything is queued while no letter integration is set up (letterChannelAvailable false), and it skips the withoutAddressCount people without a postal address: tell the person that number too.`,
   })
   async createMailSendJob(
     @CurrentUser() session: AuthSession,
@@ -333,7 +333,7 @@ export class MailSendResolver {
 
   @Permissions(CanSendMailTemplates)
   @Mutation(() => MailSendJobModel, {
-    description: `Continue a send job that stopped early. Recipients already sent are skipped.`,
+    description: `Continue a send job that stopped early. Recipients already sent are skipped; it sends to every recipient still open (totalCount minus sentCount, failedCount and sendingCount), with retryUnfinished also to the failed and sending ones again. Before calling it, read the job with mailSendJob, tell the person how many that is, and wait for their yes.`,
   })
   async resumeMailSendJob(
     @Args('id') id: string,
@@ -444,13 +444,17 @@ export class MailSendResolver {
     description: `Pull late delivery states from the mail provider, then re-evaluate everyone's email quality. The nightly job does the same; this is for looking at a campaign's result now.`,
   })
   async refreshEmailQuality(): Promise<EmailQualityRefreshModel> {
-    const synced = await this.mailLogSyncService.syncOpenStates();
-    // The suppression lists are read whole, so a failure here is the
-    // provider's and the recompute is still worth running.
-    await this.suppressionSyncService.syncSuppressions().catch(() => undefined);
-    const { recomputed } = await this.emailQualityService.recomputeAll();
+    return this.emailQualityService.runAlone(async () => {
+      const synced = await this.mailLogSyncService.syncOpenStates();
+      // The suppression lists are read whole, so a failure here is the
+      // provider's and the recompute is still worth running.
+      await this.suppressionSyncService
+        .syncSuppressions()
+        .catch(() => undefined);
+      const { recomputed } = await this.emailQualityService.recomputeAll();
 
-    return { ...synced, recomputed };
+      return { ...synced, recomputed };
+    });
   }
 
   @Permissions(CanGetMailLogs)

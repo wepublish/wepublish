@@ -58,20 +58,27 @@ export class GiftCodeOfferResolver {
   }
 
   @Permissions(CanUpdateGiftCodes)
-  @Mutation(() => GiftCodeOffer, { description: 'Creates a gift code offer.' })
+  @Mutation(() => GiftCodeOffer, {
+    description:
+      'Creates a gift code offer: readers buy a code that starts a subscription of the member plan. There is one offer per member plan; a second offer for the same plan is refused, update that offer instead.',
+  })
   public createGiftCodeOffer(@Args() input: CreateGiftCodeOfferInput) {
     return this.offerService.createOffer(input);
   }
 
   @Permissions(CanUpdateGiftCodes)
-  @Mutation(() => GiftCodeOffer, { description: 'Updates a gift code offer.' })
+  @Mutation(() => GiftCodeOffer, {
+    description:
+      'Updates a gift code offer. Left-out fields keep their value. paymentMethodIds replaces the whole list, so send every method to keep. null clears description, imageID, redemptionWindowMonths (new codes never expire), the three mail templates, successPageId and failPageId, and renewalPaymentMethodId only with autoRenew false; null for any other field is refused. autoRenew false clears renewalPaymentMethodId by itself. There is one offer per member plan, so moving the offer to a plan that has one is refused. Codes that already exist keep the plan, periodicity, redemption window and renewal they were created with.',
+  })
   public updateGiftCodeOffer(@Args() input: UpdateGiftCodeOfferInput) {
     return this.offerService.updateOffer(input);
   }
 
   @Permissions(CanDeleteGiftCodes)
   @Mutation(() => GiftCodeOffer, {
-    description: 'Deletes a gift code offer that has not sold any codes.',
+    description:
+      'Deletes a gift code offer without any gift codes. Any code blocks it, canceled codes and codes created without a purchase included; deactivate such an offer instead with updateGiftCodeOffer(active: false).',
   })
   public deleteGiftCodeOffer(@Args('id') id: string) {
     return this.offerService.deleteOffer(id);

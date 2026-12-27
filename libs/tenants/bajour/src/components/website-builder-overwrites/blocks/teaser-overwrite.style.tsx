@@ -3,7 +3,7 @@ import { Button } from '@mui/material';
 import { TeaserLead } from '@wepublish/block-content/website';
 import { Image } from '@wepublish/image/website';
 import { H1, Paragraph } from '@wepublish/ui';
-import { NextWepublishLink } from '@wepublish/utils/website/link';
+import { WepublishLink } from '@wepublish/utils/website/tanstack';
 
 export const fluidTypography = (minSize: number, maxSize: number): string => {
   const minViewPort = 390;
@@ -20,7 +20,7 @@ export const fluidTypography = (minSize: number, maxSize: number): string => {
   )`;
 };
 
-export const LinkAndGridContainer = styled(NextWepublishLink)`
+export const LinkAndGridContainer = styled(WepublishLink)`
   grid-column: -1/1;
   display: grid;
   grid-template-columns: repeat(24, 1fr);

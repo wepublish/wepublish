@@ -17,6 +17,22 @@ describe('subscribePlanOf', () => {
   });
 });
 
+describe('localDevServers', () => {
+  it('starts nothing for an overridden website URL when only the website is selected', () => {
+    const target = resolveTarget({
+      E2E_APP: 'tsri',
+      BASE_URL: 'http://localhost:4299',
+    } as NodeJS.ProcessEnv);
+
+    expect(
+      localDevServers(target, {
+        E2E_PROJECTS: 'website',
+        BASE_URL: 'http://localhost:4299',
+      } as NodeJS.ProcessEnv)
+    ).toEqual([]);
+  });
+});
+
 describe('TanStack Start tenants', () => {
   it('are website apps like the Next ones', () => {
     expect(websiteApps()).toEqual(
@@ -41,7 +57,7 @@ describe('TanStack Start tenants', () => {
     } as NodeJS.ProcessEnv).find(({ name }) => name === 'website-example');
 
     expect(server?.command).toBe(
-      'pnpm nx build website-example --skip-nx-cache && node --import dist/apps/website-example/.output/server/instrument.server.mjs dist/apps/website-example/.output/server/index.mjs'
+      'pnpm nx build website-example --skip-nx-cache && node --import ./dist/apps/website-example/.output/server/instrument.server.mjs dist/apps/website-example/.output/server/index.mjs'
     );
     expect(server?.env.PORT).toBe('5200');
   });

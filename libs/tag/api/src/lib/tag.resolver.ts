@@ -38,7 +38,11 @@ export class TagResolver {
   @Query(() => Tag, { description: `Returns an tag by id or tag.` })
   public async tag(
     @Args('id', { nullable: true }) id?: string,
-    @Args('tag', { nullable: true }) name?: string,
+    @Args('tag', {
+      nullable: true,
+      description: 'The exact name, case-insensitive. Needs type as well.',
+    })
+    name?: string,
     @Args('type', { nullable: true }) tagType?: TagType
   ) {
     if (id != null) {
@@ -91,7 +95,9 @@ export class TagResolver {
   }
 
   @Permissions(CanDeleteTag)
-  @Mutation(returns => Tag, { description: `Deletes an existing tag.` })
+  @Mutation(returns => Tag, {
+    description: `Deletes an existing tag and removes it from every article, page, event, author and comment that has it; this cannot be undone.`,
+  })
   public deleteTag(@Args('id') id: string) {
     return this.tagService.deleteTag(id);
   }

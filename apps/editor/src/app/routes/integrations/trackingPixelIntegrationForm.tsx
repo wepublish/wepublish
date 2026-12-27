@@ -48,7 +48,7 @@ export function TrackingPixelSettingForm({
   const [updateSetting] = useMutation(UpdateTrackingPixelSettingDocument);
   const controller = useEditForm(trackingPixelSettingView, {
     title: 'integrations.editSetting',
-    collab: { resource: 'trackingPixelSetting', id: setting.id },
+    collab: false,
     titleParams: () => ({ name: settingName(setting) }),
     writePermissions,
     fields: {

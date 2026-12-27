@@ -1,19 +1,60 @@
-import { getSettings, LocalStorageKey } from '@wepublish/editor/api';
+import { CombinedGraphQLErrors } from '@apollo/client';
+import {
+  CollabRoomKeyDocument,
+  CreateCollabTicketDocument,
+  getApiClientV2,
+  getSettings,
+  LocalStorageKey,
+  reportCollabConnection,
+} from '@wepublish/editor/api';
+import {
+  COLLAB_FRAME_BYTES,
+  COLLAB_PROTOCOL,
+  COLLAB_TICKET_EXPIRED,
+  COLLAB_TICKET_MESSAGE,
+} from '@wepublish/permissions';
 import * as encoding from 'lib0/encoding';
-import { encodeAwarenessUpdate } from 'y-protocols/awareness';
-import { messageAwareness, WebsocketProvider } from 'y-websocket';
+import { Awareness } from 'y-protocols/awareness';
+import type { CollabUser } from './attribution';
 import type { CollabTransport } from './collab-context';
+import { roomCipher } from './room-cipher';
+import { createRoomRelay, type RoomRelay } from './room-relay';
 
-export const COLLAB_PROTOCOL = 'wepublish-collab';
+export { COLLAB_PROTOCOL };
 
-const AWARENESS_INTERVAL = 50;
+const TICKET_INTERVAL = 60_000;
+const RETRY_MIN = 100;
+const RETRY_MAX = 2500;
+const TOO_LARGE = 4413;
 
 const sessionToken = () => localStorage.getItem(LocalStorageKey.SessionToken);
 
-type AwarenessChanges = {
-  added: number[];
-  updated: number[];
-  removed: number[];
+const isTerminal = (code: number) => code >= 4400 && code < 4500;
+
+const ticketUser = (ticket: string): CollabUser | undefined => {
+  try {
+    const encoded = ticket.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const claims: unknown = JSON.parse(
+      new TextDecoder().decode(
+        Uint8Array.from(atob(encoded), char => char.charCodeAt(0))
+      )
+    );
+
+    if (
+      typeof claims === 'object' &&
+      claims !== null &&
+      'sub' in claims &&
+      'name' in claims &&
+      typeof claims.sub === 'string' &&
+      typeof claims.name === 'string'
+    ) {
+      return { id: claims.sub, name: claims.name };
+    }
+  } catch {
+    return undefined;
+  }
+
+  return undefined;
 };
 
 export const websocketTransport: CollabTransport = (
@@ -27,78 +68,181 @@ export const websocketTransport: CollabTransport = (
     return null;
   }
 
-  class SessionWebSocket extends WebSocket {
-    constructor(target: string | URL) {
-      super(target, [COLLAB_PROTOCOL, sessionToken() ?? '']);
-    }
-  }
-
-  const provider = new WebsocketProvider(`${url}/v1`, 'collab', doc, {
-    params: { room },
-    WebSocketPolyfill: SessionWebSocket,
-    disableBc: true,
+  const awareness = new Awareness(doc);
+  const owner = {};
+  let ticket = '';
+  let relay: RoomRelay | undefined;
+  let socket: WebSocket | undefined;
+  let refreshing: Promise<void> | undefined;
+  let retry: ReturnType<typeof setTimeout> | undefined;
+  let failures = 0;
+  let stopped = false;
+  let lastSuccessAt: Date | undefined;
+  let markSynced!: () => void;
+  const synced = new Promise<void>(resolve => {
+    markSynced = resolve;
   });
-  const awareness = provider.awareness;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let pending = false;
 
-  const send = () => {
-    const ws = provider.ws;
-
-    if (provider.wsconnected && ws !== null && ws.readyState === ws.OPEN) {
-      const encoder = encoding.createEncoder();
-
-      encoding.writeVarUint(encoder, messageAwareness);
-      encoding.writeVarUint8Array(
-        encoder,
-        encodeAwarenessUpdate(awareness, [awareness.clientID])
-      );
-      ws.send(encoding.toUint8Array(encoder));
-    }
+  const stop = () => {
+    stopped = true;
+    clearInterval(renewal);
+    clearTimeout(retry);
+    relay?.destroy();
+    socket?.close(1000);
+    socket = undefined;
   };
 
-  const flush = () => {
-    if (pending) {
-      pending = false;
-      send();
-      timer = setTimeout(flush, AWARENESS_INTERVAL);
-    } else {
-      timer = undefined;
-    }
-  };
-
-  const onAwareness = ({ added, updated, removed }: AwarenessChanges) => {
-    if (![...added, ...updated, ...removed].includes(awareness.clientID)) {
+  const giveUp = (cause?: number) => {
+    if (stopped) {
       return;
     }
 
-    if (timer === undefined) {
-      send();
-      timer = setTimeout(flush, AWARENESS_INTERVAL);
-    } else {
-      pending = true;
+    stop();
+
+    if (cause !== undefined) {
+      reportCollabConnection(owner, { state: 'failing', cause, lastSuccessAt });
+    }
+
+    onUnavailable();
+  };
+
+  const send = (data: Uint8Array<ArrayBuffer>) => {
+    if (data.byteLength > COLLAB_FRAME_BYTES) {
+      return giveUp(TOO_LARGE);
+    }
+
+    if (socket?.readyState === WebSocket.OPEN) {
+      socket.send(data);
     }
   };
 
-  awareness.off('update', provider._awarenessUpdateHandler);
-  awareness.on('update', onAwareness);
-  provider.on('closed', onUnavailable);
+  const connect = () => {
+    retry = undefined;
 
-  const synced = new Promise<void>(resolve =>
-    provider.on('sync', (state: boolean) => {
-      if (state) {
-        resolve();
+    if (stopped || !relay) {
+      return;
+    }
+
+    const ws = new WebSocket(
+      `${url}/v1/collab?room=${encodeURIComponent(room)}`,
+      [COLLAB_PROTOCOL, ticket]
+    );
+    ws.binaryType = 'arraybuffer';
+    ws.onmessage = ({ data }: MessageEvent<ArrayBuffer>) =>
+      relay?.receive(new Uint8Array(data));
+    ws.onclose = ({ code }: CloseEvent) => {
+      if (socket !== ws) {
+        return;
       }
-    })
-  );
+
+      socket = undefined;
+      relay?.disconnected();
+
+      if (stopped) {
+        return;
+      }
+
+      if (isTerminal(code)) {
+        return giveUp(code);
+      }
+
+      if (code === COLLAB_TICKET_EXPIRED) {
+        return void refresh().then(reconnect);
+      }
+
+      reportCollabConnection(owner, {
+        state: 'failing',
+        cause: code,
+        lastSuccessAt,
+      });
+      reconnect();
+    };
+    socket = ws;
+  };
+
+  const reconnect = () => {
+    if (stopped || retry !== undefined || socket !== undefined) {
+      return;
+    }
+
+    retry = setTimeout(
+      connect,
+      Math.min(RETRY_MIN * 2 ** failures++, RETRY_MAX)
+    );
+  };
+
+  const onSynced = () => {
+    failures = 0;
+    lastSuccessAt = new Date();
+    reportCollabConnection(owner, { state: 'connected', lastSuccessAt });
+    markSynced();
+  };
+
+  const start = async (next: string) => {
+    const self = ticketUser(next);
+    const { data } = await getApiClientV2().query({
+      query: CollabRoomKeyDocument,
+      variables: { room },
+      fetchPolicy: 'no-cache',
+    });
+    const key = data?.collabRoomKey;
+
+    if (!self || !key) {
+      throw new Error('Collaboration needs a readable ticket and a room key');
+    }
+
+    const cipher = await roomCipher(key, self.id);
+
+    if (!stopped) {
+      relay = createRoomRelay({ doc, awareness, cipher, send, onSynced });
+      connect();
+    }
+  };
+
+  const refresh = () =>
+    (refreshing ??= getApiClientV2()
+      .mutate({ mutation: CreateCollabTicketDocument, variables: { room } })
+      .then(async ({ data }) => {
+        const next = data?.createCollabTicket;
+
+        if (stopped || !next) {
+          return;
+        }
+
+        ticket = next;
+
+        if (!relay) {
+          return start(next);
+        }
+
+        if (socket?.readyState === WebSocket.OPEN) {
+          const encoder = encoding.createEncoder();
+          encoding.writeVarUint(encoder, COLLAB_TICKET_MESSAGE);
+          encoding.writeVarString(encoder, ticket);
+          socket.send(encoding.toUint8Array(encoder));
+        }
+      })
+      .catch((error: unknown) => {
+        if (!relay || CombinedGraphQLErrors.is(error)) {
+          giveUp();
+        }
+      })
+      .finally(() => {
+        refreshing = undefined;
+      }));
+
+  const renewal = setInterval(() => void refresh(), TICKET_INTERVAL);
+
+  void refresh();
 
   return {
     awareness,
     synced,
+    self: () => ticketUser(ticket),
     destroy: () => {
-      clearTimeout(timer);
-      awareness.off('update', onAwareness);
-      provider.destroy();
+      stop();
+      reportCollabConnection(owner, undefined);
+      awareness.destroy();
     },
   };
 };

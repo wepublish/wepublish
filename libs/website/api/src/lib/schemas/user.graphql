@@ -234,3 +234,7 @@ query CurrentSession {
 mutation EndImpersonation {
   revokeActiveSession
 }
+
+query LoginCodeEnabled {
+  loginCodeEnabled
+}

@@ -83,6 +83,30 @@ describe('WepublishLoginButton', () => {
     });
   });
 
+  it('passes on the page the visitor was asked to sign in for', async () => {
+    (useQuery as unknown as Mock).mockReturnValue({
+      data: { wepublishLogin: client },
+    });
+    const navigate = vi.fn();
+
+    render(
+      <WepublishLoginButton
+        next="/login/mcp/uid-1"
+        navigate={navigate}
+      />
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'login.wepublish.button' })
+    );
+
+    await waitFor(() => expect(navigate).toHaveBeenCalled());
+    expect(startWepublishLogin).toHaveBeenCalledWith({
+      client,
+      origin: window.location.origin,
+      next: '/login/mcp/uid-1',
+    });
+  });
+
   it('stays on the login page and says so when the login cannot start', async () => {
     (useQuery as unknown as Mock).mockReturnValue({
       data: { wepublishLogin: client },

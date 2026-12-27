@@ -12,7 +12,7 @@ export type DynamicValue<T> = T | Evaluator<T>;
 export type FieldProps = Readonly<Record<string, unknown>>;
 
 export type OptionEntry =
-  OptionValue | { value: OptionValue; label: ReactNode };
+  OptionValue | { value: OptionValue; label: ReactNode; disabled?: boolean };
 
 export type OverrideCallbacks = {
   hideLabel?: boolean;

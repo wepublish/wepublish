@@ -377,6 +377,28 @@ describe('EventResolver', () => {
       .expect(200);
   });
 
+  test('update keeps the status when it is left out', async () => {
+    eventServiceMock.updateEvent?.mockResolvedValue({
+      ...mockEvent,
+      status: EventStatus.Cancelled,
+    });
+
+    await request(app.getHttpServer())
+      .post('')
+      .send({
+        query: `mutation { updateEvent(id: "1234", tagIds: ["t1"]) { id } }`,
+      })
+      .expect(res => {
+        expect(res.body.errors).toBeUndefined();
+      })
+      .expect(200);
+
+    expect(eventServiceMock.updateEvent?.mock.calls[0][0]).toEqual({
+      id: '1234',
+      tagIds: ['t1'],
+    });
+  });
+
   test('delete', async () => {
     eventServiceMock.deleteEvent?.mockResolvedValue(mockEvent);
 

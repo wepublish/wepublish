@@ -57,6 +57,26 @@ describe('Analytics', () => {
     );
   });
 
+  it('loads Google Tag Manager without inserting a node before the first script, as next/third-parties did', () => {
+    render(
+      <Analytics
+        websiteSettings={settings({
+          googleTagManager: { enabled: true, key: 'GTM-123' },
+        })}
+      />
+    );
+
+    const init = document.querySelector('#google-tag-manager');
+
+    expect(init?.innerHTML).toContain("event:'gtm.js'");
+    expect(init?.innerHTML).not.toContain('insertBefore');
+    expect(
+      document
+        .querySelector('script[src^="https://www.googletagmanager.com/gtm.js"]')
+        ?.getAttribute('src')
+    ).toBe('https://www.googletagmanager.com/gtm.js?id=GTM-123');
+  });
+
   it('renders Umami with the website id', () => {
     const { container } = render(
       <Analytics

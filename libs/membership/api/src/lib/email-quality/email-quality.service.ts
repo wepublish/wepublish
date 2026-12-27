@@ -1,4 +1,9 @@
-import { Injectable, Logger } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  Logger,
+  Optional,
+} from '@nestjs/common';
 import {
   EmailQualityEventSource,
   EmailQualityEventType,
@@ -7,6 +12,7 @@ import {
   Prisma,
   PrismaClient,
 } from '@prisma/client';
+import { DistributedLocks } from '@wepublish/dragonfly/api';
 import { SettingName } from '@wepublish/settings/api';
 import { EmailQualityRecorder, MailQualitySignal } from '@wepublish/mail/api';
 import {
@@ -35,13 +41,51 @@ export const SCANNER_CLICK_WINDOW_MS = 60 * 1000;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+const REFRESH_LOCK = 'email-quality-refresh';
+const REFRESH_LOCK_TTL_MS = 2 * 60 * 1000;
+const ALREADY_REFRESHING =
+  'The email quality is already being refreshed. Wait until it has finished, then look at the result; there is no need to start it again.';
+
 @Injectable()
 export class EmailQualityService implements EmailQualityRecorder {
   private logger = new Logger('EmailQualityService');
+  private refreshing = false;
 
   // Reads settings from Prisma, not the SettingsService: that one is request
   // scoped, and the mail context of the nightly jobs depends on this service.
-  constructor(private prisma: PrismaClient) {}
+  constructor(
+    private prisma: PrismaClient,
+    @Optional() private locks?: DistributedLocks
+  ) {}
+
+  async runAlone<T>(run: () => Promise<T>): Promise<T> {
+    if (this.refreshing) {
+      throw new ConflictException(ALREADY_REFRESHING);
+    }
+
+    this.refreshing = true;
+
+    try {
+      const acquired = await this.locks?.acquire(
+        REFRESH_LOCK,
+        REFRESH_LOCK_TTL_MS
+      );
+
+      if (acquired?.status === 'taken') {
+        throw new ConflictException(ALREADY_REFRESHING);
+      }
+
+      const lock = acquired?.status === 'acquired' ? acquired.lock : undefined;
+
+      try {
+        return await run();
+      } finally {
+        await lock?.release();
+      }
+    } finally {
+      this.refreshing = false;
+    }
+  }
 
   async getConfig(): Promise<EmailQualityConfig> {
     const [unresponsiveAfterDays, minMailsForUnresponsive] = await Promise.all([

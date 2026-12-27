@@ -50,7 +50,11 @@ vi.mock('@apollo/client/react', async importOriginal => ({
 
 vi.mock('./ui/loginBackground', () => ({ Background: () => null }));
 
-vi.mock('./wepublishLoginButton', () => ({ WepublishLoginButton: () => null }));
+vi.mock('./wepublishLoginButton', () => ({
+  WepublishLoginButton: ({ next }: { next?: string | null }) => (
+    <output data-testid="wepublish-login">{next}</output>
+  ),
+}));
 
 const theme = createTheme({ cssVariables: true });
 
@@ -79,6 +83,26 @@ describe('Login', () => {
     expect(
       screen.getByRole('heading', { level: 1, name: 'login.login' })
     ).toBeInTheDocument();
+  });
+
+  it('hands the page to return to on to the We.Publish login', () => {
+    renderPage(<Login />, '/login?next=%2Flogin%2Fmcp%2Fuid-1');
+
+    expect(screen.getByTestId('wepublish-login')).toHaveTextContent(
+      '/login/mcp/uid-1'
+    );
+  });
+
+  it('says why it appears on the way to an AI connection, and only then', () => {
+    const { unmount } = renderPage(
+      <Login />,
+      '/login?next=%2Flogin%2Fmcp%2Fuid-1'
+    );
+    expect(screen.getByText('login.mcp')).toBeInTheDocument();
+    unmount();
+
+    renderPage(<Login />, '/login?next=%2Farticles');
+    expect(screen.queryByText('login.mcp')).not.toBeInTheDocument();
   });
 
   it('keeps a failed login on the page until the reader changes something', async () => {

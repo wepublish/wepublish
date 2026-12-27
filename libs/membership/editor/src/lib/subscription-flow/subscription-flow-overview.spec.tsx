@@ -294,7 +294,7 @@ describe('SubscriptionFlowOverview', () => {
     ).toBeTruthy();
   });
 
-  it('says next to its conditions what a flow no longer does', () => {
+  it('does not warn about a condition the plan no longer offers', () => {
     mockQueries([
       defaultFlow,
       printFlow,
@@ -309,10 +309,8 @@ describe('SubscriptionFlowOverview', () => {
     renderOverview();
 
     expect(
-      within(rowOf('Digital')).getByText(
-        'subscriptionFlow.overview.warnings.notOffered(Twint)'
-      )
-    ).toBeTruthy();
+      within(rowOf('Digital')).queryByText(/subscriptionFlow.overview.warnings/)
+    ).toBeNull();
     expect(
       within(rowOf('Print')).queryByText(/subscriptionFlow.overview.warnings/)
     ).toBeNull();

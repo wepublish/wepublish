@@ -54,7 +54,7 @@ const ITEMS_PER_PAGE = 12;
  * which is only used for *reading*.
  */
 export const searchPageSearchSchema = z.object({
-  page: z.coerce.number().gte(1).optional(),
+  page: z.coerce.number().gte(1).optional().catch(undefined),
   q: z.coerce.string().nullish(),
 });
 
@@ -151,7 +151,7 @@ export const SearchPage = ({ className }: { className?: string }) => {
 
       <SearchForm
         onSubmit={handleSubmit(({ q }) =>
-          navigate({ to: '/search', search: { q } })
+          navigate({ to: '/search', search: { q } } as never)
         )}
       >
         <Controller
@@ -200,7 +200,10 @@ export const SearchPage = ({ className }: { className?: string }) => {
           page={page}
           count={pageCount}
           onChange={(_, value) =>
-            navigate({ to: '/search', search: { page: value, q: phraseQuery } })
+            navigate({
+              to: '/search',
+              search: { page: value, q: phraseQuery },
+            } as never)
           }
         />
       )}

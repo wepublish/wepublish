@@ -74,9 +74,22 @@ export const createAuditLogFilter = (
 export class AuditLogService {
   constructor(private prisma: PrismaClient) {}
 
-  async record(entry: CreateAuditLogEntry) {
+  async record(entry: CreateAuditLogEntry, coEditorIds: string[] = []) {
     try {
-      await this.prisma.auditLog.create({ data: entry });
+      const coEditors =
+        coEditorIds.length === 0 ?
+          []
+        : await this.prisma.user.findMany({
+            where: { id: { in: coEditorIds } },
+            select: { email: true },
+          });
+
+      await this.prisma.auditLog.create({
+        data: {
+          ...entry,
+          coEditors: coEditors.map(({ email }) => email).sort(),
+        },
+      });
     } catch (error) {
       logger('audit-log').error(
         `Could not write audit log entry for ${entry.mutation}: ${

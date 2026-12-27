@@ -15,6 +15,7 @@ import {
   PageRevisionListArgs,
   PaginatedPageRevisions,
   PaginatedPages,
+  PatchPageInput,
   UpdatePageInput,
 } from './page.model';
 import { PageTagDataloader, Tag } from '@wepublish/tag/api';
@@ -123,13 +124,24 @@ export class PageResolver {
 
   @Permissions(CanCreatePage)
   @Mutation(() => Page, {
-    description: `Updates an page.`,
+    description: `Replaces the whole content with a new draft: a title, description, image or other text that is left out is emptied. slug, tagIds, hidden, hideHeader and hideFooter are not part of the draft: they change the live page at once. To change single values use patchPage.`,
   })
   public updatePage(
     @Args() input: UpdatePageInput,
     @CurrentUser() session: AuthSession | undefined
   ) {
     return this.pageService.updatePage(input, actorUserIdOf(session));
+  }
+
+  @Permissions(CanCreatePage)
+  @Mutation(() => Page, {
+    description: `Saves a new draft that changes only the arguments given; everything left out stays as in the newest revision. A list that is given replaces the whole list. Does not publish. slug, tagIds, hidden, hideHeader and hideFooter are not part of the draft: they change the live page at once.`,
+  })
+  public patchPage(
+    @Args() input: PatchPageInput,
+    @CurrentUser() session: AuthSession | undefined
+  ) {
+    return this.pageService.patchPage(input, actorUserIdOf(session));
   }
 
   @Permissions(CanCreatePage)
@@ -157,7 +169,8 @@ export class PageResolver {
   })
   public publishPage(
     @Args('id') id: string,
-    @Args('publishedAt') publishedAt: Date
+    @Args('publishedAt', { description: 'A time in the future schedules it.' })
+    publishedAt: Date
   ) {
     return this.pageService.publishPage(id, publishedAt);
   }

@@ -293,11 +293,22 @@ model Image {
   printIssues           PrintIssue[]
   giftCodeOffers        GiftCodeOffer[]
 
+  portrait Portrait?
+
   @@index([createdAt])
   @@index([modifiedAt])
   @@index([title])
   @@index([tags])
   @@map("images")
+}
+
+// An image that is or was the photo of a user or of a guest who commented. It
+// stays one when the person is deleted, so privacy mode of /mcp never shows it.
+model Portrait {
+  imageId String @id
+  image   Image  @relation(fields: [imageId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@map("images.portraits")
 }
 
 model Document {
@@ -357,6 +368,65 @@ model ApiToken {
   @@index([createdById])
   @@index([prefix])
   @@map("api-tokens.tokens")
+}
+
+enum McpAccess {
+  read
+  write
+  dangerous
+}
+
+// An OAuth client an admin registered for /mcp. The secret is shown once and
+// only its argon2id hash is kept.
+model McpClient {
+  id         String   @id @default(dbgenerated("uuidv7()"))
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  modifiedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  name               String
+  clientId           String    @unique
+  secretHash         String
+  // Compared exactly, without wildcards.
+  redirectUri        String
+  maxAccess          McpAccess @default(read)
+  enforcePrivacyMode Boolean   @default(true)
+  revokedAt          DateTime? @db.Timestamptz(3)
+  pausedAt           DateTime? @db.Timestamptz(3)
+
+  createdById String?
+  createdBy   User?   @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@map("mcp.clients")
+}
+
+// What oidc-provider keeps for /mcp (grants, codes, tokens, interactions) plus
+// the editor's one-time handoff codes. Rows are keyed by the SHA-256 of the
+// provider's id, which for tokens is the token itself: the raw value is never
+// stored. The payload is opaque to us; the columns are what we look rows up by.
+model McpOAuthArtifact {
+  model       String
+  idHash      String
+  payload     Json
+  grantId     String?
+  accountId   String?
+  clientId    String?
+  uid         String?
+  // On a grant: HMAC over the user's email, password hash and 2FA secret when
+  // they agreed. After a change of one of them it no longer matches.
+  stamp       String?
+  privacyMode Boolean?
+  expiresAt   DateTime  @db.Timestamptz(3)
+  consumedAt  DateTime? @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@id([model, idHash])
+  @@index([grantId])
+  @@index([accountId])
+  @@index([clientId])
+  @@index([uid])
+  @@index([expiresAt])
+  @@map("mcp.oauth_artifacts")
 }
 
 model Video {
@@ -1248,6 +1318,7 @@ model Session {
 
   // Set once, when this very session confirmed the email address it asked to confirm.
   emailConfirmedAt DateTime? @db.Timestamptz(3)
+  authenticatedAt  DateTime? @db.Timestamptz(3)
 
   impersonatedBy      String?
   impersonationReason String?
@@ -1353,10 +1424,19 @@ model Subscription {
   monthlyAmount      Float
   autoRenew          Boolean
   startsAt           DateTime                  @db.Timestamptz(3)
-  /// The first printed issue is the first one shipped on or after this Zurich
-  /// day («Abo-Start»): the ship day of the issue the reader chose, or the day
-  /// after it for the next one. Null: no choice, every issue from startsAt.
+  /// «Abo-Start» as a day, no longer written. Read only while
+  /// firstPrintIssue is null: a day later than every issue (the print lists
+  /// start there, and the first issue shipped on or after it becomes
+  /// firstPrintIssue), or one an instance on the old code stored during a
+  /// rollout.
   firstPrintIssueFrom DateTime?                @db.Date
+  /// «Abo-Start»: the printed issue the subscription starts with, or with
+  /// firstPrintIssueAfter the one it follows (the reader chose the upcoming
+  /// issue before staff created it). Null: no choice, every issue from startsAt.
+  firstPrintIssue      PrintIssue?             @relation("SubscriptionFirstPrintIssue", fields: [firstPrintIssueId], references: [id], onDelete: Restrict)
+  firstPrintIssueId    String?
+  /// The subscription starts with the issue shipped after firstPrintIssue.
+  firstPrintIssueAfter Boolean                 @default(false)
   paidUntil          DateTime?                 @db.Timestamptz(3)
   periods            SubscriptionPeriod[]
   properties         Json                      @default("[]")
@@ -1394,6 +1474,7 @@ model Subscription {
 
   @@index([userID])
   @@index([memberPlanID, createdAt, id])
+  @@index([firstPrintIssueId])
   @@map("subscriptions")
 }
 
@@ -1556,6 +1637,7 @@ model User {
   savedAudienceFilters      SavedAudienceFilter[]    @relation("SavedAudienceFilterCreatedBy")
   seoChecklistItems         SeoChecklistItem[]
   apiTokens                 ApiToken[]
+  mcpClients                McpClient[]
   invoices                  Invoice[]                  @relation("InvoiceBuyer")
   boughtGiftCodes           GiftCode[]                 @relation("GiftCodeBuyer")
   redeemedGiftCodes         GiftCode[]                 @relation("GiftCodeRedeemer")
@@ -3296,6 +3378,7 @@ model AuditLog {
   tokenName      String?
   sessionId      String?
   impersonatedBy String?
+  coEditors      String[] @default([])
 
   success      Boolean @default(true)
   errorMessage String?
@@ -3392,6 +3475,9 @@ enum DeliveryPreferenceOrigin {
   manual
   /// Set by confirming a suggestion; may be suggested back.
   suggestion
+  /// The person asked for this channel; final like `manual`, and a bulk
+  /// switch leaves it alone.
+  userChoice
 }
 
 /// How automated subscription mails reach this user. No row means mail.
@@ -3432,6 +3518,8 @@ model DeliveryModeBulkChange {
   userCount             Int
   changed               Int
   skippedWithoutAddress Int
+  /// People left on the channel they asked for themselves.
+  skippedUserChoice     Int @default(0)
 
   changedByUserId String?
   changedBy       User?   @relation("DeliveryModeBulkChangedBy", fields: [changedByUserId], references: [id], onDelete: SetNull)
@@ -3563,6 +3651,8 @@ model PrintIssue {
 
   deliveries PrintIssueDelivery[]
   recipients PrintIssueRecipient[]
+  /// the subscriptions that start with this issue («Abo-Start»)
+  firstOfSubscriptions Subscription[] @relation("SubscriptionFirstPrintIssue")
 
   @@unique([year, number])
   @@index([issueDate])

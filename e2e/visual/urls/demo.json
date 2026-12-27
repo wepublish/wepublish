@@ -1,0 +1,197 @@
+{
+  "app": "demo",
+  "source": "http://localhost:4316",
+  "discoveredAt": "2026-12-13T15:00:46.682Z",
+  "waitMs": 18000,
+  "style": "body:has(main a[href=\"/mitmachen\"] + a[href=\"/login\"]) [data-banner] { display: none !important; }",
+  "pages": [
+    {
+      "path": "/",
+      "kind": "home"
+    },
+    {
+      "path": "/mitmachen",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/tag/politik",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/tag/kultur",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/tag/umwelt",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/tag/wirtschaft",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/tag/gesellschaft",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/tag/verkehr",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/tag/bildung",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/tag/sport",
+      "kind": "nav"
+    },
+    {
+      "path": "/ueber-uns",
+      "kind": "nav"
+    },
+    {
+      "path": "/impressum",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/hallo-welt",
+      "kind": "article"
+    },
+    {
+      "path": "/a/dorfladen-will-bleiben",
+      "kind": "article"
+    },
+    {
+      "path": "/a/abstimmung-was-auf-dem-spiel-steht",
+      "kind": "article"
+    },
+    {
+      "path": "/a/bibliothek-als-wohnzimmer",
+      "kind": "article"
+    },
+    {
+      "path": "/a/gletscher-und-messlatte",
+      "kind": "article"
+    },
+    {
+      "path": "/a/verein-schickt-niemanden-weg",
+      "kind": "article"
+    },
+    {
+      "path": "/a/schulen-und-ki",
+      "kind": "article"
+    },
+    {
+      "path": "/a/quartier-organisiert-sich",
+      "kind": "article"
+    },
+    {
+      "path": "/a/handwerk-sucht-nachwuchs",
+      "kind": "article"
+    },
+    {
+      "path": "/a/velospur-bilanz",
+      "kind": "article"
+    },
+    {
+      "path": "/agenda",
+      "kind": "nav"
+    },
+    {
+      "path": "/a",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/tag/Politik",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/id/01a15a01-7528-7b05-ba34-1d20ee905132",
+      "kind": "nav"
+    },
+    {
+      "path": "/id/7b0a2d9b-ca09-47db-ba13-ecebf221a2f8",
+      "kind": "nav"
+    },
+    {
+      "path": "/author",
+      "kind": "nav"
+    },
+    {
+      "path": "/author/nerd",
+      "kind": "nav"
+    },
+    {
+      "path": "/event",
+      "kind": "nav"
+    },
+    {
+      "path": "/event/5f75a1a8-853e-408c-bb5b-cc45c43a3168",
+      "kind": "nav"
+    },
+    {
+      "path": "/search?q=Dorf",
+      "kind": "nav"
+    },
+    {
+      "path": "/login",
+      "kind": "nav"
+    },
+    {
+      "path": "/signup",
+      "kind": "nav"
+    },
+    {
+      "path": "/profile",
+      "kind": "nav"
+    },
+    {
+      "path": "/profile/subscription/deactivated",
+      "kind": "nav"
+    },
+    {
+      "path": "/profile/subscription/abc",
+      "kind": "nav"
+    },
+    {
+      "path": "/profile/gift-codes",
+      "kind": "nav"
+    },
+    {
+      "path": "/confirm-email?token=invalid",
+      "kind": "nav"
+    },
+    {
+      "path": "/this-page-does-not-exist",
+      "kind": "nav"
+    },
+    {
+      "path": "/404",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/nope-not-a-slug",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/id/nope",
+      "kind": "nav"
+    },
+    {
+      "path": "/a/tag/nope",
+      "kind": "nav"
+    },
+    {
+      "path": "/id/nope",
+      "kind": "nav"
+    },
+    {
+      "path": "/author/nope",
+      "kind": "nav"
+    },
+    {
+      "path": "/event/nope",
+      "kind": "nav"
+    }
+  ]
+}

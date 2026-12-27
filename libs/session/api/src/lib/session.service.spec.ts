@@ -430,6 +430,20 @@ describe('SessionService impersonation', () => {
     );
   });
 
+  it('stores when the person proved who they are, when the login says so', async () => {
+    const authenticatedAt = new Date('2026-12-23T08:00:00.000Z');
+
+    await service.createUserSession(target as never, { authenticatedAt });
+    await service.createUserSession(target as never, {});
+
+    expect(prisma.session.create.mock.calls[0][0].data).toMatchObject({
+      authenticatedAt,
+    });
+    expect(prisma.session.create.mock.calls[1][0].data).not.toHaveProperty(
+      'authenticatedAt'
+    );
+  });
+
   it('records a session of a login that names no origin as a password one, never restricted', async () => {
     // The We.Publish staff login has nothing to do with login codes, the only
     // origin that restricts a session.

@@ -7,8 +7,10 @@ import { useTranslation } from 'react-i18next';
 import { startWepublishLogin } from './wepublishLogin';
 
 export function WepublishLoginButton({
+  next,
   navigate = url => window.location.assign(url),
 }: {
+  next?: string | null;
   navigate?: (url: string) => void;
 }) {
   const { t } = useTranslation();
@@ -28,7 +30,11 @@ export function WepublishLoginButton({
 
     try {
       navigate(
-        await startWepublishLogin({ client, origin: window.location.origin })
+        await startWepublishLogin({
+          client,
+          origin: window.location.origin,
+          next,
+        })
       );
     } catch {
       setStarting(false);

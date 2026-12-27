@@ -139,6 +139,7 @@ export class AuthenticationService {
         id: session.id,
         token: session.token,
         createdAt: session.createdAt,
+        authenticatedAt: session.authenticatedAt,
         expiresAt: session.expiresAt,
         origin: session.origin,
         placeholderEmail,
@@ -214,9 +215,20 @@ export class AuthenticationService {
         ...(options?.origin ? { origin: options.origin } : {}),
       },
     });
+
     // Sessions are cached by token, so a revoked one would otherwise keep
     // working until its cache entry expires.
     await this.sessionCache.invalidate();
+
+    if (
+      !options?.exceptToken &&
+      !options?.exceptSessionId &&
+      !options?.origin
+    ) {
+      await this.prisma.mcpOAuthArtifact.deleteMany({
+        where: { accountId: userId },
+      });
+    }
 
     return count;
   }

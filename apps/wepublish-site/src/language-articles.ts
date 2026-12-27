@@ -1,11 +1,11 @@
 import { ApolloClient } from '@apollo/client';
 import { useQuery } from '@apollo/client/react';
+import { usePageLocale } from '@wepublish/tenant/wepublish-site';
 import {
   ArticleListDocument,
   TagDocument,
   TagType,
 } from '@wepublish/website/api';
-import { useRouter } from 'next/router';
 
 /**
  * Every article has the tag of its language ("de" or "fr"), so the API pages
@@ -50,7 +50,7 @@ export const useLanguageArticles = ({
   authorId,
   skip = false,
 }: Omit<ArticlePage, 'tagId'> & { skip?: boolean }) => {
-  const { locale } = useRouter();
+  const locale = usePageLocale();
 
   const tag = useQuery(TagDocument, {
     fetchPolicy: 'cache-first',
@@ -76,16 +76,22 @@ export const useLanguageArticles = ({
 };
 
 /**
- * Loads the tag of the language and the first page of its articles on the
- * server, so the page comes with them.
+ * Loads the tag of the language and one page of its articles (the first
+ * without one) on the server, so the page comes with them.
  */
 export const prefetchLanguageArticles = async (
   client: Pick<ApolloClient, 'query'>,
   {
     locale,
+    page = 1,
     perPage,
     authorId,
-  }: { locale: string | undefined; perPage: number; authorId?: string }
+  }: {
+    locale: string | undefined;
+    page?: number;
+    perPage: number;
+    authorId?: string;
+  }
 ) => {
   const { data } = await client.query({
     query: TagDocument,
@@ -99,6 +105,6 @@ export const prefetchLanguageArticles = async (
 
   await client.query({
     query: ArticleListDocument,
-    variables: languageArticleVariables({ tagId, page: 1, perPage, authorId }),
+    variables: languageArticleVariables({ tagId, page, perPage, authorId }),
   });
 };

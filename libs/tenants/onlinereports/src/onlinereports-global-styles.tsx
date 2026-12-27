@@ -1,5 +1,7 @@
 import { css, GlobalStyles } from '@mui/material';
 
+import { OnlineReportsFontFaces } from './onlinereports-font-faces';
+
 const globalCSS = css`
   html {
     hyphenate-limit-chars: auto 8 8;
@@ -9,5 +11,8 @@ const globalCSS = css`
 `;
 
 export const OnlineReportsGlobalStyles = () => (
-  <GlobalStyles styles={globalCSS} />
+  <>
+    <OnlineReportsFontFaces />
+    <GlobalStyles styles={globalCSS} />
+  </>
 );

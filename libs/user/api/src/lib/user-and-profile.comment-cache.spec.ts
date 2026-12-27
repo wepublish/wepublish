@@ -206,6 +206,7 @@ describe('UserService comment cache', () => {
     session: { deleteMany: Mock };
     comment: { findMany: Mock };
     article: { findMany: Mock };
+    portrait: { createMany: Mock };
   };
   let publicContentCache: ReturnType<typeof createPublicContentCache>;
 
@@ -220,6 +221,7 @@ describe('UserService comment cache', () => {
       session: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
       comment: { findMany: vi.fn().mockResolvedValue([]) },
       article: { findMany: vi.fn().mockResolvedValue([]) },
+      portrait: { createMany: vi.fn().mockResolvedValue({ count: 0 }) },
     };
 
     const module = await Test.createTestingModule({

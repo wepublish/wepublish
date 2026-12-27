@@ -25,6 +25,11 @@ export function createApp(browserDist: string, indexPath: string): Express {
     })
   );
 
+  app.use((req, res, next) => {
+    res.setHeader('Content-Security-Policy', "frame-ancestors 'none'");
+    next();
+  });
+
   // Everything else is a client side route. Express 5 has no wildcard path
   // that matches a bare `*`, and an unmounted `use` already matches every URL.
   app.use(handleRequest(indexPath));

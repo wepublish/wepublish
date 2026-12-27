@@ -4,9 +4,13 @@ import {
   mockImage,
   mockRichTextParagraph,
   renderWithProviders,
+  TestHead,
 } from '@wepublish/mocks/website';
 import { FullEventFragment } from '@wepublish/website/api';
+import { WebsiteBuilderProvider } from '@wepublish/website/builder';
+import { renderToString } from 'react-dom/server';
 import { Event } from './event';
+import { EventSEO, getEventSEO } from './event-seo';
 
 const renderEvent = (event: FullEventFragment | null) =>
   renderWithProviders(
@@ -77,5 +81,24 @@ describe('Event', () => {
     const { container } = renderEvent(mockEvent({ image: null }));
 
     expect(container.querySelector('img')).toBeNull();
+  });
+
+  it('keeps a closing script tag in the name inside the JSON-LD', () => {
+    const event = mockEvent({
+      name: '</script><img src=x onerror=alert(1)>',
+    });
+
+    const html = renderToString(
+      <WebsiteBuilderProvider
+        Head={TestHead}
+        meta={{ siteTitle: 'Site' }}
+      >
+        <EventSEO event={event} />
+      </WebsiteBuilderProvider>
+    );
+    const [, jsonLd] =
+      html.match(/<script type="application\/ld\+json">(.*?)<\/script>/) ?? [];
+
+    expect(JSON.parse(jsonLd)).toEqual(getEventSEO(event).schema);
   });
 });

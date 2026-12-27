@@ -18,7 +18,10 @@ export class PollAnswer {
   @Field(() => String, { nullable: true })
   answer?: string | null;
 
-  @Field(() => Int)
+  @Field(() => Int, {
+    description:
+      'Votes given on the website. Votes counted elsewhere, e.g. on paper, are in externalVoteSources of the poll: the result is both together.',
+  })
   votes!: number;
 }
 

@@ -49,17 +49,76 @@ describe('editor server', () => {
     expect(response.headers['content-type']).toContain('text/html');
   });
 
-  it('hands the collaboration server url to the client', async () => {
-    const original = process.env.COLLAB_URL;
-    process.env.COLLAB_URL = 'wss://collab.example.org';
+  it.each([
+    '/login',
+    '/login/mcp/uid-1',
+    '/logout',
+    '/articles/some-id',
+    '/mcp-connections',
+    '/articles/%',
+  ])('does not let another site frame %s', async path => {
+    const response = await request(server).get(path);
 
-    try {
+    expect(response.status).toBe(200);
+    expect(response.headers['content-security-policy']).toBe(
+      "frame-ancestors 'none'"
+    );
+  });
+
+  describe('collaboration server url', () => {
+    const original = {
+      COLLAB_URL: process.env.COLLAB_URL,
+      APP_NAME: process.env.APP_NAME,
+    };
+
+    const collabURLFor = async (collab: string, appName?: string) => {
+      process.env.COLLAB_URL = collab;
+
+      if (appName === undefined) {
+        delete process.env.APP_NAME;
+      } else {
+        process.env.APP_NAME = appName;
+      }
+
       const response = await request(server).get('/articles/some-id');
+      const json = response.text.match(
+        /<script[^>]*id="[^"]+"\s*>([\s\S]*?)<\/script>/
+      )?.[1];
 
-      expect(response.text).toContain('"collabURL":"wss://collab.example.org"');
-    } finally {
-      process.env.COLLAB_URL = original;
-    }
+      return JSON.parse(json ?? '{}').collabURL;
+    };
+
+    afterEach(() => {
+      for (const [key, value] of Object.entries(original)) {
+        if (value === undefined) {
+          delete process.env[key];
+        } else {
+          process.env[key] = value;
+        }
+      }
+    });
+
+    it('appends the tenant from APP_NAME to the base url', async () => {
+      expect(await collabURLFor('wss://collab.example.org', 'Bajour')).toBe(
+        'wss://collab.example.org/bajour'
+      );
+      expect(await collabURLFor('wss://collab.example.org/', 'bajour')).toBe(
+        'wss://collab.example.org/bajour'
+      );
+    });
+
+    it('keeps a url that already names the tenant', async () => {
+      expect(
+        await collabURLFor('wss://collab.example.org/bajour', 'bajour')
+      ).toBe('wss://collab.example.org/bajour');
+    });
+
+    it('turns collaboration off without a usable tenant', async () => {
+      expect(await collabURLFor('wss://collab.example.org')).toBeUndefined();
+      expect(
+        await collabURLFor('wss://collab.example.org', 'Bajour Basel')
+      ).toBeUndefined();
+    });
   });
 
   it('falls back to the index for a missing asset', async () => {

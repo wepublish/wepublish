@@ -24,7 +24,7 @@ describe('UserSubscriptionService', () => {
     subscription: { findUnique: Mock; update: Mock };
     settingPaymentProvider: { findMany: Mock };
     invoice: { findMany: Mock };
-    printIssue: { findMany: Mock };
+    printIssue: { findMany: Mock; findFirst: Mock };
   };
 
   let memberContextMock: {
@@ -77,7 +77,10 @@ describe('UserSubscriptionService', () => {
       subscription: { findUnique: vi.fn(), update: vi.fn() },
       settingPaymentProvider: { findMany: vi.fn().mockResolvedValue([]) },
       invoice: { findMany: vi.fn().mockResolvedValue([]) },
-      printIssue: { findMany: vi.fn().mockResolvedValue([]) },
+      printIssue: {
+        findMany: vi.fn().mockResolvedValue([]),
+        findFirst: vi.fn().mockResolvedValue(null),
+      },
     };
 
     memberContextMock = {
@@ -294,15 +297,21 @@ describe('UserSubscriptionService', () => {
       // today is 1.1.2025; #117 shipped on 13.12.2024, #116 on 15.11.2024
       const current = {
         id: 'issue-117',
+        number: 117,
         issueDate: new Date('2024-12-13T00:00:00.000Z'),
       };
       const previous = {
         id: 'issue-116',
+        number: 116,
         issueDate: new Date('2024-11-15T00:00:00.000Z'),
       };
-      const storedFrom = () =>
-        memberContextMock.createSubscription.mock.calls.at(-1)?.[0]
-          .firstPrintIssueFrom;
+      const stored = () => {
+        const { firstPrintIssueId, firstPrintIssueAfter } =
+          memberContextMock.createSubscription.mock.calls.at(-1)?.[0] ?? {};
+
+        return { firstPrintIssueId, firstPrintIssueAfter };
+      };
+      const nothing = { firstPrintIssueId: null, firstPrintIssueAfter: false };
       const chose = (currentIssueId: string, choice = 'current') =>
         service.createSubscription('userId', {
           ...baseArgs,
@@ -312,46 +321,83 @@ describe('UserSubscriptionService', () => {
       beforeEach(() => {
         prismaMock.printIssue.findMany.mockReset();
         prismaMock.printIssue.findMany.mockResolvedValue([current, previous]);
+        prismaMock.printIssue.findFirst.mockReset();
+        prismaMock.printIssue.findFirst.mockResolvedValue(null);
       });
 
-      it('starts with the shipped issue, or with the next one: the day after it', async () => {
+      it('starts with the shipped issue itself', async () => {
         await chose('issue-117');
+
         expect(prismaMock.printIssue.findMany).toHaveBeenCalledWith({
           where: { issueDate: { lte: new Date('2025-01-01T00:00:00.000Z') } },
           orderBy: [{ issueDate: 'desc' }, { number: 'desc' }],
-          select: { id: true, issueDate: true },
+          select: { id: true, number: true, issueDate: true },
           take: 2,
         });
-        expect(storedFrom()).toEqual(new Date('2024-12-13T00:00:00.000Z'));
+        expect(stored()).toEqual({
+          firstPrintIssueId: 'issue-117',
+          firstPrintIssueAfter: false,
+        });
+      });
+
+      it('starts with the upcoming issue itself once staff created it', async () => {
+        prismaMock.printIssue.findFirst.mockResolvedValue({ id: 'issue-118' });
 
         await service.createSubscriptionWithConfirmation('userId', {
           ...baseArgs,
           firstPrintIssue: { currentIssueId: 'issue-117', choice: 'upcoming' },
         });
-        expect(storedFrom()).toEqual(new Date('2024-12-14T00:00:00.000Z'));
+
+        // the next one in ship order
+        expect(prismaMock.printIssue.findFirst).toHaveBeenCalledWith({
+          where: {
+            OR: [
+              { issueDate: { gt: current.issueDate } },
+              { issueDate: current.issueDate, number: { gt: 117 } },
+            ],
+          },
+          orderBy: [{ issueDate: 'asc' }, { number: 'asc' }],
+          select: { id: true },
+        });
+        expect(stored()).toEqual({
+          firstPrintIssueId: 'issue-118',
+          firstPrintIssueAfter: false,
+        });
+      });
+
+      it('starts after the shipped issue while the upcoming one does not exist', async () => {
+        await chose('issue-117', 'upcoming');
+
+        expect(stored()).toEqual({
+          firstPrintIssueId: 'issue-117',
+          firstPrintIssueAfter: true,
+        });
       });
 
       // The page was loaded before the newest issue shipped.
       it('still takes the issue before the current one', async () => {
         await chose('issue-116');
 
-        expect(storedFrom()).toEqual(new Date('2024-11-15T00:00:00.000Z'));
+        expect(stored()).toEqual({
+          firstPrintIssueId: 'issue-116',
+          firstPrintIssueAfter: false,
+        });
       });
 
       // An older id would reach back into supplements of issues long out.
       it('stores no choice for an older issue, an unknown one, one not shipped yet, or none at all', async () => {
         await chose('issue-110');
-        expect(storedFrom()).toBeNull();
+        expect(stored()).toEqual(nothing);
 
         await chose('nope');
-        expect(storedFrom()).toBeNull();
+        expect(stored()).toEqual(nothing);
 
         // not shipped by today, so not among the latest shipped ones
         await chose('issue-118');
-        expect(storedFrom()).toBeNull();
+        expect(stored()).toEqual(nothing);
 
         await service.createSubscription('userId', baseArgs);
-        expect(storedFrom()).toBeNull();
+        expect(stored()).toEqual(nothing);
       });
     });
 

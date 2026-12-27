@@ -2,37 +2,17 @@ import { CSSObject } from '@emotion/react';
 import { createTheme, Theme, ThemeOptions } from '@mui/material';
 import { alpha, Breakpoint, createBreakpoints } from '@mui/system';
 import { responsiveProperty, theme as WePTheme } from '@wepublish/ui';
-import { Archivo, Bricolage_Grotesque, Space_Mono } from 'next/font/google';
 import { mergeDeepRight, reduce } from 'ramda';
 import { PartialDeep } from 'type-fest';
 
+import { archivo, bricolageGrotesque, spaceMono } from './wep-font-faces';
+
 const mergeDeepAll = reduce(mergeDeepRight, {});
 
-// Typefaces from the Figma design (file "Website", frame "Fonts")
-const bricolageGrotesque = Bricolage_Grotesque({
-  subsets: ['latin'],
-  display: 'swap',
-  preload: true,
-});
-
-const archivo = Archivo({
-  subsets: ['latin'],
-  display: 'swap',
-  preload: true,
-});
-
-const spaceMono = Space_Mono({
-  weight: ['400', '700'],
-  subsets: ['latin'],
-  display: 'swap',
-  preload: true,
-});
-
-const headingFont = [bricolageGrotesque.style.fontFamily, 'sans-serif'].join(
-  ','
-);
-const bodyFont = [archivo.style.fontFamily, 'sans-serif'].join(',');
-const monoFont = [spaceMono.style.fontFamily, 'monospace'].join(',');
+// Typefaces from the Figma design (file "Website", frame "Fonts"), declared by WepFontFaces
+const headingFont = [bricolageGrotesque, 'sans-serif'].join(',');
+const bodyFont = [archivo, 'sans-serif'].join(',');
+const monoFont = [spaceMono, 'monospace'].join(',');
 
 // lg is the content width of the design (10 of its 12 columns). The network
 // news get a second column from xl, the navbar its widest layout from xxl.

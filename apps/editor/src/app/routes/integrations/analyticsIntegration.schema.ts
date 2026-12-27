@@ -8,8 +8,8 @@ import { z } from 'zod/v4';
 export const analyticsCredentialsSchema = z.object({
   type: z.string(),
   project_id: z.string(),
-  private_key_id: z.string(),
-  private_key: z.string(),
+  private_key_id: z.string().meta({ secret: true }),
+  private_key: z.string().meta({ secret: true }),
   client_email: z.string(),
   client_id: z.string(),
 });

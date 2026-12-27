@@ -9,10 +9,16 @@ type RoutedServer = {
     request: IncomingMessage,
     socket: Duplex,
     head: Buffer,
-    done: (ws: { close(code: number): void }) => void
+    done: (ws: {
+      close(code: number): void;
+      pause(): void;
+      terminate(): void;
+    }) => void
   ): void;
   emit(event: 'connection', ws: unknown, request: IncomingMessage): void;
 };
+
+export const CLOSE_GRACE = 1000;
 
 export type RoutedRequest = IncomingMessage & {
   params?: Record<string, string>;
@@ -56,9 +62,11 @@ export class CollabWsAdapter extends WsAdapter {
           return socket.destroy();
         }
 
-        servers[0].handleUpgrade(request, socket, head, ws =>
-          ws.close(CloseCode.NotFound)
-        );
+        servers[0].handleUpgrade(request, socket, head, ws => {
+          ws.close(CloseCode.NotFound);
+          ws.pause();
+          setTimeout(() => ws.terminate(), CLOSE_GRACE);
+        });
       } catch (err) {
         socket.on('error', () => socket.destroy());
         socket.once('finish', () => socket.destroy());

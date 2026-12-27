@@ -24,21 +24,23 @@ export function Page({
   } = useWebsiteBuilder();
 
   return (
-    <PageWrapper className={className}>
-      {!data?.page && !loading && !children && <ContentUnavailable />}
-      {data?.page && <PreviewStatusBanner />}
-
+    <>
       {data?.page && <PageSEO page={data.page} />}
 
-      {data?.page && (
-        <Blocks
-          key={data.page.id}
-          blocks={data.page.latest.blocks ?? []}
-          type="Page"
-        />
-      )}
+      <PageWrapper className={className}>
+        {!data?.page && !loading && !children && <ContentUnavailable />}
+        {data?.page && <PreviewStatusBanner />}
 
-      {children}
-    </PageWrapper>
+        {data?.page && (
+          <Blocks
+            key={data.page.id}
+            blocks={data.page.latest.blocks ?? []}
+            type="Page"
+          />
+        )}
+
+        {children}
+      </PageWrapper>
+    </>
   );
 }

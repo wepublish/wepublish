@@ -27,8 +27,15 @@ import { prefetchFourOhFour } from '../pages/404-page';
 
 /** `?page=` for every paginated index. */
 export const pageSearchSchema = z.object({
-  page: z.coerce.number().gte(1).optional(),
+  page: z.coerce.number().gte(1).optional().catch(undefined),
 });
+
+// The router parses `?x=1` as a number before the schema runs: z.string() answers 500, coercing 307s.
+export const searchValueSchema = z.union([z.string(), z.number(), z.boolean()]);
+
+export const searchText = (
+  value: string | number | boolean | null | undefined
+): string | undefined => (value == null ? undefined : String(value));
 
 /** `?jwt=` — any page reachable from a magic link must accept it. */
 export const jwtSearchSchema = z.object({ jwt: z.string().optional() });

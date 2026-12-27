@@ -153,7 +153,7 @@ vi.mock('@prisma/client', async importOriginal => {
     {
       provide: SettingDataloaderService,
       useValue: {
-        load: () => mockSettingFindUnique,
+        load: async () => null,
         prime: vi.fn(),
       },
     },
@@ -208,6 +208,19 @@ describe('SettingsResolver', () => {
           name: 'ALLOW_COMMENT_EDITING',
           value: true,
         });
+      });
+  });
+
+  test('setting query with a name there is no setting for', async () => {
+    await request(app.getHttpServer())
+      .post('/')
+      .send({ query: '{ setting(name: "COMMENT_CHAR_LIMIT") { id } }' })
+      .expect(200)
+      .expect(res => {
+        expect(res.body.data).toBeNull();
+        expect(res.body.errors[0].message).toBe(
+          'There is no setting "COMMENT_CHAR_LIMIT". Names are written like commentCharLimit; the settings query lists them.'
+        );
       });
   });
 

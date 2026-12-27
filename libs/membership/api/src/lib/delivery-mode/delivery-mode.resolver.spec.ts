@@ -117,6 +117,25 @@ describe('DeliveryModeResolver', () => {
     });
   });
 
+  it("records a switch as the person's own wish when told so", async () => {
+    const { resolver, preferences } = setup();
+
+    await resolver.setUserDeliveryMode(
+      session,
+      'u1',
+      MailChannel.letter,
+      'am Telefon',
+      true
+    );
+
+    expect(preferences.set).toHaveBeenCalledWith('u1', MailChannel.letter, {
+      origin: 'userChoice',
+      reason: 'am Telefon',
+      changedByUserId: 'admin',
+      changedByApiTokenId: null,
+    });
+  });
+
   it('confirms a suggestion in the name of the admin', async () => {
     const { resolver, suggestions } = setup();
 
@@ -182,13 +201,30 @@ describe('DeliveryModeResolver', () => {
     );
   });
 
-  it('reports zeros when a recompute was skipped', async () => {
+  it('answers zeros as before while letters are not set up, and says it skipped', async () => {
     const { resolver } = setup();
 
     await expect(resolver.recomputeDeliverySuggestions()).resolves.toEqual({
       toLetter: 0,
       toMail: 0,
       removed: 0,
+      skipped: true,
+    });
+  });
+
+  it('reports what a recompute did', async () => {
+    const { resolver, suggestions } = setup();
+    suggestions.recomputeAll.mockResolvedValueOnce({
+      toLetter: 2,
+      toMail: 1,
+      removed: 3,
+    } as never);
+
+    await expect(resolver.recomputeDeliverySuggestions()).resolves.toEqual({
+      toLetter: 2,
+      toMail: 1,
+      removed: 3,
+      skipped: false,
     });
   });
 

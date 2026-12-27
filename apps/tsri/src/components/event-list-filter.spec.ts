@@ -1,6 +1,8 @@
+import { EventSort, SortOrder } from '@wepublish/website/api';
+
 import {
   detectActiveEventFilter,
-  eventListPageSchema,
+  eventListVariables,
   getDateBounds,
   getEventListFilter,
 } from './event-list-filter';
@@ -104,13 +106,33 @@ describe('event-list-filter', () => {
     });
   });
 
-  describe('eventListPageSchema', () => {
-    it('defaults upcomingOnly to true and parses overrides', () => {
-      expect(eventListPageSchema.parse({}).upcomingOnly).toBe(true);
-      expect(
-        eventListPageSchema.parse({ upcomingOnly: 'false' }).upcomingOnly
-      ).toBe(false);
-      expect(eventListPageSchema.parse({ page: '3' }).page).toBe(3);
+  describe('eventListVariables', () => {
+    it('asks for the upcoming events, as getStaticProps prefetched them', () => {
+      expect(eventListVariables({})).toEqual({
+        take: 25,
+        skip: 0,
+        filter: { upcomingOnly: true },
+        sort: EventSort.StartsAt,
+        order: SortOrder.Ascending,
+      });
+    });
+
+    it('pages by 25', () => {
+      expect(eventListVariables({ page: 3 }).skip).toBe(50);
+    });
+
+    it('filters by a date range alone', () => {
+      const from = new Date('2026-09-11T00:00:00.000Z');
+      const to = new Date('2026-09-12T00:00:00.000Z');
+
+      expect(eventListVariables({ from, to }).filter).toEqual({
+        from: from.toISOString(),
+        to: to.toISOString(),
+      });
+    });
+
+    it('lists past events too once the filter is reset', () => {
+      expect(eventListVariables({ upcomingOnly: false }).filter).toEqual({});
     });
   });
 });

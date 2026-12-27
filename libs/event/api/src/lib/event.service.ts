@@ -200,25 +200,29 @@ export const createEventOrder = (
 ): Prisma.EventFindManyArgs['orderBy'] => {
   switch (field) {
     case EventSort.ModifiedAt:
-      return {
-        modifiedAt: graphQLSortOrderToPrisma(sortOrder),
-      };
+      return [
+        { modifiedAt: graphQLSortOrderToPrisma(sortOrder) },
+        { id: graphQLSortOrderToPrisma(sortOrder) },
+      ];
 
     case EventSort.CreatedAt:
-      return {
-        createdAt: graphQLSortOrderToPrisma(sortOrder),
-      };
+      return [
+        { createdAt: graphQLSortOrderToPrisma(sortOrder) },
+        { id: graphQLSortOrderToPrisma(sortOrder) },
+      ];
 
     case EventSort.EndsAt:
-      return {
-        endsAt: graphQLSortOrderToPrisma(sortOrder),
-      };
+      return [
+        { endsAt: graphQLSortOrderToPrisma(sortOrder) },
+        { id: graphQLSortOrderToPrisma(sortOrder) },
+      ];
 
     case EventSort.StartsAt:
     default:
-      return {
-        startsAt: graphQLSortOrderToPrisma(sortOrder),
-      };
+      return [
+        { startsAt: graphQLSortOrderToPrisma(sortOrder) },
+        { id: graphQLSortOrderToPrisma(sortOrder) },
+      ];
   }
 };
 

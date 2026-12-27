@@ -30,13 +30,20 @@ gtag('config', '${gaId}');`,
   </>
 );
 
+// Not the classic insertBefore snippet: it runs before hydration and puts gtm.js into React's tree (hydration error #418).
 const GoogleTagManager = ({ gtmId }: { gtmId: string }) => (
-  <script
-    id="google-tag-manager"
-    dangerouslySetInnerHTML={{
-      __html: `(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','${gtmId}');`,
-    }}
-  />
+  <>
+    <script
+      id="google-tag-manager"
+      dangerouslySetInnerHTML={{
+        __html: `(function(w,l){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});})(window,'dataLayer');`,
+      }}
+    />
+    <script
+      async
+      src={`https://www.googletagmanager.com/gtm.js?id=${gtmId}`}
+    />
+  </>
 );
 
 const Plausible = ({ src }: { src: string }) => (

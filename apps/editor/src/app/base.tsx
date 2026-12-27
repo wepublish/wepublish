@@ -61,6 +61,7 @@ import {
   CanCreateApiToken,
   CanGetApiTokens,
   CanRevokeApiToken,
+  CanManageMcpClients,
   CanDeleteToken,
   CanDeleteUser,
   CanDeleteUserRole,
@@ -145,6 +146,7 @@ import {
 } from '@wepublish/permissions';
 import {
   ClickMenu,
+  CollabStatus,
   CommandPaletteTrigger,
   ConfirmActionModal,
   FeatureControl,
@@ -153,6 +155,7 @@ import {
   SidebarNav,
   SidebarNavItem,
   SidebarNavMenu,
+  StatusRow,
   Version,
 } from '@wepublish/ui/editor';
 import { de, enUS, fr } from 'date-fns/locale';
@@ -220,11 +223,13 @@ import {
   MdSettings,
   MdSettingsInputAntenna,
   MdSignpost,
+  MdSmartToy,
   MdStar,
   MdStyle,
   MdTranslate,
   MdTravelExplore,
   MdKey,
+  MdCable,
   MdVpnKey,
 } from 'react-icons/md';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -232,6 +237,8 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { ImpersonationBar } from './impersonationBar';
 import { ColorModePreference, useColorMode } from './colorMode';
 import { useMobileNavigation } from './mobileNavigation';
+import { areaOf } from './onlineArea';
+import { useMcpEnabled } from './routes/mcpConnections/useMcpEnabled';
 import { useSidebarMenu } from './sidebarMenu';
 import { Logo } from './ui/logo';
 import { NavIconButton as IconButton } from './ui/navIconButton';
@@ -507,6 +514,7 @@ export function Base({ children }: BaseProps) {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+  const mcpEnabled = useMcpEnabled();
   const { preference: colorModePreference, setPreference: setColorMode } =
     useColorMode();
   const {
@@ -627,6 +635,15 @@ export function Base({ children }: BaseProps) {
                     {t('navbar.apps')}
                   </SidebarNavItem>
                 </PermissionControl>
+
+                {mcpEnabled && (
+                  <SidebarNavItem
+                    href="/mcp-connections"
+                    icon={<MdSmartToy />}
+                  >
+                    {t('navbar.mcpConnections')}
+                  </SidebarNavItem>
+                )}
               </SidebarNavMenu>
 
               <PermissionControl
@@ -1576,6 +1593,7 @@ export function Base({ children }: BaseProps) {
                   CanCreateUserRole.id,
                   CanDeleteUserRole.id,
                   CanGetAuditLogs.id,
+                  CanManageMcpClients.id,
                 ]}
               >
                 <SidebarNavMenu
@@ -1597,6 +1615,17 @@ export function Base({ children }: BaseProps) {
                       icon={<MdKey />}
                     >
                       {t('navbar.apiTokens')}
+                    </SidebarNavItem>
+                  </PermissionControl>
+
+                  <PermissionControl
+                    qualifyingPermissions={[CanManageMcpClients.id]}
+                  >
+                    <SidebarNavItem
+                      href="/mcp-clients"
+                      icon={<MdCable />}
+                    >
+                      {t('navbar.mcpClients')}
                     </SidebarNavItem>
                   </PermissionControl>
 
@@ -1775,7 +1804,10 @@ export function Base({ children }: BaseProps) {
             )}
           </Footer>
 
-          <Version />
+          <StatusRow>
+            <Version />
+            <CollabStatus area={areaOf(pathname)} />
+          </StatusRow>
         </Sidebar>
         <ChildrenContainer
           ref={mainRef}
