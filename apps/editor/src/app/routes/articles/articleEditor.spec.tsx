@@ -462,7 +462,7 @@ describe('ArticleEditor save state', () => {
   });
 });
 
-describe('ArticleEditor editorial agent', () => {
+describe('ArticleEditor editorial assistant', () => {
   const reviewed = 'editorialAgent.button, editorialAgent.review.openCount';
 
   const renderEditor = (route = '/articles/edit/article-1') =>
@@ -485,10 +485,15 @@ describe('ArticleEditor editorial agent', () => {
     mutationCalls.length = 0;
   });
 
-  it('offers the review of a saved article and lists its findings', async () => {
+  it('offers the review of a saved article and leads to its findings', async () => {
     renderEditor();
 
     fireEvent.click(screen.getByRole('button', { name: reviewed }));
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'editorialAgent.review.walkThrough',
+      })
+    );
 
     expect(await screen.findByText('Tippfehler im Lead.')).toBeTruthy();
     expect(mutationCalls).not.toContain('StartEditorialAgentRun');

@@ -4,7 +4,7 @@ import {
   EditorialAgentRunFragment,
   EditorialAgentRunStatus,
 } from '@wepublish/editor/api';
-import type { BlockAnnotationTone } from '@wepublish/ui/editor';
+import type { BlockComment, BlockCommentTone } from '@wepublish/ui/editor';
 
 export type BlockAnchors = {
   runId: string | undefined;
@@ -12,9 +12,25 @@ export type BlockAnchors = {
   keys: readonly string[];
 };
 
-export type FindingEntry = {
+/** What weighing and counting findings needs to know about one. */
+export type WeighedFinding = Pick<
+  EditorialAgentFindingFragment,
+  'severity' | 'relevance' | 'resolvedAt'
+>;
+
+export type FindingEntry<
+  Finding extends WeighedFinding = EditorialAgentFindingFragment,
+> = {
   subAgent: string;
-  finding: EditorialAgentFindingFragment;
+  finding: Finding;
+};
+
+export type ReviewedRun<Finding extends WeighedFinding> = {
+  subAgentRuns: readonly {
+    name: string;
+    status: EditorialAgentRunStatus;
+    findings: readonly Finding[];
+  }[];
 };
 
 export type FindingFilter = {
@@ -24,6 +40,7 @@ export type FindingFilter = {
 };
 
 export type AppliedEdit = {
+  blockKey?: string;
   original: string;
   replacement: string;
 };
@@ -45,20 +62,26 @@ export type RunFailure = {
   keyRejected: boolean;
 };
 
-export type BlockFindings = {
-  tone: BlockAnnotationTone;
+export type Opinion = {
+  id: string;
+  name: string;
+  summary: string | null;
   open: number;
-  findings: FindingEntry[];
 };
 
 export type RunSummary = {
   total: number;
   open: number;
-  tone: BlockAnnotationTone;
+  tone: BlockCommentTone;
   finished: number;
   failed: number;
+  stopped: number;
   subAgents: number;
 };
+
+// Where the reviewed blocks are on screen: right there, at these positions of
+// the current version, or not known yet.
+export type BlockPlaces = 'same' | readonly (number | null)[] | null;
 
 export const emptyAnchors: BlockAnchors = {
   runId: undefined,
@@ -68,26 +91,27 @@ export const emptyAnchors: BlockAnchors = {
 
 export const RELEVANCE_STEP = 5;
 
+// From this share of unseen text on (in percent), another review is worth it.
+export const MUCH_NEW_TEXT = 20;
+
 const DEFAULT_RELEVANCE = 50;
 
 const KEY_REJECTED = /answered 401|rejected the API key/;
 
-const TONES: Record<EditorialAgentFindingSeverity, BlockAnnotationTone> = {
+const TONES: Record<EditorialAgentFindingSeverity, BlockCommentTone> = {
   [EditorialAgentFindingSeverity.Info]: 'info',
   [EditorialAgentFindingSeverity.Warning]: 'warning',
   [EditorialAgentFindingSeverity.Critical]: 'error',
 };
 
-const TONE_ORDER: readonly BlockAnnotationTone[] = ['info', 'warning', 'error'];
+const TONE_ORDER: readonly BlockCommentTone[] = ['info', 'warning', 'error'];
 
 export const toneOf = (
   severity: EditorialAgentFindingSeverity
-): BlockAnnotationTone => TONES[severity];
+): BlockCommentTone => TONES[severity];
 
-const strongestTone = (
-  findings: readonly EditorialAgentFindingFragment[]
-): BlockAnnotationTone =>
-  findings.reduce<BlockAnnotationTone>((tone, { severity }) => {
+const strongestTone = (findings: readonly WeighedFinding[]): BlockCommentTone =>
+  findings.reduce<BlockCommentTone>((tone, { severity }) => {
     const next = toneOf(severity);
 
     return TONE_ORDER.indexOf(next) > TONE_ORDER.indexOf(tone) ? next : tone;
@@ -101,7 +125,7 @@ export function anchorBlocks(
   state: BlockAnchors,
   runId: string | undefined,
   keys: readonly string[],
-  matchesScreen: boolean
+  places: BlockPlaces
 ): BlockAnchors {
   if (!runId) {
     return (
@@ -114,8 +138,15 @@ export function anchorBlocks(
   }
 
   if (runId !== state.runId || !state.anchors.length) {
-    if (matchesScreen && (runId !== state.runId || keys.length)) {
-      return { runId, anchors: keys, keys };
+    if (places?.length && keys.length) {
+      return {
+        runId,
+        anchors:
+          places === 'same' ? keys : (
+            places.map(place => (place === null ? undefined : keys[place]))
+          ),
+        keys,
+      };
     }
 
     return (
@@ -158,18 +189,23 @@ export const blockKeyOf = (
     undefined
   : anchors[blockIndex];
 
-export const findingEntries = (
-  run: EditorialAgentRunFragment | null | undefined
-): FindingEntry[] =>
+export const findingEntries = <Finding extends WeighedFinding>(
+  run: ReviewedRun<Finding> | null | undefined
+): FindingEntry<Finding>[] =>
   (run?.subAgentRuns ?? [])
     .flatMap(({ name, findings }) =>
-      findings.map((finding): FindingEntry => ({ subAgent: name, finding }))
+      findings.map((finding): FindingEntry<Finding> => ({
+        subAgent: name,
+        finding,
+      }))
     )
     .sort((left, right) => right.finding.relevance - left.finding.relevance);
 
 // The step of the filter that comes closest to showing half of the findings,
 // and never hides all of them. Models differ in how high they rate.
-export function defaultRelevance(entries: readonly FindingEntry[]): number {
+export function defaultRelevance(
+  entries: readonly FindingEntry<WeighedFinding>[]
+): number {
   const steps = Array.from(
     { length: 100 / RELEVANCE_STEP + 1 },
     (_, index) => index * RELEVANCE_STEP
@@ -195,12 +231,13 @@ export function defaultRelevance(entries: readonly FindingEntry[]): number {
   return best;
 }
 
-export const isResolved = ({ finding }: FindingEntry) => !!finding.resolvedAt;
+export const isResolved = ({ finding }: FindingEntry<WeighedFinding>) =>
+  !!finding.resolvedAt;
 
-export function filterFindings(
-  entries: readonly FindingEntry[],
+export function filterFindings<Finding extends WeighedFinding>(
+  entries: readonly FindingEntry<Finding>[],
   { minRelevance, subAgents, showResolved }: FindingFilter
-): FindingEntry[] {
+): FindingEntry<Finding>[] {
   const known = subAgents.filter(name =>
     entries.some(({ subAgent }) => subAgent === name)
   );
@@ -232,10 +269,13 @@ export function failuresOf(
 }
 
 export function summarizeRun(
-  run: EditorialAgentRunFragment | null | undefined,
-  entries: readonly FindingEntry[]
+  run: ReviewedRun<WeighedFinding> | null | undefined,
+  entries: readonly FindingEntry<WeighedFinding>[]
 ): RunSummary {
+  const { Completed, Failed, Stopped } = EditorialAgentRunStatus;
   const subAgentRuns = run?.subAgentRuns ?? [];
+  const count = (wanted: EditorialAgentRunStatus) =>
+    subAgentRuns.filter(({ status }) => status === wanted).length;
   const open = entries
     .map(({ finding }) => finding)
     .filter(({ resolvedAt }) => !resolvedAt);
@@ -244,42 +284,48 @@ export function summarizeRun(
     total: entries.length,
     open: open.length,
     tone: strongestTone(open),
-    finished: subAgentRuns.filter(
-      ({ status }) => status !== EditorialAgentRunStatus.Running
-    ).length,
-    failed: subAgentRuns.filter(
-      ({ status }) => status === EditorialAgentRunStatus.Failed
-    ).length,
+    finished: count(Completed) + count(Failed),
+    failed: count(Failed),
+    stopped: count(Stopped),
     subAgents: subAgentRuns.length,
   };
 }
 
-export function blockFindings(
-  entries: readonly FindingEntry[],
-  anchors: readonly (string | undefined)[]
-): Map<string, BlockFindings> {
-  const blocks = new Map<string, BlockFindings>();
+// What each sub-agent makes of the text, for those who want more than the
+// feedback in short.
+export const opinionsOf = (
+  run: EditorialAgentRunFragment | null | undefined
+): Opinion[] =>
+  (run?.subAgentRuns ?? [])
+    .map(({ id, name, summary, findings }) => ({
+      id,
+      name,
+      summary: summary ?? null,
+      open: findings.filter(({ resolvedAt }) => !resolvedAt).length,
+    }))
+    .filter(({ summary, open }) => summary || open);
 
-  anchors.forEach((key, blockIndex) => {
-    if (key === undefined) {
-      return;
-    }
+export function commentOf(
+  finding: EditorialAgentFindingFragment,
+  anchors: readonly (string | undefined)[],
+  change: SuggestionChange | undefined
+): BlockComment {
+  if (change?.status === 'applied') {
+    const [{ replacement, blockKey }] = change.edits;
 
-    const findings = entries.filter(
-      ({ finding }) => finding.blockIndex === blockIndex
-    );
-    const open = findings
-      .map(({ finding }) => finding)
-      .filter(({ resolvedAt }) => !resolvedAt);
+    return {
+      id: finding.id,
+      tone: 'success',
+      text: replacement || null,
+      blockKey,
+    };
+  }
 
-    if (open.length) {
-      blocks.set(key, {
-        tone: strongestTone(open),
-        open: open.length,
-        findings,
-      });
-    }
-  });
-
-  return blocks;
+  return {
+    id: finding.id,
+    tone: toneOf(finding.severity),
+    text: finding.quote ?? null,
+    blockKey: blockKeyOf(finding, anchors),
+    muted: !!finding.resolvedAt,
+  };
 }

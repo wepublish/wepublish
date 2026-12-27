@@ -72,13 +72,17 @@ export async function postChatJson(
   provider: string,
   url: string,
   headers: Record<string, string>,
-  body: unknown
+  body: unknown,
+  signal?: AbortSignal
 ): Promise<Record<string, unknown>> {
   const response = await fetchFn(url, {
     method: 'POST',
     headers: { ...headers, 'content-type': 'application/json' },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(CHAT_REQUEST_TIMEOUT_MS),
+    signal: AbortSignal.any([
+      AbortSignal.timeout(CHAT_REQUEST_TIMEOUT_MS),
+      ...(signal ? [signal] : []),
+    ]),
   });
 
   return readChatJson(provider, response);

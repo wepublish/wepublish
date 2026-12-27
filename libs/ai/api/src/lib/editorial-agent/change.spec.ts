@@ -18,13 +18,13 @@ const finding = {
 describe('buildChangeRequest', () => {
   it('sends the finding and the text as it is on screen, block by block', () => {
     const { system, user, jsonSchema } = buildChangeRequest(
-      { prompt: ' Du bist der Redigier-Agent. ', rules: ['Kein Eszett.'] },
+      { prompt: ' Du bist der Redigier-Assistent. ', rules: ['Kein Eszett.'] },
       finding,
       ['Bern spart', 'Das kostet laut Insidern viel.', '  '],
       1
     );
 
-    expect(system.startsWith('Du bist der Redigier-Agent.')).toBe(true);
+    expect(system.startsWith('Du bist der Redigier-Assistent.')).toBe(true);
     expect(system).toContain('- Kein Eszett.');
     expect(user).toContain('[Block 0]\nBern spart');
     expect(user).toContain('[Block 1]\nDas kostet laut Insidern viel.');

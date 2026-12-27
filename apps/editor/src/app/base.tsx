@@ -266,7 +266,7 @@ const mobile = `@media ${MOBILE_QUERY}`;
 const Wrapper = styled.div`
   display: flex;
   height: 100vh;
-  width: calc(100vw - var(--wep-docked-panel-width, 0px));
+  width: 100vw;
   background-color: ${({ theme }) => theme.vars.palette.background.default};
 
   ${mobile} {
@@ -744,7 +744,7 @@ export function Base({ children }: BaseProps) {
                     ]}
                   >
                     <SidebarNavItem
-                      href="/editorial-agent"
+                      href="/editorial-assistant"
                       icon={<MdRateReview />}
                     >
                       {t('navbar.editorialAgent')}

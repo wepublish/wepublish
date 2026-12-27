@@ -10,6 +10,8 @@ import {
 } from './editorial-agent.resolver';
 import { EditorialAgentService } from './editorial-agent.service';
 import { EditorialAgentRunService } from './editorial-agent-run.service';
+import { HouseRuleResolver } from './house-rule.resolver';
+import { HouseRuleRunService } from './house-rule-run.service';
 
 @Module({
   imports: [PrismaModule],
@@ -21,6 +23,8 @@ import { EditorialAgentRunService } from './editorial-agent-run.service';
     EditorialAgentResolver,
     EditorialSubAgentResolver,
     EditorialAgentRunResolver,
+    HouseRuleRunService,
+    HouseRuleResolver,
   ],
   exports: [AiChatService, EditorialAgentService, EditorialAgentRunService],
 })

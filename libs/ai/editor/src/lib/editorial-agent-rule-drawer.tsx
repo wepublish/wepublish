@@ -15,47 +15,38 @@ import {
 } from '@wepublish/form/editor';
 import { CanUpdateEditorialAgent } from '@wepublish/permissions';
 import { useState } from 'react';
-import { useTranslation } from 'react-i18next';
 
-import {
-  fromEditorialAgentRule,
-  MAX_RULE_LENGTH,
-  ruleOf,
-} from './editorial-agent.schema';
+import { fromEditorialAgentRule, ruleOf } from './editorial-agent.schema';
 import {
   editorialAgentNewRuleView,
+  editorialAgentRuleFromFindingView,
   editorialAgentRuleRoutes,
   editorialAgentRuleView,
 } from './editorial-agent.view';
-import type { EditorialAgentReview } from './use-editorial-agent-review';
+import { RuleFromFindingContext } from './rule-from-finding';
+import type {
+  EditorialAgentReview,
+  RuleFromFinding,
+} from './use-editorial-agent-review';
 
 const writePermissions = [CanUpdateEditorialAgent.id];
 
 type EditorialAgentRuleFromFindingFormProps = {
-  finding: EditorialAgentFindingFragment;
+  newRule: RuleFromFinding;
   onCreated: (finding: EditorialAgentFindingFragment) => void;
 };
 
 export function EditorialAgentRuleFromFindingForm({
-  finding,
+  newRule,
   onCreated,
 }: EditorialAgentRuleFromFindingFormProps) {
-  const { t } = useTranslation();
+  const { finding } = newRule;
   const [createRule] = useMutation(CreateEditorialAgentRuleDocument);
-  const suggested =
-    finding.quote ?
-      t('editorialAgent.rule.prefillWithQuote', {
-        message: finding.message,
-        quote: finding.quote,
-      })
-    : t('editorialAgent.rule.prefill', { message: finding.message });
-  const rule = useCreateForm(editorialAgentNewRuleView, {
+  const rule = useCreateForm(editorialAgentRuleFromFindingView, {
     title: 'editorialAgent.rule.titleFromFinding',
-    subtitle: 'editorialAgent.rule.fromFindingInfo',
     submitLabel: 'editorialAgent.rule.save',
     successToast: 'editorialAgent.rule.created',
     writePermissions,
-    defaultValues: { text: suggested.slice(0, MAX_RULE_LENGTH) },
     save: async ({ text }) => {
       await createRule({ variables: { text, findingId: finding.id } });
       onCreated(finding);
@@ -64,32 +55,36 @@ export function EditorialAgentRuleFromFindingForm({
     },
   });
 
-  return <FormDrawerPanel controller={rule} />;
+  return (
+    <RuleFromFindingContext.Provider value={newRule}>
+      <FormDrawerPanel controller={rule} />
+    </RuleFromFindingContext.Provider>
+  );
 }
 
 type EditorialAgentRuleFromFindingDrawerProps = {
-  review: Pick<EditorialAgentReview, 'ruleFinding' | 'closeRule' | 'resolve'>;
+  review: Pick<EditorialAgentReview, 'newRule' | 'closeRule' | 'resolve'>;
 };
 
 export function EditorialAgentRuleFromFindingDrawer({
-  review: { ruleFinding, closeRule, resolve },
+  review: { newRule, closeRule, resolve },
 }: EditorialAgentRuleFromFindingDrawerProps) {
-  const [last, setLast] = useState(ruleFinding);
+  const [last, setLast] = useState(newRule);
 
-  if (ruleFinding && ruleFinding !== last) {
-    setLast(ruleFinding);
+  if (newRule && newRule !== last) {
+    setLast(newRule);
   }
 
   return (
     <FormDrawer
-      open={ruleFinding !== null}
+      open={newRule !== null}
       onClose={closeRule}
       width="sm"
     >
       {last && (
         <EditorialAgentRuleFromFindingForm
-          key={last.id}
-          finding={last}
+          key={last.finding.id}
+          newRule={last}
           onCreated={created => {
             resolve(created, true);
             closeRule();

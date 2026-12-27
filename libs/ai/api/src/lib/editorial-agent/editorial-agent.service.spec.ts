@@ -8,6 +8,7 @@ import {
   EditorialAgentService,
   MAX_RULE_LENGTH,
 } from './editorial-agent.service';
+import { DEFAULT_HOUSE_RULE_AGENT } from './house-rules';
 
 const subAgent = (overrides: Record<string, unknown> = {}) => ({
   id: 'sub-1',
@@ -18,15 +19,14 @@ const subAgent = (overrides: Record<string, unknown> = {}) => ({
   prompt: 'Prüfe die Rechtschreibung.',
   active: true,
   position: 0,
-  usePreviousPublications: false,
   ...overrides,
 });
 
 const agent = (overrides: Record<string, unknown> = {}) => ({
   id: 'agent-1',
   key: 'default',
-  name: 'Redigier-Agent',
-  prompt: 'Du bist der Redigier-Agent.',
+  name: 'Redigier-Assistent',
+  prompt: 'Du bist der Redigier-Assistent.',
   providerId: null,
   subAgents: [subAgent()],
   rules: [],
@@ -94,6 +94,8 @@ describe('EditorialAgentService', () => {
       },
       editorialAgentRule: {
         findFirst: vi.fn(),
+        findMany: vi.fn().mockResolvedValue([]),
+        updateMany: vi.fn().mockResolvedValue({ count: 0 }),
         create: vi.fn(),
         update: vi.fn(),
         delete: vi.fn(),
@@ -169,6 +171,49 @@ describe('EditorialAgentService', () => {
     });
   });
 
+  describe('the house rules assistant', () => {
+    const houseRuleAgent = {
+      id: 'agent-2',
+      key: 'house-rules',
+      ...DEFAULT_HOUSE_RULE_AGENT,
+      providerId: null,
+    };
+
+    it('is there from the first time it is asked for', async () => {
+      prismaMock.editorialAgent.findUnique?.mockResolvedValue(null);
+      prismaMock.editorialAgent.create?.mockResolvedValue(houseRuleAgent);
+
+      await expect(service.getHouseRuleAgent()).resolves.toEqual(
+        houseRuleAgent
+      );
+
+      expect(prismaMock.editorialAgent.findUnique).toHaveBeenCalledWith({
+        where: { key: 'house-rules' },
+      });
+      expect(prismaMock.editorialAgent.create).toHaveBeenCalledWith({
+        data: { key: 'house-rules', ...DEFAULT_HOUSE_RULE_AGENT },
+      });
+    });
+
+    it('answers with an AI integration of its own', async () => {
+      prismaMock.editorialAgent.findUnique?.mockResolvedValue(houseRuleAgent);
+      prismaMock.settingAIProvider.findUnique?.mockResolvedValue({
+        id: 'cheap',
+        type: AIProviderType.WE_ASSIST,
+      });
+
+      await service.updateHouseRuleAgent({
+        prompt: ' Neu ',
+        providerId: 'cheap',
+      });
+
+      expect(prismaMock.editorialAgent.update).toHaveBeenCalledWith({
+        where: { id: 'agent-2' },
+        data: { prompt: 'Neu', providerId: 'cheap' },
+      });
+    });
+  });
+
   describe('updateAgent', () => {
     beforeEach(() => {
       prismaMock.editorialAgent.update?.mockImplementation(({ data }) =>
@@ -236,7 +281,6 @@ describe('EditorialAgentService', () => {
       description: ' ',
       prompt: ' Achte auf den Hausstil. ',
       active: true,
-      usePreviousPublications: true,
     };
 
     it('appends a new sub-agent to the agent', async () => {
@@ -261,7 +305,6 @@ describe('EditorialAgentService', () => {
           description: null,
           prompt: 'Achte auf den Hausstil.',
           active: true,
-          usePreviousPublications: true,
           position: 5,
         },
       });
@@ -297,7 +340,6 @@ describe('EditorialAgentService', () => {
           description: null,
           prompt: 'Achte auf den Hausstil.',
           active: false,
-          usePreviousPublications: true,
         },
       });
     });
@@ -433,9 +475,43 @@ describe('EditorialAgentService', () => {
         data: {
           text: 'Neu',
           active: false,
+          proposed: false,
           modifiedByUserId: 'user-3',
           modifiedByApiTokenId: null,
         },
+        include: withPeople,
+      });
+    });
+
+    it.each([
+      ['takes suggested rules over', true],
+      ['switches declined rules off, so they are not suggested again', false],
+    ])('%s', async (_, accept) => {
+      prismaMock.editorialAgentRule.findMany?.mockResolvedValue([rule()]);
+
+      await expect(
+        service.decideRules(['rule-1', 'rule-2'], accept, {
+          userId: 'user-3',
+          apiTokenId: null,
+        })
+      ).resolves.toEqual([rule()]);
+
+      expect(prismaMock.editorialAgentRule.updateMany).toHaveBeenCalledWith({
+        where: {
+          id: { in: ['rule-1', 'rule-2'] },
+          agentId: 'agent-1',
+          proposed: true,
+        },
+        data: {
+          active: accept,
+          proposed: false,
+          modifiedByUserId: 'user-3',
+          modifiedByApiTokenId: null,
+        },
+      });
+      expect(prismaMock.editorialAgentRule.findMany).toHaveBeenCalledWith({
+        where: { id: { in: ['rule-1', 'rule-2'] }, agentId: 'agent-1' },
+        orderBy: { createdAt: 'asc' },
         include: withPeople,
       });
     });

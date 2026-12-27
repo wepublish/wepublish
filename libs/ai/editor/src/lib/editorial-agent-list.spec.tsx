@@ -15,6 +15,7 @@ import {
   type EditorialAgentQuery,
   type EditorialAgentRuleFragment,
   type EditorialAgentSettingsQuery,
+  type EditorialHouseRulesQuery,
   type EditorialSubAgentFragment,
   type UpdateEditorialAgentMutation,
   type UpdateEditorialAgentMutationVariables,
@@ -30,6 +31,7 @@ import {
   EditorialAgentDocument,
   EditorialAgentProvidersDocument,
   EditorialAgentSettingsDocument,
+  EditorialHouseRulesDocument,
   UpdateEditorialAgentDocument,
   UpdateEditorialAgentRuleDocument,
   UpdateEditorialSubAgentDocument,
@@ -70,7 +72,6 @@ const spelling: EditorialSubAgentFragment = {
   defaultPrompt: 'Prüfe Rechtschreibung und Grammatik.',
   active: true,
   position: 0,
-  usePreviousPublications: false,
 };
 
 const facts: EditorialSubAgentFragment = {
@@ -83,7 +84,6 @@ const facts: EditorialSubAgentFragment = {
   defaultPrompt: 'Prüfe Zahlen, Namen und Daten.',
   active: true,
   position: 1,
-  usePreviousPublications: false,
 };
 
 const tone: EditorialSubAgentFragment = {
@@ -96,7 +96,6 @@ const tone: EditorialSubAgentFragment = {
   defaultPrompt: null,
   active: false,
   position: 2,
-  usePreviousPublications: true,
 };
 
 const claude: EditorialAgentProviderFragment = {
@@ -124,6 +123,10 @@ const bundRule: EditorialAgentRuleFragment = {
   modifiedAt: '2026-12-12T16:30:00.000Z',
   text: '«Bund» und «BZ» muss niemand erklären.',
   active: true,
+  proposed: false,
+  seenInArticles: null,
+  readArticles: null,
+  examples: [],
   sourceSubAgentName: 'Faktencheck',
   sourceQuote: 'Bund/BZ',
   sourceMessage: 'Die Abkürzung wird nicht erklärt.',
@@ -150,6 +153,10 @@ const genderRule: EditorialAgentRuleFragment = {
   modifiedAt: '2026-12-14T11:00:00.000Z',
   text: 'Der Genderstern ist bei uns erlaubt.',
   active: false,
+  proposed: false,
+  seenInArticles: null,
+  readArticles: null,
+  examples: [],
   sourceSubAgentName: null,
   sourceQuote: null,
   sourceMessage: null,
@@ -164,7 +171,7 @@ const genderRule: EditorialAgentRuleFragment = {
 };
 
 const sharedPrompt = 'Du redigierst für eine Schweizer Redaktion.';
-const defaultSharedPrompt = 'Du bist der Redigier-Agent.';
+const defaultSharedPrompt = 'Du bist der Redigier-Assistent.';
 
 const sessionWith = (permissions: Permission[]): AuthContextState => ({
   session: {
@@ -210,9 +217,30 @@ type Stored = {
   subAgents: EditorialSubAgentFragment[];
   providers: EditorialAgentProviderFragment[];
   providerId: string | null;
+  deleteError?: string;
 };
 
 const mocksFor = (stored: Stored): MockLink.MockedResponse[] => [
+  {
+    request: { query: EditorialHouseRulesDocument, variables: {} },
+    maxUsageCount: Number.POSITIVE_INFINITY,
+    result: () => {
+      const data: EditorialHouseRulesQuery = {
+        __typename: 'Query',
+        editorialHouseRules: {
+          __typename: 'EditorialHouseRules',
+          id: 'house-rules',
+          name: 'Hausregel-Assistent',
+          prompt: 'Finde Hausregeln.',
+          defaultPrompt: 'Finde Hausregeln.',
+          providerId: null,
+          latestRun: null,
+        },
+      };
+
+      return { data };
+    },
+  },
   {
     request: { query: EditorialAgentDocument, variables: {} },
     maxUsageCount: Number.POSITIVE_INFINITY,
@@ -224,7 +252,7 @@ const mocksFor = (stored: Stored): MockLink.MockedResponse[] => [
         editorialAgent: {
           __typename: 'EditorialAgent',
           id: 'agent',
-          name: 'Redigier-Agent',
+          name: 'Redigier-Assistent',
           prompt: sharedPrompt,
           defaultPrompt: defaultSharedPrompt,
           providerId: stored.providerId,
@@ -321,6 +349,11 @@ const mocksFor = (stored: Stored): MockLink.MockedResponse[] => [
     maxUsageCount: Number.POSITIVE_INFINITY,
     result: (variables: DeleteEditorialSubAgentMutationVariables) => {
       deleted(JSON.parse(JSON.stringify(variables)));
+
+      if (stored.deleteError) {
+        return { errors: [{ message: stored.deleteError }] };
+      }
+
       stored.subAgents = stored.subAgents.filter(
         ({ id }) => id !== variables.id
       );
@@ -413,6 +446,11 @@ const mocksFor = (stored: Stored): MockLink.MockedResponse[] => [
     maxUsageCount: Number.POSITIVE_INFINITY,
     result: (variables: DeleteEditorialAgentRuleMutationVariables) => {
       ruleDeleted(JSON.parse(JSON.stringify(variables)));
+
+      if (stored.deleteError) {
+        return { errors: [{ message: stored.deleteError }] };
+      }
+
       stored.rules = stored.rules.filter(({ id }) => id !== variables.id);
 
       const data: DeleteEditorialAgentRuleMutation = {
@@ -443,13 +481,13 @@ const renderAgent = (
 ) =>
   renderFormRoutes(
     {
-      '/editorial-agent': <EditorialAgentList />,
-      '/editorial-agent/create': <EditorialAgentList />,
-      '/editorial-agent/edit/:id': <EditorialAgentList />,
-      '/editorial-agent/settings': <EditorialAgentList />,
-      '/editorial-agent/rules': <EditorialAgentList />,
-      '/editorial-agent/rules/create': <EditorialAgentList />,
-      '/editorial-agent/rules/edit/:id': <EditorialAgentList />,
+      '/editorial-assistant': <EditorialAgentList />,
+      '/editorial-assistant/create': <EditorialAgentList />,
+      '/editorial-assistant/edit/:id': <EditorialAgentList />,
+      '/editorial-assistant/settings': <EditorialAgentList />,
+      '/editorial-assistant/rules': <EditorialAgentList />,
+      '/editorial-assistant/rules/create': <EditorialAgentList />,
+      '/editorial-assistant/rules/edit/:id': <EditorialAgentList />,
     },
     {
       route,
@@ -532,38 +570,38 @@ describe('EditorialAgentList', () => {
   });
 
   it('lists the sub-agents with their description and whether they run', async () => {
-    renderAgent('/editorial-agent');
+    renderAgent('/editorial-assistant');
 
     expect(
       screen.getByRole('heading', { level: 1, name: 'editorialAgent.title' })
     ).toBeInTheDocument();
     expect(
       await screen.findByRole('link', { name: 'Rechtschreibung und Grammatik' })
-    ).toHaveAttribute('href', '/editorial-agent/edit/sub-spelling');
+    ).toHaveAttribute('href', '/editorial-assistant/edit/sub-spelling');
     expect(
       screen.getByText('Tippfehler, Grammatik und Zeichensetzung')
     ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Tonalität' })).toHaveAttribute(
       'href',
-      '/editorial-agent/edit/sub-tone'
+      '/editorial-assistant/edit/sub-tone'
     );
     expect(await activeSwitch('Rechtschreibung und Grammatik')).toBeChecked();
     expect(await activeSwitch('Tonalität')).not.toBeChecked();
   });
 
   it('links to the settings and to a new sub-agent', async () => {
-    renderAgent('/editorial-agent');
+    renderAgent('/editorial-assistant');
 
     expect(
       await screen.findByRole('link', { name: 'editorialAgent.settings' })
-    ).toHaveAttribute('href', '/editorial-agent/settings');
+    ).toHaveAttribute('href', '/editorial-assistant/settings');
     expect(
       screen.getByRole('link', { name: 'editorialAgent.subAgent.create' })
-    ).toHaveAttribute('href', '/editorial-agent/create');
+    ).toHaveAttribute('href', '/editorial-assistant/create');
   });
 
   it('points to the AI integrations while none can answer', async () => {
-    renderAgent('/editorial-agent', { providers: [weAssist] });
+    renderAgent('/editorial-assistant', { providers: [weAssist] });
 
     const alert = await screen.findByRole('alert');
 
@@ -576,15 +614,17 @@ describe('EditorialAgentList', () => {
   });
 
   it('does not warn once an AI integration can answer', async () => {
-    renderAgent('/editorial-agent');
+    renderAgent('/editorial-assistant');
 
     await activeSwitch('Tonalität');
 
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(
+      screen.queryByText('editorialAgent.noProvider')
+    ).not.toBeInTheDocument();
   });
 
   it('switches a sub-agent off without touching the rest of it', async () => {
-    const { user } = renderAgent('/editorial-agent');
+    const { user } = renderAgent('/editorial-assistant');
 
     await user.click(await activeSwitch('Rechtschreibung und Grammatik'));
 
@@ -595,7 +635,6 @@ describe('EditorialAgentList', () => {
       description: 'Tippfehler, Grammatik und Zeichensetzung',
       prompt: 'Prüfe Rechtschreibung und Grammatik.',
       active: false,
-      usePreviousPublications: false,
     });
     await waitFor(async () =>
       expect(
@@ -605,7 +644,7 @@ describe('EditorialAgentList', () => {
   });
 
   it('creates a sub-agent that runs and opens it', async () => {
-    const { user, currentPath } = renderAgent('/editorial-agent/create');
+    const { user, currentPath } = renderAgent('/editorial-assistant/create');
 
     expect(
       within(drawer()).getByRole('heading', {
@@ -614,9 +653,6 @@ describe('EditorialAgentList', () => {
       })
     ).toBeInTheDocument();
     expect(formSwitch('editorialAgent.subAgent.active')).toBeChecked();
-    expect(
-      formSwitch('editorialAgent.subAgent.usePreviousPublications')
-    ).not.toBeChecked();
     expect(restoreButton()).not.toBeInTheDocument();
 
     await user.type(getFieldByLabel(nameLabel), 'Gendergerechte Sprache');
@@ -629,10 +665,9 @@ describe('EditorialAgentList', () => {
       description: null,
       prompt: 'Achte auf den Genderstern.',
       active: true,
-      usePreviousPublications: false,
     });
     await waitFor(() =>
-      expect(currentPath()).toBe('/editorial-agent/edit/sub-new')
+      expect(currentPath()).toBe('/editorial-assistant/edit/sub-new')
     );
     await loaded(nameLabel, 'Gendergerechte Sprache');
     expect(
@@ -640,11 +675,11 @@ describe('EditorialAgentList', () => {
         name: 'Gendergerechte Sprache',
         hidden: true,
       })
-    ).toHaveAttribute('href', '/editorial-agent/edit/sub-new');
+    ).toHaveAttribute('href', '/editorial-assistant/edit/sub-new');
   });
 
   it('asks for a name and a prompt', async () => {
-    const { user } = renderAgent('/editorial-agent/create');
+    const { user } = renderAgent('/editorial-assistant/create');
 
     await user.click(screen.getByTestId('saveButton'));
 
@@ -659,16 +694,15 @@ describe('EditorialAgentList', () => {
   });
 
   it('updates a sub-agent and closes', async () => {
-    const { user, currentPath } = renderAgent('/editorial-agent/edit/sub-tone');
+    const { user, currentPath } = renderAgent(
+      '/editorial-assistant/edit/sub-tone'
+    );
 
     await loaded(nameLabel, 'Tonalität');
     expect(getFieldByLabel(descriptionLabel)).toHaveValue(
       'Passt der Ton zum Ressort?'
     );
     expect(formSwitch('editorialAgent.subAgent.active')).not.toBeChecked();
-    expect(
-      formSwitch('editorialAgent.subAgent.usePreviousPublications')
-    ).toBeChecked();
 
     await user.clear(getFieldByLabel(descriptionLabel));
     await user.type(getFieldByLabel(promptLabel), ' Kein Boulevard.');
@@ -682,14 +716,13 @@ describe('EditorialAgentList', () => {
       description: null,
       prompt: 'Achte auf den Ton. Kein Boulevard.',
       active: true,
-      usePreviousPublications: true,
     });
     await drawerClosed();
-    expect(currentPath()).toBe('/editorial-agent');
+    expect(currentPath()).toBe('/editorial-assistant');
   });
 
   it('restores the prompt a shipped sub-agent came with', async () => {
-    const { user } = renderAgent('/editorial-agent/edit/sub-facts');
+    const { user } = renderAgent('/editorial-assistant/edit/sub-facts');
 
     await loaded(promptLabel, 'Unser eigener Faktencheck.');
     await user.click(
@@ -712,20 +745,20 @@ describe('EditorialAgentList', () => {
   });
 
   it('offers no restore while the prompt is the shipped one or the sub-agent is the medium’s own', async () => {
-    const shipped = renderAgent('/editorial-agent/edit/sub-spelling');
+    const shipped = renderAgent('/editorial-assistant/edit/sub-spelling');
 
     await loaded(promptLabel, 'Prüfe Rechtschreibung und Grammatik.');
     expect(restoreButton()).not.toBeInTheDocument();
     shipped.unmount();
 
-    renderAgent('/editorial-agent/edit/sub-tone');
+    renderAgent('/editorial-assistant/edit/sub-tone');
 
     await loaded(promptLabel, 'Achte auf den Ton.');
     expect(restoreButton()).not.toBeInTheDocument();
   });
 
   it('saves the AI integration and the shared prompt', async () => {
-    const { user } = renderAgent('/editorial-agent/settings');
+    const { user } = renderAgent('/editorial-assistant/settings');
 
     await loaded(sharedPromptLabel, sharedPrompt);
     expect(
@@ -752,7 +785,7 @@ describe('EditorialAgentList', () => {
   });
 
   it('shows the stored AI integration and lets the agent fall back to the first one', async () => {
-    const { user } = renderAgent('/editorial-agent/settings', {
+    const { user } = renderAgent('/editorial-assistant/settings', {
       providerId: 'claude',
     });
 
@@ -770,17 +803,17 @@ describe('EditorialAgentList', () => {
   });
 
   it('closes the settings back to the list', async () => {
-    const { user, currentPath } = renderAgent('/editorial-agent/settings');
+    const { user, currentPath } = renderAgent('/editorial-assistant/settings');
 
     await loaded(sharedPromptLabel, sharedPrompt);
     await user.click(within(drawer()).getByRole('button', { name: 'close' }));
 
     await drawerClosed();
-    expect(currentPath()).toBe('/editorial-agent');
+    expect(currentPath()).toBe('/editorial-assistant');
   });
 
   it('deletes a sub-agent after a confirmation', async () => {
-    const { user } = renderAgent('/editorial-agent');
+    const { user } = renderAgent('/editorial-assistant');
 
     await user.click(
       await screen.findByRole('button', { name: 'delete Tonalität' })
@@ -804,8 +837,23 @@ describe('EditorialAgentList', () => {
     );
   });
 
+  it.each([
+    ['/editorial-assistant', /^delete Tonalität/],
+    ['/editorial-assistant/rules', /^delete:.*Bund/],
+  ])('says so on %s when deleting did not work', async (route, name) => {
+    const { user } = renderAgent(route, { deleteError: 'Kein Zugriff' });
+
+    await user.click(await screen.findByRole('button', { name }));
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'delete' })
+    );
+
+    expect(await screen.findByText(/Kein Zugriff/)).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
   it('only shows a prompt to a role that may not change it', async () => {
-    renderAgent('/editorial-agent/edit/sub-facts', { session: reader });
+    renderAgent('/editorial-assistant/edit/sub-facts', { session: reader });
 
     await loaded(nameLabel, 'Faktencheck');
 
@@ -819,7 +867,7 @@ describe('EditorialAgentList', () => {
   });
 
   it('lists the sub-agents without controls for a role that may not change them', async () => {
-    renderAgent('/editorial-agent', { session: reader });
+    renderAgent('/editorial-assistant', { session: reader });
 
     expect(await activeSwitch('Tonalität')).toBeDisabled();
     expect(
@@ -834,7 +882,7 @@ describe('EditorialAgentList', () => {
   });
 
   it('leads from the sub-agents to the rules and back', async () => {
-    const { user, currentPath } = renderAgent('/editorial-agent');
+    const { user, currentPath } = renderAgent('/editorial-assistant');
 
     const rulesTab = await screen.findByRole('tab', {
       name: 'editorialAgent.rule.tab',
@@ -847,7 +895,7 @@ describe('EditorialAgentList', () => {
 
     await user.click(rulesTab);
 
-    expect(currentPath()).toBe('/editorial-agent/rules');
+    expect(currentPath()).toBe('/editorial-assistant/rules');
     expect(
       screen.getByRole('tab', { name: 'editorialAgent.rule.tab' })
     ).toHaveAttribute('aria-selected', 'true');
@@ -857,11 +905,11 @@ describe('EditorialAgentList', () => {
     ).not.toBeInTheDocument();
     expect(
       screen.getByRole('link', { name: 'editorialAgent.rule.create' })
-    ).toHaveAttribute('href', '/editorial-agent/rules/create');
+    ).toHaveAttribute('href', '/editorial-assistant/rules/create');
   });
 
   it('lists the rules newest first with who added and changed them and what they came from', async () => {
-    renderAgent('/editorial-agent/rules');
+    renderAgent('/editorial-assistant/rules');
 
     await waitFor(() => expect(rules()).toHaveLength(2));
 
@@ -893,18 +941,18 @@ describe('EditorialAgentList', () => {
     ).toBeChecked();
     expect(oldest.getByRole('link', { name: /^edit:/ })).toHaveAttribute(
       'href',
-      '/editorial-agent/rules/edit/rule-bund'
+      '/editorial-assistant/rules/edit/rule-bund'
     );
   });
 
   it('says how rules come about while there are none', async () => {
-    renderAgent('/editorial-agent/rules', { rules: [] });
+    renderAgent('/editorial-assistant/rules', { rules: [] });
 
     expect(await screen.findByText('editorialAgent.rule.empty')).toBeVisible();
   });
 
   it('switches a rule off without touching its text', async () => {
-    const { user } = renderAgent('/editorial-agent/rules');
+    const { user } = renderAgent('/editorial-assistant/rules');
 
     await user.click(
       await ruleSwitch('«Bund» und «BZ» muss niemand erklären.')
@@ -924,7 +972,9 @@ describe('EditorialAgentList', () => {
   });
 
   it('adds a rule and goes back to the rules', async () => {
-    const { user, currentPath } = renderAgent('/editorial-agent/rules/create');
+    const { user, currentPath } = renderAgent(
+      '/editorial-assistant/rules/create'
+    );
 
     expect(
       within(drawer()).getByRole('heading', {
@@ -944,7 +994,7 @@ describe('EditorialAgentList', () => {
       text: 'Zahlen bis zwölf schreiben wir aus.',
     });
     await drawerClosed();
-    expect(currentPath()).toBe('/editorial-agent/rules');
+    expect(currentPath()).toBe('/editorial-assistant/rules');
     await waitFor(() => expect(rules()).toHaveLength(3));
     expect(
       within(rules()[0]).getByText('Zahlen bis zwölf schreiben wir aus.')
@@ -952,7 +1002,7 @@ describe('EditorialAgentList', () => {
   });
 
   it('asks for the text of a rule and refuses one that is too long', async () => {
-    const { user } = renderAgent('/editorial-agent/rules/create');
+    const { user } = renderAgent('/editorial-assistant/rules/create');
 
     await user.click(screen.getByTestId('saveButton'));
 
@@ -972,7 +1022,7 @@ describe('EditorialAgentList', () => {
 
   it('changes a rule and closes', async () => {
     const { user, currentPath } = renderAgent(
-      '/editorial-agent/rules/edit/rule-gender'
+      '/editorial-assistant/rules/edit/rule-gender'
     );
 
     await loaded(ruleLabel, 'Der Genderstern ist bei uns erlaubt.');
@@ -989,11 +1039,11 @@ describe('EditorialAgentList', () => {
       active: true,
     });
     await drawerClosed();
-    expect(currentPath()).toBe('/editorial-agent/rules');
+    expect(currentPath()).toBe('/editorial-assistant/rules');
   });
 
   it('deletes a rule after a confirmation', async () => {
-    const { user } = renderAgent('/editorial-agent/rules');
+    const { user } = renderAgent('/editorial-assistant/rules');
 
     await waitFor(() => expect(rules()).toHaveLength(2));
     await user.click(
@@ -1015,7 +1065,7 @@ describe('EditorialAgentList', () => {
   });
 
   it('lists the rules without controls for a role that may not change them', async () => {
-    renderAgent('/editorial-agent/rules', { session: reader });
+    renderAgent('/editorial-assistant/rules', { session: reader });
 
     await waitFor(() => expect(rules()).toHaveLength(2));
 

@@ -735,9 +735,9 @@ function AppRoutes() {
             element={<AudioEditRoute />}
           />
         </Route>
-        {/* Editorial Agent Routes */}
+        {/* Editorial Assistant Routes */}
         <Route
-          path="editorial-agent"
+          path="editorial-assistant"
           element={
             <Base>
               <EditorialAgentList />
@@ -745,7 +745,7 @@ function AppRoutes() {
           }
         />
         <Route
-          path="editorial-agent/create"
+          path="editorial-assistant/create"
           element={
             <Base>
               <EditorialAgentList />
@@ -753,7 +753,7 @@ function AppRoutes() {
           }
         />
         <Route
-          path="editorial-agent/edit/:id"
+          path="editorial-assistant/edit/:id"
           element={
             <Base>
               <EditorialAgentList />
@@ -761,7 +761,7 @@ function AppRoutes() {
           }
         />
         <Route
-          path="editorial-agent/settings"
+          path="editorial-assistant/settings"
           element={
             <Base>
               <EditorialAgentList />
@@ -769,7 +769,7 @@ function AppRoutes() {
           }
         />
         <Route
-          path="editorial-agent/rules"
+          path="editorial-assistant/rules"
           element={
             <Base>
               <EditorialAgentList />
@@ -777,7 +777,7 @@ function AppRoutes() {
           }
         />
         <Route
-          path="editorial-agent/rules/create"
+          path="editorial-assistant/rules/settings"
           element={
             <Base>
               <EditorialAgentList />
@@ -785,7 +785,15 @@ function AppRoutes() {
           }
         />
         <Route
-          path="editorial-agent/rules/edit/:id"
+          path="editorial-assistant/rules/create"
+          element={
+            <Base>
+              <EditorialAgentList />
+            </Base>
+          }
+        />
+        <Route
+          path="editorial-assistant/rules/edit/:id"
           element={
             <Base>
               <EditorialAgentList />

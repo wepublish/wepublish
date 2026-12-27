@@ -12,9 +12,8 @@ import {
   IconButton,
 } from '@mui/material';
 import {
-  EditorialAgentAnnotations,
   EditorialAgentButton,
-  EditorialAgentPanel,
+  EditorialAgentComments,
   useEditorialAgentReview,
 } from '@wepublish/ai/editor';
 import {
@@ -733,6 +732,7 @@ function ArticleEditor() {
     blockKeys: blocks.map(block => block.key),
     readOnly: isBusy || !isAuthorized,
     save: () => handleSave(),
+    showText: () => setPreviewOpen(false),
   });
 
   return (
@@ -925,7 +925,7 @@ function ArticleEditor() {
         <EditorContent hidden={showPreview}>
           <EditorValidationProvider runAllRef={validateAll}>
             <DocumentUrlProvider documentUrl={articleData?.article?.url}>
-              <EditorialAgentAnnotations review={review}>
+              <EditorialAgentComments review={review}>
                 <BlockList
                   itemId={articleID}
                   value={blocks}
@@ -933,7 +933,7 @@ function ArticleEditor() {
                   disabled={isBusy || !isAuthorized}
                   blockMap={BlockMap}
                 />
-              </EditorialAgentAnnotations>
+              </EditorialAgentComments>
             </DocumentUrlProvider>
           </EditorValidationProvider>
         </EditorContent>
@@ -943,8 +943,6 @@ function ArticleEditor() {
         open={isLoadingTemplate}
         label={t('articleEditor.overview.loadingTemplate')}
       />
-
-      <EditorialAgentPanel review={review} />
 
       <Drawer
         anchor="right"

@@ -3,20 +3,22 @@ import {
   type EditorialAgentFindingFragment,
   type EditorialAgentRunFragment,
   DraftEditorialAgentChangeDocument,
+  DraftEditorialAgentRuleDocument,
+  EditorialAgentRunPlacementDocument,
   EditorialAgentRunStatus,
   LatestEditorialAgentRunDocument,
   ResolveEditorialAgentFindingDocument,
-  StartEditorialAgentRunDocument,
+  StopEditorialAgentRunDocument,
 } from '@wepublish/editor/api';
-import { useMediaQuery } from '@mui/material';
 import {
   CanRunEditorialAgent,
   CanUpdateEditorialAgent,
 } from '@wepublish/permissions';
 import {
-  type BlockTextHighlightTarget,
+  type BlockComment,
   type BlockTextMatch,
   type BlockTextReplacement,
+  type PlacedBlockComment,
   enqueueSnackbar,
   findBlock,
   humanizeError,
@@ -29,33 +31,30 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
-  type BlockFindings,
+  type AppliedEdit,
   type FindingEntry,
   type FindingFilter,
   type RunSummary,
   type SuggestionChange,
+  MUCH_NEW_TEXT,
   anchorBlocks,
-  blockFindings,
   blockKeyOf,
+  commentOf,
   defaultRelevance,
   emptyAnchors,
   filterFindings,
   findingEntries,
   summarizeRun,
-  toneOf,
 } from './review';
+import { reviewErrorText, useStartReview } from './start-review';
 
 const runPermissions = [CanRunEditorialAgent.id];
 const rulePermissions = [CanUpdateEditorialAgent.id];
 
 const DEFAULT_POLL_INTERVAL_MS = 2500;
-const HIGHLIGHT_FADES_AFTER_MS = 10000;
 
-export const DOCKED_PANEL_QUERY = '(min-width: 1700px)';
+const nothingArranged: readonly PlacedBlockComment[] = [];
 
-const NO_PROVIDER =
-  /No AI integration is configured|missing its API key or model/;
-const NO_TEXT = /has no text to review/;
 const NO_USABLE_ANSWER = /expected JSON/;
 
 export type EditorialAgentReviewOptions = {
@@ -65,7 +64,20 @@ export type EditorialAgentReviewOptions = {
   blockKeys: readonly string[];
   readOnly?: boolean;
   save: () => Promise<boolean>;
+  /** The comments are in the text; called before one is opened from elsewhere. */
+  showText?: () => void;
   pollInterval?: number;
+};
+
+export type RuleDraft =
+  | { status: 'drafting' }
+  | { status: 'drafted'; text: string }
+  | { status: 'failed' };
+
+/** A finding on its way to becoming a rule, with the wording of the AI. */
+export type RuleFromFinding = {
+  finding: EditorialAgentFindingFragment;
+  draft: RuleDraft;
 };
 
 export type EditorialAgentReview = {
@@ -79,34 +91,39 @@ export type EditorialAgentReview = {
   filter: FindingFilter;
   running: boolean;
   starting: boolean;
-  stale: boolean;
+  stopping: boolean;
+  changedFindings: ReadonlySet<string>;
+  muchIsNew: boolean;
   hasChanged: boolean;
   startError: string | undefined;
   anchors: readonly (string | undefined)[];
-  blocks: ReadonlyMap<string, BlockFindings>;
-  docked: boolean;
-  highlight: BlockTextHighlightTarget | null;
-  activeFindingId: string | undefined;
+  comments: readonly BlockComment[];
+  arranged: readonly PlacedBlockComment[];
+  arrange: (placed: readonly PlacedBlockComment[]) => void;
+  active: FindingEntry | undefined;
   canAccept: boolean;
   canAddRules: boolean;
-  ruleFinding: EditorialAgentFindingFragment | null;
+  newRule: RuleFromFinding | null;
   setMinRelevance: (minRelevance: number) => void;
   setSubAgents: (names: readonly string[]) => void;
   setShowResolved: (showResolved: boolean) => void;
   showAll: () => void;
-  openPanel: () => void;
-  closePanel: () => void;
+  openOverview: () => void;
+  closeOverview: () => void;
+  openComment: (id: string) => void;
+  openFirstComment: () => void;
+  stepComment: (by: 1 | -1) => void;
+  closeComment: () => void;
   start: () => Promise<void>;
+  stop: () => Promise<void>;
   resolve: (finding: EditorialAgentFindingFragment, resolved: boolean) => void;
-  showFinding: (finding: EditorialAgentFindingFragment) => void;
+  finish: (finding: EditorialAgentFindingFragment) => void;
   acceptSuggestion: (finding: EditorialAgentFindingFragment) => void;
   changes: ReadonlyMap<string, SuggestionChange>;
   applySuggestion: (finding: EditorialAgentFindingFragment) => Promise<void>;
   ignoreFinding: (finding: EditorialAgentFindingFragment) => void;
   closeRule: () => void;
 };
-
-type Place = Omit<BlockTextHighlightTarget, 'id'>;
 
 const onErrorToast = (error: unknown) => {
   enqueueSnackbar(humanizeError(error), {
@@ -119,31 +136,20 @@ const onWarningToast = (message: string) => {
   enqueueSnackbar(message, { variant: 'warning', autoHideDuration: 8000 });
 };
 
-function locate(
-  quote: string,
-  blockKey: string | undefined
-): { matches: BlockTextMatch[]; blockKey: string | undefined } {
+function locate(quote: string, blockKey: string | undefined): BlockTextMatch[] {
   const inBlock =
     blockKey === undefined ? [] : locateBlockText(quote, { blockKey });
 
-  return inBlock.length ?
-      { matches: inBlock, blockKey }
-    : { matches: locateBlockText(quote), blockKey: undefined };
+  return inBlock.length ? inBlock : locateBlockText(quote);
 }
 
 const nextTask = () => new Promise<void>(resolve => window.setTimeout(resolve));
-
-type PlacedEdit = {
-  blockKey: string | undefined;
-  original: string;
-  replacement: string;
-};
 
 const placeEdit = ({
   blockKey,
   original,
   replacement,
-}: PlacedEdit): BlockTextReplacement | null => {
+}: AppliedEdit): BlockTextReplacement | null => {
   const exact = locateBlockText(original, { blockKey }).filter(
     match => match.exact
   );
@@ -157,7 +163,7 @@ const undoAll = (replacements: readonly BlockTextReplacement[]) =>
 // All edits or none. React has to take in each one before the next: a block's
 // change handler builds on the blocks of the last render.
 async function placeEdits(
-  edits: readonly PlacedEdit[]
+  edits: readonly AppliedEdit[]
 ): Promise<BlockTextReplacement[] | null> {
   const placed: BlockTextReplacement[] = [];
 
@@ -184,25 +190,19 @@ export function useEditorialAgentReview({
   blockKeys,
   readOnly = false,
   save,
+  showText,
   pollInterval = DEFAULT_POLL_INTERVAL_MS,
 }: EditorialAgentReviewOptions): EditorialAgentReview {
   const { t } = useTranslation();
   const allowed = useHasPermission(runPermissions) && !!articleId;
   const canAddRules = useHasPermission(rulePermissions);
-  const docked = useMediaQuery(DOCKED_PANEL_QUERY);
   const [open, setOpen] = useState(false);
-  const [highlight, setHighlight] = useState<BlockTextHighlightTarget | null>(
-    null
-  );
-  const [activeFindingId, setActiveFindingId] = useState<string>();
-  const [ruleFinding, setRuleFinding] =
-    useState<EditorialAgentFindingFragment | null>(null);
-  const pointed = useRef(0);
-  const fading = useRef<number | undefined>(undefined);
+  const [activeId, setActiveId] = useState<string>();
+  const [arranged, arrange] = useState(nothingArranged);
+  const [newRule, setNewRule] = useState<RuleFromFinding | null>(null);
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState<string>();
   const [anchors, setAnchors] = useState(emptyAnchors);
-  const [editedRunId, setEditedRunId] = useState<string>();
   const [chosenRelevance, setMinRelevance] = useState<number>();
   const [changes, setChanges] = useState<ReadonlyMap<string, SuggestionChange>>(
     () => new Map()
@@ -214,35 +214,55 @@ export function useEditorialAgentReview({
     LatestEditorialAgentRunDocument,
     { variables: { articleId: articleId ?? '' }, skip: !allowed }
   );
-  const [startRun] = useMutation(StartEditorialAgentRunDocument);
+  const startRun = useStartReview();
   const [resolveFinding] = useMutation(ResolveEditorialAgentFindingDocument, {
     onError: onErrorToast,
   });
 
   const [draftChange] = useMutation(DraftEditorialAgentChangeDocument);
+  const [draftRule] = useMutation(DraftEditorialAgentRuleDocument);
+  const [stopRun, { loading: stopping }] = useMutation(
+    StopEditorialAgentRunDocument
+  );
 
   const run = data?.latestEditorialAgentRun ?? null;
   const running = run?.status === EditorialAgentRunStatus.Running;
+
+  const reviewedOnScreen = !!run && run.articleRevisionId === revisionId;
+  const { data: placementData, previousData: previousPlacementData } = useQuery(
+    EditorialAgentRunPlacementDocument,
+    {
+      variables: { runId: run?.id ?? '', revisionId: revisionId ?? '' },
+      skip: !run || !revisionId || reviewedOnScreen,
+    }
+  );
+  // Every autosave is a new version. Until its answer is here, the last one
+  // stands, so nothing flickers while someone writes.
+  const latestPlacement = (placementData ?? previousPlacementData)
+    ?.editorialAgentRunPlacement;
+  const placement =
+    !reviewedOnScreen && latestPlacement?.runId === run?.id ?
+      latestPlacement
+    : undefined;
+  const changedFindingIds = placement?.changedFindingIds;
+  const changedFindings = useMemo(
+    () => new Set(changedFindingIds),
+    [changedFindingIds]
+  );
 
   const nextAnchors = anchorBlocks(
     anchors,
     run?.id,
     blockKeys,
-    !!run && !!revisionId && run.articleRevisionId === revisionId && !hasChanged
+    hasChanged ? null
+    : reviewedOnScreen ? 'same'
+    : (placementData?.editorialAgentRunPlacement.positions ?? null)
   );
 
   if (nextAnchors !== anchors) {
     setAnchors(nextAnchors);
   }
 
-  const anchored =
-    !!run && anchors.runId === run.id && anchors.anchors.length > 0;
-
-  if (run && anchored && hasChanged && editedRunId !== run.id) {
-    setEditedRunId(run.id);
-  }
-
-  const stale = !!run && (!anchored || editedRunId === run.id);
   const entries = useMemo(() => findingEntries(run), [run]);
   const filter = useMemo<FindingFilter>(
     () => ({
@@ -257,9 +277,16 @@ export function useEditorialAgentReview({
     [entries, filter]
   );
   const summary = useMemo(() => summarizeRun(run, shown), [run, shown]);
-  const blocks = useMemo(
-    () => blockFindings(shown, anchors.anchors),
-    [shown, anchors.anchors]
+  const active = entries.find(({ finding }) => finding.id === activeId);
+  // The open comment stays, even when what was done with it hides it from the
+  // list; otherwise its card would vanish under the pointer.
+  const comments = useMemo(
+    () =>
+      (active && !shown.includes(active) ? [...shown, active] : shown).map(
+        ({ finding }) =>
+          commentOf(finding, anchors.anchors, changes.get(finding.id))
+      ),
+    [active, shown, anchors.anchors, changes]
   );
 
   useEffect(() => {
@@ -280,7 +307,14 @@ export function useEditorialAgentReview({
     const before = watched.current;
     watched.current = run ? { id: run.id, running } : undefined;
 
-    if (!run || running || open || before?.id !== run.id || !before.running) {
+    if (
+      run?.status === EditorialAgentRunStatus.Stopped ||
+      !run ||
+      running ||
+      open ||
+      before?.id !== run.id ||
+      !before.running
+    ) {
       return;
     }
 
@@ -290,13 +324,13 @@ export function useEditorialAgentReview({
     );
   }, [run, running, open, summary.open, t]);
 
-  const letGo = useCallback(() => {
-    window.clearTimeout(fading.current);
-    setHighlight(null);
-    setActiveFindingId(undefined);
-  }, []);
+  const closeComment = useCallback(() => setActiveId(undefined), []);
 
-  useEffect(() => () => window.clearTimeout(fading.current), []);
+  const openedId = useRef<string | undefined>(undefined);
+
+  useEffect(() => {
+    openedId.current = activeId;
+  }, [activeId]);
 
   const onScreen = useRef<string | undefined>(undefined);
 
@@ -308,46 +342,12 @@ export function useEditorialAgentReview({
     };
   }, [articleId]);
 
-  useEffect(() => {
-    if (!highlight) {
-      return;
-    }
-
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        letGo();
-      }
-    };
-
-    document.addEventListener('keydown', onKeyDown);
-
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [highlight, letGo]);
-
-  const point = (
-    place: Place,
-    findingId: string | undefined,
-    fades: boolean
-  ) => {
-    pointed.current += 1;
-    window.clearTimeout(fading.current);
-    setHighlight({ ...place, id: `${findingId ?? 'text'}:${pointed.current}` });
-    setActiveFindingId(findingId);
-
-    if (fades) {
-      fading.current = window.setTimeout(
-        () => setHighlight(null),
-        HIGHLIGHT_FADES_AFTER_MS
-      );
-    }
-  };
-
   const start = async () => {
     if (!articleId || starting) {
       return;
     }
 
-    letGo();
+    closeComment();
     setStarting(true);
     setStartError(undefined);
 
@@ -356,31 +356,23 @@ export function useEditorialAgentReview({
         return;
       }
 
-      await startRun({
-        variables: { articleId },
-        update: (cache, { data: started }) => {
-          if (started) {
-            cache.writeQuery({
-              query: LatestEditorialAgentRunDocument,
-              variables: { articleId },
-              data: {
-                __typename: 'Query',
-                latestEditorialAgentRun: started.startEditorialAgentRun,
-              },
-            });
-          }
-        },
-      });
+      await startRun(articleId);
     } catch (error) {
-      const message = humanizeError(error);
-
-      setStartError(
-        NO_PROVIDER.test(message) ? t('editorialAgent.review.noProvider')
-        : NO_TEXT.test(message) ? t('editorialAgent.review.noText')
-        : message
-      );
+      setStartError(reviewErrorText(error, t));
     } finally {
       setStarting(false);
+    }
+  };
+
+  const stop = async () => {
+    if (!run || !running || stopping) {
+      return;
+    }
+
+    try {
+      await stopRun({ variables: { id: run.id } });
+    } catch (error) {
+      onErrorToast(error);
     }
   };
 
@@ -389,7 +381,8 @@ export function useEditorialAgentReview({
     setChosenSubAgents([]);
   };
 
-  const openPanel = () => {
+  const openOverview = () => {
+    closeComment();
     setOpen(true);
 
     if (!run && !loading) {
@@ -397,22 +390,25 @@ export function useEditorialAgentReview({
     }
   };
 
-  const closePanel = () => {
-    setOpen(false);
+  const closeOverview = () => setOpen(false);
 
-    if (docked) {
-      letGo();
-    }
+  const openFirstComment = () => {
+    setOpen(false);
+    showText?.();
+    setActiveId(arranged[0]?.id ?? shown[0]?.finding.id);
+  };
+
+  const stepComment = (by: 1 | -1) => {
+    const position = arranged.findIndex(({ id }) => id === activeId);
+    const next = (position + by + arranged.length) % arranged.length;
+
+    setActiveId(arranged[next]?.id);
   };
 
   const resolve = (
     finding: EditorialAgentFindingFragment,
     resolved: boolean
   ) => {
-    if (resolved && activeFindingId === finding.id) {
-      letGo();
-    }
-
     void resolveFinding({
       variables: { id: finding.id, resolved },
       optimisticResponse: {
@@ -425,92 +421,18 @@ export function useEditorialAgentReview({
     });
   };
 
-  const placeOf = (finding: EditorialAgentFindingFragment): Place | null => {
-    const tone = toneOf(finding.severity);
-    const blockKey = blockKeyOf(finding, anchors.anchors);
-
-    if (finding.quote) {
-      const found = locate(finding.quote, blockKey);
-
-      if (found.matches.length) {
-        return { tone, text: finding.quote, blockKey: found.blockKey };
-      }
-    }
-
-    return blockKey !== undefined && findBlock(blockKey) ?
-        { tone, text: null, blockKey }
-      : null;
-  };
-
-  const showFinding = (finding: EditorialAgentFindingFragment) => {
-    const place = placeOf(finding);
-
-    if (!place) {
-      enqueueSnackbar(t('editorialAgent.review.placeNotFound'), {
-        variant: 'info',
-        autoHideDuration: 8000,
-      });
-
-      return;
-    }
-
-    point(place, finding.id, !docked);
-
-    if (!docked) {
-      setOpen(false);
-    }
-  };
-
-  const acceptSuggestion = (finding: EditorialAgentFindingFragment) => {
-    const { quote, replacement } = finding;
-
-    if (readOnly || !quote || !replacement) {
-      return;
-    }
-
-    const found = locate(quote, blockKeyOf(finding, anchors.anchors));
-    const exact = found.matches.filter(match => match.exact);
-    const place = exact.length === 1 ? exact[0] : undefined;
-    const replaced = place ? replaceBlockText(place, replacement) : null;
-
-    if (!place || !replaced) {
-      if (found.matches.length) {
-        onWarningToast(t('editorialAgent.review.acceptByHand'));
-        showFinding(finding);
-      } else {
-        onWarningToast(t('editorialAgent.review.placeNotFound'));
-      }
-
-      return;
-    }
+  // On to the next open comment, so a review can be worked through in one go.
+  const finish = (finding: EditorialAgentFindingFragment) => {
+    const position = arranged.findIndex(({ id }) => id === finding.id);
+    const next = [
+      ...arranged.slice(position + 1),
+      ...arranged.slice(0, Math.max(position, 0)),
+    ].find(({ id }) =>
+      shown.some(entry => entry.finding.id === id && !entry.finding.resolvedAt)
+    );
 
     resolve(finding, true);
-    point(
-      {
-        tone: 'success',
-        text: replacement,
-        blockKey: place.block.dataset['blockKey'],
-      },
-      undefined,
-      true
-    );
-    enqueueSnackbar(t('editorialAgent.review.accepted'), {
-      variant: 'success',
-      autoHideDuration: 8000,
-      action: {
-        label: t('editorialAgent.review.undo'),
-        onClick: () => {
-          if (!replaced.undo()) {
-            onWarningToast(t('editorialAgent.review.undoFailed'));
-
-            return;
-          }
-
-          letGo();
-          resolve(finding, false);
-        },
-      },
-    });
+    setActiveId(next?.id);
   };
 
   const setChange = (id: string, change: SuggestionChange | undefined) =>
@@ -525,6 +447,84 @@ export function useEditorialAgentReview({
 
       return after;
     });
+
+  const settle = (
+    finding: EditorialAgentFindingFragment,
+    edits: AppliedEdit[],
+    note: string | null,
+    takeBack: () => boolean
+  ) => {
+    let undone = false;
+    const undo = () => {
+      if (undone) {
+        return;
+      }
+
+      undone = true;
+      setChange(finding.id, undefined);
+
+      if (!takeBack()) {
+        onWarningToast(t('editorialAgent.review.undoFailed'));
+
+        return;
+      }
+
+      if (!note) {
+        resolve(finding, false);
+      }
+    };
+
+    setChange(finding.id, { status: 'applied', edits, note, undo });
+
+    if (!note) {
+      resolve(finding, true);
+    }
+
+    // The card says so itself, unless someone has moved on meanwhile.
+    if (openedId.current !== finding.id) {
+      enqueueSnackbar(t('editorialAgent.review.applied'), {
+        variant: 'success',
+        autoHideDuration: 15000,
+        action: { label: t('editorialAgent.review.undo'), onClick: undo },
+      });
+    }
+  };
+
+  const acceptSuggestion = (finding: EditorialAgentFindingFragment) => {
+    const { quote, replacement } = finding;
+
+    if (readOnly || !quote || !replacement) {
+      return;
+    }
+
+    const matches = locate(quote, blockKeyOf(finding, anchors.anchors));
+    const exact = matches.filter(match => match.exact);
+    const place = exact.length === 1 ? exact[0] : undefined;
+    const replaced = place ? replaceBlockText(place, replacement) : null;
+
+    if (!place || !replaced) {
+      onWarningToast(
+        matches.length ?
+          t('editorialAgent.review.acceptByHand')
+        : t('editorialAgent.review.placeNotFound')
+      );
+
+      return;
+    }
+
+    settle(
+      finding,
+      [
+        {
+          blockKey: place.block.dataset['blockKey'],
+          original: place.text,
+          replacement,
+        },
+      ],
+      null,
+      replaced.undo
+    );
+  };
 
   const applySuggestion = async (finding: EditorialAgentFindingFragment) => {
     if (
@@ -577,64 +577,37 @@ export function useEditorialAgentReview({
         return;
       }
 
-      let undone = false;
-      const undo = () => {
-        if (undone) {
-          return;
-        }
-
-        undone = true;
-        letGo();
-        setChange(finding.id, undefined);
-
-        if (!undoAll(placed)) {
-          onWarningToast(t('editorialAgent.review.undoFailed'));
-
-          return;
-        }
-
-        if (!note) {
-          resolve(finding, false);
-        }
-      };
-
-      setChange(finding.id, { status: 'applied', edits, note, undo });
-
-      if (!note) {
-        resolve(finding, true);
-      }
-
-      point(
-        {
-          tone: 'success',
-          text: edits[0].replacement || null,
-          blockKey: edits[0].blockKey,
-        },
-        undefined,
-        true
-      );
-      enqueueSnackbar(t('editorialAgent.review.applied'), {
-        variant: 'success',
-        autoHideDuration: 15000,
-        action: { label: t('editorialAgent.review.undo'), onClick: undo },
-      });
+      settle(finding, edits, note, () => undoAll(placed));
     } catch (error) {
-      const message = humanizeError(error);
-
       setChange(finding.id, undefined);
       enqueueSnackbar(
-        NO_USABLE_ANSWER.test(message) ? t('editorialAgent.review.applyFailed')
-        : NO_PROVIDER.test(message) ? t('editorialAgent.review.noProvider')
-        : message,
+        NO_USABLE_ANSWER.test(humanizeError(error)) ?
+          t('editorialAgent.review.applyFailed')
+        : reviewErrorText(error, t),
         { variant: 'error', autoHideDuration: 8000 }
       );
     }
   };
 
-  const ignoreFinding = (finding: EditorialAgentFindingFragment) =>
-    setRuleFinding(finding);
+  const ignoreFinding = (finding: EditorialAgentFindingFragment) => {
+    const rule: RuleFromFinding = { finding, draft: { status: 'drafting' } };
+    // The answer may come after the drawer was closed or opened anew.
+    const settleDraft = (draft: RuleDraft) =>
+      setNewRule(current => (current === rule ? { finding, draft } : current));
 
-  const closeRule = useCallback(() => setRuleFinding(null), []);
+    setNewRule(rule);
+    void draftRule({ variables: { findingId: finding.id } }).then(
+      ({ data: answer }) =>
+        settleDraft(
+          answer ?
+            { status: 'drafted', text: answer.draftEditorialAgentRule }
+          : { status: 'failed' }
+        ),
+      () => settleDraft({ status: 'failed' })
+    );
+  };
+
+  const closeRule = useCallback(() => setNewRule(null), []);
 
   return {
     allowed,
@@ -647,26 +620,33 @@ export function useEditorialAgentReview({
     filter,
     running,
     starting,
-    stale,
+    stopping,
+    changedFindings,
+    muchIsNew: (placement?.newTextShare ?? 0) >= MUCH_NEW_TEXT,
     hasChanged,
     startError,
     anchors: anchors.anchors,
-    blocks,
-    docked,
-    highlight,
-    activeFindingId,
+    comments,
+    arranged,
+    arrange,
+    active,
     canAccept: !readOnly,
     canAddRules,
-    ruleFinding,
+    newRule,
     setMinRelevance,
     setSubAgents: setChosenSubAgents,
     setShowResolved,
     showAll,
-    openPanel,
-    closePanel,
+    openOverview,
+    closeOverview,
+    openComment: setActiveId,
+    openFirstComment,
+    stepComment,
+    closeComment,
     start,
+    stop,
     resolve,
-    showFinding,
+    finish,
     acceptSuggestion,
     changes,
     applySuggestion,

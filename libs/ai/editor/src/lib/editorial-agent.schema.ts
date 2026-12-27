@@ -4,6 +4,7 @@ import type {
   EditorialAgentQuery,
   EditorialAgentRuleFragment,
   EditorialAgentSettingsQuery,
+  EditorialHouseRulesSettingsQuery,
   EditorialSubAgentFragment,
   UpdateEditorialAgentMutationVariables,
 } from '@wepublish/editor/api';
@@ -48,6 +49,27 @@ export const toEditorialAgentVariables = ({
   providerId: provider?.id ?? null,
 });
 
+export const houseRulesSchema = z.object({
+  provider: formFields.entity<EditorialAgentProviderFragment>().nullish().meta({
+    label: 'editorialAgent.houseRules.provider',
+    description: 'editorialAgent.houseRules.providerInfo',
+  }),
+  prompt: formFields.textarea().min(1).meta({
+    label: 'editorialAgent.houseRules.prompt',
+    description: 'editorialAgent.houseRules.promptInfo',
+  }),
+});
+
+export const fromHouseRules = ({
+  editorialHouseRules: { prompt, providerId },
+  editorialAgentProviders,
+}: EditorialHouseRulesSettingsQuery): FormDefaultValues<
+  typeof houseRulesSchema
+> => ({
+  provider: editorialAgentProviders.find(({ id }) => id === providerId) ?? null,
+  prompt,
+});
+
 export const editorialSubAgentSchema = z.object({
   name: z.string().min(1).meta({ label: 'editorialAgent.subAgent.name' }),
   description: z.string().nullish().meta({
@@ -62,10 +84,6 @@ export const editorialSubAgentSchema = z.object({
     label: 'editorialAgent.subAgent.active',
     helperText: 'editorialAgent.subAgent.activeInfo',
   }),
-  usePreviousPublications: formFields.switch().default(false).meta({
-    label: 'editorialAgent.subAgent.usePreviousPublications',
-    helperText: 'editorialAgent.subAgent.usePreviousPublicationsInfo',
-  }),
 });
 
 export type EditorialSubAgentOutput = FormOutput<
@@ -77,23 +95,20 @@ export const fromEditorialSubAgent = ({
   description,
   prompt,
   active,
-  usePreviousPublications,
 }: EditorialSubAgentFragment): FormDefaultValues<
   typeof editorialSubAgentSchema
-> => ({ name, description, prompt, active, usePreviousPublications });
+> => ({ name, description, prompt, active });
 
 export const toEditorialSubAgentVariables = ({
   name,
   description,
   prompt,
   active,
-  usePreviousPublications,
 }: EditorialSubAgentOutput): CreateEditorialSubAgentMutationVariables => ({
   name,
   description: description || null,
   prompt,
   active,
-  usePreviousPublications,
 });
 
 export function subAgentOf(
@@ -131,9 +146,10 @@ export const editorialAgentRuleSchema = z.object({
 export const fromEditorialAgentRule = ({
   text,
   active,
+  proposed,
 }: EditorialAgentRuleFragment): FormDefaultValues<
   typeof editorialAgentRuleSchema
-> => ({ text, active });
+> => ({ text, active: active || proposed });
 
 export function ruleOf(
   { editorialAgent }: EditorialAgentQuery,

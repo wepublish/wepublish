@@ -1,4 +1,3 @@
-import { ForbiddenException } from '@nestjs/common';
 import {
   Args,
   Int,
@@ -14,18 +13,14 @@ import {
   CurrentUser,
 } from '@wepublish/authentication/api';
 import {
-  CanGetArticle,
   CanGetEditorialAgent,
   CanRunEditorialAgent,
   CanUpdateEditorialAgent,
 } from '@wepublish/permissions';
-import {
-  hasPermission,
-  Permissions,
-  permissionsOf,
-} from '@wepublish/permissions/api';
+import { Permissions } from '@wepublish/permissions/api';
 
 import { AiChatService } from '../chat/ai-chat.service';
+import { assertCanReadArticles } from './article-access';
 import {
   DEFAULT_EDITORIAL_AGENT,
   defaultSubAgentPrompt,
@@ -39,6 +34,7 @@ import {
   EditorialAgentProvider,
   EditorialAgentRule,
   EditorialAgentRun,
+  EditorialAgentRunPlacement,
   EditorialSubAgent,
   UpdateEditorialAgentInput,
   UpdateEditorialAgentRuleInput,
@@ -46,14 +42,6 @@ import {
 } from './editorial-agent.model';
 import { EditorialAgentService } from './editorial-agent.service';
 import { EditorialAgentRunService } from './editorial-agent-run.service';
-
-const assertCanReadArticles = (session: AuthSession) => {
-  if (!hasPermission(CanGetArticle, permissionsOf(session))) {
-    throw new ForbiddenException(
-      'Reviewing an article needs the permission to read articles.'
-    );
-  }
-};
 
 @Resolver(() => EditorialAgent)
 export class EditorialAgentResolver {
@@ -65,7 +53,7 @@ export class EditorialAgentResolver {
   @Permissions(CanGetEditorialAgent, CanUpdateEditorialAgent)
   @Query(() => EditorialAgent, {
     description:
-      'The editorial agent with its sub-agents, one per aspect of a review.',
+      'The editorial assistant with its specialist assistants, one per aspect of a review.',
   })
   editorialAgent() {
     return this.agents.getAgent();
@@ -73,7 +61,7 @@ export class EditorialAgentResolver {
 
   @Permissions(CanGetEditorialAgent, CanUpdateEditorialAgent)
   @Query(() => [EditorialAgentProvider], {
-    description: 'The AI integrations the editorial agent can answer with.',
+    description: 'The AI integrations the editorial assistant can answer with.',
   })
   editorialAgentProviders() {
     return this.chat.providers();
@@ -89,7 +77,7 @@ export class EditorialAgentResolver {
 
   @Permissions(CanUpdateEditorialAgent)
   @Mutation(() => EditorialSubAgent, {
-    description: 'Adds a sub-agent that reviews one more aspect.',
+    description: 'Adds a specialist assistant that reviews one more aspect.',
   })
   createEditorialSubAgent(@Args() input: CreateEditorialSubAgentInput) {
     return this.agents.createSubAgent(input);
@@ -97,7 +85,7 @@ export class EditorialAgentResolver {
 
   @Permissions(CanUpdateEditorialAgent)
   @Mutation(() => EditorialSubAgent, {
-    description: 'Updates a sub-agent.',
+    description: 'Updates a specialist assistant.',
   })
   updateEditorialSubAgent(
     @Args() { id, ...input }: UpdateEditorialSubAgentInput
@@ -107,7 +95,8 @@ export class EditorialAgentResolver {
 
   @Permissions(CanUpdateEditorialAgent)
   @Mutation(() => EditorialSubAgent, {
-    description: 'Deletes a sub-agent. Earlier reviews keep its findings.',
+    description:
+      'Deletes a specialist assistant. Earlier reviews keep its findings.',
   })
   deleteEditorialSubAgent(@Args('id') id: string) {
     return this.agents.deleteSubAgent(id);
@@ -116,7 +105,7 @@ export class EditorialAgentResolver {
   @Permissions(CanUpdateEditorialAgent)
   @Mutation(() => EditorialAgentRule, {
     description:
-      'Adds a rule that every sub-agent follows from the next review on. With a finding, the rule keeps it as its origin.',
+      'Adds a rule that every specialist assistant follows from the next review on. With a finding, the rule keeps it as its origin.',
   })
   async createEditorialAgentRule(
     @Args() input: CreateEditorialAgentRuleInput,
@@ -148,6 +137,19 @@ export class EditorialAgentResolver {
     return this.agents.deleteRule(id);
   }
 
+  @Permissions(CanUpdateEditorialAgent)
+  @Mutation(() => [EditorialAgentRule], {
+    description:
+      'Takes suggested rules over, or declines them. Declined rules stay, switched off, and are not suggested again.',
+  })
+  decideEditorialAgentRules(
+    @Args('ids', { type: () => [String] }) ids: string[],
+    @Args('accept') accept: boolean,
+    @CurrentUser() session: AuthSession
+  ) {
+    return this.agents.decideRules(ids, accept, actorOf(session));
+  }
+
   @ResolveField(() => String, {
     description: 'The prompt the agent ships with.',
   })
@@ -160,7 +162,7 @@ export class EditorialAgentResolver {
 export class EditorialSubAgentResolver {
   @ResolveField(() => String, {
     nullable: true,
-    description: 'The prompt a shipped sub-agent came with.',
+    description: 'The prompt a shipped specialist assistant came with.',
   })
   defaultPrompt(@Parent() { key }: Pick<EditorialSubAgent, 'key'>) {
     return defaultSubAgentPrompt(key);
@@ -183,6 +185,20 @@ export class EditorialAgentRunResolver {
     assertCanReadArticles(session);
 
     return this.runs.start(articleId, actorOf(session));
+  }
+
+  @Permissions(CanRunEditorialAgent)
+  @Mutation(() => EditorialAgentRun, {
+    description:
+      'Stops a running review. What the assistants found until then stays.',
+  })
+  async stopEditorialAgentRun(
+    @Args('id') id: string,
+    @CurrentUser() session: AuthSession
+  ) {
+    assertCanReadArticles(session);
+
+    return this.runs.stop(id);
   }
 
   @Permissions(CanRunEditorialAgent)
@@ -214,6 +230,35 @@ export class EditorialAgentRunResolver {
   }
 
   @Permissions(CanRunEditorialAgent)
+  @Query(() => [EditorialAgentRun], {
+    description:
+      'The latest review of each of these articles, for at most 100 of them. Articles that were never reviewed are left out.',
+  })
+  async latestEditorialAgentRuns(
+    @Args('articleIds', { type: () => [String] }) articleIds: string[],
+    @CurrentUser() session: AuthSession
+  ) {
+    assertCanReadArticles(session);
+
+    return this.runs.latestRuns(articleIds);
+  }
+
+  @Permissions(CanRunEditorialAgent)
+  @Query(() => EditorialAgentRunPlacement, {
+    description:
+      'Where the blocks and findings of a review are in another version of the article.',
+  })
+  async editorialAgentRunPlacement(
+    @Args('runId') runId: string,
+    @Args('revisionId') revisionId: string,
+    @CurrentUser() session: AuthSession
+  ) {
+    assertCanReadArticles(session);
+
+    return this.runs.placement(runId, revisionId);
+  }
+
+  @Permissions(CanRunEditorialAgent)
   @Mutation(() => EditorialAgentFinding, {
     description: 'Ticks a finding off, or opens it again.',
   })
@@ -226,6 +271,21 @@ export class EditorialAgentRunResolver {
 
     return this.runs.resolveFinding(id, resolved);
   }
+
+  @Permissions(CanUpdateEditorialAgent)
+  @Mutation(() => String, {
+    description:
+      'Lets the AI word a finding as a general rule. Stores nothing; `createEditorialAgentRule` does once a person agrees.',
+  })
+  async draftEditorialAgentRule(
+    @Args('findingId') findingId: string,
+    @CurrentUser() session: AuthSession
+  ) {
+    assertCanReadArticles(session);
+
+    return this.runs.draftRule(findingId);
+  }
+
   @Permissions(CanRunEditorialAgent)
   @Mutation(() => EditorialAgentChange, {
     description:

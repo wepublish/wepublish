@@ -24,7 +24,8 @@ export async function completeWithGemini(
       ...(request.jsonSchema ?
         { generationConfig: { responseMimeType: 'application/json' } }
       : {}),
-    }
+    },
+    request.signal
   );
 
   const blockReason = recordOf(answer['promptFeedback'])['blockReason'];

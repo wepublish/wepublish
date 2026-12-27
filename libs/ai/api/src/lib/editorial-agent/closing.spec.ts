@@ -11,7 +11,7 @@ const answer = (value: unknown) => JSON.stringify(value);
 describe('buildClosingRequest', () => {
   it('hands over the text, the numbered findings and the rules', () => {
     const request = buildClosingRequest(
-      { prompt: 'Du bist der Redigier-Agent. ', rules: ['Regel A'] },
+      { prompt: 'Du bist der Redigier-Assistent. ', rules: ['Regel A'] },
       'Der Text',
       [
         {
@@ -23,9 +23,9 @@ describe('buildClosingRequest', () => {
       ]
     );
 
-    expect(request.system.startsWith('Du bist der Redigier-Agent.\n\n')).toBe(
-      true
-    );
+    expect(
+      request.system.startsWith('Du bist der Redigier-Assistent.\n\n')
+    ).toBe(true);
     expect(request.system).toContain('- Regel A');
     expect(request.system).toContain('at most 4 sentences');
     expect(request.user).toBe(

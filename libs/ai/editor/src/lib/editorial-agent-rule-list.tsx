@@ -1,5 +1,4 @@
 import { useMutation } from '@apollo/client/react';
-import styled from '@emotion/styled';
 import {
   Button,
   Dialog,
@@ -26,79 +25,19 @@ import { useTranslation } from 'react-i18next';
 import { MdDelete, MdEdit } from 'react-icons/md';
 import { Link as RouterLink } from 'react-router-dom';
 
+import { RuleEvidence } from './house-rule-proposals';
+import {
+  RuleListActions,
+  RuleListBody,
+  RuleListItem,
+  RuleListItems,
+  RuleListMeta,
+  RuleListSource,
+  RuleListText,
+} from './rule-list-parts';
+
 type RuleAuthor = EditorialAgentRuleFragment['createdBy'];
 type RuleApiToken = EditorialAgentRuleFragment['createdByApiToken'];
-
-export const RuleListWrapper = styled.div`
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-`;
-
-export const RuleListItems = styled.ul`
-  display: grid;
-  gap: ${({ theme }) => theme.spacing(1.5)};
-  max-width: 110ch;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-`;
-
-export const RuleListItem = styled.li`
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: ${({ theme }) => theme.spacing(2)};
-  padding: ${({ theme }) => theme.spacing(1.5, 2)};
-  border: 1px solid ${({ theme }) => theme.vars.palette.divider};
-  border-radius: ${({ theme }) => theme.shape.borderRadius}px;
-  background-color: ${({ theme }) => theme.vars.palette.background.paper};
-
-  &[data-inactive] > :first-of-type {
-    opacity: 0.6;
-  }
-`;
-
-export const RuleListBody = styled.div`
-  display: grid;
-  gap: ${({ theme }) => theme.spacing(0.75)};
-  min-width: 0;
-`;
-
-export const RuleListText = styled.p`
-  margin: 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-`;
-
-export const RuleListMeta = styled.p`
-  display: flex;
-  flex-wrap: wrap;
-  gap: ${({ theme }) => theme.spacing(0.5, 2)};
-  margin: 0;
-  font-size: 0.75rem;
-  color: ${({ theme }) => theme.vars.palette.text.secondary};
-`;
-
-export const RuleListSource = styled.p`
-  margin: 0;
-  padding-left: ${({ theme }) => theme.spacing(1.5)};
-  border-left: 2px solid ${({ theme }) => theme.vars.palette.divider};
-  font-size: 0.8125rem;
-  color: ${({ theme }) => theme.vars.palette.text.secondary};
-  overflow-wrap: anywhere;
-
-  q {
-    font-style: italic;
-  }
-`;
-
-export const RuleListActions = styled.div`
-  display: flex;
-  align-items: center;
-  flex-shrink: 0;
-  gap: ${({ theme }) => theme.spacing(0.5)};
-`;
 
 const onErrorToast = (error: Error) => {
   enqueueSnackbar(humanizeError(error), {
@@ -139,6 +78,7 @@ export function EditorialAgentRuleList({
       awaitRefetchQueries: true,
       onError: onErrorToast,
       onCompleted: () => {
+        setDeleteDialogOpen(false);
         enqueueSnackbar(t('toast.deletedSuccess'), {
           variant: 'success',
           autoHideDuration: 3000,
@@ -167,7 +107,7 @@ export function EditorialAgentRuleList({
     });
 
   return (
-    <RuleListWrapper>
+    <>
       <Typography
         variant="body2"
         sx={{ color: 'text.secondary', maxWidth: '80ch', marginBottom: 3 }}
@@ -208,6 +148,8 @@ export function EditorialAgentRuleList({
                 )}
               </RuleListMeta>
 
+              <RuleEvidence rule={rule} />
+
               {rule.sourceMessage && (
                 <RuleListSource>
                   <span>
@@ -242,7 +184,7 @@ export function EditorialAgentRuleList({
                   <IconButtonTooltip caption={t('edit')}>
                     <IconButton
                       component={RouterLink}
-                      to={`/editorial-agent/rules/edit/${rule.id}`}
+                      to={`/editorial-assistant/rules/edit/${rule.id}`}
                       aria-label={`${t('edit')}: ${rule.text}`}
                       size="small"
                     >
@@ -304,19 +246,16 @@ export function EditorialAgentRuleList({
             variant="contained"
             color="error"
             disabled={isDeleting}
-            onClick={async () => {
-              if (!ruleToDelete) {
-                return;
+            onClick={() => {
+              if (ruleToDelete) {
+                void deleteRule({ variables: { id: ruleToDelete.id } });
               }
-
-              await deleteRule({ variables: { id: ruleToDelete.id } });
-              setDeleteDialogOpen(false);
             }}
           >
             {t('delete')}
           </Button>
         </DialogActions>
       </Dialog>
-    </RuleListWrapper>
+    </>
   );
 }

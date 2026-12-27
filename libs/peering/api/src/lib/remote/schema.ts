@@ -1611,7 +1611,7 @@ export type EditorialAgent = {
   id: Scalars['String']['output'];
   modifiedAt: Scalars['DateTime']['output'];
   name: Scalars['String']['output'];
-  /** Shared by every sub-agent. */
+  /** Shared by every specialist assistant. */
   prompt: Scalars['String']['output'];
   /** The AI integration that answers; empty = the first configured one. */
   providerId?: Maybe<Scalars['String']['output']>;
@@ -1679,15 +1679,22 @@ export type EditorialAgentRule = {
   createdBy?: Maybe<EditorialAgentRuleUser>;
   /** Set when an API key did it on behalf of `createdBy`. */
   createdByApiToken?: Maybe<EditorialAgentRuleApiToken>;
+  /** Passages from published articles that show the rule. */
+  examples: Array<Scalars['String']['output']>;
   id: Scalars['String']['output'];
   modifiedAt: Scalars['DateTime']['output'];
   /** Who last changed the text or switched the rule on or off; empty until then. */
   modifiedBy?: Maybe<EditorialAgentRuleUser>;
   /** Set when an API key did it on behalf of `modifiedBy`. */
   modifiedByApiToken?: Maybe<EditorialAgentRuleApiToken>;
+  /** Found in the published articles and still waiting for a decision. */
+  proposed: Scalars['Boolean']['output'];
+  readArticles?: Maybe<Scalars['Int']['output']>;
+  /** In how many of `readArticles` it was seen; empty = a person wrote the rule. */
+  seenInArticles?: Maybe<Scalars['Int']['output']>;
   sourceMessage?: Maybe<Scalars['String']['output']>;
   sourceQuote?: Maybe<Scalars['String']['output']>;
-  /** The sub-agent whose finding the rule came from. */
+  /** The assistant whose finding the rule came from. */
   sourceSubAgentName?: Maybe<Scalars['String']['output']>;
   text: Scalars['String']['output'];
 };
@@ -1715,32 +1722,94 @@ export type EditorialAgentRun = {
   id: Scalars['String']['output'];
   status: EditorialAgentRunStatus;
   subAgentRuns: Array<EditorialSubAgentRun>;
-  /** Feedback to the author on the whole review, in at most four sentences. Written once every sub-agent has answered. */
+  /** Feedback to the author on the whole review, in at most four sentences. Written once every specialist assistant has answered. */
   summary?: Maybe<Scalars['String']['output']>;
+};
+
+/** How a review relates to another version of its article. */
+export type EditorialAgentRunPlacement = {
+  __typename?: 'EditorialAgentRunPlacement';
+  /** The findings whose quoted passage is no longer in the text. */
+  changedFindingIds: Array<Scalars['String']['output']>;
+  /** How much of the text the review has not seen, in percent. */
+  newTextShare: Scalars['Int']['output'];
+  /** For every block of the reviewed version, its position in the other one; empty = it is gone. */
+  positions: Array<Maybe<Scalars['Int']['output']>>;
+  runId: Scalars['String']['output'];
 };
 
 export enum EditorialAgentRunStatus {
   Completed = 'COMPLETED',
   Failed = 'FAILED',
-  Running = 'RUNNING'
+  Running = 'RUNNING',
+  Stopped = 'STOPPED'
 }
+
+/** What a pass will roughly take. */
+export type EditorialHouseRuleEstimate = {
+  __typename?: 'EditorialHouseRuleEstimate';
+  /** All own articles, or a balanced selection of the recent ones if there are many. */
+  articleCount: Scalars['Int']['output'];
+  /** Extrapolated from a few of them. */
+  inputTokens: Scalars['Int']['output'];
+  /** All own published articles. */
+  publishedCount: Scalars['Int']['output'];
+  requestCount: Scalars['Int']['output'];
+  /** When the oldest article that is read was published. */
+  since?: Maybe<Scalars['DateTime']['output']>;
+};
+
+/** One pass over the published articles that looks for rules. */
+export type EditorialHouseRuleRun = {
+  __typename?: 'EditorialHouseRuleRun';
+  articleCount: Scalars['Int']['output'];
+  createdAt: Scalars['DateTime']['output'];
+  error?: Maybe<Scalars['String']['output']>;
+  finishedAt?: Maybe<Scalars['DateTime']['output']>;
+  id: Scalars['String']['output'];
+  model?: Maybe<Scalars['String']['output']>;
+  /** Articles it is done with. */
+  processedArticles: Scalars['Int']['output'];
+  /** Those of them the model gave no usable answer for; they count for nothing. */
+  skippedArticles: Scalars['Int']['output'];
+  /** A pass that failed or was stopped can be continued; what was read is kept. */
+  status: EditorialHouseRuleRunStatus;
+};
+
+export enum EditorialHouseRuleRunStatus {
+  Completed = 'COMPLETED',
+  Failed = 'FAILED',
+  Running = 'RUNNING',
+  Stopped = 'STOPPED'
+}
+
+/** The assistant that reads the published articles once and suggests the rules the medium follows. */
+export type EditorialHouseRules = {
+  __typename?: 'EditorialHouseRules';
+  /** The prompt the assistant ships with. */
+  defaultPrompt: Scalars['String']['output'];
+  id: Scalars['String']['output'];
+  latestRun?: Maybe<EditorialHouseRuleRun>;
+  name: Scalars['String']['output'];
+  prompt: Scalars['String']['output'];
+  /** The AI integration that reads; empty = the first configured one. */
+  providerId?: Maybe<Scalars['String']['output']>;
+};
 
 export type EditorialSubAgent = {
   __typename?: 'EditorialSubAgent';
   active: Scalars['Boolean']['output'];
   createdAt: Scalars['DateTime']['output'];
-  /** The prompt a shipped sub-agent came with. */
+  /** The prompt a shipped specialist assistant came with. */
   defaultPrompt?: Maybe<Scalars['String']['output']>;
   description?: Maybe<Scalars['String']['output']>;
   id: Scalars['String']['output'];
-  /** Set on the sub-agents that ship with the CMS. */
+  /** Set on the specialist assistants that ship with the CMS. */
   key?: Maybe<Scalars['String']['output']>;
   modifiedAt: Scalars['DateTime']['output'];
   name: Scalars['String']['output'];
   position: Scalars['Int']['output'];
   prompt: Scalars['String']['output'];
-  /** Sends earlier publications of the authors (or the medium) along. */
-  usePreviousPublications: Scalars['Boolean']['output'];
 };
 
 export type EditorialSubAgentRun = {
@@ -4026,9 +4095,9 @@ export type Mutation = {
   createCrowdfunding: Crowdfunding;
   /** Creates a new discountCode. */
   createDiscountCode: DiscountCode;
-  /** Adds a rule that every sub-agent follows from the next review on. With a finding, the rule keeps it as its origin. */
+  /** Adds a rule that every specialist assistant follows from the next review on. With a finding, the rule keeps it as its origin. */
   createEditorialAgentRule: EditorialAgentRule;
-  /** Adds a sub-agent that reviews one more aspect. */
+  /** Adds a specialist assistant that reviews one more aspect. */
   createEditorialSubAgent: EditorialSubAgent;
   /** Creates a new event. */
   createEvent: Event;
@@ -4128,6 +4197,8 @@ export type Mutation = {
   createUserSubscriptionWithConfirmation: Scalars['Boolean']['output'];
   /** Lets a We.Publish supporter open the website as the given user for an hour. Needs a We.Publish login with the impersonate-cms role. */
   createWebsiteImpersonation: WebsiteImpersonation;
+  /** Takes suggested rules over, or declines them. Declined rules stay, switched off, and are not suggested again. */
+  decideEditorialAgentRules: Array<EditorialAgentRule>;
   /** Deletes an AI provider setting. */
   deleteAISetting: SettingAiProvider;
   /** Deletes all sync errors for a config so all contacts will be retried. */
@@ -4160,7 +4231,7 @@ export type Mutation = {
   deleteDocument: Scalars['String']['output'];
   /** Deletes a rule; the next review no longer follows it. */
   deleteEditorialAgentRule: EditorialAgentRule;
-  /** Deletes a sub-agent. Earlier reviews keep its findings. */
+  /** Deletes a specialist assistant. Earlier reviews keep its findings. */
   deleteEditorialSubAgent: EditorialSubAgent;
   /** Deletes an existing event. */
   deleteEvent: Event;
@@ -4253,6 +4324,8 @@ export type Mutation = {
   dislikeArticle: Article;
   /** Lets the AI turn the suggestion of a finding into edits of the text as it is on screen. Changes nothing itself. */
   draftEditorialAgentChange: EditorialAgentChange;
+  /** Lets the AI word a finding as a general rule. Stores nothing; `createEditorialAgentRule` does once a person agrees. */
+  draftEditorialAgentRule: Scalars['String']['output'];
   /** Simulates a mailchimp sync without making changes. Returns what would be updated. */
   dryRunMailchimpSync: MailchimpSyncDryRunResult;
   /** Duplicates an article. */
@@ -4347,6 +4420,8 @@ export type Mutation = {
   restoreArticleRevision: Article;
   /** Restores an older revision of a page as a new draft. */
   restorePageRevision: Page;
+  /** Goes on where a pass broke off, without reading anything twice. */
+  resumeEditorialHouseRuleRun: EditorialHouseRuleRun;
   /** Continue a send job that stopped early. Recipients already sent are skipped. */
   resumeMailSendJob: MailSendJobModel;
   /** Retries the failed periodic job and then catches up every run up to today. Answers once the failed run is taken over; the runs go on in the background. Refused while a run is going on. */
@@ -4383,6 +4458,12 @@ export type Mutation = {
   setUserDeliveryMode: UserDeliveryPreferenceModel;
   /** Starts a review of the article in the background and returns it right away. Returns the running review if there is one. */
   startEditorialAgentRun: EditorialAgentRun;
+  /** Starts reading a selection of the published articles in the background and returns right away. Returns the running pass if there is one. */
+  startEditorialHouseRuleRun: EditorialHouseRuleRun;
+  /** Stops a running review. What the assistants found until then stays. */
+  stopEditorialAgentRun: EditorialAgentRun;
+  /** Stops reading. What was read is kept. */
+  stopEditorialHouseRuleRun: EditorialHouseRuleRun;
   /** Ask the mail provider and the letter provider for the current delivery state of mails and letters that are still open. Complements the provider webhooks, which are not reachable in local development. */
   syncMailLogStates: MailAndLetterLogSyncModel;
   /** Sends a test email for the given event */
@@ -4435,7 +4516,9 @@ export type Mutation = {
   updateEditorialAgent: EditorialAgent;
   /** Changes the text of a rule or switches it on or off. */
   updateEditorialAgentRule: EditorialAgentRule;
-  /** Updates a sub-agent. */
+  /** Updates the prompt and the AI integration. */
+  updateEditorialHouseRules: EditorialHouseRules;
+  /** Updates a specialist assistant. */
   updateEditorialSubAgent: EditorialSubAgent;
   /** Updates an existing event. */
   updateEvent: Event;
@@ -4803,7 +4886,6 @@ export type MutationCreateEditorialSubAgentArgs = {
   description?: InputMaybe<Scalars['String']['input']>;
   name: Scalars['String']['input'];
   prompt: Scalars['String']['input'];
-  usePreviousPublications: Scalars['Boolean']['input'];
 };
 
 
@@ -5309,6 +5391,12 @@ export type MutationCreateWebsiteImpersonationArgs = {
 };
 
 
+export type MutationDecideEditorialAgentRulesArgs = {
+  accept: Scalars['Boolean']['input'];
+  ids: Array<Scalars['String']['input']>;
+};
+
+
 export type MutationDeleteAiSettingArgs = {
   id: Scalars['String']['input'];
 };
@@ -5607,6 +5695,11 @@ export type MutationDraftEditorialAgentChangeArgs = {
 };
 
 
+export type MutationDraftEditorialAgentRuleArgs = {
+  findingId: Scalars['String']['input'];
+};
+
+
 export type MutationDryRunMailchimpSyncArgs = {
   id: Scalars['String']['input'];
   limit?: InputMaybe<Scalars['Int']['input']>;
@@ -5857,6 +5950,11 @@ export type MutationRestorePageRevisionArgs = {
 };
 
 
+export type MutationResumeEditorialHouseRuleRunArgs = {
+  id: Scalars['String']['input'];
+};
+
+
 export type MutationResumeMailSendJobArgs = {
   id: Scalars['String']['input'];
   retryUnfinished?: InputMaybe<Scalars['Boolean']['input']>;
@@ -5937,6 +6035,16 @@ export type MutationSetUserDeliveryModeArgs = {
 
 export type MutationStartEditorialAgentRunArgs = {
   articleId: Scalars['String']['input'];
+};
+
+
+export type MutationStopEditorialAgentRunArgs = {
+  id: Scalars['String']['input'];
+};
+
+
+export type MutationStopEditorialHouseRuleRunArgs = {
+  id: Scalars['String']['input'];
 };
 
 
@@ -6152,13 +6260,18 @@ export type MutationUpdateEditorialAgentRuleArgs = {
 };
 
 
+export type MutationUpdateEditorialHouseRulesArgs = {
+  prompt: Scalars['String']['input'];
+  providerId?: InputMaybe<Scalars['String']['input']>;
+};
+
+
 export type MutationUpdateEditorialSubAgentArgs = {
   active: Scalars['Boolean']['input'];
   description?: InputMaybe<Scalars['String']['input']>;
   id: Scalars['String']['input'];
   name: Scalars['String']['input'];
   prompt: Scalars['String']['input'];
-  usePreviousPublications: Scalars['Boolean']['input'];
 };
 
 
@@ -8411,12 +8524,18 @@ export type Query = {
   documentStorageUsage: DocumentStorageUsage;
   /** Returns a paginated list of documents based on the filters given. */
   documents: PaginatedDocuments;
-  /** The editorial agent with its sub-agents, one per aspect of a review. */
+  /** The editorial assistant with its specialist assistants, one per aspect of a review. */
   editorialAgent: EditorialAgent;
-  /** The AI integrations the editorial agent can answer with. */
+  /** The AI integrations the editorial assistant can answer with. */
   editorialAgentProviders: Array<EditorialAgentProvider>;
   /** A review with the findings it has so far. */
   editorialAgentRun?: Maybe<EditorialAgentRun>;
+  /** Where the blocks and findings of a review are in another version of the article. */
+  editorialAgentRunPlacement: EditorialAgentRunPlacement;
+  /** Which articles a pass reads and what that will take. Asks no AI. */
+  editorialHouseRuleEstimate: EditorialHouseRuleEstimate;
+  /** The assistant that finds the house rules. What it finds is among the rules of `editorialAgent`, as proposed. */
+  editorialHouseRules: EditorialHouseRules;
   /** Where the email status comes from: whether and when the mail provider reported anything. The editor warns when no provider evidence arrived for a while. */
   emailEvidence: EmailEvidenceModel;
   /** Returns an event by id. */
@@ -8492,6 +8611,8 @@ export type Query = {
   invoices: InvoiceConnection;
   /** The latest review of an article. */
   latestEditorialAgentRun?: Maybe<EditorialAgentRun>;
+  /** The latest review of each of these articles, for at most 100 of them. Articles that were never reviewed are left out. */
+  latestEditorialAgentRuns: Array<EditorialAgentRun>;
   /** Whether a letter integration is configured, so letters can be previewed and sent */
   letterChannelAvailable: Scalars['Boolean']['output'];
   /** A single letter layout. */
@@ -9070,6 +9191,12 @@ export type QueryEditorialAgentRunArgs = {
 };
 
 
+export type QueryEditorialAgentRunPlacementArgs = {
+  revisionId: Scalars['String']['input'];
+  runId: Scalars['String']['input'];
+};
+
+
 export type QueryEventArgs = {
   id: Scalars['String']['input'];
 };
@@ -9208,6 +9335,11 @@ export type QueryInvoicesArgs = {
 
 export type QueryLatestEditorialAgentRunArgs = {
   articleId: Scalars['String']['input'];
+};
+
+
+export type QueryLatestEditorialAgentRunsArgs = {
+  articleIds: Array<Scalars['String']['input']>;
 };
 
 

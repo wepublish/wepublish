@@ -346,6 +346,7 @@ model ApiToken {
   deliveryModeBulkChanges      DeliveryModeBulkChange[] @relation("DeliveryModeBulkChangedByApiToken")
   closedPrintIssues            PrintIssue[]             @relation("PrintIssueClosedByApiToken")
   editorialAgentRuns           EditorialAgentRun[]      @relation("EditorialAgentRunStartedByApiToken")
+  editorialHouseRuleRuns        EditorialHouseRuleRun[]  @relation("EditorialHouseRuleRunStartedByApiToken")
   editorialAgentRulesCreated   EditorialAgentRule[]     @relation("EditorialAgentRuleCreatedByApiToken")
   editorialAgentRulesModified  EditorialAgentRule[]     @relation("EditorialAgentRuleModifiedByApiToken")
   pendingPrintIssueRuns        PrintIssue[]             @relation("PrintIssuePendingRunByApiToken")
@@ -1531,6 +1532,7 @@ model User {
   mailSendJobEntries        MailSendJobRecipient[]
   printIssuesClosed         PrintIssue[]             @relation("PrintIssueClosedBy")
   editorialAgentRuns        EditorialAgentRun[]      @relation("EditorialAgentRunStartedBy")
+  editorialHouseRuleRuns      EditorialHouseRuleRun[]    @relation("EditorialHouseRuleRunStartedBy")
   editorialAgentRulesCreated  EditorialAgentRule[]   @relation("EditorialAgentRuleCreatedBy")
   editorialAgentRulesModified EditorialAgentRule[]   @relation("EditorialAgentRuleModifiedBy")
   printIssueRunsComputed    PrintIssue[]             @relation("PrintIssuePendingRunBy")
@@ -2707,7 +2709,7 @@ model SettingAIProvider {
   @@map("settings.aiprovider")
 }
 
-/// The «Redigier-Agent»: reviews a text from several points of view. Its
+/// The «Redigier-Assistent»: reviews a text from several points of view. Its
 /// prompt is shared by every sub-agent; each sub-agent adds one aspect.
 model EditorialAgent {
   id         String   @id @default(dbgenerated("uuidv7()"))
@@ -2725,6 +2727,7 @@ model EditorialAgent {
 
   subAgents EditorialSubAgent[]
   rules     EditorialAgentRule[]
+  houseRuleRuns EditorialHouseRuleRun[]
 
   @@map("ai.editorial_agents")
 }
@@ -2741,6 +2744,14 @@ model EditorialAgentRule {
 
   text   String
   active Boolean @default(true)
+
+  /// Found in the published articles and not decided on yet; never sent.
+  proposed       Boolean  @default(false)
+  /// The evidence of a rule that was found: in how many of the articles that
+  /// were read, and how it looks there.
+  seenInArticles Int?
+  readArticles   Int?
+  examples       String[] @default([])
 
   /// The finding the rule came from, as it was then.
   sourceSubAgentName String?
@@ -2779,9 +2790,6 @@ model EditorialSubAgent {
   prompt      String
   active      Boolean @default(true)
   position    Int     @default(0)
-  /// Sends earlier publications of the authors (or the medium) along, for
-  /// comparisons of style.
-  usePreviousPublications Boolean @default(false)
 
   runs EditorialSubAgentRun[]
 
@@ -2790,10 +2798,93 @@ model EditorialSubAgent {
   @@map("ai.editorial_sub_agents")
 }
 
+enum EditorialHouseRuleRunStatus {
+  RUNNING   @map("running")
+  COMPLETED @map("completed")
+  FAILED    @map("failed")
+  STOPPED   @map("stopped")
+}
+
+/// One pass over the published articles that looks for the rules the medium
+/// follows without having written them down. What was read is kept per batch, so
+/// a pass that broke off goes on where it was.
+model EditorialHouseRuleRun {
+  id         String   @id @default(dbgenerated("uuidv7()"))
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  /// Moves with every batch; a running pass that stands still was interrupted.
+  modifiedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  agentId String
+  agent   EditorialAgent @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  status     EditorialHouseRuleRunStatus @default(RUNNING)
+  finishedAt DateTime?                   @db.Timestamptz(3)
+  error      String?
+  /// The model that answered.
+  model      String?
+  /// Counts the starts, so an earlier one knows that it has been replaced.
+  attempt    Int                         @default(1)
+
+  articleCount      Int
+  processedArticles Int @default(0)
+  /// Articles of batches the model gave no usable answer for.
+  skippedArticles   Int @default(0)
+
+  startedByUserId     String?
+  startedBy           User?     @relation("EditorialHouseRuleRunStartedBy", fields: [startedByUserId], references: [id], onDelete: SetNull)
+  /// Set when an API key started it, on behalf of that user.
+  startedByApiTokenId String?
+  startedByApiToken   ApiToken? @relation("EditorialHouseRuleRunStartedByApiToken", fields: [startedByApiTokenId], references: [id], onDelete: SetNull)
+
+  batches EditorialHouseRuleBatch[]
+
+  @@index([agentId, createdAt(sort: Desc)])
+  @@map("ai.editorial_house_rule_runs")
+}
+
+/// Articles that are read with one request.
+model EditorialHouseRuleBatch {
+  id String @id @default(dbgenerated("uuidv7()"))
+
+  runId String
+  run   EditorialHouseRuleRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  position     Int
+  articleIds   String[]
+  /// Empty = not read yet.
+  readAt       DateTime? @db.Timestamptz(3)
+  /// How many of the articles were still published and had a text.
+  readArticles Int       @default(0)
+
+  observations EditorialHouseRuleObservation[]
+
+  @@index([runId, position])
+  @@map("ai.editorial_house_rule_batches")
+}
+
+/// A habit the model noticed in the articles of one batch.
+model EditorialHouseRuleObservation {
+  id String @id @default(dbgenerated("uuidv7()"))
+
+  batchId String
+  batch   EditorialHouseRuleBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+
+  position   Int
+  text       String
+  /// Copied word for word from one of the articles.
+  example    String?
+  articleIds String[]
+
+  @@index([batchId, position])
+  @@map("ai.editorial_house_rule_observations")
+}
+
 enum EditorialAgentRunStatus {
   RUNNING   @map("running")
   COMPLETED @map("completed")
   FAILED    @map("failed")
+  /// Somebody stopped it; what had been found until then is kept.
+  STOPPED   @map("stopped")
 }
 
 /// One review of an article revision, started from the editor.

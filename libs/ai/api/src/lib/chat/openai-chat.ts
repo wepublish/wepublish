@@ -94,7 +94,8 @@ export async function completeWithOpenAi(
         ...(request.jsonSchema && !isWeAssist ?
           { response_format: { type: 'json_object' } }
         : {}),
-      }
+      },
+      request.signal
     )
   );
 

@@ -12,6 +12,7 @@ import {
   Typography,
 } from '@mui/material';
 import {
+  type EditorialAgentProviderFragment,
   type EditorialAgentRuleFragment,
   type EditorialSubAgentFragment,
   DeleteEditorialSubAgentDocument,
@@ -55,11 +56,18 @@ import {
   editorialAgentRuleRoutes,
 } from './editorial-agent.view';
 import { EditorialSubAgentDrawer } from './editorial-sub-agent-drawer';
+import { HouseRuleProposals } from './house-rule-proposals';
+import { HouseRulesHint } from './house-rules-hint';
+import { HouseRulesPanel } from './house-rules-panel';
+import { HouseRulesSettingsDrawer } from './house-rules-settings-drawer';
+import { answeringProvider } from './provider';
+import { RuleListWrapper } from './rule-list-parts';
 
 const writePermissions = [CanUpdateEditorialAgent.id];
 
 const noSubAgents: EditorialSubAgentFragment[] = [];
 const noRules: EditorialAgentRuleFragment[] = [];
+const noProviders: EditorialAgentProviderFragment[] = [];
 
 type AgentTab = 'subAgents' | 'rules';
 
@@ -97,6 +105,7 @@ function EditorialAgentList() {
       awaitRefetchQueries: true,
       onError: onErrorToast,
       onCompleted: () => {
+        setDeleteDialogOpen(false);
         enqueueSnackbar(t('toast.deletedSuccess'), {
           variant: 'success',
           autoHideDuration: 3000,
@@ -106,15 +115,13 @@ function EditorialAgentList() {
   );
 
   const subAgents = data?.editorialAgent.subAgents ?? noSubAgents;
-  const rules = data?.editorialAgent.rules ?? noRules;
+  const allRules = data?.editorialAgent.rules ?? noRules;
+  const rules = allRules.filter(({ proposed }) => !proposed);
+  const proposals = allRules.filter(({ proposed }) => proposed);
   const providers = providerData?.editorialAgentProviders;
-  const chosenProvider = providers?.find(
-    ({ id }) => id === data?.editorialAgent.providerId
-  );
   const canAnswer =
-    chosenProvider ?
-      chosenProvider.configured
-    : (providers?.some(({ configured }) => configured) ?? true);
+    !providers ||
+    !!answeringProvider(providers, data?.editorialAgent.providerId);
 
   const toggle = ({
     __typename,
@@ -123,7 +130,6 @@ function EditorialAgentList() {
     description,
     prompt,
     active,
-    usePreviousPublications,
     ...rest
   }: EditorialSubAgentFragment) =>
     updateSubAgent({
@@ -133,7 +139,6 @@ function EditorialAgentList() {
         description: description ?? null,
         prompt,
         active: !active,
-        usePreviousPublications,
       },
       optimisticResponse: {
         __typename: 'Mutation',
@@ -144,7 +149,6 @@ function EditorialAgentList() {
           description,
           prompt,
           active: !active,
-          usePreviousPublications,
           ...rest,
         },
       },
@@ -239,17 +243,28 @@ function EditorialAgentList() {
         />
       </Tabs>
 
+      {tab === 'subAgents' && canUpdate && canAnswer && data && (
+        <HouseRulesHint proposalCount={proposals.length} />
+      )}
+
       {tab === 'rules' ?
-        <div
-          {...panelProps}
-          style={{ display: 'contents' }}
-        >
+        <RuleListWrapper {...panelProps}>
+          <HouseRulesPanel
+            canUpdate={canUpdate}
+            providers={providers ?? noProviders}
+          />
+
+          <HouseRuleProposals
+            proposals={proposals}
+            canUpdate={canUpdate}
+          />
+
           <EditorialAgentRuleList
             rules={rules}
             loading={loading}
             canUpdate={canUpdate}
           />
-        </div>
+        </RuleListWrapper>
       : <TableWrapper {...panelProps}>
           <DataTable
             storageKey="editorialSubAgents"
@@ -263,7 +278,7 @@ function EditorialAgentList() {
                 width: 260,
                 align: 'left',
                 render: rowData => (
-                  <Link to={`/editorial-agent/edit/${rowData.id}`}>
+                  <Link to={`/editorial-assistant/edit/${rowData.id}`}>
                     {rowData.name}
                   </Link>
                 ),
@@ -360,15 +375,10 @@ function EditorialAgentList() {
             variant="contained"
             color="error"
             disabled={isDeleting}
-            onClick={async () => {
-              if (!subAgentToDelete) {
-                return;
+            onClick={() => {
+              if (subAgentToDelete) {
+                void deleteSubAgent({ variables: { id: subAgentToDelete.id } });
               }
-
-              await deleteSubAgent({
-                variables: { id: subAgentToDelete.id },
-              });
-              setDeleteDialogOpen(false);
             }}
           >
             {t('delete')}
@@ -379,6 +389,7 @@ function EditorialAgentList() {
       <EditorialSubAgentDrawer />
       <EditorialAgentRuleDrawer />
       <EditorialAgentSettingsDrawer />
+      <HouseRulesSettingsDrawer />
     </>
   );
 }

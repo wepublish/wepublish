@@ -11,6 +11,8 @@ export type AiChatRequest = {
   system: string;
   user: string;
   jsonSchema?: Record<string, unknown>;
+  /** Ends the request when the answer is no longer wanted. */
+  signal?: AbortSignal;
 };
 
 export const CHAT_PROVIDER_TYPES: readonly AIProviderType[] = [

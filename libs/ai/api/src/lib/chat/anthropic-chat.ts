@@ -99,6 +99,7 @@ export async function completeWithAnthropic(
     : {}),
   };
 
+  const options = { signal: request.signal };
   const useFallback =
     !config.url && MODELS_WITH_SERVER_SIDE_FALLBACK.includes(config.model);
 
@@ -106,9 +107,12 @@ export async function completeWithAnthropic(
     const message =
       useFallback ?
         await client.beta.messages
-          .stream({ ...params, betas: [FALLBACK_BETA], fallbacks: 'default' })
+          .stream(
+            { ...params, betas: [FALLBACK_BETA], fallbacks: 'default' },
+            options
+          )
           .finalMessage()
-      : await client.messages.stream(params).finalMessage();
+      : await client.messages.stream(params, options).finalMessage();
 
     if (message.stop_reason === 'refusal') {
       const category = message.stop_details?.category;

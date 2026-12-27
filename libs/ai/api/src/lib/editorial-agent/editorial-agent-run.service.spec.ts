@@ -7,10 +7,12 @@ import {
 } from '@prisma/client';
 import { Mock } from 'vitest';
 
+import type { AiChatRequest } from '../chat/ai-chat.model';
 import { AiChatService } from '../chat/ai-chat.service';
 import { EditorialAgentService } from './editorial-agent.service';
 import {
   EditorialAgentRunService,
+  MAX_ARTICLES_AT_ONCE,
   MAX_CHANGE_TEXT_LENGTH,
   RUN_INTERRUPTED,
   STALE_RUN_AFTER_MS,
@@ -28,15 +30,14 @@ const subAgent = (overrides: Record<string, unknown> = {}) => ({
   prompt: 'Prüfe die Rechtschreibung.',
   active: true,
   position: 0,
-  usePreviousPublications: false,
   ...overrides,
 });
 
 const agent = (subAgents = [subAgent()]) => ({
   id: 'agent-1',
   key: 'default',
-  name: 'Redigier-Agent',
-  prompt: 'Du bist der Redigier-Agent.',
+  name: 'Redigier-Assistent',
+  prompt: 'Du bist der Redigier-Assistent.',
   providerId: 'claude',
   subAgents,
   rules: [],
@@ -115,12 +116,12 @@ describe('EditorialAgentRunService', () => {
   let prismaMock: {
     $transaction: Mock;
     article: { findUnique: Mock };
-    articleRevisionPublished: { findMany: Mock };
+    articleRevision: { findFirst: Mock };
     editorialAgentRun: {
       findFirst: Mock;
+      findMany: Mock;
       findUnique: Mock;
       create: Mock;
-      update: Mock;
       updateMany: Mock;
     };
     editorialSubAgentRun: { findMany: Mock; update: Mock; updateMany: Mock };
@@ -141,12 +142,12 @@ describe('EditorialAgentRunService', () => {
         Promise.all(operations)
       ),
       article: { findUnique: vi.fn().mockResolvedValue(article()) },
-      articleRevisionPublished: { findMany: vi.fn().mockResolvedValue([]) },
+      articleRevision: { findFirst: vi.fn().mockResolvedValue(null) },
       editorialAgentRun: {
         findFirst: vi.fn().mockResolvedValue(null),
-        findUnique: vi.fn().mockResolvedValue(null),
+        findMany: vi.fn().mockResolvedValue([]),
+        findUnique: vi.fn().mockResolvedValue(run()),
         create: vi.fn().mockResolvedValue(run()),
-        update: vi.fn().mockResolvedValue({}),
         updateMany: vi.fn().mockResolvedValue({ count: 0 }),
       },
       editorialSubAgentRun: {
@@ -219,7 +220,6 @@ describe('EditorialAgentRunService', () => {
         expect.objectContaining({
           articleId: 'article-1',
           providerId: 'claude',
-          authorIds: ['author-1'],
           blockIndexes: [1],
           reviewText: [
             'Titel: Der Wolf ist zurück',
@@ -249,7 +249,7 @@ describe('EditorialAgentRunService', () => {
         run(),
         expect.objectContaining({
           agent: {
-            prompt: 'Du bist der Redigier-Agent.',
+            prompt: 'Du bist der Redigier-Assistent.',
             rules: ['Regel A', 'Regel C'],
           },
         })
@@ -405,7 +405,7 @@ describe('EditorialAgentRunService', () => {
       agents.getAgent.mockResolvedValue(agent([subAgent({ active: false })]));
 
       await expect(service.start('article-1', actor)).rejects.toThrow(
-        'No sub-agent of the editorial agent is active.'
+        'No assistant is switched on for reviews.'
       );
     });
 
@@ -426,8 +426,8 @@ describe('EditorialAgentRunService', () => {
       await service.start('article-1', actor);
       await vi.runAllTimersAsync();
 
-      expect(prismaMock.editorialAgentRun.update).toHaveBeenCalledWith({
-        where: { id: 'run-1' },
+      expect(prismaMock.editorialAgentRun.updateMany).toHaveBeenCalledWith({
+        where: { id: 'run-1', status: EditorialAgentRunStatus.RUNNING },
         data: { status: EditorialAgentRunStatus.FAILED, finishedAt: NOW },
       });
     });
@@ -437,11 +437,10 @@ describe('EditorialAgentRunService', () => {
     const job = (overrides: Record<string, unknown> = {}) => ({
       articleId: 'article-1',
       providerId: 'claude',
-      agent: { prompt: 'Du bist der Redigier-Agent.' },
+      agent: { prompt: 'Du bist der Redigier-Assistent.' },
       subAgents: [subAgent()],
       reviewText: 'Der Text',
       blockIndexes: [1],
-      authorIds: ['author-1'],
       ...overrides,
     });
 
@@ -472,15 +471,19 @@ describe('EditorialAgentRunService', () => {
       expect(chat.complete).toHaveBeenCalledTimes(2);
       expect(chat.complete).toHaveBeenNthCalledWith(1, 'claude', {
         system: [
-          'Du bist der Redigier-Agent.',
+          'Du bist der Redigier-Assistent.',
           '## Deine Perspektive: Rechtschreibung\n\nPrüfe die Rechtschreibung.',
           SUB_AGENT_ANSWER_INSTRUCTIONS,
         ].join('\n\n'),
         user: '<text>\nDer Text\n</text>',
         jsonSchema: expect.objectContaining({ type: 'object' }),
+        signal: expect.any(AbortSignal),
       });
       expect(prismaMock.editorialSubAgentRun.update).toHaveBeenCalledWith({
-        where: { id: 'sub-run-spelling' },
+        where: {
+          id: 'sub-run-spelling',
+          status: EditorialAgentRunStatus.RUNNING,
+        },
         data: {
           status: EditorialAgentRunStatus.COMPLETED,
           finishedAt: NOW,
@@ -514,8 +517,8 @@ describe('EditorialAgentRunService', () => {
           },
         },
       });
-      expect(prismaMock.editorialAgentRun.update).toHaveBeenCalledWith({
-        where: { id: 'run-1' },
+      expect(prismaMock.editorialAgentRun.updateMany).toHaveBeenCalledWith({
+        where: { id: 'run-1', status: EditorialAgentRunStatus.RUNNING },
         data: {
           status: EditorialAgentRunStatus.COMPLETED,
           finishedAt: NOW,
@@ -581,8 +584,8 @@ describe('EditorialAgentRunService', () => {
           [{ where: { id: 'typo' }, data: { relevance: 35 } }],
           [{ where: { id: 'source' }, data: { relevance: 95 } }],
         ]);
-        expect(prismaMock.editorialAgentRun.update).toHaveBeenCalledWith({
-          where: { id: 'run-1' },
+        expect(prismaMock.editorialAgentRun.updateMany).toHaveBeenCalledWith({
+          where: { id: 'run-1', status: EditorialAgentRunStatus.RUNNING },
           data: {
             status: EditorialAgentRunStatus.COMPLETED,
             finishedAt: NOW,
@@ -599,8 +602,8 @@ describe('EditorialAgentRunService', () => {
         await service.execute(run(), job());
 
         expect(prismaMock.editorialAgentFinding.update).not.toHaveBeenCalled();
-        expect(prismaMock.editorialAgentRun.update).toHaveBeenCalledWith({
-          where: { id: 'run-1' },
+        expect(prismaMock.editorialAgentRun.updateMany).toHaveBeenCalledWith({
+          where: { id: 'run-1', status: EditorialAgentRunStatus.RUNNING },
           data: {
             status: EditorialAgentRunStatus.COMPLETED,
             finishedAt: NOW,
@@ -624,7 +627,7 @@ describe('EditorialAgentRunService', () => {
         run(),
         job({
           agent: {
-            prompt: 'Du bist der Redigier-Agent.',
+            prompt: 'Du bist der Redigier-Assistent.',
             rules: ['«Bund/BZ» nicht beanstanden.'],
           },
         })
@@ -663,8 +666,11 @@ describe('EditorialAgentRunService', () => {
         })
       );
 
-      expect(prismaMock.editorialSubAgentRun.update).toHaveBeenCalledWith({
-        where: { id: 'sub-run-spelling' },
+      expect(prismaMock.editorialSubAgentRun.updateMany).toHaveBeenCalledWith({
+        where: {
+          id: 'sub-run-spelling',
+          status: EditorialAgentRunStatus.RUNNING,
+        },
         data: {
           status: EditorialAgentRunStatus.FAILED,
           finishedAt: NOW,
@@ -673,14 +679,17 @@ describe('EditorialAgentRunService', () => {
       });
       expect(prismaMock.editorialSubAgentRun.update).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: 'sub-run-facts' },
+          where: {
+            id: 'sub-run-facts',
+            status: EditorialAgentRunStatus.RUNNING,
+          },
           data: expect.objectContaining({
             status: EditorialAgentRunStatus.COMPLETED,
           }),
         })
       );
-      expect(prismaMock.editorialAgentRun.update).toHaveBeenCalledWith({
-        where: { id: 'run-1' },
+      expect(prismaMock.editorialAgentRun.updateMany).toHaveBeenCalledWith({
+        where: { id: 'run-1', status: EditorialAgentRunStatus.RUNNING },
         data: {
           status: EditorialAgentRunStatus.COMPLETED,
           finishedAt: NOW,
@@ -694,16 +703,19 @@ describe('EditorialAgentRunService', () => {
 
       await service.execute(run(), job());
 
-      expect(prismaMock.editorialSubAgentRun.update).toHaveBeenCalledWith({
-        where: { id: 'sub-run-spelling' },
+      expect(prismaMock.editorialSubAgentRun.updateMany).toHaveBeenCalledWith({
+        where: {
+          id: 'sub-run-spelling',
+          status: EditorialAgentRunStatus.RUNNING,
+        },
         data: {
           status: EditorialAgentRunStatus.FAILED,
           finishedAt: NOW,
           error: 'The model did not answer with the expected JSON.',
         },
       });
-      expect(prismaMock.editorialAgentRun.update).toHaveBeenCalledWith({
-        where: { id: 'run-1' },
+      expect(prismaMock.editorialAgentRun.updateMany).toHaveBeenCalledWith({
+        where: { id: 'run-1', status: EditorialAgentRunStatus.RUNNING },
         data: {
           status: EditorialAgentRunStatus.FAILED,
           finishedAt: NOW,
@@ -716,7 +728,7 @@ describe('EditorialAgentRunService', () => {
       await service.execute(run(), job({ subAgents: [] }));
 
       expect(chat.complete).not.toHaveBeenCalled();
-      expect(prismaMock.editorialSubAgentRun.update).toHaveBeenCalledWith(
+      expect(prismaMock.editorialSubAgentRun.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({
             status: EditorialAgentRunStatus.FAILED,
@@ -724,99 +736,96 @@ describe('EditorialAgentRunService', () => {
         })
       );
     });
+  });
 
-    describe('previous publications', () => {
-      const styleJob = () =>
-        job({
-          subAgents: [subAgent({ usePreviousPublications: true })],
-        });
-      const published = {
-        articleRevision: revision({
-          id: 'revision-old',
-          title: 'Der Luchs',
-          publishedAt: new Date('2026-03-04T10:00:00Z'),
-        }),
-      };
-
-      it('are not loaded for a sub-agent that does not compare', async () => {
-        await service.execute(run(), job());
-
-        expect(
-          prismaMock.articleRevisionPublished.findMany
-        ).not.toHaveBeenCalled();
+  describe('stop', () => {
+    const job = {
+      articleId: 'article-1',
+      providerId: 'claude',
+      agent: { prompt: 'Du bist der Redigier-Assistent.', rules: [] },
+      subAgents: [subAgent()],
+      reviewText: 'Der Text',
+      blockIndexes: [1],
+    };
+    const stopped = { ...run(), status: EditorialAgentRunStatus.STOPPED };
+    const untilAborted = (_provider: string, { signal }: AiChatRequest) =>
+      new Promise((_resolve, reject) => {
+        signal?.addEventListener('abort', () => reject(signal.reason));
       });
 
-      it('come from the same authors and leave out the article itself', async () => {
-        prismaMock.articleRevisionPublished.findMany.mockResolvedValue([
-          published,
-        ]);
+    beforeEach(() => {
+      prismaMock.editorialAgentRun.findUnique.mockResolvedValue(stopped);
+    });
 
-        await service.execute(run(), styleJob());
+    it('stops what is still running and leaves finished assistants alone', async () => {
+      await expect(service.stop('run-1')).resolves.toBe(stopped);
 
-        expect(
-          prismaMock.articleRevisionPublished.findMany
-        ).toHaveBeenCalledTimes(1);
-        expect(
-          prismaMock.articleRevisionPublished.findMany
-        ).toHaveBeenCalledWith({
-          where: {
-            articleId: { not: 'article-1' },
-            articleRevision: {
-              authors: { some: { authorId: { in: ['author-1'] } } },
-            },
-          },
-          orderBy: { articleRevision: { publishedAt: 'desc' } },
-          take: 3,
-          include: { articleRevision: true },
-        });
-        expect(chat.complete.mock.calls[0][1].user).toBe(
-          [
-            '<text>\nDer Text\n</text>',
-            [
-              '<referenz>',
-              'Frühere Publikationen derselben Autor:innen, nur zum Vergleich von Stil und Tonalität:',
-              '',
-              '--- «Der Luchs» (4.3.2026) ---',
-              'Der Luchs',
-              '',
-              'Im Calancatal wurde ein Rudel gesichtet.',
-              '',
-              'Der Wolf ist zurük.',
-              '</referenz>',
-            ].join('\n'),
-          ].join('\n\n')
-        );
+      const data = { status: EditorialAgentRunStatus.STOPPED, finishedAt: NOW };
+
+      expect(prismaMock.editorialAgentRun.updateMany).toHaveBeenCalledWith({
+        where: { id: 'run-1', status: EditorialAgentRunStatus.RUNNING },
+        data,
       });
+      expect(prismaMock.editorialSubAgentRun.updateMany).toHaveBeenCalledWith({
+        where: { runId: 'run-1', status: EditorialAgentRunStatus.RUNNING },
+        data,
+      });
+    });
 
-      it('fall back to the newest texts of the medium', async () => {
-        prismaMock.articleRevisionPublished.findMany
-          .mockResolvedValueOnce([])
-          .mockResolvedValueOnce([published]);
+    it('ends the open requests to the AI and asks nothing more', async () => {
+      chat.complete.mockImplementation(untilAborted);
 
-        await service.execute(run(), styleJob());
+      const review = service.execute(run(), job);
+      await service.stop('run-1');
+      await review;
 
-        expect(
-          prismaMock.articleRevisionPublished.findMany
-        ).toHaveBeenLastCalledWith(
+      expect(chat.complete).toHaveBeenCalledTimes(1);
+      expect(chat.complete.mock.calls[0][1].signal.aborted).toBe(true);
+    });
+
+    it('does not call an assistant that was stopped a failure', async () => {
+      chat.complete.mockImplementation(untilAborted);
+
+      const review = service.execute(run(), job);
+      await service.stop('run-1');
+      await review;
+
+      for (const { updateMany } of [
+        prismaMock.editorialAgentRun,
+        prismaMock.editorialSubAgentRun,
+      ]) {
+        expect(updateMany).not.toHaveBeenCalledWith(
           expect.objectContaining({
-            where: { articleId: { not: 'article-1' } },
+            data: expect.objectContaining({
+              status: EditorialAgentRunStatus.FAILED,
+            }),
           })
         );
-        expect(chat.complete.mock.calls[0][1].user).toContain(
-          'Frühere Publikationen des Mediums'
-        );
-      });
+      }
+    });
 
-      it('are asked for by the medium right away when the article has no author', async () => {
-        await service.execute(run(), { ...styleJob(), authorIds: [] });
+    it('writes no closing feedback when another server was told to stop', async () => {
+      await service.execute(run(), job);
 
-        expect(
-          prismaMock.articleRevisionPublished.findMany
-        ).toHaveBeenCalledTimes(1);
-        expect(chat.complete.mock.calls[0][1].user).toBe(
-          '<text>\nDer Text\n</text>'
-        );
-      });
+      expect(chat.complete).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves other reviews running', async () => {
+      chat.complete.mockImplementation(untilAborted);
+
+      const review = service.execute(run(), job);
+      await service.stop('run-2');
+
+      expect(chat.complete.mock.calls[0][1].signal.aborted).toBe(false);
+
+      await service.stop('run-1');
+      await review;
+    });
+
+    it('refuses a review it cannot find', async () => {
+      prismaMock.editorialAgentRun.findUnique.mockResolvedValue(null);
+
+      await expect(service.stop('nope')).rejects.toThrow(NotFoundException);
     });
   });
 
@@ -841,6 +850,36 @@ describe('EditorialAgentRunService', () => {
         orderBy: { createdAt: 'desc' },
         include: withResults,
       });
+    });
+
+    it('finds the latest run of each of many articles at once', async () => {
+      prismaMock.editorialAgentRun.findMany
+        .mockResolvedValueOnce([{ id: 'run-1' }])
+        .mockResolvedValueOnce([run()]);
+
+      await expect(
+        service.latestRuns(['article-1', 'article-2'])
+      ).resolves.toEqual([run()]);
+      expect(prismaMock.editorialAgentRun.findMany.mock.calls).toEqual([
+        [
+          {
+            where: { articleId: { in: ['article-1', 'article-2'] } },
+            distinct: ['articleId'],
+            orderBy: [{ articleId: 'asc' }, { createdAt: 'desc' }],
+            select: { id: true },
+          },
+        ],
+        [{ where: { id: { in: ['run-1'] } }, include: withResults }],
+      ]);
+      expect(prismaMock.editorialAgentRun.updateMany).toHaveBeenCalled();
+    });
+
+    it('refuses more articles than a list shows', async () => {
+      await expect(
+        service.latestRuns(
+          Array.from({ length: MAX_ARTICLES_AT_ONCE + 1 }, (_, id) => `${id}`)
+        )
+      ).rejects.toThrow(BadRequestException);
     });
   });
 
@@ -877,6 +916,122 @@ describe('EditorialAgentRunService', () => {
         NotFoundException
       );
       expect(prismaMock.editorialAgentFinding.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('placement', () => {
+    const reviewed = revision();
+    const typo = { id: 'finding-1', quote: 'Wolf ist zurük' };
+    const later = (overrides: Record<string, unknown> = {}) =>
+      prismaMock.articleRevision.findFirst.mockResolvedValue(
+        revision({ id: 'revision-2', ...overrides })
+      );
+
+    beforeEach(() => {
+      prismaMock.editorialAgentRun.findUnique.mockResolvedValue({
+        ...run([subAgentRun({ findings: [typo] })]),
+        articleRevision: reviewed,
+      });
+    });
+
+    it('says where the reviewed blocks are in another version of the article', async () => {
+      later({ blocks: [...reviewed.blocks].reverse() });
+
+      await expect(service.placement('run-1', 'revision-2')).resolves.toEqual({
+        runId: 'run-1',
+        positions: [1, 0],
+        changedFindingIds: [],
+        newTextShare: 0,
+      });
+      expect(prismaMock.articleRevision.findFirst).toHaveBeenCalledWith({
+        where: { id: 'revision-2', articleId: 'article-1' },
+      });
+    });
+
+    it('names the findings whose passage was changed and how much is new', async () => {
+      later({ blocks: [reviewed.blocks[0]] });
+
+      await expect(
+        service.placement('run-1', 'revision-2')
+      ).resolves.toMatchObject({
+        positions: [0, null],
+        changedFindingIds: ['finding-1'],
+        newTextShare: 0,
+      });
+    });
+
+    it('places nothing when the reviewed version is gone', async () => {
+      prismaMock.editorialAgentRun.findUnique.mockResolvedValue({
+        ...run(),
+        articleRevision: null,
+      });
+      later();
+
+      await expect(service.placement('run-1', 'revision-2')).resolves.toEqual({
+        runId: 'run-1',
+        positions: [],
+        changedFindingIds: [],
+        newTextShare: 100,
+      });
+    });
+
+    it('refuses an unknown review and a version of another article', async () => {
+      await expect(service.placement('run-1', 'other')).rejects.toThrow(
+        NotFoundException
+      );
+
+      prismaMock.editorialAgentRun.findUnique.mockResolvedValue(null);
+
+      await expect(service.placement('nope', 'revision-2')).rejects.toThrow(
+        NotFoundException
+      );
+    });
+  });
+
+  describe('draftRule', () => {
+    const finding = {
+      id: 'finding-1',
+      message: '«Bund/BZ» setzt Vorwissen voraus.',
+      quote: 'Bund/BZ',
+      suggestion: null,
+      subAgentRun: { name: 'Verständlichkeit' },
+    };
+
+    beforeEach(() => {
+      agents.getAgent.mockResolvedValue({
+        ...agent(),
+        rules: [
+          { text: 'Gilt', active: true },
+          { text: 'Aus', active: false },
+        ],
+      });
+      prismaMock.editorialAgentFinding.findUnique.mockResolvedValue(finding);
+      chat.complete.mockResolvedValue({
+        text: '{"rule":"«Bund» und «BZ» müssen nicht erklärt werden."}',
+        model: 'claude-opus-5-5',
+      });
+    });
+
+    it('lets the AI put a finding into a rule and stores nothing', async () => {
+      await expect(service.draftRule('finding-1')).resolves.toBe(
+        '«Bund» und «BZ» müssen nicht erklärt werden.'
+      );
+
+      const [providerId, request] = chat.complete.mock.calls[0];
+      expect(providerId).toBe('claude');
+      expect(request.user).toContain('Assistant: Verständlichkeit');
+      expect(request.user).toContain('- Gilt\n');
+      expect(request.user).not.toContain('Aus');
+      expect(prismaMock.editorialAgentFinding.update).not.toHaveBeenCalled();
+    });
+
+    it('does not ask the AI about a finding that is gone', async () => {
+      prismaMock.editorialAgentFinding.findUnique.mockResolvedValue(null);
+
+      await expect(service.draftRule('gone')).rejects.toThrow(
+        NotFoundException
+      );
+      expect(chat.complete).not.toHaveBeenCalled();
     });
   });
 

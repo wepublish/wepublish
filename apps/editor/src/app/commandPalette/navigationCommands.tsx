@@ -311,7 +311,7 @@ export const NAVIGATION_COMMANDS: CommandDefinition[] = [
     sectionKey: 'navbar.articles',
     icon: <MdRateReview />,
     permissions: [CanGetEditorialAgent.id, CanUpdateEditorialAgent.id],
-    perform: ({ navigate }) => navigate('/editorial-agent'),
+    perform: ({ navigate }) => navigate('/editorial-assistant'),
   },
   {
     id: 'editorialAgentSettings',
@@ -319,7 +319,7 @@ export const NAVIGATION_COMMANDS: CommandDefinition[] = [
     sectionKey: 'navbar.articles',
     icon: <MdRateReview />,
     permissions: [CanGetEditorialAgent.id, CanUpdateEditorialAgent.id],
-    perform: ({ navigate }) => navigate('/editorial-agent/settings'),
+    perform: ({ navigate }) => navigate('/editorial-assistant/settings'),
   },
   {
     id: 'editorialAgentRules',
@@ -327,7 +327,15 @@ export const NAVIGATION_COMMANDS: CommandDefinition[] = [
     sectionKey: 'navbar.articles',
     icon: <MdRateReview />,
     permissions: [CanGetEditorialAgent.id, CanUpdateEditorialAgent.id],
-    perform: ({ navigate }) => navigate('/editorial-agent/rules'),
+    perform: ({ navigate }) => navigate('/editorial-assistant/rules'),
+  },
+  {
+    id: 'editorialHouseRules',
+    titleKey: 'commandPalette.pages.editorialHouseRules',
+    sectionKey: 'navbar.articles',
+    icon: <MdRateReview />,
+    permissions: [CanGetEditorialAgent.id, CanUpdateEditorialAgent.id],
+    perform: ({ navigate }) => navigate('/editorial-assistant/rules/settings'),
   },
   {
     favourite: true,

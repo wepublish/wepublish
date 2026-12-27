@@ -5,20 +5,23 @@ import {
   editorialAgentRuleSchema,
   editorialAgentSchema,
   editorialSubAgentSchema,
+  houseRulesSchema,
 } from './editorial-agent.schema';
 import { RestoreDefaultPrompt } from './restore-default-prompt';
+import { RuleDraftSection, RuleFindingSection } from './rule-from-finding';
 
 export const editorialAgentRoutes = {
-  list: '/editorial-agent',
-  create: '/editorial-agent/create',
-  edit: '/editorial-agent/edit/:id',
-  settings: '/editorial-agent/settings',
+  list: '/editorial-assistant',
+  create: '/editorial-assistant/create',
+  edit: '/editorial-assistant/edit/:id',
+  settings: '/editorial-assistant/settings',
 } as const;
 
 export const editorialAgentRuleRoutes = {
-  list: '/editorial-agent/rules',
-  create: '/editorial-agent/rules/create',
-  edit: '/editorial-agent/rules/edit/:id',
+  list: '/editorial-assistant/rules',
+  create: '/editorial-assistant/rules/create',
+  edit: '/editorial-assistant/rules/edit/:id',
+  settings: '/editorial-assistant/rules/settings',
 } as const;
 
 export const editorialAgentView = formView(editorialAgentSchema, {
@@ -39,7 +42,7 @@ export const editorialAgentView = formView(editorialAgentSchema, {
 export const editorialSubAgentView = formView(editorialSubAgentSchema, {
   paths: {
     list: editorialAgentRoutes.list,
-    edit: id => `/editorial-agent/edit/${id}`,
+    edit: id => `/editorial-assistant/edit/${id}`,
   },
   sections: [
     { fields: ['name', 'description'] },
@@ -51,7 +54,22 @@ export const editorialSubAgentView = formView(editorialSubAgentSchema, {
     },
     {
       title: 'editorialAgent.subAgent.behaviour',
-      fields: [{ group: ['active', 'usePreviousPublications'] }],
+      fields: ['active'],
+    },
+  ],
+  fields: {
+    prompt: { props: { minRows: 10, maxRows: 28 } },
+  },
+});
+
+export const houseRulesView = formView(houseRulesSchema, {
+  sections: [
+    { fields: ['provider'] },
+    {
+      title: 'editorialAgent.houseRules.promptSection',
+      description: 'editorialAgent.houseRules.promptSectionInfo',
+      fields: ['prompt'],
+      component: RestoreDefaultPrompt,
     },
   ],
   fields: {
@@ -65,7 +83,7 @@ const ruleFields = {
 
 const rulePaths = {
   list: editorialAgentRuleRoutes.list,
-  edit: (id: string) => `/editorial-agent/rules/edit/${id}`,
+  edit: (id: string) => `/editorial-assistant/rules/edit/${id}`,
 };
 
 export const editorialAgentNewRuleView = formView(editorialAgentNewRuleSchema, {
@@ -73,6 +91,18 @@ export const editorialAgentNewRuleView = formView(editorialAgentNewRuleSchema, {
   sections: [{ fields: ['text'] }],
   fields: ruleFields,
 });
+
+export const editorialAgentRuleFromFindingView = formView(
+  editorialAgentNewRuleSchema,
+  {
+    paths: rulePaths,
+    sections: [
+      { component: RuleFindingSection },
+      { fields: ['text'], component: RuleDraftSection },
+    ],
+    fields: ruleFields,
+  }
+);
 
 export const editorialAgentRuleView = formView(editorialAgentRuleSchema, {
   paths: rulePaths,

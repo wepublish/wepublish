@@ -16,10 +16,7 @@ import type { EditorialAgentReview } from './use-editorial-agent-review';
 
 export const FindingFilterWrapper = styled.div`
   display: grid;
-  gap: ${({ theme }) => theme.spacing(1.5)};
-  padding: ${({ theme }) => theme.spacing(1.5, 2)};
-  border-radius: ${({ theme }) => theme.shape.borderRadius}px;
-  background-color: ${({ theme }) => theme.vars.palette.action.hover};
+  gap: ${({ theme }) => theme.spacing(1)};
 `;
 
 export const FindingFilterHeader = styled.div`

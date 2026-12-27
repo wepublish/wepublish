@@ -32,7 +32,7 @@ export class EditorialSubAgent {
 
   @Field(() => String, {
     nullable: true,
-    description: 'Set on the sub-agents that ship with the CMS.',
+    description: 'Set on the specialist assistants that ship with the CMS.',
   })
   key?: string | null;
 
@@ -50,12 +50,6 @@ export class EditorialSubAgent {
 
   @Field(() => Int)
   position!: number;
-
-  @Field({
-    description:
-      'Sends earlier publications of the authors (or the medium) along.',
-  })
-  usePreviousPublications!: boolean;
 }
 
 @ObjectType()
@@ -99,9 +93,30 @@ export class EditorialAgentRule {
   @Field({ description: 'Only rules that are switched on reach the model.' })
   active!: boolean;
 
+  @Field({
+    description:
+      'Found in the published articles and still waiting for a decision.',
+  })
+  proposed!: boolean;
+
+  @Field(() => Int, {
+    nullable: true,
+    description:
+      'In how many of `readArticles` it was seen; empty = a person wrote the rule.',
+  })
+  seenInArticles?: number | null;
+
+  @Field(() => Int, { nullable: true })
+  readArticles?: number | null;
+
+  @Field(() => [String], {
+    description: 'Passages from published articles that show the rule.',
+  })
+  examples!: string[];
+
   @Field(() => String, {
     nullable: true,
-    description: 'The sub-agent whose finding the rule came from.',
+    description: 'The assistant whose finding the rule came from.',
   })
   sourceSubAgentName?: string | null;
 
@@ -145,7 +160,7 @@ export class EditorialAgent {
   @Field()
   name!: string;
 
-  @Field({ description: 'Shared by every sub-agent.' })
+  @Field({ description: 'Shared by every specialist assistant.' })
   prompt!: string;
 
   @Field(() => String, {
@@ -228,9 +243,6 @@ export class CreateEditorialSubAgentInput {
 
   @Field()
   active!: boolean;
-
-  @Field()
-  usePreviousPublications!: boolean;
 }
 
 @ArgsType()
@@ -336,7 +348,7 @@ export class EditorialAgentRun {
   @Field(() => String, {
     nullable: true,
     description:
-      'Feedback to the author on the whole review, in at most four sentences. Written once every sub-agent has answered.',
+      'Feedback to the author on the whole review, in at most four sentences. Written once every specialist assistant has answered.',
   })
   summary?: string | null;
 
@@ -373,4 +385,29 @@ export class EditorialAgentChange {
     description: 'What the author still has to do, if anything.',
   })
   note?: string | null;
+}
+
+@ObjectType({
+  description: 'How a review relates to another version of its article.',
+})
+export class EditorialAgentRunPlacement {
+  @Field()
+  runId!: string;
+
+  @Field(() => [Int], {
+    nullable: 'items',
+    description:
+      'For every block of the reviewed version, its position in the other one; empty = it is gone.',
+  })
+  positions!: (number | null)[];
+
+  @Field(() => [String], {
+    description: 'The findings whose quoted passage is no longer in the text.',
+  })
+  changedFindingIds!: string[];
+
+  @Field(() => Int, {
+    description: 'How much of the text the review has not seen, in percent.',
+  })
+  newTextShare!: number;
 }

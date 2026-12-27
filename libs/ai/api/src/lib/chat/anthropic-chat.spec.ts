@@ -65,7 +65,7 @@ describe('completeWithAnthropic', () => {
     const text = await completeWithAnthropic(config, request, () => client);
 
     expect(text).toBe('{"summary":"ok","findings":[]}');
-    expect(betaStream).toHaveBeenCalledWith({
+    expect(betaStream.mock.calls[0][0]).toEqual({
       model: 'claude-opus-5-5',
       max_tokens: 32000,
       system: 'Du bist ein Korrektor.',
@@ -86,9 +86,7 @@ describe('completeWithAnthropic', () => {
       await completeWithAnthropic({ ...config, model }, request, () => client);
 
       expect(betaStream).not.toHaveBeenCalled();
-      expect(stream).toHaveBeenCalledWith(
-        expect.not.objectContaining({ fallbacks: expect.anything() })
-      );
+      expect(stream.mock.calls[0][0]).not.toHaveProperty('fallbacks');
     }
   );
 
@@ -105,6 +103,28 @@ describe('completeWithAnthropic', () => {
     expect(stream).toHaveBeenCalled();
   });
 
+  it.each(['claude-opus-5-5', 'claude-haiku-5-5'])(
+    'lets the caller give up on a request to %s',
+    async model => {
+      const { client, stream, betaStream } = fakeClient(message());
+      const { signal } = new AbortController();
+
+      await completeWithAnthropic(
+        { ...config, model },
+        { ...request, signal },
+        () => client
+      );
+
+      const [params, options] = [
+        ...stream.mock.calls,
+        ...betaStream.mock.calls,
+      ][0];
+
+      expect(options).toEqual({ signal });
+      expect(params).not.toHaveProperty('signal');
+    }
+  );
+
   it('leaves the output format out without a schema', async () => {
     const { client, betaStream } = fakeClient(message());
 
@@ -114,9 +134,7 @@ describe('completeWithAnthropic', () => {
       () => client
     );
 
-    expect(betaStream).toHaveBeenCalledWith(
-      expect.not.objectContaining({ output_config: expect.anything() })
-    );
+    expect(betaStream.mock.calls[0][0]).not.toHaveProperty('output_config');
   });
 
   it('reports a refusal instead of reading its content', async () => {

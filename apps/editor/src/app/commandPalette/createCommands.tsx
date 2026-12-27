@@ -101,14 +101,14 @@ export const CREATE_COMMANDS: CommandDefinition[] = [
     titleKey: 'commandPalette.create.editorialSubAgent',
     icon: <MdRateReview />,
     permissions: [CanUpdateEditorialAgent.id],
-    perform: ({ navigate }) => navigate('/editorial-agent/create'),
+    perform: ({ navigate }) => navigate('/editorial-assistant/create'),
   },
   {
     id: 'createEditorialAgentRule',
     titleKey: 'commandPalette.create.editorialAgentRule',
     icon: <MdRateReview />,
     permissions: [CanUpdateEditorialAgent.id],
-    perform: ({ navigate }) => navigate('/editorial-agent/rules/create'),
+    perform: ({ navigate }) => navigate('/editorial-assistant/rules/create'),
   },
   {
     id: 'createPage',

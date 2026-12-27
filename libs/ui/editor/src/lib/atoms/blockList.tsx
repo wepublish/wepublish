@@ -50,7 +50,6 @@ import {
 } from '../utility';
 import { useFeatures } from '../featureContext';
 import { AddBlockInput, AddBlockMenuItem } from './addBlockInput';
-import { BlockAnnotationBadge, useBlockAnnotation } from './blockAnnotations';
 import { BlockTimingButton } from './blockTiming';
 import { BlockGroup } from './blockGroups';
 import { IconButtonTooltip } from './iconButtonTooltip';
@@ -152,25 +151,6 @@ export const ListItem = styled.div`
 
   ${({ theme }) => theme.breakpoints.down('lg')} {
     flex-direction: column;
-  }
-
-  &[data-block-annotation]::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: -7px;
-    width: 3px;
-    border-radius: 2px;
-    background-color: ${({ theme }) => theme.vars.palette.info.main};
-  }
-
-  &[data-block-annotation='warning']::before {
-    background-color: ${({ theme }) => theme.vars.palette.warning.main};
-  }
-
-  &[data-block-annotation='error']::before {
-    background-color: ${({ theme }) => theme.vars.palette.error.main};
   }
 `;
 
@@ -624,7 +604,6 @@ function ListItemWrapper({
     [data?.blockStyles, value.type]
   );
 
-  const annotation = useBlockAnnotation(value.key);
   const styleLabelId = useId();
   const blockStyleId = value.value.blockStyle;
   const visibilityLabel = t(
@@ -632,12 +611,7 @@ function ListItemWrapper({
   );
 
   return (
-    <ListItem
-      data-block-key={value.key}
-      data-block-annotation={annotation?.tone}
-    >
-      {annotation && <BlockAnnotationBadge annotation={annotation} />}
-
+    <ListItem data-block-key={value.key}>
       <LeftButtonsWrapper>
         <UpwardButtonWrapper>
           <IconButtonTooltip caption={visibilityLabel}>

@@ -16,6 +16,7 @@ import { describeError } from '@wepublish/utils/api';
 
 import { AiChatService } from '../chat/ai-chat.service';
 import { renderReviewText, toReviewBlocks } from './article-text';
+import { changedQuotes, newTextShare, placeBlocks } from './block-placement';
 import {
   buildChangeRequest,
   type DraftedChange,
@@ -24,7 +25,8 @@ import {
 import { buildClosingRequest, parseClosingAnswer } from './closing';
 import { EditorialAgentService } from './editorial-agent.service';
 import { parseSubAgentAnswer } from './findings';
-import { buildSubAgentRequest, renderReference } from './prompts';
+import { buildSubAgentRequest } from './prompts';
+import { buildRuleDraftRequest, parseRuleDraft } from './rule-draft';
 
 export type EditorialSubAgentRunWithFindings = EditorialSubAgentRun & {
   findings: EditorialAgentFinding[];
@@ -32,6 +34,13 @@ export type EditorialSubAgentRunWithFindings = EditorialSubAgentRun & {
 
 export type EditorialAgentRunWithResults = EditorialAgentRun & {
   subAgentRuns: EditorialSubAgentRunWithFindings[];
+};
+
+export type RunPlacement = {
+  runId: string;
+  positions: (number | null)[];
+  changedFindingIds: string[];
+  newTextShare: number;
 };
 
 export type EditorialAgentRunActor = {
@@ -43,22 +52,18 @@ export type EditorialAgentRunJob = {
   articleId: string;
   providerId: string;
   agent: { prompt: string; rules: string[] };
-  subAgents: Pick<
-    EditorialSubAgent,
-    'id' | 'name' | 'prompt' | 'usePreviousPublications'
-  >[];
+  subAgents: Pick<EditorialSubAgent, 'id' | 'name' | 'prompt'>[];
   reviewText: string;
   blockIndexes: number[];
-  authorIds: string[];
 };
 
 export const STALE_RUN_AFTER_MS = 15 * 60_000;
 export const RUN_INTERRUPTED =
-  'The review was interrupted before this sub-agent answered.';
+  'The review was interrupted before this assistant answered.';
 
+export const MAX_ARTICLES_AT_ONCE = 100;
 export const MAX_CHANGE_TEXT_LENGTH = 200_000;
 
-const REFERENCE_PUBLICATIONS = 3;
 const MAX_ERROR_LENGTH = 1000;
 
 const withResults = {
@@ -89,6 +94,7 @@ const activeRules = (rules: readonly { text: string; active: boolean }[]) =>
 @Injectable()
 export class EditorialAgentRunService {
   private logger = new Logger(EditorialAgentRunService.name);
+  private underWay = new Map<string, AbortController>();
 
   constructor(
     private prisma: PrismaClient,
@@ -143,9 +149,7 @@ export class EditorialAgentRunService {
     const subAgents = agent.subAgents.filter(({ active }) => active);
 
     if (!subAgents.length) {
-      throw new BadRequestException(
-        'No sub-agent of the editorial agent is active.'
-      );
+      throw new BadRequestException('No assistant is switched on for reviews.');
     }
 
     const provider = await this.chat.resolveProvider(agent.providerId);
@@ -183,7 +187,6 @@ export class EditorialAgentRunService {
         blocks,
       }),
       blockIndexes: blocks.map(({ index }) => index),
-      authorIds: revision.authors.map(({ authorId }) => authorId),
     }).catch(error => this.abandon(run.id, error));
 
     return run;
@@ -193,29 +196,74 @@ export class EditorialAgentRunService {
     run: EditorialAgentRunWithResults,
     job: EditorialAgentRunJob
   ): Promise<void> {
-    let reference: Promise<string | null> | undefined;
-    const loadReference = () => (reference ??= this.loadReference(job));
+    const controller = new AbortController();
+    const { signal } = controller;
 
-    const succeeded = await Promise.all(
-      run.subAgentRuns.map(subAgentRun =>
-        this.runSubAgent(subAgentRun, job, loadReference)
-      )
-    );
+    this.underWay.set(run.id, controller);
 
-    const completed = succeeded.some(Boolean);
-    const summary = completed ? await this.closeReview(run.id, job) : null;
+    try {
+      const succeeded = await Promise.all(
+        run.subAgentRuns.map(subAgentRun =>
+          this.runSubAgent(subAgentRun, job, signal)
+        )
+      );
 
-    await this.prisma.editorialAgentRun.update({
-      where: { id: run.id },
-      data: {
-        status:
-          completed ?
-            EditorialAgentRunStatus.COMPLETED
-          : EditorialAgentRunStatus.FAILED,
-        finishedAt: new Date(),
-        summary,
-      },
+      // Another instance of the API may have been told to stop it.
+      if (!(await this.isRunning(run.id))) {
+        return;
+      }
+
+      const completed = succeeded.some(Boolean);
+      const summary =
+        completed ? await this.closeReview(run.id, job, signal) : null;
+
+      await this.prisma.editorialAgentRun.updateMany({
+        where: { id: run.id, status: EditorialAgentRunStatus.RUNNING },
+        data: {
+          status:
+            completed ?
+              EditorialAgentRunStatus.COMPLETED
+            : EditorialAgentRunStatus.FAILED,
+          finishedAt: new Date(),
+          summary,
+        },
+      });
+    } finally {
+      this.underWay.delete(run.id);
+    }
+  }
+
+  /** Ends a review; what the assistants found until then stays. */
+  async stop(id: string): Promise<EditorialAgentRunWithResults> {
+    const data = {
+      status: EditorialAgentRunStatus.STOPPED,
+      finishedAt: new Date(),
+    };
+
+    // Before the requests end, so that ending them is not taken for a failure.
+    await this.prisma.$transaction([
+      this.prisma.editorialAgentRun.updateMany({
+        where: { id, status: EditorialAgentRunStatus.RUNNING },
+        data,
+      }),
+      this.prisma.editorialSubAgentRun.updateMany({
+        where: { runId: id, status: EditorialAgentRunStatus.RUNNING },
+        data,
+      }),
+    ]);
+
+    this.underWay.get(id)?.abort();
+
+    const run = await this.prisma.editorialAgentRun.findUnique({
+      where: { id },
+      include: withResults,
     });
+
+    if (!run) {
+      throw new NotFoundException(`Review with id ${id} not found`);
+    }
+
+    return run;
   }
 
   async findRun(id: string): Promise<EditorialAgentRunWithResults | null> {
@@ -239,6 +287,32 @@ export class EditorialAgentRunService {
     });
   }
 
+  /** For a list of articles: the latest review of each one that has any. */
+  async latestRuns(
+    articleIds: string[]
+  ): Promise<EditorialAgentRunWithResults[]> {
+    if (articleIds.length > MAX_ARTICLES_AT_ONCE) {
+      throw new BadRequestException(
+        `At most ${MAX_ARTICLES_AT_ONCE} articles can be asked for at once.`
+      );
+    }
+
+    await this.expireStaleRuns();
+
+    // The ids first, so that the findings of older reviews are never loaded.
+    const latest = await this.prisma.editorialAgentRun.findMany({
+      where: { articleId: { in: articleIds } },
+      distinct: ['articleId'],
+      orderBy: [{ articleId: 'asc' }, { createdAt: 'desc' }],
+      select: { id: true },
+    });
+
+    return this.prisma.editorialAgentRun.findMany({
+      where: { id: { in: latest.map(({ id }) => id) } },
+      include: withResults,
+    });
+  }
+
   async resolveFinding(
     id: string,
     resolved: boolean
@@ -255,6 +329,49 @@ export class EditorialAgentRunService {
       where: { id },
       data: { resolvedAt: resolved ? new Date() : null },
     });
+  }
+
+  async placement(runId: string, revisionId: string): Promise<RunPlacement> {
+    const run = await this.prisma.editorialAgentRun.findUnique({
+      where: { id: runId },
+      include: { ...withResults, articleRevision: true },
+    });
+
+    if (!run) {
+      throw new NotFoundException(`Review with id ${runId} not found`);
+    }
+
+    const current = await this.prisma.articleRevision.findFirst({
+      where: { id: revisionId, articleId: run.articleId },
+    });
+
+    if (!current) {
+      throw new NotFoundException(
+        `Version ${revisionId} of the reviewed article not found`
+      );
+    }
+
+    const reviewed = run.articleRevision;
+
+    if (!reviewed) {
+      return {
+        runId,
+        positions: [],
+        changedFindingIds: [],
+        newTextShare: 100,
+      };
+    }
+
+    return {
+      runId,
+      positions: placeBlocks(reviewed.blocks, current.blocks),
+      changedFindingIds: changedQuotes(
+        run.subAgentRuns.flatMap(({ findings }) => findings),
+        reviewed,
+        current
+      ).map(({ id }) => id),
+      newTextShare: newTextShare(reviewed, current),
+    };
   }
 
   async draftChange(
@@ -299,10 +416,43 @@ export class EditorialAgentRunService {
     return parseChangeAnswer(answer.text, blocks.length);
   }
 
+  /** Words a finding the newsroom does not want any more as a rule. */
+  async draftRule(findingId: string): Promise<string> {
+    const finding = await this.prisma.editorialAgentFinding.findUnique({
+      where: { id: findingId },
+      include: { subAgentRun: { select: { name: true } } },
+    });
+
+    if (!finding) {
+      throw new NotFoundException(`Finding with id ${findingId} not found`);
+    }
+
+    const agent = await this.agents.getAgent();
+    const provider = await this.chat.resolveProvider(agent.providerId);
+    const answer = await this.chat.complete(
+      provider.id,
+      buildRuleDraftRequest(activeRules(agent.rules), {
+        ...finding,
+        subAgent: finding.subAgentRun.name,
+      })
+    );
+
+    return parseRuleDraft(answer.text);
+  }
+
+  private async isRunning(id: string): Promise<boolean> {
+    const run = await this.prisma.editorialAgentRun.findUnique({
+      where: { id },
+      select: { status: true },
+    });
+
+    return run?.status === EditorialAgentRunStatus.RUNNING;
+  }
+
   private async runSubAgent(
     subAgentRun: EditorialSubAgentRun,
     job: EditorialAgentRunJob,
-    loadReference: () => Promise<string | null>
+    signal: AbortSignal
   ): Promise<boolean> {
     try {
       const subAgent = job.subAgents.find(
@@ -313,22 +463,18 @@ export class EditorialAgentRunService {
         throw new Error(RUN_INTERRUPTED);
       }
 
-      const answer = await this.chat.complete(
-        job.providerId,
-        buildSubAgentRequest(
-          job.agent,
-          subAgent,
-          job.reviewText,
-          subAgent.usePreviousPublications ? await loadReference() : null
-        )
-      );
+      const answer = await this.chat.complete(job.providerId, {
+        ...buildSubAgentRequest(job.agent, subAgent, job.reviewText),
+        signal,
+      });
       const { summary, findings } = parseSubAgentAnswer(
         answer.text,
         job.blockIndexes
       );
 
+      // Finds nothing to update once the review was stopped.
       await this.prisma.editorialSubAgentRun.update({
-        where: { id: subAgentRun.id },
+        where: { id: subAgentRun.id, status: EditorialAgentRunStatus.RUNNING },
         data: {
           status: EditorialAgentRunStatus.COMPLETED,
           finishedAt: new Date(),
@@ -347,12 +493,16 @@ export class EditorialAgentRunService {
 
       return true;
     } catch (error) {
+      if (signal.aborted) {
+        return false;
+      }
+
       this.logger.warn(
         `Sub-agent "${subAgentRun.name}" of run ${subAgentRun.runId} failed: ${describeError(error)}`
       );
 
-      await this.prisma.editorialSubAgentRun.update({
-        where: { id: subAgentRun.id },
+      await this.prisma.editorialSubAgentRun.updateMany({
+        where: { id: subAgentRun.id, status: EditorialAgentRunStatus.RUNNING },
         data: {
           status: EditorialAgentRunStatus.FAILED,
           finishedAt: new Date(),
@@ -366,7 +516,8 @@ export class EditorialAgentRunService {
 
   private async closeReview(
     runId: string,
-    job: EditorialAgentRunJob
+    job: EditorialAgentRunJob,
+    signal: AbortSignal
   ): Promise<string | null> {
     try {
       const subAgentRuns = await this.prisma.editorialSubAgentRun.findMany({
@@ -376,10 +527,10 @@ export class EditorialAgentRunService {
       const findings = subAgentRuns.flatMap(({ name, findings }) =>
         findings.map(finding => ({ ...finding, subAgent: name }))
       );
-      const answer = await this.chat.complete(
-        job.providerId,
-        buildClosingRequest(job.agent, job.reviewText, findings)
-      );
+      const answer = await this.chat.complete(job.providerId, {
+        ...buildClosingRequest(job.agent, job.reviewText, findings),
+        signal,
+      });
       const { summary, ratings } = parseClosingAnswer(
         answer.text,
         findings.length
@@ -402,57 +553,14 @@ export class EditorialAgentRunService {
 
       return summary;
     } catch (error) {
-      this.logger.warn(
-        `Review ${runId} could not be summarised: ${describeError(error)}`
-      );
+      if (!signal.aborted) {
+        this.logger.warn(
+          `Review ${runId} could not be summarised: ${describeError(error)}`
+        );
+      }
 
       return null;
     }
-  }
-
-  private async loadReference({
-    articleId,
-    authorIds,
-  }: EditorialAgentRunJob): Promise<string | null> {
-    const byAuthors =
-      authorIds.length ? await this.publications(articleId, authorIds) : [];
-    const publications =
-      byAuthors.length ? byAuthors : await this.publications(articleId);
-
-    return renderReference(
-      publications.map(
-        ({ articleRevision: { title, lead, publishedAt, blocks } }) => ({
-          title,
-          publishedAt,
-          text: [
-            title?.trim(),
-            lead?.trim(),
-            ...toReviewBlocks(blocks).map(({ text }) => text),
-          ]
-            .filter(Boolean)
-            .join('\n\n'),
-        })
-      ),
-      byAuthors.length > 0
-    );
-  }
-
-  private publications(articleId: string, authorIds?: string[]) {
-    return this.prisma.articleRevisionPublished.findMany({
-      where: {
-        articleId: { not: articleId },
-        ...(authorIds ?
-          {
-            articleRevision: {
-              authors: { some: { authorId: { in: authorIds } } },
-            },
-          }
-        : {}),
-      },
-      orderBy: { articleRevision: { publishedAt: 'desc' } },
-      take: REFERENCE_PUBLICATIONS,
-      include: { articleRevision: true },
-    });
   }
 
   private async expireStaleRuns() {
@@ -491,8 +599,8 @@ export class EditorialAgentRunService {
     );
 
     await this.prisma.editorialAgentRun
-      .update({
-        where: { id: runId },
+      .updateMany({
+        where: { id: runId, status: EditorialAgentRunStatus.RUNNING },
         data: {
           status: EditorialAgentRunStatus.FAILED,
           finishedAt: new Date(),

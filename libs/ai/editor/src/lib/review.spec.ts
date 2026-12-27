@@ -5,16 +5,17 @@ import {
 } from '@wepublish/editor/api';
 
 import {
+  type FindingEntry,
   anchorBlocks,
   blockKeyOf,
-  blockFindings,
+  commentOf,
   defaultRelevance,
   emptyAnchors,
   failuresOf,
   filterFindings,
   findingEntries,
+  opinionsOf,
   summarizeRun,
-  toneOf,
 } from './review';
 
 type SubAgentRun = EditorialAgentRunFragment['subAgentRuns'][number];
@@ -71,7 +72,7 @@ const rated = (...relevances: number[]) =>
     }),
   ]);
 
-const idsOf = (entries: ReturnType<typeof findingEntries>) =>
+const idsOf = (entries: readonly FindingEntry[]) =>
   entries.map(entry => entry.finding.id);
 
 describe('findingEntries', () => {
@@ -250,7 +251,9 @@ describe('failuresOf', () => {
 
 describe('anchorBlocks', () => {
   it('ties the block numbers of a new review to the blocks on screen', () => {
-    expect(anchorBlocks(emptyAnchors, 'run-1', ['a', 'b', 'c'], true)).toEqual({
+    expect(
+      anchorBlocks(emptyAnchors, 'run-1', ['a', 'b', 'c'], 'same')
+    ).toEqual({
       runId: 'run-1',
       anchors: ['a', 'b', 'c'],
       keys: ['a', 'b', 'c'],
@@ -258,14 +261,14 @@ describe('anchorBlocks', () => {
   });
 
   it('returns the same state while nothing changed, so a render can compare it', () => {
-    const state = anchorBlocks(emptyAnchors, 'run-1', ['a', 'b'], true);
+    const state = anchorBlocks(emptyAnchors, 'run-1', ['a', 'b'], 'same');
 
-    expect(anchorBlocks(state, 'run-1', ['a', 'b'], true)).toBe(state);
+    expect(anchorBlocks(state, 'run-1', ['a', 'b'], 'same')).toBe(state);
   });
 
   it('keeps following blocks that were moved, added or removed', () => {
-    const state = anchorBlocks(emptyAnchors, 'run-1', ['a', 'b', 'c'], true);
-    const edited = anchorBlocks(state, 'run-1', ['new', 'c', 'a'], true);
+    const state = anchorBlocks(emptyAnchors, 'run-1', ['a', 'b', 'c'], 'same');
+    const edited = anchorBlocks(state, 'run-1', ['new', 'c', 'a'], 'same');
 
     expect(edited.anchors).toEqual(['a', 'b', 'c']);
     expect(edited.keys).toEqual(['new', 'c', 'a']);
@@ -273,30 +276,30 @@ describe('anchorBlocks', () => {
 
   it('carries the anchors over by position when a save replaces every key', () => {
     const state = anchorBlocks(
-      anchorBlocks(emptyAnchors, 'run-1', ['a', 'b', 'c'], true),
+      anchorBlocks(emptyAnchors, 'run-1', ['a', 'b', 'c'], 'same'),
       'run-1',
       ['c', 'new', 'a'],
-      true
+      'same'
     );
 
-    expect(anchorBlocks(state, 'run-1', ['x', 'y', 'z'], true).anchors).toEqual(
-      ['z', undefined, 'x']
-    );
+    expect(
+      anchorBlocks(state, 'run-1', ['x', 'y', 'z'], 'same').anchors
+    ).toEqual(['z', undefined, 'x']);
   });
 
   it('waits for the blocks when the review arrives before the article', () => {
-    const early = anchorBlocks(emptyAnchors, 'run-1', [], true);
+    const early = anchorBlocks(emptyAnchors, 'run-1', [], 'same');
 
-    expect(anchorBlocks(early, 'run-1', ['a', 'b'], true).anchors).toEqual([
+    expect(anchorBlocks(early, 'run-1', ['a', 'b'], 'same').anchors).toEqual([
       'a',
       'b',
     ]);
   });
 
   it('starts over for another review', () => {
-    const state = anchorBlocks(emptyAnchors, 'run-1', ['a', 'b'], true);
+    const state = anchorBlocks(emptyAnchors, 'run-1', ['a', 'b'], 'same');
 
-    expect(anchorBlocks(state, 'run-2', ['b', 'a'], true)).toEqual({
+    expect(anchorBlocks(state, 'run-2', ['b', 'a'], 'same')).toEqual({
       runId: 'run-2',
       anchors: ['b', 'a'],
       keys: ['b', 'a'],
@@ -304,38 +307,70 @@ describe('anchorBlocks', () => {
   });
 
   it('forgets the anchors without a review', () => {
-    const state = anchorBlocks(emptyAnchors, 'run-1', ['a'], true);
+    const state = anchorBlocks(emptyAnchors, 'run-1', ['a'], 'same');
 
-    expect(anchorBlocks(state, undefined, ['a'], true)).toEqual({
+    expect(anchorBlocks(state, undefined, ['a'], 'same')).toEqual({
       runId: undefined,
       anchors: [],
       keys: ['a'],
     });
   });
-  it('does not tie a review of another version of the text to the blocks on screen', () => {
-    const state = anchorBlocks(emptyAnchors, 'run-1', ['a', 'b'], false);
+  it('does not tie a review of another version before it knows where its blocks are', () => {
+    const state = anchorBlocks(emptyAnchors, 'run-1', ['a', 'b'], null);
 
     expect(state).toEqual({ runId: 'run-1', anchors: [], keys: ['a', 'b'] });
-    expect(anchorBlocks(state, 'run-1', ['a', 'b'], false)).toBe(state);
+    expect(anchorBlocks(state, 'run-1', ['a', 'b'], null)).toBe(state);
   });
 
   it('ties it once the article on screen turns out to be the reviewed one', () => {
-    const waiting = anchorBlocks(emptyAnchors, 'run-1', ['a', 'b'], false);
+    const waiting = anchorBlocks(emptyAnchors, 'run-1', ['a', 'b'], null);
 
-    expect(anchorBlocks(waiting, 'run-1', ['a', 'b'], true).anchors).toEqual([
+    expect(anchorBlocks(waiting, 'run-1', ['a', 'b'], 'same').anchors).toEqual([
       'a',
       'b',
     ]);
   });
 
   it('keeps its anchors when the text is edited after the review', () => {
-    const state = anchorBlocks(emptyAnchors, 'run-1', ['a', 'b'], true);
+    const state = anchorBlocks(emptyAnchors, 'run-1', ['a', 'b'], 'same');
 
-    expect(anchorBlocks(state, 'run-1', ['a', 'b'], false)).toBe(state);
-    expect(anchorBlocks(state, 'run-1', ['b', 'a'], false).anchors).toEqual([
+    expect(anchorBlocks(state, 'run-1', ['a', 'b'], null)).toBe(state);
+    expect(anchorBlocks(state, 'run-1', ['b', 'a'], null).anchors).toEqual([
       'a',
       'b',
     ]);
+  });
+
+  it('ties a review of an earlier version to where its blocks are now', () => {
+    const waiting = anchorBlocks(emptyAnchors, 'run-1', ['a', 'b', 'c'], null);
+    const placed = anchorBlocks(
+      waiting,
+      'run-1',
+      ['a', 'b', 'c'],
+      [2, null, 0]
+    );
+
+    expect(placed.anchors).toEqual(['c', undefined, 'a']);
+    expect(anchorBlocks(placed, 'run-1', ['a', 'b', 'c'], [2, null, 0])).toBe(
+      placed
+    );
+  });
+
+  it('waits for the blocks when their places arrive first', () => {
+    const early = anchorBlocks(emptyAnchors, 'run-1', [], [1, 0]);
+
+    expect(anchorBlocks(early, 'run-1', [], [1, 0])).toBe(early);
+    expect(anchorBlocks(early, 'run-1', ['a', 'b'], [1, 0]).anchors).toEqual([
+      'b',
+      'a',
+    ]);
+  });
+
+  it('settles when the reviewed version is gone', () => {
+    const state = anchorBlocks(emptyAnchors, 'run-1', ['a'], []);
+
+    expect(state.anchors).toEqual([]);
+    expect(anchorBlocks(state, 'run-1', ['a'], [])).toBe(state);
   });
 });
 
@@ -373,8 +408,24 @@ describe('summarizeRun', () => {
       tone: 'warning',
       finished: 2,
       failed: 1,
+      stopped: 0,
       subAgents: 3,
     });
+  });
+
+  it('does not count what was stopped as finished or failed', () => {
+    expect(
+      summarize(
+        run([
+          subAgentRun(),
+          subAgentRun({
+            id: 'sub-run-2',
+            status: EditorialAgentRunStatus.Stopped,
+            findings: [],
+          }),
+        ])
+      )
+    ).toMatchObject({ finished: 1, failed: 0, stopped: 1, subAgents: 2 });
   });
 
   it('is calm about a text without findings', () => {
@@ -389,92 +440,74 @@ describe('summarizeRun', () => {
       tone: 'info',
       finished: 0,
       failed: 0,
+      stopped: 0,
       subAgents: 0,
     });
   });
 });
 
-describe('blockFindings', () => {
-  const review = run([
-    subAgentRun({
-      findings: [
-        finding({ id: '1', blockIndex: 0 }),
-        finding({
-          id: '2',
-          blockIndex: 2,
-          severity: EditorialAgentFindingSeverity.Critical,
-        }),
-        finding({ id: '3', blockIndex: null }),
-      ],
-    }),
-    subAgentRun({
-      id: 'sub-run-2',
-      name: 'Faktencheck',
-      findings: [
-        finding({
-          id: '4',
-          blockIndex: 2,
-          severity: EditorialAgentFindingSeverity.Info,
-        }),
-        finding({
-          id: '5',
-          blockIndex: 0,
-          resolvedAt: '2026-12-15T12:05:00.000Z',
-        }),
-        finding({ id: '6', blockIndex: 7 }),
-      ],
-    }),
-  ]);
-
-  it('groups the open findings by the block they are anchored to', () => {
-    const blocks = blockFindings(findingEntries(review), ['a', 'b', 'c']);
-
-    expect([...blocks.keys()]).toEqual(['a', 'c']);
-    expect(blocks.get('a')).toMatchObject({ tone: 'warning', open: 1 });
-    expect(blocks.get('c')).toMatchObject({ tone: 'error', open: 2 });
+describe('opinionsOf', () => {
+  it('lists what the sub-agents say, and leaves out those with nothing to say', () => {
+    expect(opinionsOf(null)).toEqual([]);
     expect(
-      blocks.get('c')?.findings.map(entry => [entry.subAgent, entry.finding.id])
+      opinionsOf(
+        run([
+          subAgentRun({
+            id: 'a',
+            summary: 'Ein Tippfehler.',
+            findings: [
+              finding({ id: '1' }),
+              finding({ id: '2', resolvedAt: '2026-12-15T12:05:00.000Z' }),
+            ],
+          }),
+          subAgentRun({ id: 'b', name: 'Faktencheck' }),
+          subAgentRun({ id: 'c', name: 'Stil', findings: [] }),
+        ])
+      )
     ).toEqual([
-      ['Rechtschreibung', '2'],
-      ['Faktencheck', '4'],
+      { id: 'a', name: 'Rechtschreibung', summary: 'Ein Tippfehler.', open: 1 },
+      { id: 'b', name: 'Faktencheck', summary: null, open: 1 },
     ]);
-  });
-
-  it('keeps a ticked finding in the list of its block', () => {
-    expect(
-      blockFindings(findingEntries(review), ['a', 'b', 'c'])
-        .get('a')
-        ?.findings.map(entry => entry.finding.id)
-    ).toEqual(['1', '5']);
-  });
-
-  it('drops the mark of a block whose findings are all ticked off', () => {
-    const resolved = run([
-      subAgentRun({
-        findings: [finding({ resolvedAt: '2026-12-15T12:05:00.000Z' })],
-      }),
-    ]);
-
-    expect(blockFindings(findingEntries(resolved), ['a', 'b']).size).toBe(0);
-  });
-
-  it('has nothing for a block that is gone', () => {
-    expect([
-      ...blockFindings(findingEntries(review), [
-        'a',
-        undefined,
-        undefined,
-      ]).keys(),
-    ]).toEqual(['a']);
-    expect(blockFindings(findingEntries(null), ['a']).size).toBe(0);
   });
 });
 
-describe('toneOf', () => {
-  it('maps the severity to the colour the editor marks it with', () => {
-    expect(toneOf(EditorialAgentFindingSeverity.Info)).toBe('info');
-    expect(toneOf(EditorialAgentFindingSeverity.Warning)).toBe('warning');
-    expect(toneOf(EditorialAgentFindingSeverity.Critical)).toBe('error');
+describe('commentOf', () => {
+  it('sits at the quoted passage, in the block the reviewer named', () => {
+    expect(commentOf(finding(), ['a', 'b'], undefined)).toEqual({
+      id: 'finding-1',
+      tone: 'warning',
+      text: 'zurük',
+      blockKey: 'b',
+      muted: false,
+    });
+  });
+
+  it('is muted once the finding is done', () => {
+    expect(
+      commentOf(
+        finding({ quote: null, resolvedAt: '2026-12-15T12:05:00.000Z' }),
+        [],
+        undefined
+      )
+    ).toMatchObject({ text: null, blockKey: undefined, muted: true });
+  });
+
+  it('moves to the new wording once the suggestion is in the text', () => {
+    const applied = (replacement: string) =>
+      commentOf(finding(), ['a', 'b'], {
+        status: 'applied',
+        edits: [{ blockKey: 'a', original: 'zurük', replacement }],
+        note: null,
+        undo: () => undefined,
+      });
+
+    expect(applied('zurück')).toEqual({
+      id: 'finding-1',
+      tone: 'success',
+      text: 'zurück',
+      blockKey: 'a',
+    });
+    expect(applied('')).toMatchObject({ text: null, blockKey: 'a' });
   });
 });
 

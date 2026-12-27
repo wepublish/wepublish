@@ -15,10 +15,9 @@ export * from './user';
 // files
 export * from './addBlockInput';
 export * from './blockGroups';
-export * from './blockAnnotations';
+export * from './blockComments';
 export * from './blockList';
 export * from './blockText';
-export * from './blockTextHighlight';
 export * from './blockSection';
 export * from './blockTiming';
 export * from './chooseEditImage';

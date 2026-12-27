@@ -78,7 +78,7 @@ describe('gift code permissions', () => {
   );
 });
 
-describe('editorial agent permissions', () => {
+describe('editorial assistant permissions', () => {
   const editorialAgentPermissions = [
     ['CAN_GET_EDITORIAL_AGENT', CanGetEditorialAgent],
     ['CAN_UPDATE_EDITORIAL_AGENT', CanUpdateEditorialAgent],

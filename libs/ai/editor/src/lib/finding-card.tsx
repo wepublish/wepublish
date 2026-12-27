@@ -1,93 +1,71 @@
 import styled from '@emotion/styled';
-import {
-  Alert,
-  Button,
-  Checkbox,
-  Chip,
-  FormControlLabel,
-  Link,
-} from '@mui/material';
-import type { EditorialAgentFindingFragment } from '@wepublish/editor/api';
-import { type MouseEvent, useEffect, useRef } from 'react';
+import { Alert, Button, Chip, Tooltip } from '@mui/material';
+import { IconButton, IconButtonTooltip } from '@wepublish/ui/editor';
 import { useTranslation } from 'react-i18next';
 import {
   MdAutoFixHigh,
   MdCheck,
-  MdMyLocation,
+  MdChevronLeft,
+  MdChevronRight,
+  MdClose,
   MdNotificationsOff,
   MdUndo,
 } from 'react-icons/md';
 
-import { type AppliedEdit, blockKeyOf, toneOf } from './review';
+import { type AppliedEdit, type FindingEntry, toneOf } from './review';
 import type { EditorialAgentReview } from './use-editorial-agent-review';
 
 export const FindingCardWrapper = styled.article`
   display: grid;
-  gap: ${({ theme }) => theme.spacing(1)};
-  padding: ${({ theme }) => theme.spacing(1.5, 2)};
-  border: 1px solid ${({ theme }) => theme.vars.palette.divider};
-  border-left: 3px solid ${({ theme }) => theme.vars.palette.info.main};
-  border-radius: ${({ theme }) => theme.shape.borderRadius}px;
-  background-color: ${({ theme }) => theme.vars.palette.background.paper};
+  gap: ${({ theme }) => theme.spacing(1.5)};
+  padding: ${({ theme }) => theme.spacing(1, 2, 2)};
+  border-top: 3px solid ${({ theme }) => theme.vars.palette.info.main};
+  overflow-wrap: anywhere;
+
+  &[data-tone='success'] {
+    border-top-color: ${({ theme }) => theme.vars.palette.success.main};
+  }
 
   &[data-tone='warning'] {
-    border-left-color: ${({ theme }) => theme.vars.palette.warning.main};
+    border-top-color: ${({ theme }) => theme.vars.palette.warning.main};
   }
 
   &[data-tone='error'] {
-    border-left-color: ${({ theme }) => theme.vars.palette.error.main};
+    border-top-color: ${({ theme }) => theme.vars.palette.error.main};
   }
 
-  &[data-resolved] {
-    opacity: 0.6;
-  }
-
-  &[data-showable] {
-    cursor: pointer;
-  }
-
-  &[data-showable]:hover {
-    background-color: ${({ theme }) => theme.vars.palette.action.hover};
-  }
-
-  &[aria-current='true'] {
-    border-color: ${({ theme }) => theme.vars.palette.info.main};
-    background-color: rgba(
-      ${({ theme }) => theme.vars.palette.info.mainChannel} / 0.08
-    );
-  }
-
-  &[aria-current='true'][data-tone='warning'] {
-    border-color: ${({ theme }) => theme.vars.palette.warning.main};
-    background-color: rgba(
-      ${({ theme }) => theme.vars.palette.warning.mainChannel} / 0.08
-    );
-  }
-
-  &[aria-current='true'][data-tone='error'] {
-    border-color: ${({ theme }) => theme.vars.palette.error.main};
-    background-color: rgba(
-      ${({ theme }) => theme.vars.palette.error.mainChannel} / 0.08
-    );
+  p {
+    margin: 0;
   }
 `;
 
-export const FindingCardMeta = styled.div`
+export const FindingCardHeader = styled.div`
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: ${({ theme }) => theme.spacing(1)};
+  gap: ${({ theme }) => theme.spacing(0.25)};
+  margin-right: ${({ theme }) => theme.spacing(-1)};
   font-size: 0.75rem;
   color: ${({ theme }) => theme.vars.palette.text.secondary};
 `;
 
-export const FindingCardShow = styled(Link)`
-  display: inline-flex;
-  align-items: center;
-  gap: ${({ theme }) => theme.spacing(0.5)};
-  margin-left: auto;
-  font-size: inherit;
-` as typeof Link;
+export const FindingCardOrigin = styled.span`
+  flex: 1 1 auto;
+  min-width: 0;
+
+  strong {
+    font-weight: 600;
+    color: ${({ theme }) => theme.vars.palette.text.primary};
+  }
+
+  [data-relevance] {
+    white-space: nowrap;
+  }
+`;
+
+export const FindingCardPosition = styled.span`
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+`;
 
 export const FindingCardQuote = styled.blockquote`
   margin: 0;
@@ -95,74 +73,24 @@ export const FindingCardQuote = styled.blockquote`
   border-left: 2px solid ${({ theme }) => theme.vars.palette.divider};
   font-style: italic;
   color: ${({ theme }) => theme.vars.palette.text.secondary};
-  overflow-wrap: anywhere;
-`;
-
-export const FindingCardMessage = styled.p`
-  margin: 0;
-  overflow-wrap: anywhere;
 `;
 
 export const FindingCardSuggestion = styled.p`
-  margin: 0;
-  overflow-wrap: anywhere;
+  color: ${({ theme }) => theme.vars.palette.text.secondary};
 
   strong {
     font-weight: 600;
   }
 `;
-
-export const FindingCardReplacement = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: ${({ theme }) => theme.spacing(1, 2)};
-  padding: ${({ theme }) => theme.spacing(1, 1.5)};
-  border-radius: calc(${({ theme }) => theme.shape.borderRadius}px * 0.75);
-  background-color: rgba(
-    ${({ theme }) => theme.vars.palette.success.mainChannel} / 0.1
-  );
-`;
-
-export const FindingCardReplacementText = styled.p`
-  flex: 1 1 12rem;
-  margin: 0;
-  overflow-wrap: anywhere;
-
-  strong {
-    display: block;
-    font-size: 0.75rem;
-    font-weight: 600;
-    color: ${({ theme }) => theme.vars.palette.text.secondary};
-  }
-`;
-
-export const FindingCardFooter = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: ${({ theme }) => theme.spacing(1)};
-`;
-
-export const FindingCardApply = styled(Button)`
-  justify-self: start;
-` as typeof Button;
 
 export const FindingCardChange = styled.div`
   display: grid;
-  gap: ${({ theme }) => theme.spacing(1)};
+  gap: ${({ theme }) => theme.spacing(0.5)};
   padding: ${({ theme }) => theme.spacing(1, 1.5)};
   border-radius: calc(${({ theme }) => theme.shape.borderRadius}px * 0.75);
   background-color: rgba(
     ${({ theme }) => theme.vars.palette.success.mainChannel} / 0.1
   );
-  overflow-wrap: anywhere;
-
-  p {
-    margin: 0;
-  }
 
   > strong {
     font-size: 0.75rem;
@@ -181,6 +109,17 @@ export const FindingCardChange = styled.div`
   }
 `;
 
+export const FindingCardActions = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: ${({ theme }) => theme.spacing(1)};
+`;
+
+export const FindingCardAside = styled.div`
+  margin-left: auto;
+`;
+
 const EditList = ({ edits }: { edits: readonly AppliedEdit[] }) => (
   <>
     {edits.map(({ original, replacement }, index) => (
@@ -194,12 +133,15 @@ const EditList = ({ edits }: { edits: readonly AppliedEdit[] }) => (
 
 export type FindingCardReview = Pick<
   EditorialAgentReview,
-  | 'anchors'
-  | 'activeFindingId'
+  | 'active'
+  | 'arranged'
+  | 'changedFindings'
   | 'canAccept'
   | 'canAddRules'
   | 'resolve'
-  | 'showFinding'
+  | 'finish'
+  | 'stepComment'
+  | 'closeComment'
   | 'acceptSuggestion'
   | 'changes'
   | 'applySuggestion'
@@ -207,171 +149,138 @@ export type FindingCardReview = Pick<
 >;
 
 export type FindingCardProps = {
-  finding: EditorialAgentFindingFragment;
+  entry: FindingEntry;
   review: FindingCardReview;
-  subAgent?: string;
 };
 
-const INTERACTIVE = 'a, button, input, label, textarea, select';
-
-const sameWording = (left: string | null, right: string | null) =>
-  !!left && !!right && left.trim() === right.trim();
-
-export function FindingCard({ finding, review, subAgent }: FindingCardProps) {
+export function FindingCard({
+  entry: { finding, subAgent },
+  review,
+}: FindingCardProps) {
   const { t } = useTranslation();
-  const cardRef = useRef<HTMLElement>(null);
+  const { arranged, canAccept } = review;
   const tone = toneOf(finding.severity);
   const resolved = !!finding.resolvedAt;
-  const active = review.activeFindingId === finding.id;
-  const blockKey = blockKeyOf(finding, review.anchors);
-  const showable = !!finding.quote || blockKey !== undefined;
+  const position = arranged.findIndex(({ id }) => id === finding.id);
+  const inText = arranged[position]?.place === 'text';
   const change = review.changes.get(finding.id);
-  const applicable =
-    review.canAccept &&
+  const applied = change?.status === 'applied' ? change : undefined;
+  const drafting = change?.status === 'drafting';
+  const passageChanged =
     !resolved &&
-    !!finding.suggestion &&
-    !finding.replacement &&
-    change?.status !== 'applied';
-  const whole = finding.blockIndex === null || finding.blockIndex === undefined;
-
-  useEffect(() => {
-    const card = cardRef.current;
-
-    if (active && card && typeof card.scrollIntoView === 'function') {
-      card.scrollIntoView({ block: 'nearest' });
-    }
-  }, [active]);
-
-  const showFromCard = (event: MouseEvent<HTMLElement>) => {
-    if (event.target instanceof Element && !event.target.closest(INTERACTIVE)) {
-      review.showFinding(finding);
-    }
-  };
+    !applied &&
+    !!finding.quote &&
+    !inText &&
+    review.changedFindings.has(finding.id);
 
   return (
-    <FindingCardWrapper
-      ref={cardRef}
-      data-tone={tone}
-      data-resolved={resolved ? '' : undefined}
-      data-showable={showable ? '' : undefined}
-      aria-current={active ? 'true' : undefined}
-      onClick={showable ? showFromCard : undefined}
-    >
-      <FindingCardMeta>
-        <Chip
-          size="small"
-          color={tone}
-          label={t(`editorialAgent.severity.${tone}`)}
-        />
+    <FindingCardWrapper data-tone={applied ? 'success' : tone}>
+      <FindingCardHeader>
+        <FindingCardOrigin>
+          <strong>{t(`editorialAgent.severity.${tone}`)}</strong>
+          {' · '}
+          <span>{subAgent}</span>
+          {' · '}
+          <span data-relevance>
+            {t('editorialAgent.review.relevance', {
+              relevance: finding.relevance,
+            })}
+          </span>
+        </FindingCardOrigin>
 
-        <Chip
-          size="small"
-          variant="outlined"
-          label={t('editorialAgent.review.relevance', {
-            relevance: finding.relevance,
-          })}
-        />
+        {arranged.length > 1 && position !== -1 && (
+          <>
+            <IconButtonTooltip caption={t('editorialAgent.review.previous')}>
+              <IconButton
+                size="small"
+                aria-label={t('editorialAgent.review.previous')}
+                onClick={() => review.stepComment(-1)}
+              >
+                <MdChevronLeft />
+              </IconButton>
+            </IconButtonTooltip>
 
-        {subAgent && <span>{subAgent}</span>}
-
-        {whole ?
-          <span>{t('editorialAgent.review.wholeText')}</span>
-        : blockKey !== undefined && (
-            <span>
-              {t('editorialAgent.review.block', {
-                number: (finding.blockIndex ?? 0) + 1,
+            <FindingCardPosition>
+              {t('editorialAgent.review.position', {
+                position: position + 1,
+                total: arranged.length,
               })}
-            </span>
-          )
-        }
+            </FindingCardPosition>
 
-        {showable && (
-          <FindingCardShow
-            component="button"
-            type="button"
-            underline="hover"
-            onClick={() => review.showFinding(finding)}
+            <IconButtonTooltip caption={t('editorialAgent.review.next')}>
+              <IconButton
+                size="small"
+                aria-label={t('editorialAgent.review.next')}
+                onClick={() => review.stepComment(1)}
+              >
+                <MdChevronRight />
+              </IconButton>
+            </IconButtonTooltip>
+          </>
+        )}
+
+        <IconButtonTooltip caption={t('close')}>
+          <IconButton
+            size="small"
+            aria-label={t('close')}
+            onClick={review.closeComment}
           >
-            <MdMyLocation aria-hidden />
-            {t('editorialAgent.review.showInText')}
-          </FindingCardShow>
-        )}
-      </FindingCardMeta>
+            <MdClose />
+          </IconButton>
+        </IconButtonTooltip>
+      </FindingCardHeader>
 
-      {finding.quote && <FindingCardQuote>{finding.quote}</FindingCardQuote>}
-
-      <FindingCardMessage data-finding-message>
-        {finding.message}
-      </FindingCardMessage>
-
-      {finding.suggestion &&
-        !sameWording(finding.suggestion, finding.replacement) && (
-          <FindingCardSuggestion>
-            <strong>{t('editorialAgent.review.suggestion')}</strong>{' '}
-            <span>{finding.suggestion}</span>
-          </FindingCardSuggestion>
-        )}
-
-      {finding.replacement && (
-        <FindingCardReplacement>
-          <FindingCardReplacementText>
-            <strong>{t('editorialAgent.review.replaceWith')}</strong>
-            <span>{finding.replacement}</span>
-          </FindingCardReplacementText>
-
-          {review.canAccept && !resolved && (
-            <Button
-              size="small"
-              variant="contained"
-              color="success"
-              startIcon={<MdCheck />}
-              onClick={() => review.acceptSuggestion(finding)}
-            >
-              {t('editorialAgent.review.accept')}
-            </Button>
-          )}
-        </FindingCardReplacement>
-      )}
-
-      {applicable && (
-        <FindingCardApply
-          size="small"
-          variant="contained"
-          startIcon={<MdAutoFixHigh />}
-          loading={change?.status === 'drafting'}
-          loadingPosition="start"
-          onClick={() => void review.applySuggestion(finding)}
-        >
-          {change?.status === 'drafting' ?
-            t('editorialAgent.review.applying')
-          : t('editorialAgent.review.apply')}
-        </FindingCardApply>
-      )}
-
-      {change?.status === 'applied' && (
-        <FindingCardChange>
+      {applied ?
+        <FindingCardChange role="status">
           <strong>{t('editorialAgent.review.appliedChanges')}</strong>
 
-          <EditList edits={change.edits} />
+          <EditList edits={applied.edits} />
 
-          {change.note && (
+          {applied.note && (
             <p>
               <strong>{t('editorialAgent.review.stillOpen')}</strong>{' '}
-              <span>{change.note}</span>
+              <span>{applied.note}</span>
             </p>
           )}
-
-          <FindingCardApply
-            size="small"
-            variant="text"
-            color="inherit"
-            startIcon={<MdUndo />}
-            onClick={change.undo}
-          >
-            {t('editorialAgent.review.undo')}
-          </FindingCardApply>
         </FindingCardChange>
-      )}
+      : <>
+          {passageChanged && (
+            <div>
+              <Tooltip
+                describeChild
+                title={t('editorialAgent.review.passageChangedInfo')}
+              >
+                <Chip
+                  size="small"
+                  variant="outlined"
+                  tabIndex={0}
+                  label={t('editorialAgent.review.passageChanged')}
+                />
+              </Tooltip>
+            </div>
+          )}
+
+          {/* A passage that is found is marked right above the card. */}
+          {finding.quote && !inText && (
+            <FindingCardQuote>{finding.quote}</FindingCardQuote>
+          )}
+
+          <p data-finding-message>{finding.message}</p>
+
+          {finding.replacement ?
+            <FindingCardChange>
+              <strong>{t('editorialAgent.review.replaceWith')}</strong>
+              <span>{finding.replacement}</span>
+            </FindingCardChange>
+          : finding.suggestion && (
+              <FindingCardSuggestion>
+                <strong>{t('editorialAgent.review.suggestion')}</strong>{' '}
+                <span>{finding.suggestion}</span>
+              </FindingCardSuggestion>
+            )
+          }
+        </>
+      }
 
       {change?.status === 'declined' && !resolved && (
         <Alert severity="info">
@@ -388,30 +297,94 @@ export function FindingCard({ finding, review, subAgent }: FindingCardProps) {
         </Alert>
       )}
 
-      <FindingCardFooter>
-        <FormControlLabel
-          control={
-            <Checkbox
-              size="small"
-              checked={resolved}
-              onChange={event => review.resolve(finding, event.target.checked)}
-            />
-          }
-          label={t('editorialAgent.review.resolved')}
-        />
-
-        {review.canAddRules && (
+      <FindingCardActions>
+        {applied && (
           <Button
             size="small"
             variant="text"
             color="inherit"
-            startIcon={<MdNotificationsOff />}
-            onClick={() => review.ignoreFinding(finding)}
+            startIcon={<MdUndo />}
+            onClick={applied.undo}
           >
-            {t('editorialAgent.review.ignore')}
+            {t('editorialAgent.review.undo')}
           </Button>
         )}
-      </FindingCardFooter>
+
+        {canAccept && !resolved && !applied && finding.replacement && (
+          <Button
+            size="small"
+            variant="contained"
+            startIcon={<MdCheck />}
+            onClick={() => review.acceptSuggestion(finding)}
+          >
+            {t('editorialAgent.review.accept')}
+          </Button>
+        )}
+
+        {canAccept &&
+          !resolved &&
+          !applied &&
+          !finding.replacement &&
+          finding.suggestion && (
+            <Button
+              size="small"
+              variant="contained"
+              startIcon={<MdAutoFixHigh />}
+              loading={drafting}
+              loadingPosition="start"
+              onClick={() => void review.applySuggestion(finding)}
+            >
+              {drafting ?
+                t('editorialAgent.review.applying')
+              : t('editorialAgent.review.apply')}
+            </Button>
+          )}
+
+        {!resolved && (
+          <Button
+            size="small"
+            variant="outlined"
+            onClick={() => review.finish(finding)}
+          >
+            {t('editorialAgent.review.resolved')}
+          </Button>
+        )}
+
+        {resolved && !applied && (
+          <Button
+            size="small"
+            variant="outlined"
+            onClick={() => review.resolve(finding, false)}
+          >
+            {t('editorialAgent.review.reopen')}
+          </Button>
+        )}
+
+        {resolved && applied && arranged.length > 1 && (
+          <Button
+            size="small"
+            variant="outlined"
+            endIcon={<MdChevronRight />}
+            onClick={() => review.stepComment(1)}
+          >
+            {t('editorialAgent.review.continue')}
+          </Button>
+        )}
+
+        {review.canAddRules && !resolved && !applied && (
+          <FindingCardAside>
+            <IconButtonTooltip caption={t('editorialAgent.review.ignore')}>
+              <IconButton
+                size="small"
+                aria-label={t('editorialAgent.review.ignore')}
+                onClick={() => review.ignoreFinding(finding)}
+              >
+                <MdNotificationsOff />
+              </IconButton>
+            </IconButtonTooltip>
+          </FindingCardAside>
+        )}
+      </FindingCardActions>
     </FindingCardWrapper>
   );
 }

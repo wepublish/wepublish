@@ -292,6 +292,37 @@ describe('completeWithOpenAi', () => {
   });
 });
 
+describe('giving up on a request', () => {
+  const hangingFetch = () =>
+    vi.fn<typeof fetch>().mockImplementation(
+      (_url, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () =>
+            reject(init.signal?.reason)
+          );
+        })
+    );
+
+  it.each([
+    [AIProviderType.OPENAI, completeWithOpenAi],
+    [AIProviderType.WE_ASSIST, completeWithOpenAi],
+    [AIProviderType.GEMINI, completeWithGemini],
+  ])('ends the open request to %s', async (type, complete) => {
+    const controller = new AbortController();
+    const fetchMock = hangingFetch();
+    const answer = complete(
+      { type, apiKey: 'key', model: 'm', url: 'https://x.test' },
+      { ...request, signal: controller.signal },
+      fetchMock
+    );
+
+    controller.abort(new Error('stopped'));
+
+    await expect(answer).rejects.toThrow('stopped');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('completeWithGemini', () => {
   const gemini: AiChatConfig = {
     type: AIProviderType.GEMINI,

@@ -5,15 +5,15 @@ import {
   defaultSubAgentPrompt,
 } from './default-agents';
 
-describe('default editorial agent', () => {
+describe('default editorial assistant', () => {
   const active = DEFAULT_SUB_AGENTS.filter(subAgent => subAgent.active);
   const byKey = (key: string) =>
     DEFAULT_SUB_AGENTS.find(subAgent => subAgent.key === key);
 
   it('is found by a stable key and has a prompt of its own', () => {
     expect(DEFAULT_EDITORIAL_AGENT_KEY).toBe('default');
-    expect(DEFAULT_EDITORIAL_AGENT.name).toBe('Redigier-Agent');
-    expect(DEFAULT_EDITORIAL_AGENT.prompt).toContain('Redigier-Agent');
+    expect(DEFAULT_EDITORIAL_AGENT.name).toBe('Redigier-Assistent');
+    expect(DEFAULT_EDITORIAL_AGENT.prompt).toContain('Redigier-Assistent');
   });
 
   it('reviews the five requested aspects out of the box', () => {
@@ -46,12 +46,20 @@ describe('default editorial agent', () => {
     }
   });
 
-  it('compares the style with earlier publications only where that is the point', () => {
-    expect(
-      DEFAULT_SUB_AGENTS.filter(
-        subAgent => subAgent.usePreviousPublications
-      ).map(subAgent => subAgent.key)
-    ).toEqual(['style']);
+  it('measures the style by the rules of the newsroom, not by single articles', () => {
+    expect(byKey('style')?.prompt).toContain('Regeln der Redaktion');
+    expect(byKey('style')?.prompt).not.toMatch(/referenz/i);
+  });
+
+  it('speaks of assistants, never of agents', () => {
+    for (const { name, description, prompt } of [
+      { ...DEFAULT_EDITORIAL_AGENT, description: '' },
+      ...DEFAULT_SUB_AGENTS,
+    ]) {
+      expect([name, description, prompt].join(' ')).not.toMatch(
+        /\bAgent(en)?\b/
+      );
+    }
   });
 
   it('has the fact check flag claims to verify instead of ruling on them', () => {

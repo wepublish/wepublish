@@ -58,6 +58,7 @@ describe('EditorialAgentResolver', () => {
       createRule: vi.fn().mockResolvedValue({ id: 'rule-1' }),
       updateRule: vi.fn().mockResolvedValue({ id: 'rule-1' }),
       deleteRule: vi.fn().mockResolvedValue({ id: 'rule-1' }),
+      decideRules: vi.fn().mockResolvedValue([{ id: 'rule-1' }]),
     };
     chat = { providers: vi.fn().mockResolvedValue([{ id: 'claude' }]) };
     resolver = new EditorialAgentResolver(
@@ -84,6 +85,7 @@ describe('EditorialAgentResolver', () => {
     'createEditorialAgentRule',
     'updateEditorialAgentRule',
     'deleteEditorialAgentRule',
+    'decideEditorialAgentRules',
   ])('guards %s with the permission to edit the agent', method => {
     expect(permissionsOn(EditorialAgentResolver.prototype, method)).toEqual([
       CanUpdateEditorialAgent,
@@ -102,7 +104,6 @@ describe('EditorialAgentResolver', () => {
       name: 'Hausstil',
       prompt: 'Achte auf den Hausstil.',
       active: true,
-      usePreviousPublications: false,
     };
 
     await resolver.updateEditorialAgent({
@@ -188,9 +189,12 @@ describe('EditorialAgentRunResolver', () => {
   beforeEach(() => {
     runs = {
       start: vi.fn().mockResolvedValue({ id: 'run-1' }),
+      stop: vi.fn().mockResolvedValue({ id: 'run-1' }),
       findRun: vi.fn().mockResolvedValue({ id: 'run-1' }),
       latestRun: vi.fn().mockResolvedValue(null),
+      latestRuns: vi.fn().mockResolvedValue([{ id: 'run-1' }]),
       resolveFinding: vi.fn().mockResolvedValue({ id: 'finding-1' }),
+      placement: vi.fn().mockResolvedValue({ positions: [] }),
       draftChange: vi.fn().mockResolvedValue({ edits: [], note: null }),
     };
     resolver = new EditorialAgentRunResolver(
@@ -200,10 +204,13 @@ describe('EditorialAgentRunResolver', () => {
 
   it.each([
     'startEditorialAgentRun',
+    'stopEditorialAgentRun',
     'editorialAgentRun',
     'latestEditorialAgentRun',
+    'latestEditorialAgentRuns',
     'resolveEditorialAgentFinding',
     'draftEditorialAgentChange',
+    'editorialAgentRunPlacement',
   ])('guards %s with the permission to run the agent', method => {
     expect(permissionsOn(EditorialAgentRunResolver.prototype, method)).toEqual([
       CanRunEditorialAgent,
@@ -218,6 +225,20 @@ describe('EditorialAgentRunResolver', () => {
       userId: 'user-1',
       apiTokenId: null,
     });
+  });
+
+  it('reads the latest reviews of many articles', async () => {
+    await expect(
+      resolver.latestEditorialAgentRuns(['article-1', 'article-2'], editor)
+    ).resolves.toEqual([{ id: 'run-1' }]);
+    expect(runs['latestRuns']).toHaveBeenCalledWith(['article-1', 'article-2']);
+  });
+
+  it('stops a review', async () => {
+    await expect(
+      resolver.stopEditorialAgentRun('run-1', editor)
+    ).resolves.toEqual({ id: 'run-1' });
+    expect(runs['stop']).toHaveBeenCalledWith('run-1');
   });
 
   it('starts a review for an API key in the name of its creator', async () => {
@@ -240,17 +261,49 @@ describe('EditorialAgentRunResolver', () => {
       resolver.latestEditorialAgentRun('article-1', editor)
     ).resolves.toBeNull();
     await resolver.resolveEditorialAgentFinding('finding-1', true, editor);
+    await resolver.editorialAgentRunPlacement('run-1', 'revision-2', editor);
     await resolver.draftEditorialAgentChange('finding-1', ['Text'], 0, editor);
 
     expect(runs['findRun']).toHaveBeenCalledWith('run-1');
     expect(runs['latestRun']).toHaveBeenCalledWith('article-1');
     expect(runs['resolveFinding']).toHaveBeenCalledWith('finding-1', true);
+    expect(runs['placement']).toHaveBeenCalledWith('run-1', 'revision-2');
     expect(runs['draftChange']).toHaveBeenCalledWith('finding-1', ['Text'], 0);
+  });
+
+  it('drafts a rule for someone who may add rules and read articles', async () => {
+    runs['draftRule'] = vi.fn().mockResolvedValue('Regel');
+
+    expect(
+      permissionsOn(
+        EditorialAgentRunResolver.prototype,
+        'draftEditorialAgentRule'
+      )
+    ).toEqual([CanUpdateEditorialAgent]);
+    await expect(
+      resolver.draftEditorialAgentRule(
+        'finding-1',
+        userSession(CanUpdateEditorialAgent.id, CanGetArticle.id)
+      )
+    ).resolves.toBe('Regel');
+    await expect(
+      resolver.draftEditorialAgentRule(
+        'finding-1',
+        userSession(CanUpdateEditorialAgent.id)
+      )
+    ).rejects.toThrow(ForbiddenException);
+    expect(runs['draftRule']).toHaveBeenCalledTimes(1);
   });
 
   it('keeps unpublished text from someone who may not read articles', async () => {
     await expect(
       resolver.startEditorialAgentRun('article-1', withoutArticles)
+    ).rejects.toThrow(ForbiddenException);
+    await expect(
+      resolver.latestEditorialAgentRuns(['article-1'], withoutArticles)
+    ).rejects.toThrow(ForbiddenException);
+    await expect(
+      resolver.stopEditorialAgentRun('run-1', withoutArticles)
     ).rejects.toThrow(ForbiddenException);
     await expect(
       resolver.editorialAgentRun('run-1', withoutArticles)
@@ -260,6 +313,13 @@ describe('EditorialAgentRunResolver', () => {
     ).rejects.toThrow(ForbiddenException);
     await expect(
       resolver.resolveEditorialAgentFinding('finding-1', true, withoutArticles)
+    ).rejects.toThrow(ForbiddenException);
+    await expect(
+      resolver.editorialAgentRunPlacement(
+        'run-1',
+        'revision-2',
+        withoutArticles
+      )
     ).rejects.toThrow(ForbiddenException);
     await expect(
       resolver.draftEditorialAgentChange(
@@ -281,5 +341,6 @@ describe('EditorialAgentRunResolver', () => {
     expect(runs['latestRun']).not.toHaveBeenCalled();
     expect(runs['resolveFinding']).not.toHaveBeenCalled();
     expect(runs['draftChange']).not.toHaveBeenCalled();
+    expect(runs['placement']).not.toHaveBeenCalled();
   });
 });
