@@ -9,6 +9,7 @@ import { NamespaceResets } from '@wepublish/kv-ttl-cache/api';
 import { PrismaModule } from '@wepublish/nest-modules';
 import { PERMISSIONS_METADATA_KEY } from '@wepublish/permissions/api';
 import { CanDeleteAISettings } from '@wepublish/permissions';
+import { MockInstance } from 'vitest';
 import { AISettingsDataloaderService } from './ai-settings-dataloader.service';
 import { AISettingsResolver } from './ai-settings.resolver';
 import { AISettingsService } from './ai-settings.service';
@@ -89,7 +90,72 @@ describe('AISettingsService', () => {
     });
   });
 
+  describe('changing the address', () => {
+    const weAssist = {
+      ...claude,
+      type: AIProviderType.WE_ASSIST,
+      url: 'https://gateway.example.com/v1',
+    };
+    let update: MockInstance;
+
+    beforeEach(() => {
+      vi.spyOn(prisma.settingAIProvider, 'findUnique').mockResolvedValue(
+        weAssist
+      );
+      update = vi
+        .spyOn(prisma.settingAIProvider, 'update')
+        .mockResolvedValue(weAssist);
+    });
+
+    test.each([undefined, '', '  '])(
+      'needs the key again, so the stored one is never sent elsewhere (%j)',
+      async apiKey => {
+        await expect(
+          service.updateAISetting({
+            id: 'claude',
+            url: 'https://elsewhere.example.com/v1',
+            apiKey,
+          })
+        ).rejects.toThrow(BadRequestException);
+        expect(update).not.toHaveBeenCalled();
+      }
+    );
+
+    test('is fine together with a key', async () => {
+      await service.updateAISetting({
+        id: 'claude',
+        url: 'https://elsewhere.example.com/v1',
+        apiKey: 'sk-new',
+      });
+
+      expect(update).toHaveBeenCalled();
+    });
+
+    test.each(['https://gateway.example.com/v1/', '', undefined])(
+      'needs no key for the same address or the one of the service (%j)',
+      async url => {
+        await service.updateAISetting({ id: 'claude', name: 'Neu', url });
+
+        expect(update).toHaveBeenCalled();
+      }
+    );
+  });
+
+  test('keeps an integration that an assistant answers with', async () => {
+    vi.spyOn(prisma.settingAIProvider, 'findUnique').mockResolvedValue(claude);
+    vi.spyOn(prisma.editorialAgent, 'count').mockResolvedValue(1);
+    const remove = vi
+      .spyOn(prisma.settingAIProvider, 'delete')
+      .mockResolvedValue(claude);
+
+    await expect(service.deleteAISetting('claude')).rejects.toThrow(
+      BadRequestException
+    );
+    expect(remove).not.toHaveBeenCalled();
+  });
+
   test('deletes an integration and drops the cached settings', async () => {
+    vi.spyOn(prisma.editorialAgent, 'count').mockResolvedValue(0);
     vi.spyOn(prisma.settingAIProvider, 'findUnique').mockResolvedValue(claude);
     const remove = vi
       .spyOn(prisma.settingAIProvider, 'delete')

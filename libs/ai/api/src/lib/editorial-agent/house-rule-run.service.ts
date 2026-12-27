@@ -15,6 +15,7 @@ import type { AiChatRequest } from '../chat/ai-chat.model';
 import { AiChatAnswer, AiChatService } from '../chat/ai-chat.service';
 import { type ArticleTraits, selectArticles } from './article-selection';
 import { toReviewBlocks } from './article-text';
+import { createOnce, lostTheRace } from './create-once';
 import {
   EditorialAgentActor,
   EditorialAgentService,
@@ -139,6 +140,11 @@ const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 const messageOf = (error: unknown) =>
   describeError(error).slice(0, MAX_ERROR_LENGTH);
 
+const notInterrupted = () =>
+  new BadRequestException(
+    'Only reading that was interrupted can be continued.'
+  );
+
 @Injectable()
 export class HouseRuleRunService {
   private logger = new Logger(HouseRuleRunService.name);
@@ -204,17 +210,24 @@ export class HouseRuleRunService {
         ),
       })
     );
-    const run = await this.prisma.editorialHouseRuleRun.create({
-      data: {
-        agentId: agent.id,
-        articleCount: articleIds.length,
-        startedByUserId: actor.userId,
-        startedByApiTokenId: actor.apiTokenId,
-        batches: { createMany: { data: batches } },
-      },
-    });
+    // The database allows one running pass at a time.
+    const { value: run, created } = await createOnce(
+      () =>
+        this.prisma.editorialHouseRuleRun.create({
+          data: {
+            agentId: agent.id,
+            articleCount: articleIds.length,
+            startedByUserId: actor.userId,
+            startedByApiTokenId: actor.apiTokenId,
+            batches: { createMany: { data: batches } },
+          },
+        }),
+      () => this.running()
+    );
 
-    this.inBackground(run, provider.id, agent.prompt);
+    if (created) {
+      this.inBackground(run, provider.id, agent.prompt);
+    }
 
     return run;
   }
@@ -224,9 +237,7 @@ export class HouseRuleRunService {
     const run = await this.find(id);
 
     if (running || (run.status !== FAILED && run.status !== STOPPED)) {
-      throw new BadRequestException(
-        'Only reading that was interrupted can be continued.'
-      );
+      throw notInterrupted();
     }
 
     const agent = await this.agents.getHouseRuleAgent();
@@ -235,17 +246,23 @@ export class HouseRuleRunService {
       where: { runId: id, readAt: { not: null } },
       select: { articleIds: true },
     });
-    const resumed = await this.prisma.editorialHouseRuleRun.update({
-      where: { id },
-      data: {
-        status: RUNNING,
-        finishedAt: null,
-        error: null,
-        attempt: { increment: 1 },
-        processedArticles: read.flatMap(({ articleIds }) => articleIds).length,
-        skippedArticles: 0,
-      },
-    });
+    const resumed = await this.prisma.editorialHouseRuleRun
+      .update({
+        // Two people may continue it at the same moment.
+        where: { id, status: run.status, attempt: run.attempt },
+        data: {
+          status: RUNNING,
+          finishedAt: null,
+          error: null,
+          attempt: { increment: 1 },
+          processedArticles: read.flatMap(({ articleIds }) => articleIds)
+            .length,
+          skippedArticles: 0,
+        },
+      })
+      .catch(error => {
+        throw lostTheRace(error) ? notInterrupted() : error;
+      });
 
     this.inBackground(resumed, provider.id, agent.prompt);
 

@@ -1,6 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { AIProviderType } from '@prisma/client';
 
+import { AiAddressError } from './ai-fetch';
 import { AnthropicModelsClient, listChatModels } from './ai-models';
 import { AiHttpError, AiUnreachableError } from './http-chat';
 
@@ -122,6 +123,16 @@ describe('listChatModels', () => {
         fetchMock
       )
     ).rejects.toBeInstanceOf(AiUnreachableError);
+  });
+
+  it.each([
+    AIProviderType.OPENAI,
+    AIProviderType.GEMINI,
+    AIProviderType.ANTHROPIC,
+  ])('does not send a %s key into the internal network', async type => {
+    await expect(
+      listChatModels({ type, apiKey: 'sk-test', url: 'http://127.0.0.1:9' })
+    ).rejects.toBeInstanceOf(AiAddressError);
   });
 
   it('lists the Gemini models that can answer, without their prefix', async () => {

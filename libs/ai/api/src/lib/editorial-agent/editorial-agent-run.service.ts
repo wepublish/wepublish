@@ -23,6 +23,7 @@ import {
   parseChangeAnswer,
 } from './change';
 import { buildClosingRequest, parseClosingAnswer } from './closing';
+import { createOnce } from './create-once';
 import { EditorialAgentService } from './editorial-agent.service';
 import { parseSubAgentAnswer } from './findings';
 import { buildSubAgentRequest } from './prompts';
@@ -108,11 +109,13 @@ export class EditorialAgentRunService {
   ): Promise<EditorialAgentRunWithResults> {
     await this.expireStaleRuns();
 
-    const running = await this.prisma.editorialAgentRun.findFirst({
-      where: { articleId, status: EditorialAgentRunStatus.RUNNING },
-      orderBy: { createdAt: 'desc' },
-      include: withResults,
-    });
+    const findRunning = () =>
+      this.prisma.editorialAgentRun.findFirst({
+        where: { articleId, status: EditorialAgentRunStatus.RUNNING },
+        orderBy: { createdAt: 'desc' },
+        include: withResults,
+      });
+    const running = await findRunning();
 
     if (running) {
       return running;
@@ -154,22 +157,31 @@ export class EditorialAgentRunService {
 
     const provider = await this.chat.resolveProvider(agent.providerId);
 
-    const run = await this.prisma.editorialAgentRun.create({
-      data: {
-        articleId,
-        articleRevisionId: revision.id,
-        startedByUserId: actor.userId,
-        startedByApiTokenId: actor.apiTokenId,
-        subAgentRuns: {
-          create: subAgents.map(({ id, name }, position) => ({
-            subAgentId: id,
-            name,
-            position,
-          })),
-        },
-      },
-      include: withResults,
-    });
+    // The database allows one running review per article.
+    const { value: run, created } = await createOnce(
+      () =>
+        this.prisma.editorialAgentRun.create({
+          data: {
+            articleId,
+            articleRevisionId: revision.id,
+            startedByUserId: actor.userId,
+            startedByApiTokenId: actor.apiTokenId,
+            subAgentRuns: {
+              create: subAgents.map(({ id, name }, position) => ({
+                subAgentId: id,
+                name,
+                position,
+              })),
+            },
+          },
+          include: withResults,
+        }),
+      findRunning
+    );
+
+    if (!created) {
+      return run;
+    }
 
     this.execute(run, {
       articleId,

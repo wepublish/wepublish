@@ -8,7 +8,7 @@ import {
   PrismaClient,
   SettingAIProvider,
 } from '@prisma/client';
-import { SecretCrypto } from '@wepublish/settings/api';
+import { needsKeyAgain, SecretCrypto } from '@wepublish/settings/api';
 
 import {
   AiChatConfig,
@@ -150,8 +150,19 @@ export class AiChatService {
       );
     }
 
+    const typedKey = form.apiKey?.trim();
+
+    if (!typedKey && needsKeyAgain(provider, form.url)) {
+      return {
+        status: AiSettingCheckStatus.KEY_NEEDED,
+        models: [],
+        url: null,
+        message: null,
+      };
+    }
+
     const apiKey =
-      form.apiKey?.trim() ||
+      typedKey ||
       (provider.apiKey ? new SecretCrypto().decrypt(provider.apiKey) : null);
 
     if (!apiKey) {

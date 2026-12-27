@@ -13,6 +13,16 @@ import { SettingProvider } from './integration.model';
 
 registerEnumType(AIProviderType, {
   name: 'AIProviderType',
+  description: 'The service behind an AI integration.',
+  valuesMap: {
+    V0: { description: 'v0 by Vercel, which only writes HTML blocks.' },
+    ANTHROPIC: { description: 'Claude by Anthropic.' },
+    OPENAI: {
+      description: 'OpenAI, or an OpenAI-compatible service at its own url.',
+    },
+    GEMINI: { description: 'Gemini by Google.' },
+    WE_ASSIST: { description: 'We.Assist, the AI of We.Publish.' },
+  },
 });
 
 @ObjectType({
@@ -39,7 +49,7 @@ export class SettingAIProvider extends SettingProvider {
   @Field({
     nullable: true,
     description:
-      'Base url of an OpenAI-compatible service. Empty means the We.Publish AI gateway for We.Assist and api.openai.com for OpenAI.',
+      'Base url of the service, or of a compatible one: https:// and reachable from the public internet. Empty means the address of the service itself (for We.Assist the We.Publish AI gateway). A new url needs the apiKey again.',
   })
   url?: string;
 }

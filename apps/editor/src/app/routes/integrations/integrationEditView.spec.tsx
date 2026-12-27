@@ -1111,6 +1111,7 @@ describe('IntegrationEditView', () => {
     });
 
     it.each([
+      [AiSettingCheckStatus.KeyNeeded, 'keyNeeded'],
       [AiSettingCheckStatus.NoModels, 'noModels'],
       [AiSettingCheckStatus.Unreachable, 'unreachable'],
       [AiSettingCheckStatus.Failed, 'failed'],

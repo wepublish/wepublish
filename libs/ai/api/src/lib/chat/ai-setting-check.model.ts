@@ -3,6 +3,7 @@ import { ArgsType, Field, ObjectType, registerEnumType } from '@nestjs/graphql';
 export enum AiSettingCheckStatus {
   OK = 'OK',
   MISSING_KEY = 'MISSING_KEY',
+  KEY_NEEDED = 'KEY_NEEDED',
   INVALID_KEY = 'INVALID_KEY',
   NO_MODELS = 'NO_MODELS',
   UNREACHABLE = 'UNREACHABLE',
@@ -15,6 +16,10 @@ registerEnumType(AiSettingCheckStatus, {
   valuesMap: {
     OK: { description: 'The key is accepted and may use at least one model.' },
     MISSING_KEY: { description: 'No key is stored and none was passed.' },
+    KEY_NEEDED: {
+      description:
+        'The stored key only goes to the stored url. Pass the key for another one.',
+    },
     INVALID_KEY: { description: 'The service refuses the key.' },
     NO_MODELS: {
       description: 'The key is accepted but may not use any model.',
@@ -50,7 +55,7 @@ export class AiSettingCheck {
 
 @ArgsType()
 export class AiSettingCheckArgs {
-  @Field()
+  @Field({ description: 'The id of the AI integration.' })
   id!: string;
 
   @Field(() => String, {

@@ -2,6 +2,7 @@ import { AIProviderType } from '@prisma/client';
 import { createHash } from 'crypto';
 
 import { AiChatConfig, AiChatRequest } from './ai-chat.model';
+import { aiFetch, OPENAI_URL, WE_ASSIST_URLS } from './ai-fetch';
 import {
   AiHttpError,
   firstRecord,
@@ -10,11 +11,6 @@ import {
   trimTrailingSlash,
 } from './http-chat';
 
-const OPENAI_URL = 'https://api.openai.com/v1';
-const WE_ASSIST_URLS = [
-  'https://api.ai.wepublish.cloud/v1',
-  'https://chat.wepublish.cloud/api',
-];
 const UNKNOWN_KEY = 401;
 
 type OpenAiAddress = Pick<AiChatConfig, 'type' | 'apiKey' | 'url'>;
@@ -74,7 +70,7 @@ export async function atOpenAiAddress<T>(
 export async function completeWithOpenAi(
   config: AiChatConfig,
   request: AiChatRequest,
-  fetchFn: typeof fetch = fetch
+  fetchFn: typeof fetch = aiFetch
 ): Promise<string> {
   const isWeAssist = config.type === AIProviderType.WE_ASSIST;
   const provider = openAiProviderName(config);

@@ -13,10 +13,27 @@ import {
 
 registerEnumType(EditorialAgentRunStatus, {
   name: 'EditorialAgentRunStatus',
+  description: 'How far a review, or the part of one assistant in it, is.',
+  valuesMap: {
+    RUNNING: { description: 'The assistants are still reading.' },
+    COMPLETED: { description: 'Done; at least one assistant answered.' },
+    FAILED: { description: 'No answer came; start another review.' },
+    STOPPED: {
+      description: 'A person stopped it. What was found until then stays.',
+    },
+  },
 });
 
 registerEnumType(EditorialAgentFindingSeverity, {
   name: 'EditorialAgentFindingSeverity',
+  description: 'How serious a finding is.',
+  valuesMap: {
+    INFO: { description: 'A hint; the text also works without it.' },
+    WARNING: { description: 'Should be looked at before publishing.' },
+    CRITICAL: {
+      description: 'A mistake or a risk that must not be published.',
+    },
+  },
 });
 
 @ObjectType()
@@ -199,16 +216,27 @@ export class EditorialAgentProvider {
 
 @ArgsType()
 export class UpdateEditorialAgentInput {
-  @Field()
-  prompt!: string;
+  @Field(() => String, {
+    nullable: true,
+    description:
+      'The prompt every specialist assistant shares; replaces the whole text. Left out, it stays as it is.',
+  })
+  prompt?: string | null;
 
-  @Field(() => String, { nullable: true })
+  @Field(() => String, {
+    nullable: true,
+    description:
+      'The id of the AI integration that answers, see `editorialAgentProviders`. Left out, it stays as it is; null takes the first configured one.',
+  })
   providerId?: string | null;
 }
 
 @ArgsType()
 export class CreateEditorialAgentRuleInput {
-  @Field()
+  @Field({
+    description:
+      'The rule as a general instruction, at most 1000 characters long.',
+  })
   text!: string;
 
   @Field(() => String, {
@@ -220,35 +248,77 @@ export class CreateEditorialAgentRuleInput {
 
 @ArgsType()
 export class UpdateEditorialAgentRuleInput {
-  @Field()
+  @Field({ description: 'The id of the rule.' })
   id!: string;
 
-  @Field()
-  text!: string;
+  @Field(() => String, {
+    nullable: true,
+    description:
+      'Replaces the whole rule, at most 1000 characters long. Left out, it stays as it is.',
+  })
+  text?: string | null;
 
-  @Field()
-  active!: boolean;
+  @Field(() => Boolean, {
+    nullable: true,
+    description:
+      'Whether the assistants follow the rule. Left out, it stays as it is; a suggested rule is switched on.',
+  })
+  active?: boolean | null;
 }
 
 @ArgsType()
 export class CreateEditorialSubAgentInput {
-  @Field()
+  @Field({ description: 'What the newsroom calls the assistant.' })
   name!: string;
 
-  @Field(() => String, { nullable: true })
+  @Field(() => String, {
+    nullable: true,
+    description: 'What it looks at, in a sentence for the newsroom.',
+  })
   description?: string | null;
 
-  @Field()
+  @Field({
+    description:
+      'What it checks and how, as an instruction to the AI. The shared prompt of `editorialAgent` comes before it.',
+  })
   prompt!: string;
 
-  @Field()
+  @Field({ description: 'Whether it takes part in the next reviews.' })
   active!: boolean;
 }
 
 @ArgsType()
-export class UpdateEditorialSubAgentInput extends CreateEditorialSubAgentInput {
-  @Field()
+export class UpdateEditorialSubAgentInput {
+  @Field({ description: 'The id of the specialist assistant.' })
   id!: string;
+
+  @Field(() => String, {
+    nullable: true,
+    description:
+      'What the newsroom calls the assistant. Left out, it stays as it is.',
+  })
+  name?: string | null;
+
+  @Field(() => String, {
+    nullable: true,
+    description:
+      'What it looks at, in a sentence for the newsroom. Left out, it stays as it is; null removes it.',
+  })
+  description?: string | null;
+
+  @Field(() => String, {
+    nullable: true,
+    description:
+      'What it checks and how; replaces the whole instruction. Left out, it stays as it is.',
+  })
+  prompt?: string | null;
+
+  @Field(() => Boolean, {
+    nullable: true,
+    description:
+      'Whether it takes part in the next reviews. Left out, it stays as it is.',
+  })
+  active?: boolean | null;
 }
 
 @ObjectType()

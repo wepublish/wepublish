@@ -39,7 +39,7 @@ import {
 } from '@wepublish/permissions';
 import { type AuthContextState, AuthContext } from '@wepublish/ui/editor';
 
-import { useState } from 'react';
+import { type ComponentProps, useState } from 'react';
 
 import { EditorialAgentButton } from './editorial-agent-button';
 import { EditorialAgentComments } from './editorial-agent-comments';
@@ -252,6 +252,7 @@ type Stored = {
   run: EditorialAgentRunFragment | null;
   startError?: string;
   latestDelay?: number;
+  latestError?: string;
   change?: Change | Error;
   ruleDraft?: string | Error;
   ruleDraftDelay?: number;
@@ -271,6 +272,10 @@ const mocksFor = (stored: Stored): MockLink.MockedResponse[] => [
     delay: stored.latestDelay,
     result: () => {
       latestRequests();
+
+      if (stored.latestError) {
+        return { errors: [{ message: stored.latestError }] };
+      }
 
       const data: LatestEditorialAgentRunQuery = {
         __typename: 'Query',
@@ -451,10 +456,14 @@ const mocksFor = (stored: Stored): MockLink.MockedResponse[] => [
 function Block({
   blockKey,
   disabled,
+  ...text
 }: {
   blockKey: string;
   disabled: boolean;
-}) {
+} & Pick<
+  ComponentProps<'textarea'>,
+  'defaultValue' | 'value' | 'onChange'
+>) {
   return (
     <div
       data-block-key={blockKey}
@@ -462,8 +471,8 @@ function Block({
     >
       <textarea
         aria-label={`text-${blockKey}`}
-        defaultValue={blockTexts[blockKey.replace('-saved', '')] ?? ''}
         disabled={disabled}
+        {...text}
       />
     </div>
   );
@@ -474,6 +483,8 @@ type HarnessProps = {
   hasChanged?: boolean;
   blockKeys?: string[];
   readOnly?: boolean;
+  /** The blocks are one state, as in the editor of an article. */
+  controlled?: boolean;
 };
 
 function Harness({
@@ -481,7 +492,9 @@ function Harness({
   hasChanged: initiallyChanged = false,
   blockKeys: initialBlockKeys = ['title', 'first', 'second'],
   readOnly = false,
+  controlled = false,
 }: HarnessProps) {
+  const [texts, setTexts] = useState(blockTexts);
   const [revisionId, setRevisionId] = useState(openedRevisionId);
   const [{ hasChanged, blockKeys }, setArticle] = useState({
     hasChanged: initiallyChanged,
@@ -536,6 +549,16 @@ function Harness({
             key={blockKey}
             blockKey={blockKey}
             disabled={readOnly}
+            {...(controlled ?
+              {
+                value: texts[blockKey] ?? '',
+                onChange: ({ target }) =>
+                  setTexts({ ...texts, [blockKey]: target.value }),
+              }
+            : {
+                defaultValue:
+                  blockTexts[blockKey.replace('-saved', '')] ?? '',
+              })}
           />
         ))}
       </EditorialAgentComments>
@@ -548,6 +571,7 @@ const renderReview = ({
   run = completedRun,
   startError,
   latestDelay,
+  latestError,
   change,
   placement,
   ruleDraft,
@@ -562,6 +586,7 @@ const renderReview = ({
     run,
     startError,
     latestDelay,
+    latestError,
     change,
     placement,
     ruleDraft,
@@ -1140,6 +1165,25 @@ describe('editorial assistant review', () => {
       expect(marker('first')).toBeInTheDocument();
     });
 
+    it('starts nothing by itself when it does not know whether there is a review', async () => {
+      const { user, stored } = renderReview({
+        latestError: 'The API is restarting.',
+      });
+
+      await waitFor(() =>
+        expect(screen.getByTestId('loaded')).toHaveTextContent('true')
+      );
+
+      stored.latestError = undefined;
+      const overview = await openOverview(user, 'editorialAgent.button');
+
+      expect(
+        await overview.findByText('Du steigst stark ein. Belege noch die Zahl.')
+      ).toBeVisible();
+      expect(latestRequests).toHaveBeenCalledTimes(2);
+      expect(started).not.toHaveBeenCalled();
+    });
+
     it('reviews again only when asked to', async () => {
       const { user } = renderReview();
       const overview = await openOverview(user);
@@ -1519,7 +1563,9 @@ describe('editorial assistant review', () => {
 
       await user.click(card.getByRole('button', undo));
 
-      expect(textOf('second')).toHaveValue('Das kostet laut Insidern viel.');
+      await waitFor(() =>
+        expect(textOf('second')).toHaveValue('Das kostet laut Insidern viel.')
+      );
       expect(textOf('title')).toHaveValue('Bern spart');
       await waitFor(() =>
         expect(resolved).toHaveBeenLastCalledWith({
@@ -1528,6 +1574,26 @@ describe('editorial assistant review', () => {
         })
       );
       expect(await card.findByRole('button', apply)).toBeEnabled();
+    });
+
+    it('takes every edit back in an article that keeps its blocks in one state', async () => {
+      const { user } = renderReview({
+        run: withFindings(vague),
+        change,
+        controlled: true,
+      });
+      const card = await openComment(user, at('second'));
+
+      await user.click(card.getByRole('button', apply));
+      await waitFor(() => expect(textOf('title')).toHaveValue('Bern zahlt'));
+      expect(textOf('second')).toHaveValue('Das kostet viel.');
+
+      await user.click(await card.findByRole('button', undo));
+
+      await waitFor(() =>
+        expect(textOf('second')).toHaveValue('Das kostet laut Insidern viel.')
+      );
+      expect(textOf('title')).toHaveValue('Bern spart');
     });
 
     it('reports back when someone has moved on in the meantime', async () => {

@@ -123,34 +123,13 @@ function EditorialAgentList() {
     !providers ||
     !!answeringProvider(providers, data?.editorialAgent.providerId);
 
-  const toggle = ({
-    __typename,
-    id,
-    name,
-    description,
-    prompt,
-    active,
-    ...rest
-  }: EditorialSubAgentFragment) =>
+  // Only the switch: the rest on screen may be older than what is stored.
+  const toggle = ({ id, active, ...rest }: EditorialSubAgentFragment) =>
     updateSubAgent({
-      variables: {
-        id,
-        name,
-        description: description ?? null,
-        prompt,
-        active: !active,
-      },
+      variables: { id, active: !active },
       optimisticResponse: {
         __typename: 'Mutation',
-        updateEditorialSubAgent: {
-          __typename,
-          id,
-          name,
-          description,
-          prompt,
-          active: !active,
-          ...rest,
-        },
+        updateEditorialSubAgent: { ...rest, id, active: !active },
       },
     });
 

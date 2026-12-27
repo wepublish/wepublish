@@ -337,6 +337,38 @@ describe('AiChatService', () => {
       );
     });
 
+    it.each([
+      ['another address', 'https://old.example.com/v1'],
+      ['an address where there was none', null],
+    ])('never sends the stored key to %s', async (_, url) => {
+      prismaMock.settingAIProvider.findUnique?.mockResolvedValue(
+        weAssist({ url })
+      );
+
+      expect(
+        await service.check('we-assist', { url: 'https://new.example.com/v1' })
+      ).toEqual({
+        status: AiSettingCheckStatus.KEY_NEEDED,
+        models: [],
+        url: null,
+        message: null,
+      });
+      expect(listChatModels).not.toHaveBeenCalled();
+    });
+
+    it('takes the stored key for the stored address, however it is written', async () => {
+      prismaMock.settingAIProvider.findUnique?.mockResolvedValue(
+        weAssist({ url: 'https://old.example.com/v1' })
+      );
+      vi.mocked(listChatModels).mockResolvedValue({ models: ['m'], url: null });
+
+      await service.check('we-assist', { url: ' https://old.example.com/v1/ ' });
+
+      expect(listChatModels).toHaveBeenCalledWith(
+        expect.objectContaining({ apiKey: 'stored-key' })
+      );
+    });
+
     it('asks for a key when none is stored or typed', async () => {
       prismaMock.settingAIProvider.findUnique?.mockResolvedValue(
         weAssist({ apiKey: null })

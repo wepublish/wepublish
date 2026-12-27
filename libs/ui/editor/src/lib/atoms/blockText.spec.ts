@@ -282,6 +282,41 @@ describe('replaceBlockText', () => {
     expect(editor.getHTML()).toBe(before);
   });
 
+  it('takes a deletion back in both kinds of text', () => {
+    const field = textBlock('title', 'Die Stadt geht sehr weit.');
+    const editor = richTextBlock('body', '<p>Der Weg ist ganz lang.</p>');
+    const [inField] = locateBlockText('sehr');
+    const [inContent] = locateBlockText('ganz');
+    const replaced = [
+      replaceBlockText(inField, ''),
+      replaceBlockText(inContent, ''),
+    ];
+
+    expect(field.value).toBe('Die Stadt geht  weit.');
+    expect(editor.getHTML()).toBe('<p>Der Weg ist  lang.</p>');
+    expect(replaced.map(each => each?.undo())).toEqual([true, true]);
+    expect(field.value).toBe('Die Stadt geht sehr weit.');
+    expect(editor.getHTML()).toBe('<p>Der Weg ist ganz lang.</p>');
+  });
+
+  it('puts nothing back into the middle of what was written since a deletion', () => {
+    const field = textBlock('title', 'Die Stadt geht sehr weit.');
+    const editor = richTextBlock('body', '<p>Der Weg ist ganz lang.</p>');
+    const [inField] = locateBlockText('sehr');
+    const [inContent] = locateBlockText('ganz');
+    const replaced = [
+      replaceBlockText(inField, ''),
+      replaceBlockText(inContent, ''),
+    ];
+
+    field.value = 'Heute geht die ganze Stadt weit.';
+    editor.commands.setContent('<p>Heute ist der ganze Weg lang.</p>');
+
+    expect(replaced.map(each => each?.undo())).toEqual([false, false]);
+    expect(field.value).toBe('Heute geht die ganze Stadt weit.');
+    expect(editor.getHTML()).toBe('<p>Heute ist der ganze Weg lang.</p>');
+  });
+
   it('takes nothing back in a block that is gone', () => {
     const field = textBlock('title', 'Die Stadt geht zurük.');
     const [match] = locateBlockText('zurük');

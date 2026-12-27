@@ -157,11 +157,22 @@ const placeEdit = ({
   return exact.length === 1 ? replaceBlockText(exact[0], replacement) : null;
 };
 
-const undoAll = (replacements: readonly BlockTextReplacement[]) =>
-  replacements.reduceRight((undone, { undo }) => undo() && undone, true);
+// React has to take in each change of the text before the next: a block's change
+// handler builds on the blocks of the last render.
+async function undoAll(
+  replacements: readonly BlockTextReplacement[]
+): Promise<boolean> {
+  let undone = true;
 
-// All edits or none. React has to take in each one before the next: a block's
-// change handler builds on the blocks of the last render.
+  for (const { undo } of replacements.toReversed()) {
+    undone = undo() && undone;
+    await nextTask();
+  }
+
+  return undone;
+}
+
+// All edits or none.
 async function placeEdits(
   edits: readonly AppliedEdit[]
 ): Promise<BlockTextReplacement[] | null> {
@@ -171,7 +182,7 @@ async function placeEdits(
     const replaced = placeEdit(edit);
 
     if (!replaced) {
-      undoAll(placed);
+      await undoAll(placed);
 
       return null;
     }
@@ -210,7 +221,7 @@ export function useEditorialAgentReview({
   const [showResolved, setShowResolved] = useState(false);
   const [chosenSubAgents, setChosenSubAgents] = useState<readonly string[]>([]);
 
-  const { data, loading, startPolling, stopPolling } = useQuery(
+  const { data, loading, startPolling, stopPolling, refetch } = useQuery(
     LatestEditorialAgentRunDocument,
     { variables: { articleId: articleId ?? '' }, skip: !allowed }
   );
@@ -385,8 +396,12 @@ export function useEditorialAgentReview({
     closeComment();
     setOpen(true);
 
-    if (!run && !loading) {
+    if (data?.latestEditorialAgentRun === null) {
       void start();
+    } else if (!data && !loading) {
+      // The question failed, so there may well be a review. A failed query says
+      // so by itself.
+      refetch().catch(() => undefined);
     }
   };
 
@@ -452,10 +467,10 @@ export function useEditorialAgentReview({
     finding: EditorialAgentFindingFragment,
     edits: AppliedEdit[],
     note: string | null,
-    takeBack: () => boolean
+    takeBack: () => Promise<boolean>
   ) => {
     let undone = false;
-    const undo = () => {
+    const undo = async () => {
       if (undone) {
         return;
       }
@@ -463,7 +478,7 @@ export function useEditorialAgentReview({
       undone = true;
       setChange(finding.id, undefined);
 
-      if (!takeBack()) {
+      if (!(await takeBack())) {
         onWarningToast(t('editorialAgent.review.undoFailed'));
 
         return;
@@ -522,7 +537,7 @@ export function useEditorialAgentReview({
         },
       ],
       null,
-      replaced.undo
+      () => undoAll([replaced])
     );
   };
 

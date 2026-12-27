@@ -4426,6 +4426,7 @@
           "ok_one": "La clé fonctionne. {{count}} modèle est disponible.",
           "ok_other": "La clé fonctionne. {{count}} modèles sont disponibles.",
           "missingKey": "Aucune clé API n’est encore enregistrée.",
+          "keyNeeded": "La clé enregistrée ne sert que pour l’ancienne adresse. Saisissez-la à nouveau pour la nouvelle adresse.",
           "invalidKey": "Le service refuse cette clé. Vérifiez qu’elle a été copiée en entier et qu’elle appartient à ce service.",
           "noModels": "La clé est valide, mais ne donne accès à aucun modèle. Faites activer au moins un modèle pour elle auprès du service.",
           "unreachable": "Le service est injoignable. Vérifiez l’URL ou réessayez plus tard.",

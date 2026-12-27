@@ -5,6 +5,7 @@ import {
   AiChatRequest,
   CHAT_REQUEST_TIMEOUT_MS,
 } from './ai-chat.model';
+import { addressErrorIn, aiFetch } from './ai-fetch';
 
 export type AnthropicClient = Pick<Anthropic, 'messages' | 'beta'>;
 
@@ -27,7 +28,11 @@ const MODELS_WITH_SERVER_SIDE_FALLBACK = [
 const createAnthropicClient = (
   options: AnthropicClientOptions
 ): AnthropicClient =>
-  new Anthropic({ ...options, timeout: CHAT_REQUEST_TIMEOUT_MS });
+  new Anthropic({
+    ...options,
+    fetch: aiFetch,
+    timeout: CHAT_REQUEST_TIMEOUT_MS,
+  });
 
 const describeFailure = (error: unknown, model: string): Error => {
   if (error instanceof Anthropic.AuthenticationError) {
@@ -99,7 +104,14 @@ export async function completeWithAnthropic(
     : {}),
   };
 
-  const options = { signal: request.signal };
+  // The timeout of the SDK is per attempt and ends once the headers are there.
+  const timeout = AbortSignal.timeout(CHAT_REQUEST_TIMEOUT_MS);
+  const options = {
+    signal: AbortSignal.any([
+      timeout,
+      ...(request.signal ? [request.signal] : []),
+    ]),
+  };
   const useFallback =
     !config.url && MODELS_WITH_SERVER_SIDE_FALLBACK.includes(config.model);
 
@@ -134,6 +146,8 @@ export async function completeWithAnthropic(
 
     return text;
   } catch (error) {
-    throw describeFailure(error, config.model);
+    throw timeout.aborted && !request.signal?.aborted ?
+        new Error('Claude did not answer in time.')
+      : (addressErrorIn(error) ?? describeFailure(error, config.model));
   }
 }

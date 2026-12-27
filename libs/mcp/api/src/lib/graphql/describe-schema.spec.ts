@@ -331,6 +331,13 @@ describe('describeSchema', () => {
     ['Zählpixel', 'articles'],
     ['Kulturagenda', 'importedEvents'],
     ['Veranstaltungen übernehmen', 'importedEvents'],
+    ['Artikel redigieren', 'startEditorialAgentRun'],
+    ['Lektorat', 'startEditorialAgentRun'],
+    ['proofread', 'startEditorialAgentRun'],
+    ['relecture', 'startEditorialAgentRun'],
+    ['Fachassistent', 'editorialAgent'],
+    ['Hausregeln', 'editorialHouseRules'],
+    ['Hausregeln', 'createEditorialAgentRule'],
   ])('finds for %j the operation %s among the first', (text, name) => {
     const lines = describeSchema(real, { search: text })
       .split('\n')

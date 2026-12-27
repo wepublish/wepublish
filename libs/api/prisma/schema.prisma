@@ -2920,6 +2920,8 @@ model EditorialHouseRuleRun {
 
   batches EditorialHouseRuleBatch[]
 
+  // A partial unique index allows one running row per agent, see the migration
+  // 20261227180000_one_running_editorial_run.
   @@index([agentId, createdAt(sort: Desc)])
   @@map("ai.editorial_house_rule_runs")
 }
@@ -2994,6 +2996,8 @@ model EditorialAgentRun {
 
   subAgentRuns EditorialSubAgentRun[]
 
+  // A partial unique index allows one running row per article, see the migration
+  // 20261227180000_one_running_editorial_run.
   @@index([articleId, createdAt(sort: Desc)])
   @@map("ai.editorial_agent_runs")
 }

@@ -66,6 +66,9 @@ const merged = (...rules: { rule: string; observations: number[] }[]) => ({
   model: 'small-model',
 });
 
+const refusedWith = (code: string) =>
+  Object.assign(new Error('Prisma refused it'), { code });
+
 const isMerge = ({ system }: { system: string }) =>
   system.includes('draw up the rules');
 
@@ -396,6 +399,23 @@ describe('HouseRuleRunService', () => {
     expect(prisma['editorialHouseRuleRun']['create']).toHaveBeenCalledTimes(1);
   });
 
+  it('hands back the pass somebody else started at the same moment', async () => {
+    prisma['editorialHouseRuleRun']['create'].mockImplementationOnce(
+      async () => {
+        run = { id: 'run-other', status: RUNNING, attempt: 1 };
+
+        throw refusedWith('P2002');
+      }
+    );
+
+    await expect(service.start(actor)).resolves.toMatchObject({
+      id: 'run-other',
+    });
+    await settled();
+
+    expect(chat.complete).not.toHaveBeenCalled();
+  });
+
   it('refuses to start without published articles', async () => {
     articles = [];
 
@@ -489,6 +509,36 @@ describe('HouseRuleRunService', () => {
         status: COMPLETED,
         processedArticles: articles.length,
       });
+    });
+
+    it.each(['P2002', 'P2025'])(
+      'does not go on beside a start that was quicker (%s)',
+      async code => {
+        await service.start(actor);
+        await service.stop('run-1');
+        await settled();
+        chat.complete.mockClear();
+        prisma['editorialHouseRuleRun']['update'].mockRejectedValueOnce(
+          refusedWith(code)
+        );
+
+        await expect(service.resume('run-1')).rejects.toThrow(
+          BadRequestException
+        );
+        await settled();
+
+        expect(chat.complete).not.toHaveBeenCalled();
+      }
+    );
+
+    it('only goes on from the state it has seen', async () => {
+      await service.start(actor);
+      await service.stop('run-1');
+      await service.resume('run-1');
+
+      expect(
+        prisma['editorialHouseRuleRun']['update'].mock.calls[0][0].where
+      ).toEqual({ id: 'run-1', status: STOPPED, attempt: 1 });
     });
 
     it('refuses a pass that is running or done, or that is not there', async () => {

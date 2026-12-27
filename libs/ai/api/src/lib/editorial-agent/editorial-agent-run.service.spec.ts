@@ -315,6 +315,19 @@ describe('EditorialAgentRunService', () => {
       );
     });
 
+    it('hands back the review somebody else started at the same moment', async () => {
+      const other = run();
+      prismaMock.editorialAgentRun.findFirst
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(other);
+      prismaMock.editorialAgentRun.create.mockRejectedValue(
+        Object.assign(new Error('Unique constraint failed'), { code: 'P2002' })
+      );
+
+      await expect(service.start('article-1', actor)).resolves.toBe(other);
+      expect(service.execute).not.toHaveBeenCalled();
+    });
+
     it('hands back the review that is already running instead of starting a second one', async () => {
       const running = run();
       prismaMock.editorialAgentRun.findFirst.mockResolvedValue(running);

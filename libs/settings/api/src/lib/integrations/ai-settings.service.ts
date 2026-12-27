@@ -18,6 +18,7 @@ import { AISettingsDataloaderService } from './ai-settings-dataloader.service';
 import { NamespaceResets } from '@wepublish/kv-ttl-cache/api';
 import { SecretCrypto } from './secrets-crypto';
 import { encryptSecrets } from './encrypt-secrets';
+import { needsKeyAgain } from './ai-key-address';
 
 @Injectable()
 export class AISettingsService {
@@ -92,6 +93,16 @@ export class AISettingsService {
       throw new NotFoundException(`AI Setting with id ${id} not found`);
     }
 
+    if (
+      input.apiKey !== null &&
+      !input.apiKey?.trim() &&
+      needsKeyAgain(existingSetting, input.url)
+    ) {
+      throw new BadRequestException(
+        'The stored key only goes to the address it was saved for. Send the apiKey again together with the new url.'
+      );
+    }
+
     const filteredUpdateData = Object.fromEntries(
       Object.entries(updateData).filter(([_, value]) => value !== undefined)
     );
@@ -116,6 +127,13 @@ export class AISettingsService {
     if (existingSetting.type === AIProviderType.V0) {
       throw new BadRequestException(
         'The v0 integration is built in and cannot be deleted.'
+      );
+    }
+
+    // Without its provider an assistant would send texts to another service.
+    if (await this.prisma.editorialAgent.count({ where: { providerId: id } })) {
+      throw new BadRequestException(
+        'The editorial assistant answers with this integration. Choose another one for it first.'
       );
     }
 

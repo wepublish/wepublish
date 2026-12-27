@@ -1,4 +1,5 @@
 import { AiChatConfig, AiChatRequest } from './ai-chat.model';
+import { aiFetch, GEMINI_URL } from './ai-fetch';
 import {
   firstRecord,
   postChatJson,
@@ -6,12 +7,10 @@ import {
   trimTrailingSlash,
 } from './http-chat';
 
-const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta';
-
 export async function completeWithGemini(
   config: AiChatConfig,
   request: AiChatRequest,
-  fetchFn: typeof fetch = fetch
+  fetchFn: typeof fetch = aiFetch
 ): Promise<string> {
   const answer = await postChatJson(
     fetchFn,

@@ -66,6 +66,9 @@ const NOT_SECRETS: Record<string, string> = {
   'Invoice.manuallySetAsPaidByApiTokenId': 'an id',
   'DeliveryChannelUserModel.changedByApiToken': 'key name and id',
   'DeliveryModeBulkChangeModel.changedByApiToken': 'key name and id',
+  'EditorialAgentRule.createdByApiToken': 'key name and id',
+  'EditorialAgentRule.modifiedByApiToken': 'key name and id',
+  'EditorialHouseRuleEstimate.inputTokens': 'how much text a model reads',
   'UserDeliveryPreferenceModel.changedByApiToken': 'key name and id',
   'PrintIssue.closedByApiToken': 'key name and id',
   'PrintIssueDelivery.createdByApiToken': 'key name and id',
@@ -95,6 +98,7 @@ const NOT_SECRET_TEXT: Record<string, string> = {
   'Mutation.deletePage': 'an id',
   'Mutation.deletePeer': 'an id',
   'Mutation.deleteVideo': 'an id',
+  'Mutation.draftEditorialAgentRule': 'the wording of a rule to save',
   'Mutation.importEvent': 'an id',
 };
 
@@ -103,6 +107,9 @@ const SECRET_NAME =
 
 const NOT_PERSONAL: Record<string, string> = {
   'ActionMail.mailTemplateName': 'the name of a template',
+  'EditorialAgentChange.note': 'why the AI could not word the change',
+  'EditorialHouseRuleRun.error': 'what the AI provider answered',
+  'EditorialSubAgentRun.error': 'what the AI provider answered',
   'MailSendRecipientModel.memberPlanName': 'the name of a plan',
   'NewsletterCampaign.mailchimpEditUrl': 'a link to the campaign',
   'NewsletterMergeFields.error': 'why Mailchimp did not list its fields',
@@ -167,6 +174,8 @@ const REVIEWED_TEXT: Record<string, string> = {
   Crowdfunding: 'name',
   DeliveryModeBulkChangeModel: 'audience',
   DeliverySuggestionModel: 'reason',
+  EditorialAgentRule:
+    'examples sourceMessage sourceQuote sourceSubAgentName text',
   EmailEvidenceModel: 'providerName',
   InvoiceItem: 'name',
   MailSendJobRecipientModel: 'memberPlanName',
@@ -379,6 +388,8 @@ const WRITE_MUTATIONS = [
   'deleteVideo',
   'discardArticleDraft',
   'discardPageDraft',
+  'draftEditorialAgentChange',
+  'draftEditorialAgentRule',
   'dryRunMailchimpSync',
   'duplicateArticle',
   'duplicateNewsletterCampaign',
@@ -393,8 +404,12 @@ const WRITE_MUTATIONS = [
   'publishPage',
   'rejectComment',
   'requestChangesOnComment',
+  'resolveEditorialAgentFinding',
   'restoreArticleRevision',
   'restorePageRevision',
+  'startEditorialAgentRun',
+  'stopEditorialAgentRun',
+  'stopEditorialHouseRuleRun',
   'unarchiveNewsletterCampaign',
   'unpublishArticle',
   'unpublishPage',

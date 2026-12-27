@@ -327,10 +327,16 @@ const mocksFor = (stored: Stored): MockLink.MockedResponse[] => [
       updated(JSON.parse(JSON.stringify(variables)));
 
       const before = stored.subAgents.find(({ id }) => id === variables.id);
+      const current = before ?? spelling;
       const subAgent: EditorialSubAgentFragment = {
-        ...(before ?? spelling),
-        ...variables,
-        description: variables.description ?? null,
+        ...current,
+        name: variables.name ?? current.name,
+        description:
+          variables.description === undefined ?
+            current.description
+          : variables.description,
+        prompt: variables.prompt ?? current.prompt,
+        active: variables.active ?? current.active,
       };
       stored.subAgents = stored.subAgents.map(candidate =>
         candidate.id === subAgent.id ? subAgent : candidate
@@ -425,8 +431,8 @@ const mocksFor = (stored: Stored): MockLink.MockedResponse[] => [
         stored.rules.find(({ id }) => id === variables.id) ?? bundRule;
       const rule: EditorialAgentRuleFragment = {
         ...before,
-        text: variables.text,
-        active: variables.active,
+        text: variables.text ?? before.text,
+        active: variables.active ?? before.active,
         modifiedBy: bundRule.createdBy,
       };
       stored.rules = stored.rules.map(candidate =>
@@ -631,9 +637,6 @@ describe('EditorialAgentList', () => {
     await waitFor(() => expect(updated).toHaveBeenCalledTimes(1));
     expect(updated.mock.calls[0][0]).toStrictEqual({
       id: 'sub-spelling',
-      name: 'Rechtschreibung und Grammatik',
-      description: 'Tippfehler, Grammatik und Zeichensetzung',
-      prompt: 'Prüfe Rechtschreibung und Grammatik.',
       active: false,
     });
     await waitFor(async () =>
@@ -961,7 +964,6 @@ describe('EditorialAgentList', () => {
     await waitFor(() => expect(ruleUpdated).toHaveBeenCalledTimes(1));
     expect(ruleUpdated.mock.calls[0][0]).toStrictEqual({
       id: 'rule-bund',
-      text: '«Bund» und «BZ» muss niemand erklären.',
       active: false,
     });
     await waitFor(async () =>

@@ -41,6 +41,7 @@ export const DENIED_FIELDS: ReadonlySet<string> = new Set([
   'StartedSubscriptionPaymentMethodChange.intentSecret',
   'GiftCode.code',
   'Query.remotePeerProfile',
+  'Query.aiSettingCheck',
   'Query.mailTemplatePreview',
   'Query.mailTemplateLetterPreview',
   'Query.mailSendPreview',
@@ -160,6 +161,18 @@ export const RISKY_FIELDS: ReadonlySet<string> = new Set([
   'Mutation.createRatingSystemAnswer',
   'Mutation.deleteRatingSystemAnswer',
 
+  'Mutation.updateEditorialAgent',
+  'Mutation.createEditorialSubAgent',
+  'Mutation.updateEditorialSubAgent',
+  'Mutation.deleteEditorialSubAgent',
+  'Mutation.createEditorialAgentRule',
+  'Mutation.updateEditorialAgentRule',
+  'Mutation.deleteEditorialAgentRule',
+  'Mutation.decideEditorialAgentRules',
+  'Mutation.updateEditorialHouseRules',
+  'Mutation.startEditorialHouseRuleRun',
+  'Mutation.resumeEditorialHouseRuleRun',
+
   'BlockContentInput.html',
   'IFrameBlockInput.styleCustom',
   'Mutation.updateBlockStyle',
@@ -272,6 +285,7 @@ export const RISKY_FIELDS: ReadonlySet<string> = new Set([
 
 export const PERSONAL_TYPES: ReadonlySet<string> = new Set([
   'AnonymousSubscriber',
+  'EditorialAgentRuleUser',
   'MailchimpSyncDryRunChange',
   'MailTemplateSubscriptionOption',
   'PrintIssueFileModel',

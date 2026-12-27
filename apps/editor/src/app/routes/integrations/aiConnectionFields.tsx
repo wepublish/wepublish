@@ -41,6 +41,7 @@ const keyPages: Partial<Record<AiProviderType, string>> = {
 const checkTexts: Record<AiSettingCheckStatus, string> = {
   [AiSettingCheckStatus.Ok]: 'integrations.aiSettings.check.ok',
   [AiSettingCheckStatus.MissingKey]: 'integrations.aiSettings.check.missingKey',
+  [AiSettingCheckStatus.KeyNeeded]: 'integrations.aiSettings.check.keyNeeded',
   [AiSettingCheckStatus.InvalidKey]: 'integrations.aiSettings.check.invalidKey',
   [AiSettingCheckStatus.NoModels]: 'integrations.aiSettings.check.noModels',
   [AiSettingCheckStatus.Unreachable]:

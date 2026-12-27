@@ -51,7 +51,11 @@ type RichTextEditor = {
   state: {
     doc: {
       content: { size: number };
-      textBetween: (from: number, to: number) => string;
+      textBetween: (
+        from: number,
+        to: number,
+        blockSeparator?: string
+      ) => string;
       slice: (from: number, to: number) => unknown;
     };
     tr: RichTextTransaction;
@@ -496,6 +500,20 @@ const typeInto = (
   field.dispatchEvent(new Event('input', { bubbles: true }));
 };
 
+const KNOWN_AGAIN_BY = 20;
+
+// A short replacement, let alone a deletion, does not show by itself that the
+// place is still the same. What stands around it then has to be the same too.
+const surroundings = (text: string, start: number, replacement: string) => {
+  const reach = Math.max(0, KNOWN_AGAIN_BY - replacement.length);
+  const end = start + replacement.length;
+
+  return [
+    text.slice(Math.max(0, start - reach), start),
+    text.slice(end, end + reach),
+  ].join('\0');
+};
+
 function replaceInField(
   { field, start, end, text }: BlockTextFieldMatch,
   replacement: string
@@ -526,9 +544,17 @@ function replaceInField(
     return true;
   };
 
-  return swap(text, replacement) ?
-      { undo: () => swap(replacement, text) }
-    : null;
+  if (!swap(text, replacement)) {
+    return null;
+  }
+
+  const around = surroundings(field.value, start, replacement);
+
+  return {
+    undo: () =>
+      surroundings(field.value, start, replacement) === around &&
+      swap(replacement, text),
+  };
 }
 
 const isRichTextEditor = (candidate: unknown): candidate is RichTextEditor =>
@@ -583,11 +609,26 @@ function replaceInContent(
     )
   );
 
+  const around = () => {
+    const { doc } = editor.state;
+    const reach = Math.max(0, KNOWN_AGAIN_BY - replacement.length);
+    const end = from + replacement.length;
+    const { size } = doc.content;
+
+    return end > size ? null : (
+        [
+          doc.textBetween(Math.max(0, from - reach), from, '\n'),
+          doc.textBetween(end, Math.min(size, end + reach), '\n'),
+        ].join('\0')
+      );
+  };
+  const surrounding = around();
+
   return {
     undo: () => {
       const end = from + replacement.length;
 
-      if (!holds(replacement, end)) {
+      if (!holds(replacement, end) || around() !== surrounding) {
         return false;
       }
 

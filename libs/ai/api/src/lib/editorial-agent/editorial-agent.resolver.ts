@@ -69,7 +69,8 @@ export class EditorialAgentResolver {
 
   @Permissions(CanUpdateEditorialAgent)
   @Mutation(() => EditorialAgent, {
-    description: 'Updates the shared prompt and the AI integration.',
+    description:
+      'Updates the shared prompt and the AI integration of the editorial assistant. What is left out stays as it is.',
   })
   updateEditorialAgent(@Args() input: UpdateEditorialAgentInput) {
     return this.agents.updateAgent(input);
@@ -85,7 +86,8 @@ export class EditorialAgentResolver {
 
   @Permissions(CanUpdateEditorialAgent)
   @Mutation(() => EditorialSubAgent, {
-    description: 'Updates a specialist assistant.',
+    description:
+      'Updates a specialist assistant or switches it on or off. What is left out stays as it is.',
   })
   updateEditorialSubAgent(
     @Args() { id, ...input }: UpdateEditorialSubAgentInput
@@ -98,7 +100,10 @@ export class EditorialAgentResolver {
     description:
       'Deletes a specialist assistant. Earlier reviews keep its findings.',
   })
-  deleteEditorialSubAgent(@Args('id') id: string) {
+  deleteEditorialSubAgent(
+    @Args('id', { description: 'The id of the specialist assistant.' })
+    id: string
+  ) {
     return this.agents.deleteSubAgent(id);
   }
 
@@ -120,7 +125,8 @@ export class EditorialAgentResolver {
 
   @Permissions(CanUpdateEditorialAgent)
   @Mutation(() => EditorialAgentRule, {
-    description: 'Changes the text of a rule or switches it on or off.',
+    description:
+      'Changes the text of a rule or switches it on or off. What is left out stays as it is. Decides on a suggested rule too: it is no longer a suggestion afterwards.',
   })
   updateEditorialAgentRule(
     @Args() { id, ...input }: UpdateEditorialAgentRuleInput,
@@ -133,7 +139,9 @@ export class EditorialAgentResolver {
   @Mutation(() => EditorialAgentRule, {
     description: 'Deletes a rule; the next review no longer follows it.',
   })
-  deleteEditorialAgentRule(@Args('id') id: string) {
+  deleteEditorialAgentRule(
+    @Args('id', { description: 'The id of the rule.' }) id: string
+  ) {
     return this.agents.deleteRule(id);
   }
 
@@ -143,8 +151,15 @@ export class EditorialAgentResolver {
       'Takes suggested rules over, or declines them. Declined rules stay, switched off, and are not suggested again.',
   })
   decideEditorialAgentRules(
-    @Args('ids', { type: () => [String] }) ids: string[],
-    @Args('accept') accept: boolean,
+    @Args('ids', {
+      type: () => [String],
+      description: 'The ids of suggested rules; others are left alone.',
+    })
+    ids: string[],
+    @Args('accept', {
+      description: 'true takes them over, false declines them.',
+    })
+    accept: boolean,
     @CurrentUser() session: AuthSession
   ) {
     return this.agents.decideRules(ids, accept, actorOf(session));
@@ -179,7 +194,10 @@ export class EditorialAgentRunResolver {
       'Starts a review of the article in the background and returns it right away. Returns the running review if there is one.',
   })
   async startEditorialAgentRun(
-    @Args('articleId') articleId: string,
+    @Args('articleId', {
+      description: 'The article; its newest version is reviewed.',
+    })
+    articleId: string,
     @CurrentUser() session: AuthSession
   ) {
     assertCanReadArticles(session);
@@ -193,7 +211,7 @@ export class EditorialAgentRunResolver {
       'Stops a running review. What the assistants found until then stays.',
   })
   async stopEditorialAgentRun(
-    @Args('id') id: string,
+    @Args('id', { description: 'The id of the review.' }) id: string,
     @CurrentUser() session: AuthSession
   ) {
     assertCanReadArticles(session);
@@ -207,7 +225,7 @@ export class EditorialAgentRunResolver {
     description: 'A review with the findings it has so far.',
   })
   async editorialAgentRun(
-    @Args('id') id: string,
+    @Args('id', { description: 'The id of the review.' }) id: string,
     @CurrentUser() session: AuthSession
   ) {
     assertCanReadArticles(session);
@@ -221,7 +239,8 @@ export class EditorialAgentRunResolver {
     description: 'The latest review of an article.',
   })
   async latestEditorialAgentRun(
-    @Args('articleId') articleId: string,
+    @Args('articleId', { description: 'The id of the article.' })
+    articleId: string,
     @CurrentUser() session: AuthSession
   ) {
     assertCanReadArticles(session);
@@ -235,7 +254,11 @@ export class EditorialAgentRunResolver {
       'The latest review of each of these articles, for at most 100 of them. Articles that were never reviewed are left out.',
   })
   async latestEditorialAgentRuns(
-    @Args('articleIds', { type: () => [String] }) articleIds: string[],
+    @Args('articleIds', {
+      type: () => [String],
+      description: 'The ids of the articles, at most 100.',
+    })
+    articleIds: string[],
     @CurrentUser() session: AuthSession
   ) {
     assertCanReadArticles(session);
@@ -249,8 +272,11 @@ export class EditorialAgentRunResolver {
       'Where the blocks and findings of a review are in another version of the article.',
   })
   async editorialAgentRunPlacement(
-    @Args('runId') runId: string,
-    @Args('revisionId') revisionId: string,
+    @Args('runId', { description: 'The id of the review.' }) runId: string,
+    @Args('revisionId', {
+      description: 'The id of the version of the same article to compare with.',
+    })
+    revisionId: string,
     @CurrentUser() session: AuthSession
   ) {
     assertCanReadArticles(session);
@@ -263,8 +289,11 @@ export class EditorialAgentRunResolver {
     description: 'Ticks a finding off, or opens it again.',
   })
   async resolveEditorialAgentFinding(
-    @Args('id') id: string,
-    @Args('resolved') resolved: boolean,
+    @Args('id', { description: 'The id of the finding.' }) id: string,
+    @Args('resolved', {
+      description: 'true ticks it off, false opens it again.',
+    })
+    resolved: boolean,
     @CurrentUser() session: AuthSession
   ) {
     assertCanReadArticles(session);
@@ -278,7 +307,10 @@ export class EditorialAgentRunResolver {
       'Lets the AI word a finding as a general rule. Stores nothing; `createEditorialAgentRule` does once a person agrees.',
   })
   async draftEditorialAgentRule(
-    @Args('findingId') findingId: string,
+    @Args('findingId', {
+      description: 'The finding that should not come up again.',
+    })
+    findingId: string,
     @CurrentUser() session: AuthSession
   ) {
     assertCanReadArticles(session);
@@ -292,7 +324,10 @@ export class EditorialAgentRunResolver {
       'Lets the AI turn the suggestion of a finding into edits of the text as it is on screen. Changes nothing itself.',
   })
   async draftEditorialAgentChange(
-    @Args('findingId') findingId: string,
+    @Args('findingId', {
+      description: 'The finding whose suggestion is carried out.',
+    })
+    findingId: string,
     @Args('blocks', {
       type: () => [String],
       description:

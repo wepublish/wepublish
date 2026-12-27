@@ -28,11 +28,17 @@ export type Scalars = {
   VoteValue: { input: unknown; output: unknown; }
 };
 
+/** The service behind an AI integration. */
 export enum AiProviderType {
+  /** Claude by Anthropic. */
   Anthropic = 'ANTHROPIC',
+  /** Gemini by Google. */
   Gemini = 'GEMINI',
+  /** OpenAI, or an OpenAI-compatible service at its own url. */
   Openai = 'OPENAI',
+  /** v0 by Vercel, which only writes HTML blocks. */
   V0 = 'V0',
+  /** We.Assist, the AI of We.Publish. */
   WeAssist = 'WE_ASSIST'
 }
 
@@ -53,6 +59,8 @@ export enum AiSettingCheckStatus {
   Failed = 'FAILED',
   /** The service refuses the key. */
   InvalidKey = 'INVALID_KEY',
+  /** The stored key only goes to the stored url. Pass the key for another one. */
+  KeyNeeded = 'KEY_NEEDED',
   /** No key is stored and none was passed. */
   MissingKey = 'MISSING_KEY',
   /** The key is accepted but may not use any model. */
@@ -1856,9 +1864,13 @@ export type EditorialAgentFinding = {
   suggestion?: Maybe<Scalars['String']['output']>;
 };
 
+/** How serious a finding is. */
 export enum EditorialAgentFindingSeverity {
+  /** A mistake or a risk that must not be published. */
   Critical = 'CRITICAL',
+  /** A hint; the text also works without it. */
   Info = 'INFO',
+  /** Should be looked at before publishing. */
   Warning = 'WARNING'
 }
 
@@ -1940,10 +1952,15 @@ export type EditorialAgentRunPlacement = {
   runId: Scalars['String']['output'];
 };
 
+/** How far a review, or the part of one assistant in it, is. */
 export enum EditorialAgentRunStatus {
+  /** Done; at least one assistant answered. */
   Completed = 'COMPLETED',
+  /** No answer came; start another review. */
   Failed = 'FAILED',
+  /** The assistants are still reading. */
   Running = 'RUNNING',
+  /** A person stopped it. What was found until then stays. */
   Stopped = 'STOPPED'
 }
 
@@ -1978,10 +1995,15 @@ export type EditorialHouseRuleRun = {
   status: EditorialHouseRuleRunStatus;
 };
 
+/** How far a pass over the published articles is. */
 export enum EditorialHouseRuleRunStatus {
+  /** Done; what it found is suggested as rules. */
   Completed = 'COMPLETED',
+  /** It broke off and can be continued. */
   Failed = 'FAILED',
+  /** It is still reading. */
   Running = 'RUNNING',
+  /** A person stopped it; it can be continued. */
   Stopped = 'STOPPED'
 }
 
@@ -1991,6 +2013,7 @@ export type EditorialHouseRules = {
   /** The prompt the assistant ships with. */
   defaultPrompt: Scalars['String']['output'];
   id: Scalars['String']['output'];
+  /** The latest pass; empty = the articles were never read. */
   latestRun?: Maybe<EditorialHouseRuleRun>;
   name: Scalars['String']['output'];
   prompt: Scalars['String']['output'];
@@ -5042,13 +5065,13 @@ export type Mutation = {
   updateDiscountCode: DiscountCode;
   /** Updates an existing document. */
   updateDocument: Document;
-  /** Updates the shared prompt and the AI integration. */
+  /** Updates the shared prompt and the AI integration of the editorial assistant. What is left out stays as it is. */
   updateEditorialAgent: EditorialAgent;
-  /** Changes the text of a rule or switches it on or off. */
+  /** Changes the text of a rule or switches it on or off. What is left out stays as it is. Decides on a suggested rule too: it is no longer a suggestion afterwards. */
   updateEditorialAgentRule: EditorialAgentRule;
-  /** Updates the prompt and the AI integration. */
+  /** Updates the prompt and the AI integration of the assistant that finds the house rules. What is left out stays as it is. */
   updateEditorialHouseRules: EditorialHouseRules;
-  /** Updates a specialist assistant. */
+  /** Updates a specialist assistant or switches it on or off. What is left out stays as it is. */
   updateEditorialSubAgent: EditorialSubAgent;
   /** Updates an existing event. */
   updateEvent: Event;
@@ -6883,30 +6906,30 @@ export type MutationUpdateDocumentArgs = {
 
 
 export type MutationUpdateEditorialAgentArgs = {
-  prompt: Scalars['String']['input'];
+  prompt?: InputMaybe<Scalars['String']['input']>;
   providerId?: InputMaybe<Scalars['String']['input']>;
 };
 
 
 export type MutationUpdateEditorialAgentRuleArgs = {
-  active: Scalars['Boolean']['input'];
+  active?: InputMaybe<Scalars['Boolean']['input']>;
   id: Scalars['String']['input'];
-  text: Scalars['String']['input'];
+  text?: InputMaybe<Scalars['String']['input']>;
 };
 
 
 export type MutationUpdateEditorialHouseRulesArgs = {
-  prompt: Scalars['String']['input'];
+  prompt?: InputMaybe<Scalars['String']['input']>;
   providerId?: InputMaybe<Scalars['String']['input']>;
 };
 
 
 export type MutationUpdateEditorialSubAgentArgs = {
-  active: Scalars['Boolean']['input'];
+  active?: InputMaybe<Scalars['Boolean']['input']>;
   description?: InputMaybe<Scalars['String']['input']>;
   id: Scalars['String']['input'];
-  name: Scalars['String']['input'];
-  prompt: Scalars['String']['input'];
+  name?: InputMaybe<Scalars['String']['input']>;
+  prompt?: InputMaybe<Scalars['String']['input']>;
 };
 
 
@@ -11197,7 +11220,7 @@ export type SettingAiProvider = SettingProvider & {
   name?: Maybe<Scalars['String']['output']>;
   systemPrompt?: Maybe<Scalars['String']['output']>;
   type: AiProviderType;
-  /** Base url of an OpenAI-compatible service. Empty means the We.Publish AI gateway for We.Assist and api.openai.com for OpenAI. */
+  /** Base url of the service, or of a compatible one: https:// and reachable from the public internet. Empty means the address of the service itself (for We.Assist the We.Publish AI gateway). A new url needs the apiKey again. */
   url?: Maybe<Scalars['String']['output']>;
 };
 

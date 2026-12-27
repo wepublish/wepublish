@@ -2,6 +2,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { AIProviderType } from '@prisma/client';
 
 import { AiChatConfig, MODELS_REQUEST_TIMEOUT_MS } from './ai-chat.model';
+import { addressErrorIn, aiFetch, GEMINI_URL } from './ai-fetch';
 import {
   AiHttpError,
   AiUnreachableError,
@@ -11,7 +12,6 @@ import {
 } from './http-chat';
 import { atOpenAiAddress, openAiProviderName } from './openai-chat';
 
-const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta';
 const GEMINI_PREFIX = 'models/';
 
 export type AiModelsConfig = Pick<AiChatConfig, 'type' | 'apiKey' | 'url'>;
@@ -30,6 +30,7 @@ const createAnthropicClient = (
 ): AnthropicModelsClient =>
   new Anthropic({
     ...options,
+    fetch: aiFetch,
     timeout: MODELS_REQUEST_TIMEOUT_MS,
     maxRetries: 0,
   });
@@ -112,7 +113,10 @@ async function anthropicModels(
     }
 
     if (error instanceof Anthropic.APIConnectionError) {
-      throw new AiUnreachableError('Claude could not be reached.');
+      throw (
+        addressErrorIn(error) ??
+          new AiUnreachableError('Claude could not be reached.')
+      );
     }
 
     if (error instanceof Anthropic.APIError && error.status) {
@@ -130,7 +134,7 @@ async function anthropicModels(
 
 export function listChatModels(
   config: AiModelsConfig,
-  fetchFn: typeof fetch = fetch,
+  fetchFn: typeof fetch = aiFetch,
   createClient: (
     options: AnthropicClientOptions
   ) => AnthropicModelsClient = createAnthropicClient

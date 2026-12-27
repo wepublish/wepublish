@@ -97,9 +97,10 @@ export function EditorialAgentRuleList({
     : apiToken ? t('editorialAgent.rule.viaApiKey', { key: apiToken.name })
     : t('editorialAgent.rule.unknownAuthor');
 
+  // Only the switch: the text on screen may be older than what is stored.
   const toggle = (rule: EditorialAgentRuleFragment) =>
     updateRule({
-      variables: { id: rule.id, text: rule.text, active: !rule.active },
+      variables: { id: rule.id, active: !rule.active },
       optimisticResponse: {
         __typename: 'Mutation',
         updateEditorialAgentRule: { ...rule, active: !rule.active },

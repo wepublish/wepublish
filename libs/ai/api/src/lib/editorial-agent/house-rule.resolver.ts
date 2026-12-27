@@ -48,7 +48,8 @@ export class HouseRuleResolver {
 
   @Permissions(CanUpdateEditorialAgent)
   @Mutation(() => EditorialHouseRules, {
-    description: 'Updates the prompt and the AI integration.',
+    description:
+      'Updates the prompt and the AI integration of the assistant that finds the house rules. What is left out stays as it is.',
   })
   updateEditorialHouseRules(@Args() input: UpdateEditorialHouseRulesInput) {
     return this.agents.updateHouseRuleAgent(input);
@@ -69,7 +70,9 @@ export class HouseRuleResolver {
   @Mutation(() => EditorialHouseRuleRun, {
     description: 'Stops reading. What was read is kept.',
   })
-  stopEditorialHouseRuleRun(@Args('id') id: string) {
+  stopEditorialHouseRuleRun(
+    @Args('id', { description: 'The id of the running pass.' }) id: string
+  ) {
     return this.runs.stop(id);
   }
 
@@ -79,7 +82,8 @@ export class HouseRuleResolver {
       'Goes on where a pass broke off, without reading anything twice.',
   })
   async resumeEditorialHouseRuleRun(
-    @Args('id') id: string,
+    @Args('id', { description: 'The id of a pass that failed or was stopped.' })
+    id: string,
     @CurrentUser() session: AuthSession
   ) {
     assertCanReadArticles(session);
@@ -94,7 +98,10 @@ export class HouseRuleResolver {
     return DEFAULT_HOUSE_RULE_AGENT.prompt;
   }
 
-  @ResolveField(() => EditorialHouseRuleRun, { nullable: true })
+  @ResolveField(() => EditorialHouseRuleRun, {
+    nullable: true,
+    description: 'The latest pass; empty = the articles were never read.',
+  })
   latestRun() {
     return this.runs.latest();
   }

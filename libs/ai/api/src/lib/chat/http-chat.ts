@@ -2,6 +2,7 @@ import {
   CHAT_REQUEST_TIMEOUT_MS,
   MODELS_REQUEST_TIMEOUT_MS,
 } from './ai-chat.model';
+import { addressErrorIn } from './ai-fetch';
 
 const MAX_ERROR_LENGTH = 500;
 
@@ -102,8 +103,11 @@ export async function getChatJson(
       headers,
       signal: AbortSignal.timeout(MODELS_REQUEST_TIMEOUT_MS),
     });
-  } catch {
-    throw new AiUnreachableError(`${provider} could not be reached at ${url}.`);
+  } catch (error) {
+    throw (
+      addressErrorIn(error) ??
+        new AiUnreachableError(`${provider} could not be reached at ${url}.`)
+    );
   }
 
   return readChatJson(provider, response);

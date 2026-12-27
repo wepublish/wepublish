@@ -4507,6 +4507,7 @@
           "ok_one": "The key works. {{count}} model is available.",
           "ok_other": "The key works. {{count}} models are available.",
           "missingKey": "No API key has been saved yet.",
+          "keyNeeded": "The saved key is only used for the previous address. Enter it again for the new address.",
           "invalidKey": "The service rejects this key. Check that it was copied completely and belongs to this service.",
           "noModels": "The key is valid but has access to no model. Have at least one model enabled for it at the service.",
           "unreachable": "The service cannot be reached. Check the URL or try again later.",

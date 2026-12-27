@@ -248,6 +248,20 @@ describe('EditorialAgentService', () => {
       );
     });
 
+    it.each([
+      [{ prompt: 'Neu' }, { prompt: 'Neu' }],
+      [{ providerId: null }, { providerId: null }],
+      [{ prompt: null }, {}],
+    ])('keeps what is left out (%j)', async (input, data) => {
+      await service.updateAgent(input);
+      await service.updateHouseRuleAgent(input);
+
+      expect(prismaMock.editorialAgent.update?.mock.calls).toEqual([
+        [expect.objectContaining({ data })],
+        [expect.objectContaining({ data })],
+      ]);
+    });
+
     it('refuses an empty prompt', async () => {
       await expect(
         service.updateAgent({ prompt: '   ', providerId: null })
@@ -342,6 +356,33 @@ describe('EditorialAgentService', () => {
           active: false,
         },
       });
+    });
+
+    it.each([
+      [{ active: false }, { active: false }],
+      [{ name: ' Neu ' }, { name: 'Neu' }],
+      [{ description: null }, { description: null }],
+      [{ name: null, prompt: null, active: null }, {}],
+    ])('keeps what is left out (%j)', async (patch, data) => {
+      prismaMock.editorialSubAgent.findFirst?.mockResolvedValue(subAgent());
+
+      await service.updateSubAgent('sub-1', patch);
+
+      expect(prismaMock.editorialSubAgent.update).toHaveBeenCalledWith({
+        where: { id: 'sub-1' },
+        data,
+      });
+    });
+
+    it('does not empty the name or the prompt of a sub-agent', async () => {
+      prismaMock.editorialSubAgent.findFirst?.mockResolvedValue(subAgent());
+
+      await expect(
+        service.updateSubAgent('sub-1', { name: ' ' })
+      ).rejects.toThrow(BadRequestException);
+      await expect(
+        service.updateSubAgent('sub-1', { prompt: '' })
+      ).rejects.toThrow(BadRequestException);
     });
 
     it('does not update a sub-agent it cannot find', async () => {
@@ -481,6 +522,31 @@ describe('EditorialAgentService', () => {
         },
         include: withPeople,
       });
+    });
+
+    it.each([
+      ['switches a rule without its text', {}, { active: false }, false],
+      ['words a rule without switching it', {}, { text: 'Neu' }, undefined],
+      [
+        'takes a suggested rule over when it is worded anew',
+        { active: false, proposed: true },
+        { text: 'Neu' },
+        true,
+      ],
+    ])('%s', async (_, stored, patch, active) => {
+      prismaMock.editorialAgentRule.findFirst?.mockResolvedValue(rule(stored));
+
+      await service.updateRule('rule-1', patch, actor);
+
+      const data =
+        prismaMock.editorialAgentRule.update?.mock.calls[0][0].data ?? {};
+
+      expect(data).toMatchObject({
+        proposed: false,
+        modifiedByUserId: 'user-1',
+      });
+      expect(data.text).toBe('text' in patch ? 'Neu' : undefined);
+      expect(data.active).toBe(active);
     });
 
     it.each([

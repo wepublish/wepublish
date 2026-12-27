@@ -4435,6 +4435,7 @@
           "ok_one": "Der Schlüssel funktioniert. {{count}} Modell steht zur Auswahl.",
           "ok_other": "Der Schlüssel funktioniert. {{count}} Modelle stehen zur Auswahl.",
           "missingKey": "Es ist noch kein API-Schlüssel gespeichert.",
+          "keyNeeded": "Der gespeicherte Schlüssel gilt nur für die bisherige Adresse. Gib ihn für die neue Adresse noch einmal ein.",
           "invalidKey": "Der Dienst lehnt diesen Schlüssel ab. Prüfe, ob er vollständig kopiert ist und zu diesem Dienst gehört.",
           "noModels": "Der Schlüssel ist gültig, hat aber auf kein Modell Zugriff. Lass beim Dienst mindestens ein Modell dafür freischalten.",
           "unreachable": "Der Dienst ist nicht erreichbar. Prüfe die URL oder versuche es später erneut.",

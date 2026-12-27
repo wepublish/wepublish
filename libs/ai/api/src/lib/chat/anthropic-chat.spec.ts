@@ -1,7 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { AIProviderType } from '@prisma/client';
 
-import { AiChatConfig } from './ai-chat.model';
+import { AiChatConfig, CHAT_REQUEST_TIMEOUT_MS } from './ai-chat.model';
 import { AnthropicClient, completeWithAnthropic } from './anthropic-chat';
 
 const config: AiChatConfig = {
@@ -107,7 +107,8 @@ describe('completeWithAnthropic', () => {
     'lets the caller give up on a request to %s',
     async model => {
       const { client, stream, betaStream } = fakeClient(message());
-      const { signal } = new AbortController();
+      const controller = new AbortController();
+      const { signal } = controller;
 
       await completeWithAnthropic(
         { ...config, model },
@@ -120,10 +121,43 @@ describe('completeWithAnthropic', () => {
         ...betaStream.mock.calls,
       ][0];
 
-      expect(options).toEqual({ signal });
+      expect(options.signal.aborted).toBe(false);
+      controller.abort();
+      expect(options.signal.aborted).toBe(true);
       expect(params).not.toHaveProperty('signal');
     }
   );
+
+  it('gives up in time, all attempts of the SDK taken together', async () => {
+    const outOfTime = new AbortController();
+    const timeout = vi
+      .spyOn(AbortSignal, 'timeout')
+      .mockReturnValue(outOfTime.signal);
+    const stream = vi.fn((_: unknown, { signal }: { signal: AbortSignal }) => ({
+      finalMessage: () =>
+        new Promise((_resolve, reject) =>
+          signal.addEventListener('abort', () =>
+            reject(new Anthropic.APIUserAbortError())
+          )
+        ),
+    }));
+    const client = {
+      beta: { messages: { stream } },
+    } as unknown as AnthropicClient;
+
+    const answer = completeWithAnthropic(config, request, () => client);
+    outOfTime.abort();
+
+    await expect(answer).rejects.toThrow('Claude did not answer in time.');
+    expect(timeout).toHaveBeenCalledWith(CHAT_REQUEST_TIMEOUT_MS);
+    timeout.mockRestore();
+  });
+
+  it('sends nothing into the internal network and says why', async () => {
+    await expect(
+      completeWithAnthropic({ ...config, url: 'http://127.0.0.1:9' }, request)
+    ).rejects.toThrow('has to start with https://');
+  });
 
   it('leaves the output format out without a schema', async () => {
     const { client, betaStream } = fakeClient(message());

@@ -11,6 +11,7 @@ import {
 } from '@prisma/client';
 
 import { CHAT_PROVIDER_TYPES } from '../chat/ai-chat.model';
+import { createOnce } from './create-once';
 import {
   DEFAULT_EDITORIAL_AGENT,
   DEFAULT_EDITORIAL_AGENT_KEY,
@@ -43,17 +44,14 @@ export type CreateEditorialAgentRule = {
   findingId?: string | null;
 };
 
-export type UpdateEditorialAgentRule = {
-  text: string;
-  active: boolean;
-};
+/** What is left out of a patch stays as it is. */
+type Patch<T> = { [K in keyof T]?: T[K] | null };
+
+export type EditorialAgentRulePatch = Patch<{ text: string; active: boolean }>;
 
 export const MAX_RULE_LENGTH = 1000;
 
-export type EditorialAgentInput = {
-  prompt: string;
-  providerId?: string | null;
-};
+export type EditorialAgentPatch = Patch<{ prompt: string; providerId: string }>;
 
 export type EditorialSubAgentInput = {
   name: string;
@@ -62,7 +60,7 @@ export type EditorialSubAgentInput = {
   active: boolean;
 };
 
-const UNIQUE_VIOLATION = 'P2002';
+export type EditorialSubAgentPatch = Patch<EditorialSubAgentInput>;
 
 const PERSON = { select: { id: true, name: true, firstName: true } };
 const API_TOKEN = { select: { id: true, name: true } };
@@ -103,10 +101,16 @@ const ruleText = (value: string): string => {
   return text;
 };
 
+const subAgentName = (value: string) =>
+  required(value, 'An assistant needs a name.');
+
+const subAgentPrompt = (value: string) =>
+  required(value, 'An assistant needs a prompt.');
+
 const subAgentData = (input: EditorialSubAgentInput) => ({
-  name: required(input.name, 'An assistant needs a name.'),
+  name: subAgentName(input.name),
   description: input.description?.trim() || null,
-  prompt: required(input.prompt, 'An assistant needs a prompt.'),
+  prompt: subAgentPrompt(input.prompt),
   active: input.active,
 });
 
@@ -124,20 +128,25 @@ export class EditorialAgentService {
         where: { key: HOUSE_RULE_AGENT_KEY },
       });
 
-    return (
-      (await find()) ??
-      this.createOnce(
-        () =>
-          this.prisma.editorialAgent.create({
-            data: { key: HOUSE_RULE_AGENT_KEY, ...DEFAULT_HOUSE_RULE_AGENT },
-          }),
-        find
-      )
+    const existing = await find();
+
+    if (existing) {
+      return existing;
+    }
+
+    const { value } = await createOnce(
+      () =>
+        this.prisma.editorialAgent.create({
+          data: { key: HOUSE_RULE_AGENT_KEY, ...DEFAULT_HOUSE_RULE_AGENT },
+        }),
+      find
     );
+
+    return value;
   }
 
   async updateHouseRuleAgent(
-    input: EditorialAgentInput
+    input: EditorialAgentPatch
   ): Promise<EditorialAgent> {
     const data = await this.agentData(input);
     const { id } = await this.getHouseRuleAgent();
@@ -146,7 +155,7 @@ export class EditorialAgentService {
   }
 
   async updateAgent(
-    input: EditorialAgentInput
+    input: EditorialAgentPatch
   ): Promise<EditorialAgentWithSubAgents> {
     const data = await this.agentData(input);
     const agent = await this.getAgent();
@@ -180,9 +189,15 @@ export class EditorialAgentService {
 
   async updateSubAgent(
     id: string,
-    input: EditorialSubAgentInput
+    { name, description, prompt, active }: EditorialSubAgentPatch
   ): Promise<EditorialSubAgent> {
-    const data = subAgentData(input);
+    const data = {
+      name: name == null ? undefined : subAgentName(name),
+      description:
+        description === undefined ? undefined : description?.trim() || null,
+      prompt: prompt == null ? undefined : subAgentPrompt(prompt),
+      active: active ?? undefined,
+    };
 
     await this.findSubAgent(id);
 
@@ -217,13 +232,17 @@ export class EditorialAgentService {
 
   async updateRule(
     id: string,
-    { text, active }: UpdateEditorialAgentRule,
+    { text, active }: EditorialAgentRulePatch,
     actor: EditorialAgentActor
   ): Promise<EditorialAgentRuleWithPeople> {
+    const newText = text == null ? undefined : ruleText(text);
+    const rule = await this.findRule(id);
     // Saving a suggested rule decides on it.
-    const data = { text: ruleText(text), active, proposed: false };
-
-    await this.findRule(id);
+    const data = {
+      text: newText,
+      active: active ?? (rule.proposed ? true : undefined),
+      proposed: false,
+    };
 
     return this.prisma.editorialAgentRule.update({
       where: { id },
@@ -277,10 +296,13 @@ export class EditorialAgentService {
     });
   }
 
-  private async agentData({ prompt, providerId }: EditorialAgentInput) {
+  private async agentData({ prompt, providerId }: EditorialAgentPatch) {
     const data = {
-      prompt: required(prompt, 'The editorial assistant needs a prompt.'),
-      providerId: providerId || null,
+      prompt:
+        prompt == null ? undefined : (
+          required(prompt, 'The editorial assistant needs a prompt.')
+        ),
+      providerId: providerId === undefined ? undefined : providerId || null,
     };
 
     if (data.providerId) {
@@ -290,8 +312,8 @@ export class EditorialAgentService {
     return data;
   }
 
-  private createDefaultAgent(): Promise<EditorialAgentWithSubAgents> {
-    return this.createOnce(
+  private async createDefaultAgent(): Promise<EditorialAgentWithSubAgents> {
+    const { value } = await createOnce(
       () =>
         this.prisma.editorialAgent.create({
           data: {
@@ -308,27 +330,8 @@ export class EditorialAgentService {
         }),
       () => this.findAgent()
     );
-  }
 
-  /** Another request may have created it in the meantime. */
-  private async createOnce<T>(
-    create: () => Promise<T>,
-    find: () => Promise<T | null>
-  ): Promise<T> {
-    try {
-      return await create();
-    } catch (error) {
-      const existing =
-        (error as { code?: string } | null)?.code === UNIQUE_VIOLATION ?
-          await find()
-        : null;
-
-      if (!existing) {
-        throw error;
-      }
-
-      return existing;
-    }
+    return value;
   }
 
   private async findSubAgent(id: string): Promise<EditorialSubAgent> {

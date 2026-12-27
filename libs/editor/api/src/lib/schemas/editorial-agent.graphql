@@ -144,10 +144,10 @@ mutation CreateEditorialSubAgent(
 
 mutation UpdateEditorialSubAgent(
   $id: String!
-  $name: String!
+  $name: String
   $description: String
-  $prompt: String!
-  $active: Boolean!
+  $prompt: String
+  $active: Boolean
 ) {
   updateEditorialSubAgent(
     id: $id
@@ -178,8 +178,8 @@ mutation CreateEditorialAgentRule($text: String!, $findingId: String) {
 
 mutation UpdateEditorialAgentRule(
   $id: String!
-  $text: String!
-  $active: Boolean!
+  $text: String
+  $active: Boolean
 ) {
   updateEditorialAgentRule(id: $id, text: $text, active: $active) {
     ...EditorialAgentRule

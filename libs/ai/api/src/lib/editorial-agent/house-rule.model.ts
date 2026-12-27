@@ -9,6 +9,13 @@ import { EditorialHouseRuleRunStatus } from '@prisma/client';
 
 registerEnumType(EditorialHouseRuleRunStatus, {
   name: 'EditorialHouseRuleRunStatus',
+  description: 'How far a pass over the published articles is.',
+  valuesMap: {
+    RUNNING: { description: 'It is still reading.' },
+    COMPLETED: { description: 'Done; what it found is suggested as rules.' },
+    FAILED: { description: 'It broke off and can be continued.' },
+    STOPPED: { description: 'A person stopped it; it can be continued.' },
+  },
 });
 
 @ObjectType({
@@ -97,9 +104,17 @@ export class EditorialHouseRuleEstimate {
 
 @ArgsType()
 export class UpdateEditorialHouseRulesInput {
-  @Field()
-  prompt!: string;
+  @Field(() => String, {
+    nullable: true,
+    description:
+      'What to look for in the articles; replaces the whole prompt. Left out, it stays as it is.',
+  })
+  prompt?: string | null;
 
-  @Field(() => String, { nullable: true })
+  @Field(() => String, {
+    nullable: true,
+    description:
+      'The id of the AI integration that reads, see `editorialAgentProviders`. Left out, it stays as it is; null takes the first configured one.',
+  })
   providerId?: string | null;
 }
