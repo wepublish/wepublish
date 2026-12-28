@@ -160,6 +160,49 @@ describe('a streamed chat completion', () => {
     ).rejects.toThrow('ran out of output tokens');
   });
 
+  it('asks for the whole answer when the account may not stream the model', async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        Response.json(
+          {
+            error: {
+              message: 'Your organization must be verified to stream this.',
+              param: 'stream',
+              code: 'unsupported_value',
+            },
+          },
+          { status: 400 }
+        )
+      )
+      .mockResolvedValueOnce(
+        Response.json({ choices: [{ message: { content: '{"a":1}' } }] })
+      );
+
+    expect(await completeWithOpenAi(weAssist, request, fetchMock)).toBe(
+      '{"a":1}'
+    );
+    expect(
+      fetchMock.mock.calls.map(
+        ([, init]) => JSON.parse(String(init?.body)).stream
+      )
+    ).toEqual([true, undefined]);
+  });
+
+  it('does not ask again when something else is wrong with the request', async () => {
+    const fetchMock = answering(
+      Response.json(
+        { error: { message: 'Unknown model', param: 'model' } },
+        { status: 400 }
+      )
+    );
+
+    await expect(
+      completeWithOpenAi(weAssist, request, fetchMock)
+    ).rejects.toThrow('We.Assist answered 400: Unknown model');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   describe('waiting', () => {
     beforeEach(() => {
       vi.useFakeTimers();

@@ -33,10 +33,22 @@ export const errorMessageOf = (body: string): string => {
   return body;
 };
 
+/** Which part of the request an OpenAI-compatible server did not accept. */
+const refusedParamOf = (body: string): string | undefined => {
+  try {
+    const param = recordOf(recordOf(JSON.parse(body))['error'])['param'];
+
+    return typeof param === 'string' ? param : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
 export class AiHttpError extends Error {
   constructor(
     message: string,
-    readonly status: number
+    readonly status: number,
+    readonly param?: string
   ) {
     super(message);
   }
@@ -56,7 +68,8 @@ export async function readChatJson(
   if (!response.ok) {
     throw new AiHttpError(
       `${provider} answered ${response.status}: ${errorMessageOf(text).slice(0, MAX_ERROR_LENGTH)}`,
-      response.status
+      response.status,
+      refusedParamOf(text)
     );
   }
 

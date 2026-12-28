@@ -1,6 +1,7 @@
 import { AIProviderType } from '@prisma/client';
 import { trimTrailingSlashes } from '@wepublish/utils/api';
-import { scryptSync } from 'crypto';
+import { scrypt } from 'crypto';
+import { promisify } from 'util';
 
 import { AiChatConfig, AiChatRequest } from './ai-chat.model';
 import { aiFetch, OPENAI_URL, WE_ASSIST_URLS } from './ai-fetch';
@@ -14,42 +15,45 @@ type OpenAiAddress = Pick<AiChatConfig, 'type' | 'apiKey' | 'url'>;
 const weAssistUrlOfKey = new Map<string, string>();
 const WE_ASSIST_FINGERPRINT_SALT = 'we-assist-url-cache-v1';
 
-const fingerprint = (apiKey: string) =>
-  scryptSync(apiKey, WE_ASSIST_FINGERPRINT_SALT, 32).toString('hex');
+/** Hashing takes a while, so it must not run on the main thread. */
+const scryptInBackground = promisify<string, string, number, Buffer>(scrypt);
+
+const fingerprint = async (apiKey: string) =>
+  (await scryptInBackground(apiKey, WE_ASSIST_FINGERPRINT_SALT, 32)).toString(
+    'hex'
+  );
 
 export const openAiProviderName = ({ type }: Pick<AiChatConfig, 'type'>) =>
   type === AIProviderType.WE_ASSIST ? 'We.Assist' : 'OpenAI';
 
-function baseUrlsOf({ type, apiKey, url }: OpenAiAddress): string[] {
-  if (url) {
-    return [url];
-  }
-
-  if (type !== AIProviderType.WE_ASSIST) {
-    return [OPENAI_URL];
-  }
-
-  const known = weAssistUrlOfKey.get(fingerprint(apiKey));
+const weAssistUrlsFor = (key: string): string[] => {
+  const known = weAssistUrlOfKey.get(key);
 
   return known ?
       [known, ...WE_ASSIST_URLS.filter(candidate => candidate !== known)]
     : WE_ASSIST_URLS;
-}
+};
 
 export async function atOpenAiAddress<T>(
   config: OpenAiAddress,
   call: (baseUrl: string) => Promise<T>
 ): Promise<{ answer: T; url: string }> {
-  const baseUrls = baseUrlsOf(config);
+  const { type, apiKey, url } = config;
+
+  if (url || type !== AIProviderType.WE_ASSIST) {
+    const baseUrl = url || OPENAI_URL;
+
+    return { answer: await call(trimTrailingSlashes(baseUrl)), url: baseUrl };
+  }
+
+  const key = await fingerprint(apiKey);
   let unknownKey: unknown;
 
-  for (const baseUrl of baseUrls) {
+  for (const baseUrl of weAssistUrlsFor(key)) {
     try {
       const answer = await call(trimTrailingSlashes(baseUrl));
 
-      if (baseUrls.length > 1) {
-        weAssistUrlOfKey.set(fingerprint(config.apiKey), baseUrl);
-      }
+      weAssistUrlOfKey.set(key, baseUrl);
 
       return { answer, url: baseUrl };
     } catch (error) {

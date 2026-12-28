@@ -3,6 +3,7 @@ import {
   CHAT_SILENCE_TIMEOUT_MS,
 } from './ai-chat.model';
 import {
+  AiHttpError,
   errorMessageOf,
   firstRecord,
   noAnswerInTime,
@@ -116,11 +117,11 @@ export async function streamChatCompletion(
     AbortSignal.timeout(CHAT_REQUEST_TIMEOUT_MS),
   ]);
 
-  try {
+  const ask = async (question: Record<string, unknown>) => {
     const response = await fetchFn(url, {
       method: 'POST',
       headers: { ...headers, 'content-type': 'application/json' },
-      body: JSON.stringify({ ...body, stream: true }),
+      body: JSON.stringify(question),
       signal: AbortSignal.any([outOfTime, ...(signal ? [signal] : [])]),
     });
     const isStream = response.headers
@@ -131,6 +132,19 @@ export async function streamChatCompletion(
     return response.ok && isStream && response.body ?
         await readCompletion(provider, response.body, () => timer.refresh())
       : await readChatJson(provider, response);
+  };
+
+  try {
+    return await ask({ ...body, stream: true }).catch((error: unknown) => {
+      // OpenAI streams some models only to organizations it has verified.
+      if (error instanceof AiHttpError && error.param === 'stream') {
+        timer.refresh();
+
+        return ask(body);
+      }
+
+      throw error;
+    });
   } catch (error) {
     throw outOfTime.aborted && !signal?.aborted ?
         noAnswerInTime(provider)
