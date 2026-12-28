@@ -1,6 +1,6 @@
 import { AIProviderType } from '@prisma/client';
 import { trimTrailingSlashes } from '@wepublish/utils/api';
-import { createHash } from 'crypto';
+import { scryptSync } from 'crypto';
 
 import { AiChatConfig, AiChatRequest } from './ai-chat.model';
 import { aiFetch, OPENAI_URL, WE_ASSIST_URLS } from './ai-fetch';
@@ -11,9 +11,10 @@ const UNKNOWN_KEY = 401;
 type OpenAiAddress = Pick<AiChatConfig, 'type' | 'apiKey' | 'url'>;
 
 const weAssistUrlOfKey = new Map<string, string>();
+const WE_ASSIST_FINGERPRINT_SALT = 'we-assist-url-cache-v1';
 
 const fingerprint = (apiKey: string) =>
-  createHash('sha256').update(apiKey).digest('hex');
+  scryptSync(apiKey, WE_ASSIST_FINGERPRINT_SALT, 32).toString('hex');
 
 export const openAiProviderName = ({ type }: Pick<AiChatConfig, 'type'>) =>
   type === AIProviderType.WE_ASSIST ? 'We.Assist' : 'OpenAI';
