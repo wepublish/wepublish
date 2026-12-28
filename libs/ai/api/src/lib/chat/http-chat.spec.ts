@@ -57,6 +57,7 @@ describe('completeWithOpenAi', () => {
         { role: 'user', content: '<text>Hallo</text>' },
       ],
       response_format: { type: 'json_object' },
+      stream: true,
     });
   });
 
@@ -101,6 +102,7 @@ describe('completeWithOpenAi', () => {
         { role: 'system', content: 'Du bist ein Korrektor.' },
         { role: 'user', content: '<text>Hallo</text>' },
       ],
+      stream: true,
     });
   });
 
@@ -292,17 +294,17 @@ describe('completeWithOpenAi', () => {
   });
 });
 
-describe('giving up on a request', () => {
-  const hangingFetch = () =>
-    vi.fn<typeof fetch>().mockImplementation(
-      (_url, init) =>
-        new Promise((_resolve, reject) => {
-          init?.signal?.addEventListener('abort', () =>
-            reject(init.signal?.reason)
-          );
-        })
-    );
+const hangingFetch = () =>
+  vi.fn<typeof fetch>().mockImplementation(
+    (_url, init) =>
+      new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () =>
+          reject(init.signal?.reason)
+        );
+      })
+  );
 
+describe('giving up on a request', () => {
   it.each([
     [AIProviderType.OPENAI, completeWithOpenAi],
     [AIProviderType.WE_ASSIST, completeWithOpenAi],
@@ -324,6 +326,23 @@ describe('giving up on a request', () => {
 });
 
 describe('completeWithGemini', () => {
+  it('says so when no answer comes in time', async () => {
+    const outOfTime = new AbortController();
+    const timeout = vi
+      .spyOn(AbortSignal, 'timeout')
+      .mockReturnValue(outOfTime.signal);
+    const answer = completeWithGemini(
+      { type: AIProviderType.GEMINI, apiKey: 'key', model: 'm', url: null },
+      request,
+      hangingFetch()
+    );
+
+    outOfTime.abort();
+
+    await expect(answer).rejects.toThrow('Gemini did not answer in time.');
+    timeout.mockRestore();
+  });
+
   const gemini: AiChatConfig = {
     type: AIProviderType.GEMINI,
     apiKey: 'g-key',

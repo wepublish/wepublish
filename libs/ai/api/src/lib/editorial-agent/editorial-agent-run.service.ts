@@ -14,6 +14,7 @@ import {
 } from '@prisma/client';
 import { describeError } from '@wepublish/utils/api';
 
+import { CHAT_REQUEST_TIMEOUT_MS } from '../chat/ai-chat.model';
 import { AiChatService } from '../chat/ai-chat.service';
 import { renderReviewText, toReviewBlocks } from './article-text';
 import { changedQuotes, newTextShare, placeBlocks } from './block-placement';
@@ -58,7 +59,8 @@ export type EditorialAgentRunJob = {
   blockIndexes: number[];
 };
 
-export const STALE_RUN_AFTER_MS = 15 * 60_000;
+/** The assistants answer side by side, the summary comes after them. */
+export const STALE_RUN_AFTER_MS = 2 * CHAT_REQUEST_TIMEOUT_MS + 5 * 60_000;
 export const RUN_INTERRUPTED =
   'The review was interrupted before this assistant answered.';
 

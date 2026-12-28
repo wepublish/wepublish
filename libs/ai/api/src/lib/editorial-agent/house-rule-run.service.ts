@@ -11,7 +11,10 @@ import {
 } from '@prisma/client';
 import { describeError } from '@wepublish/utils/api';
 
-import type { AiChatRequest } from '../chat/ai-chat.model';
+import {
+  type AiChatRequest,
+  CHAT_REQUEST_TIMEOUT_MS,
+} from '../chat/ai-chat.model';
 import { AiChatAnswer, AiChatService } from '../chat/ai-chat.service';
 import { type ArticleTraits, selectArticles } from './article-selection';
 import { toReviewBlocks } from './article-text';
@@ -37,7 +40,8 @@ import {
   parseObservationAnswer,
 } from './house-rules';
 
-export const STALE_AFTER_MS = 15 * 60_000;
+/** A request that fails is sent once more. */
+export const STALE_AFTER_MS = 2 * CHAT_REQUEST_TIMEOUT_MS + 5 * 60_000;
 export const RETRY_AFTER_MS = 15_000;
 /** More articles would hardly show more habits, but cost as much again. */
 export const MAX_ARTICLES = 200;

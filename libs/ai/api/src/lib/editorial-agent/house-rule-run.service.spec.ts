@@ -3,6 +3,7 @@ import { Test } from '@nestjs/testing';
 import { EditorialHouseRuleRunStatus, PrismaClient } from '@prisma/client';
 import type { Mock } from 'vitest';
 
+import { CHAT_REQUEST_TIMEOUT_MS } from '../chat/ai-chat.model';
 import { AiChatService } from '../chat/ai-chat.service';
 import { EditorialAgentService } from './editorial-agent.service';
 import {
@@ -615,6 +616,12 @@ describe('HouseRuleRunService', () => {
   });
 
   describe('latest', () => {
+    it('waits for a request that is asked twice', () => {
+      expect(STALE_AFTER_MS).toBeGreaterThan(
+        2 * CHAT_REQUEST_TIMEOUT_MS + RETRY_AFTER_MS
+      );
+    });
+
     it('ends a pass that has stood still, so it can go on', async () => {
       run = {
         id: 'run-1',

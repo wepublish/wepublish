@@ -4,7 +4,8 @@ import { scryptSync } from 'crypto';
 
 import { AiChatConfig, AiChatRequest } from './ai-chat.model';
 import { aiFetch, OPENAI_URL, WE_ASSIST_URLS } from './ai-fetch';
-import { AiHttpError, firstRecord, postChatJson, recordOf } from './http-chat';
+import { streamChatCompletion } from './chat-stream';
+import { AiHttpError, firstRecord, recordOf } from './http-chat';
 
 const UNKNOWN_KEY = 401;
 
@@ -72,7 +73,7 @@ export async function completeWithOpenAi(
   const provider = openAiProviderName(config);
 
   const { answer } = await atOpenAiAddress(config, baseUrl =>
-    postChatJson(
+    streamChatCompletion(
       fetchFn,
       provider,
       `${baseUrl}/chat/completions`,

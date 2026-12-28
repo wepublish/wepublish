@@ -7,7 +7,10 @@ import {
 } from '@prisma/client';
 import { Mock } from 'vitest';
 
-import type { AiChatRequest } from '../chat/ai-chat.model';
+import {
+  type AiChatRequest,
+  CHAT_REQUEST_TIMEOUT_MS,
+} from '../chat/ai-chat.model';
 import { AiChatService } from '../chat/ai-chat.service';
 import { EditorialAgentService } from './editorial-agent.service';
 import {
@@ -344,6 +347,10 @@ describe('EditorialAgentRunService', () => {
       });
       expect(prismaMock.editorialAgentRun.create).not.toHaveBeenCalled();
       expect(service.execute).not.toHaveBeenCalled();
+    });
+
+    it('gives the assistants and the summary their time before it calls a review interrupted', () => {
+      expect(STALE_RUN_AFTER_MS).toBeGreaterThan(2 * CHAT_REQUEST_TIMEOUT_MS);
     });
 
     it('gives up on reviews an API restart left running before it looks for one', async () => {

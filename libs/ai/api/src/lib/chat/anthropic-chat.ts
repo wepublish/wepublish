@@ -6,6 +6,7 @@ import {
   CHAT_REQUEST_TIMEOUT_MS,
 } from './ai-chat.model';
 import { addressErrorIn, aiFetch } from './ai-fetch';
+import { noAnswerInTime } from './http-chat';
 
 export type AnthropicClient = Pick<Anthropic, 'messages' | 'beta'>;
 
@@ -147,7 +148,7 @@ export async function completeWithAnthropic(
     return text;
   } catch (error) {
     throw timeout.aborted && !request.signal?.aborted ?
-        new Error('Claude did not answer in time.')
+        noAnswerInTime('Claude')
       : (addressErrorIn(error) ?? describeFailure(error, config.model));
   }
 }

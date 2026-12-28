@@ -1,5 +1,5 @@
 import {
-  CHAT_REQUEST_TIMEOUT_MS,
+  CHAT_SILENCE_TIMEOUT_MS,
   MODELS_REQUEST_TIMEOUT_MS,
 } from './ai-chat.model';
 import { addressErrorIn } from './ai-fetch';
@@ -9,7 +9,7 @@ const MAX_ERROR_LENGTH = 500;
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === 'object' && !Array.isArray(value);
 
-const errorMessageOf = (body: string): string => {
+export const errorMessageOf = (body: string): string => {
   try {
     const parsed: unknown = JSON.parse(body);
 
@@ -44,7 +44,10 @@ export class AiHttpError extends Error {
 
 export class AiUnreachableError extends Error {}
 
-async function readChatJson(
+export const noAnswerInTime = (provider: string) =>
+  new Error(`${provider} did not answer in time.`);
+
+export async function readChatJson(
   provider: string,
   response: Response
 ): Promise<Record<string, unknown>> {
@@ -74,17 +77,22 @@ export async function postChatJson(
   body: unknown,
   signal?: AbortSignal
 ): Promise<Record<string, unknown>> {
-  const response = await fetchFn(url, {
-    method: 'POST',
-    headers: { ...headers, 'content-type': 'application/json' },
-    body: JSON.stringify(body),
-    signal: AbortSignal.any([
-      AbortSignal.timeout(CHAT_REQUEST_TIMEOUT_MS),
-      ...(signal ? [signal] : []),
-    ]),
-  });
+  const timeout = AbortSignal.timeout(CHAT_SILENCE_TIMEOUT_MS);
 
-  return readChatJson(provider, response);
+  try {
+    const response = await fetchFn(url, {
+      method: 'POST',
+      headers: { ...headers, 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: AbortSignal.any([timeout, ...(signal ? [signal] : [])]),
+    });
+
+    return await readChatJson(provider, response);
+  } catch (error) {
+    throw timeout.aborted && !signal?.aborted ?
+        noAnswerInTime(provider)
+      : error;
+  }
 }
 
 export async function getChatJson(
