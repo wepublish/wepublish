@@ -1049,7 +1049,7 @@ describe('IntegrationEditView', () => {
       expect(checked).toHaveBeenCalledTimes(1);
       expect(checked).toHaveBeenCalledWith({ id: 'we-assist' });
       expect(
-        drawer().getByText(/https:\/\/gateway\.example\.com\/v1/)
+        drawer().getByText(/^https:\/\/gateway\.example\.com\/v1$/)
       ).toBeVisible();
 
       await user.click(getFieldByLabel(model));
