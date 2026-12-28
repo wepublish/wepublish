@@ -16,6 +16,7 @@ import {
 } from './default-agents';
 import {
   EditorialAgentResolver,
+  EditorialAgentRuleResolver,
   EditorialAgentRunResolver,
   EditorialSubAgentResolver,
 } from './editorial-agent.resolver';
@@ -42,6 +43,30 @@ const permissionsOn = (prototype: object, method: string) =>
     PERMISSIONS_METADATA_KEY,
     (prototype as Record<string, unknown>)[method] as object
   );
+
+describe('EditorialAgentRuleResolver', () => {
+  const resolver = new EditorialAgentRuleResolver();
+  const rule = {
+    sourceQuote: 'laut Insidern',
+    sourceMessage: 'Die Quelle fehlt.',
+  };
+
+  it('shows the passage a rule came from to someone who may read articles', () => {
+    const session = userSession(CanGetEditorialAgent.id, CanGetArticle.id);
+
+    expect(resolver.sourceQuote(rule, session)).toBe('laut Insidern');
+    expect(resolver.sourceMessage(rule, session)).toBe('Die Quelle fehlt.');
+  });
+
+  it.each([
+    userSession(CanGetEditorialAgent.id, CanUpdateEditorialAgent.id),
+    apiTokenSession(CanGetEditorialAgent.id),
+    null,
+  ])('keeps it from everybody else', session => {
+    expect(resolver.sourceQuote(rule, session)).toBeNull();
+    expect(resolver.sourceMessage(rule, session)).toBeNull();
+  });
+});
 
 describe('EditorialAgentResolver', () => {
   let agents: Record<string, Mock>;

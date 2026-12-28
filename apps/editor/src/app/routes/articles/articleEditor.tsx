@@ -333,6 +333,8 @@ function ArticleEditor() {
 
   const changeVersion = useRef(0);
   const skipRepopulate = useRef(false);
+  const loadsOtherVersion = useRef(false);
+  const [textVersion, setTextVersion] = useState(0);
 
   useUnsavedChangesDialog(hasChanged);
   const hasUnpublishedDraft =
@@ -375,6 +377,11 @@ function ArticleEditor() {
       setMetadata(articleToArticleMetadata(articleData.article));
       setBlocks(latest.blocks.map(blockForQueryBlock));
       saves.startFrom(latest.id);
+
+      if (loadsOtherVersion.current) {
+        loadsOtherVersion.current = false;
+        setTextVersion(version => version + 1);
+      }
     }
   }, [articleData]);
   /* eslint-enable react-hooks/set-state-in-effect */
@@ -430,17 +437,38 @@ function ArticleEditor() {
     discardError,
   ]);
 
+  // The answer to such a change brings the other version to the article query
+  // before its promise resolves, so the editor has to expect it beforehand.
+  async function changeVersionWith<T>(
+    change: () => Promise<{ data?: T | null }>
+  ) {
+    const skipped = skipRepopulate.current;
+    skipRepopulate.current = false;
+    loadsOtherVersion.current = true;
+    let data: T | null | undefined;
+
+    try {
+      data = (await change()).data;
+    } finally {
+      if (!data) {
+        skipRepopulate.current = skipped;
+        loadsOtherVersion.current = false;
+      }
+    }
+
+    return data;
+  }
+
   async function handleDiscardDraft() {
     if (!articleID) {
       return;
     }
 
-    const { data } = await discardArticleDraft({
-      variables: { id: articleID },
-    });
+    const data = await changeVersionWith(() =>
+      discardArticleDraft({ variables: { id: articleID } })
+    );
 
     if (data) {
-      skipRepopulate.current = false;
       markSaved();
       setChanged(false);
       await Promise.all([refetch({ id: articleID }), reloadRevisions()]);
@@ -461,13 +489,11 @@ function ArticleEditor() {
     setRestoringRevisionId(revisionId);
 
     try {
-      const { data } = await restoreArticleRevision({
-        variables: { id: articleID, revisionId },
-      });
+      const data = await changeVersionWith(() =>
+        restoreArticleRevision({ variables: { id: articleID, revisionId } })
+      );
 
       if (data) {
-        // Let the article query repopulate the editor with the restored draft.
-        skipRepopulate.current = false;
         markSaved();
         setChanged(false);
         await Promise.all([refetch({ id: articleID }), reloadRevisions()]);
@@ -778,6 +804,7 @@ function ArticleEditor() {
   const review = useEditorialAgentReview({
     articleId: articleID,
     revisionId: articleData?.article?.latest.id,
+    textVersion,
     hasChanged,
     blockKeys: blocks.map(block => block.key),
     readOnly: isBusy || !isAuthorized,
@@ -1092,6 +1119,7 @@ function ArticleEditor() {
 
           if (articleID) {
             skipRepopulate.current = false;
+            loadsOtherVersion.current = true;
             markSaved();
             setChanged(false);
             refetch({ id: articleID });

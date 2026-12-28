@@ -22,13 +22,16 @@ registerEnumType(EditorialHouseRuleRunStatus, {
   description: 'One pass over the published articles that looks for rules.',
 })
 export class EditorialHouseRuleRun {
-  @Field()
+  @Field({ description: 'The id of the pass.' })
   id!: string;
 
-  @Field()
+  @Field({ description: 'When it was started.' })
   createdAt!: Date;
 
-  @Field(() => Date, { nullable: true })
+  @Field(() => Date, {
+    nullable: true,
+    description: 'When it ended; empty = it is still reading.',
+  })
   finishedAt?: Date | null;
 
   @Field(() => EditorialHouseRuleRunStatus, {
@@ -37,13 +40,19 @@ export class EditorialHouseRuleRun {
   })
   status!: EditorialHouseRuleRunStatus;
 
-  @Field(() => String, { nullable: true })
+  @Field(() => String, {
+    nullable: true,
+    description: 'Why it broke off.',
+  })
   error?: string | null;
 
-  @Field(() => String, { nullable: true })
+  @Field(() => String, {
+    nullable: true,
+    description: 'The model that read the articles.',
+  })
   model?: string | null;
 
-  @Field(() => Int)
+  @Field(() => Int, { description: 'How many articles it reads.' })
   articleCount!: number;
 
   @Field(() => Int, { description: 'Articles it is done with.' })
@@ -61,13 +70,16 @@ export class EditorialHouseRuleRun {
     'The assistant that reads the published articles once and suggests the rules the medium follows.',
 })
 export class EditorialHouseRules {
-  @Field()
+  @Field({ description: 'The id of the assistant.' })
   id!: string;
 
-  @Field()
+  @Field({ description: 'What it is called.' })
   name!: string;
 
-  @Field()
+  @Field({
+    description:
+      'What it looks for in the articles, as an instruction to the AI.',
+  })
   prompt!: string;
 
   @Field(() => String, {
@@ -95,7 +107,7 @@ export class EditorialHouseRuleEstimate {
   })
   since?: Date | null;
 
-  @Field(() => Int)
+  @Field(() => Int, { description: 'How many requests go to the AI.' })
   requestCount!: number;
 
   @Field(() => Int, { description: 'Extrapolated from a few of them.' })

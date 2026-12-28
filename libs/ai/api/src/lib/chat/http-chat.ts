@@ -1,7 +1,4 @@
-import {
-  CHAT_SILENCE_TIMEOUT_MS,
-  MODELS_REQUEST_TIMEOUT_MS,
-} from './ai-chat.model';
+import { MODELS_REQUEST_TIMEOUT_MS } from './ai-chat.model';
 import { addressErrorIn } from './ai-fetch';
 
 const MAX_ERROR_LENGTH = 500;
@@ -79,32 +76,6 @@ export async function readChatJson(
     return isRecord(parsed) ? parsed : {};
   } catch {
     throw new Error(`${provider} did not answer with JSON.`);
-  }
-}
-
-export async function postChatJson(
-  fetchFn: typeof fetch,
-  provider: string,
-  url: string,
-  headers: Record<string, string>,
-  body: unknown,
-  signal?: AbortSignal
-): Promise<Record<string, unknown>> {
-  const timeout = AbortSignal.timeout(CHAT_SILENCE_TIMEOUT_MS);
-
-  try {
-    const response = await fetchFn(url, {
-      method: 'POST',
-      headers: { ...headers, 'content-type': 'application/json' },
-      body: JSON.stringify(body),
-      signal: AbortSignal.any([timeout, ...(signal ? [signal] : [])]),
-    });
-
-    return await readChatJson(provider, response);
-  } catch (error) {
-    throw timeout.aborted && !signal?.aborted ?
-        noAnswerInTime(provider)
-      : error;
   }
 }
 

@@ -20,12 +20,15 @@ enum AIProviderType {
   WE_ASSIST
 }
 
+"""What came out when the key of an AI integration was tried."""
 type AISettingCheck {
   """What the service answered when the check did not succeed."""
   message: String
 
   """The ids of the models the key may use, sorted."""
   models: [String!]!
+
+  """OK, or what is wrong."""
   status: AISettingCheckStatus!
 
   """
@@ -2157,11 +2160,20 @@ enum EditorBlockType {
   Title
 }
 
+"""
+The editorial assistant: what its specialist assistants share, and the assistants themselves.
+"""
 type EditorialAgent {
   """The prompt the agent ships with."""
   defaultPrompt: String!
+
+  """The id of the editorial assistant."""
   id: String!
+
+  """When its prompt or integration was last changed."""
   modifiedAt: DateTime!
+
+  """What it is called."""
   name: String!
 
   """Shared by every specialist assistant."""
@@ -2172,6 +2184,8 @@ type EditorialAgent {
 
   """Oldest first, the order they are sent to the model in."""
   rules: [EditorialAgentRule!]!
+
+  """The specialist assistants in their order, those switched off included."""
   subAgents: [EditorialSubAgent!]!
 }
 
@@ -2186,20 +2200,32 @@ type EditorialAgentChange {
   note: String
 }
 
+"""One replacement in the text."""
 type EditorialAgentEdit {
   """Position in the list of blocks that was sent along."""
   block: Int!
 
   """The passage to replace, word for word."""
   original: String!
+
+  """What takes its place, word for word."""
   replacement: String!
 }
 
+"""One comment of an assistant on a passage or on the whole text."""
 type EditorialAgentFinding {
   """Index of the block in the reviewed revision; empty = the whole text."""
   blockIndex: Int
+
+  """The id of the finding."""
   id: String!
+
+  """What the assistant noticed and why."""
   message: String!
+
+  """
+  The passage it is about, copied from the reviewed version; may have changed since. Empty = no single passage.
+  """
   quote: String
 
   """
@@ -2211,8 +2237,16 @@ type EditorialAgentFinding {
   The wording that can take the place of the quote as it is; empty when the fix needs a person.
   """
   replacement: String
+
+  """When it was ticked off; empty = open."""
   resolvedAt: DateTime
+
+  """How serious it is."""
   severity: EditorialAgentFindingSeverity!
+
+  """
+  Advice on what to change. Not a text to insert: that is `replacement`, or `draftEditorialAgentChange` turns the advice into edits.
+  """
   suggestion: String
 }
 
@@ -2228,12 +2262,23 @@ enum EditorialAgentFindingSeverity {
   WARNING
 }
 
+"""An AI integration that can answer the editorial assistant."""
 type EditorialAgentProvider {
   """Whether its API key, model and url are complete."""
   configured: Boolean!
+
+  """The id to pass as `providerId`."""
   id: String!
+
+  """
+  The model that answers; empty = the default of the service, if it has one.
+  """
   model: String
+
+  """What the integration is called."""
   name: String!
+
+  """Which AI service it is."""
   type: AIProviderType!
 }
 
@@ -2243,7 +2288,11 @@ An instruction the newsroom added to the prompts, usually from a finding it no l
 type EditorialAgentRule {
   """Only rules that are switched on reach the model."""
   active: Boolean!
+
+  """When it was added or suggested."""
   createdAt: DateTime!
+
+  """Who added it, or started the pass that found it."""
   createdBy: EditorialAgentRuleUser
 
   """Set when an API key did it on behalf of `createdBy`."""
@@ -2251,7 +2300,11 @@ type EditorialAgentRule {
 
   """Passages from published articles that show the rule."""
   examples: [String!]!
+
+  """The id of the rule."""
   id: String!
+
+  """When it was last changed."""
   modifiedAt: DateTime!
 
   """
@@ -2264,40 +2317,74 @@ type EditorialAgentRule {
 
   """Found in the published articles and still waiting for a decision."""
   proposed: Boolean!
+
+  """How many articles the pass read that found it."""
   readArticles: Int
 
   """
   In how many of `readArticles` it was seen; empty = a person wrote the rule.
   """
   seenInArticles: Int
+
+  """What the finding said; empty without the permission to read articles."""
   sourceMessage: String
+
+  """
+  The passage the finding was about; empty without the permission to read articles.
+  """
   sourceQuote: String
 
   """The assistant whose finding the rule came from."""
   sourceSubAgentName: String
+
+  """The rule as the assistants read it."""
   text: String!
 }
 
+"""An API key that created or changed a rule on behalf of a person."""
 type EditorialAgentRuleApiToken {
+  """The id of the API key."""
   id: String!
+
+  """What the API key is called."""
   name: String!
 }
 
+"""A person who created or changed a rule."""
 type EditorialAgentRuleUser {
+  """The first name."""
   firstName: String
+
+  """The id of the person."""
   id: String!
+
+  """The last name."""
   name: String!
 }
 
+"""One review of an article by all active specialist assistants."""
 type EditorialAgentRun {
+  """The id of the reviewed article."""
   articleId: String!
 
   """The revision that was reviewed."""
   articleRevisionId: String
+
+  """When it was started."""
   createdAt: DateTime!
+
+  """When it was done; empty = it is still running."""
   finishedAt: DateTime
+
+  """The id of the review."""
   id: String!
+
+  """
+  How far the review is. The findings are complete once it is no longer RUNNING.
+  """
   status: EditorialAgentRunStatus!
+
+  """One part per specialist assistant, with its findings."""
   subAgentRuns: [EditorialSubAgentRun!]!
 
   """
@@ -2318,6 +2405,8 @@ type EditorialAgentRunPlacement {
   For every block of the reviewed version, its position in the other one; empty = it is gone.
   """
   positions: [Int]!
+
+  """The id of the review."""
   runId: String!
 }
 
@@ -2348,6 +2437,8 @@ type EditorialHouseRuleEstimate {
 
   """All own published articles."""
   publishedCount: Int!
+
+  """How many requests go to the AI."""
   requestCount: Int!
 
   """When the oldest article that is read was published."""
@@ -2356,11 +2447,22 @@ type EditorialHouseRuleEstimate {
 
 """One pass over the published articles that looks for rules."""
 type EditorialHouseRuleRun {
+  """How many articles it reads."""
   articleCount: Int!
+
+  """When it was started."""
   createdAt: DateTime!
+
+  """Why it broke off."""
   error: String
+
+  """When it ended; empty = it is still reading."""
   finishedAt: DateTime
+
+  """The id of the pass."""
   id: String!
+
+  """The model that read the articles."""
   model: String
 
   """Articles it is done with."""
@@ -2398,43 +2500,85 @@ The assistant that reads the published articles once and suggests the rules the 
 type EditorialHouseRules {
   """The prompt the assistant ships with."""
   defaultPrompt: String!
+
+  """The id of the assistant."""
   id: String!
 
   """The latest pass; empty = the articles were never read."""
   latestRun: EditorialHouseRuleRun
+
+  """What it is called."""
   name: String!
+
+  """What it looks for in the articles, as an instruction to the AI."""
   prompt: String!
 
   """The AI integration that reads; empty = the first configured one."""
   providerId: String
 }
 
+"""
+One of the specialist assistants: it reviews a single aspect of an article, such as spelling or facts.
+"""
 type EditorialSubAgent {
+  """Whether it takes part in the next reviews."""
   active: Boolean!
+
+  """When it was added."""
   createdAt: DateTime!
 
   """The prompt a shipped specialist assistant came with."""
   defaultPrompt: String
+
+  """What it looks at, in a sentence for the newsroom."""
   description: String
+
+  """The id of the specialist assistant."""
   id: String!
 
   """Set on the specialist assistants that ship with the CMS."""
   key: String
+
+  """When it was last changed."""
   modifiedAt: DateTime!
+
+  """What the newsroom calls it."""
   name: String!
+
+  """Its place in the list, starting at 0."""
   position: Int!
+
+  """What it checks and how, as an instruction to the AI."""
   prompt: String!
 }
 
+"""The part of one specialist assistant in a review."""
 type EditorialSubAgentRun {
+  """Why it could not finish."""
   error: String
+
+  """What it found, the most relevant first."""
   findings: [EditorialAgentFinding!]!
+
+  """When it was done; empty = it is still reading."""
   finishedAt: DateTime
+
+  """The id of this part of the review."""
   id: String!
+
+  """The model that answered."""
   model: String
+
+  """What the assistant was called at the time."""
   name: String!
+
+  """How far this assistant is."""
   status: EditorialAgentRunStatus!
+
+  """The id of the specialist assistant; empty = it was deleted since."""
   subAgentId: String
+
+  """What it makes of the text as a whole."""
   summary: String
 }
 
@@ -7290,7 +7434,7 @@ type Mutation {
   ): UserDeliveryPreferenceModel!
 
   """
-  Starts a review of the article in the background and returns it right away. Returns the running review if there is one.
+  Starts a review of the article in the background and returns it right away, still without findings. It takes some minutes: ask `editorialAgentRun` for it until its `status` is no longer RUNNING. Returns the running review if there is one.
   """
   startEditorialAgentRun(
     """The article; its newest version is reviewed."""
@@ -7298,7 +7442,7 @@ type Mutation {
   ): EditorialAgentRun!
 
   """
-  Starts reading a selection of the published articles in the background and returns right away. Returns the running pass if there is one.
+  Starts reading a selection of the published articles in the background and returns right away. This costs money: tell the person first what `editorialHouseRuleEstimate` says and wait for a yes. `latestRun` of `editorialHouseRules` says how far it is; once it is COMPLETED, the suggestions are among the `rules` of `editorialAgent`. Returns the running pass if there is one.
   """
   startEditorialHouseRuleRun: EditorialHouseRuleRun!
 

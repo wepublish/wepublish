@@ -71,6 +71,16 @@ describe('parseClosingAnswer', () => {
     ).toBe('Eins. Zwei! Drei? Vier.');
   });
 
+  it.each([
+    'Der Text über St. Gallen ist gut. Dr. Meier kommt am 3. Mai vor. Belege die Zahl. Kürze den Schluss.',
+    'Du erklärst z. B. die Kosten gut. Art. 5 fehlt, vgl. Abs. 2 im Gesetz. Das Zitat von A. Muster sitzt. Gut!',
+    'Le texte sur M. Dupont est bon. Mme. Rey manque. Vérifie le 1. août. Bravo.',
+  ])('does not take a dot in a sentence for its end: %s', summary => {
+    expect(
+      parseClosingAnswer(answer({ summary: `${summary} Zu viel.` }), 0).summary
+    ).toBe(summary);
+  });
+
   it('takes an answer without ratings and refuses one that is no JSON', () => {
     expect(parseClosingAnswer(answer({ summary: 'Gut.' }), 3)).toEqual({
       summary: 'Gut.',

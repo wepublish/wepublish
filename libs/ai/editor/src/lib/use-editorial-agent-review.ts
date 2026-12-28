@@ -60,6 +60,8 @@ const NO_USABLE_ANSWER = /expected JSON/;
 export type EditorialAgentReviewOptions = {
   articleId: string | undefined;
   revisionId: string | undefined;
+  /** Goes up when another version takes the place of the text on screen. */
+  textVersion?: number;
   hasChanged: boolean;
   blockKeys: readonly string[];
   readOnly?: boolean;
@@ -197,6 +199,7 @@ async function placeEdits(
 export function useEditorialAgentReview({
   articleId,
   revisionId,
+  textVersion = 0,
   hasChanged,
   blockKeys,
   readOnly = false,
@@ -261,9 +264,11 @@ export function useEditorialAgentReview({
     [changedFindingIds]
   );
 
+  // A save gives the same blocks new keys; in another version they are others,
+  // so the anchors start over.
   const nextAnchors = anchorBlocks(
     anchors,
-    run?.id,
+    run ? `${run.id}/${textVersion}` : undefined,
     blockKeys,
     hasChanged ? null
     : reviewedOnScreen ? 'same'
@@ -565,6 +570,8 @@ export function useEditorialAgentReview({
       });
 
       if (onScreen.current !== articleId) {
+        setChange(finding.id, undefined);
+
         return;
       }
 

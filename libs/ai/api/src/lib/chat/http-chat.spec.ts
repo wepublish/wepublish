@@ -367,7 +367,7 @@ describe('completeWithGemini', () => {
 
     expect(text).toBe('{"a":1}');
     expect(fetchMock.mock.calls[0][0]).toBe(
-      'https://generativelanguage.googleapis.com/v1beta/models/gemini-test:generateContent'
+      'https://generativelanguage.googleapis.com/v1beta/models/gemini-test:streamGenerateContent?alt=sse'
     );
     expect(fetchMock.mock.calls[0][1]).toMatchObject({
       method: 'POST',

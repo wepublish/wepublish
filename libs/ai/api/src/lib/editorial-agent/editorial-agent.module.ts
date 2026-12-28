@@ -5,6 +5,7 @@ import { AiChatService } from '../chat/ai-chat.service';
 import { AiSettingCheckResolver } from '../chat/ai-setting-check.resolver';
 import {
   EditorialAgentResolver,
+  EditorialAgentRuleResolver,
   EditorialAgentRunResolver,
   EditorialSubAgentResolver,
 } from './editorial-agent.resolver';
@@ -21,6 +22,7 @@ import { HouseRuleRunService } from './house-rule-run.service';
     EditorialAgentService,
     EditorialAgentRunService,
     EditorialAgentResolver,
+    EditorialAgentRuleResolver,
     EditorialSubAgentResolver,
     EditorialAgentRunResolver,
     HouseRuleRunService,

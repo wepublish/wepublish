@@ -93,12 +93,34 @@ export function buildClosingRequest(
   };
 }
 
+const ABBREVIATIONS =
+  'Abs|Art|Bd|bzw|ca|Co|Dr|etc|evtl|Fr|ggf|Hr|inkl|Jr|lic|Lit|Mio|Mlle|Mme|Mr|Mrd|Mrs|Ms|No|Nr|Pf|Prof|resp|sog|St|Ste|Str|Tel|usw|vgl|vs|Ziff';
+// «St.», «z. B.», «3. Mai»: a dot after which the sentence goes on.
+const GOES_ON = new RegExp(
+  `(?<![\\p{L}\\p{N}])(?:${ABBREVIATIONS}|\\p{L}|\\d{1,2})\\.\\s*$`,
+  'iu'
+);
+
+const sentencesOf = (text: string): string[] => {
+  const sentences: string[] = [];
+
+  for (const { segment } of new Intl.Segmenter('de', {
+    granularity: 'sentence',
+  }).segment(text)) {
+    const before = sentences.at(-1);
+
+    if (before !== undefined && GOES_ON.test(before)) {
+      sentences[sentences.length - 1] = before + segment;
+    } else {
+      sentences.push(segment);
+    }
+  }
+
+  return sentences;
+};
+
 const firstSentences = (text: string) =>
-  [...new Intl.Segmenter('de', { granularity: 'sentence' }).segment(text)]
-    .slice(0, MAX_SUMMARY_SENTENCES)
-    .map(({ segment }) => segment)
-    .join('')
-    .trim();
+  sentencesOf(text).slice(0, MAX_SUMMARY_SENTENCES).join('').trim();
 
 export function parseClosingAnswer(
   raw: string,

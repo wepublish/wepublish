@@ -10,6 +10,7 @@ import {
   type DraftEditorialAgentRuleMutationVariables,
   type EditorialAgentRunFragment,
   type LatestEditorialAgentRunQuery,
+  type LatestEditorialAgentRunQueryVariables,
   type ResolveEditorialAgentFindingMutation,
   type ResolveEditorialAgentFindingMutationVariables,
   type StartEditorialAgentRunMutation,
@@ -266,11 +267,11 @@ const mocksFor = (stored: Stored): MockLink.MockedResponse[] => [
   {
     request: {
       query: LatestEditorialAgentRunDocument,
-      variables: { articleId: 'article-1' },
+      variables: () => true,
     },
     maxUsageCount: Number.POSITIVE_INFINITY,
     delay: stored.latestDelay,
-    result: () => {
+    result: ({ articleId }: LatestEditorialAgentRunQueryVariables) => {
       latestRequests();
 
       if (stored.latestError) {
@@ -279,12 +280,12 @@ const mocksFor = (stored: Stored): MockLink.MockedResponse[] => [
 
       const data: LatestEditorialAgentRunQuery = {
         __typename: 'Query',
-        latestEditorialAgentRun: stored.run,
+        latestEditorialAgentRun: articleId === 'article-1' ? stored.run : null,
       };
 
       return { data };
     },
-  },
+  } as MockLink.MockedResponse,
   {
     request: {
       query: EditorialAgentRunPlacementDocument,
@@ -495,14 +496,17 @@ function Harness({
   controlled = false,
 }: HarnessProps) {
   const [texts, setTexts] = useState(blockTexts);
+  const [articleId, setArticleId] = useState('article-1');
   const [revisionId, setRevisionId] = useState(openedRevisionId);
+  const [textVersion, setTextVersion] = useState(0);
   const [{ hasChanged, blockKeys }, setArticle] = useState({
     hasChanged: initiallyChanged,
     blockKeys: initialBlockKeys,
   });
   const review = useEditorialAgentReview({
-    articleId: 'article-1',
+    articleId,
     revisionId,
+    textVersion,
     hasChanged,
     blockKeys,
     readOnly,
@@ -540,6 +544,25 @@ function Harness({
           setArticle({ hasChanged: false, blockKeys });
           setRevisionId(id => `${id}+`);
         }}
+      />
+      <button
+        type="button"
+        data-testid="restoreVersion"
+        onClick={() => {
+          setArticle({
+            hasChanged: false,
+            blockKeys: ['r-new', 'r-title', 'r-first', 'r-second'],
+          });
+          setRevisionId('revision-restored');
+          setTextVersion(version => version + 1);
+        }}
+      />
+      <button
+        type="button"
+        data-testid="switchArticle"
+        onClick={() =>
+          setArticleId(id => (id === 'article-1' ? 'article-2' : 'article-1'))
+        }
       />
       <span data-testid="loaded">{String(!review.loading)}</span>
       <EditorialAgentButton review={review} />
@@ -1713,6 +1736,22 @@ describe('editorial assistant review', () => {
       );
     });
 
+    it('can be tried again when the answer came while another article was open', async () => {
+      const { user } = renderReview({ run: withFindings(vague), change });
+      const card = await openComment(user, at('second'));
+
+      fireEvent.click(card.getByRole('button', apply));
+      fireEvent.click(screen.getByTestId('switchArticle'));
+      await waitFor(() => expect(drafted).toHaveBeenCalledOnce());
+      await waitFor(() => expect(pins()).toHaveLength(0));
+      fireEvent.click(screen.getByTestId('switchArticle'));
+
+      expect(
+        await within(await comment()).findByRole('button', apply)
+      ).toBeEnabled();
+      expect(textOf('second')).toHaveValue('Das kostet laut Insidern viel.');
+    });
+
     it('says so when the AI fails, and can be tried again', async () => {
       const { user } = renderReview({
         run: withFindings(vague),
@@ -1907,6 +1946,19 @@ describe('editorial assistant review', () => {
       runId: 'run-1',
       revisionId: 'revision-9',
     });
+  });
+
+  it('ties the findings anew when another version of the text is loaded', async () => {
+    const { user } = renderReview({
+      placement: { ...unchanged, positions: [1, 2, 3] },
+      run: withFindings({ ...typo, quote: null }),
+    });
+
+    await waitFor(() => expect(marker('first')).toBeInTheDocument());
+    await user.click(screen.getByTestId('restoreVersion'));
+
+    await waitFor(() => expect(marker('r-first')).toBeInTheDocument());
+    expect(pins()).toHaveLength(1);
   });
 
   it('does not ask for places while the reviewed version is on screen', async () => {

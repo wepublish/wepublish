@@ -111,5 +111,6 @@ export const toAiSettingVariables = (
       name,
       apiKey,
       model: model?.trim() || null,
-      url: (takesUrl({ type }) && url) || null,
+      // The form does not show the others their url, so it stays as it is.
+      url: takesUrl({ type }) ? url || null : undefined,
     };

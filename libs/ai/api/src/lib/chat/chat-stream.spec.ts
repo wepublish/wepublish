@@ -5,6 +5,7 @@ import {
   CHAT_REQUEST_TIMEOUT_MS,
   CHAT_SILENCE_TIMEOUT_MS,
 } from './ai-chat.model';
+import { completeWithGemini } from './gemini-chat';
 import { completeWithOpenAi } from './openai-chat';
 
 const weAssist: AiChatConfig = {
@@ -201,6 +202,47 @@ describe('a streamed chat completion', () => {
       completeWithOpenAi(weAssist, request, fetchMock)
     ).rejects.toThrow('We.Assist answered 400: Unknown model');
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  describe('of Gemini', () => {
+    const gemini: AiChatConfig = {
+      type: AIProviderType.GEMINI,
+      apiKey: 'g-key',
+      model: 'gemini-test',
+      url: null,
+    };
+    const part = (text: string, extra = {}) =>
+      event({ candidates: [{ content: { parts: [{ text, ...extra }] } }] });
+    const ended = (finishReason: string) =>
+      event({ candidates: [{ finishReason }] });
+    const answered = (...events: string[]) =>
+      completeWithGemini(gemini, request, answering(streamed(events.join(''))));
+
+    it('puts the pieces together and leaves the thoughts out', async () => {
+      await expect(
+        answered(
+          part('Hm.', { thought: true }),
+          part('{"a"'),
+          part(':1}'),
+          ended('STOP')
+        )
+      ).resolves.toBe('{"a":1}');
+    });
+
+    it('says why there is no whole answer', async () => {
+      await expect(answered(part('{"a"'))).rejects.toThrow(
+        'Gemini broke off its answer.'
+      );
+      await expect(
+        answered(part('{"a"'), ended('MAX_TOKENS'))
+      ).rejects.toThrow('Gemini ran out of output tokens');
+      await expect(
+        answered(event({ promptFeedback: { blockReason: 'SAFETY' } }))
+      ).rejects.toThrow('Gemini declined the request (SAFETY).');
+      await expect(
+        answered(part('{'), event({ error: { message: 'overloaded' } }))
+      ).rejects.toThrow('Gemini failed: overloaded');
+    });
   });
 
   describe('waiting', () => {

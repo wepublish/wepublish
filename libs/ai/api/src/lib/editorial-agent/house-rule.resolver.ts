@@ -58,7 +58,7 @@ export class HouseRuleResolver {
   @Permissions(CanUpdateEditorialAgent)
   @Mutation(() => EditorialHouseRuleRun, {
     description:
-      'Starts reading a selection of the published articles in the background and returns right away. Returns the running pass if there is one.',
+      'Starts reading a selection of the published articles in the background and returns right away. This costs money: tell the person first what `editorialHouseRuleEstimate` says and wait for a yes. `latestRun` of `editorialHouseRules` says how far it is; once it is COMPLETED, the suggestions are among the `rules` of `editorialAgent`. Returns the running pass if there is one.',
   })
   async startEditorialHouseRuleRun(@CurrentUser() session: AuthSession) {
     assertCanReadArticles(session);

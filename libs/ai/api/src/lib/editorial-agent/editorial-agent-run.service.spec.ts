@@ -450,6 +450,14 @@ describe('EditorialAgentRunService', () => {
         where: { id: 'run-1', status: EditorialAgentRunStatus.RUNNING },
         data: { status: EditorialAgentRunStatus.FAILED, finishedAt: NOW },
       });
+      expect(prismaMock.editorialSubAgentRun.updateMany).toHaveBeenCalledWith({
+        where: { runId: 'run-1', status: EditorialAgentRunStatus.RUNNING },
+        data: {
+          status: EditorialAgentRunStatus.FAILED,
+          finishedAt: NOW,
+          error: RUN_INTERRUPTED,
+        },
+      });
     });
   });
 
@@ -742,6 +750,28 @@ describe('EditorialAgentRunService', () => {
           summary: null,
         },
       });
+    });
+
+    it('ends the open requests when it cannot go on', async () => {
+      chat.complete
+        .mockRejectedValueOnce(new Error('refused'))
+        .mockImplementationOnce(() => new Promise(() => undefined));
+      prismaMock.editorialSubAgentRun.updateMany.mockRejectedValue(
+        new Error('The database is gone')
+      );
+
+      await expect(
+        service.execute(
+          run([
+            subAgentRun(),
+            subAgentRun({ id: 'sub-run-facts', subAgentId: 'sub-facts' }),
+          ]),
+          job({ subAgents: [subAgent(), subAgent({ id: 'sub-facts' })] })
+        )
+      ).rejects.toThrow('The database is gone');
+
+      expect(chat.complete).toHaveBeenCalledTimes(2);
+      expect(chat.complete.mock.calls[1][1].signal.aborted).toBe(true);
     });
 
     it('fails an entry whose sub-agent is gone', async () => {

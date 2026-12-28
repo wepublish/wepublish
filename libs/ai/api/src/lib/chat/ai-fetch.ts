@@ -21,6 +21,11 @@ const KNOWN_ORIGINS = new Set(
   )
 );
 
+const MEGABYTE = 1024 * 1024;
+export const MAX_ANSWER_BYTES = 5 * MEGABYTE;
+/** Every word comes in an event of its own, the thoughts of the model too. */
+export const MAX_STREAM_BYTES = 50 * MEGABYTE;
+
 export class AiAddressError extends Error {
   constructor() {
     super(
@@ -41,6 +46,36 @@ const mayBePublic = (url: URL | null) =>
   !url.password &&
   isPublicHost(url.hostname);
 
+/** A server that never stops sending must not fill our memory. */
+const limited = (response: Response): Response => {
+  if (!response.body) {
+    return response;
+  }
+
+  const isStream = response.headers
+    .get('content-type')
+    ?.includes('text/event-stream');
+  const maxBytes = isStream ? MAX_STREAM_BYTES : MAX_ANSWER_BYTES;
+  let size = 0;
+
+  return new Response(
+    response.body.pipeThrough(
+      new TransformStream<Uint8Array, Uint8Array>({
+        transform(chunk, controller) {
+          size += chunk.byteLength;
+
+          if (size > maxBytes) {
+            throw new Error('The AI service sent far too long an answer.');
+          }
+
+          controller.enqueue(chunk);
+        },
+      })
+    ),
+    response
+  );
+};
+
 /**
  * Everybody who may edit an integration chooses the address, so it must not
  * lead into our own network, and no redirect may carry the key elsewhere.
@@ -58,7 +93,7 @@ export const createAiFetch = ({
     const url = URL.parse(address);
 
     if (url && KNOWN_ORIGINS.has(url.origin)) {
-      return fetch(address, { ...init, redirect: 'error' });
+      return limited(await fetch(address, { ...init, redirect: 'error' }));
     }
 
     if (!mayBePublic(url)) {
@@ -66,11 +101,13 @@ export const createAiFetch = ({
     }
 
     try {
-      return (await publicFetch(address, {
-        ...init,
-        redirect: 'error',
-        dispatcher,
-      })) as Response;
+      return limited(
+        (await publicFetch(address, {
+          ...init,
+          redirect: 'error',
+          dispatcher,
+        })) as Response
+      );
     } catch (error) {
       throw isNotPublicAddressError(error) ? new AiAddressError() : error;
     }

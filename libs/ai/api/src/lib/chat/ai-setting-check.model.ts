@@ -29,9 +29,13 @@ registerEnumType(AiSettingCheckStatus, {
   },
 });
 
-@ObjectType('AISettingCheck')
+@ObjectType('AISettingCheck', {
+  description: 'What came out when the key of an AI integration was tried.',
+})
 export class AiSettingCheck {
-  @Field(() => AiSettingCheckStatus)
+  @Field(() => AiSettingCheckStatus, {
+    description: 'OK, or what is wrong.',
+  })
   status!: AiSettingCheckStatus;
 
   @Field(() => [String], {

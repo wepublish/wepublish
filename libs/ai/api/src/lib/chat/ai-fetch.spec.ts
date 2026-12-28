@@ -1,6 +1,11 @@
 import type { lookup as dnsLookup } from 'node:dns';
 
-import { AiAddressError, createAiFetch } from './ai-fetch';
+import {
+  AiAddressError,
+  createAiFetch,
+  MAX_ANSWER_BYTES,
+  MAX_STREAM_BYTES,
+} from './ai-fetch';
 
 const internal = ((
   _host: string,
@@ -53,6 +58,58 @@ describe('the fetch of the AI adapters', () => {
         dispatcher: expect.anything(),
       })
     );
+  });
+
+  it.each([
+    ['application/json', MAX_ANSWER_BYTES],
+    ['text/event-stream', MAX_STREAM_BYTES],
+  ])(
+    'ends an answer of type %s that is far too long',
+    async (contentType, limit) => {
+      const chunk = new Uint8Array(1024 * 1024);
+      const cancelled = vi.fn();
+      let sent = 0;
+      const publicFetch = vi.fn().mockResolvedValue(
+        new Response(
+          new ReadableStream<Uint8Array>({
+            pull(controller) {
+              sent += chunk.byteLength;
+              controller.enqueue(chunk);
+
+              if (sent > 2 * limit) {
+                controller.close();
+              }
+            },
+            cancel: cancelled,
+          }),
+          { headers: { 'content-type': contentType } }
+        )
+      );
+
+      const response = await createAiFetch({ publicFetch })(
+        'https://llm.example.com/v1/models'
+      );
+
+      await expect(response.arrayBuffer()).rejects.toThrow(
+        'The AI service sent far too long an answer.'
+      );
+      expect(cancelled).toHaveBeenCalled();
+      expect(sent).toBeLessThan(limit + 5 * chunk.byteLength);
+    }
+  );
+
+  it('hands on an answer as it came', async () => {
+    const publicFetch = vi
+      .fn()
+      .mockResolvedValue(Response.json({ error: 'no' }, { status: 401 }));
+
+    const response = await createAiFetch({ publicFetch })(
+      'https://llm.example.com/v1/models'
+    );
+
+    expect(response.status).toBe(401);
+    expect(response.headers.get('content-type')).toContain('application/json');
+    await expect(response.json()).resolves.toEqual({ error: 'no' });
   });
 
   it.each([

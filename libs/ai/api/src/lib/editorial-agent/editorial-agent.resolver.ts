@@ -20,7 +20,7 @@ import {
 import { Permissions } from '@wepublish/permissions/api';
 
 import { AiChatService } from '../chat/ai-chat.service';
-import { assertCanReadArticles } from './article-access';
+import { assertCanReadArticles, canReadArticles } from './article-access';
 import {
   DEFAULT_EDITORIAL_AGENT,
   defaultSubAgentPrompt,
@@ -184,6 +184,35 @@ export class EditorialSubAgentResolver {
   }
 }
 
+// The passage may be from an article that is not published. Guards do not run on
+// single fields, so each one checks for itself.
+@Resolver(() => EditorialAgentRule)
+export class EditorialAgentRuleResolver {
+  @ResolveField(() => String, {
+    nullable: true,
+    description:
+      'The passage the finding was about; empty without the permission to read articles.',
+  })
+  sourceQuote(
+    @Parent() { sourceQuote }: Pick<EditorialAgentRule, 'sourceQuote'>,
+    @CurrentUser() session: AuthSession | null
+  ) {
+    return canReadArticles(session) ? (sourceQuote ?? null) : null;
+  }
+
+  @ResolveField(() => String, {
+    nullable: true,
+    description:
+      'What the finding said; empty without the permission to read articles.',
+  })
+  sourceMessage(
+    @Parent() { sourceMessage }: Pick<EditorialAgentRule, 'sourceMessage'>,
+    @CurrentUser() session: AuthSession | null
+  ) {
+    return canReadArticles(session) ? (sourceMessage ?? null) : null;
+  }
+}
+
 @Resolver(() => EditorialAgentRun)
 export class EditorialAgentRunResolver {
   constructor(private runs: EditorialAgentRunService) {}
@@ -191,7 +220,7 @@ export class EditorialAgentRunResolver {
   @Permissions(CanRunEditorialAgent)
   @Mutation(() => EditorialAgentRun, {
     description:
-      'Starts a review of the article in the background and returns it right away. Returns the running review if there is one.',
+      'Starts a review of the article in the background and returns it right away, still without findings. It takes some minutes: ask `editorialAgentRun` for it until its `status` is no longer RUNNING. Returns the running review if there is one.',
   })
   async startEditorialAgentRun(
     @Args('articleId', {

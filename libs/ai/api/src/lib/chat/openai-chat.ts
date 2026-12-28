@@ -77,12 +77,12 @@ export async function completeWithOpenAi(
   const provider = openAiProviderName(config);
 
   const { answer } = await atOpenAiAddress(config, baseUrl =>
-    streamChatCompletion(
+    streamChatCompletion({
       fetchFn,
       provider,
-      `${baseUrl}/chat/completions`,
-      { authorization: `Bearer ${config.apiKey}` },
-      {
+      url: `${baseUrl}/chat/completions`,
+      headers: { authorization: `Bearer ${config.apiKey}` },
+      body: {
         model: config.model,
         messages: [
           { role: 'system', content: request.system },
@@ -92,8 +92,8 @@ export async function completeWithOpenAi(
           { response_format: { type: 'json_object' } }
         : {}),
       },
-      request.signal
-    )
+      signal: request.signal,
+    })
   );
 
   const choice = firstRecord(answer['choices']);

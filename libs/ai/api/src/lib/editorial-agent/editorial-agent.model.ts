@@ -36,15 +36,18 @@ registerEnumType(EditorialAgentFindingSeverity, {
   },
 });
 
-@ObjectType()
+@ObjectType({
+  description:
+    'One of the specialist assistants: it reviews a single aspect of an article, such as spelling or facts.',
+})
 export class EditorialSubAgent {
-  @Field()
+  @Field({ description: 'The id of the specialist assistant.' })
   id!: string;
 
-  @Field()
+  @Field({ description: 'When it was added.' })
   createdAt!: Date;
 
-  @Field()
+  @Field({ description: 'When it was last changed.' })
   modifiedAt!: Date;
 
   @Field(() => String, {
@@ -53,40 +56,53 @@ export class EditorialSubAgent {
   })
   key?: string | null;
 
-  @Field()
+  @Field({ description: 'What the newsroom calls it.' })
   name!: string;
 
-  @Field(() => String, { nullable: true })
+  @Field(() => String, {
+    nullable: true,
+    description: 'What it looks at, in a sentence for the newsroom.',
+  })
   description?: string | null;
 
-  @Field()
+  @Field({
+    description: 'What it checks and how, as an instruction to the AI.',
+  })
   prompt!: string;
 
-  @Field()
+  @Field({ description: 'Whether it takes part in the next reviews.' })
   active!: boolean;
 
-  @Field(() => Int)
+  @Field(() => Int, { description: 'Its place in the list, starting at 0.' })
   position!: number;
 }
 
-@ObjectType()
+@ObjectType({
+  description: 'A person who created or changed a rule.',
+})
 export class EditorialAgentRuleUser {
-  @Field()
+  @Field({ description: 'The id of the person.' })
   id!: string;
 
-  @Field()
+  @Field({ description: 'The last name.' })
   name!: string;
 
-  @Field(() => String, { nullable: true })
+  @Field(() => String, {
+    nullable: true,
+    description: 'The first name.',
+  })
   firstName?: string | null;
 }
 
-@ObjectType()
+@ObjectType({
+  description:
+    'An API key that created or changed a rule on behalf of a person.',
+})
 export class EditorialAgentRuleApiToken {
-  @Field()
+  @Field({ description: 'The id of the API key.' })
   id!: string;
 
-  @Field()
+  @Field({ description: 'What the API key is called.' })
   name!: string;
 }
 
@@ -95,16 +111,16 @@ export class EditorialAgentRuleApiToken {
     'An instruction the newsroom added to the prompts, usually from a finding it no longer wants.',
 })
 export class EditorialAgentRule {
-  @Field()
+  @Field({ description: 'The id of the rule.' })
   id!: string;
 
-  @Field()
+  @Field({ description: 'When it was added or suggested.' })
   createdAt!: Date;
 
-  @Field()
+  @Field({ description: 'When it was last changed.' })
   modifiedAt!: Date;
 
-  @Field()
+  @Field({ description: 'The rule as the assistants read it.' })
   text!: string;
 
   @Field({ description: 'Only rules that are switched on reach the model.' })
@@ -123,7 +139,10 @@ export class EditorialAgentRule {
   })
   seenInArticles?: number | null;
 
-  @Field(() => Int, { nullable: true })
+  @Field(() => Int, {
+    nullable: true,
+    description: 'How many articles the pass read that found it.',
+  })
   readArticles?: number | null;
 
   @Field(() => [String], {
@@ -137,13 +156,24 @@ export class EditorialAgentRule {
   })
   sourceSubAgentName?: string | null;
 
-  @Field(() => String, { nullable: true })
+  @Field(() => String, {
+    nullable: true,
+    description:
+      'The passage the finding was about; empty without the permission to read articles.',
+  })
   sourceQuote?: string | null;
 
-  @Field(() => String, { nullable: true })
+  @Field(() => String, {
+    nullable: true,
+    description:
+      'What the finding said; empty without the permission to read articles.',
+  })
   sourceMessage?: string | null;
 
-  @Field(() => EditorialAgentRuleUser, { nullable: true })
+  @Field(() => EditorialAgentRuleUser, {
+    nullable: true,
+    description: 'Who added it, or started the pass that found it.',
+  })
   createdBy?: EditorialAgentRuleUser | null;
 
   @Field(() => EditorialAgentRuleApiToken, {
@@ -166,15 +196,18 @@ export class EditorialAgentRule {
   modifiedByApiToken?: EditorialAgentRuleApiToken | null;
 }
 
-@ObjectType()
+@ObjectType({
+  description:
+    'The editorial assistant: what its specialist assistants share, and the assistants themselves.',
+})
 export class EditorialAgent {
-  @Field()
+  @Field({ description: 'The id of the editorial assistant.' })
   id!: string;
 
-  @Field()
+  @Field({ description: 'When its prompt or integration was last changed.' })
   modifiedAt!: Date;
 
-  @Field()
+  @Field({ description: 'What it is called.' })
   name!: string;
 
   @Field({ description: 'Shared by every specialist assistant.' })
@@ -187,7 +220,10 @@ export class EditorialAgent {
   })
   providerId?: string | null;
 
-  @Field(() => [EditorialSubAgent])
+  @Field(() => [EditorialSubAgent], {
+    description:
+      'The specialist assistants in their order, those switched off included.',
+  })
   subAgents!: EditorialSubAgent[];
 
   @Field(() => [EditorialAgentRule], {
@@ -196,18 +232,24 @@ export class EditorialAgent {
   rules!: EditorialAgentRule[];
 }
 
-@ObjectType()
+@ObjectType({
+  description: 'An AI integration that can answer the editorial assistant.',
+})
 export class EditorialAgentProvider {
-  @Field()
+  @Field({ description: 'The id to pass as `providerId`.' })
   id!: string;
 
-  @Field()
+  @Field({ description: 'What the integration is called.' })
   name!: string;
 
-  @Field(() => AIProviderType)
+  @Field(() => AIProviderType, { description: 'Which AI service it is.' })
   type!: AIProviderType;
 
-  @Field(() => String, { nullable: true })
+  @Field(() => String, {
+    nullable: true,
+    description:
+      'The model that answers; empty = the default of the service, if it has one.',
+  })
   model?: string | null;
 
   @Field({ description: 'Whether its API key, model and url are complete.' })
@@ -321,12 +363,16 @@ export class UpdateEditorialSubAgentInput {
   active?: boolean | null;
 }
 
-@ObjectType()
+@ObjectType({
+  description: 'One comment of an assistant on a passage or on the whole text.',
+})
 export class EditorialAgentFinding {
-  @Field()
+  @Field({ description: 'The id of the finding.' })
   id!: string;
 
-  @Field(() => EditorialAgentFindingSeverity)
+  @Field(() => EditorialAgentFindingSeverity, {
+    description: 'How serious it is.',
+  })
   severity!: EditorialAgentFindingSeverity;
 
   @Field(() => Int, {
@@ -342,13 +388,21 @@ export class EditorialAgentFinding {
   })
   blockIndex?: number | null;
 
-  @Field(() => String, { nullable: true })
+  @Field(() => String, {
+    nullable: true,
+    description:
+      'The passage it is about, copied from the reviewed version; may have changed since. Empty = no single passage.',
+  })
   quote?: string | null;
 
-  @Field()
+  @Field({ description: 'What the assistant noticed and why.' })
   message!: string;
 
-  @Field(() => String, { nullable: true })
+  @Field(() => String, {
+    nullable: true,
+    description:
+      'Advice on what to change. Not a text to insert: that is `replacement`, or `draftEditorialAgentChange` turns the advice into edits.',
+  })
   suggestion?: string | null;
 
   @Field(() => String, {
@@ -358,55 +412,88 @@ export class EditorialAgentFinding {
   })
   replacement?: string | null;
 
-  @Field(() => Date, { nullable: true })
+  @Field(() => Date, {
+    nullable: true,
+    description: 'When it was ticked off; empty = open.',
+  })
   resolvedAt?: Date | null;
 }
 
-@ObjectType()
+@ObjectType({
+  description: 'The part of one specialist assistant in a review.',
+})
 export class EditorialSubAgentRun {
-  @Field()
+  @Field({ description: 'The id of this part of the review.' })
   id!: string;
 
-  @Field(() => String, { nullable: true })
+  @Field(() => String, {
+    nullable: true,
+    description:
+      'The id of the specialist assistant; empty = it was deleted since.',
+  })
   subAgentId?: string | null;
 
-  @Field()
+  @Field({ description: 'What the assistant was called at the time.' })
   name!: string;
 
-  @Field(() => EditorialAgentRunStatus)
+  @Field(() => EditorialAgentRunStatus, {
+    description: 'How far this assistant is.',
+  })
   status!: EditorialAgentRunStatus;
 
-  @Field(() => Date, { nullable: true })
+  @Field(() => Date, {
+    nullable: true,
+    description: 'When it was done; empty = it is still reading.',
+  })
   finishedAt?: Date | null;
 
-  @Field(() => String, { nullable: true })
+  @Field(() => String, {
+    nullable: true,
+    description: 'What it makes of the text as a whole.',
+  })
   summary?: string | null;
 
-  @Field(() => String, { nullable: true })
+  @Field(() => String, {
+    nullable: true,
+    description: 'Why it could not finish.',
+  })
   error?: string | null;
 
-  @Field(() => String, { nullable: true })
+  @Field(() => String, {
+    nullable: true,
+    description: 'The model that answered.',
+  })
   model?: string | null;
 
-  @Field(() => [EditorialAgentFinding])
+  @Field(() => [EditorialAgentFinding], {
+    description: 'What it found, the most relevant first.',
+  })
   findings!: EditorialAgentFinding[];
 }
 
-@ObjectType()
+@ObjectType({
+  description: 'One review of an article by all active specialist assistants.',
+})
 export class EditorialAgentRun {
-  @Field()
+  @Field({ description: 'The id of the review.' })
   id!: string;
 
-  @Field()
+  @Field({ description: 'When it was started.' })
   createdAt!: Date;
 
-  @Field(() => Date, { nullable: true })
+  @Field(() => Date, {
+    nullable: true,
+    description: 'When it was done; empty = it is still running.',
+  })
   finishedAt?: Date | null;
 
-  @Field(() => EditorialAgentRunStatus)
+  @Field(() => EditorialAgentRunStatus, {
+    description:
+      'How far the review is. The findings are complete once it is no longer RUNNING.',
+  })
   status!: EditorialAgentRunStatus;
 
-  @Field()
+  @Field({ description: 'The id of the reviewed article.' })
   articleId!: string;
 
   @Field(() => String, {
@@ -422,11 +509,15 @@ export class EditorialAgentRun {
   })
   summary?: string | null;
 
-  @Field(() => [EditorialSubAgentRun])
+  @Field(() => [EditorialSubAgentRun], {
+    description: 'One part per specialist assistant, with its findings.',
+  })
   subAgentRuns!: EditorialSubAgentRun[];
 }
 
-@ObjectType()
+@ObjectType({
+  description: 'One replacement in the text.',
+})
 export class EditorialAgentEdit {
   @Field(() => Int, {
     description: 'Position in the list of blocks that was sent along.',
@@ -436,7 +527,7 @@ export class EditorialAgentEdit {
   @Field({ description: 'The passage to replace, word for word.' })
   original!: string;
 
-  @Field()
+  @Field({ description: 'What takes its place, word for word.' })
   replacement!: string;
 }
 
@@ -461,7 +552,7 @@ export class EditorialAgentChange {
   description: 'How a review relates to another version of its article.',
 })
 export class EditorialAgentRunPlacement {
-  @Field()
+  @Field({ description: 'The id of the review.' })
   runId!: string;
 
   @Field(() => [Int], {

@@ -243,6 +243,8 @@ export class EditorialAgentRunService {
         },
       });
     } finally {
+      // When it broke off, the other assistants are still being asked.
+      controller.abort();
       this.underWay.delete(run.id);
     }
   }
@@ -612,14 +614,22 @@ export class EditorialAgentRunService {
       `Review ${runId} stopped unexpectedly: ${describeError(error)}`
     );
 
-    await this.prisma.editorialAgentRun
-      .updateMany({
-        where: { id: runId, status: EditorialAgentRunStatus.RUNNING },
-        data: {
-          status: EditorialAgentRunStatus.FAILED,
-          finishedAt: new Date(),
-        },
-      })
+    const data = {
+      status: EditorialAgentRunStatus.FAILED,
+      finishedAt: new Date(),
+    };
+
+    await this.prisma
+      .$transaction([
+        this.prisma.editorialSubAgentRun.updateMany({
+          where: { runId, status: EditorialAgentRunStatus.RUNNING },
+          data: { ...data, error: RUN_INTERRUPTED },
+        }),
+        this.prisma.editorialAgentRun.updateMany({
+          where: { id: runId, status: EditorialAgentRunStatus.RUNNING },
+          data,
+        }),
+      ])
       .catch(updateError =>
         this.logger.error(
           `Review ${runId} could not be marked as failed: ${describeError(updateError)}`

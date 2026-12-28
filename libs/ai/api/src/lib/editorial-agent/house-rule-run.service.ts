@@ -152,6 +152,7 @@ const notInterrupted = () =>
 @Injectable()
 export class HouseRuleRunService {
   private logger = new Logger(HouseRuleRunService.name);
+  private underWay = new Map<string, Promise<void>>();
 
   constructor(
     private prisma: PrismaClient,
@@ -246,10 +247,7 @@ export class HouseRuleRunService {
 
     const agent = await this.agents.getHouseRuleAgent();
     const provider = await this.chat.resolveProvider(agent.providerId);
-    const read = await this.prisma.editorialHouseRuleBatch.findMany({
-      where: { runId: id, readAt: { not: null } },
-      select: { articleIds: true },
-    });
+    const processedArticles = await this.countRead(id);
     const resumed = await this.prisma.editorialHouseRuleRun
       .update({
         // Two people may continue it at the same moment.
@@ -259,8 +257,7 @@ export class HouseRuleRunService {
           finishedAt: null,
           error: null,
           attempt: { increment: 1 },
-          processedArticles: read.flatMap(({ articleIds }) => articleIds)
-            .length,
+          processedArticles,
           skippedArticles: 0,
         },
       })
@@ -353,17 +350,36 @@ export class HouseRuleRunService {
     prompt: string
   ) {
     const run = { id, attempt, providerId, prompt };
-
-    this.execute(run)
+    const before = this.underWay.get(id);
+    const work = this.execute(run, before)
       .catch(error => this.fail(run, error))
       .catch(error =>
         this.logger.error(
           `House rules ${id} could not be marked as failed: ${describeError(error)}`
         )
-      );
+      )
+      .finally(() => {
+        if (this.underWay.get(id) === work) {
+          this.underWay.delete(id);
+        }
+      });
+
+    this.underWay.set(id, work);
   }
 
-  private async execute(run: RunAttempt): Promise<void> {
+  private async execute(
+    run: RunAttempt,
+    before: Promise<void> | undefined
+  ): Promise<void> {
+    if (before) {
+      // What was asked before the stop is paid for, so it is not asked again.
+      await before;
+      await this.prisma.editorialHouseRuleRun.updateMany({
+        where: { id: run.id, attempt: run.attempt },
+        data: { processedArticles: await this.countRead(run.id) },
+      });
+    }
+
     const failure = await this.readBatches(run);
 
     if (!(await this.isCurrent(run))) {
@@ -426,9 +442,21 @@ export class HouseRuleRunService {
 
     await Promise.all(Array.from({ length: PARALLEL_REQUESTS }, readNext));
 
-    const gaveUp = failuresInARow >= MAX_FAILURES_IN_A_ROW || !hasRead;
+    // Earlier starts may have read enough to go on with.
+    const gaveUp =
+      failuresInARow >= MAX_FAILURES_IN_A_ROW ||
+      (!hasRead && !(await this.countRead(run.id)));
 
     return gaveUp ? lastError : undefined;
+  }
+
+  private async countRead(runId: string): Promise<number> {
+    const read = await this.prisma.editorialHouseRuleBatch.findMany({
+      where: { runId, readAt: { not: null } },
+      select: { articleIds: true },
+    });
+
+    return read.flatMap(({ articleIds }) => articleIds).length;
   }
 
   private async readBatch(
@@ -449,27 +477,32 @@ export class HouseRuleRunService {
         )
       : null;
 
-    await this.prisma.$transaction([
-      this.prisma.editorialHouseRuleObservation.createMany({
-        data: (answer?.result ?? []).map((observation, position) => ({
-          batchId: batch.id,
-          position,
-          ...observation,
-        })),
-      }),
-      this.prisma.editorialHouseRuleBatch.update({
-        where: { id: batch.id },
+    await this.prisma.$transaction(async transaction => {
+      // Another server may have read it for a newer start in the meantime.
+      const { count } = await transaction.editorialHouseRuleBatch.updateMany({
+        where: { id: batch.id, readAt: null },
         data: { readAt: new Date(), readArticles: articles.length },
-      }),
+      });
+
+      if (count) {
+        await transaction.editorialHouseRuleObservation.createMany({
+          data: (answer?.result ?? []).map((observation, position) => ({
+            batchId: batch.id,
+            position,
+            ...observation,
+          })),
+        });
+      }
+
       // A newer start counts for itself.
-      this.prisma.editorialHouseRuleRun.updateMany({
+      await transaction.editorialHouseRuleRun.updateMany({
         where: { id: run.id, attempt: run.attempt },
         data: {
           processedArticles: { increment: batch.articleIds.length },
           ...(answer ? { model: answer.model } : {}),
         },
-      }),
-    ]);
+      });
+    });
   }
 
   private async suggestRules(run: RunAttempt): Promise<void> {

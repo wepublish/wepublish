@@ -142,8 +142,10 @@ describe('HouseRuleRunService', () => {
       $queryRaw: vi.fn(async () =>
         articles.map(({ articleRevision: { id } }) => ({ id, size: 100 }))
       ),
-      $transaction: vi.fn((operations: Promise<unknown>[]) =>
-        Promise.all(operations)
+      $transaction: vi.fn(
+        async (
+          work: Promise<unknown>[] | ((tx: unknown) => Promise<unknown>)
+        ) => (typeof work === 'function' ? work(prisma) : Promise.all(work))
       ),
       articleRevisionPublished: {
         count: vi.fn(async () => articles.length),
@@ -218,8 +220,16 @@ describe('HouseRuleRunService', () => {
             where.readAt === null ? readAt === null : readAt !== null
           )
         ),
-        update: vi.fn(async ({ where, data }) => {
-          applyTo(batches.find(({ id }) => id === where.id) as Row, data);
+        updateMany: vi.fn(async ({ where, data }) => {
+          const batch = batches.find(
+            ({ id, readAt }) => id === where.id && readAt === where.readAt
+          );
+
+          if (batch) {
+            applyTo(batch, data);
+          }
+
+          return { count: batch ? 1 : 0 };
         }),
       },
       editorialHouseRuleObservation: {
@@ -512,6 +522,39 @@ describe('HouseRuleRunService', () => {
       });
     });
 
+    it('makes rules of what was read when only a batch the model refuses is left', async () => {
+      let mergeWorks = false;
+
+      chat.complete.mockImplementation(async (_, request) => {
+        if (isMerge(request)) {
+          if (!mergeWorks) {
+            throw new Error('down');
+          }
+
+          return merged({ rule: 'Doppelpunkt', observations: [1] });
+        }
+
+        if (request.user.includes('Text von article-0\n')) {
+          throw new Error('refused');
+        }
+
+        return observations('Gendern mit Doppelpunkt');
+      });
+      await service.start(actor);
+      await settled();
+      expect(run).toMatchObject({ status: FAILED, error: 'down' });
+
+      mergeWorks = true;
+      await service.resume('run-1');
+      await settled();
+
+      expect(run).toMatchObject({
+        status: COMPLETED,
+        skippedArticles: ARTICLES_PER_BATCH,
+      });
+      expect(proposals()).toHaveLength(1);
+    });
+
     it.each(['P2002', 'P2025'])(
       'does not go on beside a start that was quicker (%s)',
       async code => {
@@ -608,10 +651,34 @@ describe('HouseRuleRunService', () => {
       await service.resume('run-1');
       await settled();
 
-      expect(run['status']).toBe(COMPLETED);
+      expect(run).toMatchObject({
+        status: COMPLETED,
+        processedArticles: articles.length,
+      });
       expect(mergeRequests()).toHaveLength(1);
-      // Only the requests that were under way at the stop are sent twice.
-      expect(readRequests().length).toBeLessThanOrEqual(13);
+      expect(readRequests()).toHaveLength(10);
+      expect(stored).toHaveLength(10);
+    });
+
+    it('keeps only the first answer for a batch another server has read as well', async () => {
+      chat.complete.mockImplementation(async (_, request) => {
+        if (isMerge(request)) {
+          return merged({ rule: 'Regel', observations: [1] });
+        }
+
+        batches[0]['readAt'] ??= NOW;
+
+        return observations('Regel');
+      });
+
+      await service.start(actor);
+      await settled();
+
+      expect(stored.map(({ batchId }) => batchId)).toEqual(['batch-1']);
+      expect(run).toMatchObject({
+        status: COMPLETED,
+        processedArticles: articles.length,
+      });
     });
   });
 

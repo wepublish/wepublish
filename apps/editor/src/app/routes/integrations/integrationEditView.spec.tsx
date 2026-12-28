@@ -484,9 +484,10 @@ describe('IntegrationEditView', () => {
         name: 'Claude',
         apiKey: 'sk-ant',
         model: null,
-        url: null,
       })
     );
+    // The form does not show the address, so it must not delete it either.
+    expect(updated.mock.calls[0][0].url).toBeUndefined();
   });
 
   it('refuses an OpenAI integration without a model', async () => {

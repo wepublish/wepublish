@@ -7,7 +7,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
-import { ReactNode, useState } from 'react';
+import { ReactNode, useState, useSyncExternalStore } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 import { ArticleEditor } from './articleEditor';
@@ -18,6 +18,8 @@ const updates = vi.hoisted(() => ({
   variables: [] as Record<string, unknown>[],
   refusals: [] as unknown[],
   revision: 1,
+  // What a mutation writes into the cache before its caller goes on.
+  onDiscard: undefined as undefined | (() => void),
 }));
 
 function useFakeMutation(name: string | undefined, resolveLater = false) {
@@ -57,6 +59,10 @@ function useFakeMutation(name: string | undefined, resolveLater = false) {
       if (resolveLater) {
         updateArticleCalls.push(finish);
       } else {
+        if (name === 'DiscardArticleDraft') {
+          updates.onDiscard?.();
+        }
+
         finish();
       }
     });
@@ -108,6 +114,21 @@ const articleQueryResult = {
   data: { article },
   loading: false,
   refetch: vi.fn(),
+};
+
+// The React Compiler memoises the fake `useQuery`, so a new answer has to reach
+// its reader as a store update.
+const articleListeners = new Set<() => void>();
+
+const listenToArticle = (listener: () => void) => {
+  articleListeners.add(listener);
+
+  return () => articleListeners.delete(listener);
+};
+
+const answerWith = (data: typeof articleQueryResult.data) => {
+  articleQueryResult.data = data;
+  articleListeners.forEach(listener => listener());
 };
 
 const revisionListQueryResult = {
@@ -180,9 +201,14 @@ vi.mock('@apollo/client/react', async importOriginal => {
   return {
     ...actual,
     useQuery: (document: unknown) => {
+      const articleData = useSyncExternalStore(
+        listenToArticle,
+        () => articleQueryResult.data
+      );
+
       switch (operationName(document)) {
         case 'Article':
-          return articleQueryResult;
+          return { ...articleQueryResult, data: articleData };
 
         case 'ArticleRevisionList':
           return revisionListQueryResult;
@@ -263,6 +289,23 @@ const autosave = vi.hoisted(() => ({
   onAutosave: undefined as undefined | (() => Promise<unknown>),
   enabled: [] as boolean[],
 }));
+
+const reviewedVersions = vi.hoisted(() => [] as (number | undefined)[]);
+
+vi.mock('@wepublish/ai/editor', async importOriginal => {
+  const actual = await importOriginal<typeof import('@wepublish/ai/editor')>();
+
+  return {
+    ...actual,
+    useEditorialAgentReview: (
+      options: Parameters<typeof actual.useEditorialAgentReview>[0]
+    ) => {
+      reviewedVersions.push(options.textVersion);
+
+      return actual.useEditorialAgentReview(options);
+    },
+  };
+});
 
 vi.mock('../../useAutosave', () => ({
   useAutosave: ({
@@ -371,6 +414,11 @@ describe('ArticleEditor and what others saved meanwhile', () => {
     articleQueryResult.refetch.mockClear();
   });
 
+  afterEach(() => {
+    articleQueryResult.data = { article };
+    updates.onDiscard = undefined;
+  });
+
   const renderEditor = () =>
     renderWithTheme(
       <MemoryRouter initialEntries={['/articles/edit/article-1']}>
@@ -475,6 +523,61 @@ describe('ArticleEditor and what others saved meanwhile', () => {
       id: 'article-1',
     });
     expect(updates.variables).toHaveLength(1);
+  });
+
+  const showRevision = (id: string) =>
+    answerWith({
+      article: { ...article, latest: { ...article.latest, id } },
+    });
+
+  it('tells the review once the newer version is on screen, and not after a save', async () => {
+    articleQueryResult.refetch.mockImplementationOnce(async () =>
+      showRevision('rev-2')
+    );
+    renderEditor();
+    save();
+    await finishUpdate(0);
+
+    expect(reviewedVersions.at(-1)).toBe(0);
+
+    articleQueryResult.refetch.mockImplementationOnce(async () =>
+      showRevision('rev-9')
+    );
+    updates.refusals.push(conflict);
+    save();
+    await finishUpdate(1);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'revisionConflict.reload' })
+    );
+
+    await waitFor(() => expect(reviewedVersions.at(-1)).toBe(1));
+  });
+
+  it('tells the review when the answer to discarding a draft already brings the published text', async () => {
+    articleQueryResult.data = {
+      article: { ...article, published: { id: 'rev-0' } as never },
+    };
+    updates.onDiscard = () => showRevision('rev-0');
+    renderEditor();
+
+    // An autosave keeps the blocks on screen as they are.
+    let autosaving: Promise<unknown> | undefined;
+    act(() => {
+      autosaving = autosave.onAutosave?.();
+    });
+    await finishUpdate(0);
+    await act(async () => {
+      await autosaving;
+    });
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'discardDraft.button' })
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'discardDraft.confirm.confirm' })
+    );
+
+    await waitFor(() => expect(reviewedVersions.at(-1)).toBe(1));
   });
 });
 
