@@ -103,7 +103,12 @@ const CONCEPTS: [words: string, terms: string][] = [
   ['pramie goodie prime', 'goodie'],
   ['spende spenden don donation crowdfunding', 'crowdfunding'],
   ['protokoll audit journal verlauf history', 'audit'],
-  ['entwurf entwurfe draft brouillon', 'draft revision'],
+  ['entwurf entwurfe draft brouillon', 'draft revision patch'],
+  [
+    'redigieren redigier lektorat lektorieren korrektorat gegenlesen proofread proofreading relecture relire assistent assistant fachassistent',
+    'editorial',
+  ],
+  ['hausregel hausregeln regel regeln regle regles rule', 'rule'],
   ['vorlage vorlagen template modele', 'template'],
   ['bezahlschranke paywall', 'paywall'],
   [

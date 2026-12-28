@@ -2,6 +2,7 @@
   "name": "@wepublish/api-example",
   "private": true,
   "dependencies": {
+    "@anthropic-ai/sdk": "catalog:",
     "@apollo/server": "catalog:",
     "@as-integrations/express5": "catalog:",
     "@faker-js/faker": "catalog:",

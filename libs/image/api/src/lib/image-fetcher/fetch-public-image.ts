@@ -1,6 +1,11 @@
 import { BadRequestException } from '@nestjs/common';
-import { lookup as dnsLookup, LookupAddress } from 'node:dns';
-import { BlockList, isIP, LookupFunction } from 'node:net';
+import {
+  createPublicLookup,
+  isNotPublicAddressError,
+  isPublicAddress,
+  isPublicHost,
+} from '@wepublish/utils/api';
+import { lookup as dnsLookup } from 'node:dns';
 import { Agent, fetch, Response } from 'undici';
 import { ArrayBufferUpload } from '../media-adapter';
 
@@ -13,59 +18,7 @@ const NOT_PUBLIC =
   'This link does not lead to the public internet. Only images that everybody can open can be taken over.';
 const NOT_HTTPS = 'Send a link to the image that starts with https://.';
 
-class NotPublic extends Error {}
-
-const PRIVATE_V4 = [
-  '0.0.0.0/8',
-  '10.0.0.0/8',
-  '100.64.0.0/10',
-  '127.0.0.0/8',
-  '169.254.0.0/16',
-  '172.16.0.0/12',
-  '192.0.0.0/24',
-  '192.0.2.0/24',
-  '192.88.99.0/24',
-  '192.168.0.0/16',
-  '198.18.0.0/15',
-  '198.51.100.0/24',
-  '203.0.113.0/24',
-  '224.0.0.0/4',
-  '240.0.0.0/4',
-];
-const PUBLIC_V6 = '2000::/3';
-const SPECIAL_V6 = ['2001::/23', '2001:db8::/32', '2002::/16', '3fff::/20'];
-
-const networks = (ranges: string[], family: 'ipv4' | 'ipv6') => {
-  const list = new BlockList();
-
-  for (const range of ranges) {
-    const [address, prefix] = range.split('/');
-    list.addSubnet(address, Number(prefix), family);
-  }
-
-  return list;
-};
-
-const privateV4 = networks(PRIVATE_V4, 'ipv4');
-const publicV6 = networks([PUBLIC_V6], 'ipv6');
-const specialV6 = networks(SPECIAL_V6, 'ipv6');
-
-export const isPublicAddress = (address: string) => {
-  switch (isIP(address)) {
-    case 4:
-      return !privateV4.check(address, 'ipv4');
-    case 6:
-      return (
-        publicV6.check(address, 'ipv6') && !specialV6.check(address, 'ipv6')
-      );
-    default:
-      return false;
-  }
-};
-
 const reasonAgainstUrl = (url: URL) => {
-  const host = url.hostname.replace(/^\[|\]$/g, '').replace(/\.$/, '');
-
   if (url.protocol !== 'https:') {
     return NOT_HTTPS;
   }
@@ -78,13 +31,7 @@ const reasonAgainstUrl = (url: URL) => {
     return 'The link contains a port. Send one without.';
   }
 
-  return (
-      isIP(host) ? !isPublicAddress(host)
-      : !host.includes('.') ||
-        /\.(local|localhost|internal|intranet|lan|home|corp)$/i.test(host)
-    ) ?
-      NOT_PUBLIC
-    : undefined;
+  return isPublicHost(url.hostname) ? undefined : NOT_PUBLIC;
 };
 
 const TYPES = [
@@ -138,11 +85,6 @@ const nameOf = ({ pathname }: URL) => {
   );
 };
 
-const isNotPublic = (error: unknown): boolean =>
-  error instanceof NotPublic ||
-  (error instanceof AggregateError && error.errors.some(isNotPublic)) ||
-  (error instanceof Error && !!error.cause && isNotPublic(error.cause));
-
 const bytesOf = async (response: Response, maxBytes: number) => {
   const tooLarge = () =>
     new BadRequestException(
@@ -184,20 +126,7 @@ export const createPublicImageFetch = ({
   maxBytes = MAX_BYTES,
   timeoutMs = TIMEOUT_MS,
 }: Options = {}) => {
-  const publicLookup: LookupFunction = (host, options, callback) =>
-    lookup(host, { ...options, all: true }, (error, addresses) => {
-      const found = (addresses ?? []) as LookupAddress[];
-
-      if (error || !found.length) {
-        callback(error ?? new Error('No address'), []);
-      } else if (!found.every(({ address }) => isPublic(address))) {
-        callback(new NotPublic(), []);
-      } else if (options.all) {
-        callback(null, found);
-      } else {
-        callback(null, found[0].address, found[0].family);
-      }
-    });
+  const publicLookup = createPublicLookup(lookup, isPublic);
 
   return async (link: string): Promise<ArrayBufferUpload> => {
     const signal = AbortSignal.timeout(timeoutMs);
@@ -260,7 +189,7 @@ export const createPublicImageFetch = ({
       }
 
       throw new BadRequestException(
-        isNotPublic(error) ? NOT_PUBLIC
+        isNotPublicAddressError(error) ? NOT_PUBLIC
         : signal.aborted ?
           'The server of the image takes too long to answer. Try again later or upload the image in the editor.'
         : 'The image could not be loaded. Check the link.'

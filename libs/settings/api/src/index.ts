@@ -15,6 +15,7 @@ export * from './lib/integrations/tracking-pixel-provider-settings.model';
 export * from './lib/integrations/tracking-pixel-provider-settings.service';
 export * from './lib/integrations/tracking-pixel-provider-settings.resolver';
 export * from './lib/integrations/tracking-pixel-settings-provider-dataloader.service';
+export * from './lib/integrations/ai-key-address';
 export * from './lib/integrations/ai-settings.model';
 export * from './lib/integrations/ai-settings.service';
 export * from './lib/integrations/ai-settings.resolver';

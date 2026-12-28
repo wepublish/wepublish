@@ -20,8 +20,8 @@ reading only as the default of both: see [Access levels](#access-levels).
 | Level (`McpAccess`) | Scopes | What it may do |
 | --- | --- | --- |
 | `read` | `mcp:read` | Queries. The denylist applies. |
-| `write` | `+ mcp:write` | Content too: articles, pages, their templates, events, authors, tags, images, comments, polls, crowdfundings, navigation and newsletter drafts (they are sent in Mailchimp). |
-| `dangerous` | `+ mcp:dangerous` | `RISKY_FIELDS` too, which is everything about money, giving paid content away, accounts, deliveries, mass mails, settings and code: subscriptions, invoices, member plans, goodies and payments, paywalls, users, roles and consents, print issues and how somebody gets their mail, settings, the rating system, external apps, HTML blocks, banners and letter layouts, mails and letters to many people with their templates and audiences, subscription flows and periodic jobs. |
+| `write` | `+ mcp:write` | Content too: articles, pages, their templates, events, authors, tags, images, comments, polls, crowdfundings, navigation and newsletter drafts (they are sent in Mailchimp). Also reviews by the editorial assistant: start and stop one, resolve its findings, have it word a change or a rule. |
+| `dangerous` | `+ mcp:dangerous` | `RISKY_FIELDS` too, which is everything about money, giving paid content away, accounts, deliveries, mass mails, settings and code: subscriptions, invoices, member plans, goodies and payments, paywalls, users, roles and consents, print issues and how somebody gets their mail, settings, the rating system, the prompts and rules of the editorial assistant and its pass over all articles, external apps, HTML blocks, banners and letter layouts, mails and letters to many people with their templates and audiences, subscription flows and periodic jobs. |
 
 The denylist applies at every level.
 

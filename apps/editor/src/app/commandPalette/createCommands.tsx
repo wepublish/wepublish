@@ -30,6 +30,7 @@ import {
   CanCreateUserConsent,
   CanCreateUserRole,
   CanCreateVideo,
+  CanUpdateEditorialAgent,
   CanUpdateGiftCodes,
 } from '@wepublish/permissions';
 import {
@@ -58,6 +59,7 @@ import {
   MdPayment,
   MdPersonAddAlt1,
   MdPhoto,
+  MdRateReview,
   MdRedeem,
   MdSell,
   MdSignpost,
@@ -95,6 +97,20 @@ export const CREATE_COMMANDS: CommandDefinition[] = [
     icon: <MdPayment />,
     permissions: [CanCreatePaywall.id],
     perform: ({ navigate }) => navigate('/articles/paywalls/create'),
+  },
+  {
+    id: 'createEditorialSubAgent',
+    titleKey: 'commandPalette.create.editorialSubAgent',
+    icon: <MdRateReview />,
+    permissions: [CanUpdateEditorialAgent.id],
+    perform: ({ navigate }) => navigate('/editorial-assistant/create'),
+  },
+  {
+    id: 'createEditorialAgentRule',
+    titleKey: 'commandPalette.create.editorialAgentRule',
+    icon: <MdRateReview />,
+    permissions: [CanUpdateEditorialAgent.id],
+    perform: ({ navigate }) => navigate('/editorial-assistant/rules/create'),
   },
   {
     id: 'createPage',

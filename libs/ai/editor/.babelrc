@@ -1,12 +1,11 @@
 {
   "presets": [
     [
-      "@nx/next/babel",
+      "@nx/react/babel",
       {
-        "preset-react": {
-          "runtime": "automatic",
-          "importSource": "@emotion/react"
-        }
+        "runtime": "automatic",
+        "useBuiltIns": "usage",
+        "importSource": "@emotion/react"
       }
     ]
   ],

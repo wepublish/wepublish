@@ -36,6 +36,7 @@ export * from './subscriptionsExport';
 export * from './teaserEditPanel';
 export * from './teaserSelectAndEditPanel';
 export * from './teaserSelectPanel';
+export * from './useTabPanel';
 export * from './userCheckPicker';
 export * from './userSubscriptionDeactivatePanel';
 export * from './versionHistoryPanel';

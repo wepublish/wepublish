@@ -82,6 +82,7 @@ import {
   CanGetCrowdfundings,
   CanGetDocument,
   CanGetDocuments,
+  CanGetEditorialAgent,
   CanGetEvent,
   CanGetGiftCodes,
   CanUpdateGiftCodes,
@@ -131,6 +132,7 @@ import {
   CanUpdateConsent,
   CanUpdateCrowdfunding,
   CanUpdateDiscountCode,
+  CanUpdateEditorialAgent,
   CanUpdateEvent,
   CanUpdateExternalApp,
   CanUpdateGoodie,
@@ -214,6 +216,7 @@ import {
   MdPieChartOutline,
   MdPower,
   MdQueryStats,
+  MdRateReview,
   MdRedeem,
   MdSell,
   MdSend,
@@ -656,6 +659,8 @@ export function Base({ children }: BaseProps) {
                   CanGetTags.id,
                   CanCreatePaywall.id,
                   CanUpdatePaywall.id,
+                  CanGetEditorialAgent.id,
+                  CanUpdateEditorialAgent.id,
                 ]}
               >
                 <SidebarNavMenu
@@ -746,6 +751,20 @@ export function Base({ children }: BaseProps) {
                       icon={<MdPayment />}
                     >
                       {t('paywall.navbar')}
+                    </SidebarNavItem>
+                  </PermissionControl>
+
+                  <PermissionControl
+                    qualifyingPermissions={[
+                      CanGetEditorialAgent.id,
+                      CanUpdateEditorialAgent.id,
+                    ]}
+                  >
+                    <SidebarNavItem
+                      href="/editorial-assistant"
+                      icon={<MdRateReview />}
+                    >
+                      {t('navbar.editorialAgent')}
                     </SidebarNavItem>
                   </PermissionControl>
                 </SidebarNavMenu>

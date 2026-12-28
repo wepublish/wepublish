@@ -2,8 +2,65 @@
 # THIS FILE WAS AUTOMATICALLY GENERATED (DO NOT MODIFY)
 # ------------------------------------------------------
 
+"""The service behind an AI integration."""
 enum AIProviderType {
+  """Claude by Anthropic."""
+  ANTHROPIC
+
+  """Gemini by Google."""
+  GEMINI
+
+  """OpenAI, or an OpenAI-compatible service at its own url."""
+  OPENAI
+
+  """v0 by Vercel, which only writes HTML blocks."""
   V0
+
+  """We.Assist, the AI of We.Publish."""
+  WE_ASSIST
+}
+
+"""What came out when the key of an AI integration was tried."""
+type AISettingCheck {
+  """What the service answered when the check did not succeed."""
+  message: String
+
+  """The ids of the models the key may use, sorted."""
+  models: [String!]!
+
+  """OK, or what is wrong."""
+  status: AISettingCheckStatus!
+
+  """
+  The address that accepted the key. For We.Assist without a url this tells the gateway from chat.wepublish.cloud.
+  """
+  url: String
+}
+
+"""What the AI service said to the key of an integration."""
+enum AISettingCheckStatus {
+  """Anything else; see message."""
+  FAILED
+
+  """The service refuses the key."""
+  INVALID_KEY
+
+  """
+  The stored key only goes to the stored url. Pass the key for another one.
+  """
+  KEY_NEEDED
+
+  """No key is stored and none was passed."""
+  MISSING_KEY
+
+  """The key is accepted but may not use any model."""
+  NO_MODELS
+
+  """The key is accepted and may use at least one model."""
+  OK
+
+  """The service did not answer at its address."""
+  UNREACHABLE
 }
 
 """The API key that did something on behalf of the user named next to it."""
@@ -2101,6 +2158,428 @@ enum EditorBlockType {
   TeaserList
   TeaserSlots
   Title
+}
+
+"""
+The editorial assistant: what its specialist assistants share, and the assistants themselves.
+"""
+type EditorialAgent {
+  """The prompt the agent ships with."""
+  defaultPrompt: String!
+
+  """The id of the editorial assistant."""
+  id: String!
+
+  """When its prompt or integration was last changed."""
+  modifiedAt: DateTime!
+
+  """What it is called."""
+  name: String!
+
+  """Shared by every specialist assistant."""
+  prompt: String!
+
+  """The AI integration that answers; empty = the first configured one."""
+  providerId: String
+
+  """Oldest first, the order they are sent to the model in."""
+  rules: [EditorialAgentRule!]!
+
+  """The specialist assistants in their order, those switched off included."""
+  subAgents: [EditorialSubAgent!]!
+}
+
+"""
+How the suggestion of a finding goes into the text. The editor puts it there; nothing is stored.
+"""
+type EditorialAgentChange {
+  """Empty when only a person can carry the suggestion out."""
+  edits: [EditorialAgentEdit!]!
+
+  """What the author still has to do, if anything."""
+  note: String
+}
+
+"""One replacement in the text."""
+type EditorialAgentEdit {
+  """Position in the list of blocks that was sent along."""
+  block: Int!
+
+  """The passage to replace, word for word."""
+  original: String!
+
+  """What takes its place, word for word."""
+  replacement: String!
+}
+
+"""One comment of an assistant on a passage or on the whole text."""
+type EditorialAgentFinding {
+  """Index of the block in the reviewed revision; empty = the whole text."""
+  blockIndex: Int
+
+  """The id of the finding."""
+  id: String!
+
+  """What the assistant noticed and why."""
+  message: String!
+
+  """
+  The passage it is about, copied from the reviewed version; may have changed since. Empty = no single passage.
+  """
+  quote: String
+
+  """
+  How much the text gains when the author acts on it, from 0 to 100. Findings come sorted by it.
+  """
+  relevance: Int!
+
+  """
+  The wording that can take the place of the quote as it is; empty when the fix needs a person.
+  """
+  replacement: String
+
+  """When it was ticked off; empty = open."""
+  resolvedAt: DateTime
+
+  """How serious it is."""
+  severity: EditorialAgentFindingSeverity!
+
+  """
+  Advice on what to change. Not a text to insert: that is `replacement`, or `draftEditorialAgentChange` turns the advice into edits.
+  """
+  suggestion: String
+}
+
+"""How serious a finding is."""
+enum EditorialAgentFindingSeverity {
+  """A mistake or a risk that must not be published."""
+  CRITICAL
+
+  """A hint; the text also works without it."""
+  INFO
+
+  """Should be looked at before publishing."""
+  WARNING
+}
+
+"""An AI integration that can answer the editorial assistant."""
+type EditorialAgentProvider {
+  """Whether its API key, model and url are complete."""
+  configured: Boolean!
+
+  """The id to pass as `providerId`."""
+  id: String!
+
+  """
+  The model that answers; empty = the default of the service, if it has one.
+  """
+  model: String
+
+  """What the integration is called."""
+  name: String!
+
+  """Which AI service it is."""
+  type: AIProviderType!
+}
+
+"""
+An instruction the newsroom added to the prompts, usually from a finding it no longer wants.
+"""
+type EditorialAgentRule {
+  """Only rules that are switched on reach the model."""
+  active: Boolean!
+
+  """When it was added or suggested."""
+  createdAt: DateTime!
+
+  """Who added it, or started the pass that found it."""
+  createdBy: EditorialAgentRuleUser
+
+  """Set when an API key did it on behalf of `createdBy`."""
+  createdByApiToken: EditorialAgentRuleApiToken
+
+  """Passages from published articles that show the rule."""
+  examples: [String!]!
+
+  """The id of the rule."""
+  id: String!
+
+  """When it was last changed."""
+  modifiedAt: DateTime!
+
+  """
+  Who last changed the text or switched the rule on or off; empty until then.
+  """
+  modifiedBy: EditorialAgentRuleUser
+
+  """Set when an API key did it on behalf of `modifiedBy`."""
+  modifiedByApiToken: EditorialAgentRuleApiToken
+
+  """Found in the published articles and still waiting for a decision."""
+  proposed: Boolean!
+
+  """How many articles the pass read that found it."""
+  readArticles: Int
+
+  """
+  In how many of `readArticles` it was seen; empty = a person wrote the rule.
+  """
+  seenInArticles: Int
+
+  """What the finding said; empty without the permission to read articles."""
+  sourceMessage: String
+
+  """
+  The passage the finding was about; empty without the permission to read articles.
+  """
+  sourceQuote: String
+
+  """The assistant whose finding the rule came from."""
+  sourceSubAgentName: String
+
+  """The rule as the assistants read it."""
+  text: String!
+}
+
+"""An API key that created or changed a rule on behalf of a person."""
+type EditorialAgentRuleApiToken {
+  """The id of the API key."""
+  id: String!
+
+  """What the API key is called."""
+  name: String!
+}
+
+"""A person who created or changed a rule."""
+type EditorialAgentRuleUser {
+  """The first name."""
+  firstName: String
+
+  """The id of the person."""
+  id: String!
+
+  """The last name."""
+  name: String!
+}
+
+"""One review of an article by all active specialist assistants."""
+type EditorialAgentRun {
+  """The id of the reviewed article."""
+  articleId: String!
+
+  """The revision that was reviewed."""
+  articleRevisionId: String
+
+  """When it was started."""
+  createdAt: DateTime!
+
+  """When it was done; empty = it is still running."""
+  finishedAt: DateTime
+
+  """The id of the review."""
+  id: String!
+
+  """
+  How far the review is. The findings are complete once it is no longer RUNNING.
+  """
+  status: EditorialAgentRunStatus!
+
+  """One part per specialist assistant, with its findings."""
+  subAgentRuns: [EditorialSubAgentRun!]!
+
+  """
+  Feedback to the author on the whole review, in at most four sentences. Written once every specialist assistant has answered.
+  """
+  summary: String
+}
+
+"""How a review relates to another version of its article."""
+type EditorialAgentRunPlacement {
+  """The findings whose quoted passage is no longer in the text."""
+  changedFindingIds: [String!]!
+
+  """How much of the text the review has not seen, in percent."""
+  newTextShare: Int!
+
+  """
+  For every block of the reviewed version, its position in the other one; empty = it is gone.
+  """
+  positions: [Int]!
+
+  """The id of the review."""
+  runId: String!
+}
+
+"""How far a review, or the part of one assistant in it, is."""
+enum EditorialAgentRunStatus {
+  """Done; at least one assistant answered."""
+  COMPLETED
+
+  """No answer came; start another review."""
+  FAILED
+
+  """The assistants are still reading."""
+  RUNNING
+
+  """A person stopped it. What was found until then stays."""
+  STOPPED
+}
+
+"""What a pass will roughly take."""
+type EditorialHouseRuleEstimate {
+  """
+  All own articles, or a balanced selection of the recent ones if there are many.
+  """
+  articleCount: Int!
+
+  """Extrapolated from a few of them."""
+  inputTokens: Int!
+
+  """All own published articles."""
+  publishedCount: Int!
+
+  """How many requests go to the AI."""
+  requestCount: Int!
+
+  """When the oldest article that is read was published."""
+  since: DateTime
+}
+
+"""One pass over the published articles that looks for rules."""
+type EditorialHouseRuleRun {
+  """How many articles it reads."""
+  articleCount: Int!
+
+  """When it was started."""
+  createdAt: DateTime!
+
+  """Why it broke off."""
+  error: String
+
+  """When it ended; empty = it is still reading."""
+  finishedAt: DateTime
+
+  """The id of the pass."""
+  id: String!
+
+  """The model that read the articles."""
+  model: String
+
+  """Articles it is done with."""
+  processedArticles: Int!
+
+  """
+  Those of them the model gave no usable answer for; they count for nothing.
+  """
+  skippedArticles: Int!
+
+  """
+  A pass that failed or was stopped can be continued; what was read is kept.
+  """
+  status: EditorialHouseRuleRunStatus!
+}
+
+"""How far a pass over the published articles is."""
+enum EditorialHouseRuleRunStatus {
+  """Done; what it found is suggested as rules."""
+  COMPLETED
+
+  """It broke off and can be continued."""
+  FAILED
+
+  """It is still reading."""
+  RUNNING
+
+  """A person stopped it; it can be continued."""
+  STOPPED
+}
+
+"""
+The assistant that reads the published articles once and suggests the rules the medium follows.
+"""
+type EditorialHouseRules {
+  """The prompt the assistant ships with."""
+  defaultPrompt: String!
+
+  """The id of the assistant."""
+  id: String!
+
+  """The latest pass; empty = the articles were never read."""
+  latestRun: EditorialHouseRuleRun
+
+  """What it is called."""
+  name: String!
+
+  """What it looks for in the articles, as an instruction to the AI."""
+  prompt: String!
+
+  """The AI integration that reads; empty = the first configured one."""
+  providerId: String
+}
+
+"""
+One of the specialist assistants: it reviews a single aspect of an article, such as spelling or facts.
+"""
+type EditorialSubAgent {
+  """Whether it takes part in the next reviews."""
+  active: Boolean!
+
+  """When it was added."""
+  createdAt: DateTime!
+
+  """The prompt a shipped specialist assistant came with."""
+  defaultPrompt: String
+
+  """What it looks at, in a sentence for the newsroom."""
+  description: String
+
+  """The id of the specialist assistant."""
+  id: String!
+
+  """Set on the specialist assistants that ship with the CMS."""
+  key: String
+
+  """When it was last changed."""
+  modifiedAt: DateTime!
+
+  """What the newsroom calls it."""
+  name: String!
+
+  """Its place in the list, starting at 0."""
+  position: Int!
+
+  """What it checks and how, as an instruction to the AI."""
+  prompt: String!
+}
+
+"""The part of one specialist assistant in a review."""
+type EditorialSubAgentRun {
+  """Why it could not finish."""
+  error: String
+
+  """What it found, the most relevant first."""
+  findings: [EditorialAgentFinding!]!
+
+  """When it was done; empty = it is still reading."""
+  finishedAt: DateTime
+
+  """The id of this part of the review."""
+  id: String!
+
+  """The model that answered."""
+  model: String
+
+  """What the assistant was called at the time."""
+  name: String!
+
+  """How far this assistant is."""
+  status: EditorialAgentRunStatus!
+
+  """The id of the specialist assistant; empty = it was deleted since."""
+  subAgentId: String
+
+  """What it makes of the text as a whole."""
+  summary: String
 }
 
 """
@@ -5350,7 +5829,22 @@ type Mutation {
   confirmNotification(itemId: String!, source: NotificationSource!): NotificationConfirmation!
 
   """Creates a new AI provider setting."""
-  createAISetting(apiKey: String, id: String!, name: String, systemPrompt: String, type: AIProviderType!, webhookEndpointSecret: String): SettingAIProvider!
+  createAISetting(
+    apiKey: String
+    id: String!
+
+    """The model a chat integration answers with."""
+    model: String
+    name: String
+    systemPrompt: String
+    type: AIProviderType!
+
+    """
+    Base url of the service, or of a compatible one: https:// and reachable from the public internet. Empty means the address of the service itself (for We.Assist the We.Publish AI gateway). A new url needs the apiKey again.
+    """
+    url: String
+    webhookEndpointSecret: String
+  ): SettingAIProvider!
 
   """Creates a new analytics provider setting."""
   createAnalyticsProviderSetting(
@@ -5534,6 +6028,34 @@ type Mutation {
     """
     validTo: DateTime!
   ): DiscountCode!
+
+  """
+  Adds a rule that every specialist assistant follows from the next review on. With a finding, the rule keeps it as its origin.
+  """
+  createEditorialAgentRule(
+    """The finding the rule comes from, kept with it as its origin."""
+    findingId: String
+
+    """The rule as a general instruction, at most 1000 characters long."""
+    text: String!
+  ): EditorialAgentRule!
+
+  """Adds a specialist assistant that reviews one more aspect."""
+  createEditorialSubAgent(
+    """Whether it takes part in the next reviews."""
+    active: Boolean!
+
+    """What it looks at, in a sentence for the newsroom."""
+    description: String
+
+    """What the newsroom calls the assistant."""
+    name: String!
+
+    """
+    What it checks and how, as an instruction to the AI. The shared prompt of `editorialAgent` comes before it.
+    """
+    prompt: String!
+  ): EditorialSubAgent!
 
   """Creates a new event."""
   createEvent(description: RichText, endsAt: DateTime, imageId: String, lead: String, location: String, name: String!, startsAt: DateTime!, status: EventStatus! = Scheduled, tagIds: [String!]): Event!
@@ -6107,6 +6629,20 @@ type Mutation {
   """
   createWebsiteImpersonation(reason: String!, userId: String!): WebsiteImpersonation!
 
+  """
+  Takes suggested rules over, or declines them. Declined rules stay, switched off, and are not suggested again.
+  """
+  decideEditorialAgentRules(
+    """true takes them over, false declines them."""
+    accept: Boolean!
+
+    """The ids of suggested rules; others are left alone."""
+    ids: [String!]!
+  ): [EditorialAgentRule!]!
+
+  """Deletes an AI provider setting."""
+  deleteAISetting(id: String!): SettingAIProvider!
+
   """Deletes all sync errors for a config so all contacts will be retried."""
   deleteAllMailchimpSyncErrors(
     """
@@ -6152,6 +6688,18 @@ type Mutation {
 
   """Deletes an existing document."""
   deleteDocument(id: String!): String!
+
+  """Deletes a rule; the next review no longer follows it."""
+  deleteEditorialAgentRule(
+    """The id of the rule."""
+    id: String!
+  ): EditorialAgentRule!
+
+  """Deletes a specialist assistant. Earlier reviews keep its findings."""
+  deleteEditorialSubAgent(
+    """The id of the specialist assistant."""
+    id: String!
+  ): EditorialSubAgent!
 
   """Deletes an existing event."""
   deleteEvent(id: String!): Event!
@@ -6307,6 +6855,30 @@ type Mutation {
 
   """Dislikes an article."""
   dislikeArticle(id: String!): Article!
+
+  """
+  Lets the AI turn the suggestion of a finding into edits of the text as it is on screen. Changes nothing itself.
+  """
+  draftEditorialAgentChange(
+    """
+    Where in `blocks` the finding belongs now; empty = unknown or the whole text.
+    """
+    block: Int
+
+    """The current text of every block in order, unsaved changes included."""
+    blocks: [String!]!
+
+    """The finding whose suggestion is carried out."""
+    findingId: String!
+  ): EditorialAgentChange!
+
+  """
+  Lets the AI word a finding as a general rule. Stores nothing; `createEditorialAgentRule` does once a person agrees.
+  """
+  draftEditorialAgentRule(
+    """The finding that should not come up again."""
+    findingId: String!
+  ): String!
 
   """
   Simulates a mailchimp sync without making changes. Returns what would be updated. Refused when the config is switched off (enabled false).
@@ -6732,6 +7304,15 @@ type Mutation {
   """
   resetUserTotp(userId: String!): Boolean!
 
+  """Ticks a finding off, or opens it again."""
+  resolveEditorialAgentFinding(
+    """The id of the finding."""
+    id: String!
+
+    """true ticks it off, false opens it again."""
+    resolved: Boolean!
+  ): EditorialAgentFinding!
+
   """Restores an older revision of an article as a new draft."""
   restoreArticleRevision(id: String!, revisionId: String!): Article!
 
@@ -6742,6 +7323,12 @@ type Mutation {
   Resumes every paused MCP client that is not revoked; see resumeMcpClient. Returns how many it resumed. Their connections work again from the next request, without signing in again.
   """
   resumeAllMcpClients: Int!
+
+  """Goes on where a pass broke off, without reading anything twice."""
+  resumeEditorialHouseRuleRun(
+    """The id of a pass that failed or was stopped."""
+    id: String!
+  ): EditorialHouseRuleRun!
 
   """
   Continue a send job that stopped early. Recipients already sent are skipped; it sends to every recipient still open (totalCount minus sentCount, failedCount and sendingCount), with retryUnfinished also to the failed and sending ones again. Before calling it, read the job with mailSendJob, tell the person how many that is, and wait for their yes.
@@ -6847,6 +7434,31 @@ type Mutation {
   ): UserDeliveryPreferenceModel!
 
   """
+  Starts a review of the article in the background and returns it right away, still without findings. It takes some minutes: ask `editorialAgentRun` for it until its `status` is no longer RUNNING. Returns the running review if there is one.
+  """
+  startEditorialAgentRun(
+    """The article; its newest version is reviewed."""
+    articleId: String!
+  ): EditorialAgentRun!
+
+  """
+  Starts reading a selection of the published articles in the background and returns right away. This costs money: tell the person first what `editorialHouseRuleEstimate` says and wait for a yes. `latestRun` of `editorialHouseRules` says how far it is; once it is COMPLETED, the suggestions are among the `rules` of `editorialAgent`. Returns the running pass if there is one.
+  """
+  startEditorialHouseRuleRun: EditorialHouseRuleRun!
+
+  """Stops a running review. What the assistants found until then stays."""
+  stopEditorialAgentRun(
+    """The id of the review."""
+    id: String!
+  ): EditorialAgentRun!
+
+  """Stops reading. What was read is kept."""
+  stopEditorialHouseRuleRun(
+    """The id of the running pass."""
+    id: String!
+  ): EditorialHouseRuleRun!
+
+  """
   Ask the mail provider and the letter provider for the current delivery state of mails and letters that are still open. Complements the provider webhooks, which are not reachable in local development.
   """
   syncMailLogStates(limit: Int): MailAndLetterLogSyncModel!
@@ -6879,7 +7491,21 @@ type Mutation {
   unpublishPage(id: String!): Page!
 
   """Updates an existing AI provider setting."""
-  updateAISetting(apiKey: String, id: String, name: String, systemPrompt: String, webhookEndpointSecret: String): SettingAIProvider!
+  updateAISetting(
+    apiKey: String
+    id: String
+
+    """The model a chat integration answers with."""
+    model: String
+    name: String
+    systemPrompt: String
+
+    """
+    Base url of the service, or of a compatible one: https:// and reachable from the public internet. Empty means the address of the service itself (for We.Assist the We.Publish AI gateway). A new url needs the apiKey again.
+    """
+    url: String
+    webhookEndpointSecret: String
+  ): SettingAIProvider!
 
   """Updates an existing analytics provider setting."""
   updateAnalyticsProviderSetting(
@@ -7080,6 +7706,80 @@ type Mutation {
 
   """Updates an existing document."""
   updateDocument(description: String, id: String!, title: String): Document!
+
+  """
+  Updates the shared prompt and the AI integration of the editorial assistant. What is left out stays as it is.
+  """
+  updateEditorialAgent(
+    """
+    The prompt every specialist assistant shares; replaces the whole text. Left out, it stays as it is.
+    """
+    prompt: String
+
+    """
+    The id of the AI integration that answers, see `editorialAgentProviders`. Left out, it stays as it is; null takes the first configured one.
+    """
+    providerId: String
+  ): EditorialAgent!
+
+  """
+  Changes the text of a rule or switches it on or off. What is left out stays as it is. Decides on a suggested rule too: it is no longer a suggestion afterwards.
+  """
+  updateEditorialAgentRule(
+    """
+    Whether the assistants follow the rule. Left out, it stays as it is; a suggested rule is switched on.
+    """
+    active: Boolean
+
+    """The id of the rule."""
+    id: String!
+
+    """
+    Replaces the whole rule, at most 1000 characters long. Left out, it stays as it is.
+    """
+    text: String
+  ): EditorialAgentRule!
+
+  """
+  Updates the prompt and the AI integration of the assistant that finds the house rules. What is left out stays as it is.
+  """
+  updateEditorialHouseRules(
+    """
+    What to look for in the articles; replaces the whole prompt. Left out, it stays as it is.
+    """
+    prompt: String
+
+    """
+    The id of the AI integration that reads, see `editorialAgentProviders`. Left out, it stays as it is; null takes the first configured one.
+    """
+    providerId: String
+  ): EditorialHouseRules!
+
+  """
+  Updates a specialist assistant or switches it on or off. What is left out stays as it is.
+  """
+  updateEditorialSubAgent(
+    """
+    Whether it takes part in the next reviews. Left out, it stays as it is.
+    """
+    active: Boolean
+
+    """
+    What it looks at, in a sentence for the newsroom. Left out, it stays as it is; null removes it.
+    """
+    description: String
+
+    """The id of the specialist assistant."""
+    id: String!
+
+    """What the newsroom calls the assistant. Left out, it stays as it is."""
+    name: String
+
+    """
+    What it checks and how; replaces the whole instruction. Left out, it stays as it is.
+    """
+    prompt: String
+  ): EditorialSubAgent!
 
   """Updates an existing event."""
   updateEvent(description: RichText, endsAt: DateTime, id: String!, imageId: String, lead: String, location: String, name: String, startsAt: DateTime, status: EventStatus, tagIds: [String!]): Event!
@@ -9896,6 +10596,22 @@ type Query {
   """Returns a single AI provider setting by id."""
   aiSetting(id: String!): SettingAIProvider!
 
+  """
+  Asks the AI service of an integration which models its key may use. Checks the stored key and url unless others are passed, and saves nothing.
+  """
+  aiSettingCheck(
+    """A key that is not saved yet. Empty checks the stored key."""
+    apiKey: String
+
+    """The id of the AI integration."""
+    id: String!
+
+    """
+    An address that is not saved yet. Left out, the stored url is checked; empty checks the address of the service itself.
+    """
+    url: String
+  ): AISettingCheck!
+
   """Returns all AI provider settings."""
   aiSettings(filter: SettingAIProviderFilter): [SettingAIProvider!]!
 
@@ -10209,6 +10925,39 @@ type Query {
   documents(cursorId: String, filter: DocumentFilter, order: SortOrder = Descending, skip: Int = 0, sort: DocumentSort = ModifiedAt, take: Int = 10): PaginatedDocuments!
 
   """
+  The editorial assistant with its specialist assistants, one per aspect of a review.
+  """
+  editorialAgent: EditorialAgent!
+
+  """The AI integrations the editorial assistant can answer with."""
+  editorialAgentProviders: [EditorialAgentProvider!]!
+
+  """A review with the findings it has so far."""
+  editorialAgentRun(
+    """The id of the review."""
+    id: String!
+  ): EditorialAgentRun
+
+  """
+  Where the blocks and findings of a review are in another version of the article.
+  """
+  editorialAgentRunPlacement(
+    """The id of the version of the same article to compare with."""
+    revisionId: String!
+
+    """The id of the review."""
+    runId: String!
+  ): EditorialAgentRunPlacement!
+
+  """Which articles a pass reads and what that will take. Asks no AI."""
+  editorialHouseRuleEstimate: EditorialHouseRuleEstimate!
+
+  """
+  The assistant that finds the house rules. What it finds is among the rules of `editorialAgent`, as proposed.
+  """
+  editorialHouseRules: EditorialHouseRules!
+
+  """
   Where the email status comes from: whether and when the mail provider reported anything. The editor warns when no provider evidence arrived for a while.
   """
   emailEvidence: EmailEvidenceModel!
@@ -10411,6 +11160,20 @@ type Query {
     """At most 100: a higher number is cut to 100 without an error."""
     take: Int = 10
   ): InvoiceConnection!
+
+  """The latest review of an article."""
+  latestEditorialAgentRun(
+    """The id of the article."""
+    articleId: String!
+  ): EditorialAgentRun
+
+  """
+  The latest review of each of these articles, for at most 100 of them. Articles that were never reviewed are left out.
+  """
+  latestEditorialAgentRuns(
+    """The ids of the articles, at most 100."""
+    articleIds: [String!]!
+  ): [EditorialAgentRun!]!
 
   """
   Whether a letter integration is configured, so letters can be previewed and sent. False: sending letters and recomputeDeliverySuggestions are refused, and letter previews fail. Needs the permission to read mail templates or the one to send them.
@@ -11614,10 +12377,18 @@ type SettingAIProvider implements SettingProvider {
   """Whether an API key is stored. It is never returned itself."""
   isApiKeySet: Boolean!
   lastLoadedAt: DateTime!
+
+  """The model a chat integration answers with."""
+  model: String
   modifiedAt: DateTime!
   name: String
   systemPrompt: String
   type: AIProviderType!
+
+  """
+  Base url of the service, or of a compatible one: https:// and reachable from the public internet. Empty means the address of the service itself (for We.Assist the We.Publish AI gateway). A new url needs the apiKey again.
+  """
+  url: String
 }
 
 input SettingAIProviderFilter {

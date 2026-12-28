@@ -1176,6 +1176,30 @@ export const CanDeleteAISettings: Permission = {
 };
 
 /**
+ * Editorial Assistant
+ */
+export const CanGetEditorialAgent: Permission = {
+  id: 'CAN_GET_EDITORIAL_AGENT',
+  description:
+    'Allows to read the prompts of the editorial assistant and its specialist assistants',
+  deprecated: false,
+};
+
+export const CanUpdateEditorialAgent: Permission = {
+  id: 'CAN_UPDATE_EDITORIAL_AGENT',
+  description:
+    'Allows to change the prompts of the editorial assistant and to add or remove its specialist assistants',
+  deprecated: false,
+};
+
+export const CanRunEditorialAgent: Permission = {
+  id: 'CAN_RUN_EDITORIAL_AGENT',
+  description:
+    'Allows to let the editorial assistant review an article and to read its feedback',
+  deprecated: false,
+};
+
+/**
  * External Apps
  */
 export const CanCreateExternalApp: Permission = {
@@ -1652,6 +1676,9 @@ export const AllPermissions = [
   CanCreateAISettings,
   CanUpdateAISettings,
   CanDeleteAISettings,
+  CanGetEditorialAgent,
+  CanUpdateEditorialAgent,
+  CanRunEditorialAgent,
   CanGetChallengeProviderSettings,
   CanCreateChallengeProviderSettings,
   CanUpdateChallengeProviderSettings,
@@ -1790,6 +1817,9 @@ export const EditorPermissions = [
   CanPreview,
   CanGetWebsiteSettings,
   CanUpdateWebsiteSettings,
+  CanGetEditorialAgent,
+  CanUpdateEditorialAgent,
+  CanRunEditorialAgent,
 ] as const;
 
 export const PeerPermissions = [

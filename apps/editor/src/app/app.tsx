@@ -1,6 +1,7 @@
 import { gql } from '@apollo/client';
 import { useMutation } from '@apollo/client/react';
 import { css, Global } from '@emotion/react';
+import { EditorialAgentList } from '@wepublish/ai/editor';
 import {
   BannerList,
   CreateBannerForm,
@@ -744,6 +745,71 @@ function AppRoutes() {
             element={<AudioEditRoute />}
           />
         </Route>
+        {/* Editorial Assistant Routes */}
+        <Route
+          path="editorial-assistant"
+          element={
+            <Base>
+              <EditorialAgentList />
+            </Base>
+          }
+        />
+        <Route
+          path="editorial-assistant/create"
+          element={
+            <Base>
+              <EditorialAgentList />
+            </Base>
+          }
+        />
+        <Route
+          path="editorial-assistant/edit/:id"
+          element={
+            <Base>
+              <EditorialAgentList />
+            </Base>
+          }
+        />
+        <Route
+          path="editorial-assistant/settings"
+          element={
+            <Base>
+              <EditorialAgentList />
+            </Base>
+          }
+        />
+        <Route
+          path="editorial-assistant/rules"
+          element={
+            <Base>
+              <EditorialAgentList />
+            </Base>
+          }
+        />
+        <Route
+          path="editorial-assistant/rules/settings"
+          element={
+            <Base>
+              <EditorialAgentList />
+            </Base>
+          }
+        />
+        <Route
+          path="editorial-assistant/rules/create"
+          element={
+            <Base>
+              <EditorialAgentList />
+            </Base>
+          }
+        />
+        <Route
+          path="editorial-assistant/rules/edit/:id"
+          element={
+            <Base>
+              <EditorialAgentList />
+            </Base>
+          }
+        />
         {/* Navigations Routes */}
         <Route
           path="navigations"

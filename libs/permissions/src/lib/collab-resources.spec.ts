@@ -5,6 +5,7 @@ import {
 } from './collab-resources';
 import {
   AllPermissions,
+  CanUpdateEditorialAgent,
   CanUpdateTag,
   CanUpdateWebsiteSettings,
 } from './permissions';
@@ -32,6 +33,12 @@ describe('CollabResources', () => {
     expect(CollabResources[tag].write).toEqual([CanUpdateTag]);
     expect(CollabResources.websiteTheme.write).toEqual([
       CanUpdateWebsiteSettings,
+    ]);
+    expect(CollabResources.editorialAgent.write).toEqual([
+      CanUpdateEditorialAgent,
+    ]);
+    expect(CollabResources.editorialSubAgent.write).toEqual([
+      CanUpdateEditorialAgent,
     ]);
   });
 

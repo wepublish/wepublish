@@ -24,12 +24,19 @@ type IntegrationSettingsProps<
 > & {
   type: IntegrationType;
   getLogo?: (setting: TSetting) => string | undefined;
+  getTypeLabel?: (setting: TSetting) => string | undefined;
   children: (setting: TSetting) => ReactNode;
 };
 
 export function IntegrationSettings<
   TSetting extends SettingProvider & { type?: string },
->({ type, getLogo, children, ...list }: IntegrationSettingsProps<TSetting>) {
+>({
+  type,
+  getLogo,
+  getTypeLabel,
+  children,
+  ...list
+}: IntegrationSettingsProps<TSetting>) {
   const { t } = useTranslation();
   const drawer = useRouteDrawer(integrationRoutes(type));
   const paths = integrationPaths(type);
@@ -40,7 +47,7 @@ export function IntegrationSettings<
       renderSetting={(setting, actions) => (
         <IntegrationSettingCard
           name={settingName(setting)}
-          type={setting.type}
+          type={getTypeLabel?.(setting) ?? setting.type}
           logo={getLogo?.(setting)}
           lastLoadedAt={setting.lastLoadedAt}
           editPath={paths.edit(setting.id)}

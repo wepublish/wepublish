@@ -12,6 +12,11 @@ import {
   IconButton,
 } from '@mui/material';
 import {
+  EditorialAgentButton,
+  EditorialAgentComments,
+  useEditorialAgentReview,
+} from '@wepublish/ai/editor';
+import {
   ArticleDocument,
   ArticleRevisionListDocument,
   ArticleRevisionPreviewDocument,
@@ -328,6 +333,8 @@ function ArticleEditor() {
 
   const changeVersion = useRef(0);
   const skipRepopulate = useRef(false);
+  const loadsOtherVersion = useRef(false);
+  const [textVersion, setTextVersion] = useState(0);
 
   useUnsavedChangesDialog(hasChanged);
   const hasUnpublishedDraft =
@@ -370,6 +377,11 @@ function ArticleEditor() {
       setMetadata(articleToArticleMetadata(articleData.article));
       setBlocks(latest.blocks.map(blockForQueryBlock));
       saves.startFrom(latest.id);
+
+      if (loadsOtherVersion.current) {
+        loadsOtherVersion.current = false;
+        setTextVersion(version => version + 1);
+      }
     }
   }, [articleData]);
   /* eslint-enable react-hooks/set-state-in-effect */
@@ -425,17 +437,38 @@ function ArticleEditor() {
     discardError,
   ]);
 
+  // The answer to such a change brings the other version to the article query
+  // before its promise resolves, so the editor has to expect it beforehand.
+  async function changeVersionWith<T>(
+    change: () => Promise<{ data?: T | null }>
+  ) {
+    const skipped = skipRepopulate.current;
+    skipRepopulate.current = false;
+    loadsOtherVersion.current = true;
+    let data: T | null | undefined;
+
+    try {
+      data = (await change()).data;
+    } finally {
+      if (!data) {
+        skipRepopulate.current = skipped;
+        loadsOtherVersion.current = false;
+      }
+    }
+
+    return data;
+  }
+
   async function handleDiscardDraft() {
     if (!articleID) {
       return;
     }
 
-    const { data } = await discardArticleDraft({
-      variables: { id: articleID },
-    });
+    const data = await changeVersionWith(() =>
+      discardArticleDraft({ variables: { id: articleID } })
+    );
 
     if (data) {
-      skipRepopulate.current = false;
       markSaved();
       setChanged(false);
       await Promise.all([refetch({ id: articleID }), reloadRevisions()]);
@@ -456,13 +489,11 @@ function ArticleEditor() {
     setRestoringRevisionId(revisionId);
 
     try {
-      const { data } = await restoreArticleRevision({
-        variables: { id: articleID, revisionId },
-      });
+      const data = await changeVersionWith(() =>
+        restoreArticleRevision({ variables: { id: articleID, revisionId } })
+      );
 
       if (data) {
-        // Let the article query repopulate the editor with the restored draft.
-        skipRepopulate.current = false;
         markSaved();
         setChanged(false);
         await Promise.all([refetch({ id: articleID }), reloadRevisions()]);
@@ -619,9 +650,9 @@ function ArticleEditor() {
     }
   }
 
-  async function handleSave(overwrite = false) {
+  async function handleSave(overwrite = false): Promise<boolean> {
     if (!runEditorValidation('save')) {
-      return;
+      return false;
     }
     const input = createInput();
 
@@ -633,7 +664,7 @@ function ArticleEditor() {
       );
 
       if (!saved) {
-        return;
+        return false;
       }
 
       skipRepopulate.current = false;
@@ -657,6 +688,8 @@ function ArticleEditor() {
         autoHideDuration: 2000,
       });
     }
+
+    return true;
   }
 
   async function handleAutosave() {
@@ -768,6 +801,17 @@ function ArticleEditor() {
   const canSeeVersionHistory = useHasPermission([CanGetArticle.id]);
   const canDiscardDraft = useHasPermission([CanCreateArticle.id]);
 
+  const review = useEditorialAgentReview({
+    articleId: articleID,
+    revisionId: articleData?.article?.latest.id,
+    textVersion,
+    hasChanged,
+    blockKeys: blocks.map(block => block.key),
+    readOnly: isBusy || !isAuthorized,
+    save: () => handleSave(),
+    showText: () => setPreviewOpen(false),
+  });
+
   return (
     <>
       <EditorTemplate
@@ -843,29 +887,36 @@ function ArticleEditor() {
               : []),
             ]}
             secondaryActions={
-              <PermissionControl qualifyingPermissions={[CanPreview.id]}>
-                {showPreview && previewUrl && (
-                  <PreviewControls
-                    device={previewDevice}
-                    onDeviceChange={setPreviewDevice}
-                    previewUrl={previewUrl}
-                    createToken={createPreviewToken}
-                    onSilence={onPreviewSilence}
-                  />
-                )}
-
-                <EditorHeaderButton
-                  variant="outlined"
-                  icon={showPreview ? <MdEdit /> : <MdRemoveRedEye />}
-                  label={
-                    showPreview ?
-                      t('preview.backToEditor')
-                    : t('articleEditor.overview.preview')
-                  }
-                  disabled={isPreviewDisabled}
-                  onClick={() => setPreviewOpen(!showPreview)}
+              <>
+                <EditorialAgentButton
+                  review={review}
+                  disabled={isDisabled}
                 />
-              </PermissionControl>
+
+                <PermissionControl qualifyingPermissions={[CanPreview.id]}>
+                  {showPreview && previewUrl && (
+                    <PreviewControls
+                      device={previewDevice}
+                      onDeviceChange={setPreviewDevice}
+                      previewUrl={previewUrl}
+                      createToken={createPreviewToken}
+                      onSilence={onPreviewSilence}
+                    />
+                  )}
+
+                  <EditorHeaderButton
+                    variant="outlined"
+                    icon={showPreview ? <MdEdit /> : <MdRemoveRedEye />}
+                    label={
+                      showPreview ?
+                        t('preview.backToEditor')
+                      : t('articleEditor.overview.preview')
+                    }
+                    disabled={isPreviewDisabled}
+                    onClick={() => setPreviewOpen(!showPreview)}
+                  />
+                </PermissionControl>
+              </>
             }
             primaryActions={
               isNew && createData == null ?
@@ -951,13 +1002,15 @@ function ArticleEditor() {
         <EditorContent hidden={showPreview}>
           <EditorValidationProvider runAllRef={validateAll}>
             <DocumentUrlProvider documentUrl={articleData?.article?.url}>
-              <BlockList
-                itemId={articleID}
-                value={blocks}
-                onChange={handleChange}
-                disabled={isBusy || !isAuthorized}
-                blockMap={BlockMap}
-              />
+              <EditorialAgentComments review={review}>
+                <BlockList
+                  itemId={articleID}
+                  value={blocks}
+                  onChange={handleChange}
+                  disabled={isBusy || !isAuthorized}
+                  blockMap={BlockMap}
+                />
+              </EditorialAgentComments>
             </DocumentUrlProvider>
           </EditorValidationProvider>
         </EditorContent>
@@ -1066,6 +1119,7 @@ function ArticleEditor() {
 
           if (articleID) {
             skipRepopulate.current = false;
+            loadsOtherVersion.current = true;
             markSaved();
             setChanged(false);
             refetch({ id: articleID });

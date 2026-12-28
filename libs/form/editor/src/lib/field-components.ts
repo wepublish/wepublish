@@ -21,6 +21,7 @@ import { PaywallField as Paywall } from './fields/paywall-field';
 import { RadioField as Radio } from './fields/radio-field';
 import { SecretField as Secret } from './fields/secret-field';
 import { SelectField as Select } from './fields/select-field';
+import { SuggestionField as Suggestion } from './fields/suggestion-field';
 import { TagsField as Tags } from './fields/tags-field';
 import { TextField as Text } from './fields/text-field';
 import { TextareaField as Textarea } from './fields/textarea-field';
@@ -31,6 +32,7 @@ import {
 import { UserField as User } from './fields/user-field';
 
 export const TextField = fieldComponent<string | null>()(Text);
+export const SuggestionField = fieldComponent<string | null>()(Suggestion);
 export const TextareaField = fieldComponent<string | null>()(Textarea);
 export const SecretField = fieldComponent<string | null>()(Secret);
 export const ColorField = fieldComponent<string | null>()(Color);

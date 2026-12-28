@@ -9,6 +9,10 @@ import {
   DialogTitle,
 } from '@mui/material';
 import {
+  ArticleReviewStatus,
+  useArticleReviewStates,
+} from '@wepublish/ai/editor';
+import {
   ArticleFilter,
   ArticleListDocument,
   ArticleListQuery,
@@ -171,6 +175,9 @@ function ArticleList({ initialFilter = {} }: ArticleListProps) {
 
   const articles = useMemo(() => data?.articles?.nodes ?? [], [data]);
 
+  const articleIds = useMemo(() => articles.map(({ id }) => id), [articles]);
+  const reviews = useArticleReviewStates(articleIds);
+
   type ArticleRow = (typeof articles)[number];
   const [highlightedRowId, setHighlightedRowId] = useState<string | null>(null);
 
@@ -297,6 +304,27 @@ function ArticleList({ initialFilter = {} }: ArticleListProps) {
     [t]
   );
 
+  const reviewColumn: ListColumn<ArticleRow> = {
+    id: 'review',
+    label: t('editorialAgent.status.column'),
+    width: 220,
+    render: article => (
+      <ArticleReviewStatus
+        articleId={article.id}
+        title={article.latest.title || t('articles.overview.untitled')}
+        reviews={reviews}
+      />
+    ),
+    // Only known for the page on screen, while an export has all pages.
+    exportValue: false,
+  };
+  const columns =
+    reviews.allowed ?
+      dataColumns.flatMap(column =>
+        column.id === 'title' ? [column, reviewColumn] : [column]
+      )
+    : dataColumns;
+
   return (
     <>
       <ListViewContainer>
@@ -354,7 +382,7 @@ function ArticleList({ initialFilter = {} }: ArticleListProps) {
           exportRows={exportArticles}
           exportTotalCount={data?.articles.totalCount ?? 0}
           columns={[
-            ...dataColumns.map(column => ({
+            ...columns.map(column => ({
               ...column,
               sortKey: column.dataKey,
               resizable: column.resizable ?? true,

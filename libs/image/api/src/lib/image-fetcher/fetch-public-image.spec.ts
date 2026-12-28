@@ -1,3 +1,4 @@
+import { isPublicAddress } from '@wepublish/utils/api';
 import { lookup } from 'node:dns';
 import {
   createServer,
@@ -6,11 +7,7 @@ import {
   ServerResponse,
 } from 'node:http';
 import { AddressInfo } from 'node:net';
-import {
-  createPublicImageFetch,
-  fetchPublicImage,
-  isPublicAddress,
-} from './fetch-public-image';
+import { createPublicImageFetch, fetchPublicImage } from './fetch-public-image';
 
 const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
 

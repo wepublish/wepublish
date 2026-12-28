@@ -7,24 +7,28 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
-import { ReactNode, useState } from 'react';
+import { ReactNode, useState, useSyncExternalStore } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 import { ArticleEditor } from './articleEditor';
 
 const updateArticleCalls = vi.hoisted(() => [] as (() => void)[]);
+const mutationCalls = vi.hoisted(() => [] as (string | undefined)[]);
 const updates = vi.hoisted(() => ({
   variables: [] as Record<string, unknown>[],
   refusals: [] as unknown[],
   revision: 1,
+  // What a mutation writes into the cache before its caller goes on.
+  onDiscard: undefined as undefined | (() => void),
 }));
 
-function useFakeMutation(resolveLater = false) {
+function useFakeMutation(name: string | undefined, resolveLater = false) {
   const [loading, setLoading] = useState(false);
 
   const mutate = ({
     variables,
   }: { variables?: Record<string, unknown> } = {}) => {
+    mutationCalls.push(name);
     setLoading(true);
 
     const refusal = resolveLater ? updates.refusals.shift() : undefined;
@@ -55,6 +59,10 @@ function useFakeMutation(resolveLater = false) {
       if (resolveLater) {
         updateArticleCalls.push(finish);
       } else {
+        if (name === 'DiscardArticleDraft') {
+          updates.onDiscard?.();
+        }
+
         finish();
       }
     });
@@ -108,11 +116,69 @@ const articleQueryResult = {
   refetch: vi.fn(),
 };
 
+// The React Compiler memoises the fake `useQuery`, so a new answer has to reach
+// its reader as a store update.
+const articleListeners = new Set<() => void>();
+
+const listenToArticle = (listener: () => void) => {
+  articleListeners.add(listener);
+
+  return () => articleListeners.delete(listener);
+};
+
+const answerWith = (data: typeof articleQueryResult.data) => {
+  articleQueryResult.data = data;
+  articleListeners.forEach(listener => listener());
+};
+
 const revisionListQueryResult = {
   data: undefined,
   loading: false,
   refetch: vi.fn(),
   fetchMore: vi.fn(),
+};
+
+const latestReviewQueryResult = {
+  data: {
+    latestEditorialAgentRun: {
+      __typename: 'EditorialAgentRun',
+      id: 'run-1',
+      createdAt: '2026-12-15T12:00:00.000Z',
+      finishedAt: '2026-12-15T12:01:00.000Z',
+      summary: null,
+      status: 'COMPLETED',
+      articleId: 'article-1',
+      articleRevisionId: 'rev-1',
+      subAgentRuns: [
+        {
+          __typename: 'EditorialSubAgentRun',
+          id: 'sub-run-1',
+          subAgentId: 'sub-1',
+          name: 'Rechtschreibung',
+          status: 'COMPLETED',
+          summary: null,
+          error: null,
+          model: 'claude-opus-5-5',
+          findings: [
+            {
+              __typename: 'EditorialAgentFinding',
+              id: 'finding-1',
+              severity: 'WARNING',
+              relevance: 60,
+              blockIndex: null,
+              quote: null,
+              message: 'Tippfehler im Lead.',
+              suggestion: null,
+              resolvedAt: null,
+            },
+          ],
+        },
+      ],
+    },
+  },
+  loading: false,
+  startPolling: vi.fn(),
+  stopPolling: vi.fn(),
 };
 
 // The editor drives Apollo through the generated documents, so the fakes are
@@ -135,12 +201,20 @@ vi.mock('@apollo/client/react', async importOriginal => {
   return {
     ...actual,
     useQuery: (document: unknown) => {
+      const articleData = useSyncExternalStore(
+        listenToArticle,
+        () => articleQueryResult.data
+      );
+
       switch (operationName(document)) {
         case 'Article':
-          return articleQueryResult;
+          return { ...articleQueryResult, data: articleData };
 
         case 'ArticleRevisionList':
           return revisionListQueryResult;
+
+        case 'LatestEditorialAgentRun':
+          return latestReviewQueryResult;
 
         default:
           return {};
@@ -149,7 +223,10 @@ vi.mock('@apollo/client/react', async importOriginal => {
     useLazyQuery: () => [vi.fn(), { data: undefined }],
     // Only the update is kept in flight; the rest resolve immediately.
     useMutation: (document: unknown) =>
-      useFakeMutation(operationName(document) === 'UpdateArticle'),
+      useFakeMutation(
+        operationName(document),
+        operationName(document) === 'UpdateArticle'
+      ),
   };
 });
 
@@ -212,6 +289,23 @@ const autosave = vi.hoisted(() => ({
   onAutosave: undefined as undefined | (() => Promise<unknown>),
   enabled: [] as boolean[],
 }));
+
+const reviewedVersions = vi.hoisted(() => [] as (number | undefined)[]);
+
+vi.mock('@wepublish/ai/editor', async importOriginal => {
+  const actual = await importOriginal<typeof import('@wepublish/ai/editor')>();
+
+  return {
+    ...actual,
+    useEditorialAgentReview: (
+      options: Parameters<typeof actual.useEditorialAgentReview>[0]
+    ) => {
+      reviewedVersions.push(options.textVersion);
+
+      return actual.useEditorialAgentReview(options);
+    },
+  };
+});
 
 vi.mock('../../useAutosave', () => ({
   useAutosave: ({
@@ -320,6 +414,11 @@ describe('ArticleEditor and what others saved meanwhile', () => {
     articleQueryResult.refetch.mockClear();
   });
 
+  afterEach(() => {
+    articleQueryResult.data = { article };
+    updates.onDiscard = undefined;
+  });
+
   const renderEditor = () =>
     renderWithTheme(
       <MemoryRouter initialEntries={['/articles/edit/article-1']}>
@@ -424,6 +523,61 @@ describe('ArticleEditor and what others saved meanwhile', () => {
       id: 'article-1',
     });
     expect(updates.variables).toHaveLength(1);
+  });
+
+  const showRevision = (id: string) =>
+    answerWith({
+      article: { ...article, latest: { ...article.latest, id } },
+    });
+
+  it('tells the review once the newer version is on screen, and not after a save', async () => {
+    articleQueryResult.refetch.mockImplementationOnce(async () =>
+      showRevision('rev-2')
+    );
+    renderEditor();
+    save();
+    await finishUpdate(0);
+
+    expect(reviewedVersions.at(-1)).toBe(0);
+
+    articleQueryResult.refetch.mockImplementationOnce(async () =>
+      showRevision('rev-9')
+    );
+    updates.refusals.push(conflict);
+    save();
+    await finishUpdate(1);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'revisionConflict.reload' })
+    );
+
+    await waitFor(() => expect(reviewedVersions.at(-1)).toBe(1));
+  });
+
+  it('tells the review when the answer to discarding a draft already brings the published text', async () => {
+    articleQueryResult.data = {
+      article: { ...article, published: { id: 'rev-0' } as never },
+    };
+    updates.onDiscard = () => showRevision('rev-0');
+    renderEditor();
+
+    // An autosave keeps the blocks on screen as they are.
+    let autosaving: Promise<unknown> | undefined;
+    act(() => {
+      autosaving = autosave.onAutosave?.();
+    });
+    await finishUpdate(0);
+    await act(async () => {
+      await autosaving;
+    });
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'discardDraft.button' })
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'discardDraft.confirm.confirm' })
+    );
+
+    await waitFor(() => expect(reviewedVersions.at(-1)).toBe(1));
   });
 });
 
@@ -562,5 +716,108 @@ describe('ArticleEditor save state', () => {
     expect(
       screen.getByRole('heading', { level: 1, name: 'articleEditor.title' })
     ).toBeTruthy();
+  });
+});
+
+describe('ArticleEditor editorial assistant', () => {
+  const reviewed = 'editorialAgent.button, editorialAgent.review.openCount';
+
+  const renderEditor = (route = '/articles/edit/article-1') =>
+    renderWithTheme(
+      <MemoryRouter initialEntries={[route]}>
+        <Routes>
+          <Route
+            path="/articles/edit/:id"
+            element={<ArticleEditor />}
+          />
+          <Route
+            path="/articles/create"
+            element={<ArticleEditor />}
+          />
+        </Routes>
+      </MemoryRouter>
+    );
+
+  beforeEach(() => {
+    mutationCalls.length = 0;
+  });
+
+  it('offers the review of a saved article and leads to its findings', async () => {
+    renderEditor();
+
+    fireEvent.click(screen.getByRole('button', { name: reviewed }));
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'editorialAgent.review.walkThrough',
+      })
+    );
+
+    expect(await screen.findByText('Tippfehler im Lead.')).toBeTruthy();
+    expect(mutationCalls).not.toContain('StartEditorialAgentRun');
+  });
+
+  it('does not offer a review before the article exists', () => {
+    renderEditor('/articles/create');
+
+    expect(screen.getByRole('button', { name: 'create' })).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: /^editorialAgent\.button/ })
+    ).toBeNull();
+  });
+
+  it('saves unsaved changes before it reviews again', async () => {
+    renderEditor();
+
+    act(() => {
+      blockListProps.onChange?.([]);
+    });
+
+    const savesBefore = updateArticleCalls.length;
+
+    fireEvent.click(screen.getByRole('button', { name: reviewed }));
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'editorialAgent.review.restart',
+      })
+    );
+
+    await waitFor(() =>
+      expect(updateArticleCalls).toHaveLength(savesBefore + 1)
+    );
+    expect(mutationCalls).not.toContain('StartEditorialAgentRun');
+
+    await act(async () => {
+      updateArticleCalls.at(-1)?.();
+    });
+
+    await waitFor(() =>
+      expect(mutationCalls).toContain('StartEditorialAgentRun')
+    );
+  });
+
+  it('does not review a text that failed its own checks', async () => {
+    validation.fail = true;
+    renderEditor();
+
+    act(() => {
+      blockListProps.onChange?.([]);
+    });
+
+    const savesBefore = updateArticleCalls.length;
+
+    fireEvent.click(screen.getByRole('button', { name: reviewed }));
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'editorialAgent.review.restart',
+      })
+    );
+
+    await waitFor(() => expect(validation.focus).toHaveBeenCalled());
+    expect(updateArticleCalls).toHaveLength(savesBefore);
+    expect(mutationCalls).not.toContain('StartEditorialAgentRun');
+
+    validation.fail = false;
+    validation.snackbar.mockClear();
+    validation.focus.mockClear();
   });
 });

@@ -506,6 +506,9 @@ mixed unions, and arrays of numbers, dates or booleans. Give those a
   module level, then `<Field name="amount" component={CHF} />`. `scale`
   shows the value times `scale` and stores the input divided by it (a monthly
   amount edited per period).
+- `SuggestionField` (free text with a list to pick from, e.g. the models an API
+  key may use) is not in the map either. It takes `suggestions: string[]` and
+  `loading?`, and any other text stays valid.
 - A schema helper takes arguments only for real parameters (`tags(tagType)`,
   `radio(enum)`); everything else chains on the result:
   `formFields.textarea().min(1).meta({ label: 'banner.form.text' })`.

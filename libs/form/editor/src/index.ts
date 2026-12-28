@@ -69,6 +69,7 @@ export {
   RadioField,
   SecretField,
   SelectField,
+  SuggestionField,
   SwitchField,
   TagsField,
   TextareaField,
@@ -99,6 +100,7 @@ export type { RadioFieldProps } from './lib/fields/radio-field';
 export { RichTextField } from './lib/fields/rich-text-field';
 export type { SecretFieldProps } from './lib/fields/secret-field';
 export type { SelectFieldProps } from './lib/fields/select-field';
+export type { SuggestionFieldProps } from './lib/fields/suggestion-field';
 export type { TextFieldProps } from './lib/fields/text-field';
 export type { TextareaFieldProps } from './lib/fields/textarea-field';
 export * from './lib/view';

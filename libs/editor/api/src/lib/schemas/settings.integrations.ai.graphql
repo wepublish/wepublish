@@ -4,33 +4,41 @@ query SettingsIntegrationsAI {
     id
     isApiKeySet
     lastLoadedAt
+    model
     modifiedAt
     name
     systemPrompt
     type
+    url
   }
 }
 
 mutation UpdateSettingsIntegrationsAI(
   $apiKey: String
   $id: String!
+  $model: String
   $name: String
   $systemPrompt: String
+  $url: String
 ) {
   updateAISetting(
     apiKey: $apiKey
     id: $id
+    model: $model
     name: $name
     systemPrompt: $systemPrompt
+    url: $url
   ) {
     createdAt
     id
     isApiKeySet
     lastLoadedAt
+    model
     modifiedAt
     name
     systemPrompt
     type
+    url
   }
 }
 
@@ -43,5 +51,20 @@ mutation CreateAISetting($id: String!, $type: AIProviderType!, $name: String) {
     name
     systemPrompt
     type
+  }
+}
+
+mutation DeleteAISetting($id: String!) {
+  deleteAISetting(id: $id) {
+    id
+  }
+}
+
+query AISettingCheck($id: String!, $apiKey: String, $url: String) {
+  aiSettingCheck(id: $id, apiKey: $apiKey, url: $url) {
+    status
+    models
+    url
+    message
   }
 }
