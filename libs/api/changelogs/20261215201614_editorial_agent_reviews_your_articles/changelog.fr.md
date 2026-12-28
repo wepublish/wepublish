@@ -12,9 +12,11 @@ lead: Un nouveau bouton dans l’éditeur d’articles fait relire l’article p
   est lui-même surligné. Un clic sur l’icône ouvre la remarque ; les flèches
   mènent à la suivante. **Traité** la classe et passe à la prochaine. Les
   remarques sur l’article entier se trouvent tout en haut.
+  ![Une remarque ouverte dans le texte, avec une formulation à appliquer](./finding-fr.webp)
 - **Le retour en un coup d’œil :** **Relire** affiche un retour à
   l’auteur·rice en quatre phrases au plus. **Retour détaillé** déplie l’avis de
   chaque assistant spécialisé sur le texte.
+  ![Le retour à l’auteur·rice, avec le filtre en dessous](./feedback-fr.webp)
 - **Filtre :** au même endroit, vous décidez quelles remarques apparaissent
   dans le texte. Chacune est notée de 0 à 100 % selon sa pertinence ; seule la
   moitié la plus pertinente environ s’affiche au départ. Vous pouvez aussi

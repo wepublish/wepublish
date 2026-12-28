@@ -12,9 +12,11 @@ actionRequired: false
   passage is marked. Click the icon to open a finding; the arrows lead to the
   next one. **Done** ticks it off and moves on. Findings about the whole
   article are at the very top.
+  ![An open finding in the text, with a wording to accept](./finding-en.webp)
 - **Feedback at a glance:** **Review** shows feedback to the author in at most
   four sentences. **Feedback in depth** unfolds what each specialist
   assistant makes of the text.
+  ![The feedback for the author, with the filter below it](./feedback-en.webp)
 - **Filter:** in the same place you decide which findings appear in the text.
   Each is rated from 0 to 100% by relevance; at first you see about the more
   relevant half. You can also pick single specialist assistants or

@@ -12,9 +12,11 @@ lead: Ein neuer Knopf im Artikel-Editor lässt eine KI den Artikel aus mehreren 
   selbst ist markiert. Ein Klick auf das Symbol öffnet den Hinweis, die Pfeile
   führen zum nächsten. **Erledigt** hakt ihn ab und geht gleich weiter.
   Hinweise zum ganzen Artikel stehen ganz oben.
+  ![Ein offener Hinweis im Text mit einer Formulierung zum Übernehmen](./finding-de.webp)
 - **Rückmeldung auf einen Blick:** **Redigieren** zeigt eine Rückmeldung an die
   Autor:in in höchstens vier Sätzen. **Ausführliche Rückmeldung** klappt auf,
   was jeder einzelne Fachassistent zum Text meint.
+  ![Die Rückmeldung an die Autor:in, darunter der Filter](./feedback-de.webp)
 - **Filter:** Am gleichen Ort bestimmen Sie, welche Hinweise im Text
   erscheinen. Jeder ist nach Relevanz von 0 bis 100 % bewertet; zu Beginn sehen
   Sie etwa die relevantere Hälfte. Sie können auch einzelne
